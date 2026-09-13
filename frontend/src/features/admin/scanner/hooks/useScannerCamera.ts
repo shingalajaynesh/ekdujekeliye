@@ -1,0 +1,374 @@
+'use client';
+
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import jsQR from 'jsqr';
+import toast from 'react-hot-toast';
+
+interface UseScannerCameraProps {
+  onQrDetected: (rawQrToken: string) => Promise<void>;
+  isBlocked: boolean; // true if latestResult card is visible or cooldown
+}
+
+export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraProps) {
+  const [cameraActive, setCameraActive] = useState<boolean>(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
+  const [torchSupported, setTorchSupported] = useState<boolean>(false);
+  const [torchOn, setTorchOn] = useState<boolean>(false);
+  const [isScanningCooldown, setIsScanningCooldown] = useState<boolean>(false);
+
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const barcodeDetectorRef = useRef<any>(null);
+  const loopTimerRef = useRef<any>(null);
+
+  // Dedicated offscreen 380x380 canvas to eliminate per-frame GC churn
+  const offscreenCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const offscreenCtxRef = useRef<CanvasRenderingContext2D | null>(null);
+  const isFrameBusyRef = useRef<boolean>(false);
+  const frameTickCountRef = useRef<number>(0);
+
+  // Synchronous locks to prevent duplicate consecutive triggers
+  const isProcessingRef = useRef<boolean>(false);
+  const lastScannedTokenRef = useRef<{ token: string; timestamp: number } | null>(null);
+  const recentlyAdmittedPassesRef = useRef<Map<string, number>>(new Map());
+
+  // Initialize BarcodeDetector & offscreen canvas buffer
+  useEffect(() => {
+    if (typeof window !== 'undefined' && 'BarcodeDetector' in window) {
+      try {
+        barcodeDetectorRef.current = new (window as any).BarcodeDetector({ formats: ['qr_code'] });
+      } catch (_) {
+        barcodeDetectorRef.current = null;
+      }
+    }
+
+    if (typeof document !== 'undefined') {
+      const offCanvas = document.createElement('canvas');
+      offCanvas.width = 380;
+      offCanvas.height = 380;
+      offscreenCanvasRef.current = offCanvas;
+      offscreenCtxRef.current = offCanvas.getContext('2d', { willReadFrequently: true });
+    }
+
+    const startTimer = setTimeout(() => {
+      startCamera();
+    }, 250);
+
+    return () => {
+      clearTimeout(startTimer);
+      stopCamera();
+    };
+  }, []);
+
+  const stopCamera = useCallback(() => {
+    if (loopTimerRef.current) {
+      clearTimeout(loopTimerRef.current);
+      loopTimerRef.current = null;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => {
+        try {
+          track.stop();
+        } catch (_) {}
+      });
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    setCameraActive(false);
+    setTorchOn(false);
+    isFrameBusyRef.current = false;
+  }, []);
+
+  const startCamera = async () => {
+    setCameraError(null);
+    stopCamera();
+
+    await new Promise((resolve) => setTimeout(resolve, 180));
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setCameraError('Camera API is not available. Please access via HTTPS or use Photo QR / Manual ID verification.');
+      return;
+    }
+
+    let stream: MediaStream | null = null;
+    const constraintList: MediaStreamConstraints[] = [
+      {
+        video: {
+          facingMode: { ideal: facingMode },
+          width: { ideal: 1280, max: 1920 },
+          height: { ideal: 720, max: 1080 }
+        },
+        audio: false
+      },
+      {
+        video: {
+          facingMode: facingMode
+        },
+        audio: false
+      },
+      {
+        video: true,
+        audio: false
+      }
+    ];
+
+    for (const constraints of constraintList) {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia(constraints);
+        if (stream) break;
+      } catch (e: any) {
+        console.warn('[Scanner] Trying fallback constraint...', e.name);
+      }
+    }
+
+    if (!stream) {
+      setCameraError('Camera access denied or device is busy. Please close other camera apps and tap "Resume Scanner".');
+      setCameraActive(false);
+      return;
+    }
+
+    try {
+      streamRef.current = stream;
+
+      if (videoRef.current) {
+        const video = videoRef.current;
+        video.srcObject = stream;
+        video.setAttribute('playsinline', 'true');
+        video.setAttribute('muted', 'true');
+        video.setAttribute('autoplay', 'true');
+        video.playsInline = true;
+        video.muted = true;
+
+        try {
+          await video.play();
+          setCameraActive(true);
+        } catch (_) {
+          video.onloadedmetadata = async () => {
+            try {
+              await video.play();
+              setCameraActive(true);
+            } catch (__) {}
+          };
+          setCameraActive(true);
+        }
+
+        const track = stream.getVideoTracks()[0];
+        const capabilities = track.getCapabilities ? (track.getCapabilities() as any) : {};
+        setTorchSupported(Boolean(capabilities.torch));
+      } else {
+        setCameraActive(true);
+      }
+    } catch (err: any) {
+      console.error('Camera startup error:', err);
+      setCameraError(err.message || 'Failed to start video stream.');
+      setCameraActive(false);
+    }
+  };
+
+  const toggleTorch = async () => {
+    if (!streamRef.current || !torchSupported) return;
+    try {
+      const track = streamRef.current.getVideoTracks()[0];
+      const newTorchState = !torchOn;
+      await (track as any).applyConstraints({
+        advanced: [{ torch: newTorchState }]
+      });
+      setTorchOn(newTorchState);
+    } catch (e) {
+      console.warn('Torch toggle error:', e);
+    }
+  };
+
+  const handleToggleFacingMode = async () => {
+    const nextMode = facingMode === 'environment' ? 'user' : 'environment';
+    setFacingMode(nextMode);
+    stopCamera();
+    setTimeout(() => {
+      startCamera();
+    }, 200);
+  };
+
+  const recordAdmittedPass = (passId: string) => {
+    recentlyAdmittedPassesRef.current.set(passId, Date.now());
+  };
+
+  // Synchronous evaluate debounce before scheduling async scan
+  const triggerScan = useCallback((rawToken: string) => {
+    const now = Date.now();
+
+    recentlyAdmittedPassesRef.current.forEach((time, id) => {
+      if (now - time > 20000) recentlyAdmittedPassesRef.current.delete(id);
+    });
+
+    for (const [admittedPassId, admitTime] of recentlyAdmittedPassesRef.current.entries()) {
+      if (rawToken.includes(admittedPassId) && now - admitTime < 15000) {
+        return;
+      }
+    }
+
+    if (
+      lastScannedTokenRef.current &&
+      lastScannedTokenRef.current.token === rawToken &&
+      now - lastScannedTokenRef.current.timestamp < 12000
+    ) {
+      return;
+    }
+
+    isProcessingRef.current = true;
+    lastScannedTokenRef.current = { token: rawToken, timestamp: now };
+    setIsScanningCooldown(true);
+
+    onQrDetected(rawToken).finally(() => {
+      setTimeout(() => {
+        isProcessingRef.current = false;
+        setIsScanningCooldown(false);
+      }, 1200);
+    });
+  }, [onQrDetected]);
+
+  // Center-reticle auto-capture loop
+  const scanCurrentFrame = useCallback(async () => {
+    if (
+      !videoRef.current ||
+      !cameraActive ||
+      isProcessingRef.current ||
+      isFrameBusyRef.current ||
+      isBlocked
+    ) {
+      return;
+    }
+
+    const video = videoRef.current;
+    if (video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) return;
+
+    isFrameBusyRef.current = true;
+    try {
+      if (barcodeDetectorRef.current) {
+        try {
+          const barcodes = await barcodeDetectorRef.current.detect(video);
+          if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
+            const rawVal = barcodes[0].rawValue.trim();
+            if (rawVal) {
+              triggerScan(rawVal);
+              return;
+            }
+          }
+          return;
+        } catch (_) {}
+      }
+
+      const canvas = offscreenCanvasRef.current || canvasRef.current;
+      const ctx = offscreenCtxRef.current || canvas?.getContext('2d', { willReadFrequently: true });
+      if (!canvas || !ctx) return;
+
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      const tick = ++frameTickCountRef.current;
+
+      if (tick % 8 === 0) {
+        ctx.drawImage(video, 0, 0, vw, vh, 0, 0, 380, 380);
+      } else {
+        const minDim = Math.min(vw, vh);
+        const cropSize = Math.floor(minDim * 0.74);
+        const sx = Math.floor((vw - cropSize) / 2);
+        const sy = Math.floor((vh - cropSize) / 2);
+        ctx.drawImage(video, sx, sy, cropSize, cropSize, 0, 0, 380, 380);
+      }
+
+      const imageData = ctx.getImageData(0, 0, 380, 380);
+      const code = jsQR(imageData.data, 380, 380, {
+        inversionAttempts: tick % 8 === 0 ? 'attemptBoth' : 'dontInvert'
+      });
+
+      if (code && code.data && code.data.trim()) {
+        triggerScan(code.data.trim());
+      }
+    } catch (_) {
+    } finally {
+      isFrameBusyRef.current = false;
+    }
+  }, [cameraActive, isBlocked, triggerScan]);
+
+  useEffect(() => {
+    let isCancelled = false;
+
+    const runLoop = async () => {
+      if (isCancelled) return;
+      if (cameraActive && !isBlocked && !isScanningCooldown) {
+        await scanCurrentFrame();
+      }
+      if (!isCancelled) {
+        loopTimerRef.current = setTimeout(runLoop, 50);
+      }
+    };
+
+    if (cameraActive && !isBlocked) {
+      loopTimerRef.current = setTimeout(runLoop, 60);
+    }
+
+    return () => {
+      isCancelled = true;
+      if (loopTimerRef.current) {
+        clearTimeout(loopTimerRef.current);
+        loopTimerRef.current = null;
+      }
+    };
+  }, [cameraActive, isBlocked, isScanningCooldown, scanCurrentFrame]);
+
+  // Handle uploaded QR image file
+  const handleImageFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.width;
+          canvas.height = img.height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return;
+
+          ctx.drawImage(img, 0, 0);
+          const imgData = ctx.getImageData(0, 0, img.width, img.height);
+          const code = jsQR(imgData.data, imgData.width, imgData.height);
+
+          if (code && code.data) {
+            triggerScan(code.data.trim());
+          } else {
+            toast.error('No readable QR code found in the selected image.');
+          }
+        };
+        img.src = event.target?.result as string;
+      };
+      reader.readAsDataURL(file);
+    } catch (err: any) {
+      toast.error(`Error reading image: ${err.message}`);
+    }
+  };
+
+  return {
+    cameraActive,
+    cameraError,
+    facingMode,
+    torchSupported,
+    torchOn,
+    isScanningCooldown,
+    videoRef,
+    canvasRef,
+    fileInputRef,
+    startCamera,
+    stopCamera,
+    toggleTorch,
+    handleToggleFacingMode,
+    handleImageFileSelected,
+    recordAdmittedPass
+  };
+}

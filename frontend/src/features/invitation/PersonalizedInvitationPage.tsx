@@ -1,0 +1,135 @@
+'use client';
+
+import React from 'react';
+import Link from 'next/link';
+import { usePersonalizedInvitation } from './hooks/usePersonalizedInvitation';
+import { InvitationHeader } from './components/InvitationHeader';
+import { InvitationCardPreview } from './components/InvitationCardPreview';
+import { PhotoAdjustmentControls } from './components/PhotoAdjustmentControls';
+import { EventScheduleInfo } from './components/EventScheduleInfo';
+import { InvitationActions } from './components/InvitationActions';
+import { SaveInvitationModal } from './components/SaveInvitationModal';
+import { AlertTriangleIcon } from '../../components/Icons';
+
+export function PersonalizedInvitationPage() {
+  const {
+    inquiryId,
+    submission,
+    loading,
+    error,
+    hasAdjusted,
+    setHasAdjusted,
+    canvasDataUrl,
+    useCanvasDirectly,
+    userZoom,
+    setUserZoom,
+    userOffsetY,
+    setUserOffsetY,
+    savingAdjustments,
+    saveSuccessMessage,
+    downloadingCard,
+    showSaveModal,
+    setShowSaveModal,
+    modalCardImageUrl,
+    isIos,
+    setCanvasRef,
+    handleSaveAdjustments,
+    handleDownloadCard,
+    handleShareWhatsApp,
+    triggerDirectDownload
+  } = usePersonalizedInvitation();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#FAF9F6] flex flex-col items-center justify-center p-4 text-stone-900">
+        <div className="w-10 h-10 border-4 border-rose-600 border-t-transparent rounded-full animate-spin mb-4" />
+        <p className="text-sm font-semibold text-stone-700">
+          Loading your Personalized Invitation Card...
+        </p>
+      </div>
+    );
+  }
+
+  if (error || !submission) {
+    return (
+      <div className="min-h-screen bg-[#FAF9F6] flex flex-col items-center justify-center p-4 text-stone-900">
+        <div className="max-w-md w-full bg-white border border-stone-200 rounded-3xl p-6 sm:p-8 text-center space-y-4 shadow-xl">
+          <div className="w-14 h-14 bg-rose-50 text-rose-600 border border-rose-200 rounded-2xl flex items-center justify-center mx-auto">
+            <AlertTriangleIcon className="w-7 h-7" />
+          </div>
+          <h2 className="text-xl font-bold text-stone-900 tracking-tight">
+            Invitation Card Not Found
+          </h2>
+          <p className="text-sm text-stone-600 leading-relaxed">
+            {error || 'The requested registration or invitation card could not be loaded.'}
+          </p>
+          <div className="pt-2">
+            <Link
+              href="/"
+              className="inline-block px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-rose-600/20"
+            >
+              Return to Home
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const coupleDisplayName =
+    `${submission.husbandName || ''} & ${submission.wifeName || ''} ${submission.surname || ''}`.trim() ||
+    'Respected Couple';
+
+  return (
+    <div className="min-h-screen bg-[#FAF9F6] text-stone-900 flex flex-col items-center justify-start p-3 sm:p-6 select-none print:bg-white print:text-black">
+      {/* Top Breadcrumb & Actions Bar */}
+      <InvitationHeader inquiryId={inquiryId} />
+
+      {/* Main Card Container */}
+      <div className="w-full max-w-sm bg-white text-stone-900 rounded-3xl shadow-2xl overflow-hidden border border-stone-200/90 flex flex-col items-center p-4 sm:p-5 space-y-4">
+        <InvitationCardPreview
+          setCanvasRef={setCanvasRef}
+          useCanvasDirectly={useCanvasDirectly}
+          hasAdjusted={hasAdjusted}
+          canvasDataUrl={canvasDataUrl}
+          submission={submission}
+          coupleDisplayName={coupleDisplayName}
+        />
+
+        <PhotoAdjustmentControls
+          userZoom={userZoom}
+          setUserZoom={setUserZoom}
+          userOffsetY={userOffsetY}
+          setUserOffsetY={setUserOffsetY}
+          setHasAdjusted={setHasAdjusted}
+          handleSaveAdjustments={handleSaveAdjustments}
+          savingAdjustments={savingAdjustments}
+          saveSuccessMessage={saveSuccessMessage}
+        />
+
+        <EventScheduleInfo submission={submission} />
+
+        <InvitationActions
+          downloadingCard={downloadingCard}
+          handleDownloadCard={handleDownloadCard}
+          handleShareWhatsApp={handleShareWhatsApp}
+          inquiryId={inquiryId}
+        />
+      </div>
+
+      <SaveInvitationModal
+        show={showSaveModal}
+        onClose={() => setShowSaveModal(false)}
+        isIos={isIos}
+        modalCardImageUrl={modalCardImageUrl}
+        inquiryId={submission.inquiryId}
+        onTriggerDownload={triggerDirectDownload}
+      />
+
+      {/* Brand Footer */}
+      <div className="mt-4 text-center text-xs text-stone-500 font-medium print:hidden">
+        &copy; {new Date().getFullYear()} Ek Duje Ke Liye &bull; All Rights Reserved
+      </div>
+    </div>
+  );
+}

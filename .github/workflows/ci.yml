@@ -1,4 +1,4 @@
-name: "CI - Continuous Integration"
+name: "CI - Continuous Integration & Deep Quality Gates"
 
 on:
   push:
@@ -6,13 +6,68 @@ on:
   pull_request:
     branches: [ "main" ]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 permissions:
   contents: read
 
 jobs:
-  backend-test:
-    name: Backend Validation
+  security-and-invariants:
+    name: Invariants & Dependency Security Audit
     runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Audit Static Business Data & Invariants (R-006)
+        run: node scripts/audit-static-business-data.js
+
+      - name: Backend Security Dependency Audit
+        run: npm audit --audit-level=high
+        working-directory: backend
+
+      - name: Frontend Security Dependency Audit
+        run: npm audit --audit-level=high
+        working-directory: frontend
+
+  backend-test-suite:
+    name: Backend Syntax, Security & Comprehensive Test Suites
+    runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: --health-cmd "mongosh --eval 'db.runCommand({ ping: 1 })'" --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      APP_ENV: development
+      MONGO_URI: mongodb://127.0.0.1:27017/ekdujekeliye_test
+      RAZORPAY_MODE: test
+      RAZORPAY_KEY_ID: rzp_test_mock_12345
+      RAZORPAY_KEY_SECRET: mock_key_secret_12345
+      RAZORPAY_WEBHOOK_SECRET: mock_webhook_secret_12345
+      WHATSAPP_MODE: mock
+      WHATSAPP_TOKEN: mock_token_12345
+      WHATSAPP_PHONE_ID: mock_phone_12345
+      WHATSAPP_WABA_ID: mock_waba_12345
+      WHATSAPP_WEBHOOK_VERIFY_TOKEN: mock_verify_token
+      ADMIN_PASSWORD: mock_admin_password
+      SUPER_ADMIN_PASSWORD: mock_super_admin_password
+      JWT_SECRET: mock_jwt_secret_at_least_32_characters_long
+      CRON_SECRET: mock_cron_secret_12345
+      R2_ACCESS_KEY_ID: mock_r2_access_key_12345
+      R2_SECRET_ACCESS_KEY: mock_r2_secret_key_12345_at_least_32_chars
+      R2_ACCOUNT_ID: mock_r2_account_id_12345
+      R2_PUBLIC_BUCKET: edkl-public-media
+      R2_PRIVATE_BUCKET: edkl-private-media
+      R2_PUBLIC_BASE_URL: https://pub-mock.r2.dev
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -27,11 +82,61 @@ jobs:
       - name: Install backend dependencies
         run: npm ci
         working-directory: backend
-        continue-on-error: true
 
-  frontend-build:
-    name: Frontend Lint & Build Check
+      - name: Validate JavaScript Syntax Across All Backend Files
+        run: npm run test:syntax
+        working-directory: backend
+
+      - name: Seed Test Database Reference Programs
+        run: npm run seed:programs
+        working-directory: backend
+
+      - name: Unit & Cryptographic Test Suite
+        run: |
+          node tests/test_razorpay.js
+          node tests/test_event_selection.js
+          node tests/test_media_presets.js
+          node tests/test_phase_b_qr_signing.js
+        working-directory: backend
+
+      - name: WhatsApp Webhook, Normalization & Deduplication Suite
+        run: |
+          node tests/test_webhook.js
+          node tests/test_phase_a_whatsapp.js
+          node tests/test_idempotency_verification.js
+        working-directory: backend
+
+      - name: Scanner & Physical Attendance Verification Suite
+        run: |
+          node tests/test_phase_c_and_e_scanner.js
+          node tests/test_scanner_live_duplicate_and_old_seminar.js
+          node tests/test_scanner_signed_photo.js
+        working-directory: backend
+
+      - name: Worker Concurrency, Endpoint Auth & Media Security Suite
+        run: |
+          node tests/test_worker_auth_and_concurrency.js
+          node tests/test_media_security.js
+        working-directory: backend
+
+      - name: Event Lifecycle, Dashboards & Isolated E2E Integration Suite
+        run: |
+          node tests/test_early_registration_mode.js
+          node tests/test_normal_mode_ek06_ek07.js
+          node tests/test_event_lifecycle_edge_cases.js
+          node tests/test_communication_dashboard.js
+          node tests/test_feedback_admin_dashboard.js
+          node tests/test_communication_lifecycle.js
+          node tests/test_e2e_isolated_system.js
+        working-directory: backend
+
+  frontend-validation:
+    name: Frontend Quality, Lint, Typecheck & Production Build
     runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_API_URL: https://api.ekdujekeliye.in
+      NEXT_PUBLIC_SITE_URL: https://www.ekdujekeliye.in
+      NEXT_PUBLIC_RAZORPAY_KEY_ID: rzp_test_mock_12345
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -46,4 +151,19 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
         working-directory: frontend
-        continue-on-error: true
+
+      - name: ESLint Quality & Formatting Checks
+        run: npm run lint
+        working-directory: frontend
+
+      - name: Strict TypeScript Static Typecheck
+        run: npx tsc --noEmit
+        working-directory: frontend
+
+      - name: Offline QR WebCrypto Verification & Tamper Resistance
+        run: node scripts/test_offline_crypto.js
+        working-directory: frontend
+
+      - name: Next.js Production Build & Static Prerendering
+        run: npm run build
+        working-directory: frontend

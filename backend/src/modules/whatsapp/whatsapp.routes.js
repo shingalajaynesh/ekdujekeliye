@@ -1,26 +1,39 @@
 import { Router } from 'express';
 import {
   handleVerification,
-  handleEvents,
+  handleEvents
+} from './webhook/whatsapp-webhook.controller.js';
+import {
   getMetaTemplates,
   sendTestMessage,
+  getTemplates,
+  createTemplate,
+  activateTemplate
+} from './templates/whatsapp-template.controller.js';
+import {
   getWhatsappLogs,
   getRegistrationTimeline,
   getEventCommunicationDashboard,
-  getEventRegistrationsCommunication,
-  previewBroadcastAudience,
-  createEventBroadcast,
-  previewSpecificBroadcast,
-  sendSpecificBroadcast,
+  getEventRegistrationsCommunication
+} from './lifecycle/communication-dashboard.controller.js';
+import {
   triggerGalleryReady,
   getPostEventStatus,
   triggerPostEventSend,
   runSchedulerWorker,
   resendMessage,
-  retryEventFailedMessages,
-  getTemplates,
-  createTemplate,
-  activateTemplate,
+  retryEventFailedMessages
+} from './lifecycle/communication-admin.controller.js';
+import {
+  previewBroadcastAudience,
+  createEventBroadcast,
+  previewSpecificBroadcast,
+  sendSpecificBroadcast,
+  getBroadcastOverview,
+  getBroadcastLogs,
+  launchBroadcastCampaign
+} from './broadcasts/whatsapp-broadcast.controller.js';
+import {
   getConversations,
   getConversationStats,
   getConversationDetails,
@@ -33,12 +46,7 @@ import {
   checkOrCreateConversationByPhone,
   syncHistoricalConversations,
   simulateInboundMessage
-} from './whatsapp.controller.js';
-import {
-  getBroadcastOverview,
-  getBroadcastLogs,
-  launchBroadcastCampaign
-} from './whatsappBroadcast.controller.js';
+} from './conversations/whatsapp-conversation.controller.js';
 import { requireAuth, requireSuperAuth, requireCronAuth } from '../../middleware/auth.js';
 
 export const whatsappRouter = Router();
@@ -92,4 +100,3 @@ whatsappRouter.post('/templates/:id/use', requireAuth, activateTemplate);
 whatsappRouter.get('/campaigns/overview', requireSuperAuth, getBroadcastOverview);
 whatsappRouter.get('/campaigns/logs', requireSuperAuth, getBroadcastLogs);
 whatsappRouter.post('/campaigns/launch', requireSuperAuth, launchBroadcastCampaign);
-

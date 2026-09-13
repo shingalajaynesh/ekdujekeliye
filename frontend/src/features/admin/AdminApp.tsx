@@ -10,7 +10,7 @@ import { EventsPage } from './events/EventsPage';
 import { RegistrationsPage } from './registrations/RegistrationsPage';
 import { WhatsAppPage } from './whatsapp/WhatsAppPage';
 import { WhatsAppInboxPage } from './whatsapp/WhatsAppInboxPage';
-import { VipPassesPage } from './vip/VipPassesPage';
+import { VipPassesPage } from './vip-passes/VipPassesPage';
 import { SettingsPage } from './settings/SettingsPage';
 import { BatchExportModal } from './reports/BatchExportModal';
 import { apiClient } from '../../services/apiClient';

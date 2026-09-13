@@ -1,0 +1,221 @@
+'use client';
+
+import React from 'react';
+import {
+  CheckCircleIcon,
+  AlertTriangleIcon,
+  XIcon,
+  ImageIcon,
+  PhoneIcon
+} from '../../../../components/Icons';
+import { resolveDisplayImageUrl } from '../../../../utils/mediaPresets';
+import { ScanDisplayResult } from '../types';
+
+interface ScanResultCardProps {
+  latestResult: ScanDisplayResult;
+  photoError: boolean;
+  setPhotoError: (err: boolean) => void;
+  onShowPhotoModal: () => void;
+  onDismiss: () => void;
+  deviceId: string;
+}
+
+export const ScanResultCard: React.FC<ScanResultCardProps> = ({
+  latestResult,
+  photoError,
+  setPhotoError,
+  onShowPhotoModal,
+  onDismiss,
+  deviceId
+}) => {
+  return (
+    <div
+      onClick={onDismiss}
+      className={`rounded-3xl p-5 border shadow-2xl transition-all animate-in fade-in-50 duration-200 relative overflow-hidden bg-white cursor-pointer ${
+        latestResult.type === 'VALID' || latestResult.type === 'VALID_OFFLINE'
+          ? 'border-emerald-400 text-emerald-950 ring-4 ring-emerald-500/10'
+          : latestResult.type === 'ALREADY_SCANNED'
+          ? 'border-amber-400 text-amber-950 ring-4 ring-amber-500/15'
+          : 'border-rose-400 text-rose-950 ring-4 ring-rose-500/15'
+      }`}
+      title="Tap anywhere to dismiss and scan next attendee"
+    >
+      {/* Top Status Banner */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-3">
+          {latestResult.type === 'VALID' || latestResult.type === 'VALID_OFFLINE' ? (
+            <div className="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center flex-shrink-0 shadow-md">
+              <CheckCircleIcon className="w-7 h-7" />
+            </div>
+          ) : latestResult.type === 'ALREADY_SCANNED' ? (
+            <div className="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center flex-shrink-0 shadow-md">
+              <AlertTriangleIcon className="w-7 h-7" />
+            </div>
+          ) : (
+            <div className="w-12 h-12 rounded-2xl bg-rose-600 text-white flex items-center justify-center flex-shrink-0 shadow-md">
+              <AlertTriangleIcon className="w-7 h-7" />
+            </div>
+          )}
+
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="text-base sm:text-lg font-black tracking-tight">{latestResult.title}</h3>
+              <span
+                className={`text-[9px] font-black px-2 py-0.5 rounded-md uppercase tracking-wider ${
+                  latestResult.type === 'VALID' || latestResult.type === 'VALID_OFFLINE'
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : latestResult.type === 'ALREADY_SCANNED'
+                    ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                    : 'bg-rose-100 text-rose-800'
+                }`}
+              >
+                {latestResult.type === 'VALID' || latestResult.type === 'VALID_OFFLINE'
+                  ? '2 Adults Admitted'
+                  : latestResult.type === 'WRONG_EVENT'
+                  ? 'Old Seminar / Wrong Batch'
+                  : latestResult.type === 'ALREADY_SCANNED'
+                  ? 'Duplicate Entry'
+                  : latestResult.type}
+              </span>
+            </div>
+            <p className="text-xs text-stone-600 mt-0.5 font-medium">{latestResult.message}</p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onDismiss();
+          }}
+          className="text-stone-400 hover:text-stone-700 p-1.5 rounded-full hover:bg-stone-100 transition-colors"
+          aria-label="Dismiss Card"
+        >
+          <XIcon className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* Attendee Details & Couple Photo Thumbnail */}
+      {(latestResult.coupleName || latestResult.inquiryId || latestResult.passId) && (
+        <div className="mt-4 pt-3.5 border-t border-stone-100">
+          <div className="flex items-start gap-3.5">
+            {/* Couple Photo Thumbnail with fallback & click to expand */}
+            <div
+              className="relative flex-shrink-0 cursor-pointer group"
+              onClick={(e) => {
+                if (latestResult.couplePhoto && !photoError) {
+                  e.stopPropagation();
+                  onShowPhotoModal();
+                }
+              }}
+              title={latestResult.couplePhoto ? "Tap to inspect enlarged photo" : undefined}
+            >
+              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden border-2 border-stone-200 shadow-md bg-stone-100 flex items-center justify-center relative">
+                <img
+                  key={latestResult.passId || latestResult.inquiryId || latestResult.couplePhoto || 'photo'}
+                  src={photoError || !latestResult.couplePhoto ? '/sample_couple.png' : resolveDisplayImageUrl(latestResult.couplePhoto, 'normal')}
+                  alt={latestResult.coupleName || 'Couple Photo'}
+                  onError={() => setPhotoError(true)}
+                  className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105"
+                />
+                {latestResult.couplePhoto && !photoError && (
+                  <div className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors flex items-center justify-center pointer-events-none">
+                    <ImageIcon className="w-5 h-5 text-white opacity-0 group-hover:opacity-100 drop-shadow-md transition-opacity" />
+                  </div>
+                )}
+              </div>
+              {latestResult.isVip && (
+                <span className="absolute -top-1.5 -right-1.5 bg-amber-500 text-stone-950 font-black text-[9px] px-2 py-0.5 rounded-full shadow-xs border border-amber-300">
+                  VIP
+                </span>
+              )}
+            </div>
+
+            {/* Names & VIP Ribbon */}
+            <div className="flex-1 min-w-0 space-y-1">
+              {latestResult.isVip && (
+                <div className="inline-flex items-center gap-1 bg-amber-50 border border-amber-300 text-amber-900 px-2 py-0.5 rounded-md text-[10px] font-black tracking-wider uppercase">
+                  <span>VIP PASS &bull; PRIORITY SEATING</span>
+                </div>
+              )}
+
+              {latestResult.coupleName && (
+                <div className="truncate">
+                  <span className="text-[10px] uppercase font-extrabold text-stone-500 block tracking-wider">
+                    Couple Names
+                  </span>
+                  <span className="font-black text-stone-900 text-base sm:text-lg block leading-tight truncate">
+                    {latestResult.coupleName}
+                  </span>
+                </div>
+              )}
+
+              <div className="flex items-center gap-3 text-xs flex-wrap pt-0.5">
+                {latestResult.inquiryId && (
+                  <span className="font-mono font-black text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200/60 text-[11px]">
+                    {latestResult.inquiryId}
+                  </span>
+                )}
+                {latestResult.phoneNumber && (
+                  <span className="text-[11px] text-stone-600 font-bold flex items-center gap-1">
+                    <PhoneIcon className="w-3 h-3 text-stone-400" />
+                    <span>{latestResult.phoneNumber}</span>
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Gate Device & Operator Audit Strip */}
+          <div className="mt-3 bg-stone-50 border border-stone-200 rounded-xl p-2.5 text-[11px] text-stone-700 space-y-1">
+            <div className="flex items-center justify-between flex-wrap gap-1">
+              <span className="font-bold text-stone-900">
+                Gate Staff: {latestResult.scannedByOperator || 'Gate Staff'} ({latestResult.scannedByDevice || deviceId})
+              </span>
+              <span className="text-stone-500 font-mono text-[10px]">
+                {latestResult.timestamp}
+              </span>
+            </div>
+
+            {latestResult.firstScannedAt && (
+              <div className="text-amber-900 font-bold pt-1 border-t border-amber-200/70 text-[11px] flex items-center justify-between">
+                <span>
+                  First Check-in: {new Date(latestResult.firstScannedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                </span>
+                <span className="text-[10px] text-amber-700 font-mono">
+                  Scan #{latestResult.scanCount || 2}
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Action & Smooth Countdown Bar */}
+      <div className="mt-4 pt-3 border-t border-stone-100 space-y-2">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onDismiss();
+          }}
+          className="w-full py-2.5 bg-stone-900 hover:bg-stone-800 text-white font-extrabold rounded-xl text-xs transition-all shadow-sm cursor-pointer text-center flex items-center justify-center gap-1.5"
+        >
+          <span>Admit Next Couple</span>
+          <span className="text-stone-400 text-[10px] font-medium">(Tap anywhere to scan next)</span>
+        </button>
+
+        {/* CSS countdown progress bar */}
+        <div className="w-full h-1.5 bg-stone-100 rounded-full overflow-hidden">
+          <div
+            key={latestResult.timestamp}
+            className="h-full bg-rose-600 rounded-full"
+            style={{
+              animation: 'shrinkProgress 3600ms linear forwards'
+            }}
+          />
+        </div>
+      </div>
+    </div>
+  );
+};

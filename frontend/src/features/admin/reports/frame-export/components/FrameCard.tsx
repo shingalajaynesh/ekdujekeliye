@@ -1,0 +1,191 @@
+import React from 'react';
+import { Submission } from '../../../../../types';
+import { CheckIcon, DownloadIcon } from '../../../../../components/Icons';
+import { CoordField } from '../types';
+import { LivePreviewCanvas } from './LivePreviewCanvas';
+import { FrameAlignmentSliders } from './FrameAlignmentSliders';
+
+interface FrameCardProps {
+  sub: Submission;
+  isSelected: boolean;
+  onToggleSelect: (id: string) => void;
+  globalFrameImg: HTMLImageElement | null;
+  defaultProgramId?: string;
+  autoSaveState?: 'saving' | 'saved';
+  isSaving: boolean;
+  isSaved: boolean;
+  isAlignOpen: boolean;
+  onToggleAlign: (id: string) => void;
+  onRotatePhoto: (id: string, deltaDeg: number) => void;
+  onSaveSingleAlignment: (sub: Submission) => void;
+  onDownloadSingleFrame: (sub: Submission) => void;
+  onUpdateCoord: (id: string, field: CoordField, val: number) => void;
+}
+
+export const FrameCard: React.FC<FrameCardProps> = ({
+  sub,
+  isSelected,
+  onToggleSelect,
+  globalFrameImg,
+  defaultProgramId,
+  autoSaveState,
+  isSaving,
+  isSaved,
+  isAlignOpen,
+  onToggleAlign,
+  onRotatePhoto,
+  onSaveSingleAlignment,
+  onDownloadSingleFrame,
+  onUpdateCoord
+}) => {
+  const isPaid = sub.status === 'approved' || sub.payment?.status === 'captured';
+
+  return (
+    <div
+      className={`bg-white border rounded-2xl p-3 sm:p-4 transition-all shadow-xs flex flex-col gap-3 ${
+        isSelected
+          ? 'border-amber-400 ring-1 ring-amber-500/20 bg-gradient-to-r from-amber-50/20 to-white'
+          : 'border-slate-200/90 opacity-85 hover:opacity-100'
+      }`}
+    >
+      {/* Top Row: Checkbox + Names + Badges + Action Buttons */}
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex items-start gap-2.5 min-w-0">
+          <input
+            type="checkbox"
+            checked={isSelected}
+            onChange={() => onToggleSelect(sub.inquiryId)}
+            className="w-4 h-4 rounded text-amber-600 accent-amber-600 cursor-pointer mt-0.5 shrink-0"
+            aria-label={`Select ${sub.inquiryId}`}
+          />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <h4 className="font-extrabold text-slate-900 text-xs sm:text-sm leading-tight truncate">
+                {sub.husbandName} &amp; {sub.wifeName} {sub.surname}
+              </h4>
+              <span className="text-[10px] font-extrabold px-1.5 py-0.2 bg-rose-50 text-rose-700 border border-rose-200 rounded-md shrink-0">
+                {sub.inquiryId}
+              </span>
+
+              {/* Payment Status Badge */}
+              {sub.isVip ? (
+                <span className="text-[10px] font-black px-1.5 py-0.2 rounded-md bg-amber-100 text-amber-900 border border-amber-300">
+                  ★ VIP
+                </span>
+              ) : isPaid ? (
+                <span className="text-[10px] font-black px-1.5 py-0.2 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-0.5">
+                  <CheckIcon className="w-2.5 h-2.5" />
+                  <span>PAID</span>
+                </span>
+              ) : (
+                <span className="text-[10px] font-black px-1.5 py-0.2 rounded-md bg-amber-100 text-amber-800 border border-amber-300">
+                  ⏳ PENDING
+                </span>
+              )}
+
+              {/* Print Status Badge */}
+              {sub.frameExportStatus === 'EXPORTED' ? (
+                <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-0.5">
+                  <CheckIcon className="w-2.5 h-2.5" />
+                  <span>Printed</span>
+                </span>
+              ) : sub.frameExportStatus === 'MODIFIED' ? (
+                <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-amber-50 text-amber-700 border border-amber-200 flex items-center gap-0.5">
+                  <span>Modified</span>
+                </span>
+              ) : (
+                <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+                  Unprinted
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-2 mt-0.5 text-slate-500 text-xs">
+              <span>Batch #{sub.frameExportBatch || 1}</span>
+              <span>•</span>
+              <span>{sub.programName || defaultProgramId || 'Session'}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Action buttons on Top Right */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {autoSaveState === 'saving' ? (
+            <span className="text-[9px] font-bold text-amber-600 flex items-center gap-1 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+              <div className="w-2 h-2 border border-amber-600 border-t-transparent rounded-full animate-spin" />
+              <span>Saving...</span>
+            </span>
+          ) : autoSaveState === 'saved' ? (
+            <span className="text-[9px] font-bold text-emerald-700 flex items-center gap-0.5 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+              <CheckIcon className="w-2.5 h-2.5" />
+              <span>Saved</span>
+            </span>
+          ) : null}
+
+          {/* Quick Rotate Button */}
+          <button
+            type="button"
+            onClick={() => onRotatePhoto(sub.inquiryId, 90)}
+            className="px-2 py-1 bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer active:scale-95 shadow-2xs"
+            title="Rotate photo 90° clockwise (Only photo rotates, frame stays fixed)"
+          >
+            <span className="text-sm font-black">↻</span>
+            <span>Rotate{sub.photoRotate ? ` ${sub.photoRotate}°` : ''}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSaveSingleAlignment(sub)}
+            disabled={isSaving}
+            className={`px-2 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 border cursor-pointer ${
+              isSaved
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+            }`}
+            title="Instant Save Zoom, Position & Rotation"
+          >
+            {isSaving ? (
+              <div className="w-3 h-3 border-2 border-slate-600 border-t-transparent rounded-full animate-spin" />
+            ) : isSaved ? (
+              <>
+                <CheckIcon className="w-3 h-3 text-emerald-600" />
+                <span className="hidden sm:inline">Saved</span>
+              </>
+            ) : (
+              <span>Save</span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onDownloadSingleFrame(sub)}
+            className="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer"
+            title="Download single high-res framed PNG"
+          >
+            <DownloadIcon className="w-3 h-3" />
+            <span className="hidden sm:inline">PNG</span>
+          </button>
+
+          {/* Mobile Toggle Alignment Button */}
+          <button
+            type="button"
+            onClick={() => onToggleAlign(sub.inquiryId)}
+            className={`px-2 py-1 rounded-lg text-xs font-bold border transition-all cursor-pointer flex items-center gap-1 sm:hidden ${
+              isAlignOpen
+                ? 'bg-amber-600 text-white border-amber-700'
+                : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-300'
+            }`}
+            title="Toggle Alignment Sliders"
+          >
+            <span>{isAlignOpen ? 'Hide' : 'Align ⚙️'}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Middle: Canvas + Alignment Controls */}
+      <div className="flex flex-col sm:flex-row items-start gap-3 w-full">
+        <LivePreviewCanvas sub={sub} frameImg={globalFrameImg} />
+        <FrameAlignmentSliders sub={sub} onUpdateCoord={onUpdateCoord} isAlignOpen={isAlignOpen} />
+      </div>
+    </div>
+  );
+};

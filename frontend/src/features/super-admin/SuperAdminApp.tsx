@@ -8,7 +8,7 @@ import { SuperAdminDashboard } from './dashboard/SuperAdminDashboard';
 import { ScannerPage } from '../admin/scanner/ScannerPage';
 import { EventsPage } from '../admin/events/EventsPage';
 import { RegistrationsPage } from '../admin/registrations/RegistrationsPage';
-import { VipPassesPage } from '../admin/vip/VipPassesPage';
+import { VipPassesPage } from '../admin/vip-passes/VipPassesPage';
 import { FinancePage } from '../admin/finance/FinancePage';
 import { WhatsAppPage } from '../admin/whatsapp/WhatsAppPage';
 import { WhatsAppInboxPage } from '../admin/whatsapp/WhatsAppInboxPage';

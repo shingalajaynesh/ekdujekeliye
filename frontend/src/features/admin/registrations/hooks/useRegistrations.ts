@@ -1,0 +1,257 @@
+'use client';
+
+import { useState, useEffect, useCallback } from 'react';
+import { useAdmin } from '../../context/AdminContext';
+import { registrationsApi } from '../../../../services/admin/registrationsApi';
+import { mediaApi } from '../../../../services/admin/mediaApi';
+import { Submission } from '../../../../types';
+import toast from 'react-hot-toast';
+import {
+  ViewMode,
+  EntryTypeFilter,
+  ArchivedViewerState,
+  INITIAL_ARCHIVED_VIEWER
+} from '../types';
+
+export function useRegistrations() {
+  const { selectedProgramId, programs, loadingPrograms } = useAdmin();
+
+  const [viewMode, setViewMode] = useState<ViewMode>('all');
+  const [submissions, setSubmissions] = useState<Submission[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [showExportModal, setShowExportModal] = useState(false);
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [paymentFilter, setPaymentFilter] = useState('all');
+  const [attendanceFilter, setAttendanceFilter] = useState('all');
+  const [entryTypeFilter, setEntryTypeFilter] = useState<EntryTypeFilter>('all');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalSubmissions, setTotalSubmissions] = useState(0);
+  const [pageSize, setPageSize] = useState(50);
+  const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [editingSubmission, setEditingSubmission] = useState<Submission | null>(null);
+
+  // Archived Original Google Drive Viewer State
+  const [archivedViewer, setArchivedViewer] = useState<ArchivedViewerState>(INITIAL_ARCHIVED_VIEWER);
+
+  const handleOpenArchivedOriginal = async (registrationId: string, directDriveUrl?: string) => {
+    const fallbackDriveUrl = directDriveUrl || '';
+    setArchivedViewer({
+      isOpen: true,
+      loading: !fallbackDriveUrl,
+      viewerUrl: fallbackDriveUrl,
+      filename: `Photo ${registrationId}`,
+      registrationId,
+      driveUrl: fallbackDriveUrl,
+      isAppsScriptConfigured: false,
+      error: null
+    });
+
+    try {
+      const res = await mediaApi.getViewToken(registrationId);
+      const resolvedDriveUrl = res.driveUrl || (res.fileId ? `https://drive.google.com/open?id=${res.fileId}` : fallbackDriveUrl);
+      setArchivedViewer({
+        isOpen: true,
+        loading: false,
+        viewerUrl: res.viewerUrl || resolvedDriveUrl,
+        filename: res.filename || `Archived Photo ${registrationId}`,
+        registrationId,
+        fileId: res.fileId,
+        driveUrl: resolvedDriveUrl,
+        isAppsScriptConfigured: Boolean(res.isAppsScriptConfigured),
+        error: null
+      });
+    } catch (err: any) {
+      if (fallbackDriveUrl) {
+        setArchivedViewer((prev) => ({ ...prev, loading: false, driveUrl: fallbackDriveUrl }));
+      } else {
+        setArchivedViewer({
+          isOpen: true,
+          loading: false,
+          viewerUrl: '',
+          filename: '',
+          registrationId,
+          error: err.message || 'Archived original unavailable in Google Drive.'
+        });
+      }
+    }
+  };
+
+  const fetchList = useCallback(async (page = 1) => {
+    try {
+      setLoading(true);
+      const isVipParam = entryTypeFilter === 'vip' ? 'true' : entryTypeFilter === 'regular' ? 'false' : undefined;
+      const res = await registrationsApi.getSubmissions({
+        page,
+        limit: pageSize,
+        search: searchQuery,
+        status: statusFilter,
+        paymentStatus: paymentFilter,
+        programId: selectedProgramId,
+        attendance: attendanceFilter,
+        ...(isVipParam !== undefined ? { isVip: isVipParam } : {})
+      });
+
+      setSubmissions(res.submissions || []);
+      setTotalPages(res.totalPages || 1);
+      setTotalSubmissions(res.totalSubmissions || res.total || 0);
+      setCurrentPage(res.currentPage || page);
+    } catch (err) {
+      console.error('Failed to load registrations:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, [pageSize, searchQuery, statusFilter, paymentFilter, selectedProgramId, attendanceFilter, entryTypeFilter]);
+
+  useEffect(() => {
+    if (loadingPrograms && !selectedProgramId) return;
+    if (viewMode === 'all') {
+      fetchList(1);
+    }
+  }, [selectedProgramId, statusFilter, paymentFilter, attendanceFilter, entryTypeFilter, viewMode, pageSize, loadingPrograms, fetchList]);
+
+  // Debounced search
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (viewMode === 'all') {
+        fetchList(1);
+      }
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [searchQuery, viewMode, fetchList]);
+
+  // Silent 6-second live polling for gate attendance synchronization across devices
+  useEffect(() => {
+    if (viewMode !== 'all') return;
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible' && !searchQuery) {
+        const isVipParam = entryTypeFilter === 'vip' ? 'true' : entryTypeFilter === 'regular' ? 'false' : undefined;
+        registrationsApi.getSubmissions({
+          page: currentPage,
+          limit: pageSize,
+          search: searchQuery,
+          status: statusFilter,
+          paymentStatus: paymentFilter,
+          programId: selectedProgramId,
+          attendance: attendanceFilter,
+          ...(isVipParam !== undefined ? { isVip: isVipParam } : {})
+        }).then((res) => {
+          if (res?.submissions) {
+            setSubmissions(res.submissions);
+            setTotalSubmissions(res.totalSubmissions || res.total || 0);
+          }
+        }).catch(() => {});
+      }
+    }, 6000);
+
+    return () => clearInterval(interval);
+  }, [currentPage, selectedProgramId, statusFilter, paymentFilter, attendanceFilter, entryTypeFilter, viewMode, pageSize, searchQuery]);
+
+  const copyPaymentLink = (inquiryId: string) => {
+    const url = `https://www.ekdujekeliye.in/payment/${inquiryId}`;
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(url);
+      setCopiedId(inquiryId);
+      toast.success(`Payment link copied for ${inquiryId}!`);
+      setTimeout(() => setCopiedId(null), 2500);
+    }
+  };
+
+  const handleApprove = async (inquiryId: string) => {
+    try {
+      await registrationsApi.approveSubmission(inquiryId);
+      setSubmissions((prev) =>
+        prev.map((s) => (s.inquiryId === inquiryId ? { ...s, status: 'approved' } : s))
+      );
+      toast.success(`Registration ${inquiryId} approved!`);
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to approve submission.');
+    }
+  };
+
+  const handleReject = async (inquiryId: string) => {
+    const reason = prompt('Enter reason for rejection:');
+    if (reason === null) return;
+    try {
+      await registrationsApi.rejectSubmission(inquiryId, reason);
+      setSubmissions((prev) =>
+        prev.map((s) => (s.inquiryId === inquiryId ? { ...s, status: 'rejected' } : s))
+      );
+      toast.success(`Registration ${inquiryId} marked as rejected.`);
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to reject submission.');
+    }
+  };
+
+  const handleAttendance = async (inquiryId: string, att: 'present' | 'absent' | 'unmarked') => {
+    try {
+      await registrationsApi.markAttendance(inquiryId, att);
+      setSubmissions((prev) =>
+        prev.map((s) => (s.inquiryId === inquiryId ? { ...s, attendance: att } : s))
+      );
+      toast.success(`Attendance marked as ${att.toUpperCase()} for ${inquiryId}`);
+    } catch {
+      toast.error('Failed to update attendance.');
+    }
+  };
+
+  const handleDelete = async (inquiryId: string) => {
+    if (!confirm('Move submission to trash?')) return;
+    try {
+      await registrationsApi.softDelete(inquiryId);
+      toast.success(`Registration ${inquiryId} moved to trash.`);
+      fetchList(currentPage);
+    } catch {
+      toast.error('Failed to delete submission.');
+    }
+  };
+
+  return {
+    selectedProgramId,
+    programs,
+    loadingPrograms,
+    viewMode,
+    setViewMode,
+    submissions,
+    setSubmissions,
+    loading,
+    showExportModal,
+    setShowExportModal,
+    showAddModal,
+    setShowAddModal,
+    searchQuery,
+    setSearchQuery,
+    statusFilter,
+    setStatusFilter,
+    paymentFilter,
+    setPaymentFilter,
+    attendanceFilter,
+    setAttendanceFilter,
+    entryTypeFilter,
+    setEntryTypeFilter,
+    currentPage,
+    setCurrentPage,
+    totalPages,
+    totalSubmissions,
+    setTotalSubmissions,
+    pageSize,
+    setPageSize,
+    selectedImage,
+    setSelectedImage,
+    copiedId,
+    editingSubmission,
+    setEditingSubmission,
+    archivedViewer,
+    setArchivedViewer,
+    handleOpenArchivedOriginal,
+    fetchList,
+    copyPaymentLink,
+    handleApprove,
+    handleReject,
+    handleAttendance,
+    handleDelete
+  };
+}

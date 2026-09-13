@@ -1,0 +1,124 @@
+'use client';
+
+import React from 'react';
+import Link from 'next/link';
+import { TicketIcon } from '../../../components/Icons';
+
+interface NavigationHeaderProps {
+  mobileMenuOpen: boolean;
+  setMobileMenuOpen: (open: boolean) => void;
+  scrollToEvents: (e?: React.MouseEvent) => void;
+}
+
+export function NavigationHeader({
+  mobileMenuOpen,
+  setMobileMenuOpen,
+  scrollToEvents
+}: NavigationHeaderProps) {
+  return (
+    <nav className="sticky top-0 z-50 bg-white/90 backdrop-blur-xl border-b border-stone-200/80 px-6 lg:px-12 py-4 shadow-xs">
+      <div className="max-w-7xl mx-auto flex items-center justify-between">
+        <Link href="/" className="flex items-center gap-3 group">
+          <img
+            src="/logo.png"
+            alt="Ek Duje Ke Liye Logo"
+            className="h-10 md:h-12 w-auto object-contain transition-transform group-hover:scale-105"
+          />
+          <div>
+            <span className="text-lg md:text-xl font-extrabold tracking-wider text-stone-900 uppercase block leading-tight">
+              Ek Duje Ke Liye
+            </span>
+            <span className="text-[10px] tracking-widest text-rose-700 font-bold uppercase block">
+              by Manish Vaghasiya
+            </span>
+          </div>
+        </Link>
+
+        {/* Desktop Nav Links */}
+        <div className="hidden md:flex items-center gap-8 text-sm font-semibold text-stone-600">
+          <a href="#events" className="hover:text-rose-600 transition-colors">Upcoming Events</a>
+          <a href="#experience" className="hover:text-rose-600 transition-colors">The Experience</a>
+          <a href="#about" className="hover:text-rose-600 transition-colors">About Host</a>
+          <a href="#gallery" className="hover:text-rose-600 transition-colors">Gallery</a>
+          <a href="#faq" className="hover:text-rose-600 transition-colors">FAQ</a>
+        </div>
+
+        {/* Header Action */}
+        <div className="hidden md:flex items-center gap-4">
+          <button
+            onClick={scrollToEvents}
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-rose-600 via-rose-500 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition-all shadow-md shadow-rose-600/20 hover:scale-105 active:scale-95 cursor-pointer"
+          >
+            <TicketIcon className="w-4 h-4" />
+            <span>Book Passes</span>
+          </button>
+        </div>
+
+        {/* Mobile Menu Trigger */}
+        <button
+          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+          aria-label="Toggle Navigation Menu"
+          className="md:hidden p-2 text-stone-700 hover:text-stone-950"
+        >
+          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            {mobileMenuOpen ? (
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            ) : (
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+            )}
+          </svg>
+        </button>
+      </div>
+
+      {/* Mobile Menu Drawer */}
+      {mobileMenuOpen && (
+        <div className="md:hidden pt-4 pb-6 px-4 border-t border-stone-200 flex flex-col gap-4 text-sm font-semibold animate-fade-in bg-white/95 backdrop-blur-lg">
+          <button
+            onClick={(e) => {
+              setMobileMenuOpen(false);
+              scrollToEvents(e);
+            }}
+            className="text-left text-stone-700 hover:text-rose-600 py-1 font-semibold cursor-pointer"
+          >
+            Upcoming Events
+          </button>
+          <a
+            href="#experience"
+            onClick={() => setMobileMenuOpen(false)}
+            className="text-stone-700 hover:text-rose-600 py-1"
+          >
+            The Experience
+          </a>
+          <a
+            href="#about"
+            onClick={() => setMobileMenuOpen(false)}
+            className="text-stone-700 hover:text-rose-600 py-1"
+          >
+            About Manish Vaghasiya
+          </a>
+          <a
+            href="#gallery"
+            onClick={() => setMobileMenuOpen(false)}
+            className="text-stone-700 hover:text-rose-600 py-1"
+          >
+            Photo Gallery
+          </a>
+          <a
+            href="#faq"
+            onClick={() => setMobileMenuOpen(false)}
+            className="text-stone-700 hover:text-rose-600 py-1"
+          >
+            FAQ
+          </a>
+          <a
+            href="#events"
+            onClick={() => setMobileMenuOpen(false)}
+            className="w-full py-3 bg-gradient-to-r from-rose-600 to-amber-600 text-white font-bold text-center rounded-xl text-xs uppercase tracking-wider mt-2 shadow-md shadow-rose-600/20"
+          >
+            Book Couple Pass
+          </a>
+        </div>
+      )}
+    </nav>
+  );
+}

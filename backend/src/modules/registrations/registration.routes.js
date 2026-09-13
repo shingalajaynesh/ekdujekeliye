@@ -3,28 +3,36 @@ import multer from 'multer';
 import {
   submitRegistration,
   getRegistrationStatus,
+  getCouplePhotoRedirect,
+  getPaymentScreenshotRedirect
+} from './public-registration.controller.js';
+import {
+  submitVipRequest,
+  manualInviteeRegistration
+} from './vip-registration.controller.js';
+import {
+  adminCreateRegistration,
   approveRegistration,
   rejectRegistration,
   markAttendance,
-  bulkUpdateAttendance,
-  attendanceByAbsentees,
-  bulkMoveSubmissions,
-  manualInviteeRegistration,
   getSubmissionsList,
   getDuplicateSubmissions,
   getTrashSubmissions,
   restoreSubmission,
   permanentDeleteSubmission,
   softDeleteSubmission,
-  updateSubmission,
+  updateSubmission
+} from './admin-registration.controller.js';
+import {
+  bulkUpdateAttendance,
+  attendanceByAbsentees,
   bulkDeleteSubmissions,
   markFramesExported,
-  bulkUpdateFrameAlignments,
-  getCouplePhotoRedirect,
-  getPaymentScreenshotRedirect,
-  submitVipRequest,
-  adminCreateRegistration
-} from './registration.controller.js';
+  bulkUpdateFrameAlignments
+} from './registration-bulk.controller.js';
+import {
+  bulkMoveSubmissions
+} from './registration-transfer.controller.js';
 import { requireAuth } from '../../middleware/auth.js';
 
 const upload = multer({ storage: multer.memoryStorage() });
@@ -63,4 +71,3 @@ registrationRouter.post('/:inquiryId/restore', requireAuth, restoreSubmission);
 registrationRouter.delete('/:inquiryId/permanent', requireAuth, permanentDeleteSubmission);
 registrationRouter.delete('/:inquiryId', requireAuth, softDeleteSubmission);
 registrationRouter.put('/:inquiryId', requireAuth, upload.fields([{ name: 'couplePhoto', maxCount: 1 }]), updateSubmission);
-

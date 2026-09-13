@@ -1,0 +1,428 @@
+import crypto from 'crypto';
+import sharp from 'sharp';
+import { Registration } from '../../models/Registration.js';
+import { Event } from '../../models/Event.js';
+import { VipLink } from '../../models/VipLink.js';
+import { eventService } from '../events/event.service.js';
+import { getNextSequence } from '../../models/Counter.js';
+import { storageService } from '../../services/storage.service.js';
+import { r2Provider } from '../../integrations/r2/r2.provider.js';
+import { qrPassService } from '../passes/qrPass.service.js';
+import { invitationCardService } from '../../services/invitationCard.service.js';
+import { sendUtilityTemplate } from '../../integrations/whatsapp/whatsapp.service.js';
+import { communicationSchedulerService } from '../../services/communicationScheduler.service.js';
+import { clearSubmissionsCache } from './registration.controller.js';
+
+export const manualInviteeRegistration = async (req, res) => {
+  const { husbandName, wifeName, surname, phoneNumber, programId } = req.body;
+  if (!husbandName || !wifeName || !surname || !phoneNumber || !programId) {
+    return res.status(400).json({ error: 'All fields are required.' });
+  }
+
+  const cleanPhone = String(phoneNumber || '').replace(/\D/g, '').slice(-10);
+  if (!cleanPhone || cleanPhone.length !== 10) {
+    return res.status(400).json({ error: 'Please enter a valid 10-digit mobile number.' });
+  }
+
+  try {
+    const program = await Event.findOne({
+      $or: [{ id: programId }, { slug: programId }, { date: programId }]
+    });
+    if (!program) return res.status(404).json({ error: 'Program not found.' });
+
+    const progIdentifiers = [program.id, program.slug, program.date].filter(Boolean);
+    const eventFilter = {
+      $or: [
+        { programId: { $in: progIdentifiers } },
+        ...(program.date ? [{ programDate: program.date }] : [])
+      ]
+    };
+
+    // Duplicate check for VIP / manual invite
+    const existing = await Registration.findOne({
+      phoneNumber: { $in: [cleanPhone, `91${cleanPhone}`, `+91${cleanPhone}`] },
+      ...eventFilter,
+      status: { $ne: 'rejected' },
+      isDeleted: { $ne: true }
+    });
+
+    if (existing) {
+      return res.status(400).json({
+        error: `This mobile number is already registered for this event date (${existing.inquiryId}).`
+      });
+    }
+
+    // Generate authoritative VIP Inquiry ID with event-scoped prefix (e.g. EK06-IP-01) for upcoming events
+    const isUpcoming = Boolean(
+      program.sequenceNumber && (
+        (program.date && program.date >= '2026-09-07') ||
+        ['prog-2026-09-07', 'prog-2026-09-11', 'prog-2026-09-19'].includes(program.id)
+      )
+    );
+
+    const seqPad = String(program.sequenceNumber || 1).padStart(2, '0');
+    const counterKey = isUpcoming ? `manualInquiryNumber_${program.id}` : 'manualInquiryNumber';
+
+    let inquiryId = '';
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const counterVal = await getNextSequence(counterKey);
+      const candidateId = isUpcoming
+        ? `EK${seqPad}-IP-${String(counterVal).padStart(2, '0')}`
+        : `IP-${String(counterVal).padStart(2, '0')}`;
+
+      const exists = await Registration.findOne({ inquiryId: candidateId }).select('_id').lean();
+      if (!exists) {
+        inquiryId = candidateId;
+        break;
+      }
+    }
+
+    if (!inquiryId) {
+      const rand = crypto.randomBytes(2).toString('hex').toUpperCase();
+      inquiryId = isUpcoming ? `EK${seqPad}-IP-${rand}` : `IP-${rand}`;
+    }
+
+    let couplePhotoUrl = '/sample_couple.png';
+    let r2MediaData = null;
+    const couplePhotoFile = req.files && req.files['couplePhoto'] ? req.files['couplePhoto'][0] : null;
+
+    if (couplePhotoFile && couplePhotoFile.buffer) {
+      try {
+        const opaqueMediaId = crypto.randomBytes(16).toString('hex');
+        const eventKey = program.sequenceNumber ? `EK${String(program.sequenceNumber).padStart(2, '0')}` : (inquiryId.split('-')[0] || 'EK06');
+        const baseKey = `prod/events/${eventKey}/registrations/${inquiryId}/couple/${opaqueMediaId}`;
+        const thumbKey = `${baseKey}/thumb.webp`;
+        const normalKey = `${baseKey}/normal.webp`;
+        const largeKey = `${baseKey}/large.webp`;
+
+        // Generate WebP variants via Sharp
+        const [thumbBuf, normBuf, largeBuf] = await Promise.all([
+          sharp(couplePhotoFile.buffer).rotate().resize(240, null, { withoutEnlargement: true }).webp({ quality: 80, effort: 4 }).toBuffer(),
+          sharp(couplePhotoFile.buffer).rotate().resize(720, null, { withoutEnlargement: true }).webp({ quality: 82, effort: 4 }).toBuffer(),
+          sharp(couplePhotoFile.buffer).rotate().resize(1200, null, { withoutEnlargement: true }).webp({ quality: 85, effort: 4 }).toBuffer()
+        ]);
+
+        // Upload directly to private R2 bucket
+        await Promise.all([
+          r2Provider.putObject({ bucket: r2Provider.privateBucket, key: thumbKey, body: thumbBuf, contentType: 'image/webp', cacheControl: 'private, max-age=3600, no-transform' }),
+          r2Provider.putObject({ bucket: r2Provider.privateBucket, key: normalKey, body: normBuf, contentType: 'image/webp', cacheControl: 'private, max-age=3600, no-transform' }),
+          r2Provider.putObject({ bucket: r2Provider.privateBucket, key: largeKey, body: largeBuf, contentType: 'image/webp', cacheControl: 'private, max-age=3600, no-transform' })
+        ]);
+
+        r2MediaData = {
+          status: 'R2_PRIMARY',
+          bucket: r2Provider.privateBucket,
+          isPrivate: true,
+          key: normalKey,
+          thumbKey,
+          normalKey,
+          largeKey,
+          verifiedAt: new Date()
+        };
+        couplePhotoUrl = `/api/media/${inquiryId}/couple-photo?preset=normal`;
+      } catch (uploadErr) {
+        console.error(`[ManualInvitee] Direct private R2 upload failed for ${inquiryId}, falling back to storageService:`, uploadErr.message);
+        try {
+          const base64Data = `data:${couplePhotoFile.mimetype};base64,${couplePhotoFile.buffer.toString('base64')}`;
+          couplePhotoUrl = await storageService.upload({
+            data: base64Data,
+            folder: 'couplePhotos',
+            filename: `${inquiryId}_couple`
+          });
+        } catch (storageErr) {
+          console.error(`[ManualInvitee] Fallback storage upload failed for ${inquiryId}:`, storageErr.message);
+        }
+      }
+    }
+
+    const sub = new Registration({
+      inquiryId,
+      customerToken: crypto.randomBytes(16).toString('hex'),
+      husbandName,
+      wifeName,
+      surname,
+      phoneNumber: cleanPhone,
+      isVip: true,
+      programId: program.id,
+      programName: program.name,
+      programDate: program.date,
+      programTime: program.time || '8:30 PM',
+      couplePhoto: couplePhotoUrl,
+      mediaProvider: r2MediaData ? 'R2' : 'CLOUDINARY',
+      ...(r2MediaData ? { r2Media: r2MediaData } : {}),
+      status: 'approved',
+      payment: {
+        provider: 'manual_invite',
+        status: 'captured',
+        amount: 0,
+        currency: 'INR',
+        paidAt: new Date()
+      }
+    });
+
+    await sub.save();
+
+    // Authoritative Cryptographic Pass Generation for VIP Guest (Async Non-Blocking)
+    qrPassService.ensurePass(sub, program)
+      .then(async () => {
+        const customerName = `${husbandName} & ${wifeName}`.trim();
+        // Generate personalized invitation card for VIP (pass & invitation message, NO payment confirmation)
+        let headerImageUrl = sub.couplePhoto || 'https://www.ekdujekeliye.in/sample_couple.png';
+        try {
+          const cardRes = await invitationCardService.ensureInvitationCardImage(sub, program);
+          if (cardRes && cardRes.cardUrl) {
+            headerImageUrl = cardRes.cardUrl;
+          }
+        } catch (cardErr) {
+          console.warn('[ManualInvitee] Invitation card generation warning:', cardErr.message);
+        }
+
+        await sendUtilityTemplate({
+          recipientPhone: phoneNumber,
+          templateKey: 'edkl_personal_invitation_24h_v2',
+          languageCode: 'en_US',
+          variables: {
+            customerName,
+            eventName: program.name || 'Ek Duje Ke Liye Seminar',
+            eventDate: program.date || 'TBD',
+            eventTime: program.time || '8:30 PM',
+            venue: program.venue || 'Sardar Smruti Bhavan, Surat',
+            registrationId: inquiryId,
+            inquiryId,
+            headerImageUrl
+          },
+          idempotencyKey: `VIP_INVITATION_PASS:${sub._id}:${inquiryId}`,
+          registrationId: sub._id,
+          eventId: program.id,
+          inquiryId,
+          trigger: 'vip_invitation_pass'
+        });
+
+        // Automatically schedule future milestones (48h pass reminder & post-event feedback)
+        await communicationSchedulerService.scheduleRegistrationLifecycle(sub, program);
+      })
+      .catch((passErr) => console.warn('[ManualInvitee] Background Pass or WhatsApp notice:', passErr.message));
+
+    clearSubmissionsCache();
+    res.json({ success: true, data: sub });
+  } catch (err) {
+    console.error('[ManualInvitee] Error creating manual invitee:', err);
+    res.status(500).json({ error: 'Error creating manual invitee.' });
+  }
+};
+
+export const submitVipRequest = async (req, res) => {
+  const { husbandName, wifeName, surname, phoneNumber, programId } = req.body;
+  if (!husbandName || !wifeName || !phoneNumber) {
+    return res.status(400).json({ error: 'Husband name, wife name, and phone number are required.' });
+  }
+
+  const cleanPhone = String(phoneNumber).replace(/\D/g, '').slice(-10);
+  if (!cleanPhone || cleanPhone.length !== 10) {
+    return res.status(400).json({ error: 'Please enter a valid 10-digit mobile number.' });
+  }
+
+  try {
+    // 1. Resolve VIP Link & verify capacity
+    const linkCode = (req.body.linkCode || req.body.code || '').trim().toLowerCase();
+    if (!linkCode) {
+      return res.status(400).json({ error: 'VIP invitation link code is required.' });
+    }
+
+    const vipLink = await VipLink.findOne({ code: linkCode });
+    if (!vipLink) {
+      return res.status(404).json({
+        error: 'Invalid or expired VIP invitation link.'
+      });
+    }
+
+    if (vipLink.status === 'HOUSEFULL' || vipLink.status === 'CLOSED') {
+      return res.status(403).json({
+        error: `HOUSEFULL: આ VIP એન્ટ્રી લિંક (${vipLink.name}) પર રજીસ્ટ્રેશન બંધ છે (Housefull).`,
+        housefull: true,
+        status: vipLink.status
+      });
+    }
+
+    // Live count verification from active database records
+    const liveCount = await Registration.countDocuments({
+      vipLinkCode: vipLink.code,
+      programId: vipLink.programId,
+      isDeleted: { $ne: true }
+    });
+
+    if (vipLink.maxSeats > 0 && liveCount >= vipLink.maxSeats) {
+      vipLink.status = 'HOUSEFULL';
+      vipLink.usedSeats = liveCount;
+      await vipLink.save().catch(() => {});
+      return res.status(403).json({
+        error: `HOUSEFULL: આ લિંક (${vipLink.name}) પર ઉપલબ્ધ તમામ VIP બેઠકો પૂર્ણ થઈ ગઈ છે.`,
+        housefull: true,
+        status: 'HOUSEFULL'
+      });
+    }
+
+    // 2. Resolve Target Event strictly bound to this VIP link
+    const targetProgramId = vipLink.programId || programId;
+    let program = await eventService.getEventBySlug(targetProgramId) || await Event.findOne({
+      $or: [{ id: targetProgramId }, { slug: targetProgramId }]
+    }).lean();
+
+    if (!program) {
+      return res.status(400).json({ error: 'Event slot for this VIP invitation was not found.' });
+    }
+
+    // 3. Prevent duplicate active registrations for this phone number and event
+    const existing = await Registration.findOne({
+      phoneNumber: { $in: [cleanPhone, `91${cleanPhone}`, `+91${cleanPhone}`] },
+      $or: [
+        { programId: { $in: [program.id, program.slug, program.date].filter(Boolean) } },
+        ...(program.date ? [{ programDate: program.date }] : [])
+      ],
+      status: { $ne: 'rejected' },
+      isDeleted: { $ne: true }
+    });
+
+    if (existing) {
+      return res.status(400).json({
+        error: `આ મોબાઇલ નંબર આ ઇવેન્ટ માટે પહેલેથી જ રજીસ્ટર થયેલ છે (${existing.inquiryId}). (Already registered for this date)`
+      });
+    }
+
+    // 4. Generate unique VIP inquiry ID
+    const isUpcoming = Boolean(
+      program.sequenceNumber && (
+        (program.date && program.date >= '2026-09-07') ||
+        ['prog-2026-09-07', 'prog-2026-09-11', 'prog-2026-09-19'].includes(program.id)
+      )
+    );
+
+    const seqPad = String(program.sequenceNumber || 1).padStart(2, '0');
+    const counterKey = isUpcoming ? `manualInquiryNumber_${program.id}` : 'manualInquiryNumber';
+
+    let inquiryId = '';
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const counterVal = await getNextSequence(counterKey);
+      const candidateId = isUpcoming
+        ? `EK${seqPad}-IP-${String(counterVal).padStart(2, '0')}`
+        : `IP-${String(counterVal).padStart(2, '0')}`;
+
+      const exists = await Registration.findOne({ inquiryId: candidateId }).select('_id').lean();
+      if (!exists) {
+        inquiryId = candidateId;
+        break;
+      }
+    }
+
+    if (!inquiryId) {
+      const rand = crypto.randomBytes(2).toString('hex').toUpperCase();
+      inquiryId = isUpcoming ? `EK${seqPad}-IP-${rand}` : `IP-${rand}`;
+    }
+
+    const cleanSurname = (surname || '').trim();
+
+    // 5. Upload Couple Photo if provided
+    let couplePhotoUrl = '/sample_couple.png';
+    let r2MediaData = null;
+    const couplePhotoFile = req.files && req.files['couplePhoto'] ? req.files['couplePhoto'][0] : null;
+
+    if (couplePhotoFile && couplePhotoFile.buffer) {
+      try {
+        const opaqueMediaId = crypto.randomBytes(16).toString('hex');
+        const eventKey = program.sequenceNumber ? `EK${String(program.sequenceNumber).padStart(2, '0')}` : (inquiryId.split('-')[0] || 'EK06');
+        const baseKey = `prod/events/${eventKey}/registrations/${inquiryId}/couple/${opaqueMediaId}`;
+        const thumbKey = `${baseKey}/thumb.webp`;
+        const normalKey = `${baseKey}/normal.webp`;
+        const largeKey = `${baseKey}/large.webp`;
+
+        const [thumbBuf, normBuf, largeBuf] = await Promise.all([
+          sharp(couplePhotoFile.buffer).rotate().resize(240, null, { withoutEnlargement: true }).webp({ quality: 80, effort: 4 }).toBuffer(),
+          sharp(couplePhotoFile.buffer).rotate().resize(720, null, { withoutEnlargement: true }).webp({ quality: 82, effort: 4 }).toBuffer(),
+          sharp(couplePhotoFile.buffer).rotate().resize(1200, null, { withoutEnlargement: true }).webp({ quality: 85, effort: 4 }).toBuffer()
+        ]);
+
+        await Promise.all([
+          r2Provider.putObject({ bucket: r2Provider.privateBucket, key: thumbKey, body: thumbBuf, contentType: 'image/webp', cacheControl: 'private, max-age=3600, no-transform' }),
+          r2Provider.putObject({ bucket: r2Provider.privateBucket, key: normalKey, body: normBuf, contentType: 'image/webp', cacheControl: 'private, max-age=3600, no-transform' }),
+          r2Provider.putObject({ bucket: r2Provider.privateBucket, key: largeKey, body: largeBuf, contentType: 'image/webp', cacheControl: 'private, max-age=3600, no-transform' })
+        ]);
+
+        const publicPhotoUrl = r2Provider.getPublicUrl(normalKey);
+        r2MediaData = {
+          status: 'R2_PRIMARY',
+          bucket: r2Provider.privateBucket,
+          isPrivate: true,
+          key: normalKey,
+          thumbKey,
+          normalKey,
+          largeKey,
+          thumbUrl: publicPhotoUrl,
+          normalUrl: publicPhotoUrl,
+          largeUrl: publicPhotoUrl,
+          verifiedAt: new Date()
+        };
+        couplePhotoUrl = `/api/media/${inquiryId}/couple-photo?preset=normal`;
+      } catch (uploadErr) {
+        console.error(`[submitVipRequest] R2 upload error for ${inquiryId}:`, uploadErr.message);
+      }
+    }
+
+    // 6. Create Registration Document with status: 'pending' (Awaiting Admin Approval)
+    const reg = new Registration({
+      inquiryId,
+      customerToken: crypto.randomBytes(16).toString('hex'),
+      husbandName: husbandName.trim(),
+      wifeName: wifeName.trim(),
+      surname: cleanSurname,
+      phoneNumber: cleanPhone,
+      isVip: true,
+      vipLinkCode: vipLink.code,
+      vipLinkName: vipLink.name,
+      vipCategory: vipLink.category || 'CUSTOM',
+      programId: program.id,
+      programName: program.name,
+      programDate: program.date,
+      programTime: program.time || '8:30 PM',
+      couplePhoto: couplePhotoUrl,
+      mediaProvider: r2MediaData ? 'R2' : 'CLOUDINARY',
+      ...(r2MediaData ? { r2Media: r2MediaData } : {}),
+      status: 'pending',
+      payment: {
+        provider: 'manual_invite',
+        status: 'pending',
+        amount: 0,
+        currency: 'INR'
+      }
+    });
+
+    await reg.save();
+
+    // Increment used seats on dynamic VIP link and mark Housefull if quota reached
+    if (vipLink) {
+      const newUsed = (vipLink.usedSeats || 0) + 1;
+      vipLink.usedSeats = newUsed;
+      if (vipLink.maxSeats > 0 && newUsed >= vipLink.maxSeats) {
+        vipLink.status = 'HOUSEFULL';
+      }
+      await vipLink.save().catch(() => {});
+    }
+
+    clearSubmissionsCache();
+
+    res.json({
+      success: true,
+      inquiryId,
+      status: 'pending',
+      husbandName: reg.husbandName,
+      wifeName: reg.wifeName,
+      programName: reg.programName,
+      programDate: reg.programDate,
+      programTime: reg.programTime,
+      venue: program.venue || '',
+      message: 'VIP registration request submitted successfully! It is pending organizer approval.'
+    });
+  } catch (err) {
+    console.error('[submitVipRequest] Error:', err);
+    res.status(500).json({ error: err.message || 'Server error processing VIP request.' });
+  }
+};

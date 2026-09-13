@@ -1,0 +1,57 @@
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import { whatsappApi } from '../../../../services/admin/whatsappApi';
+import { WhatsappLogItem } from '../types';
+
+export const useWhatsAppLogs = (isActive: boolean) => {
+  const [logs, setLogs] = useState<WhatsappLogItem[]>([]);
+  const [loadingLogs, setLoadingLogs] = useState(false);
+  const [logStatusFilter, setLogStatusFilter] = useState('ALL');
+  const [logSearch, setLogSearch] = useState('');
+
+  const fetchLogs = useCallback(async () => {
+    try {
+      setLoadingLogs(true);
+      const res = await whatsappApi.getLogs(100);
+      if (res && res.logs) {
+        setLogs(res.logs);
+      }
+    } catch (err) {
+      console.error('Failed to refresh logs:', err);
+    } finally {
+      setLoadingLogs(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isActive) {
+      fetchLogs();
+    }
+  }, [isActive, fetchLogs]);
+
+  const filteredLogs = useMemo(() => {
+    return logs.filter((log) => {
+      if (logStatusFilter !== 'ALL' && log.status !== logStatusFilter) return false;
+      if (logSearch) {
+        const q = logSearch.toLowerCase();
+        return (
+          log.recipientPhone?.toLowerCase().includes(q) ||
+          log.inquiryId?.toLowerCase().includes(q) ||
+          log.templateName?.toLowerCase().includes(q) ||
+          log.providerMessageId?.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [logs, logStatusFilter, logSearch]);
+
+  return {
+    logs,
+    loadingLogs,
+    logStatusFilter,
+    setLogStatusFilter,
+    logSearch,
+    setLogSearch,
+    fetchLogs,
+    filteredLogs
+  };
+};

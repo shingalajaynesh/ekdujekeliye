@@ -1,0 +1,90 @@
+'use client';
+
+import React from 'react';
+import { useDigitalPass } from './hooks/useDigitalPass';
+import { PassCard } from './components/PassCard';
+import { PassActions } from './components/PassActions';
+import { SaveToGalleryModal } from './components/SaveToGalleryModal';
+import { AlertTriangleIcon } from '../../components/Icons';
+
+export function DigitalPassPage() {
+  const {
+    inquiryId,
+    pass,
+    loading,
+    error,
+    qrDataUrl,
+    downloading,
+    downloadSuccess,
+    passImageDataUrl,
+    showSaveModal,
+    setShowSaveModal,
+    isIos,
+    handleDownloadPass,
+    handleDownloadInvitation,
+    triggerDirectDownload
+  } = useDigitalPass();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#FAF9F6] flex flex-col items-center justify-center p-4 text-stone-900">
+        <div className="w-10 h-10 border-4 border-rose-600 border-t-transparent rounded-full animate-spin mb-4" />
+        <p className="text-sm font-semibold text-stone-700">Loading your Digital Entry Pass...</p>
+      </div>
+    );
+  }
+
+  if (error || !pass) {
+    return (
+      <div className="min-h-screen bg-[#FAF9F6] flex flex-col items-center justify-center p-4 text-stone-900">
+        <div className="max-w-md w-full bg-white border border-stone-200 rounded-3xl p-6 sm:p-8 text-center space-y-4 shadow-xl">
+          <div className="w-14 h-14 bg-rose-50 text-rose-600 border border-rose-200 rounded-2xl flex items-center justify-center mx-auto">
+            <AlertTriangleIcon className="w-7 h-7" />
+          </div>
+          <h2 className="text-xl font-bold text-stone-900 tracking-tight">Pass Not Available</h2>
+          <p className="text-sm text-stone-600 leading-relaxed">
+            {error || 'The requested digital pass could not be found or payment verification is still pending.'}
+          </p>
+          <div className="pt-2">
+            <a
+              href="/"
+              className="inline-block px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-rose-600/20"
+            >
+              Return to Home
+            </a>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#FAF9F6] text-stone-900 flex flex-col items-center justify-center p-3 sm:p-6 select-none print:bg-white print:text-black">
+      {/* Mobile-First Digital Pass Card */}
+      <PassCard pass={pass} qrDataUrl={qrDataUrl} />
+
+      {/* Action Footer */}
+      <PassActions
+        downloading={downloading}
+        downloadSuccess={downloadSuccess}
+        onDownloadPass={handleDownloadPass}
+        onDownloadInvitation={handleDownloadInvitation}
+      />
+
+      {/* Save to Photos & Gallery Modal (Universal for Android & iOS) */}
+      <SaveToGalleryModal
+        show={showSaveModal}
+        onClose={() => setShowSaveModal(false)}
+        isIos={isIos}
+        passImageDataUrl={passImageDataUrl}
+        inquiryId={pass.inquiryId}
+        onTriggerDownload={triggerDirectDownload}
+      />
+
+      {/* Brand Watermark */}
+      <div className="mt-4 text-center text-xs text-stone-500 font-medium print:hidden">
+        &copy; {new Date().getFullYear()} Ek Duje Ke Liye &bull; All Rights Reserved
+      </div>
+    </div>
+  );
+}

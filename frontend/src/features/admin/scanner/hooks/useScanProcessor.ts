@@ -1,0 +1,423 @@
+'use client';
+
+import { useState, useRef, useEffect, useCallback } from 'react';
+import toast from 'react-hot-toast';
+import { API_BASE_URL } from '../../../../config';
+import { Program } from '../../../../types';
+import {
+  isPassScannedOnThisDevice,
+  saveOfflineScan,
+  OfflineScan,
+  PreparedEventData
+} from '../../../../services/scannerDb';
+import { verifyQrTokenOffline } from '../../../../services/offlineCrypto';
+import { playScanFeedback } from '../../../../services/scannerFeedback';
+import { ScanDisplayResult, ServerGateStats } from '../types';
+
+interface UseScanProcessorProps {
+  activeEventId: string;
+  deviceId: string;
+  isOnline: boolean;
+  currentProgram?: Program;
+  preparedEvent: PreparedEventData | null;
+  refreshLocalStats: () => Promise<void>;
+  fetchServerStats: () => Promise<void>;
+  setServerStats: React.Dispatch<React.SetStateAction<ServerGateStats | null>>;
+  recordAdmittedPass: (passId: string) => void;
+}
+
+export function useScanProcessor({
+  activeEventId,
+  deviceId,
+  isOnline,
+  currentProgram,
+  preparedEvent,
+  refreshLocalStats,
+  fetchServerStats,
+  setServerStats,
+  recordAdmittedPass
+}: UseScanProcessorProps) {
+  const [latestResult, setLatestResult] = useState<ScanDisplayResult | null>(null);
+  const [photoError, setPhotoError] = useState<boolean>(false);
+  const [showPhotoModal, setShowPhotoModal] = useState<boolean>(false);
+  const [manualCode, setManualCode] = useState<string>('');
+  const [manualLoading, setManualLoading] = useState<boolean>(false);
+
+  const sequenceRef = useRef<number>(1);
+  const dismissTimerRef = useRef<any>(null);
+
+  // Auto-dismiss feedback timer (3.6s)
+  useEffect(() => {
+    if (latestResult) {
+      setPhotoError(false);
+      setShowPhotoModal(false);
+      if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
+
+      dismissTimerRef.current = setTimeout(() => {
+        setLatestResult(null);
+      }, 3600);
+    } else {
+      if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
+    }
+
+    return () => {
+      if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
+    };
+  }, [latestResult]);
+
+  const processOnlineScan = useCallback(async (qrToken: string) => {
+    const savedPass = sessionStorage.getItem('adminPassword') || '';
+    const currentSeq = sequenceRef.current++;
+
+    const res = await fetch(`${API_BASE_URL}/api/admin/scanner/scan`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${savedPass}`
+      },
+      body: JSON.stringify({
+        qrToken,
+        eventId: activeEventId,
+        deviceId,
+        deviceSequence: currentSeq,
+        scannedAtDevice: new Date().toISOString()
+      })
+    });
+
+    const data = await res.json().catch(() => ({ error: 'Invalid server response' }));
+
+    if (!res.ok) {
+      playScanFeedback('INVALID');
+      setLatestResult({
+        type: 'INVALID_SIGNATURE',
+        title: res.status >= 500 ? 'SERVER ERROR' : 'SCAN FAILED',
+        message: data.error || data.message || `Server responded with error ${res.status}. Please try again.`,
+        scannedByDevice: deviceId,
+        scannedByOperator: 'Gate Staff',
+        timestamp: new Date().toLocaleTimeString()
+      });
+      return;
+    }
+
+    if (data.liveStats) {
+      setServerStats(data.liveStats);
+    }
+
+    if (data.result === 'VALID') {
+      if (data.passId) {
+        recordAdmittedPass(data.passId);
+      }
+      playScanFeedback('VALID');
+      setLatestResult({
+        type: 'VALID',
+        title: 'ENTRY APPROVED',
+        message: data.message || 'Pass verified and attendance marked.',
+        passId: data.passId,
+        inquiryId: data.inquiryId,
+        coupleName: data.coupleName,
+        couplePhoto: data.couplePhoto,
+        isVip: data.isVip,
+        phoneNumber: data.phoneNumber,
+        slotName: currentProgram?.name,
+        scannedByDevice: data.scannedByDevice || deviceId,
+        scannedByOperator: data.scannedByOperator || 'Gate Staff',
+        timestamp: new Date().toLocaleTimeString()
+      });
+      fetchServerStats();
+    } else if (data.result === 'ALREADY_SCANNED') {
+      playScanFeedback('ALREADY_SCANNED');
+      setLatestResult({
+        type: 'ALREADY_SCANNED',
+        title: 'ALREADY SCANNED (DUPLICATE)',
+        message: `This pass was already checked in at ${
+          data.firstScannedAt ? new Date(data.firstScannedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'an earlier time'
+        }.`,
+        passId: data.passId,
+        inquiryId: data.inquiryId,
+        coupleName: data.coupleName,
+        couplePhoto: data.couplePhoto,
+        isVip: data.isVip,
+        phoneNumber: data.phoneNumber,
+        scannedByDevice: data.scannedByDevice || 'Gate Scanner',
+        scannedByOperator: data.scannedByOperator || 'Gate Staff',
+        firstScannedAt: data.firstScannedAt,
+        scanCount: data.scanCount || 2,
+        timestamp: new Date().toLocaleTimeString()
+      });
+    } else if (data.result === 'WRONG_EVENT') {
+      playScanFeedback('INVALID');
+      setLatestResult({
+        type: 'WRONG_EVENT',
+        title: 'OLD SEMINAR PASS / WRONG BATCH',
+        message: data.message || `Pass is registered for '${data.registeredForEvent || 'another session'}', not the current batch.`,
+        passId: data.passId,
+        inquiryId: data.inquiryId,
+        coupleName: data.coupleName,
+        couplePhoto: data.couplePhoto,
+        isVip: data.isVip,
+        phoneNumber: data.phoneNumber,
+        scannedByDevice: deviceId,
+        scannedByOperator: 'Gate Staff',
+        timestamp: new Date().toLocaleTimeString()
+      });
+    } else if (data.result === 'REVOKED') {
+      playScanFeedback('INVALID');
+      setLatestResult({
+        type: 'INVALID_SIGNATURE',
+        title: 'PASS CANCELLED / REVOKED',
+        message: data.message || 'This pass has been cancelled or revoked.',
+        passId: data.passId,
+        scannedByDevice: deviceId,
+        scannedByOperator: 'Gate Staff',
+        timestamp: new Date().toLocaleTimeString()
+      });
+    } else if (data.result === 'UNKNOWN_PASS') {
+      playScanFeedback('INVALID');
+      setLatestResult({
+        type: 'INVALID_SIGNATURE',
+        title: 'PASS NOT FOUND',
+        message: data.message || 'Pass record not found in system.',
+        scannedByDevice: deviceId,
+        scannedByOperator: 'Gate Staff',
+        timestamp: new Date().toLocaleTimeString()
+      });
+    } else if (data.result === 'INVALID_SIGNATURE') {
+      playScanFeedback('INVALID');
+      setLatestResult({
+        type: 'INVALID_SIGNATURE',
+        title: 'INVALID PASS SIGNATURE',
+        message: data.message || 'Cryptographic signature is invalid or tampered.',
+        scannedByDevice: deviceId,
+        scannedByOperator: 'Gate Staff',
+        timestamp: new Date().toLocaleTimeString()
+      });
+    } else {
+      playScanFeedback('INVALID');
+      setLatestResult({
+        type: 'INVALID_SIGNATURE',
+        title: data.result || 'SCAN REJECTED',
+        message: data.message || data.error || 'Scan could not be processed.',
+        scannedByDevice: deviceId,
+        scannedByOperator: 'Gate Staff',
+        timestamp: new Date().toLocaleTimeString()
+      });
+    }
+  }, [activeEventId, currentProgram?.name, deviceId, fetchServerStats, recordAdmittedPass, setServerStats]);
+
+  const processOfflineScan = useCallback(async (qrToken: string) => {
+    if (!preparedEvent || !preparedEvent.publicKey?.publicKeySpkiBase64) {
+      playScanFeedback('INVALID');
+      setLatestResult({
+        type: 'INVALID_SIGNATURE',
+        title: 'OFFLINE ROSTER MISSING',
+        message: 'This device has not downloaded offline event keys. Connect to network and click Prepare Offline.',
+        scannedByDevice: deviceId,
+        scannedByOperator: 'Gate Staff (Offline)',
+        timestamp: new Date().toLocaleTimeString()
+      });
+      return;
+    }
+
+    const verifyResult = await verifyQrTokenOffline(qrToken, preparedEvent.publicKey.publicKeySpkiBase64);
+    if (!verifyResult.valid || !verifyResult.payload) {
+      playScanFeedback('INVALID');
+      const isCryptoUnavailable = verifyResult.error === 'CRYPTO_UNAVAILABLE';
+      setLatestResult({
+        type: 'INVALID_SIGNATURE',
+        title: isCryptoUnavailable ? 'OFFLINE CRYPTO NOT SUPPORTED' : 'SIGNATURE VERIFICATION FAILED',
+        message: verifyResult.message || `Cryptographic check failed: ${verifyResult.error || 'Invalid token'}`,
+        scannedByDevice: deviceId,
+        scannedByOperator: 'Gate Staff (Offline)',
+        timestamp: new Date().toLocaleTimeString()
+      });
+      return;
+    }
+
+    const payload = verifyResult.payload;
+
+    if (payload.eventId !== activeEventId) {
+      playScanFeedback('INVALID');
+      setLatestResult({
+        type: 'WRONG_EVENT',
+        title: 'WRONG EVENT BATCH',
+        message: 'Pass belongs to a different seminar date or batch.',
+        passId: payload.passId,
+        scannedByDevice: deviceId,
+        scannedByOperator: 'Gate Staff (Offline)',
+        timestamp: new Date().toLocaleTimeString()
+      });
+      return;
+    }
+
+    const isDup = await isPassScannedOnThisDevice(activeEventId, payload.passId);
+    const rosterItem = preparedEvent?.roster?.[payload.passId];
+
+    if (isDup) {
+      playScanFeedback('ALREADY_SCANNED');
+      setLatestResult({
+        type: 'ALREADY_SCANNED',
+        title: 'ALREADY SCANNED ON THIS DEVICE',
+        message: 'Pass has already been admitted through this scanner device.',
+        passId: payload.passId,
+        inquiryId: rosterItem?.inquiryId,
+        coupleName: rosterItem?.coupleName,
+        couplePhoto: rosterItem?.couplePhoto,
+        isVip: rosterItem?.isVip,
+        phoneNumber: rosterItem?.phoneNumber,
+        scannedByDevice: deviceId,
+        scannedByOperator: 'Gate Staff (Offline)',
+        timestamp: new Date().toLocaleTimeString()
+      });
+      return;
+    }
+
+    const currentSeq = sequenceRef.current++;
+    const newScan: OfflineScan = {
+      scanLocalId: `SCN-${deviceId}-${Date.now()}`,
+      qrToken,
+      passId: payload.passId,
+      eventId: activeEventId,
+      deviceId,
+      deviceSequence: currentSeq,
+      scannedAtDevice: new Date().toISOString(),
+      syncStatus: 'PENDING',
+      coupleName: rosterItem?.coupleName,
+      inquiryId: rosterItem?.inquiryId
+    };
+
+    await saveOfflineScan(newScan);
+    await refreshLocalStats();
+
+    playScanFeedback('VALID');
+    setLatestResult({
+      type: 'VALID_OFFLINE',
+      title: 'ENTRY APPROVED (OFFLINE)',
+      message: 'Cryptographic Ed25519 signature verified. Saved to local device roster.',
+      passId: payload.passId,
+      inquiryId: rosterItem?.inquiryId,
+      coupleName: rosterItem?.coupleName || 'Verified Attendee',
+      couplePhoto: rosterItem?.couplePhoto || null,
+      isVip: rosterItem?.isVip || false,
+      phoneNumber: rosterItem?.phoneNumber || '',
+      slotName: currentProgram?.name,
+      scannedByDevice: deviceId,
+      scannedByOperator: 'Gate Staff (Offline)',
+      timestamp: new Date().toLocaleTimeString()
+    });
+  }, [activeEventId, currentProgram?.name, deviceId, preparedEvent, refreshLocalStats]);
+
+  const handleQrDetected = useCallback(async (rawQrToken: string) => {
+    try {
+      if (isOnline) {
+        await processOnlineScan(rawQrToken);
+      } else {
+        await processOfflineScan(rawQrToken);
+      }
+    } catch (err: any) {
+      console.error('Scan processing error:', err);
+      playScanFeedback('INVALID');
+      setLatestResult({
+        type: 'INVALID_SIGNATURE',
+        title: 'Scan Error',
+        message: err.message || 'Error processing scan token.',
+        scannedByDevice: deviceId,
+        scannedByOperator: 'Gate Staff',
+        timestamp: new Date().toLocaleTimeString()
+      });
+    }
+  }, [isOnline, processOnlineScan, processOfflineScan, deviceId]);
+
+  const handleManualSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!manualCode.trim() || !activeEventId) return;
+
+    setManualLoading(true);
+    try {
+      const savedPass = sessionStorage.getItem('adminPassword') || '';
+      const res = await fetch(`${API_BASE_URL}/api/admin/scanner/manual`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${savedPass}`
+        },
+        body: JSON.stringify({
+          identifier: manualCode.trim(),
+          eventId: activeEventId,
+          deviceId
+        })
+      });
+
+      const data = await res.json();
+
+      if (data.liveStats) {
+        setServerStats(data.liveStats);
+      }
+
+      if (data.result === 'VALID') {
+        playScanFeedback('VALID');
+        setLatestResult({
+          type: 'VALID',
+          title: 'MANUAL ENTRY APPROVED',
+          message: data.message || 'Pass verified and attendance marked in database.',
+          passId: data.passId,
+          inquiryId: data.inquiryId,
+          coupleName: data.coupleName,
+          couplePhoto: data.couplePhoto,
+          isVip: data.isVip,
+          phoneNumber: data.phoneNumber,
+          slotName: currentProgram?.name,
+          scannedByDevice: data.scannedByDevice || deviceId,
+          scannedByOperator: data.scannedByOperator || 'Admin',
+          timestamp: new Date().toLocaleTimeString()
+        });
+        setManualCode('');
+        fetchServerStats();
+      } else if (data.result === 'ALREADY_SCANNED') {
+        playScanFeedback('ALREADY_SCANNED');
+        setLatestResult({
+          type: 'ALREADY_SCANNED',
+          title: 'ALREADY SCANNED (DUPLICATE)',
+          message: data.message || 'Pass was previously checked in.',
+          passId: data.passId,
+          inquiryId: data.inquiryId,
+          coupleName: data.coupleName,
+          couplePhoto: data.couplePhoto,
+          isVip: data.isVip,
+          phoneNumber: data.phoneNumber,
+          scannedByDevice: data.scannedByDevice || 'Gate Scanner',
+          scannedByOperator: data.scannedByOperator || 'Gate Staff',
+          firstScannedAt: data.firstScannedAt,
+          timestamp: new Date().toLocaleTimeString()
+        });
+      } else {
+        playScanFeedback('INVALID');
+        setLatestResult({
+          type: 'INVALID_SIGNATURE',
+          title: 'REGISTRATION NOT FOUND',
+          message: data.message || 'No matching Registration No or Pass ID found.',
+          scannedByDevice: deviceId,
+          scannedByOperator: 'Admin',
+          timestamp: new Date().toLocaleTimeString()
+        });
+      }
+    } catch (err: any) {
+      toast.error(`Manual entry error: ${err.message}`);
+    } finally {
+      setManualLoading(false);
+    }
+  };
+
+  return {
+    latestResult,
+    setLatestResult,
+    photoError,
+    setPhotoError,
+    showPhotoModal,
+    setShowPhotoModal,
+    manualCode,
+    setManualCode,
+    manualLoading,
+    handleQrDetected,
+    handleManualSubmit
+  };
+}
