@@ -128,6 +128,7 @@ Generated from the repository on 2026-09-11T13:53:53.263Z. This is a mechanical 
 | `backend/scripts/audit_vip_gaps.js` | 51 | Operational, audit, migration, verification, or maintenance script; inspect header and dry-run behavior before use |
 | `backend/scripts/audit_whatsapp_messages.js` | 50 | Operational, audit, migration, verification, or maintenance script; inspect header and dry-run behavior before use |
 | `backend/scripts/benchmark-admin-read-endpoints.js` | 132 | Operational, audit, migration, verification, or maintenance script; inspect header and dry-run behavior before use |
+| `backend/scripts/broadcast_13sep_special.js` | 268 | Operational broadcast script for 13 September Pandit Dindayal Upadhyay Nagargruh show attendees |
 | `backend/scripts/broadcast_jamnagar_hall_pass.js` | 265 | Operational, audit, migration, verification, or maintenance script; inspect header and dry-run behavior before use |
 | `backend/scripts/broadcast_jamnagar_show.js` | 243 | Operational, audit, migration, verification, or maintenance script; inspect header and dry-run behavior before use |
 | `backend/scripts/broadcast_marketing_cohort.js` | 107 | Operational, audit, migration, verification, or maintenance script; inspect header and dry-run behavior before use |

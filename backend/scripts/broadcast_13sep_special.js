@@ -1,3 +1,14 @@
+/**
+ * 13 September Special Evening Broadcast Script
+ * 
+ * Audience: Confirmed attendees (328 unique contacts) from Pandit Dindayal Upadhyay Nagargruh show.
+ * Template: edkl_13sep_special_evening_mkt_v1 (Meta Approved Marketing Template)
+ * Features:
+ *  - 10-digit mobile number deduplication
+ *  - Idempotent tracking in MongoDB via BROADCAST_13SEP_{phone}
+ *  - Safe rate limiting (100ms per dispatch)
+ *  - Local audit JSON logging in backups/
+ */
 import dns from 'dns';
 if (dns.setDefaultResultOrder) {
   dns.setDefaultResultOrder('ipv4first');
