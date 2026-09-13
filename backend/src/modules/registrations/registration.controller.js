@@ -943,7 +943,7 @@ export const submitVipRequest = async (req, res) => {
       programName: reg.programName,
       programDate: reg.programDate,
       programTime: reg.programTime,
-      venue: program.venue || 'Sardar Patel Smruti Bhavan, Surat',
+      venue: program.venue || '',
       message: 'VIP registration request submitted successfully! It is pending organizer approval.'
     });
   } catch (err) {

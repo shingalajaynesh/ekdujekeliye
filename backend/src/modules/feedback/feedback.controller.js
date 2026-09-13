@@ -49,7 +49,7 @@ export async function getFeedbackForm(req, res) {
       eventName: event?.name || 'Ek Duje Ke Liye Seminar',
       eventDate: event?.date || '',
       eventTime: event?.time || '8:30 PM',
-      eventVenue: event?.venue || 'Sardar Patel Smruti Bhavan, Surat',
+      eventVenue: event?.venue || '',
       isSubmitted: feedback.isSubmitted,
       overallRating: feedback.overallRating || 5,
       contentRating: feedback.contentRating || 5,
