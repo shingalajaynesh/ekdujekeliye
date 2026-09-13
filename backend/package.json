@@ -38,5 +38,9 @@
   },
   "devDependencies": {
     "nodemon": "^3.1.4"
+  },
+  "overrides": {
+    "qs": "^6.16.0"
   }
 }
+
