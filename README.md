@@ -1,5 +1,7 @@
 <div align="center">
-  <img src="frontend/public/logo.png" alt="Ek Duje Ke Liye" width="150" />
+  <a href="https://www.ekdujekeliye.in" target="_blank" rel="noopener noreferrer">
+    <img src="frontend/public/logo.png" alt="Ek Duje Ke Liye" width="160" />
+  </a>
 
   # Ek Duje Ke Liye
 
@@ -8,12 +10,26 @@
   Public registrations · Razorpay payments · Personalized invitations · QR passes  
   Gate scanning · WhatsApp automation · VIP operations · Media archive
 
-  ![Next.js](https://img.shields.io/badge/Next.js-16.2-111827?style=flat-square&logo=next.js)
-  ![React](https://img.shields.io/badge/React-19.2-149ECA?style=flat-square&logo=react&logoColor=white)
-  ![Node.js](https://img.shields.io/badge/Node.js-ESM-339933?style=flat-square&logo=node.js&logoColor=white)
-  ![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?style=flat-square&logo=mongodb&logoColor=white)
-  ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)
+  <br />
+
+  <!-- Core Technology Stack -->
+  <p align="center">
+    <img src="https://img.shields.io/badge/Next.js-000000?style=for-the-badge&logo=nextdotjs&logoColor=white" alt="Next.js" />
+    <img src="https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React" />
+    <img src="https://img.shields.io/badge/Node.js-43853D?style=for-the-badge&logo=node.js&logoColor=white" alt="Node.js" />
+    <img src="https://img.shields.io/badge/MongoDB-4EA94B?style=for-the-badge&logo=mongodb&logoColor=white" alt="MongoDB" />
+    <img src="https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
+  </p>
+
+  <!-- Repository Governance & Health -->
+  <p align="center">
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge" alt="MIT License" /></a>
+    <a href="SECURITY.md"><img src="https://img.shields.io/badge/Security-Policy-brightgreen.svg?style=for-the-badge&logo=shield" alt="Security Policy" /></a>
+    <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-Welcome-orange.svg?style=for-the-badge" alt="Contributing" /></a>
+    <a href="CODE_OF_CONDUCT.md"><img src="https://img.shields.io/badge/Contributor_Covenant-2.1-purple.svg?style=for-the-badge" alt="Code of Conduct" /></a>
+  </p>
 </div>
+
 
 ---
 
@@ -41,6 +57,7 @@ The platform contains a public website, event-admin workspace, super-admin comma
 - [Security and operational safety](#security-and-operational-safety)
 - [Documentation](#documentation)
 - [Contribution workflow](#contribution-workflow)
+- [License](#license)
 
 ## Product capabilities
 
@@ -362,6 +379,10 @@ See [`rules/11-security-privacy-and-observability.md`](rules/11-security-privacy
 | [`docs/GOOGLE_DRIVE_ARCHIVE.md`](docs/GOOGLE_DRIVE_ARCHIVE.md) | Archive workflow and Drive layout |
 | [`docs/RBAC.md`](docs/RBAC.md) | Administrative role boundaries |
 | [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md) | Runtime and resource constraints |
+| [`LICENSE`](LICENSE) | Canonical MIT open-source license |
+| [`SECURITY.md`](SECURITY.md) | Vulnerability disclosure, contact channels, and security policies |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Contributor workflow, invariants, conventional commits, and quality gates |
+| [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) | Contributor Covenant v2.1 code of conduct |
 
 ## Contribution workflow
 
@@ -383,6 +404,12 @@ See [`rules/11-security-privacy-and-observability.md`](rules/11-security-privacy
 - [ ] Responsive, accessibility, loading, empty, and error states are handled
 - [ ] Targeted tests and build/lint pass
 - [ ] No secrets, customer data, live recipients, or unrelated changes are included
+- [ ] No autonomous commit or push: changes remain in working tree until user explicitly directs commit/push
+
+## License
+
+This project is open source and licensed under the terms of the [MIT License](LICENSE).  
+Copyright (c) 2026 **Jaynesh Shingala (Ek Duje Ke Liye)**. All rights reserved.
 
 ---
 
@@ -390,3 +417,4 @@ See [`rules/11-security-privacy-and-observability.md`](rules/11-security-privacy
   <strong>Ek Duje Ke Liye EventOS</strong><br />
   Built for reliable event operations, respectful customer communication, and safe long-term data handling.
 </div>
+

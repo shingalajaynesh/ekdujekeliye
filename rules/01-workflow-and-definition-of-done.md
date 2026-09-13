@@ -36,7 +36,8 @@ A task is complete only when:
 - loading, empty, error, mobile, keyboard, touch, and long-text UI states are checked;
 - focused tests and required lint/build pass;
 - configuration, index, migration, worker, and deployment steps are stated;
-- diff contains no secrets, customer exports, unrelated edits, or accidental mass formatting.
+- diff contains no secrets, customer exports, unrelated edits, or accidental mass formatting;
+- changes remain in the working tree and are never committed or pushed without explicit user direction.
 
 ## Final report format
 

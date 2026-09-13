@@ -52,6 +52,10 @@ Assume a 512 MB backend. Bound queries and batches, stream or redirect large med
 
 Use the change-coupling matrix in the analysis. Update contracts, tests, docs, migrations, and all UI consumers together. “The edited file compiles” is not completion.
 
+### R-011 — Never commit or push without explicit user instruction
+
+Agents and automated tooling must never execute `git commit` or `git push` autonomously. All modifications must remain in the working tree for developer inspection and approval until the user gives explicit, affirmative instruction to commit or push.
+
 ## 2. Mandatory workflow for Antigravity or a developer
 
 ### Before editing

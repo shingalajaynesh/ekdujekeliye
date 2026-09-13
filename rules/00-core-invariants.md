@@ -16,4 +16,5 @@ Rules in this file are mandatory for every change.
 12. **Durability before deletion:** media or data is not deleted until the required durable copy, verification, authorization, and audit evidence exist.
 13. **Preserve user work:** inspect the working tree before editing; never overwrite unrelated changes.
 14. **Evidence before completion:** affected tests, build/lint, migrations, compatibility, and deployment actions are part of the change.
+15. **No autonomous commit or push:** never execute `git commit` or `git push` without explicit, affirmative user instruction. All changes remain staged/unstaged in the working tree for user inspection.
 

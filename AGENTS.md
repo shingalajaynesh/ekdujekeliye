@@ -14,6 +14,7 @@ Non-negotiable invariants:
 - Preserve public inquiry/pass/invitation links and stored identities unless a tested migration is included.
 - Never mass-move or mass-rename application files without completing the phase gate in `rules/14-refactoring-and-migrations.md`.
 - Preserve unrelated working-tree changes.
+- Never run `git commit` or `git push` autonomously; all changes must remain in the working tree for user review unless the user explicitly commands a commit or push.
 
 For frontend work, also follow `frontend/AGENTS.md`, including its requirement to consult the installed Next.js documentation before using framework APIs.
 
