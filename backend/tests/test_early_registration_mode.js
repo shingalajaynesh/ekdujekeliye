@@ -61,8 +61,20 @@ async function runTests() {
     assert(event11?.earlyRegistrationMode === true, '11 September 2026 earlyRegistrationMode is true');
 
     // 2. Submit Early Registration
-    console.log('\n[Test 2] Submitting Early Registration for 7 September 2026...');
-    const testInquiryId = `TEST-EARLY-${Date.now()}`;
+    console.log('\n[Test 2] Submitting Early Registration...');
+    const testEarlyEvent = await Event.create({
+      id: `prog-test-early-${Date.now()}`,
+      name: 'Ek Duje Ke Liye - Test Early Mode',
+      slug: `test-early-${Date.now()}`,
+      date: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      time: '8:30 PM',
+      capacity: 500,
+      isRegistrationOpen: true,
+      isPaymentEnabled: false,
+      earlyRegistrationMode: true,
+      status: 'upcoming'
+    });
+
     const testPhone = '9998887776';
 
     const regResult = await registrationService.createRegistration({
@@ -70,7 +82,7 @@ async function runTests() {
       wifeName: 'Pooja',
       surname: 'Shah',
       phoneNumber: testPhone,
-      programId: event7?.id || 'prog-2026-09-07',
+      programId: testEarlyEvent.id,
       whatsappOptIn: true,
       couplePhotoUrl: 'https://placehold.co/400x400.png'
     });
@@ -117,8 +129,13 @@ async function runTests() {
 
     // Clean up test documents
     console.log('\n[Cleanup] Cleaning test documents...');
-    await Registration.deleteOne({ inquiryId: regResult.inquiryId });
-    await WhatsappMessage.deleteMany({ inquiryId: regResult.inquiryId });
+    if (regResult?.inquiryId) {
+      await Registration.deleteOne({ inquiryId: regResult.inquiryId });
+      await WhatsappMessage.deleteMany({ inquiryId: regResult.inquiryId });
+    }
+    if (testEarlyEvent?.id) {
+      await Event.deleteOne({ id: testEarlyEvent.id });
+    }
     console.log('🧹 Cleaned test records.');
 
   } catch (err) {

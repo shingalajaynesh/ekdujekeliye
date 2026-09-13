@@ -28,12 +28,13 @@ async function runTest() {
       id: testEventId,
       name: 'Ek Duje Ke Liye - Test Normal Mode',
       slug: `test-normal-${Date.now()}`,
-      date: '2026-09-11',
+      date: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
       time: '8:30 PM',
       venue: 'Sardar Patel Smruti Bhavan, Varachha, Surat',
       city: 'Surat',
       price: 1500,
       capacity: 500,
+      sequenceNumber: 6,
       status: 'upcoming',
       isDateFinal: true,
       isRegistrationOpen: true,
@@ -95,13 +96,13 @@ async function runTest() {
     assert.strictEqual(invJobs.length, 0, 'Personalized 48h invitation must NOT be scheduled for event with personalizedInvitationEnabled=false');
     console.log('✓ Verified: 0 Personalized Invitation jobs scheduled (DISABLED_FOR_EVENT).');
 
-    // 7. Verify 24h Event Reminder is ENABLED
+    // 7. Verify Pass Reminder is ENABLED
     const remJobs = await WhatsappMessage.find({
       inquiryId: testRegId,
-      templateName: 'edkl_event_reminder_v1'
+      templateName: { $in: ['edkl_event_pass_reminder_v2', 'edkl_event_reminder_v1'] }
     });
-    assert(remJobs.length > 0, '24h Event reminder must be scheduled');
-    console.log(`✓ Verified: 24h Event Reminder scheduled for ${remJobs[0].scheduledFor}.`);
+    assert(remJobs.length > 0, 'Pass reminder must be scheduled');
+    console.log(`✓ Verified: Pass Reminder scheduled for ${remJobs[0].scheduledFor}.`);
 
     console.log('\n======================================================');
     console.log('🎉 ALL NORMAL PAID MODE VALIDATION TESTS PASSED (100%)');
