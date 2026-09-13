@@ -478,6 +478,27 @@ export const CORE_TEMPLATES = {
         text: 'નમસ્તે {{1}},\n\nતમારું *“એક દૂજે કે લિયે – જામનગર”* કાર્યક્રમ માટેનું રજિસ્ટ્રેશન પૂર્ણ થઈ ગયું છે.\n\nતમારો *Couple Pass હોલ પર જ આપવામાં આવશે*, એટલે અલગથી પાસ લેવા ક્યાંય જવાની જરૂર નથી.\n\n📍 એમ. પી. શાહ ટાઉન હોલ, જામનગર\n📅 આજે, 10 સપ્ટેમ્બર 2026\n⏰ રાત્રે 8:30 વાગ્યે\n\nબસ જોજો હો, ભૂલાય નહીં 😊\n*આજે જ કાર્યક્રમ છે અને હવે આવવાનો સમય થઈ ગયો છે.*\n\nસમયસર હોલ પર આવી જજો.\n\nકોઈ માહિતીની જરૂર હોય તો સંપર્ક કરો:\n8320208784 / 9904225313\n\nEk Duje Ke Liye Team'
       }
     ]
+  },
+
+
+  // 19. 13 September Special Evening Advisory & Guidelines Broadcast (Marketing)
+  edkl_13sep_special_evening_mkt_v1: {
+    key: 'edkl_13sep_special_evening_mkt_v1',
+    metaName: 'edkl_13sep_special_evening_mkt_v1',
+    category: 'MARKETING',
+    section: 'BROADCAST',
+    language: 'gu',
+    purpose: '13 September Special Evening Advisory & Guidelines Broadcast (Marketing)',
+    trigger: 'broadcast_13sep_advisory',
+    bodyVariables: [],
+    buttonVariables: [],
+    requiredVariables: [],
+    components: [
+      {
+        type: 'BODY',
+        text: `❤️ એક ખાસ સાંજ… તમારા ખાસ વ્યક્તિ સાથે ❤️\n\nકેટલીક પળો એવી હોય છે, જે માત્ર પસાર થતી નથી…\nએ યાદ બનીને હંમેશા આપણી સાથે રહે છે. ❤️\n\n“એક બીજાને માટે” એવી જ એક સુંદર સાંજ છે, જ્યાં તમે તમારા જીવનના સૌથી ખાસ વ્યક્તિ સાથે પ્રેમ, લાગણી અને સંબંધની સુંદર પળોને ફરીથી જીવી શકશો. ✨\n\n📌 કૃપા કરીને નીચેની મહત્વપૂર્ણ બાબતોનું ખાસ ધ્યાન રાખશો:\n\n🪑 બેઠક વ્યવસ્થા — વહેલા તે પહેલાના ધોરણે રહેશે.\n\n👑 આગળની 3 લાઈનો ખાસ મહેમાનો માટે આરક્ષિત રહેશે.\n\n🚫 આ કાર્યક્રમ માત્ર Couples માટે છે — Single Entry અને Children માટે Entry નથી.\n\n🎁 તમારા માટે એક નાનું Surprise Gift પણ છે!\nઅમારા Instagram Handle @brotherseventofficial ને Follow કરો અને Show દરમિયાન તમારું Surprise Gift મેળવો. ❤️🎁\n\n🔗 Instagram Link:\nhttps://www.instagram.com/brotherseventofficial/\n\n🕗 Entry: રાત્રે 8:00 વાગ્યાથી શરૂ થશે.\n\nઅને પછી…\nમળીએ 13 સપ્ટેમ્બર , એક એવી સાંજે જ્યાં બે દિલની વાતો અને એક સુંદર સંબંધની લાગણીઓ સાથે ઉજવાશે. ❤️\n\n❤️ મળીએ 13 September…\n\n“એક બીજાને માટે” — એક યાદગાર સાંજ માટે. ✨\n\nઆયોજક:\nસોહમ ગોંડલિયા\nBrothers Event\n\nઆપનો આભાર. 🙏❤️`
+      }
+    ]
   }
 };
 
