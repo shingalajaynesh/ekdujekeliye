@@ -12,6 +12,7 @@ const scanDirectories = [
   path.join(rootDir, 'frontend', 'src', 'components'),
   path.join(rootDir, 'frontend', 'src', 'features'),
   path.join(rootDir, 'backend', 'src', 'modules'),
+  path.join(rootDir, 'backend', 'src', 'routes'),
   path.join(rootDir, 'backend', 'src', 'app.js')
 ];
 

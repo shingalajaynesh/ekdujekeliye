@@ -1,0 +1,96 @@
+import { Router } from 'express';
+
+// System & Diagnostic Routes
+import { systemRouter } from '../modules/system/system.routes.js';
+
+// Domain Module Routers
+import { eventRouter } from '../modules/events/event.routes.js';
+import { registrationRouter } from '../modules/registrations/registration.routes.js';
+import { paymentRouter } from '../modules/payments/payment.routes.js';
+import { whatsappRouter } from '../modules/whatsapp/whatsapp.routes.js';
+import { financeRouter } from '../modules/finance/finance.routes.js';
+import { adminRouter } from '../modules/admin/admin.routes.js';
+import { archiveRouter } from '../modules/archive/archive.routes.js';
+import { backupRouter } from '../modules/backup/backup.routes.js';
+import { mediaRouter } from '../modules/media/media.routes.js';
+import { passRouter } from '../modules/passes/pass.routes.js';
+import { scannerRouter } from '../modules/scanner/scanner.routes.js';
+import { invitationRouter } from '../modules/invitations/invitation.routes.js';
+import { feedbackRouter } from '../modules/feedback/feedback.routes.js';
+import { vipLinkPublicRouter, vipLinkAdminRouter } from '../modules/vip/vipLink.routes.js';
+
+// Legacy Routes & Backward-Compatible Aliases
+import { legacyRouter } from './legacy.routes.js';
+
+// High-Performance Aggregated Discovery Endpoints (V2)
+import { getPublicEvents, getEventBySlug } from '../modules/events/event.controller.js';
+
+export const rootRouter = Router();
+
+// ============================================================================
+// 1. System, Diagnostics & Public Config
+// ============================================================================
+rootRouter.use('/api', systemRouter);
+
+// High-Performance Aggregated Discovery Endpoints
+rootRouter.get('/api/public/home', getPublicEvents);
+rootRouter.get('/api/public/events/:slug', getEventBySlug);
+
+// ============================================================================
+// 2. Domain Module Router Mounts
+// ============================================================================
+
+// Programs / Events / Options / Summary
+rootRouter.use('/api/programs', eventRouter);
+rootRouter.use('/api/events', eventRouter);
+rootRouter.use('/api/admin/events', eventRouter);
+
+// VIP Invite Links
+rootRouter.use('/api/vip-links', vipLinkPublicRouter);
+rootRouter.use('/api/admin/vip-links', vipLinkAdminRouter);
+
+// Registrations & Inquiries
+rootRouter.use('/api/submissions', registrationRouter);
+rootRouter.use('/api/registrations', registrationRouter);
+
+// Payments & Ledger
+rootRouter.use('/api/payments', paymentRouter);
+
+// Passes, Invitations & Attendee Feedback
+rootRouter.use('/api/passes', passRouter);
+rootRouter.use('/api/invitations', invitationRouter);
+rootRouter.use('/api/feedback', feedbackRouter);
+
+// WhatsApp Webhook & Lifecycle Communications
+rootRouter.use('/api/whatsapp', whatsappRouter);
+
+// Event Scanner & Door Staff
+rootRouter.use('/api/admin/scanner', scannerRouter);
+rootRouter.use('/api/scanner', scannerRouter);
+
+// Core Admin Dashboard & System Operations
+rootRouter.use('/api/admin', adminRouter);
+rootRouter.use('/api/super-admin/system', adminRouter);
+
+// Financial Ledger & Revenue Analytics (Strictly Super Admin)
+rootRouter.use('/api/super-admin/finance', financeRouter);
+rootRouter.use('/api/finance', financeRouter);
+
+// Media Uploads, Private Serving & Signed Token Access
+rootRouter.use('/api/admin/media', mediaRouter);
+rootRouter.use('/api/media', mediaRouter);
+
+// Cloud Archive & Lifecycle Management
+rootRouter.use('/api/internal/archive', archiveRouter);
+rootRouter.use('/api/super-admin/archive', archiveRouter);
+rootRouter.use('/api/admin/archive', archiveRouter);
+rootRouter.use('/api/archive', archiveRouter);
+
+// Database Backups & Historical Sync
+rootRouter.use('/api/internal/backups', backupRouter);
+rootRouter.use('/api/super-admin/backups', backupRouter);
+
+// ============================================================================
+// 3. Backward Compatibility & Legacy Aliases
+// ============================================================================
+rootRouter.use(legacyRouter);
