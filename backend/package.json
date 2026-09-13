@@ -1,7 +1,9 @@
 {
   "name": "backend",
   "version": "1.0.0",
-  "description": "Backend API for Form Application",
+  "description": "Backend API for Ek Duje Ke Liye Platform",
+  "author": "Jaynesh Shingala <shingala.jaynesh@gmail.com>",
+  "license": "MIT",
   "main": "index.js",
   "type": "module",
   "scripts": {
