@@ -17,7 +17,9 @@ async function broadcastJamnagarHallPass() {
   console.log(`Filter Mode: ${isPaidOnly ? 'PAID COUPLE PASS ONLY (208)' : 'ALL CSV CONTACTS (470)'}`);
   console.log('================================================================');
 
-  const csvPath = path.resolve(process.cwd(), '../CSV/EK DUJE KE LIYE-Replies-10-9-2026 19-55.csv');
+  const newCsvPath = path.resolve(process.cwd(), '../CSV/Jamnagar - EK DUJE KE LIYE-Replies-10-9-2026 19-55.csv');
+  const legacyCsvPath = path.resolve(process.cwd(), '../CSV/EK DUJE KE LIYE-Replies-10-9-2026 19-55.csv');
+  const csvPath = fs.existsSync(newCsvPath) ? newCsvPath : legacyCsvPath;
   if (!fs.existsSync(csvPath)) {
     console.error('CSV file not found at:', csvPath);
     process.exit(1);

@@ -348,10 +348,10 @@ export const getBroadcastOverview = async (req, res) => {
   try {
     const broadcastFilter = {
       $or: [
-        { trigger: { $in: ['marketing_broadcast', 'jamnagar_hall_pass_broadcast', 'jamnagar_hall_pass_broadcast_retry', 'broadcast_13sep_advisory'] } },
+        { trigger: { $in: ['marketing_broadcast', 'jamnagar_hall_pass_broadcast', 'jamnagar_hall_pass_broadcast_retry', 'broadcast_13sep_advisory', 'vadodara_gallery_broadcast'] } },
         { templateCategory: 'MARKETING' },
-        { templateName: { $in: ['edkl_jamnagar_hall_pass_v1', 'edkl_13sep_special_evening_v1', 'edkl_13sep_special_evening_mkt_v1'] } },
-        { idempotencyKey: { $regex: '^(MKT_BROADCAST|JAMNAGAR|BROADCAST_13SEP)' } }
+        { templateName: { $in: ['edkl_jamnagar_hall_pass_v1', 'edkl_13sep_special_evening_v1', 'edkl_13sep_special_evening_mkt_v1', 'edkl_vadodara_photos_utility_v1'] } },
+        { idempotencyKey: { $regex: '^(MKT_BROADCAST|JAMNAGAR|BROADCAST_13SEP|VADODARA_GALLERY)' } }
       ]
     };
 
@@ -427,6 +427,8 @@ export const getBroadcastOverview = async (req, res) => {
         audience = 'Jamnagar Registrations (CSV 10-9-2026)';
       } else if (c._id === 'edkl_13sep_special_evening_v1' || c._id === 'edkl_13sep_special_evening_mkt_v1') {
         audience = '13 September Attendees (CSV 13-9-2026)';
+      } else if (c._id === 'edkl_vadodara_photos_utility_v1') {
+        audience = 'Vadodara Photo Gallery (CSV 13-9-2026)';
       }
       return {
         id: `camp_${c._id || 'general'}`,
@@ -493,10 +495,10 @@ export const getBroadcastLogs = async (req, res) => {
 
     const filter = {
       $or: [
-        { trigger: { $in: ['marketing_broadcast', 'jamnagar_hall_pass_broadcast', 'jamnagar_hall_pass_broadcast_retry', 'broadcast_13sep_advisory'] } },
+        { trigger: { $in: ['marketing_broadcast', 'jamnagar_hall_pass_broadcast', 'jamnagar_hall_pass_broadcast_retry', 'broadcast_13sep_advisory', 'vadodara_gallery_broadcast'] } },
         { templateCategory: 'MARKETING' },
-        { templateName: { $in: ['edkl_jamnagar_hall_pass_v1', 'edkl_13sep_special_evening_v1', 'edkl_13sep_special_evening_mkt_v1'] } },
-        { idempotencyKey: { $regex: '^(MKT_BROADCAST|JAMNAGAR|BROADCAST_13SEP)' } }
+        { templateName: { $in: ['edkl_jamnagar_hall_pass_v1', 'edkl_13sep_special_evening_v1', 'edkl_13sep_special_evening_mkt_v1', 'edkl_vadodara_photos_utility_v1'] } },
+        { idempotencyKey: { $regex: '^(MKT_BROADCAST|JAMNAGAR|BROADCAST_13SEP|VADODARA_GALLERY)' } }
       ]
     };
 

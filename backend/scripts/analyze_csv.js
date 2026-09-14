@@ -1,7 +1,9 @@
 import fs from 'fs';
 import path from 'path';
 
-const csvPath = path.resolve('../CSV/EK DUJE KE LIYE-Replies-9-9-2026 23-01.csv');
+const newCsvPath = path.resolve('../CSV/Rajkot - EK DUJE KE LIYE-Replies-9-9-2026 23-01.csv');
+const legacyCsvPath = path.resolve('../CSV/EK DUJE KE LIYE-Replies-9-9-2026 23-01.csv');
+const csvPath = fs.existsSync(newCsvPath) ? newCsvPath : legacyCsvPath;
 const content = fs.readFileSync(csvPath, 'utf8');
 const lines = content.split(/\r?\n/).filter(l => l.trim().length > 0);
 const rows = lines.slice(1);

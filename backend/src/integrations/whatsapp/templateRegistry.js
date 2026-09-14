@@ -499,8 +499,44 @@ export const CORE_TEMPLATES = {
         text: `❤️ એક ખાસ સાંજ… તમારા ખાસ વ્યક્તિ સાથે ❤️\n\nકેટલીક પળો એવી હોય છે, જે માત્ર પસાર થતી નથી…\nએ યાદ બનીને હંમેશા આપણી સાથે રહે છે. ❤️\n\n“એક બીજાને માટે” એવી જ એક સુંદર સાંજ છે, જ્યાં તમે તમારા જીવનના સૌથી ખાસ વ્યક્તિ સાથે પ્રેમ, લાગણી અને સંબંધની સુંદર પળોને ફરીથી જીવી શકશો. ✨\n\n📌 કૃપા કરીને નીચેની મહત્વપૂર્ણ બાબતોનું ખાસ ધ્યાન રાખશો:\n\n🪑 બેઠક વ્યવસ્થા — વહેલા તે પહેલાના ધોરણે રહેશે.\n\n👑 આગળની 3 લાઈનો ખાસ મહેમાનો માટે આરક્ષિત રહેશે.\n\n🚫 આ કાર્યક્રમ માત્ર Couples માટે છે — Single Entry અને Children માટે Entry નથી.\n\n🎁 તમારા માટે એક નાનું Surprise Gift પણ છે!\nઅમારા Instagram Handle @brotherseventofficial ને Follow કરો અને Show દરમિયાન તમારું Surprise Gift મેળવો. ❤️🎁\n\n🔗 Instagram Link:\nhttps://www.instagram.com/brotherseventofficial/\n\n🕗 Entry: રાત્રે 8:00 વાગ્યાથી શરૂ થશે.\n\nઅને પછી…\nમળીએ 13 સપ્ટેમ્બર , એક એવી સાંજે જ્યાં બે દિલની વાતો અને એક સુંદર સંબંધની લાગણીઓ સાથે ઉજવાશે. ❤️\n\n❤️ મળીએ 13 September…\n\n“એક બીજાને માટે” — એક યાદગાર સાંજ માટે. ✨\n\nઆયોજક:\nસોહમ ગોંડલિયા\nBrothers Event\n\nઆપનો આભાર. 🙏❤️`
       }
     ]
+  },
+
+  // 20. Vadodara Post-Event Photo Gallery Broadcast (Utility)
+  edkl_vadodara_photos_utility_v1: {
+    key: 'edkl_vadodara_photos_utility_v1',
+    metaName: 'edkl_vadodara_photos_utility_v1',
+    category: 'UTILITY',
+    section: 'BROADCAST',
+    language: 'gu',
+    purpose: 'Vadodara 13-Sep post-event photo gallery link notification',
+    trigger: 'post_event_photos_utility',
+    bodyVariables: ['customerName'],
+    buttonVariables: [],
+    requiredVariables: ['customerName'],
+    components: [
+      {
+        type: 'BODY',
+        text: `નમસ્તે {{1}},\n\n13 સપ્ટેમ્બરના 'એક દુજે કે લિયે' વડોદરા કાર્યક્રમમાં ઉપસ્થિત રહેવા બદલ આપનો ખૂબ ખૂબ આભાર.\n\nકાર્યક્રમ દરમિયાન લેવાયેલા સુંદર ફોટોગ્રાફ્સ હવે તૈયાર છે. આપ નીચે આપેલ લિંક પર ક્લિક કરીને ફોટા જોઈ અને ડાઉનલોડ કરી શકો છો:\n\n🔗 https://events.samaro.ai/ek-dujhe-ke-liye-sep-2026/gallery/media\n\nThank you for attending Ek Duje Ke Liye Vadodara. Your event photo gallery is ready to view at the link above.\n\nઆભાર,\nએક દુજે કે લિયે ટીમ`,
+        example: {
+          body_text: [
+            ['Jayneshbhai']
+          ]
+        }
+      },
+      {
+        type: 'BUTTONS',
+        buttons: [
+          {
+            type: 'URL',
+            text: 'View Photos',
+            url: 'https://events.samaro.ai/ek-dujhe-ke-liye-sep-2026/gallery/media'
+          }
+        ]
+      }
+    ]
   }
 };
+
 
 export const TEMPLATE_REGISTRY = CORE_TEMPLATES;
 

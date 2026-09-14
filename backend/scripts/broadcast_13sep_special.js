@@ -27,9 +27,10 @@ async function broadcast13SepSpecial() {
   console.log(`13 SEPTEMBER SPECIAL EVENING BROADCAST — ${isExecute ? '🔴 LIVE DISPATCH' : '🟡 DRY RUN / AUDIT'}`);
   console.log('================================================================');
 
+  const newCsvPath = path.resolve(process.cwd(), '../CSV/Vadodara - Ek Duje Ke Liye-Replies-13-9-2026 16-32.csv');
   const csvPath = path.resolve(process.cwd(), '../CSV/Ek Duje Ke Liye-Replies-13-9-2026 16-32.csv');
-  const localCsvPath = path.resolve(process.cwd(), 'CSV/Ek Duje Ke Liye-Replies-13-9-2026 16-32.csv');
-  const resolvedPath = fs.existsSync(csvPath) ? csvPath : (fs.existsSync(localCsvPath) ? localCsvPath : 'd:/WEBSITE DEVELOPMENT/ekdujekeliye/CSV/Ek Duje Ke Liye-Replies-13-9-2026 16-32.csv');
+  const localCsvPath = path.resolve(process.cwd(), 'CSV/Vadodara - Ek Duje Ke Liye-Replies-13-9-2026 16-32.csv');
+  const resolvedPath = fs.existsSync(newCsvPath) ? newCsvPath : (fs.existsSync(csvPath) ? csvPath : (fs.existsSync(localCsvPath) ? localCsvPath : 'd:/WEBSITE DEVELOPMENT/ekdujekeliye/CSV/Vadodara - Ek Duje Ke Liye-Replies-13-9-2026 16-32.csv'));
 
   if (!fs.existsSync(resolvedPath)) {
     console.error('CSV file not found at:', resolvedPath);

@@ -14,7 +14,9 @@ async function broadcastJamnagar() {
   console.log(`JAMNAGAR COUPLES SHOW BROADCAST — ${isExecute ? '🔴 LIVE DISPATCH' : '🟡 DRY RUN / ESTIMATE'}`);
   console.log('================================================================');
 
-  const csvPath = path.resolve(process.cwd(), '../CSV/EK DUJE KE LIYE-Replies-9-9-2026 23-01.csv');
+  const newCsvPath = path.resolve(process.cwd(), '../CSV/Rajkot - EK DUJE KE LIYE-Replies-9-9-2026 23-01.csv');
+  const legacyCsvPath = path.resolve(process.cwd(), '../CSV/EK DUJE KE LIYE-Replies-9-9-2026 23-01.csv');
+  const csvPath = fs.existsSync(newCsvPath) ? newCsvPath : legacyCsvPath;
   if (!fs.existsSync(csvPath)) {
     console.error('CSV file not found at:', csvPath);
     process.exit(1);

@@ -10,7 +10,9 @@ import { env } from '../src/config/env.js';
 async function retryRemaining() {
   const isExecute = process.argv.includes('--execute');
 
-  const csvPath = path.resolve(process.cwd(), '../CSV/EK DUJE KE LIYE-Replies-10-9-2026 19-55.csv');
+  const newCsvPath = path.resolve(process.cwd(), '../CSV/Jamnagar - EK DUJE KE LIYE-Replies-10-9-2026 19-55.csv');
+  const legacyCsvPath = path.resolve(process.cwd(), '../CSV/EK DUJE KE LIYE-Replies-10-9-2026 19-55.csv');
+  const csvPath = fs.existsSync(newCsvPath) ? newCsvPath : legacyCsvPath;
   const templateName = 'edkl_jamnagar_hall_pass_v1';
 
   // 1. Connect DB
