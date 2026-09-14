@@ -57,14 +57,14 @@ async function runCompleteE2ETest() {
 
   // Scoped cleanup of previous run if any
   const testEventId = 'prog-test-e2e-2026';
-  const testInquiryId = 'TEST-E2E-01';
+  const testInquiryIds = ['TEST-E2E-01', 'TEST-E2E-02'];
 
   await Event.deleteMany({ id: testEventId });
-  await Registration.deleteMany({ inquiryId: testInquiryId });
-  await Payment.deleteMany({ inquiryId: testInquiryId });
-  await Pass.deleteMany({ inquiryId: testInquiryId });
-  await ScanRecord.deleteMany({ inquiryId: testInquiryId });
-  await WhatsappMessage.deleteMany({ inquiryId: testInquiryId });
+  await Registration.deleteMany({ inquiryId: { $in: testInquiryIds } });
+  await Payment.deleteMany({ inquiryId: { $in: testInquiryIds } });
+  await Pass.deleteMany({ inquiryId: { $in: testInquiryIds } });
+  await ScanRecord.deleteMany({ inquiryId: { $in: testInquiryIds } });
+  await WhatsappMessage.deleteMany({ inquiryId: { $in: testInquiryIds } });
   await WebhookEvent.deleteMany({ eventId: 'evt_test_fake_webhook_999' });
 
   // STEP 2: Razorpay Mode Guard
@@ -249,6 +249,9 @@ async function runCompleteE2ETest() {
 
   // STEP 12: Multi-Device Offline Sync & Deterministic Conflict Resolution
   console.log('\n--- STEP 12: MULTI-DEVICE OFFLINE SYNC & CONFLICT RESOLUTION ---');
+  await Registration.deleteMany({ inquiryId: 'TEST-E2E-02' });
+  await Pass.deleteMany({ inquiryId: 'TEST-E2E-02' });
+  await ScanRecord.deleteMany({ inquiryId: 'TEST-E2E-02' });
   // Create Test Pass 2 for offline conflict test
   const testReg2 = await Registration.create({
     inquiryId: 'TEST-E2E-02',
