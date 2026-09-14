@@ -19,10 +19,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@v4
         with:
           node-version: 22
 
@@ -54,6 +54,8 @@ jobs:
       RAZORPAY_KEY_SECRET: mock_key_secret_12345
       RAZORPAY_WEBHOOK_SECRET: mock_webhook_secret_12345
       WHATSAPP_MODE: mock
+      WHATSAPP_ACCESS_TOKEN: mock_token_12345
+      WHATSAPP_PHONE_NUMBER_ID: mock_phone_12345
       WHATSAPP_TOKEN: mock_token_12345
       WHATSAPP_PHONE_ID: mock_phone_12345
       WHATSAPP_WABA_ID: mock_waba_12345
@@ -65,15 +67,16 @@ jobs:
       R2_ACCESS_KEY_ID: mock_r2_access_key_12345
       R2_SECRET_ACCESS_KEY: mock_r2_secret_key_12345_at_least_32_chars
       R2_ACCOUNT_ID: mock_r2_account_id_12345
+      R2_ENDPOINT: https://mock_r2_account_id_12345.r2.cloudflarestorage.com
       R2_PUBLIC_BUCKET: edkl-public-media
       R2_PRIVATE_BUCKET: edkl-private-media
       R2_PUBLIC_BASE_URL: https://pub-mock.r2.dev
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: 'npm'
@@ -139,10 +142,10 @@ jobs:
       NEXT_PUBLIC_RAZORPAY_KEY_ID: rzp_test_mock_12345
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: 'npm'
