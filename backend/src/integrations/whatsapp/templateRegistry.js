@@ -534,6 +534,76 @@ export const CORE_TEMPLATES = {
         ]
       }
     ]
+  },
+
+  // 21. Bhavnagar 19 September Special Couple Evening Invitation Broadcast (Marketing)
+  edkl_bhavnagar_19sep_invite_v1: {
+    key: 'edkl_bhavnagar_19sep_invite_v1',
+    metaName: 'edkl_bhavnagar_19sep_invite_v1',
+    category: 'MARKETING',
+    section: 'BROADCAST',
+    language: 'gu',
+    purpose: 'Bhavnagar 19-Sep special couple evening personal invitation broadcast with image header',
+    trigger: 'bhavnagar_marketing_broadcast',
+    headerType: 'IMAGE',
+    bodyVariables: ['customerName'],
+    buttonVariables: [],
+    requiredVariables: ['customerName'],
+    components: [
+      {
+        type: 'HEADER',
+        format: 'IMAGE'
+      },
+      {
+        type: 'BODY',
+        text: `❤️ કેમ છો {{1}}, તમારો દોસ્ત Manish Vaghasiya વાત કરું છું.
+
+Bhavnagarના મારા વ્હાલા દોસ્તો, હું આવી રહ્યો છું તમારા શહેર Bhavnagarમાં, એક ખૂબ જ ખાસ સાંજ સાથે — “Ek Duje Ke Liye” ❤️
+
+આ કાર્યક્રમ માત્ર એક seminar નથી. આપણે સાથે બેસીને relationship, understanding, communication અને જીવનસાથી સાથેનો સંબંધ વધુ સુંદર કેવી રીતે બનાવી શકાય તેની દિલથી વાત કરીશું.
+
+📅 Date: Saturday, 19 September 2026
+🕣 Time: 8:30 PM
+📍 Venue: Zaverchand Meghani Auditorium, Bhavnagar
+
+💑 Only for Couples
+🚫 No Single Entry
+🎟️ Couple Pass: ₹1,499/- Only
+
+⚠️ Seats Limited છે, એટલે advance registration જરૂરથી કરાવી લેજો.
+
+🎫 Program Details & Couple Pass Booking:
+https://www.ekdujekeliye.in/event/bhavnagar-19-september-2026
+
+📞 Booking & More Details:
+Piyush Dhanani – 9374055302
+
+Bhavnagar, 19 સપ્ટેમ્બરે મળીએ… તમારા Life Partner સાથે જરૂર આવજો. ❤️
+
+તમારો દોસ્ત,
+Manish Vaghasiya`,
+        example: {
+          body_text: [
+            ['દોસ્ત']
+          ]
+        }
+      },
+      {
+        type: 'BUTTONS',
+        buttons: [
+          {
+            type: 'URL',
+            text: 'Book Couple Pass',
+            url: 'https://www.ekdujekeliye.in/event/bhavnagar-19-september-2026'
+          },
+          {
+            type: 'PHONE_NUMBER',
+            text: 'Call for Booking',
+            phone_number: '+919374055302'
+          }
+        ]
+      }
+    ]
   }
 };
 
