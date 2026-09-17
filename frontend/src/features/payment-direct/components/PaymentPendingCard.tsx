@@ -286,12 +286,12 @@ export function PaymentPendingCard({
           {paying ? (
             <>
               <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-              <span>{isPhonePeEvent ? 'Opening PhonePe Payment...' : 'Opening Razorpay Gateway...'}</span>
+              <span>{isPhonePeEvent ? 'Opening UPI Payment Gateway...' : 'Opening Razorpay Gateway...'}</span>
             </>
           ) : (
             <>
               <TicketIcon className="w-4 h-4" />
-              <span>{isPhonePeEvent ? `Pay ₹${fee} via PhonePe UPI / QR` : `Pay ₹${fee} via Razorpay`}</span>
+              <span>{isPhonePeEvent ? `Pay ₹${fee} via Instant UPI / QR (GPay, PhonePe, Paytm)` : `Pay ₹${fee} via Razorpay`}</span>
             </>
           )}
         </button>

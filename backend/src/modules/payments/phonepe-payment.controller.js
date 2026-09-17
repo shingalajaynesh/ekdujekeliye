@@ -83,7 +83,7 @@ export async function createPhonePeQr(req, res) {
  */
 export async function verifyPhonePePayment(req, res) {
   try {
-    const { inquiryId } = req.body;
+    const { inquiryId, utr } = req.body;
     if (!inquiryId) {
       return res.status(400).json({ error: 'Inquiry ID is required.' });
     }
@@ -133,13 +133,27 @@ export async function verifyPhonePePayment(req, res) {
     }
 
     const expectedAmount = Number(registration.payment?.amount || registration.zonePrice || 0);
-    const minTimestamp = new Date(registration.createdAt).getTime();
+    const minTimestamp = new Date(registration.promoCode?.appliedAt || registration.createdAt).getTime();
 
-    // 2. Query PhonePe transactions via ppp.net.in
+    // Gather all captured/claimed transaction IDs across both DBs to prevent double-spending
+    const [octPayments, priPayments] = await Promise.all([
+      getOct25Database().Payment.find({ status: 'captured' }).select('paymentId orderId').lean().catch(() => []),
+      Payment.find({ status: 'captured' }).select('paymentId orderId').lean().catch(() => [])
+    ]);
+    const claimedTxIds = new Set([
+      ...octPayments.map((p) => p.paymentId),
+      ...octPayments.map((p) => p.orderId),
+      ...priPayments.map((p) => p.paymentId),
+      ...priPayments.map((p) => p.orderId)
+    ].filter(Boolean));
+
+    // 2. Query PhonePe transactions via ppp.net.in with enhanced multi-app & UTR matching
     const matchingTx = await phonePeService.findMatchingTransaction({
       inquiryId: registration.inquiryId,
       expectedAmount,
-      minTimestamp
+      minTimestamp,
+      utr,
+      claimedTxIds
     });
 
     if (!matchingTx) {
@@ -148,7 +162,7 @@ export async function verifyPhonePePayment(req, res) {
         isPaid: false,
         status: registration.status,
         inquiryId: registration.inquiryId,
-        message: 'પેમેન્ટ હજી મળ્યું નથી. જો ખાતામાંથી રકમ કપાઈ ગઈ હોય તો થોડી ક્ષણોમાં આપોઆપ કન્ફર્મ થઈ જશે. (Payment not detected yet. Please allow a few moments).'
+        message: 'પેમેન્ટ હજી મળ્યું નથી. જો ખાતામાંથી રકમ કપાઈ ગઈ હોય તો થોડી ક્ષણોમાં આપોઆપ કન્ફર્મ થઈ જશે. અથવા નીચે તમારો 12-અંકનો UTR / UPI Ref દાખલ કરો.'
       });
     }
 

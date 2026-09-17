@@ -91,12 +91,23 @@ export class PhonePeService {
   }
 
   /**
-   * Scans recent PhonePe transactions to locate a completed transaction matching the inquiry ID and amount
+   * Scans recent PhonePe transactions to locate a completed transaction matching the inquiry ID and amount.
+   * Supports:
+   * 1. Direct UTR / Bank Reference match (when provided or detected)
+   * 2. Exact note match (PhonePe app, BHIM, etc.)
+   * 3. Intelligent auto-match for UPI apps that strip notes (Google Pay, Paytm, etc.)
    */
-  async findMatchingTransaction({ inquiryId, expectedAmount, minTimestamp = 0 }) {
-    if (!inquiryId || !expectedAmount) return null;
+  async findMatchingTransaction({
+    inquiryId,
+    expectedAmount,
+    minTimestamp = 0,
+    utr = null,
+    claimedTxIds = new Set()
+  }) {
+    if (!inquiryId || expectedAmount === undefined || expectedAmount === null) return null;
 
     const cleanInquiry = String(inquiryId).trim().toUpperCase();
+    const cleanUtr = utr ? String(utr).trim().toUpperCase() : null;
     const expectedPaise = Math.round(Number(expectedAmount) * 100);
 
     let transactions = [];
@@ -108,24 +119,64 @@ export class PhonePeService {
       return null;
     }
 
-    for (const t of transactions) {
-      // 1. Payment status check
-      if (t.paymentState !== 'COMPLETED') continue;
+    // Pass 1: Explicit UTR match (Highest Confidence when provided by user)
+    if (cleanUtr) {
+      for (const t of transactions) {
+        if (t.paymentState !== 'COMPLETED') continue;
+        const txId = String(t.transactionId || t.unitId || '').trim();
+        if (claimedTxIds.has(txId)) continue;
 
-      // 2. Exact amount match (in paise)
+        const candidateUtrs = [
+          t.utr,
+          t.bankReferenceNo,
+          t.customerReferenceId,
+          t.transactionId,
+          t.providerReferenceId,
+          ...(Array.isArray(t.instrumentDetails) ? t.instrumentDetails.map((d) => d.utr) : [])
+        ]
+          .filter(Boolean)
+          .map((u) => String(u).trim().toUpperCase());
+
+        if (candidateUtrs.some((u) => u === cleanUtr || u.endsWith(cleanUtr) || cleanUtr.endsWith(u))) {
+          if (Number(t.amount) === expectedPaise) {
+            return t;
+          }
+        }
+      }
+    }
+
+    // Pass 2: Transaction Note / Merchant Order ID match (PhonePe App, Web, etc.)
+    for (const t of transactions) {
+      if (t.paymentState !== 'COMPLETED') continue;
+      const txId = String(t.transactionId || t.unitId || '').trim();
+      if (claimedTxIds.has(txId)) continue;
       if (Number(t.amount) !== expectedPaise) continue;
 
-      // 3. Time window check (allow up to 10 minutes clock drift before registration creation)
-      if (minTimestamp && t.transactionDate) {
-        const earliestAllowed = minTimestamp - (10 * 60 * 1000);
-        if (t.transactionDate < earliestAllowed) continue;
-      }
-
-      // 4. Transaction Note / ID match
       const note = String(t.transactionNote || t.merchantTransactionId || t.merchantOrderId || '').toUpperCase();
       if (note.includes(cleanInquiry)) {
         return t;
       }
+    }
+
+    // Pass 3: Smart Auto-Match for Google Pay (GPay) & UPI Apps that strip custom notes
+    // GPay hardcodes transactionNote: "UPI", or leaves it blank.
+    const earliestAllowed = (minTimestamp ? minTimestamp : Date.now()) - (30 * 60 * 1000); // 30 min window
+
+    for (const t of transactions) {
+      if (t.paymentState !== 'COMPLETED') continue;
+      const txId = String(t.transactionId || t.unitId || '').trim();
+      if (claimedTxIds.has(txId)) continue;
+      if (Number(t.amount) !== expectedPaise) continue;
+
+      if (t.transactionDate && t.transactionDate < earliestAllowed) continue;
+
+      const rawNote = String(t.transactionNote || '').trim().toUpperCase();
+      // Guard: If the transaction note clearly contains ANOTHER registration inquiry ID (e.g. EKDL-), do NOT match
+      const containsOtherInquiry = /EKDL-[A-Z0-9-]+/.test(rawNote) && !rawNote.includes(cleanInquiry);
+      if (containsOtherInquiry) continue;
+
+      // Match unclaimed completed transaction with exact expected amount
+      return t;
     }
 
     return null;

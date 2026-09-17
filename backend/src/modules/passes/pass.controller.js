@@ -5,6 +5,7 @@ import { eventService } from '../events/event.service.js';
 import { mediaService } from '../media/media.service.js';
 import { env } from '../../config/env.js';
 import { formatToDDMMYYYY } from '../../utils/dateFormat.js';
+import { getOct25Database } from '../../db/megaEventDb.js';
 
 /**
  * Get Digital Pass Details by Inquiry ID
@@ -64,7 +65,7 @@ export async function getPassDetails(req, res) {
       });
     }
 
-    const submission = await Registration.findOne({
+    let submission = await Registration.findOne({
       $or: [
         { inquiryId: cleanInquiryId },
         { inquiryId: inquiryId },
@@ -73,6 +74,20 @@ export async function getPassDetails(req, res) {
       ],
       isDeleted: { $ne: true }
     });
+
+    if (!submission) {
+      try {
+        submission = await getOct25Database().Registration.findOne({
+          $or: [
+            { inquiryId: cleanInquiryId },
+            { inquiryId: inquiryId },
+            { previousInquiryId: cleanInquiryId },
+            { previousInquiryId: inquiryId }
+          ],
+          isDeleted: { $ne: true }
+        });
+      } catch {}
+    }
 
     if (!submission) {
       return res.status(404).json({ error: 'Pass not found.' });
