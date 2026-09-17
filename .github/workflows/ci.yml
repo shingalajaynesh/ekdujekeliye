@@ -53,6 +53,7 @@ jobs:
     env:
       APP_ENV: development
       MONGO_URI: mongodb://127.0.0.1:27017/ekdujekeliye_test
+      OCT25_DB_NAME: ekdujekeliye_test_oct25
       RAZORPAY_MODE: test
       RAZORPAY_KEY_ID: rzp_test_mock_12345
       RAZORPAY_KEY_SECRET: mock_key_secret_12345
@@ -66,6 +67,8 @@ jobs:
       WHATSAPP_WEBHOOK_VERIFY_TOKEN: mock_verify_token
       ADMIN_PASSWORD: mock_admin_password
       SUPER_ADMIN_PASSWORD: mock_super_admin_password
+      STAFF_PASSWORD: mock_staff_password
+      STAFF_SESSION_SECRET: mock_staff_session_secret_at_least_32_chars
       JWT_SECRET: mock_jwt_secret_at_least_32_characters_long
       CRON_SECRET: mock_cron_secret_12345
       R2_ACCESS_KEY_ID: mock_r2_access_key_12345
