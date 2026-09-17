@@ -10,7 +10,11 @@ import { env } from '../config/env.js';
  * Uses Mongoose connection pooling via useDb with caching.
  */
 export function getOct25Database(customDbName = null) {
-  const dbName = customDbName || env.OCT25_DB_NAME || 'ekdujekeliye_oct25';
+  const fallbackDbName = env.APP_ENV === 'production' ? 'ekdujekeliye_oct25' : 'ekdujekeliye_test_oct25';
+  let dbName = customDbName || env.OCT25_DB_NAME || fallbackDbName;
+  if (env.APP_ENV !== 'production' && dbName === 'ekdujekeliye_oct25') {
+    dbName = env.OCT25_DB_NAME || 'ekdujekeliye_test_oct25';
+  }
   if (!dbName) {
     throw new Error('Dedicated event database is not configured.');
   }
@@ -48,9 +52,13 @@ export function resolveModelsForEvent(eventOrId) {
   );
 
   if (isMega) {
-    const targetDb = (typeof eventOrId === 'object' && eventOrId.targetDatabase && eventOrId.targetDatabase !== 'primary' && eventOrId.targetDatabase !== 'default')
+    const fallbackDbName = env.APP_ENV === 'production' ? 'ekdujekeliye_oct25' : 'ekdujekeliye_test_oct25';
+    let targetDb = (typeof eventOrId === 'object' && eventOrId.targetDatabase && eventOrId.targetDatabase !== 'primary' && eventOrId.targetDatabase !== 'default')
       ? eventOrId.targetDatabase
-      : (env.OCT25_DB_NAME || 'ekdujekeliye_oct25');
+      : (env.OCT25_DB_NAME || fallbackDbName);
+    if (env.APP_ENV !== 'production' && targetDb === 'ekdujekeliye_oct25') {
+      targetDb = env.OCT25_DB_NAME || 'ekdujekeliye_test_oct25';
+    }
     return getOct25Database(targetDb);
   }
 
