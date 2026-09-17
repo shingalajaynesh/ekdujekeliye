@@ -5,7 +5,7 @@ import { eventService } from '../events/event.service.js';
 import { communicationSchedulerService } from '../../services/communicationScheduler.service.js';
 import { verifyWebhookSignature, getRazorpayKeyId } from '../../integrations/razorpay/razorpay.service.js';
 import { env } from '../../config/env.js';
-import { getOct25Database } from '../../db/megaEventDb.js';
+import { getOct25Database, resolveModelsForEvent } from '../../db/megaEventDb.js';
 
 export const createOrder = async (req, res) => {
   const { inquiryId, customerToken } = req.body;
@@ -136,7 +136,7 @@ export const getPaymentStatus = async (req, res) => {
   try {
     if (!inquiryId) return res.status(400).json({ error: 'Inquiry ID is required.' });
     const formattedId = String(inquiryId).trim();
-    const submission = await Registration.findOne({
+    let submission = await Registration.findOne({
       $or: [
         { inquiryId: formattedId },
         { inquiryId: formattedId.toUpperCase() },
@@ -145,6 +145,22 @@ export const getPaymentStatus = async (req, res) => {
       ],
       isDeleted: { $ne: true }
     }).lean();
+
+    if (!submission) {
+      try {
+        submission = await getOct25Database().Registration.findOne({
+          $or: [
+            { inquiryId: formattedId },
+            { inquiryId: formattedId.toUpperCase() },
+            { previousInquiryId: formattedId },
+            { previousInquiryId: formattedId.toUpperCase() }
+          ],
+          isDeleted: { $ne: true }
+        }).lean();
+      } catch {
+        submission = null;
+      }
+    }
 
     if (!submission) return res.status(404).json({ error: 'Registration not found.' });
 
@@ -169,7 +185,8 @@ export const getPaymentStatus = async (req, res) => {
 
       const progIdentifiers = [program.id, program.slug, submission.programId, program.date, submission.programDate].filter(Boolean);
       const capacity = program.capacity && program.capacity > 0 ? program.capacity : 1000;
-      const approvedCount = await Registration.countDocuments({
+      const RegModelToUse = resolveModelsForEvent(submission.programId).Registration;
+      const approvedCount = await RegModelToUse.countDocuments({
         $or: [
           { programId: { $in: progIdentifiers } },
           ...(submission.programDate ? [{ programDate: submission.programDate }] : []),
