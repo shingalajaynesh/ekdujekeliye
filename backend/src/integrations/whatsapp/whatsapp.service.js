@@ -103,7 +103,7 @@ export async function sendWhatsAppMessage(rawParams = {}) {
     trigger = 'manual',
     messageType = null,
     executionSource = 'NORMAL',
-    providerMode = 'META'
+    providerMode = rawParams.providerMode || ((env.WHATSAPP_MODE === 'mock' || env.WHATSAPP_MODE === 'test') ? 'MOCK' : 'META')
   } = rawParams;
 
   const templateKey = rawParams.templateKey || rawParams.templateName;
@@ -132,10 +132,11 @@ export async function sendWhatsAppMessage(rawParams = {}) {
   const maskedPhone = maskPhoneNumber(normalizedPhone);
   const phoneHash = hashPhoneNumber(normalizedPhone);
 
-  // 3. Test Mode Allowlist Guard (Blocks Meta dispatch to non-allowlisted numbers in non-production)
+  // 3. Test Mode Allowlist Guard (Blocks real Meta dispatch to non-allowlisted numbers in non-production)
   const isTestRunner = typeof process !== 'undefined' && Array.isArray(process.argv) && process.argv.some(arg => typeof arg === 'string' && (arg.includes('tests/') || arg.includes('tests\\')));
   const isBroadcast = trigger === 'marketing_broadcast' || executionSource === 'BROADCAST';
-  const isMetaAttempt = providerMode === 'META' || (!providerMode && env.WHATSAPP_MODE !== 'mock');
+  const isExplicitMeta = rawParams.providerMode === 'META';
+  const isMetaAttempt = isExplicitMeta || (providerMode === 'META' && env.WHATSAPP_MODE === 'test');
   const isNonProd = env.APP_ENV !== 'production' || env.WHATSAPP_MODE !== 'production';
 
   if (isMetaAttempt && !isBroadcast && isNonProd) {
