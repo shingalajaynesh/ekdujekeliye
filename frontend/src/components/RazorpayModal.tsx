@@ -1,5 +1,37 @@
 'use client';
 
+interface RazorpaySuccessResponse {
+  razorpay_payment_id: string;
+  razorpay_order_id: string;
+  razorpay_signature: string;
+}
+
+interface RazorpayErrorResponse {
+  error: {
+    code?: string;
+    description?: string;
+    source?: string;
+    step?: string;
+    reason?: string;
+    metadata?: Record<string, unknown>;
+  };
+}
+
+interface RazorpayInstance {
+  open: () => void;
+  on: (event: string, handler: (response: RazorpayErrorResponse) => void) => void;
+}
+
+interface RazorpayConstructor {
+  new (options: unknown): RazorpayInstance;
+}
+
+declare global {
+  interface Window {
+    Razorpay?: RazorpayConstructor;
+  }
+}
+
 /**
  * Utility to dynamically load the Razorpay Standard Checkout SDK script
  */
@@ -11,7 +43,7 @@ export const loadRazorpayScript = (): Promise<boolean> => {
     if (typeof window === 'undefined') {
       return resolve(false);
     }
-    if ((window as any).Razorpay) {
+    if (window.Razorpay) {
       return resolve(true);
     }
     const script = document.createElement('script');
@@ -48,12 +80,8 @@ export interface RazorpayOptions {
     email?: string;
   };
   notes?: Record<string, string>;
-  onSuccess: (response: {
-    razorpay_payment_id: string;
-    razorpay_order_id: string;
-    razorpay_signature: string;
-  }) => void;
-  onFailure?: (error: any) => void;
+  onSuccess: (response: RazorpaySuccessResponse) => void;
+  onFailure?: (error: unknown) => void;
   onDismiss?: () => void;
 }
 
@@ -68,7 +96,7 @@ export const openRazorpayModal = async (options: RazorpayOptions): Promise<boole
     return false;
   }
   const isLoaded = await loadRazorpayScript();
-  if (!isLoaded || !(window as any).Razorpay) {
+  if (!isLoaded || !window.Razorpay) {
     toast.error('Failed to load Razorpay Checkout SDK. Please check your internet connection.');
     return false;
   }
@@ -98,7 +126,7 @@ export const openRazorpayModal = async (options: RazorpayOptions): Promise<boole
         }
       }
     },
-    handler: (response: any) => {
+    handler: (response: RazorpaySuccessResponse) => {
       if (options.onSuccess) {
         options.onSuccess({
           razorpay_payment_id: response.razorpay_payment_id,
@@ -110,8 +138,8 @@ export const openRazorpayModal = async (options: RazorpayOptions): Promise<boole
   };
 
   try {
-    const rzp = new (window as any).Razorpay(razorpayOptions);
-    rzp.on('payment.failed', (response: any) => {
+    const rzp = new window.Razorpay(razorpayOptions);
+    rzp.on('payment.failed', (response: RazorpayErrorResponse) => {
       console.error('[Razorpay Checkout Error]:', response.error);
       if (options.onFailure) {
         options.onFailure(response.error);

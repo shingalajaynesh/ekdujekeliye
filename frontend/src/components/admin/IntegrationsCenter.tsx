@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { API_BASE_URL } from '../../config';
 import { ShieldCheckIcon, RefreshCwIcon } from '../Icons';
 
@@ -18,10 +18,19 @@ interface IntegrationsData {
     configured: boolean;
     webhookConfigured: boolean;
     status: string;
+    lastPaymentAt?: string | null;
+    lastWebhookAt?: string | null;
+  };
+  r2: {
+    name: string;
+    configured: boolean;
+    webhookConfigured: boolean;
+    status: string;
   };
   cloudinary: {
     name: string;
     configured: boolean;
+    webhookConfigured: boolean;
     status: string;
   };
   googleDrive: {
@@ -41,26 +50,26 @@ export const IntegrationsCenter = ({ authPassword }: { authPassword: string }) =
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchIntegrations = async () => {
+  const fetchIntegrations = useCallback(async (showLoading = false) => {
     try {
-      setLoading(true);
-      setError(null);
+      if (showLoading) setLoading(true);
       const res = await fetch(`${API_BASE_URL}/api/admin/system/integrations`, {
         headers: { Authorization: `Bearer ${authPassword}` }
       });
       if (!res.ok) throw new Error('Failed to retrieve integrations status.');
       const result = await res.json();
       setData(result.integrations);
-    } catch (err: any) {
-      setError(err.message || 'Error fetching integrations.');
+      setError(null);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error fetching integrations.');
     } finally {
       setLoading(false);
     }
-  };
+  }, [authPassword]);
 
   useEffect(() => {
     fetchIntegrations();
-  }, [authPassword]);
+  }, [fetchIntegrations]);
 
   return (
     <div className="space-y-6">
@@ -76,7 +85,7 @@ export const IntegrationsCenter = ({ authPassword }: { authPassword: string }) =
           </p>
         </div>
         <button
-          onClick={fetchIntegrations}
+          onClick={() => fetchIntegrations(true)}
           disabled={loading}
           className="p-2.5 min-h-[42px] min-w-[42px] bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-all cursor-pointer flex items-center justify-center self-end sm:self-auto"
           title="Refresh Status"

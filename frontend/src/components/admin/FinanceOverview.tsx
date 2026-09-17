@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { API_BASE_URL } from '../../config';
 import { DollarSignIcon, DownloadIcon, RefreshCwIcon } from '../Icons';
 import toast from 'react-hot-toast';
@@ -26,15 +26,20 @@ interface FinanceData {
   }>;
 }
 
-export const FinanceOverview = ({ authPassword, selectedProgramId }: { authPassword: string; selectedProgramId?: string }) => {
+export const FinanceOverview = ({
+  authPassword,
+  selectedProgramId
+}: {
+  authPassword: string;
+  selectedProgramId?: string;
+}) => {
   const [data, setData] = useState<FinanceData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchFinance = async () => {
+  const fetchFinance = useCallback(async (showLoading = false) => {
     try {
-      setLoading(true);
-      setError(null);
+      if (showLoading) setLoading(true);
       const url = selectedProgramId && selectedProgramId !== 'all'
         ? `${API_BASE_URL}/api/finance/overview?programId=${encodeURIComponent(selectedProgramId)}`
         : `${API_BASE_URL}/api/finance/overview`;
@@ -64,16 +69,17 @@ export const FinanceOverview = ({ authPassword, selectedProgramId }: { authPassw
         pendingAmount: pendingVal,
         eventBreakdown: raw.eventBreakdown || []
       });
-    } catch (err: any) {
-      setError(err.message || 'Error fetching financial summary.');
+      setError(null);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error fetching financial summary.');
     } finally {
       setLoading(false);
     }
-  };
+  }, [authPassword, selectedProgramId]);
 
   useEffect(() => {
     fetchFinance();
-  }, [authPassword, selectedProgramId]);
+  }, [fetchFinance]);
 
   const handleExportCSV = () => {
     if (!data) return;
@@ -220,7 +226,7 @@ export const FinanceOverview = ({ authPassword, selectedProgramId }: { authPassw
             <span>Export PDF</span>
           </button>
           <button
-            onClick={fetchFinance}
+            onClick={() => fetchFinance(true)}
             disabled={loading}
             className="p-2.5 min-h-[40px] min-w-[40px] bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-all cursor-pointer flex items-center justify-center border border-slate-200"
             title="Refresh Finance Data"

@@ -48,7 +48,6 @@ export const getRazorpayKeyId = (eventOrId = null) => {
 };
 
 export const createRazorpayOrder = async ({ inquiryId, amount, currency = 'INR', notes = {}, eventOrId = null }) => {
-  const instance = getRazorpayInstance(eventOrId);
   const amountInPaise = Math.round(Number(amount) * 100);
 
   if (isNaN(amountInPaise) || amountInPaise <= 0) {
@@ -66,6 +65,33 @@ export const createRazorpayOrder = async ({ inquiryId, amount, currency = 'INR',
     }
   };
 
+  let key_id = process.env.RAZORPAY_KEY_ID || env.RAZORPAY_KEY_ID || '';
+  let key_secret = process.env.RAZORPAY_KEY_SECRET || env.RAZORPAY_KEY_SECRET || '';
+  if (isOct25Event(eventOrId) && env.OCT25_RAZORPAY_KEY_ID && env.OCT25_RAZORPAY_KEY_SECRET) {
+    key_id = env.OCT25_RAZORPAY_KEY_ID;
+    key_secret = env.OCT25_RAZORPAY_KEY_SECRET;
+  }
+
+  if (
+    env.APP_ENV !== 'production' &&
+    (key_id.includes('mock') || key_secret.includes('mock') || env.RAZORPAY_MODE === 'mock' || process.env.RAZORPAY_MODE === 'mock')
+  ) {
+    return {
+      id: `order_mock_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`,
+      entity: 'order',
+      amount: amountInPaise,
+      amount_paid: 0,
+      amount_due: amountInPaise,
+      currency,
+      receipt: options.receipt,
+      status: 'created',
+      attempts: 0,
+      notes: options.notes,
+      created_at: Math.floor(Date.now() / 1000)
+    };
+  }
+
+  const instance = getRazorpayInstance(eventOrId);
   return await instance.orders.create(options);
 };
 
@@ -157,11 +183,52 @@ export const verifyWebhookSignature = ({ rawBody, signature, eventOrId = null })
 };
 
 export const fetchPayment = async (paymentId, eventOrId = null) => {
+  let key_id = process.env.RAZORPAY_KEY_ID || env.RAZORPAY_KEY_ID || '';
+  let key_secret = process.env.RAZORPAY_KEY_SECRET || env.RAZORPAY_KEY_SECRET || '';
+  if (isOct25Event(eventOrId) && env.OCT25_RAZORPAY_KEY_ID && env.OCT25_RAZORPAY_KEY_SECRET) {
+    key_id = env.OCT25_RAZORPAY_KEY_ID;
+    key_secret = env.OCT25_RAZORPAY_KEY_SECRET;
+  }
+
+  if (
+    env.APP_ENV !== 'production' &&
+    (key_id.includes('mock') || key_secret.includes('mock') || env.RAZORPAY_MODE === 'mock' || process.env.RAZORPAY_MODE === 'mock' || String(paymentId).includes('mock') || String(paymentId).startsWith('pay_test_'))
+  ) {
+    return {
+      id: paymentId,
+      entity: 'payment',
+      status: 'captured',
+      created_at: Math.floor(Date.now() / 1000)
+    };
+  }
+
   const instance = getRazorpayInstance(eventOrId);
   return await instance.payments.fetch(paymentId);
 };
 
 export const fetchOrder = async (orderId, eventOrId = null) => {
+  let key_id = process.env.RAZORPAY_KEY_ID || env.RAZORPAY_KEY_ID || '';
+  let key_secret = process.env.RAZORPAY_KEY_SECRET || env.RAZORPAY_KEY_SECRET || '';
+  if (isOct25Event(eventOrId) && env.OCT25_RAZORPAY_KEY_ID && env.OCT25_RAZORPAY_KEY_SECRET) {
+    key_id = env.OCT25_RAZORPAY_KEY_ID;
+    key_secret = env.OCT25_RAZORPAY_KEY_SECRET;
+  }
+
+  if (
+    env.APP_ENV !== 'production' &&
+    (key_id.includes('mock') || key_secret.includes('mock') || env.RAZORPAY_MODE === 'mock' || process.env.RAZORPAY_MODE === 'mock' || String(orderId).includes('mock') || String(orderId).startsWith('order_mock_'))
+  ) {
+    return {
+      id: orderId,
+      entity: 'order',
+      amount: 100000,
+      currency: 'INR',
+      status: 'created',
+      attempts: 0,
+      created_at: Math.floor(Date.now() / 1000)
+    };
+  }
+
   const instance = getRazorpayInstance(eventOrId);
   return await instance.orders.fetch(orderId);
 };

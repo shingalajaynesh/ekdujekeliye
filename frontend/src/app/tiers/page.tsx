@@ -45,12 +45,11 @@ export default function TiersComparisonPage() {
     return () => { active = false; };
   }, []);
 
-  const rawTiers = event?.zones || [];
-
   // 5 clean canonical tiers
   const tiers = useMemo(() => {
-    if (!rawTiers || rawTiers.length === 0) return [];
-    const items: typeof rawTiers = [];
+    const rawTiers = event?.zones || [];
+    if (rawTiers.length === 0) return [];
+    const items: (typeof rawTiers)[number][] = [];
     const seen = new Set<string>();
 
     for (const z of rawTiers) {
@@ -66,7 +65,7 @@ export default function TiersComparisonPage() {
       }
     }
     return items;
-  }, [rawTiers]);
+  }, [event?.zones]);
 
   const eventHref = event ? `/event/${event.slug || event.id}` : '/event/couple-seminar-25-october-2026';
 

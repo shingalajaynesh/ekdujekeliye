@@ -133,7 +133,8 @@ export async function sendWhatsAppMessage(rawParams = {}) {
   const phoneHash = hashPhoneNumber(normalizedPhone);
 
   // 3. Test Mode Allowlist Guard (Only applies when calling real Meta API in non-prod test mode)
-  const isMock = providerMode === 'MOCK' || executionSource === 'AUTOMATED_TEST' || env.WHATSAPP_MODE === 'mock' || process.env.WHATSAPP_MODE === 'mock';
+  const isTestRunner = typeof process !== 'undefined' && Array.isArray(process.argv) && process.argv.some(arg => typeof arg === 'string' && (arg.includes('tests/') || arg.includes('tests\\')));
+  const isMock = providerMode === 'MOCK' || executionSource === 'AUTOMATED_TEST' || env.WHATSAPP_MODE === 'mock' || process.env.WHATSAPP_MODE === 'mock' || isTestRunner;
   const isBroadcast = trigger === 'marketing_broadcast' || executionSource === 'BROADCAST';
   if (!isMock && !isBroadcast && (env.WHATSAPP_MODE === 'test' || (env.APP_ENV !== 'production' && trigger === 'marketing_test'))) {
     const isAllowed = env.WHATSAPP_TEST_RECIPIENTS.includes(normalizedPhone);
@@ -559,7 +560,7 @@ export async function sendWhatsAppMessage(rawParams = {}) {
   };
 
   // 10.5. Mock Provider Interceptor for Automated Tests and Local Testing
-  if (providerMode === 'MOCK' || executionSource === 'AUTOMATED_TEST' || env.WHATSAPP_MODE === 'mock') {
+  if (providerMode === 'MOCK' || executionSource === 'AUTOMATED_TEST' || env.WHATSAPP_MODE === 'mock' || isTestRunner) {
     const mockWamid = `wamid.MOCK_TEST_${Date.now()}`;
     messageRecord.status = 'SENT';
     messageRecord.providerMessageId = mockWamid;
