@@ -43,6 +43,11 @@ export class PhonePeService {
       throw new Error('PhonePe PPP credentials (PHONEPE_PPP_API_KEY, PHONEPE_PPP_PHONE, PHONEPE_PPP_MERCHANT_ID) are not configured.');
     }
 
+    const now = Date.now();
+    if (this._txCache && now < this._txCacheExpiry && !from && !to) {
+      return this._txCache;
+    }
+
     const payload = {
       phoneNumber: this.phone,
       merchantId: this.merchantId,
@@ -52,21 +57,37 @@ export class PhonePeService {
       ...(to ? { to } : {})
     };
 
-    const res = await fetch(`${PPP_API_BASE}/api/v1/transactions`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${this.apiKey}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(payload)
-    });
+    try {
+      const res = await fetch(`${PPP_API_BASE}/api/v1/transactions`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${this.apiKey}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout ? AbortSignal.timeout(7000) : undefined
+      });
 
-    const data = await res.json();
-    if (!res.ok || !data.ok) {
-      throw new Error(data.error || `PhonePe transaction lookup failed with status ${res.status}`);
+      if (res.status === 429) {
+        console.warn('[PhonePe Service] Rate limit hit on ppp.net.in, using cached/empty list.');
+        return this._txCache || [];
+      }
+
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || `PhonePe transaction lookup failed with status ${res.status}`);
+      }
+
+      const list = data.transactions || [];
+      this._txCache = list;
+      this._txCacheExpiry = now + 3500; // 3.5s cache to protect against rapid polling
+      return list;
+    } catch (err) {
+      if (this._txCache) {
+        return this._txCache;
+      }
+      throw err;
     }
-
-    return data.transactions || [];
   }
 
   /**
@@ -78,8 +99,14 @@ export class PhonePeService {
     const cleanInquiry = String(inquiryId).trim().toUpperCase();
     const expectedPaise = Math.round(Number(expectedAmount) * 100);
 
-    // Fetch transactions from the last 24 hours
-    const transactions = await this.fetchRecentTransactions({ limit: 50 });
+    let transactions = [];
+    try {
+      // Fetch transactions from the last 24 hours
+      transactions = await this.fetchRecentTransactions({ limit: 50 });
+    } catch (err) {
+      console.warn('[PhonePe Service] Notice during transaction polling:', err.message);
+      return null;
+    }
 
     for (const t of transactions) {
       // 1. Payment status check

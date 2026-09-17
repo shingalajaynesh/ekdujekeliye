@@ -223,8 +223,14 @@ export async function verifyPhonePePayment(req, res) {
       message: 'પેમેન્ટ સફળતાપૂર્વક કન્ફર્મ થયું છે! તમારો ડિજિટલ પાસ તૈયાર છે.'
     });
   } catch (err) {
-    console.error('[PhonePe Controller] Verification error:', err);
-    return res.status(500).json({ error: err.message || 'Error verifying PhonePe payment.' });
+    console.warn('[PhonePe Controller] Verification polling notice:', err.message);
+    return res.status(200).json({
+      success: false,
+      isPaid: false,
+      status: 'pending',
+      inquiryId: req.body?.inquiryId ? String(req.body.inquiryId).trim().toUpperCase() : '',
+      message: 'ચકાસણી ચાલુ છે... કૃપા કરીને થોડી ક્ષણો રાહ જુઓ. (Verifying payment...)'
+    });
   }
 }
 

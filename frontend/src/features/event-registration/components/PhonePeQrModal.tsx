@@ -162,10 +162,10 @@ export function PhonePeQrModal({
       setSecondsLeft(900);
       loadQrData();
 
-      // Start 3-second auto-polling for payment arrival
+      // Start 4-second auto-polling for payment arrival (friendly to rate limits)
       pollIntervalRef.current = setInterval(() => {
         checkPaymentStatus(false);
-      }, 3000);
+      }, 4000);
 
       // Start 15-minute countdown
       timerIntervalRef.current = setInterval(() => {

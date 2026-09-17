@@ -249,7 +249,20 @@ export class PromoService {
     }
 
     const cleanCode = code.trim().toUpperCase();
-    const promo = await PromoCode.findOne({ code: cleanCode, isActive: true });
+    let promo = null;
+    if (eventId && (eventId === 'prog-25oct-mega-seminar-2026' || eventId.includes('25oct'))) {
+      try {
+        promo = await getOct25Database().PromoCode.findOne({ code: cleanCode, isActive: true });
+      } catch {}
+    }
+    if (!promo) {
+      promo = await PromoCode.findOne({ code: cleanCode, isActive: true });
+    }
+    if (!promo) {
+      try {
+        promo = await getOct25Database().PromoCode.findOne({ code: cleanCode, isActive: true });
+      } catch {}
+    }
 
     if (!promo) {
       throw new Error('અમાન્ય પ્રોમો કોડ (Invalid promo code).');
@@ -322,7 +335,12 @@ export class PromoService {
     const cleanInquiryId = String(inquiryId).trim().toUpperCase();
     const cleanCode = String(code).trim().toUpperCase();
 
-    const registration = await Registration.findOne({ inquiryId: cleanInquiryId, isDeleted: { $ne: true } });
+    let registration = await Registration.findOne({ inquiryId: cleanInquiryId, isDeleted: { $ne: true } });
+    if (!registration) {
+      try {
+        registration = await getOct25Database().Registration.findOne({ inquiryId: cleanInquiryId, isDeleted: { $ne: true } });
+      } catch {}
+    }
     if (!registration) {
       throw new Error('Registration not found.');
     }
@@ -381,7 +399,12 @@ export class PromoService {
     }
 
     const cleanInquiryId = String(inquiryId).trim().toUpperCase();
-    const registration = await Registration.findOne({ inquiryId: cleanInquiryId, isDeleted: { $ne: true } });
+    let registration = await Registration.findOne({ inquiryId: cleanInquiryId, isDeleted: { $ne: true } });
+    if (!registration) {
+      try {
+        registration = await getOct25Database().Registration.findOne({ inquiryId: cleanInquiryId, isDeleted: { $ne: true } });
+      } catch {}
+    }
     if (!registration) {
       throw new Error('Registration not found.');
     }
