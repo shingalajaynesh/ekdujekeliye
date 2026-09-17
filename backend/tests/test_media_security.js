@@ -435,7 +435,7 @@ function createMockContext(reqOverrides = {}) {
     query: {
       preset: 'normal',
       exp: validToken.expiresAt,
-      sig: validToken.sig.replace(/.$/, '0') // Tampered last byte of HMAC
+      sig: validToken.sig.endsWith('0') ? (validToken.sig.slice(0, -1) + '1') : (validToken.sig.slice(0, -1) + '0')
     },
     user: null
   });

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Image from 'next/image';
 import { useAdmin } from '../../../features/admin/context/AdminContext';
 import { AdminSidebar } from './AdminSidebar';
 import { AdminTopbar } from './AdminTopbar';
@@ -18,8 +19,8 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex flex-col md:flex-row text-slate-800 antialiased selection:bg-rose-500 selection:text-white">
-      {/* Sidebar Navigation */}
+    <div className="flex bg-[#F8FAFC] min-h-screen text-slate-800 antialiased overflow-x-hidden w-full relative">
+      {/* Dynamic Nav Sidebar (Shared between Normal, Staff, and Super Admin) */}
       <AdminSidebar
         mobileOpen={mobileSidebarOpen}
         setMobileOpen={setMobileSidebarOpen}
@@ -39,7 +40,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
         {/* Mobile Sticky Top Header */}
         <header className="md:hidden bg-white border-b border-slate-200 px-4 py-2.5 flex justify-between items-center z-30 sticky top-0 shadow-xs">
           <div className="flex items-center gap-2.5 min-w-0">
-            <img src="/logo.png" alt="Logo" className="h-7 w-auto object-contain flex-shrink-0" />
+            <Image src="/logo.png" alt="Logo" width={120} height={28} className="h-7 w-auto object-contain flex-shrink-0" />
             <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
               <span className="font-extrabold text-slate-900 text-xs tracking-tight block truncate">
                 {isSuperAdmin ? 'EDKL EventOS' : 'Ek Duje Ke Liye'}

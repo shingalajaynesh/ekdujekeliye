@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useEffect } from 'react';
+import Image from 'next/image';
 import { useAdmin } from '../../../features/admin/context/AdminContext';
+import { AdminSection } from '../../../types';
 import { NORMAL_ADMIN_NAVIGATION, STAFF_ADMIN_NAVIGATION } from '../../../constants/adminNavigation';
 import { SUPER_ADMIN_NAVIGATION } from '../../../constants/superAdminNavigation';
 import {
@@ -82,7 +84,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           {/* Logo Brand & Mobile Close Button */}
           <div className="flex items-center justify-between pb-1 border-b border-slate-100 md:border-none">
             <div className="flex items-center gap-3 min-w-0">
-              <img src="/logo.png" alt="Logo" className="h-8 sm:h-9 w-auto object-contain flex-shrink-0" />
+              <Image src="/logo.png" alt="Logo" width={140} height={36} className="h-8 sm:h-9 w-auto object-contain flex-shrink-0" />
               <div className="min-w-0">
                 <h2 className="font-extrabold text-slate-900 text-sm tracking-tight truncate">
                   {isSuperAdmin ? 'EDKL EventOS' : 'Ek Duje Ke Liye'}
@@ -117,7 +119,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                 <button
                   key={item.id}
                   onClick={() => {
-                    setActiveSection(item.id as any);
+                    setActiveSection(item.id as AdminSection);
                     setMobileOpen(false);
                   }}
                   title={item.label}

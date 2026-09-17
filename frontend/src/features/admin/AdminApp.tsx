@@ -26,8 +26,7 @@ const NormalAdminAppContent = () => {
     setIsAuthenticated,
     setPassword,
     setRole,
-    activeSection,
-    refreshPrograms
+    activeSection
   } = useAdmin();
 
   const [checkingAuth, setCheckingAuth] = useState(true);
@@ -51,7 +50,7 @@ const NormalAdminAppContent = () => {
             sessionStorage.setItem('adminPassword', savedPass);
             sessionStorage.setItem('adminRole', res.role);
           }
-        } catch (_) {
+        } catch {
           sessionStorage.removeItem('adminPassword');
           sessionStorage.removeItem('adminRole');
           localStorage.removeItem('adminPassword');
@@ -62,7 +61,7 @@ const NormalAdminAppContent = () => {
     };
 
     checkSavedSession();
-  }, []);
+  }, [setIsAuthenticated, setPassword, setRole]);
 
   if (checkingAuth) {
     return (

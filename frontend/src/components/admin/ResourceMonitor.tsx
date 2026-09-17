@@ -1,9 +1,16 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { API_BASE_URL } from '../../config';
 import { RefreshCwIcon, ActivityIcon, DownloadIcon, ShieldCheckIcon, AlertTriangleIcon } from '../Icons';
 import toast from 'react-hot-toast';
+
+interface BackupManifest {
+  filename?: string;
+  compressedSizeKB?: number;
+  checksum?: string;
+  [key: string]: unknown;
+}
 
 interface ResourceData {
   memory: {
@@ -53,28 +60,28 @@ export const ResourceMonitor = ({ authPassword }: { authPassword: string }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [backingUp, setBackingUp] = useState(false);
-  const [backupResult, setBackupResult] = useState<any | null>(null);
+  const [backupResult, setBackupResult] = useState<BackupManifest | null>(null);
 
-  const fetchResources = async () => {
+  const fetchResources = useCallback(async (showLoading = false) => {
     try {
-      setLoading(true);
-      setError(null);
+      if (showLoading) setLoading(true);
       const res = await fetch(`${API_BASE_URL}/api/admin/system/resources`, {
         headers: { Authorization: `Bearer ${authPassword}` }
       });
       if (!res.ok) throw new Error('Failed to fetch system metrics. Ensure Super Admin privileges.');
       const result = await res.json();
       setData(result);
-    } catch (err: any) {
-      setError(err.message || 'Error fetching system resources.');
+      setError(null);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error fetching system resources.');
     } finally {
       setLoading(false);
     }
-  };
+  }, [authPassword]);
 
   useEffect(() => {
     fetchResources();
-  }, [authPassword]);
+  }, [fetchResources]);
 
   const handleRunBackup = async () => {
     try {
@@ -92,8 +99,8 @@ export const ResourceMonitor = ({ authPassword }: { authPassword: string }) => {
       } else {
         toast.error(result.error || 'Backup creation failed.');
       }
-    } catch (err: any) {
-      toast.error(`Error running backup: ${err.message}`);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? `Error running backup: ${err.message}` : 'Error running backup.');
     } finally {
       setBackingUp(false);
     }
@@ -122,7 +129,7 @@ export const ResourceMonitor = ({ authPassword }: { authPassword: string }) => {
             <span>{backingUp ? 'Compressing...' : 'Run Gzip Backup'}</span>
           </button>
           <button
-            onClick={fetchResources}
+            onClick={() => fetchResources(true)}
             disabled={loading}
             className="p-2.5 min-h-[42px] min-w-[42px] bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-all cursor-pointer flex items-center justify-center"
             title="Refresh Metrics"
