@@ -15,7 +15,13 @@ const PromoCodeSchema = new mongoose.Schema({
   },
   discountType: {
     type: String,
-    enum: ['FLAT', 'PERCENTAGE'],
+    enum: ['FLAT', 'PERCENTAGE', 'flat', 'percentage', 'fixed', 'FIXED'],
+    set: (v) => {
+      const s = String(v || '').toUpperCase();
+      if (s === 'FIXED' || s === 'FLAT') return 'FLAT';
+      if (s === 'PERCENTAGE') return 'PERCENTAGE';
+      return v;
+    },
     default: 'FLAT'
   },
   discountValue: {

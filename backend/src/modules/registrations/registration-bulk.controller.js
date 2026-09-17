@@ -1,5 +1,6 @@
 import { Registration } from '../../models/Registration.js';
 import { clearSubmissionsCache } from './registration.controller.js';
+import { getOct25Database } from '../../db/megaEventDb.js';
 
 export const bulkUpdateAttendance = async (req, res) => {
   const { inquiryIds, attendance } = req.body;
@@ -8,10 +9,16 @@ export const bulkUpdateAttendance = async (req, res) => {
   }
 
   try {
-    await Registration.updateMany(
-      { inquiryId: { $in: inquiryIds } },
-      { $set: { attendance: attendance || 'present', attendanceMarkedAt: new Date() } }
-    );
+    await Promise.all([
+      Registration.updateMany(
+        { inquiryId: { $in: inquiryIds } },
+        { $set: { attendance: attendance || 'present', attendanceMarkedAt: new Date() } }
+      ),
+      getOct25Database().Registration.updateMany(
+        { inquiryId: { $in: inquiryIds } },
+        { $set: { attendance: attendance || 'present', attendanceMarkedAt: new Date() } }
+      ).catch(() => {})
+    ]);
     clearSubmissionsCache();
     res.json({ success: true, count: inquiryIds.length });
   } catch (err) {
@@ -26,18 +33,20 @@ export const attendanceByAbsentees = async (req, res) => {
   }
 
   try {
+    const isOct25 = programId === 'prog-25oct-mega-seminar-2026' || programId?.includes('25oct');
+    const TargetReg = isOct25 ? getOct25Database().Registration : Registration;
     const absenteesSet = new Set(absentInquiryIds.map((s) => String(s).trim().toUpperCase()));
 
     // Mark absentees
     if (absentInquiryIds.length > 0) {
-      await Registration.updateMany(
+      await TargetReg.updateMany(
         { programId, inquiryId: { $in: Array.from(absenteesSet) } },
         { $set: { attendance: 'absent', attendanceMarkedAt: new Date() } }
       );
     }
 
     // Mark all other approved couples in this program as present
-    await Registration.updateMany(
+    await TargetReg.updateMany(
       { programId, status: 'approved', inquiryId: { $nin: Array.from(absenteesSet) }, isDeleted: { $ne: true } },
       { $set: { attendance: 'present', attendanceMarkedAt: new Date() } }
     );
@@ -56,10 +65,16 @@ export const bulkDeleteSubmissions = async (req, res) => {
   }
 
   try {
-    await Registration.updateMany(
-      { inquiryId: { $in: inquiryIds } },
-      { $set: { isDeleted: true } }
-    );
+    await Promise.all([
+      Registration.updateMany(
+        { inquiryId: { $in: inquiryIds } },
+        { $set: { isDeleted: true } }
+      ),
+      getOct25Database().Registration.updateMany(
+        { inquiryId: { $in: inquiryIds } },
+        { $set: { isDeleted: true } }
+      ).catch(() => {})
+    ]);
     clearSubmissionsCache();
     res.json({ success: true, count: inquiryIds.length });
   } catch (err) {
@@ -89,12 +104,15 @@ export const markFramesExported = async (req, res) => {
       query.$or = [{ status: 'approved' }, { 'payment.status': 'captured' }];
     }
 
-    const result = await Registration.updateMany(query, { $set: updatePayload });
+    const [result1, result2] = await Promise.all([
+      Registration.updateMany(query, { $set: updatePayload }),
+      getOct25Database().Registration.updateMany(query, { $set: updatePayload }).catch(() => ({ modifiedCount: 0 }))
+    ]);
     clearSubmissionsCache();
 
     res.json({
       success: true,
-      modifiedCount: result.modifiedCount || inquiryIds.length,
+      modifiedCount: (result1.modifiedCount || 0) + (result2.modifiedCount || 0) || inquiryIds.length,
       exportedAt: updatePayload.frameExportedAt
     });
   } catch (err) {
@@ -125,11 +143,14 @@ export const bulkUpdateFrameAlignments = async (req, res) => {
       }
     }));
 
-    const result = await Registration.bulkWrite(ops, { ordered: false });
+    const [result1, result2] = await Promise.all([
+      Registration.bulkWrite(ops, { ordered: false }),
+      getOct25Database().Registration.bulkWrite(ops, { ordered: false }).catch(() => ({ modifiedCount: 0 }))
+    ]);
     clearSubmissionsCache();
     res.json({
       success: true,
-      modifiedCount: result.modifiedCount || alignments.length
+      modifiedCount: (result1.modifiedCount || 0) + (result2.modifiedCount || 0) || alignments.length
     });
   } catch (err) {
     console.error('[Registration Controller] Error bulk updating frame alignments:', err);

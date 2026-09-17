@@ -3,6 +3,7 @@ import { Registration } from '../../models/Registration.js';
 import { MediaArchive } from '../../models/MediaArchive.js';
 import { mediaService } from '../media/media.service.js';
 import { clearSubmissionsCache } from './registration.controller.js';
+import { getOct25Database } from '../../db/megaEventDb.js';
 
 export const submitRegistration = async (req, res) => {
   const {
@@ -108,7 +109,12 @@ export const getRegistrationStatus = async (req, res) => {
 export const getCouplePhotoRedirect = async (req, res) => {
   const { inquiryId } = req.params;
   try {
-    const sub = await Registration.findOne({ inquiryId }, { couplePhoto: 1, programId: 1 }).lean();
+    let sub = await Registration.findOne({ inquiryId }, { couplePhoto: 1, programId: 1 }).lean();
+    if (!sub) {
+      try {
+        sub = await getOct25Database().Registration.findOne({ inquiryId }, { couplePhoto: 1, programId: 1 }).lean();
+      } catch {}
+    }
     if (!sub || !sub.couplePhoto) {
       return res.redirect(302, '/sample_couple.png');
     }
@@ -141,7 +147,12 @@ export const getCouplePhotoRedirect = async (req, res) => {
 export const getPaymentScreenshotRedirect = async (req, res) => {
   const { inquiryId } = req.params;
   try {
-    const sub = await Registration.findOne({ inquiryId }, { paymentScreenshot: 1, customerToken: 1 }).lean();
+    let sub = await Registration.findOne({ inquiryId }, { paymentScreenshot: 1, customerToken: 1 }).lean();
+    if (!sub) {
+      try {
+        sub = await getOct25Database().Registration.findOne({ inquiryId }, { paymentScreenshot: 1, customerToken: 1 }).lean();
+      } catch {}
+    }
     if (!sub || !sub.paymentScreenshot) {
       return res.status(404).json({ error: 'Screenshot not found.' });
     }

@@ -15,6 +15,7 @@ import { transferNotificationService } from '../../services/transferNotification
 import { communicationSchedulerService } from '../../services/communicationScheduler.service.js';
 import { mediaService } from '../media/media.service.js';
 import { warmRegistrationMediaCache, invalidateRegistrationMediaCache } from '../media/media.controller.js';
+import { resolveModelsForEvent, getOct25Database } from '../../db/megaEventDb.js';
 
 // High-speed In-Memory Query Cache for Admin Registrations List
 const submissionsQueryCache = new Map();
@@ -27,7 +28,12 @@ export function clearSubmissionsCache() {
 export const approveRegistration = async (req, res) => {
   const { inquiryId } = req.params;
   try {
-    const sub = await Registration.findOne({ inquiryId });
+    let sub = await Registration.findOne({ inquiryId });
+    if (!sub) {
+      try {
+        sub = await getOct25Database().Registration.findOne({ inquiryId });
+      } catch {}
+    }
     if (!sub) return res.status(404).json({ error: 'Registration not found.' });
 
     sub.status = 'approved';
@@ -85,7 +91,12 @@ export const rejectRegistration = async (req, res) => {
   const { inquiryId } = req.params;
   const { reason } = req.body;
   try {
-    const sub = await Registration.findOne({ inquiryId });
+    let sub = await Registration.findOne({ inquiryId });
+    if (!sub) {
+      try {
+        sub = await getOct25Database().Registration.findOne({ inquiryId });
+      } catch {}
+    }
     if (!sub) return res.status(404).json({ error: 'Registration not found.' });
 
     sub.status = 'rejected';
@@ -103,7 +114,12 @@ export const markAttendance = async (req, res) => {
   const { inquiryId } = req.params;
   const { attendance, attended } = req.body;
   try {
-    const sub = await Registration.findOne({ inquiryId });
+    let sub = await Registration.findOne({ inquiryId });
+    if (!sub) {
+      try {
+        sub = await getOct25Database().Registration.findOne({ inquiryId });
+      } catch {}
+    }
     if (!sub) return res.status(404).json({ error: 'Registration not found.' });
 
     if (attendance) {
@@ -147,9 +163,16 @@ export const adminCreateRegistration = async (req, res) => {
   }
 
   try {
-    const program = await Event.findOne({
+    let program = await eventService.getEventBySlug(programId) || await Event.findOne({
       $or: [{ id: programId }, { slug: programId }, { date: programId }]
     });
+    if (!program) {
+      try {
+        program = await getOct25Database().Event.findOne({
+          $or: [{ id: programId }, { slug: programId }, { date: programId }]
+        });
+      } catch {}
+    }
     if (!program) return res.status(404).json({ error: 'Selected event program not found.' });
 
     const progIdentifiers = [program.id, program.slug, program.date].filter(Boolean);
@@ -160,8 +183,10 @@ export const adminCreateRegistration = async (req, res) => {
       ]
     };
 
+    const { Registration: RegModel } = resolveModelsForEvent(program);
+
     // Duplicate phone check for the same event date
-    const existing = await Registration.findOne({
+    const existing = await RegModel.findOne({
       phoneNumber: { $in: [cleanPhone, `91${cleanPhone}`, `+91${cleanPhone}`] },
       ...eventFilter,
       status: { $ne: 'rejected' },
@@ -185,7 +210,7 @@ export const adminCreateRegistration = async (req, res) => {
         ? `EK${seqPad}-${String(counterVal).padStart(2, '0')}`
         : `CPL-${counterVal}`;
 
-      const exists = await Registration.findOne({ inquiryId: candidateId }).select('_id').lean();
+      const exists = await RegModel.findOne({ inquiryId: candidateId }).select('_id').lean();
       if (!exists) {
         inquiryId = candidateId;
         break;
@@ -243,7 +268,7 @@ export const adminCreateRegistration = async (req, res) => {
     const finalPaymentStatus = isPaid ? 'captured' : 'pending';
     const amount = Number(paymentAmount) || (program.price !== undefined ? Number(program.price) : 1500);
 
-    const sub = new Registration({
+    const sub = new RegModel({
       inquiryId,
       customerToken: crypto.randomBytes(16).toString('hex'),
       husbandName: husbandName.trim(),
@@ -349,10 +374,11 @@ export const getSubmissionsList = async (req, res) => {
     });
   }
 
+  let eventObj = null;
   if (programId && programId !== 'all') {
-    const eventObj = await eventService.getEventBySlug(programId) || await Event.findOne(
+    eventObj = await eventService.getEventBySlug(programId) || await Event.findOne(
       { $or: [{ id: programId }, { slug: programId }, { date: programId }] },
-      'id slug date isDateFinal status'
+      'id slug date isDateFinal status isMegaEvent targetDatabase'
     ).lean();
 
     const isTbdFilter = Boolean(
@@ -446,15 +472,91 @@ export const getSubmissionsList = async (req, res) => {
     const sortField = sortBy === 'inquiryId' ? 'inquiryId' : 'createdAt';
     const sortDirection = sortOrder === 'asc' ? 1 : -1;
 
-    const [submissions, total] = await Promise.all([
-      Registration.find(query)
-        .sort({ [sortField]: sortDirection })
-        .skip(skip)
-        .limit(safeLimit)
-        .select('-paymentScreenshot')
-        .lean(),
-      Registration.countDocuments(query)
-    ]);
+    const isMega = Boolean(
+      programId === 'prog-25oct-mega-seminar-2026' ||
+      programId === 'couple-seminar-25-october-2026' ||
+      (eventObj && (
+        eventObj.isMegaEvent ||
+        eventObj.id === 'prog-25oct-mega-seminar-2026' ||
+        eventObj.slug === 'couple-seminar-25-october-2026' ||
+        (eventObj.targetDatabase && eventObj.targetDatabase !== 'primary' && eventObj.targetDatabase !== 'default')
+      ))
+    );
+
+    let submissions = [];
+    let total = 0;
+
+    if (isMega) {
+      const TargetReg = resolveModelsForEvent(eventObj || programId).Registration;
+      [submissions, total] = await Promise.all([
+        TargetReg.find(query)
+          .sort({ [sortField]: sortDirection })
+          .skip(skip)
+          .limit(safeLimit)
+          .select('-paymentScreenshot')
+          .lean(),
+        TargetReg.countDocuments(query)
+      ]);
+    } else if (programId && programId !== 'all') {
+      [submissions, total] = await Promise.all([
+        Registration.find(query)
+          .sort({ [sortField]: sortDirection })
+          .skip(skip)
+          .limit(safeLimit)
+          .select('-paymentScreenshot')
+          .lean(),
+        Registration.countDocuments(query)
+      ]);
+    } else {
+      // Global query ('all' or omitted): aggregate across primary and dedicated databases
+      const oct25Reg = getOct25Database().Registration;
+      const [primaryCount, oct25Count] = await Promise.all([
+        Registration.countDocuments(query),
+        oct25Reg.countDocuments(query)
+      ]);
+      total = primaryCount + oct25Count;
+
+      if (oct25Count === 0) {
+        submissions = await Registration.find(query)
+          .sort({ [sortField]: sortDirection })
+          .skip(skip)
+          .limit(safeLimit)
+          .select('-paymentScreenshot')
+          .lean();
+      } else {
+        const fetchLimit = Math.min(skip + safeLimit, 2000);
+        const [primaryItems, oct25Items] = await Promise.all([
+          Registration.find(query)
+            .sort({ [sortField]: sortDirection })
+            .limit(fetchLimit)
+            .select('-paymentScreenshot')
+            .lean(),
+          oct25Reg.find(query)
+            .sort({ [sortField]: sortDirection })
+            .limit(fetchLimit)
+            .select('-paymentScreenshot')
+            .lean()
+        ]);
+
+        const combined = [...primaryItems, ...oct25Items];
+        combined.sort((a, b) => {
+          let valA = a[sortField];
+          let valB = b[sortField];
+          if (sortField === 'createdAt' || sortField === 'updatedAt') {
+            valA = new Date(valA || 0).getTime();
+            valB = new Date(valB || 0).getTime();
+          } else {
+            valA = String(valA || '').toLowerCase();
+            valB = String(valB || '').toLowerCase();
+          }
+          if (valA < valB) return sortDirection === 1 ? -1 : 1;
+          if (valA > valB) return sortDirection === 1 ? 1 : -1;
+          return 0;
+        });
+
+        submissions = combined.slice(skip, skip + safeLimit);
+      }
+    }
 
     // Batch resolve media storage status for fast Admin UI rendering
     const inquiryIds = submissions.map((s) => s.inquiryId);
@@ -478,6 +580,20 @@ export const getSubmissionsList = async (req, res) => {
       if (e.id) eventMap.set(e.id, e);
       if (e.slug) eventMap.set(e.slug, e);
     });
+
+    for (const pid of programIds) {
+      if (!eventMap.has(pid)) {
+        try {
+          const octEvent = await getOct25Database().Event.findOne({
+            $or: [{ id: pid }, { slug: pid }]
+          }).select('id slug status date').lean();
+          if (octEvent) {
+            if (octEvent.id) eventMap.set(octEvent.id, octEvent);
+            if (octEvent.slug) eventMap.set(octEvent.slug, octEvent);
+          }
+        } catch {}
+      }
+    }
 
     const enrichedSubmissions = submissions.map((sub) => {
       const archive = archiveMap.get(sub.inquiryId);
@@ -556,7 +672,11 @@ export const getSubmissionsList = async (req, res) => {
 
 export const getDuplicateSubmissions = async (req, res) => {
   try {
-    const allSubs = await Registration.find({ isDeleted: { $ne: true } }).sort({ createdAt: -1 }).lean();
+    const [primarySubs, oct25Subs] = await Promise.all([
+      Registration.find({ isDeleted: { $ne: true } }).sort({ createdAt: -1 }).lean(),
+      getOct25Database().Registration.find({ isDeleted: { $ne: true } }).sort({ createdAt: -1 }).lean().catch(() => [])
+    ]);
+    const allSubs = [...primarySubs, ...oct25Subs];
     
     const phoneMap = new Map();
     const nameMap = new Map();
@@ -618,13 +738,20 @@ export const getTrashSubmissions = async (req, res) => {
   try {
     const skip = (safePage - 1) * safeLimit;
     const query = { isDeleted: true };
-    const [submissions, total] = await Promise.all([
+    const [primarySubs, oct25Subs, primaryTotal, oct25Total] = await Promise.all([
       Registration.find(query).sort({ updatedAt: -1 }).skip(skip).limit(safeLimit).lean(),
-      Registration.countDocuments(query)
+      getOct25Database().Registration.find(query).sort({ updatedAt: -1 }).skip(skip).limit(safeLimit).lean().catch(() => []),
+      Registration.countDocuments(query),
+      getOct25Database().Registration.countDocuments(query).catch(() => 0)
     ]);
 
+    const combined = [...primarySubs, ...oct25Subs]
+      .sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0))
+      .slice(0, safeLimit);
+    const total = primaryTotal + oct25Total;
+
     res.json({
-      submissions,
+      submissions: combined,
       totalSubmissions: total,
       currentPage: safePage,
       totalPages: Math.ceil(total / safeLimit) || 1
@@ -637,7 +764,12 @@ export const getTrashSubmissions = async (req, res) => {
 export const restoreSubmission = async (req, res) => {
   const { inquiryId } = req.params;
   try {
-    await Registration.updateOne({ inquiryId }, { $set: { isDeleted: false } });
+    let result = await Registration.updateOne({ inquiryId }, { $set: { isDeleted: false } });
+    if (!result.matchedCount) {
+      try {
+        result = await getOct25Database().Registration.updateOne({ inquiryId }, { $set: { isDeleted: false } });
+      } catch {}
+    }
     clearSubmissionsCache();
     res.json({ success: true, message: 'Submission restored.' });
   } catch (err) {
@@ -648,7 +780,12 @@ export const restoreSubmission = async (req, res) => {
 export const permanentDeleteSubmission = async (req, res) => {
   const { inquiryId } = req.params;
   try {
-    await Registration.deleteOne({ inquiryId });
+    let result = await Registration.deleteOne({ inquiryId });
+    if (!result.deletedCount) {
+      try {
+        result = await getOct25Database().Registration.deleteOne({ inquiryId });
+      } catch {}
+    }
     clearSubmissionsCache();
     res.json({ success: true, message: 'Submission permanently deleted.' });
   } catch (err) {
@@ -659,7 +796,12 @@ export const permanentDeleteSubmission = async (req, res) => {
 export const softDeleteSubmission = async (req, res) => {
   const { inquiryId } = req.params;
   try {
-    await Registration.updateOne({ inquiryId }, { $set: { isDeleted: true } });
+    let result = await Registration.updateOne({ inquiryId }, { $set: { isDeleted: true } });
+    if (!result.matchedCount) {
+      try {
+        result = await getOct25Database().Registration.updateOne({ inquiryId }, { $set: { isDeleted: true } });
+      } catch {}
+    }
     clearSubmissionsCache();
     res.json({ success: true, message: 'Submission moved to trash.' });
   } catch (err) {
@@ -672,13 +814,26 @@ export const updateSubmission = async (req, res) => {
   const updateData = { ...req.body };
   try {
     const cleanInquiryId = inquiryId.trim().toUpperCase();
-    const existing = await Registration.findOne({
+    let isOct25 = false;
+    let existing = await Registration.findOne({
       $or: [
         { inquiryId: cleanInquiryId, isDeleted: { $ne: true } },
         { inquiryId: inquiryId.trim(), isDeleted: { $ne: true } },
         { inquiryId: cleanInquiryId }
       ]
     });
+    if (!existing) {
+      try {
+        existing = await getOct25Database().Registration.findOne({
+          $or: [
+            { inquiryId: cleanInquiryId, isDeleted: { $ne: true } },
+            { inquiryId: inquiryId.trim(), isDeleted: { $ne: true } },
+            { inquiryId: cleanInquiryId }
+          ]
+        });
+        if (existing) isOct25 = true;
+      } catch {}
+    }
     if (!existing) return res.status(404).json({ error: 'Submission not found.' });
 
     let isEventTransferred = false;
@@ -857,7 +1012,8 @@ export const updateSubmission = async (req, res) => {
       }
     }
 
-    const updated = await Registration.findOneAndUpdate(
+    const TargetRegModel = isOct25 ? getOct25Database().Registration : Registration;
+    const updated = await TargetRegModel.findOneAndUpdate(
       { _id: existing._id },
       { $set: updateData },
       { returnDocument: 'after' }

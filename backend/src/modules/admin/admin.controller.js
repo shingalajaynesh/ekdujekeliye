@@ -9,6 +9,8 @@ import { Event } from '../../models/Event.js';
 import { MediaArchive } from '../../models/MediaArchive.js';
 import { env } from '../../config/env.js';
 import { runDatabaseBackup } from '../../jobs/backup.job.js';
+import { eventService } from '../events/event.service.js';
+import { resolveModelsForEvent, getOct25Database } from '../../db/megaEventDb.js';
 
 // Cached monitoring stats
 let dbStatsCache = null;
@@ -443,9 +445,9 @@ export const getAdminDashboardSummary = async (req, res) => {
     const matchFilter = { isDeleted: { $ne: true } };
 
     if (eventId && eventId !== 'all') {
-      selectedEventObj = await Event.findOne(
+      selectedEventObj = await eventService.getEventBySlug(eventId) || await Event.findOne(
         { $or: [{ id: eventId }, { slug: eventId }, { date: eventId }] },
-        'id name slug date time venue city capacity status price isPaymentEnabled earlyRegistrationMode'
+        'id name slug date time venue city capacity status price isPaymentEnabled earlyRegistrationMode isMegaEvent targetDatabase'
       ).lean();
 
       const matchedIds = [eventId];
@@ -460,66 +462,157 @@ export const getAdminDashboardSummary = async (req, res) => {
       ];
     }
 
-    const [statsList, recentSubmissions, activeEvents] = await Promise.all([
-      Registration.aggregate([
-        { $match: matchFilter },
-        {
-          $group: {
-            _id: null,
-            total: { $sum: 1 },
-            approved: { $sum: { $cond: [{ $eq: ['$status', 'approved'] }, 1, 0] } },
-            pending: { $sum: { $cond: [{ $eq: ['$status', 'pending'] }, 1, 0] } },
-            inquiry: { $sum: { $cond: [{ $eq: ['$status', 'inquiry'] }, 1, 0] } },
-            rejected: { $sum: { $cond: [{ $eq: ['$status', 'rejected'] }, 1, 0] } },
-            present: { $sum: { $cond: [{ $eq: ['$attendance', 'present'] }, 1, 0] } },
-            vipTotal: {
-              $sum: { $cond: [{ $eq: ['$isVip', true] }, 1, 0] }
-            },
-            vipApproved: {
-              $sum: {
-                $cond: [
-                  {
-                    $and: [
-                      { $eq: ['$isVip', true] },
-                      { $eq: ['$status', 'approved'] }
-                    ]
-                  },
-                  1,
-                  0
-                ]
-              }
-            },
-            regularTotal: {
-              $sum: { $cond: [{ $ne: ['$isVip', true] }, 1, 0] }
-            },
-            regularApproved: {
-              $sum: {
-                $cond: [
-                  {
-                    $and: [
-                      { $ne: ['$isVip', true] },
-                      { $eq: ['$status', 'approved'] }
-                    ]
-                  },
-                  1,
-                  0
-                ]
-              }
+    const isMega = Boolean(
+      eventId === 'prog-25oct-mega-seminar-2026' ||
+      eventId === 'couple-seminar-25-october-2026' ||
+      (selectedEventObj && (
+        selectedEventObj.isMegaEvent ||
+        selectedEventObj.id === 'prog-25oct-mega-seminar-2026' ||
+        selectedEventObj.slug === 'couple-seminar-25-october-2026' ||
+        (selectedEventObj.targetDatabase && selectedEventObj.targetDatabase !== 'primary' && selectedEventObj.targetDatabase !== 'default')
+      ))
+    );
+
+    const aggregationPipeline = [
+      { $match: matchFilter },
+      {
+        $group: {
+          _id: null,
+          total: { $sum: 1 },
+          approved: { $sum: { $cond: [{ $eq: ['$status', 'approved'] }, 1, 0] } },
+          pending: { $sum: { $cond: [{ $eq: ['$status', 'pending'] }, 1, 0] } },
+          inquiry: { $sum: { $cond: [{ $eq: ['$status', 'inquiry'] }, 1, 0] } },
+          rejected: { $sum: { $cond: [{ $eq: ['$status', 'rejected'] }, 1, 0] } },
+          present: { $sum: { $cond: [{ $eq: ['$attendance', 'present'] }, 1, 0] } },
+          vipTotal: {
+            $sum: { $cond: [{ $eq: ['$isVip', true] }, 1, 0] }
+          },
+          vipApproved: {
+            $sum: {
+              $cond: [
+                {
+                  $and: [
+                    { $eq: ['$isVip', true] },
+                    { $eq: ['$status', 'approved'] }
+                  ]
+                },
+                1,
+                0
+              ]
+            }
+          },
+          regularTotal: {
+            $sum: { $cond: [{ $ne: ['$isVip', true] }, 1, 0] }
+          },
+          regularApproved: {
+            $sum: {
+              $cond: [
+                {
+                  $and: [
+                    { $ne: ['$isVip', true] },
+                    { $eq: ['$status', 'approved'] }
+                  ]
+                },
+                1,
+                0
+              ]
             }
           }
         }
-      ]),
-      Registration.find(matchFilter)
-        .sort({ _id: -1 })
-        .limit(5)
-        .select('inquiryId coupleName partner1Name partner2Name husbandName wifeName surname phoneNumber city status paymentStatus attendance createdAt programId isVip')
-        .lean(),
+      }
+    ];
+
+    let statsList = [];
+    let recentSubmissions = [];
+    let activeEvents = [];
+
+    const activeEventsPromise = Promise.all([
       Event.find({ status: { $in: ['upcoming', 'few_seats'] } })
         .sort({ date: 1 })
         .limit(3)
         .select('id name shortName date time status city venue capacity')
-        .lean()
-    ]);
+        .lean(),
+      getOct25Database().Event.find({ status: { $in: ['upcoming', 'few_seats'] } })
+        .sort({ date: 1 })
+        .limit(3)
+        .select('id name shortName date time status city venue capacity')
+        .lean().catch(() => [])
+    ]).then(([primEvents, octEvents]) => {
+      const merged = [...primEvents, ...octEvents];
+      const seen = new Set();
+      return merged.filter(e => {
+        const id = e.id || e.slug || e._id;
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      }).slice(0, 3);
+    });
+
+    if (isMega) {
+      const TargetReg = resolveModelsForEvent(selectedEventObj || eventId).Registration;
+      const [megaStats, megaRecent, eventsList] = await Promise.all([
+        TargetReg.aggregate(aggregationPipeline),
+        TargetReg.find(matchFilter)
+          .sort({ _id: -1 })
+          .limit(5)
+          .select('inquiryId coupleName partner1Name partner2Name husbandName wifeName surname phoneNumber city status paymentStatus attendance createdAt programId isVip')
+          .lean(),
+        activeEventsPromise
+      ]);
+      statsList = megaStats;
+      recentSubmissions = megaRecent;
+      activeEvents = eventsList;
+    } else if (eventId && eventId !== 'all') {
+      const [primStats, primRecent, eventsList] = await Promise.all([
+        Registration.aggregate(aggregationPipeline),
+        Registration.find(matchFilter)
+          .sort({ _id: -1 })
+          .limit(5)
+          .select('inquiryId coupleName partner1Name partner2Name husbandName wifeName surname phoneNumber city status paymentStatus attendance createdAt programId isVip')
+          .lean(),
+        activeEventsPromise
+      ]);
+      statsList = primStats;
+      recentSubmissions = primRecent;
+      activeEvents = eventsList;
+    } else {
+      // Global overview: aggregate across primary and dedicated databases
+      const oct25Reg = getOct25Database().Registration;
+      const [primStats, octStats, primRecent, octRecent, eventsList] = await Promise.all([
+        Registration.aggregate(aggregationPipeline),
+        oct25Reg.aggregate(aggregationPipeline).catch(() => []),
+        Registration.find(matchFilter)
+          .sort({ _id: -1 })
+          .limit(5)
+          .select('inquiryId coupleName partner1Name partner2Name husbandName wifeName surname phoneNumber city status paymentStatus attendance createdAt programId isVip')
+          .lean(),
+        oct25Reg.find(matchFilter)
+          .sort({ _id: -1 })
+          .limit(5)
+          .select('inquiryId coupleName partner1Name partner2Name husbandName wifeName surname phoneNumber city status paymentStatus attendance createdAt programId isVip')
+          .lean().catch(() => []),
+        activeEventsPromise
+      ]);
+
+      const s1 = primStats[0] || {};
+      const s2 = octStats[0] || {};
+      statsList = [{
+        total: (s1.total || 0) + (s2.total || 0),
+        approved: (s1.approved || 0) + (s2.approved || 0),
+        pending: (s1.pending || 0) + (s2.pending || 0),
+        inquiry: (s1.inquiry || 0) + (s2.inquiry || 0),
+        rejected: (s1.rejected || 0) + (s2.rejected || 0),
+        present: (s1.present || 0) + (s2.present || 0),
+        vipTotal: (s1.vipTotal || 0) + (s2.vipTotal || 0),
+        vipApproved: (s1.vipApproved || 0) + (s2.vipApproved || 0),
+        regularTotal: (s1.regularTotal || 0) + (s2.regularTotal || 0),
+        regularApproved: (s1.regularApproved || 0) + (s2.regularApproved || 0)
+      }];
+
+      const combinedRecent = [...primRecent, ...octRecent].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+      recentSubmissions = combinedRecent.slice(0, 5);
+      activeEvents = eventsList;
+    }
 
     const s = statsList[0] || { total: 0, approved: 0, pending: 0, inquiry: 0, rejected: 0, present: 0, vipTotal: 0, vipApproved: 0, regularTotal: 0, regularApproved: 0 };
     const eventCapacity = selectedEventObj?.capacity || 1000;
@@ -602,7 +695,7 @@ export const getSuperAdminDashboardSummary = async (req, res) => {
       return res.json(superDashboardCache);
     }
 
-    const [regStats, payStats, eventCounts, recentLogs] = await Promise.all([
+    const [regStats, octRegStats, payStats, octPayStats, eventCounts, octEventCounts, recentLogs] = await Promise.all([
       Registration.aggregate([
         { $match: { isDeleted: { $ne: true } } },
         {
@@ -615,6 +708,18 @@ export const getSuperAdminDashboardSummary = async (req, res) => {
           }
         }
       ]),
+      getOct25Database().Registration.aggregate([
+        { $match: { isDeleted: { $ne: true } } },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: 1 },
+            approved: { $sum: { $cond: [{ $eq: ['$status', 'approved'] }, 1, 0] } },
+            pending: { $sum: { $cond: [{ $eq: ['$status', 'pending'] }, 1, 0] } },
+            present: { $sum: { $cond: [{ $eq: ['$attendance', 'present'] }, 1, 0] } }
+          }
+        }
+      ]).catch(() => []),
       Payment.aggregate([
         { $match: { status: { $in: ['captured', 'authorized', 'success'] } } },
         {
@@ -625,6 +730,16 @@ export const getSuperAdminDashboardSummary = async (req, res) => {
           }
         }
       ]),
+      getOct25Database().Payment.aggregate([
+        { $match: { status: { $in: ['captured', 'authorized', 'success'] } } },
+        {
+          $group: {
+            _id: null,
+            totalRevenue: { $sum: '$amount' },
+            totalTransactions: { $sum: 1 }
+          }
+        }
+      ]).catch(() => []),
       Event.aggregate([
         {
           $group: {
@@ -633,14 +748,36 @@ export const getSuperAdminDashboardSummary = async (req, res) => {
           }
         }
       ]),
+      getOct25Database().Event.aggregate([
+        {
+          $group: {
+            _id: '$status',
+            count: { $sum: 1 }
+          }
+        }
+      ]).catch(() => []),
       Notification.find({ read: false }).sort({ createdAt: -1 }).limit(5).lean()
     ]);
 
-    const r = regStats[0] || { total: 0, approved: 0, pending: 0, present: 0 };
-    const p = payStats[0] || { totalRevenue: 0, totalTransactions: 0 };
+    const r1 = regStats[0] || { total: 0, approved: 0, pending: 0, present: 0 };
+    const r2 = octRegStats[0] || { total: 0, approved: 0, pending: 0, present: 0 };
+    const r = {
+      total: (r1.total || 0) + (r2.total || 0),
+      approved: (r1.approved || 0) + (r2.approved || 0),
+      pending: (r1.pending || 0) + (r2.pending || 0),
+      present: (r1.present || 0) + (r2.present || 0)
+    };
+
+    const p1 = payStats[0] || { totalRevenue: 0, totalTransactions: 0 };
+    const p2 = octPayStats[0] || { totalRevenue: 0, totalTransactions: 0 };
+    const p = {
+      totalRevenue: (p1.totalRevenue || 0) + (p2.totalRevenue || 0),
+      totalTransactions: (p1.totalTransactions || 0) + (p2.totalTransactions || 0)
+    };
 
     const eventStatusMap = {};
-    eventCounts.forEach(e => { if (e && e._id) eventStatusMap[e._id] = e.count; });
+    eventCounts.forEach(e => { if (e && e._id) eventStatusMap[e._id] = (eventStatusMap[e._id] || 0) + e.count; });
+    octEventCounts.forEach(e => { if (e && e._id) eventStatusMap[e._id] = (eventStatusMap[e._id] || 0) + e.count; });
 
     const result = {
       registrations: r,

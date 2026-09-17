@@ -188,6 +188,12 @@ export class PromoService {
       throw new Error('પ્રોમો કોડ મળ્યો નથી (Promo code not found).');
     }
 
+    if (promo.discountType === 'fixed' || promo.discountType === 'flat') {
+      promo.discountType = 'FLAT';
+    } else if (promo.discountType === 'percentage') {
+      promo.discountType = 'PERCENTAGE';
+    }
+
     promo.isActive = !promo.isActive;
     await promo.save();
     await this._syncToOct25(promo, 'upsert');
