@@ -7,7 +7,7 @@ import { Event } from '../../models/Event.js';
 import { eventService } from '../events/event.service.js';
 import { qrPassService } from '../passes/qrPass.service.js';
 import { communicationSchedulerService } from '../../services/communicationScheduler.service.js';
-import { resolveModelsForEvent } from '../../db/megaEventDb.js';
+import { resolveModelsForEvent, getOct25Database } from '../../db/megaEventDb.js';
 
 /**
  * Creates dynamic PhonePe UPI QR and deep link URI for an inquiry
@@ -20,10 +20,19 @@ export async function createPhonePeQr(req, res) {
     }
 
     const cleanInquiryId = String(inquiryId).trim().toUpperCase();
-    const registration = await Registration.findOne({
+    let registration = await Registration.findOne({
       inquiryId: cleanInquiryId,
       isDeleted: { $ne: true }
     });
+
+    if (!registration) {
+      try {
+        registration = await getOct25Database().Registration.findOne({
+          inquiryId: cleanInquiryId,
+          isDeleted: { $ne: true }
+        });
+      } catch {}
+    }
 
     if (!registration) {
       return res.status(404).json({ error: 'Registration not found.' });
@@ -80,10 +89,19 @@ export async function verifyPhonePePayment(req, res) {
     }
 
     const cleanInquiryId = String(inquiryId).trim().toUpperCase();
-    const registration = await Registration.findOne({
+    let registration = await Registration.findOne({
       inquiryId: cleanInquiryId,
       isDeleted: { $ne: true }
     });
+
+    if (!registration) {
+      try {
+        registration = await getOct25Database().Registration.findOne({
+          inquiryId: cleanInquiryId,
+          isDeleted: { $ne: true }
+        });
+      } catch {}
+    }
 
     if (!registration) {
       return res.status(404).json({ error: 'Registration not found.' });
@@ -135,8 +153,9 @@ export async function verifyPhonePePayment(req, res) {
     }
 
     // 3. Strict Replay & Double-Spend Guard: Check if transactionId was already consumed
+    const { Payment: TargetPmtModel } = resolveModelsForEvent(registration.programId);
     const txId = matchingTx.transactionId || matchingTx.unitId;
-    const existingPayment = await Payment.findOne({ paymentId: txId });
+    const existingPayment = await TargetPmtModel.findOne({ paymentId: txId });
     if (existingPayment && existingPayment.inquiryId !== registration.inquiryId) {
       return res.status(400).json({
         error: 'This PhonePe transaction was already claimed by another registration.',
@@ -144,8 +163,8 @@ export async function verifyPhonePePayment(req, res) {
       });
     }
 
-    // 4. Record Authoritative Payment
-    await Payment.findOneAndUpdate(
+    // 4. Record Authoritative Payment in Target DB
+    await TargetPmtModel.findOneAndUpdate(
       { paymentId: txId },
       {
         paymentId: txId,

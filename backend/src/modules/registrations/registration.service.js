@@ -474,7 +474,7 @@ export class RegistrationService {
       zonePrice: selectedZone ? amount : null,
       gate: assignedGate,
       payment: {
-        provider: 'razorpay',
+        provider: (program.isMegaEvent || program.id === 'prog-25oct-mega-seminar-2026' || program.slug === 'couple-seminar-25-october-2026') ? 'phonepe' : 'razorpay',
         status: 'pending',
         amount,
         currency: 'INR'

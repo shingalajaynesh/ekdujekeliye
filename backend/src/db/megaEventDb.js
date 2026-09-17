@@ -9,8 +9,8 @@ import { env } from '../config/env.js';
  * Returns isolated Mongoose model instances pointing to the dedicated Cluster0 database.
  * Uses Mongoose connection pooling via useDb with caching.
  */
-export function getOct25Database() {
-  const dbName = env.OCT25_DB_NAME;
+export function getOct25Database(customDbName = null) {
+  const dbName = customDbName || env.OCT25_DB_NAME || 'ekdujekeliye_oct25';
   if (!dbName) {
     throw new Error('Dedicated event database is not configured.');
   }
@@ -32,13 +32,26 @@ export function getOct25Database() {
 export function resolveModelsForEvent(eventOrId) {
   const isMega = Boolean(
     eventOrId &&
-    typeof eventOrId === 'object' &&
-    env.OCT25_DB_NAME &&
-    eventOrId.targetDatabase === env.OCT25_DB_NAME
+    (
+      (typeof eventOrId === 'object' && (
+        eventOrId.isMegaEvent ||
+        eventOrId.id === 'prog-25oct-mega-seminar-2026' ||
+        eventOrId.slug === 'couple-seminar-25-october-2026' ||
+        (eventOrId.targetDatabase && eventOrId.targetDatabase !== 'primary' && eventOrId.targetDatabase !== 'default')
+      )) ||
+      (typeof eventOrId === 'string' && (
+        eventOrId === 'prog-25oct-mega-seminar-2026' ||
+        eventOrId === 'couple-seminar-25-october-2026' ||
+        eventOrId.includes('25oct')
+      ))
+    )
   );
 
   if (isMega) {
-    return getOct25Database();
+    const targetDb = (typeof eventOrId === 'object' && eventOrId.targetDatabase && eventOrId.targetDatabase !== 'primary' && eventOrId.targetDatabase !== 'default')
+      ? eventOrId.targetDatabase
+      : (env.OCT25_DB_NAME || 'ekdujekeliye_oct25');
+    return getOct25Database(targetDb);
   }
 
   return {

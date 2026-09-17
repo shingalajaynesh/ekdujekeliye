@@ -94,6 +94,41 @@ export const FrameReviewExportModal: React.FC<FrameReviewExportModalProps> = ({
           onClearSelection={frame.handleClearSelection}
         />
 
+        {/* Direct Download Ready Fallback Banner */}
+        {frame.readyDownload && (
+          <div className="mx-3 sm:mx-5 mt-3 p-3 bg-emerald-50 border border-emerald-300 text-emerald-950 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 shadow-xs animate-in fade-in slide-in-from-top-1">
+            <div className="flex items-center gap-2.5 text-xs text-center sm:text-left">
+              <span className="text-xl">🎉</span>
+              <div>
+                <p className="font-extrabold text-emerald-900">
+                  ZIP Archive Ready ({frame.readyDownload.count} photos generated)
+                </p>
+                <p className="text-emerald-700 text-[11px]">
+                  If your browser blocked the automatic download, click the download button below.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <a
+                href={frame.readyDownload.url}
+                download={frame.readyDownload.filename}
+                className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold rounded-xl text-xs flex items-center justify-center gap-2 shadow-xs cursor-pointer flex-1 sm:flex-initial transition-all active:scale-95"
+              >
+                <DownloadIcon className="w-4 h-4" />
+                <span>Save {frame.readyDownload.filename}</span>
+              </a>
+              <button
+                type="button"
+                onClick={frame.clearReadyDownload}
+                className="px-2.5 py-2 text-emerald-700 hover:bg-emerald-100 rounded-xl text-xs font-bold transition-all cursor-pointer"
+                title="Dismiss"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Main List Area with Cards & Pagination */}
         <div className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-3 bg-slate-100/60 min-h-0">
           {frame.loadingSubmissions ? (

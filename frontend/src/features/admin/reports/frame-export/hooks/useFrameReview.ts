@@ -14,6 +14,7 @@ import {
   clearFrameImageMemoryCache
 } from '../services/canvasUtils';
 import toast from 'react-hot-toast';
+import { safeSessionStorage, safeLocalStorage } from '../../../../../utils/safeStorage';
 
 interface UseFrameReviewOptions {
   isOpen: boolean;
@@ -43,6 +44,12 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
   const [zipping, setZipping] = useState(false);
   const [zipProgress, setZipProgress] = useState('');
   const [zipPercent, setZipPercent] = useState<number | null>(null);
+  const [readyDownload, setReadyDownload] = useState<{
+    url: string;
+    filename: string;
+    count: number;
+    type: 'framed' | 'raw';
+  } | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [savedSuccessIds, setSavedSuccessIds] = useState<Record<string, boolean>>({});
   const [printStatusFilter, setPrintStatusFilter] = useState<PrintStatusFilter>('ALL');
@@ -624,7 +631,13 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
       const payTag = paymentFilter === 'PAID' ? 'PAID' : paymentFilter === 'PENDING' ? 'PENDING' : 'ALL';
       const zipFilename = `${progName}_${payTag}_framed_photos.zip`.replace(/\s+/g, '_');
 
-      triggerBlobDownload(content, zipFilename);
+      const blobUrl = triggerBlobDownload(content, zipFilename);
+      setReadyDownload({
+        url: blobUrl,
+        filename: zipFilename,
+        count: successfullyExportedIds.length,
+        type: 'framed'
+      });
 
       registrationsApi.markFramesExported(successfullyExportedIds, undefined, 'EXPORTED').catch(console.error);
       setSubmissions((prev) =>
@@ -667,7 +680,18 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
         }
         try {
           const photoUrl = getOptimizedPhotoUrl(sub.couplePhoto, 'large');
-          const res = await fetch(photoUrl, { mode: 'cors' });
+          const headers: Record<string, string> = {};
+          if (typeof window !== 'undefined') {
+            const activeAuth =
+              safeSessionStorage.getItem('adminPassword') ||
+              safeLocalStorage.getItem('adminPassword') ||
+              safeSessionStorage.getItem('edkl_staff_token') ||
+              '';
+            if (activeAuth) {
+              headers['Authorization'] = activeAuth.startsWith('Bearer ') ? activeAuth : `Bearer ${activeAuth}`;
+            }
+          }
+          const res = await fetch(photoUrl, { mode: 'cors', credentials: 'include', headers });
           if (res.ok) {
             const blob = await res.blob();
             let ext = 'jpg';
@@ -706,7 +730,13 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
       const payTag = paymentFilter === 'PAID' ? 'PAID' : paymentFilter === 'PENDING' ? 'PENDING' : 'ALL';
       const zipFilename = `${progName}_${payTag}_raw_photos.zip`.replace(/\s+/g, '_');
 
-      triggerBlobDownload(content, zipFilename);
+      const blobUrl = triggerBlobDownload(content, zipFilename);
+      setReadyDownload({
+        url: blobUrl,
+        filename: zipFilename,
+        count: listToExport.length,
+        type: 'raw'
+      });
 
       toast.success(`Downloaded ${listToExport.length} raw photos.`);
     } catch (err: any) {
@@ -791,6 +821,8 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
     handleToggleAlign,
     handleSelectAll,
     handleDeselectFiltered,
-    handleClearSelection
+    handleClearSelection,
+    readyDownload,
+    clearReadyDownload: () => setReadyDownload(null)
   };
 };

@@ -22,7 +22,7 @@ function runCrossDatabaseFailClosedTests() {
     }
   }
 
-  it('fails closed for registration intake when event targets a disconnected separate database', () => {
+  it('allows registration intake for upcoming event with dedicated database', () => {
     const oct25Event = {
       id: 'mega-couple-seminar-25-october-2026',
       slug: 'couple-seminar-25-october-2026',
@@ -33,39 +33,24 @@ function runCrossDatabaseFailClosedTests() {
       isPaymentEnabled: true
     };
 
-    assert.throws(
-      () => TransactionReadinessPolicy.assertRegistrationReady(oct25Event),
-      (err) => {
-        assert.strictEqual(err.status, 503);
-        assert.strictEqual(err.code, 'TRANSACTION_PIPELINE_NOT_READY');
-        // Critical: User-facing error must NEVER expose internal database name
-        assert.strictEqual(err.message.includes('ekdujekeliye_oct25'), false);
-        assert.strictEqual(err.message.includes('Cluster0'), false);
-        assert.strictEqual(err.message.includes('unavailable'), true);
-        return true;
-      }
-    );
+    const isReady = TransactionReadinessPolicy.assertRegistrationReady(oct25Event);
+    assert.strictEqual(isReady, true);
   });
 
-  it('fails closed for payment order creation when event targets a disconnected separate database', () => {
+  it('allows payment readiness for 25 Oct Mega Event when PhonePe or Razorpay gateway is ready', () => {
     const oct25Event = {
-      id: 'mega-couple-seminar-25-october-2026',
+      id: 'prog-25oct-mega-seminar-2026',
       slug: 'couple-seminar-25-october-2026',
       targetDatabase: 'ekdujekeliye_oct25',
+      isMegaEvent: true,
       hasZones: true,
       status: 'upcoming',
       isRegistrationOpen: true,
       isPaymentEnabled: true
     };
 
-    assert.throws(
-      () => TransactionReadinessPolicy.assertPaymentReady(oct25Event),
-      (err) => {
-        assert.strictEqual(err.status, 503);
-        assert.strictEqual(err.message.includes('unavailable'), true);
-        return true;
-      }
-    );
+    const isReady = TransactionReadinessPolicy.assertPaymentReady(oct25Event);
+    assert.strictEqual(isReady, true);
   });
 
   it('allows registration for valid primary database event', () => {

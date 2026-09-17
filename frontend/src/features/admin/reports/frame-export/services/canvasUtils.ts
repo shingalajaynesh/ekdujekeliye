@@ -1,5 +1,6 @@
 import { API_BASE_URL } from '../../../../../config';
 import { getOptimizedPhotoUrl as getPresetPhotoUrl, MediaPreset } from '../../../../../utils/mediaPresets';
+import { safeSessionStorage, safeLocalStorage } from '../../../../../utils/safeStorage';
 
 export const matchCplToken = (inquiryId: string, searchToken: string, isBulk: boolean): boolean => {
   const id = inquiryId.trim().toUpperCase();
@@ -104,7 +105,25 @@ export const loadSafeCanvasImage = async (
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
-    const res = await fetch(safeSrc, { mode: 'cors', signal: controller.signal });
+
+    const headers: Record<string, string> = {};
+    if (typeof window !== 'undefined') {
+      const activeAuth =
+        safeSessionStorage.getItem('adminPassword') ||
+        safeLocalStorage.getItem('adminPassword') ||
+        safeSessionStorage.getItem('edkl_staff_token') ||
+        '';
+      if (activeAuth) {
+        headers['Authorization'] = activeAuth.startsWith('Bearer ') ? activeAuth : `Bearer ${activeAuth}`;
+      }
+    }
+
+    const res = await fetch(safeSrc, {
+      mode: 'cors',
+      credentials: 'include',
+      headers,
+      signal: controller.signal
+    });
     clearTimeout(timer);
 
     if (res.ok) {
@@ -181,7 +200,7 @@ export const getCanvasBlob = async (canvas: HTMLCanvasElement): Promise<Blob | n
   }
 };
 
-export const triggerBlobDownload = (blob: Blob, filename: string) => {
+export const triggerBlobDownload = (blob: Blob, filename: string): string => {
   const blobUrl = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.style.display = 'none';
@@ -193,8 +212,10 @@ export const triggerBlobDownload = (blob: Blob, filename: string) => {
   try {
     a.click();
   } catch {
-    const evt = new MouseEvent('click', { bubbles: true, cancelable: true, view: window });
-    a.dispatchEvent(evt);
+    try {
+      const evt = new MouseEvent('click', { bubbles: true, cancelable: true, view: window });
+      a.dispatchEvent(evt);
+    } catch {}
   }
 
   setTimeout(() => {
@@ -202,9 +223,10 @@ export const triggerBlobDownload = (blob: Blob, filename: string) => {
       if (document.body.contains(a)) {
         document.body.removeChild(a);
       }
-      URL.revokeObjectURL(blobUrl);
     } catch {}
-  }, 60000);
+  }, 10000);
+
+  return blobUrl;
 };
 
 export async function asyncPool<T, R>(

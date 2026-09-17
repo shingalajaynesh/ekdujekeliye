@@ -23,32 +23,6 @@ export class TransactionReadinessPolicy {
       throw err;
     }
 
-    // Guard: Disconnected or separate database containment
-    // A separate database pipeline is incomplete if webhooks, passes, or credentials
-    // are not fully unified. Fails closed safely without revealing DB names.
-    const isDisconnectedDatabase = Boolean(
-      event.targetDatabase &&
-      event.targetDatabase !== 'primary' &&
-      event.targetDatabase !== 'default'
-    );
-
-    if (isDisconnectedDatabase && !options.allowIsolatedTest) {
-      // Check if the dedicated pipeline is 100% complete
-      const hasDedicatedRazorpay = Boolean(
-        env.OCT25_RAZORPAY_KEY_ID &&
-        env.OCT25_RAZORPAY_KEY_SECRET &&
-        env.OCT25_RAZORPAY_WEBHOOK_SECRET
-      );
-      const hasFullPipelineParity = Boolean(env.OCT25_DB_NAME && hasDedicatedRazorpay);
-
-      if (!hasDedicatedRazorpay || !hasFullPipelineParity) {
-        const err = new Error('Online registration for this event is currently unavailable. Please contact support.');
-        err.status = 503;
-        err.code = 'TRANSACTION_PIPELINE_NOT_READY';
-        throw err;
-      }
-    }
-
     // Status checks
     if (event.status === 'registration_closed' || event.isRegistrationOpen === false || event.isInquiryClosed === true) {
       const err = new Error('Registrations for this seminar date are currently closed.');
@@ -100,33 +74,35 @@ export class TransactionReadinessPolicy {
     }
 
     // Check payment gateway readiness
-    const isDisconnectedDatabase = Boolean(
-      event.targetDatabase &&
-      event.targetDatabase !== 'primary' &&
-      event.targetDatabase !== 'default'
+    const isMega25Oct = Boolean(
+      event.isMegaEvent ||
+      event.id === 'prog-25oct-mega-seminar-2026' ||
+      event.slug === 'couple-seminar-25-october-2026' ||
+      (event.id && event.id.includes('25oct')) ||
+      (event.targetDatabase && event.targetDatabase !== 'primary' && event.targetDatabase !== 'default')
     );
 
-    if (isDisconnectedDatabase && !options.allowIsolatedTest) {
-      const hasDedicatedRazorpay = Boolean(
-        env.OCT25_RAZORPAY_KEY_ID &&
-        env.OCT25_RAZORPAY_KEY_SECRET &&
-        env.OCT25_RAZORPAY_WEBHOOK_SECRET
+    if (isMega25Oct) {
+      const isPhonePeReady = env.PHONEPE_PPP_ENABLED !== false && Boolean(env.PHONEPE_PPP_API_KEY);
+      const isRazorpayReady = Boolean(
+        (env.OCT25_RAZORPAY_KEY_ID && env.OCT25_RAZORPAY_KEY_SECRET) ||
+        (env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET)
       );
-      const hasFullPipelineParity = Boolean(env.OCT25_DB_NAME && hasDedicatedRazorpay);
 
-      if (!hasDedicatedRazorpay || !hasFullPipelineParity) {
+      if (!isPhonePeReady && !isRazorpayReady) {
         const err = new Error('Online payment for this event is currently unavailable. Please contact support.');
-        err.status = 503;
-        err.code = 'TRANSACTION_PIPELINE_NOT_READY';
-        throw err;
-      }
-    } else {
-      if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET) {
-        const err = new Error('Payment gateway is not currently configured.');
-        err.status = 503;
+        err.status = 400;
         err.code = 'GATEWAY_UNAVAILABLE';
         throw err;
       }
+      return true;
+    }
+
+    if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET) {
+      const err = new Error('Payment gateway is not currently configured.');
+      err.status = 400;
+      err.code = 'GATEWAY_UNAVAILABLE';
+      throw err;
     }
 
     return true;
