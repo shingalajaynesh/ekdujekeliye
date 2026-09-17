@@ -2,6 +2,7 @@
 
 import React, { useEffect } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 
 export default function GlobalError({
   error,
@@ -20,7 +21,7 @@ export default function GlobalError({
       {/* Header */}
       <div className="max-w-md mx-auto w-full text-center">
         <Link href="/" className="inline-flex items-center gap-2 mb-8">
-          <img src="/logo.png" alt="Ek Duje Ke Liye Logo" className="h-10 w-auto object-contain mx-auto" />
+          <Image src="/logo.png" alt="Ek Duje Ke Liye Logo" width={40} height={40} className="h-10 w-auto object-contain mx-auto" />
           <span className="text-base font-extrabold tracking-wider text-stone-900 uppercase">
             Ek Duje Ke Liye
           </span>

@@ -676,7 +676,7 @@ export function PhonePeQrModal({
                         type="text"
                         value={promoInput}
                         onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
-                        placeholder="Enter code (e.g. MANISH100)"
+                        placeholder="Enter promo code"
                         className="flex-1 px-3 py-1.5 text-xs font-mono font-semibold uppercase bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-slate-800 focus:ring-1 focus:ring-slate-800 text-slate-900"
                       />
                       <button
@@ -687,24 +687,6 @@ export function PhonePeQrModal({
                         {promoLoading ? 'Checking...' : 'Apply'}
                       </button>
                     </form>
-
-                    {/* Quick Suggestion Pills */}
-                    <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                      <span className="text-[11px] text-slate-500">Available:</span>
-                      {['MANISH100', 'EDKL500', 'COUPLE10'].map((code) => (
-                        <button
-                          key={code}
-                          type="button"
-                          onClick={() => {
-                            setPromoInput(code);
-                            applyPromoWithCode(code);
-                          }}
-                          className="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-[11px] font-mono font-medium transition-colors cursor-pointer border border-slate-200"
-                        >
-                          {code}
-                        </button>
-                      ))}
-                    </div>
                   </>
                 )}
 

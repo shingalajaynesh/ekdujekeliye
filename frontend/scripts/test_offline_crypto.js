@@ -101,7 +101,7 @@ async function verifyQrTokenOffline(qrToken, publicKeySpkiBase64) {
         }
 
         return { valid: true, payload };
-      } catch (cryptoErr) {
+      } catch {
         return {
           valid: false,
           error: 'CRYPTO_UNAVAILABLE',

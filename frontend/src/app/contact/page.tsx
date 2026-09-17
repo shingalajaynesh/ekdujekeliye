@@ -2,8 +2,9 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { API_BASE_URL } from '../../config';
-import { PhoneIcon, MapPinIcon, MessageSquareIcon, ShieldCheckIcon } from '../../components/Icons';
+import { PhoneIcon, MapPinIcon, ShieldCheckIcon } from '../../components/Icons';
 
 export default function ContactPage() {
   const [config, setConfig] = useState<{
@@ -36,10 +37,13 @@ export default function ContactPage() {
             supportWhatsapp: data.supportWhatsapp || prev.supportWhatsapp,
             supportEmail: data.supportEmail || prev.supportEmail,
             defaultCity: data.defaultCity || prev.defaultCity,
+            brandName: data.brandName || prev.brandName,
+            businessCategory: data.businessCategory || prev.businessCategory,
+            businessDescription: data.businessDescription || prev.businessDescription
           }));
         }
       })
-      .catch((err) => console.error('Failed to load contact config:', err));
+      .catch((err) => console.error('Failed to load dynamic contact config:', err));
   }, []);
 
   return (
@@ -48,7 +52,7 @@ export default function ContactPage() {
       <header className="py-5 px-6 md:px-8 border-b border-stone-200 bg-white/90 backdrop-blur-md sticky top-0 z-50 shadow-xs">
         <div className="max-w-4xl mx-auto flex justify-between items-center">
           <Link href="/" className="flex items-center gap-3">
-            <img src="/logo.png" alt="Ek Duje Ke Liye Logo" className="h-9 w-auto object-contain" />
+            <Image src="/logo.png" alt="Ek Duje Ke Liye Logo" width={36} height={36} className="h-9 w-auto object-contain" />
             <div>
               <span className="text-lg font-bold tracking-tight text-stone-900 uppercase block leading-tight">
                 {config.brandName || 'Ek Duje Ke Liye'}

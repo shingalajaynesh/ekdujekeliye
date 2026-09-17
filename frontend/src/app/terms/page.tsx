@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { API_BASE_URL } from '../../config';
 import { ShieldCheckIcon, AlertTriangleIcon } from '../../components/Icons';
 
@@ -27,10 +28,11 @@ export default function TermsPage() {
   });
 
   useEffect(() => {
-    fetch(`${API_BASE_URL}/api/config/public`)
-      .then((res) => res.json())
+    let isMounted = true;
+    fetch(`${API_BASE_URL}/api/config/public`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data) {
+        if (data && isMounted) {
           setConfig((prev) => ({
             ...prev,
             ...data,
@@ -43,7 +45,10 @@ export default function TermsPage() {
           }));
         }
       })
-      .catch((err) => console.error('Failed to load dynamic terms config:', err));
+      .catch(() => {});
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const brand = config.brandName || 'Ek Duje Ke Liye';
@@ -55,7 +60,7 @@ export default function TermsPage() {
       <header className="py-5 px-6 md:px-8 border-b border-stone-200/80 bg-white/90 backdrop-blur-md sticky top-0 z-50 shadow-xs">
         <div className="max-w-4xl mx-auto flex justify-between items-center">
           <Link href="/" className="flex items-center gap-3">
-            <img src="/logo.png" alt="Ek Duje Ke Liye Logo" className="h-9 w-auto object-contain" />
+            <Image src="/logo.png" alt="Ek Duje Ke Liye Logo" width={36} height={36} className="h-9 w-auto object-contain" />
             <div>
               <span className="text-lg font-extrabold tracking-tight text-stone-900 uppercase block leading-tight">
                 {brand}

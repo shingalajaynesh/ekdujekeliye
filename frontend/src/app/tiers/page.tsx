@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   TicketIcon,
-  ShieldCheckIcon,
   CalendarIcon,
   MapPinIcon
 } from '@/components/Icons';
