@@ -65,11 +65,11 @@ export const RegistrationsFilterBar: React.FC<RegistrationsFilterBarProps> = ({
         </div>
 
         {/* Unified Actions: Add Registration & Export Center */}
-        <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto shrink-0">
           <button
             type="button"
             onClick={onOpenAddModal}
-            className="w-full sm:w-auto px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all whitespace-nowrap active:scale-95"
+            className="w-full sm:w-auto px-4 py-2.5 min-h-[42px] bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all whitespace-nowrap active:scale-95"
             title="Manually Add a Couple Registration"
           >
             <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -82,7 +82,7 @@ export const RegistrationsFilterBar: React.FC<RegistrationsFilterBarProps> = ({
           <button
             type="button"
             onClick={onOpenExportModal}
-            className="w-full sm:w-auto px-4 py-2.5 bg-rose-700 hover:bg-rose-800 text-white font-extrabold text-xs rounded-xl shadow-xs flex items-center justify-center gap-2 cursor-pointer transition-all whitespace-nowrap active:scale-95"
+            className="w-full sm:w-auto px-4 py-2.5 min-h-[42px] bg-rose-700 hover:bg-rose-800 text-white font-extrabold text-xs rounded-xl shadow-xs flex items-center justify-center gap-2 cursor-pointer transition-all whitespace-nowrap active:scale-95"
             title="Open Custom Dynamic Export Center"
           >
             <DownloadIcon className="w-4 h-4 flex-shrink-0" />

@@ -7,6 +7,22 @@ const RegistrationSchema = new mongoose.Schema({
   wifeName: { type: String, required: true },
   surname: { type: String, required: true },
   phoneNumber: { type: String, required: true },
+  husband: {
+    name: { type: String, default: null },
+    phone: { type: String, default: null },
+    normalizedPhone: { type: String, default: null },
+    email: { type: String, default: null },
+    normalizedEmail: { type: String, default: null }
+  },
+  wife: {
+    name: { type: String, default: null },
+    phone: { type: String, default: null },
+    normalizedPhone: { type: String, default: null },
+    email: { type: String, default: null },
+    normalizedEmail: { type: String, default: null }
+  },
+  anniversaryDate: { type: String, default: null },
+  primaryContact: { type: String, enum: ['husband', 'wife'], default: 'husband' },
   whatsappOptIn: { type: Boolean, default: undefined },
   whatsappOptInAt: { type: Date, default: null },
   whatsappConsentSource: { type: String, default: '' },
@@ -26,7 +42,7 @@ const RegistrationSchema = new mongoose.Schema({
   },
   isVip: { type: Boolean, default: false },
   payment: {
-    provider: { type: String, enum: ['razorpay', 'legacy_upi', 'cash', 'free', 'manual_invite', 'manual'], default: 'razorpay' },
+    provider: { type: String, enum: ['razorpay', 'phonepe', 'legacy_upi', 'cash', 'free', 'manual_invite', 'manual'], default: 'razorpay' },
     status: { type: String, enum: ['created', 'pending', 'captured', 'failed', 'refunded'], default: 'pending' },
     amount: { type: Number, default: 1500 },
     currency: { type: String, default: 'INR' },
@@ -37,9 +53,19 @@ const RegistrationSchema = new mongoose.Schema({
     paidAt: { type: Date },
     createdAt: { type: Date, default: Date.now }
   },
+  promoCode: {
+    code: { type: String, default: null },
+    discountAmount: { type: Number, default: 0 },
+    originalAmount: { type: Number, default: null },
+    appliedAt: { type: Date, default: null }
+  },
   vipLinkCode: { type: String, default: null, index: true },
   vipLinkName: { type: String, default: null },
   vipCategory: { type: String, default: null },
+  zoneId: { type: String, default: null, index: true },
+  zoneName: { type: String, default: null },
+  zonePrice: { type: Number, default: null },
+  gate: { type: String, default: null },
   attendance: { type: mongoose.Schema.Types.Mixed, default: 'unmarked' },
   attendanceAt: { type: Date, default: null },
   attendanceMarkedAt: { type: Date, default: null },
@@ -63,6 +89,62 @@ const RegistrationSchema = new mongoose.Schema({
     count: { type: Number, default: 0 },
     lastSentAt: { type: Date, default: null },
     nextReminderAt: { type: Date, default: null }
+  },
+  finalization: {
+    state: {
+      type: String,
+      enum: ['PENDING', 'PROCESSING', 'PARTIAL', 'COMPLETE'],
+      default: 'PENDING',
+      index: true
+    },
+    workerLease: {
+      leaseId: { type: String, default: null },
+      expiresAt: { type: Date, default: null }
+    },
+    capacityState: {
+      type: String,
+      enum: ['PENDING', 'PROCESSING', 'COMPLETE'],
+      default: 'PENDING'
+    },
+    capacityLease: {
+      leaseId: { type: String, default: null },
+      expiresAt: { type: Date, default: null }
+    },
+    capacityIncremented: { type: Boolean, default: false },
+    ledgerState: {
+      type: String,
+      enum: ['PENDING', 'PROCESSING', 'COMPLETE'],
+      default: 'PENDING'
+    },
+    ledgerRecorded: { type: Boolean, default: false },
+    passState: {
+      type: String,
+      enum: ['PENDING', 'PROCESSING', 'COMPLETE'],
+      default: 'PENDING'
+    },
+    passIssued: { type: Boolean, default: false },
+    notificationState: {
+      type: String,
+      enum: ['PENDING', 'PROCESSING', 'COMPLETE'],
+      default: 'PENDING'
+    },
+    notificationQueued: { type: Boolean, default: false },
+    remindersState: {
+      type: String,
+      enum: ['PENDING', 'PROCESSING', 'COMPLETE'],
+      default: 'PENDING'
+    },
+    remindersCancelled: { type: Boolean, default: false },
+    lifecycleState: {
+      type: String,
+      enum: ['PENDING', 'PROCESSING', 'COMPLETE'],
+      default: 'PENDING'
+    },
+    lifecycleScheduled: { type: Boolean, default: false },
+    attempts: { type: Number, default: 0 },
+    lastError: { type: String, default: null },
+    nextRetryAt: { type: Date, default: null },
+    completedAt: { type: Date, default: null }
   },
   invitationCardUrl: { type: String, default: null },
   invitationHash: { type: String, default: null },
@@ -99,7 +181,8 @@ const RegistrationSchema = new mongoose.Schema({
     largeUrl: { type: String, default: null },
     cloudinaryFallbackUrl: { type: String, default: null },
     verifiedAt: { type: Date, default: null }
-  }
+  },
+  testRunId: { type: String, default: null, index: true }
 }, {
   collection: 'submission',
   timestamps: true,
@@ -142,6 +225,6 @@ export function hasMarketingWhatsappConsent(registration) {
   return registration.whatsappMarketingOptIn === true;
 }
 
+export { RegistrationSchema };
 export const Registration = mongoose.models.Submission || mongoose.model('Submission', RegistrationSchema);
 export const Submission = Registration;
-

@@ -51,14 +51,14 @@ async function runPipelineTest() {
 
   await mongoose.connect(env.MONGO_URI);
 
-  // Clean test DB
-  await Event.deleteMany({});
-  await Registration.deleteMany({});
-  await Payment.deleteMany({});
-  await Pass.deleteMany({});
-  await ScanRecord.deleteMany({});
-  await WhatsappMessage.deleteMany({});
-  await WebhookEvent.deleteMany({});
+  // Clean test DB (scoped to test event and test records only)
+  await Event.deleteMany({ id: 'prog-test-oct-2026' });
+  await Registration.deleteMany({ programId: 'prog-test-oct-2026' });
+  await Payment.deleteMany({ eventId: 'prog-test-oct-2026' });
+  await Pass.deleteMany({ eventId: 'prog-test-oct-2026' });
+  await ScanRecord.deleteMany({ eventId: 'prog-test-oct-2026' });
+  await WhatsappMessage.deleteMany({ eventId: 'prog-test-oct-2026' });
+  await WebhookEvent.deleteMany({ 'payloadSummary.eventId': 'prog-test-oct-2026' });
 
   // STEP 2: Create Fresh Test Event in ekdujekeliye_test
   console.log('--- STEP 2: CREATE FRESH TEST EVENT ---');
@@ -294,14 +294,14 @@ async function runPipelineTest() {
   const isFailureGuarded = !failedPass && !failedWa;
   console.log(`✓ Failed Payment generates 0 passes and 0 WhatsApp: ${isFailureGuarded ? 'PASS' : 'FAIL'}`);
 
-  // Cleanup
-  await Event.deleteMany({});
-  await Registration.deleteMany({});
-  await Payment.deleteMany({});
-  await Pass.deleteMany({});
-  await ScanRecord.deleteMany({});
-  await WhatsappMessage.deleteMany({});
-  await WebhookEvent.deleteMany({});
+  // Cleanup (scoped to test records only)
+  await Event.deleteMany({ id: 'prog-test-oct-2026' });
+  await Registration.deleteMany({ programId: 'prog-test-oct-2026' });
+  await Payment.deleteMany({ eventId: 'prog-test-oct-2026' });
+  await Pass.deleteMany({ eventId: 'prog-test-oct-2026' });
+  await ScanRecord.deleteMany({ eventId: 'prog-test-oct-2026' });
+  await WhatsappMessage.deleteMany({ eventId: 'prog-test-oct-2026' });
+  await WebhookEvent.deleteMany({ 'payloadSummary.eventId': 'prog-test-oct-2026' });
 
   await mongoose.disconnect();
   console.log('\n✅ REAL PIPELINE INTEGRATION TEST COMPLETED SUCCESSFULLY.');

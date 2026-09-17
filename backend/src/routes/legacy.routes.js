@@ -33,7 +33,7 @@ import {
   getAdminDashboardSummary,
   getSuperAdminDashboardSummary
 } from '../modules/admin/admin.controller.js';
-import { requireAuth, requireSuperAuth } from '../middleware/auth.js';
+import { requireAuth, requireSuperAuth, optionalAuth } from '../middleware/auth.js';
 
 const upload = multer({ storage: multer.memoryStorage() });
 
@@ -52,7 +52,7 @@ legacyRouter.get('/api/registrations/status/:inquiryId', getRegistrationStatus);
 
 // Direct CDN Media Redirects (No Media Proxying Through Server)
 legacyRouter.get('/api/submissions/:inquiryId/photo', getCouplePhotoRedirect);
-legacyRouter.get('/api/submissions/:inquiryId/screenshot', getPaymentScreenshotRedirect);
+legacyRouter.get('/api/submissions/:inquiryId/screenshot', optionalAuth, getPaymentScreenshotRedirect);
 
 // ============================================================================
 // 2. Direct Legacy Payment Endpoints & Webhooks
@@ -85,7 +85,7 @@ legacyRouter.post('/api/whatsapp-templates/:id/use', requireAuth, activateTempla
 legacyRouter.get('/api/admin/dashboard', requireAuth, getAdminDashboardSummary);
 legacyRouter.get('/api/super-admin/dashboard', requireSuperAuth, getSuperAdminDashboardSummary);
 legacyRouter.get('/api/admin/system/resources', requireSuperAuth, getSystemResources);
-legacyRouter.get('/api/settings', getSettings);
+legacyRouter.get('/api/settings', requireAuth, getSettings);
 legacyRouter.post('/api/settings', requireSuperAuth, updateSettings);
 legacyRouter.get('/api/db-status', requireSuperAuth, getDbStatus);
 legacyRouter.get('/api/notifications', requireAuth, getNotifications);

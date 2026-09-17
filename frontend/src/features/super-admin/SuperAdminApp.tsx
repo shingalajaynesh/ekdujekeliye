@@ -18,6 +18,7 @@ import { ResourcesPage } from '../admin/resources/ResourcesPage';
 import { IntegrationsPage } from '../admin/integrations/IntegrationsPage';
 import { StoragePage } from './storage/StoragePage';
 import { FeedbackDashboardPage } from './feedback/FeedbackDashboardPage';
+import { StaffManagementPage } from './staff/StaffManagementPage';
 import { BatchExportModal } from '../admin/reports/BatchExportModal';
 import { settingsApi } from '../../services/admin/settingsApi';
 import { apiClient } from '../../services/apiClient';
@@ -131,6 +132,7 @@ const SuperAdminAppContent = () => {
       {activeSection === 'scanner' && <ScannerPage />}
       {activeSection === 'programs' && <EventsPage />}
       {activeSection === 'registrations' && <RegistrationsPage />}
+      {activeSection === 'staff' && <StaffManagementPage />}
       {activeSection === 'vip_passes' && <VipPassesPage />}
       {activeSection === 'finance' && <FinancePage />}
       {activeSection === 'feedback' && <FeedbackDashboardPage />}

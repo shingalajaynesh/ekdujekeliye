@@ -11,6 +11,7 @@ import { initializeBackupCron } from './jobs/backup.job.js';
 import { ensureEarlyRegistrationEvents } from './services/eventInit.service.js';
 import { communicationSchedulerService } from './services/communicationScheduler.service.js';
 import { runPaymentReminders } from './jobs/paymentReminders.job.js';
+import { paymentService } from './modules/payments/payment.service.js';
 import sharp from 'sharp';
 
 // Strictly constrain Sharp memory & concurrency for 512MB container environments
@@ -43,13 +44,14 @@ const startServer = async () => {
     // 3. Initialize scheduled cron tasks
     initializeBackupCron();
 
-    // 4. Initialize in-process WhatsApp Communication Worker (Every 60s)
+    // 4. Initialize in-process WhatsApp Communication & Payment Reconciliation Worker (Every 60s)
     workerInterval = setInterval(async () => {
       try {
         await communicationSchedulerService.processScheduledJobs({ batchSize: 25 });
         await runPaymentReminders();
+        await paymentService.reconcilePendingFinalizations({ limit: 25 });
       } catch (err) {
-        console.warn('[WhatsApp Worker Cron] Error processing jobs:', err.message);
+        console.warn('[Background Worker Cron] Error processing jobs:', err.message);
       }
     }, 60 * 1000);
 

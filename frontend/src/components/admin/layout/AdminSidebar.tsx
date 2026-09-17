@@ -2,7 +2,7 @@
 
 import React, { useEffect } from 'react';
 import { useAdmin } from '../../../features/admin/context/AdminContext';
-import { NORMAL_ADMIN_NAVIGATION } from '../../../constants/adminNavigation';
+import { NORMAL_ADMIN_NAVIGATION, STAFF_ADMIN_NAVIGATION } from '../../../constants/adminNavigation';
 import { SUPER_ADMIN_NAVIGATION } from '../../../constants/superAdminNavigation';
 import {
   LayoutDashboardIcon,
@@ -51,7 +51,11 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   isSuperAdmin = false
 }) => {
   const { activeSection, setActiveSection, role, logout } = useAdmin();
-  const navigationItems = isSuperAdmin ? SUPER_ADMIN_NAVIGATION : NORMAL_ADMIN_NAVIGATION;
+  const navigationItems = isSuperAdmin
+    ? SUPER_ADMIN_NAVIGATION
+    : role === 'staff'
+    ? STAFF_ADMIN_NAVIGATION
+    : NORMAL_ADMIN_NAVIGATION;
 
   // Lock body scroll when mobile sidebar drawer is open
   useEffect(() => {
@@ -81,8 +85,8 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                 <h2 className="font-extrabold text-slate-900 text-sm tracking-tight truncate">
                   {isSuperAdmin ? 'EDKL EventOS' : 'Ek Duje Ke Liye'}
                 </h2>
-                <span className={`text-[10px] font-extrabold tracking-wider uppercase block truncate ${isSuperAdmin ? 'text-purple-700' : 'text-rose-700'}`}>
-                  {isSuperAdmin ? 'Super Admin' : 'Operations'}
+                <span className={`text-[10px] font-extrabold tracking-wider uppercase block truncate ${isSuperAdmin ? 'text-purple-700' : role === 'staff' ? 'text-emerald-700' : 'text-rose-700'}`}>
+                  {isSuperAdmin ? 'Super Admin' : role === 'staff' ? 'Staff Desk' : 'Operations'}
                 </span>
               </div>
             </div>

@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" fill="none">
+  <defs>
+    <!-- GWR Reflex Blue Gradient -->
+    <linearGradient id="gwrBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#002B7F" />
+      <stop offset="50%" stop-color="#00205B" />
+      <stop offset="100%" stop-color="#00143D" />
+    </linearGradient>
+
+    <!-- Official GWR Golden Yellow Gradient -->
+    <linearGradient id="gwrGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFE169" />
+      <stop offset="30%" stop-color="#FFCC00" />
+      <stop offset="70%" stop-color="#E5A800" />
+      <stop offset="100%" stop-color="#C68A00" />
+    </linearGradient>
+
+    <!-- Ribbon Gradient -->
+    <linearGradient id="ribbonGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFF099" />
+      <stop offset="25%" stop-color="#FFD633" />
+      <stop offset="75%" stop-color="#FFBF00" />
+      <stop offset="100%" stop-color="#D99B00" />
+    </linearGradient>
+
+    <!-- Soft Depth Shadow -->
+    <filter id="sealShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.35" />
+    </filter>
+
+    <filter id="ribbonShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#000000" flood-opacity="0.4" />
+    </filter>
+  </defs>
+
+  <!-- Outer Ring with Subtle Depth -->
+  <circle cx="120" cy="120" r="114" fill="#00143D" filter="url(#sealShadow)" />
+  <circle cx="120" cy="120" r="110" fill="url(#gwrBlue)" stroke="url(#gwrGold)" stroke-width="4" />
+  <circle cx="120" cy="120" r="102" fill="none" stroke="#FFCC00" stroke-width="1" stroke-dasharray="2,2" opacity="0.6" />
+
+  <!-- Inner Navy Disc -->
+  <circle cx="120" cy="120" r="94" fill="#001A4D" stroke="url(#gwrGold)" stroke-width="2" />
+
+  <!-- Arched Text: GUINNESS WORLD RECORDS -->
+  <path id="gwrTextArc" d="M 44 120 A 76 76 0 0 1 196 120" fill="none" />
+  <text font-family="'Arial Black', 'Trebuchet MS', 'Helvetica', sans-serif" font-size="11.5" font-weight="900" fill="#FFFFFF" letter-spacing="2.2">
+    <textPath href="#gwrTextArc" startOffset="50%" text-anchor="middle">
+      GUINNESS WORLD RECORDS
+    </textPath>
+  </text>
+
+  <!-- Official GWR Star & Pillar Emblem -->
+  <g transform="translate(120, 92)">
+    <!-- 5-Pointed Star Apex -->
+    <polygon points="0,-28 6,-15 20,-15 9,-5 13,8 0,-1 -13,8 -9,-5 -20,-15 -6,-15" fill="url(#gwrGold)" stroke="#FFFFFF" stroke-width="0.8" />
+    
+    <!-- Stylized Central Fluted Column / Pillar -->
+    <!-- Left Stripe -->
+    <path d="M -10 -8 L -6 18 L -9 20 L -13 -6 Z" fill="url(#gwrGold)" />
+    <!-- Center Stripe -->
+    <path d="M -3 -8 L -2 20 L 2 20 L 3 -8 Z" fill="#FFFFFF" />
+    <!-- Right Stripe -->
+    <path d="M 10 -8 L 6 18 L 9 20 L 13 -6 Z" fill="url(#gwrGold)" />
+    <!-- Pillar Base Plinth -->
+    <rect x="-16" y="20" width="32" height="4" rx="1.5" fill="url(#gwrGold)" stroke="#FFFFFF" stroke-width="0.5" />
+  </g>
+
+  <!-- Horizontal Gold Ribbon for OFFICIAL ATTEMPT -->
+  <g filter="url(#ribbonShadow)">
+    <!-- Ribbon Left Fold / Tails -->
+    <path d="M 14 154 L 32 144 L 32 166 L 14 154 Z" fill="#B37D00" />
+    <path d="M 10 154 L 32 141 L 32 167 Z" fill="#8C6200" opacity="0.6" />
+    
+    <!-- Ribbon Right Fold / Tails -->
+    <path d="M 226 154 L 208 144 L 208 166 L 226 154 Z" fill="#B37D00" />
+    <path d="M 230 154 L 208 141 L 208 167 Z" fill="#8C6200" opacity="0.6" />
+
+    <!-- Main Ribbon Center Banner -->
+    <path d="M 24 144 L 216 144 L 210 167 L 30 167 Z" fill="url(#ribbonGrad)" stroke="#FFFFFF" stroke-width="1" />
+    <line x1="28" y1="147" x2="212" y2="147" stroke="#FFF7CC" stroke-width="0.8" />
+    <line x1="32" y1="164" x2="208" y2="164" stroke="#B37D00" stroke-width="0.8" />
+  </g>
+
+  <!-- Banner Text: OFFICIAL ATTEMPT -->
+  <text x="120" y="159.5" font-family="'Arial Black', 'Helvetica', sans-serif" font-size="12" font-weight="900" fill="#001F5C" text-anchor="middle" letter-spacing="1.8">
+    OFFICIAL ATTEMPT
+  </text>
+
+  <!-- Bottom Arch Subtitle: SURAT 2026 -->
+  <path id="bottomTextArc" d="M 190 134 A 74 74 0 0 1 50 134" fill="none" />
+  <text font-family="'Arial', 'Helvetica', sans-serif" font-size="8.5" font-weight="800" fill="#FFCC00" letter-spacing="2.5">
+    <textPath href="#bottomTextArc" startOffset="50%" text-anchor="middle">
+      ★ SURAT 2026 ★
+    </textPath>
+  </text>
+</svg>

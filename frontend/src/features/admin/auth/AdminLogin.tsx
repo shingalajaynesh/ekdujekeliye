@@ -20,7 +20,7 @@ export const AdminLogin = () => {
     try {
       setLoading(true);
       setError('');
-      const res = await apiClient<{ role: 'superadmin' | 'admin'; authenticated: boolean }>('/api/auth/verify', {
+      const res = await apiClient<{ role: 'superadmin' | 'admin' | 'staff'; authenticated: boolean }>('/api/auth/verify', {
         authPassword: inputPass
       });
 
@@ -91,7 +91,7 @@ export const AdminLogin = () => {
             <div>
               <div className="flex justify-between items-center mb-1.5">
                 <label className="block text-[11px] font-extrabold text-slate-700 uppercase tracking-wider">
-                  Admin Access Password
+                  Access Password (Admin / Staff)
                 </label>
                 <button
                   type="button"
@@ -108,7 +108,7 @@ export const AdminLogin = () => {
                   autoFocus
                   value={inputPass}
                   onChange={(e) => setInputPass(e.target.value)}
-                  placeholder="Enter administrator password..."
+                  placeholder="Enter admin or staff password..."
                   className="w-full px-4 py-3 bg-slate-50 border border-slate-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-2xl text-slate-900 text-base outline-none transition-all"
                 />
               </div>
@@ -148,7 +148,7 @@ export const AdminLogin = () => {
 
       {/* Footer */}
       <footer className="w-full max-w-md pb-4 text-center text-[11px] text-slate-400 font-medium z-10">
-        &copy; {new Date().getFullYear()} Ek Duje Ke Liye &bull; Manish Vaghasiya
+        &copy; {new Date().getFullYear()} Ek Duje Ke Liye &bull; Mr. Manish Vaghasiya
       </footer>
     </div>
   );

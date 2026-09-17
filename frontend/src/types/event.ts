@@ -71,6 +71,27 @@ export interface Program {
   sequenceNumber?: number;
   createdAt?: string;
   updatedAt?: string;
+  hasZones?: boolean;
+  isGuinnessAttempt?: boolean;
+  recordAttemptLogoUrl?: string;
+  isMegaEvent?: boolean;
+  visibleToPublic?: boolean;
+  visibleToStaff?: boolean;
+  paymentAccount?: string;
+  targetDatabase?: string;
+  zones?: EventZone[];
+}
+
+export interface EventZone {
+  id: string;
+  name: string;
+  price: number;
+  capacity: number;
+  bookedCouples?: number;
+  description?: string;
+  badge?: string;
+  gate?: string;
+  amenities?: string[];
 }
 
 export interface GlobalSettings {

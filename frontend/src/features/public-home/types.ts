@@ -29,6 +29,22 @@ export interface Program {
   paymentOpeningNote?: string;
   isHousefull?: boolean;
   isClosed?: boolean;
+  hasZones?: boolean;
+  isGuinnessAttempt?: boolean;
+  recordAttemptLogoUrl?: string;
+  isMegaEvent?: boolean;
+  targetDatabase?: string;
+  zones?: Array<{
+    id: string;
+    name: string;
+    price: number;
+    capacity: number;
+    bookedCouples?: number;
+    description?: string;
+    badge?: string;
+    gate?: string;
+    amenities?: string[];
+  }>;
 }
 
 export interface PublicConfig {

@@ -32,10 +32,10 @@ export function VipRequiredCard() {
           મુખ્ય વેબસાઇટ પર જાઓ (Home)
         </Link>
         <a
-          href="tel:+918200302328"
+          href="tel:+919213532835"
           className="py-3.5 px-6 border border-stone-300 hover:bg-stone-100 text-stone-700 font-bold rounded-2xl text-xs sm:text-sm transition-all"
         >
-          આયોજક ટીમનો સંપર્ક (+91 82003 02328)
+          આયોજક ટીમનો સંપર્ક (+91 92135 32835)
         </a>
       </div>
     </div>

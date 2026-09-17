@@ -17,6 +17,7 @@ export function useDirectPayment() {
   const [paying, setPaying] = useState(false);
   const [paySuccess, setPaySuccess] = useState(false);
   const [redirectCountdown, setRedirectCountdown] = useState<number | null>(null);
+  const [phonePeModalOpen, setPhonePeModalOpen] = useState(false);
 
   useEffect(() => {
     if (!inquiryId) return;
@@ -67,7 +68,13 @@ export function useDirectPayment() {
     }
   };
 
-  const handlePayNow = async () => {
+  const isPhonePeEvent = Boolean(
+    statusData?.programId === 'prog-25oct-mega-seminar-2026' ||
+    statusData?.programSlug === 'couple-seminar-25-october-2026' ||
+    (statusData?.programId && statusData.programId.includes('25oct'))
+  );
+
+  const openRazorpayCheckout = async () => {
     if (!statusData) return;
     setPaying(true);
     setError(null);
@@ -89,7 +96,15 @@ export function useDirectPayment() {
           ? `${statusData.husbandName} & ${statusData.wifeName} ${statusData.surname || ''}`.trim()
           : statusData.coupleName || 'Registered Couple';
 
-      await openRazorpayModal({
+      if (orderData.alreadyPaid) {
+        setPaySuccess(true);
+        return;
+      }
+      if (!orderData.keyId || !orderData.orderId || !orderData.amount) {
+        throw new Error('Payment gateway returned an incomplete checkout order.');
+      }
+
+      const checkoutOpened = await openRazorpayModal({
         keyId: orderData.keyId,
         orderId: orderData.orderId,
         amount: orderData.amount,
@@ -132,11 +147,22 @@ export function useDirectPayment() {
           setError('Payment was not completed. Please try again.');
         }
       });
+      if (!checkoutOpened) {
+        throw new Error('Payment window could not open. Check your connection or browser content blocker, then try again.');
+      }
     } catch (err: any) {
       setError(err.message || 'Error opening payment gateway.');
     } finally {
       setPaying(false);
     }
+  };
+
+  const handlePayNow = async () => {
+    if (isPhonePeEvent) {
+      setPhonePeModalOpen(true);
+      return;
+    }
+    await openRazorpayCheckout();
   };
 
   const coupleDisplayName =
@@ -147,12 +173,18 @@ export function useDirectPayment() {
   return {
     inquiryId,
     statusData,
+    setStatusData,
     loading,
     error,
     paying,
     paySuccess,
+    setPaySuccess,
     redirectCountdown,
     coupleDisplayName,
+    phonePeModalOpen,
+    setPhonePeModalOpen,
+    isPhonePeEvent,
+    openRazorpayCheckout,
     handlePayNow
   };
 }

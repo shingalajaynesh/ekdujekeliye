@@ -5,6 +5,8 @@ import { WhatsappMessage } from '../../models/WhatsappMessage.js';
 import { generateEventSlug } from '../../utils/slug.js';
 import { storageService } from '../../services/storage.service.js';
 import { invalidateDashboardCache } from '../admin/admin.controller.js';
+import { getOct25Database } from '../../db/megaEventDb.js';
+import { env } from '../../config/env.js';
 
 export const getPublicEvents = async (req, res) => {
   try {
@@ -46,7 +48,11 @@ export const getEventOptions = async (req, res) => {
 
 export const getAdminEvents = async (req, res) => {
   try {
-    if (!req.headers.authorization) {
+    const isExplicitAdminRoute = req.baseUrl?.includes('/admin') || req.path?.includes('/summary');
+    if (!req.user || !req.user.authenticated) {
+      if (isExplicitAdminRoute) {
+        return res.status(401).json({ error: 'Unauthorized. Administrator credentials required.' });
+      }
       return await getPublicEvents(req, res);
     }
     const events = await eventService.getAdminEvents();
@@ -118,8 +124,11 @@ export const createEvent = async (req, res) => {
     const existingSlug = await Event.findOne({ slug });
     if (existingSlug) slug = `${slug}-${Date.now().toString().slice(-4)}`;
 
+    const isOct25 = Boolean(env.OCT25_DB_NAME && req.body.targetDatabase === env.OCT25_DB_NAME);
+    const EventModelToUse = isOct25 ? getOct25Database().Event : Event;
+
     const id = `prog-${Date.now()}`;
-    const newEvent = new Event({
+    const newEvent = new EventModelToUse({
       id,
       sequenceNumber,
       name,
@@ -166,7 +175,14 @@ export const createEvent = async (req, res) => {
       heartHeight: heartHeight !== undefined ? Number(heartHeight) : 312,
       photoZoom: photoZoom !== undefined ? Number(photoZoom) : 0.55,
       photoOffsetY: photoOffsetY !== undefined ? Number(photoOffsetY) : 0,
-      photoLink: photoLink || ''
+      photoLink: photoLink || '',
+      hasZones: Boolean(req.body.hasZones),
+      isGuinnessAttempt: Boolean(req.body.isGuinnessAttempt),
+      recordAttemptLogoUrl: req.body.recordAttemptLogoUrl ? String(req.body.recordAttemptLogoUrl).trim() : '',
+      visibleToPublic: req.body.visibleToPublic !== undefined ? Boolean(req.body.visibleToPublic) : true,
+      visibleToStaff: req.body.visibleToStaff !== undefined ? Boolean(req.body.visibleToStaff) : false,
+      targetDatabase: isOct25 ? env.OCT25_DB_NAME : 'primary',
+      zones: Array.isArray(req.body.zones) ? req.body.zones : []
     });
 
     await newEvent.save();
@@ -183,7 +199,7 @@ import { communicationSchedulerService } from '../../services/communicationSched
 export const updateEvent = async (req, res) => {
   const { id } = req.params;
   try {
-    const event = await Event.findOne({
+    let event = await Event.findOne({
       $or: [
         { id },
         { slug: id },
@@ -191,6 +207,22 @@ export const updateEvent = async (req, res) => {
         ...(typeof id === 'string' && id.match(/^[0-9a-fA-F]{24}$/) ? [{ _id: id }] : [])
       ]
     });
+    let isOct25 = false;
+    if (!event) {
+      try {
+        event = await getOct25Database().Event.findOne({
+          $or: [
+            { id },
+            { slug: id },
+            { date: id },
+            ...(typeof id === 'string' && id.match(/^[0-9a-fA-F]{24}$/) ? [{ _id: id }] : [])
+          ]
+        });
+        if (event) isOct25 = true;
+      } catch {
+        event = null;
+      }
+    }
     if (!event) return res.status(404).json({ error: 'Event program not found.' });
 
 
@@ -212,6 +244,13 @@ export const updateEvent = async (req, res) => {
     delete updates.sequenceNumber;
     delete updates.archiveStats;
     delete updates.archiveStatus;
+    if (req.user?.role !== 'SUPER_ADMIN' && req.user?.role !== 'EVENT_ADMIN') {
+      delete updates.visibleToPublic;
+      delete updates.visibleToStaff;
+    } else {
+      if (updates.visibleToStaff !== undefined) updates.visibleToStaff = Boolean(updates.visibleToStaff);
+      if (updates.visibleToPublic !== undefined) updates.visibleToPublic = Boolean(updates.visibleToPublic);
+    }
 
     if (updates.capacity !== undefined) {
       updates.capacity = Number(updates.capacity);
@@ -244,7 +283,10 @@ export const updateEvent = async (req, res) => {
     // Dynamic capacity & status normalization:
     // Ensure that increasing capacity automatically re-opens booking, and reaching capacity marks housefull
     const targetCapacity = updates.capacity !== undefined ? Number(updates.capacity) : (event.capacity || 1000);
-    const approvedCount = await Registration.countDocuments({
+    const RegModel = (isOct25 || (env.OCT25_DB_NAME && event.targetDatabase === env.OCT25_DB_NAME))
+      ? getOct25Database().Registration
+      : Registration;
+    const approvedCount = await RegModel.countDocuments({
       programId: { $in: [event.id, event.slug, event.date, id].filter(Boolean) },
       status: 'approved',
       isDeleted: { $ne: true }
@@ -517,3 +559,64 @@ export const uploadEventAsset = async (req, res) => {
   }
 };
 
+export const updateEventVisibility = async (req, res) => {
+  const { id } = req.params;
+  const { visibleToPublic, visibleToStaff } = req.body;
+
+  try {
+    let event = await Event.findOne({
+      $or: [
+        { id },
+        { slug: id },
+        { date: id },
+        ...(typeof id === 'string' && id.match(/^[0-9a-fA-F]{24}$/) ? [{ _id: id }] : [])
+      ]
+    });
+
+    let isOct25 = false;
+    if (!event) {
+      try {
+        event = await getOct25Database().Event.findOne({
+          $or: [
+            { id },
+            { slug: id },
+            { date: id },
+            ...(typeof id === 'string' && id.match(/^[0-9a-fA-F]{24}$/) ? [{ _id: id }] : [])
+          ]
+        });
+        if (event) isOct25 = true;
+      } catch {
+        event = null;
+      }
+    }
+
+    if (!event) {
+      return res.status(404).json({ error: 'Event not found.' });
+    }
+
+    if (visibleToPublic !== undefined) {
+      event.visibleToPublic = Boolean(visibleToPublic);
+    }
+    if (visibleToStaff !== undefined) {
+      event.visibleToStaff = Boolean(visibleToStaff);
+    }
+
+    await event.save();
+    eventService.invalidateCache();
+    invalidateDashboardCache();
+
+    return res.json({
+      success: true,
+      message: 'Event visibility updated successfully.',
+      event: {
+        id: event.id,
+        name: event.name,
+        visibleToPublic: event.visibleToPublic,
+        visibleToStaff: event.visibleToStaff
+      }
+    });
+  } catch (err) {
+    console.error('[updateEventVisibility Error]:', err);
+    return res.status(500).json({ error: 'Server error updating event visibility.', details: err.message });
+  }
+};

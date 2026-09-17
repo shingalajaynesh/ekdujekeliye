@@ -280,3 +280,25 @@ select option:checked {
   color: #9F1239 !important;
   font-weight: 700;
 }
+
+/* ==========================================================================
+   Mobile-First Button Safeguards (Universal Priority Rule)
+   Prevents text shrinking, text truncation, and button container overflow
+   across staff, admin, super-admin, and public client surfaces.
+   ========================================================================== */
+button,
+a[role="button"] {
+  max-width: 100%;
+  box-sizing: border-box;
+  text-decoration-skip-ink: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media screen and (max-width: 640px) {
+  /* Ensure primary action buttons retain legible touch targets and prevent clipping */
+  button:not([class*="p-0"]):not([class*="p-1"]):not([class*="h-"]):not([class*="w-"]),
+  a.btn-mobile-full {
+    min-height: 42px;
+  }
+}
+

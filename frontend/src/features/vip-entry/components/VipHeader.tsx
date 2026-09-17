@@ -18,7 +18,7 @@ export function VipHeader() {
               Ek Duje Ke Liye
             </span>
             <span className="text-[10px] tracking-widest text-rose-700 font-bold uppercase block">
-              by Manish Vaghasiya
+              by Mr. Manish Vaghasiya
             </span>
           </div>
         </Link>

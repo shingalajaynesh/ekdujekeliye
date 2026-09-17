@@ -40,7 +40,7 @@ const NormalAdminAppContent = () => {
         : null;
       if (savedPass) {
         try {
-          const res = await apiClient<{ role: 'superadmin' | 'admin'; authenticated: boolean }>(
+          const res = await apiClient<{ role: 'superadmin' | 'admin' | 'staff'; authenticated: boolean }>(
             '/api/auth/verify',
             { authPassword: savedPass }
           );

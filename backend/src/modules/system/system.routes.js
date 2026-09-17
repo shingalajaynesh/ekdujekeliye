@@ -13,7 +13,7 @@ export const systemRouter = Router();
 // Health check & runtime diagnostic
 systemRouter.get('/health', getHealthStatus);
 systemRouter.get('/config/public', getPublicConfig);
-systemRouter.get('/system/environment', getSystemEnvironment);
+systemRouter.get('/system/environment', requireAuth, getSystemEnvironment);
 
 // Auth session verification
 systemRouter.get('/auth/verify', requireAuth, verifyAuthStatus);

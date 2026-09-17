@@ -12,7 +12,7 @@ export function AboutHostSection() {
           <div className="relative w-64 h-80 rounded-2xl overflow-hidden border border-stone-200 shadow-lg">
             <img
               src="/images/opt_042A8497.jpg"
-              alt="Manish Vaghasiya"
+              alt="Mr. Manish Vaghasiya"
               className="w-full h-full object-cover object-top"
               loading="lazy"
               decoding="async"
@@ -22,9 +22,9 @@ export function AboutHostSection() {
 
         <div className="md:col-span-7 space-y-4 text-left">
           <span className="text-xs font-bold text-rose-700 uppercase tracking-widest block">About the Program</span>
-          <h2 className="text-3xl font-extrabold text-stone-900">Manish Vaghasiya</h2>
+          <h2 className="text-3xl font-extrabold text-stone-900">Mr. Manish Vaghasiya</h2>
           <p className="text-sm text-stone-700 leading-relaxed font-medium">
-            Ek Duje Ke Liye is a special seminar and interactive program initiative created for couples (married, engaged &amp; committed), led by Manish Vaghasiya. The program focuses on strengthening relationships, deep communication, mutual trust, and understanding through engaging and meaningful sessions.
+            Ek Duje Ke Liye is a special seminar and interactive program initiative created for couples (married, engaged &amp; committed), led by Mr. Manish Vaghasiya. The program focuses on strengthening relationships, deep communication, mutual trust, and understanding through engaging and meaningful sessions.
           </p>
           <p className="text-xs text-stone-600 leading-relaxed font-normal">
             ગુજરાતભરમાં સેંકડો પરિવારો અને હજારો કપલ્સને જીવનભરના સ્નેહ, આંતરિક જોડાણ અને સંબંધોમાં ખુશી તરફ દોરવા માટે વ્યવહારુ સંવાદ અને જીવનશૈલીની પ્રેરણા આપવામાં આવે છે.

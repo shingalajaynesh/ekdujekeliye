@@ -17,7 +17,7 @@ export function PassActions({
   onDownloadInvitation
 }: PassActionsProps) {
   return (
-    <div className="w-full max-w-sm bg-stone-50 p-4 border border-stone-200 rounded-3xl mt-3 flex flex-col gap-2.5 print:hidden shadow-md">
+    <div className="w-full max-w-md bg-stone-50 p-4 border border-stone-200 rounded-3xl mt-3 flex flex-col gap-2.5 print:hidden shadow-md">
       {/* Main Download Pass Button */}
       <button
         type="button"

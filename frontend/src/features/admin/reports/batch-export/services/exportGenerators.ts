@@ -48,14 +48,20 @@ export const generateExcelDownload = (
 ) => {
   const rows = [
     [
-      'Token ID / Pass ID',
+      'Registration ID',
       'Husband Name',
+      'Husband Mobile',
+      'Husband Email',
       'Wife Name',
+      'Wife Mobile',
+      'Wife Email',
       'Surname',
-      'Phone Number',
-      'Program Slot',
+      'Primary Phone',
+      'Anniversary Date',
+      'Zone Tier',
+      'Program Name',
       'Program Date',
-      'Amount (INR)',
+      'Pass Fee (INR)',
       'Payment Status',
       'Payment ID / Method',
       'Gate Attendance',
@@ -68,14 +74,28 @@ export const generateExcelDownload = (
       );
       const dynamicPrice = programObj?.price !== undefined ? programObj.price : 1500;
       const isVip = s.inquiryId?.startsWith('IP') || Boolean((s as any).isVip);
-      const amt = s.payment?.amount !== undefined ? s.payment.amount : isVip ? 0 : dynamicPrice;
+      const amt = s.payment?.amount !== undefined ? s.payment.amount : (s.zonePrice || (isVip ? 0 : dynamicPrice));
+
+      const hName = s.husband?.name || s.husbandName || '';
+      const hMobile = s.husband?.mobile || s.husband?.phone || '';
+      const hEmail = s.husband?.email || '';
+
+      const wName = s.wife?.name || s.wifeName || '';
+      const wMobile = s.wife?.mobile || s.wife?.phone || '';
+      const wEmail = s.wife?.email || '';
 
       return [
         s.inquiryId,
-        `"${(s.husbandName || '').replace(/"/g, '""')}"`,
-        `"${(s.wifeName || '').replace(/"/g, '""')}"`,
+        `"${hName.replace(/"/g, '""')}"`,
+        `'${hMobile}`,
+        `"${hEmail.replace(/"/g, '""')}"`,
+        `"${wName.replace(/"/g, '""')}"`,
+        `'${wMobile}`,
+        `"${wEmail.replace(/"/g, '""')}"`,
         `"${(s.surname || '').replace(/"/g, '""')}"`,
         `'${s.phoneNumber}`,
+        s.anniversaryDate || '',
+        `"${(s.zoneName || 'Standard').replace(/"/g, '""')}"`,
         `"${(s.programName || '').replace(/"/g, '""')}"`,
         formatToDDMMYYYY(s.programDate),
         amt,

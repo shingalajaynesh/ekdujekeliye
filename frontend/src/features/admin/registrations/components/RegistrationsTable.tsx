@@ -157,9 +157,21 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
 
                   <td className="px-4 py-3.5">
                     <span className="font-bold text-slate-900 block">
-                      {sub.husbandName} &amp; {sub.wifeName}
+                      {sub.husband?.name || sub.husbandName} &amp; {sub.wife?.name || sub.wifeName}
                     </span>
-                    <span className="text-[11px] text-slate-500">{sub.surname}</span>
+                    <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                      <span className="text-[11px] text-slate-500 font-medium">{sub.surname}</span>
+                      {sub.zoneName && (
+                        <span className="text-[10px] font-bold bg-amber-50 text-amber-900 border border-amber-200 px-1.5 py-0.5 rounded">
+                          {sub.zoneName}
+                        </span>
+                      )}
+                      {sub.anniversaryDate && (
+                        <span className="text-[10px] text-stone-500 font-medium" title="Marriage Anniversary Date">
+                          Anniversary: {sub.anniversaryDate}
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td className="px-4 py-3.5">
                     <div className="flex flex-col gap-1 items-start">
@@ -171,7 +183,22 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
                         <PhoneIcon className="w-3.5 h-3.5 text-slate-400 group-hover:text-rose-600" />
                         <span>{sub.phoneNumber}</span>
                       </a>
-                      <div className="flex items-center gap-1">
+                      {(sub.husband?.mobile || sub.wife?.mobile) && (
+                        <div className="text-[10px] text-stone-500 font-medium space-y-0.5">
+                          {sub.husband?.mobile && sub.husband.mobile !== sub.phoneNumber && (
+                            <div>H: {sub.husband.mobile}</div>
+                          )}
+                          {sub.wife?.mobile && sub.wife.mobile !== sub.phoneNumber && (
+                            <div>W: {sub.wife.mobile}</div>
+                          )}
+                        </div>
+                      )}
+                      {(sub.husband?.email || sub.wife?.email) && (
+                        <span className="text-[10px] text-stone-400 truncate max-w-[170px]" title={`H: ${sub.husband?.email || '-'} | W: ${sub.wife?.email || '-'}`}>
+                          Email: {sub.husband?.email || sub.wife?.email}
+                        </span>
+                      )}
+                      <div className="flex items-center gap-1 mt-0.5">
                         <a
                           href={getDirectWhatsAppUrl(sub.phoneNumber)}
                           target="_blank"
@@ -200,7 +227,14 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
                     <span className="text-slate-900 font-semibold truncate block max-w-[170px]">
                       {sub.programName || 'N/A'}
                     </span>
-                    <span className="text-[10px] text-slate-400">{formatToDDMMYYYY(sub.programDate)}</span>
+                    <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                      <span className="text-[10px] text-slate-400">{formatToDDMMYYYY(sub.programDate)}</span>
+                      {sub.zoneName && (
+                        <span className="text-[9px] font-extrabold text-amber-900 bg-amber-50 border border-amber-300 px-1.5 py-0.2 rounded">
+                          {sub.zoneName}
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td className="px-4 py-3.5">
                     {isPaid ? (

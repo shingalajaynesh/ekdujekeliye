@@ -93,7 +93,7 @@ export function CoupleGalleryPage() {
               Inquiry: <span className="font-mono font-bold text-stone-600">{inquiryId}</span> &bull; Ek Duje Ke Liye
             </p>
             <p className="text-[10px] text-stone-500">
-              Couple Relationship Seminar &bull; Counselor Manish Vaghasiya
+              Couple Relationship Seminar &bull; Counselor Mr. Manish Vaghasiya
             </p>
           </div>
         </div>

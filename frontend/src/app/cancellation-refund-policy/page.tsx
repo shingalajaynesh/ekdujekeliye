@@ -17,13 +17,13 @@ export default function CancellationRefundPolicyPage() {
     defaultSpeakerName?: string;
   }>({
     brandName: 'Ek Duje Ke Liye',
-    supportPhone: '+91 82003 02328',
-    supportWhatsapp: '+91 82003 02328',
+    supportPhone: '+91 92135 32835',
+    supportWhatsapp: '+91 92135 32835',
     supportEmail: 'privacy.ekdujekeliye@gmail.com',
     defaultCity: 'Surat, Gujarat',
     businessCategory: 'Events & Programs',
     businessDescription: 'Ek Duje Ke Liye - A Special Program for Couples',
-    defaultSpeakerName: 'Manish Vaghasiya'
+    defaultSpeakerName: 'Mr. Manish Vaghasiya'
   });
 
   useEffect(() => {
@@ -47,7 +47,7 @@ export default function CancellationRefundPolicyPage() {
   }, []);
 
   const brand = config.brandName || 'Ek Duje Ke Liye';
-  const speaker = config.defaultSpeakerName || 'Manish Vaghasiya';
+  const speaker = config.defaultSpeakerName || 'Mr. Manish Vaghasiya';
 
   return (
     <div className="min-h-screen bg-[#FAF9F6] text-stone-900 flex flex-col justify-between font-sans relative">

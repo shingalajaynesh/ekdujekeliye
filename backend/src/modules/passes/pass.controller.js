@@ -120,6 +120,14 @@ export async function getPassDetails(req, res) {
 
     res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400');
 
+    // Resolve zone / tier information if present
+    const zoneObj = event?.zones?.find(z => z.id === submission.zoneId);
+    const zoneName = submission.zoneName || zoneObj?.name || null;
+    const zonePrice = submission.zonePrice || zoneObj?.price || null;
+    const zoneBadge = zoneObj?.badge || null;
+    const zoneGate = submission.gate || zoneObj?.gate || null;
+    const amenities = zoneObj?.amenities || [];
+
     return res.json({
       passId: pass.passId,
       qrToken: pass.qrToken,
@@ -137,6 +145,14 @@ export async function getPassDetails(req, res) {
       programTime: event?.time || submission.programTime || '8:30 PM',
       venue: event?.venue || submission.venue || '',
       venueAddress: event?.venueAddress || '',
+      zoneId: submission.zoneId || null,
+      zoneName,
+      zonePrice,
+      zoneBadge,
+      gate: zoneGate,
+      amenities,
+      isMegaEvent: Boolean(event?.isMegaEvent),
+      isGuinnessAttempt: Boolean(event?.isGuinnessAttempt),
       issuedAt: pass.issuedAt
     });
   } catch (err) {

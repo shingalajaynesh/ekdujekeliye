@@ -64,7 +64,7 @@ export default function GlobalError({
 
       {/* Footer */}
       <div className="max-w-md mx-auto w-full text-center text-[11px] text-stone-600 pt-8">
-        &copy; {new Date().getFullYear()} Ek Duje Ke Liye &bull; Manish Vaghasiya
+        &copy; {new Date().getFullYear()} Ek Duje Ke Liye &bull; Mr. Manish Vaghasiya
       </div>
     </div>
   );

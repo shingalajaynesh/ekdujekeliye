@@ -32,32 +32,32 @@ export function FooterSection({ publicConfig }: FooterSectionProps) {
                 {publicConfig.brandName || "Ek Duje Ke Liye"}
               </span>
               <span className="text-[11px] font-bold text-rose-700 block">
-                A Program for Couples by Manish Vaghasiya
+                A Program for Couples by Mr. Manish Vaghasiya
               </span>
             </div>
           </div>
           <p className="text-stone-600 text-xs leading-relaxed font-normal">
-            Ek Duje Ke Liye is an interactive seminar initiative led by Manish Vaghasiya, designed for couples (married, engaged &amp; committed) to cultivate lifelong love, unbreakable trust, communication, and lasting relationship happiness.
+            Ek Duje Ke Liye is an interactive seminar initiative led by Mr. Manish Vaghasiya, designed for couples (married, engaged &amp; committed) to cultivate lifelong love, unbreakable trust, communication, and lasting relationship happiness.
           </p>
 
           {/* Direct Contact / Helpline */}
           <div className="pt-2 space-y-2 text-xs">
             <a
-              href={`tel:${(publicConfig.supportPhone || '+91 82003 02328').replace(/\s+/g, '')}`}
+              href={`tel:${(publicConfig.supportPhone || '+91 92135 32835').replace(/\s+/g, '')}`}
               className="inline-flex items-center gap-2 text-stone-800 hover:text-rose-600 font-bold transition-colors"
             >
               <PhoneIcon className="w-4 h-4 text-rose-600 flex-shrink-0" />
-              <span>Helpline: {publicConfig.supportPhone || '+91 82003 02328'}</span>
+              <span>Helpline: {publicConfig.supportPhone || '+91 92135 32835'}</span>
             </a>
             <div>
               <a
-                href={`https://wa.me/${(publicConfig.supportWhatsapp || '918200302328').replace(/\D/g, '')}`}
+                href={`https://wa.me/${(publicConfig.supportWhatsapp || '919213532835').replace(/\D/g, '')}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 text-emerald-700 hover:text-emerald-800 font-bold transition-colors"
               >
                 <WhatsappIcon className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                <span>WhatsApp Assistance</span>
+                <span>WhatsApp Assistance (+91 92135 32835)</span>
               </a>
             </div>
           </div>
@@ -76,7 +76,7 @@ export function FooterSection({ publicConfig }: FooterSectionProps) {
               <a href="#experience" className="hover:text-rose-600 transition-colors">The Experience</a>
             </li>
             <li>
-              <a href="#about" className="hover:text-rose-600 transition-colors">About Manish Vaghasiya</a>
+              <a href="#about" className="hover:text-rose-600 transition-colors">About Mr. Manish Vaghasiya</a>
             </li>
             <li>
               <a href="#gallery" className="hover:text-rose-600 transition-colors">Photo Gallery</a>
@@ -234,7 +234,7 @@ export function FooterSection({ publicConfig }: FooterSectionProps) {
       {/* Bottom Bar: Copyright & Inline Links */}
       <div className="max-w-7xl mx-auto pt-6 border-t border-stone-200 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left text-xs">
         <div>
-          &copy; {new Date().getFullYear()} {publicConfig.brandName || "Ek Duje Ke Liye"} &bull; A Special Program for Couples by Manish Vaghasiya. All rights reserved.
+          &copy; {new Date().getFullYear()} {publicConfig.brandName || "Ek Duje Ke Liye"} &bull; A Special Program for Couples by Mr. Manish Vaghasiya. All rights reserved.
         </div>
         <div className="flex flex-wrap items-center justify-center gap-3 text-[11px]">
           <Link href="/privacy-policy" className="hover:text-rose-600 hover:underline">Privacy Policy</Link>

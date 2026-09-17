@@ -11,7 +11,7 @@ interface AdminTopbarProps {
 export const AdminTopbar: React.FC<AdminTopbarProps> = ({
   isSuperAdmin = false
 }) => {
-  const { selectedProgramId, setSelectedProgramId, programs } = useAdmin();
+  const { selectedProgramId, setSelectedProgramId, programs, role } = useAdmin();
   const defaultUpcoming = computeDefaultUpcomingEvent(programs);
 
   return (
@@ -26,15 +26,19 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
               className={`text-[9px] sm:text-[10px] px-2 py-0.5 border font-extrabold rounded-md uppercase tracking-wider flex-shrink-0 ${
                 isSuperAdmin
                   ? 'bg-purple-50 border-purple-200 text-purple-700'
+                  : role === 'staff'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
                   : 'bg-rose-50 border-rose-200 text-rose-700'
               }`}
             >
-              {isSuperAdmin ? 'SUPER ADMIN' : 'OPERATIONS'}
+              {isSuperAdmin ? 'SUPER ADMIN' : role === 'staff' ? 'STAFF DESK' : 'OPERATIONS'}
             </span>
           </h1>
           <p className="text-slate-500 text-[11px] sm:text-xs font-medium leading-normal break-words">
             {isSuperAdmin
               ? 'Global Management & Financial Command Center'
+              : role === 'staff'
+              ? 'Mega Event Gate, VIP & On-Spot Operations'
               : 'Daily Event Operations & Registration Management'}
           </p>
         </div>

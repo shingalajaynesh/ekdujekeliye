@@ -18,6 +18,7 @@ import { scannerRouter } from '../modules/scanner/scanner.routes.js';
 import { invitationRouter } from '../modules/invitations/invitation.routes.js';
 import { feedbackRouter } from '../modules/feedback/feedback.routes.js';
 import { vipLinkPublicRouter, vipLinkAdminRouter } from '../modules/vip/vipLink.routes.js';
+import { staffRouter } from '../modules/staff/staff.routes.js';
 
 // Legacy Routes & Backward-Compatible Aliases
 import { legacyRouter } from './legacy.routes.js';
@@ -67,6 +68,7 @@ rootRouter.use('/api/whatsapp', whatsappRouter);
 // Event Scanner & Door Staff
 rootRouter.use('/api/admin/scanner', scannerRouter);
 rootRouter.use('/api/scanner', scannerRouter);
+rootRouter.use('/api/staff', staffRouter);
 
 // Core Admin Dashboard & System Operations
 rootRouter.use('/api/admin', adminRouter);

@@ -5,6 +5,7 @@ import { WhatsappMessage, WHATSAPP_MESSAGE_STATUSES } from '../../models/Whatsap
 import { normalizePhoneNumber, env } from '../../config/env.js';
 import { maskPhoneNumber } from '../../integrations/whatsapp/whatsapp.service.js';
 import { generateEventSlug } from '../../utils/slug.js';
+import { getOct25Database } from '../../db/megaEventDb.js';
 
 // In-Memory Short TTL Cache for Zero-Cost Reads
 let publicEventsCache = null;
@@ -73,18 +74,34 @@ export class EventService {
   async getPublicUpcomingEvents() {
     const now = new Date();
 
-    const events = await Event.find(
-      { status: { $nin: ['archived', 'completed'] }, isActive: { $ne: false } },
-      {
-        id: 1, sequenceNumber: 1, name: 1, shortName: 1, slug: 1, city: 1,
-        venue: 1, venueAddress: 1, mapUrl: 1, description: 1, price: 1,
-        status: 1, date: 1, time: 1, capacity: 1, bookedSeats: 1, isDateFinal: 1,
-        isInquiryClosed: 1, isRegistrationOpen: 1, isPaymentEnabled: 1,
-        earlyRegistrationMode: 1, paymentOpenedAt: 1, paymentOpeningNote: 1,
-        registrationMode: 1, externalRegistrationUrl: 1,
-        heroImage: 1, posterImage: 1, isActive: 1
-      }
+    const projection = {
+      id: 1, sequenceNumber: 1, name: 1, shortName: 1, slug: 1, city: 1,
+      venue: 1, venueAddress: 1, mapUrl: 1, description: 1, price: 1,
+      status: 1, date: 1, time: 1, capacity: 1, bookedSeats: 1, isDateFinal: 1,
+      isInquiryClosed: 1, isRegistrationOpen: 1, isPaymentEnabled: 1,
+      earlyRegistrationMode: 1, paymentOpenedAt: 1, paymentOpeningNote: 1,
+      registrationMode: 1, externalRegistrationUrl: 1,
+      heroImage: 1, posterImage: 1, isActive: 1,
+      hasZones: 1, zones: 1, isGuinnessAttempt: 1, recordAttemptLogoUrl: 1, targetDatabase: 1,
+      visibleToPublic: 1, visibleToStaff: 1, isMegaEvent: 1
+    };
+
+    let oct25Events = [];
+    try {
+      oct25Events = await getOct25Database().Event.find(
+        { status: { $nin: ['archived', 'completed'] }, isActive: { $ne: false }, visibleToPublic: { $ne: false } },
+        projection
+      ).lean();
+    } catch {
+      oct25Events = [];
+    }
+
+    const primaryEvents = await Event.find(
+      { status: { $nin: ['archived', 'completed'] }, isActive: { $ne: false }, visibleToPublic: { $ne: false } },
+      projection
     ).lean();
+
+    const events = [...primaryEvents, ...(oct25Events || [])];
 
     if (!events || events.length === 0) return [];
 
@@ -172,7 +189,14 @@ export class EventService {
       orConditions.push({ _id: slug });
     }
 
-    const event = await Event.findOne({ $or: orConditions }).lean();
+    let event = await Event.findOne({ $or: orConditions }).lean();
+    if (!event) {
+      try {
+        event = await getOct25Database().Event.findOne({ $or: orConditions }).lean();
+      } catch {
+        event = null;
+      }
+    }
     if (!event) return null;
 
     const mapped = {
@@ -196,12 +220,22 @@ export class EventService {
    * Categorized: Upcoming first, then TBD, then Completed
    */
   async getEventOptions() {
-    const events = await Event.find(
+    let oct25Events = [];
+    try {
+      oct25Events = await getOct25Database().Event.find(
+        { status: { $ne: 'archived' } },
+        { id: 1, name: 1, shortName: 1, slug: 1, date: 1, time: 1, status: 1, city: 1, venue: 1, capacity: 1, price: 1, sequenceNumber: 1, isDateFinal: 1, isRegistrationOpen: 1, isPaymentEnabled: 1, earlyRegistrationMode: 1, hasZones: 1, zones: 1 }
+      ).lean();
+    } catch {
+      oct25Events = [];
+    }
+
+    const primaryEvents = await Event.find(
       { status: { $ne: 'archived' } },
-      { id: 1, name: 1, shortName: 1, slug: 1, date: 1, time: 1, status: 1, city: 1, venue: 1, capacity: 1, price: 1, sequenceNumber: 1, isDateFinal: 1, isRegistrationOpen: 1, isPaymentEnabled: 1, earlyRegistrationMode: 1 }
+      { id: 1, name: 1, shortName: 1, slug: 1, date: 1, time: 1, status: 1, city: 1, venue: 1, capacity: 1, price: 1, sequenceNumber: 1, isDateFinal: 1, isRegistrationOpen: 1, isPaymentEnabled: 1, earlyRegistrationMode: 1, hasZones: 1, zones: 1 }
     ).lean();
 
-    return this.sortEventsCategorized(events);
+    return this.sortEventsCategorized([...primaryEvents, ...(oct25Events || [])]);
   }
 
 
@@ -252,7 +286,34 @@ export class EventService {
       return adminEventsCache;
     }
 
-    const [programs, regStats] = await Promise.all([
+    let oct25Programs = [];
+    let oct25RegStats = [];
+    try {
+      const oct25Db = getOct25Database();
+      [oct25Programs, oct25RegStats] = await Promise.all([
+        oct25Db.Event.find({}).lean(),
+        oct25Db.Registration.aggregate([
+          { $match: { isDeleted: { $ne: true } } },
+          {
+            $group: {
+              _id: {
+                programId: '$programId',
+                programDate: '$programDate',
+                status: '$status',
+                isPaid: { $eq: ['$payment.status', 'captured'] },
+                isPresent: { $eq: ['$attendance', 'present'] }
+              },
+              count: { $sum: 1 }
+            }
+          }
+        ])
+      ]);
+    } catch {
+      oct25Programs = [];
+      oct25RegStats = [];
+    }
+
+    const [programsPrimary, regStatsPrimary] = await Promise.all([
       Event.find({}).lean(),
       Registration.aggregate([
         { $match: { isDeleted: { $ne: true } } },
@@ -270,6 +331,9 @@ export class EventService {
         }
       ])
     ]);
+
+    const programs = [...programsPrimary, ...(oct25Programs || [])];
+    const regStats = [...regStatsPrimary, ...(oct25RegStats || [])];
 
     // Ensure cardTemplate is always populated with the clean CDN URL, never a bloated base64 blob
     const sanitizedPrograms = programs.map(prog => {

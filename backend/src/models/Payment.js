@@ -13,9 +13,10 @@ const PaymentSchema = new mongoose.Schema({
     default: 'created'
   },
   method: { type: String, default: 'upi' },
-  provider: { type: String, enum: ['razorpay', 'manual', 'cash'], default: 'razorpay' },
+  provider: { type: String, enum: ['razorpay', 'phonepe', 'manual', 'cash'], default: 'razorpay' },
   rawResponse: { type: Object, default: {} },
-  capturedAt: { type: Date }
+  capturedAt: { type: Date },
+  testRunId: { type: String, default: null, index: true }
 }, {
   collection: 'payments',
   timestamps: true,
@@ -24,4 +25,5 @@ const PaymentSchema = new mongoose.Schema({
 
 PaymentSchema.index({ eventId: 1, status: 1 });
 
+export { PaymentSchema };
 export const Payment = mongoose.models.Payment || mongoose.model('Payment', PaymentSchema);

@@ -56,6 +56,14 @@ export const eventsApi = {
     });
   },
 
+  async updateEventVisibility(id: string, visibility: { visibleToStaff?: boolean; visibleToPublic?: boolean }): Promise<{ success: boolean; message: string; event: any }> {
+    return apiClient<{ success: boolean; message: string; event: any }>(`/api/events/${id}/visibility`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(visibility)
+    });
+  },
+
   async deleteEvent(id: string): Promise<{ success: boolean; message: string }> {
     return apiClient<{ success: boolean; message: string }>(`/api/programs/${id}`, {
       method: 'DELETE'

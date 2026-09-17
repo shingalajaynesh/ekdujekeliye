@@ -6,6 +6,24 @@ export interface Submission {
   wifeName: string;
   surname: string;
   phoneNumber: string;
+  husband?: {
+    name?: string;
+    mobile?: string;
+    phone?: string;
+    email?: string;
+  };
+  wife?: {
+    name?: string;
+    mobile?: string;
+    phone?: string;
+    email?: string;
+  };
+  anniversaryDate?: string;
+  primaryContact?: 'husband' | 'wife';
+  zoneId?: string;
+  zoneName?: string;
+  zonePrice?: number;
+  gate?: string | null;
   couplePhoto: string;
   photoThumbnailUrl?: string;
   thumbnailUrl?: string;

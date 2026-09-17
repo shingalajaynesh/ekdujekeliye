@@ -7,16 +7,23 @@ import { PaymentHeader } from './components/PaymentHeader';
 import { PaymentSuccessCard } from './components/PaymentSuccessCard';
 import { PaymentPendingCard } from './components/PaymentPendingCard';
 import { PaymentFooter } from './components/PaymentFooter';
+import { PhonePeQrModal } from '../event-registration/components/PhonePeQrModal';
 
 export function DirectPaymentPage() {
   const {
     statusData,
+    setStatusData,
     loading,
     error,
     paying,
     paySuccess,
+    setPaySuccess,
     redirectCountdown,
     coupleDisplayName,
+    phonePeModalOpen,
+    setPhonePeModalOpen,
+    isPhonePeEvent,
+    openRazorpayCheckout,
     handlePayNow
   } = useDirectPayment();
 
@@ -70,9 +77,35 @@ export function DirectPaymentPage() {
             paying={paying}
             redirectCountdown={redirectCountdown}
             handlePayNow={handlePayNow}
+            isPhonePeEvent={isPhonePeEvent}
           />
         )}
       </main>
+
+      {statusData && (
+        <PhonePeQrModal
+          isOpen={phonePeModalOpen}
+          onClose={() => setPhonePeModalOpen(false)}
+          inquiryId={statusData.inquiryId}
+          coupleName={coupleDisplayName}
+          phoneNumber={statusData.phoneNumber}
+          eventName={statusData.programName}
+          initialAmount={statusData.amount || statusData.price || 1500}
+          initialZoneName={statusData.zoneName}
+          initialGate={statusData.gate}
+          onPaymentSuccess={() => {
+            setPhonePeModalOpen(false);
+            setPaySuccess(true);
+            setStatusData((prev) =>
+              prev ? { ...prev, passAvailable: true, paymentStatus: 'captured' } : null
+            );
+          }}
+          onFallbackRazorpay={() => {
+            setPhonePeModalOpen(false);
+            openRazorpayCheckout();
+          }}
+        />
+      )}
 
       <PaymentFooter />
     </div>

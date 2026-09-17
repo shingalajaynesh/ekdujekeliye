@@ -1,6 +1,6 @@
 {
-  "watch": ["src", "index.js"],
+  "watch": ["src", "index.js", ".env"],
   "ignore": ["backups/*", "backups/**", "*.json", "logs/*", "scripts/*", "scripts/**"],
-  "ext": "js",
+  "ext": "js,json,env",
   "delay": 2000
 }

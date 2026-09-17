@@ -10,6 +10,7 @@ import { RegistrationForm } from './components/RegistrationForm';
 import { EarlyRegistrationSuccessView } from './components/EarlyRegistrationSuccessView';
 import { PaymentSuccessView } from './components/PaymentSuccessView';
 import { PaymentPendingView } from './components/PaymentPendingView';
+import { PhonePeQrModal } from './components/PhonePeQrModal';
 
 export function EventRegistrationPage() {
   const {
@@ -18,23 +19,44 @@ export function EventRegistrationPage() {
     error,
     husbandName,
     setHusbandName,
+    husbandMobile,
+    setHusbandMobile,
+    husbandEmail,
+    setHusbandEmail,
     wifeName,
     setWifeName,
+    wifeMobile,
+    setWifeMobile,
+    wifeEmail,
+    setWifeEmail,
     surname,
     setSurname,
     phoneNumber,
     setPhoneNumber,
+    anniversaryDate,
+    setAnniversaryDate,
+    primaryContact,
+    setPrimaryContact,
     whatsappOptIn,
     setWhatsappOptIn,
     couplePhotoPreview,
     handlePhotoChange,
     fileInputRef,
+    selectedZoneId,
+    setSelectedZoneId,
+    selectedZone,
+    effectivePrice,
     submitting,
     paymentStatus,
+    setPaymentStatus,
     createdInquiryId,
     createdCustomerToken,
     errorMessage,
+    phonePeModalOpen,
+    setPhonePeModalOpen,
+    openRazorpayFallback,
     initiatePaymentForInquiry,
+    checkPaymentStatus,
     handleSubmit
   } = useEventRegistration();
 
@@ -78,13 +100,13 @@ export function EventRegistrationPage() {
     event.isInquiryClosed === true;
 
   const isEarlyReg = Boolean(event.earlyRegistrationMode || event.isPaymentEnabled === false);
-  const price = event.price !== undefined ? event.price : 1500;
+  const price = effectivePrice !== undefined ? effectivePrice : (event.price !== undefined ? event.price : 1500);
 
   return (
     <div className="min-h-screen bg-[#FAF9F6] text-stone-900 flex flex-col justify-between font-sans">
       <EventHeader />
 
-      <main className="flex-grow max-w-5xl mx-auto px-6 py-10 w-full z-10">
+      <main className={`flex-grow mx-auto px-4 sm:px-6 py-8 sm:py-10 w-full z-10 ${event.isMegaEvent ? 'max-w-7xl' : 'max-w-5xl'}`}>
         {paymentStatus === 'early_received' && createdInquiryId && (
           <EarlyRegistrationSuccessView
             createdInquiryId={createdInquiryId}
@@ -115,14 +137,15 @@ export function EventRegistrationPage() {
             onRetryPayment={() =>
               initiatePaymentForInquiry(createdInquiryId, createdCustomerToken || undefined)
             }
+            onCheckStatus={() => checkPaymentStatus(createdInquiryId)}
           />
         )}
 
         {paymentStatus !== 'success' &&
           paymentStatus !== 'pending' &&
           paymentStatus !== 'early_received' && (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-              <EventDetailsCard event={event} isEarlyReg={isEarlyReg} price={price} />
+            <div className={event.isMegaEvent ? 'block' : 'grid grid-cols-1 lg:grid-cols-12 gap-8 items-start'}>
+              {!event.isMegaEvent && <EventDetailsCard event={event} isEarlyReg={isEarlyReg} price={price} />}
               <RegistrationForm
                 isClosed={isClosed}
                 isEarlyReg={isEarlyReg}
@@ -131,22 +154,71 @@ export function EventRegistrationPage() {
                 errorMessage={errorMessage}
                 husbandName={husbandName}
                 setHusbandName={setHusbandName}
+                husbandMobile={husbandMobile}
+                setHusbandMobile={setHusbandMobile}
+                husbandEmail={husbandEmail}
+                setHusbandEmail={setHusbandEmail}
                 wifeName={wifeName}
                 setWifeName={setWifeName}
+                wifeMobile={wifeMobile}
+                setWifeMobile={setWifeMobile}
+                wifeEmail={wifeEmail}
+                setWifeEmail={setWifeEmail}
                 surname={surname}
                 setSurname={setSurname}
                 phoneNumber={phoneNumber}
                 setPhoneNumber={setPhoneNumber}
+                anniversaryDate={anniversaryDate}
+                setAnniversaryDate={setAnniversaryDate}
+                primaryContact={primaryContact}
+                setPrimaryContact={setPrimaryContact}
                 whatsappOptIn={whatsappOptIn}
                 setWhatsappOptIn={setWhatsappOptIn}
                 couplePhotoPreview={couplePhotoPreview}
                 handlePhotoChange={handlePhotoChange}
                 fileInputRef={fileInputRef}
                 handleSubmit={handleSubmit}
+                hasZones={event.hasZones}
+                isGuinnessAttempt={event.isGuinnessAttempt}
+                recordAttemptLogoUrl={event.recordAttemptLogoUrl}
+                isMegaEvent={event.isMegaEvent}
+                capacity={event.capacity}
+                zones={event.zones}
+                selectedZoneId={selectedZoneId}
+                setSelectedZoneId={setSelectedZoneId}
               />
             </div>
           )}
       </main>
+
+      {/* PhonePe Dynamic UPI QR Modal (25 Oct Mega Seminar) */}
+      {createdInquiryId && (
+        <PhonePeQrModal
+          isOpen={phonePeModalOpen}
+          onClose={() => {
+            setPhonePeModalOpen(false);
+            if (paymentStatus !== 'success') {
+              setPaymentStatus('pending');
+            }
+          }}
+          inquiryId={createdInquiryId}
+          customerToken={createdCustomerToken}
+          coupleName={`${husbandName} & ${wifeName} ${surname}`.trim()}
+          phoneNumber={phoneNumber || husbandMobile}
+          eventName={event.name}
+          initialAmount={price}
+          initialZoneName={selectedZone?.name}
+          initialGate={selectedZone?.gate}
+          onPaymentSuccess={() => {
+            setPhonePeModalOpen(false);
+            setPaymentStatus('success');
+          }}
+          onFallbackRazorpay={() => {
+            setPhonePeModalOpen(false);
+            openRazorpayFallback();
+          }}
+        />
+      )}
 
       <EventFooter />
     </div>

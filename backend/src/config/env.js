@@ -1,25 +1,33 @@
 import fs from 'fs';
 import path from 'path';
+import { validateSystemConfiguration } from './configValidation.js';
 
 // Load environment variables from .env if running locally
 try {
-  const envPath = path.resolve(process.cwd(), '.env');
-  if (fs.existsSync(envPath)) {
-    const envContent = fs.readFileSync(envPath, 'utf-8');
-    envContent.split('\n').forEach(line => {
-      const trimmed = line.trim();
-      if (trimmed && !trimmed.startsWith('#') && trimmed.includes('=')) {
-        const idx = trimmed.indexOf('=');
-        const key = trimmed.substring(0, idx).trim();
-        const val = trimmed.substring(idx + 1).trim();
-        if (!process.env[key]) process.env[key] = val;
-      }
-    });
+  const candidatePaths = [
+    path.resolve(process.cwd(), '.env'),
+    path.resolve(process.cwd(), 'backend', '.env')
+  ];
+  for (const envPath of candidatePaths) {
+    if (fs.existsSync(envPath)) {
+      const envContent = fs.readFileSync(envPath, 'utf-8');
+      envContent.split('\n').forEach(line => {
+        const trimmed = line.trim();
+        if (trimmed && !trimmed.startsWith('#') && trimmed.includes('=')) {
+          const idx = trimmed.indexOf('=');
+          const key = trimmed.substring(0, idx).trim();
+          const val = trimmed.substring(idx + 1).trim();
+          if (!process.env[key]) process.env[key] = val;
+        }
+      });
+      break;
+    }
   }
 } catch (e) { }
 
 const APP_ENV = (process.env.APP_ENV || 'development').toLowerCase();
 const PRODUCTION_DATABASE_NAME = 'ekdujekeliye';
+const ALLOWED_PRODUCTION_DATABASES = ['ekdujekeliye', 'ekdujekeliye_oct25'];
 
 /**
  * Extract database name from MongoDB connection string safely
@@ -48,9 +56,9 @@ const databaseName = extractDatabaseName(resolvedMongoUri);
  * CRITICAL DATABASE & ENVIRONMENT STARTUP GUARDS
  */
 if (APP_ENV !== 'production') {
-  if (databaseName === PRODUCTION_DATABASE_NAME) {
+  if (ALLOWED_PRODUCTION_DATABASES.includes(databaseName)) {
     throw new Error(
-      `[CRITICAL SAFETY BLOCK] Non-production server (APP_ENV=${APP_ENV}) cannot connect to production database '${PRODUCTION_DATABASE_NAME}'. Please configure MONGO_URI to use 'ekdujekeliye_test'.`
+      `[CRITICAL SAFETY BLOCK] Non-production server (APP_ENV=${APP_ENV}) cannot connect to production database '${databaseName}'. Please configure MONGO_URI to use 'ekdujekeliye_test'.`
     );
   }
 } else {
@@ -128,6 +136,8 @@ function requireEnvWhen(condition, name, reason) {
 
 const ADMIN_PASSWORD = requireEnvWhen(true, 'ADMIN_PASSWORD', 'admin authentication is enabled');
 const SUPER_ADMIN_PASSWORD = requireEnvWhen(true, 'SUPER_ADMIN_PASSWORD', 'super-admin authentication is enabled');
+const STAFF_PASSWORD = requireEnvWhen(true, 'STAFF_PASSWORD', 'staff authentication is enabled');
+const STAFF_SESSION_SECRET = requireEnvWhen(true, 'STAFF_SESSION_SECRET', 'staff session authentication is enabled');
 const WHATSAPP_SEND_ENABLED = process.env.WHATSAPP_SEND_ENABLED !== 'false';
 const WHATSAPP_ACCESS_TOKEN = requireEnvWhen(WHATSAPP_SEND_ENABLED, 'WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_SEND_ENABLED is true');
 const WHATSAPP_PHONE_NUMBER_ID = requireEnvWhen(WHATSAPP_SEND_ENABLED, 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_SEND_ENABLED is true');
@@ -150,6 +160,8 @@ export const env = {
   // Passwords
   ADMIN_PASSWORD,
   SUPER_ADMIN_PASSWORD,
+  STAFF_PASSWORD,
+  STAFF_SESSION_SECRET,
 
   // Cloudinary
   CLOUDINARY_ENV: process.env.CLOUDINARY_ENV || (APP_ENV === 'production' ? 'production' : 'test'),
@@ -168,6 +180,21 @@ export const env = {
   RAZORPAY_KEY_ID: razorpayKeyId,
   RAZORPAY_KEY_SECRET,
   RAZORPAY_WEBHOOK_SECRET: readOptionalEnv('RAZORPAY_WEBHOOK_SECRET'),
+
+  // Dedicated 25 Oct Mega Seminar Configurations
+  OCT25_DB_NAME: readOptionalEnv('OCT25_DB_NAME'),
+  OCT25_RAZORPAY_KEY_ID: readOptionalEnv('OCT25_RAZORPAY_KEY_ID'),
+  OCT25_RAZORPAY_KEY_SECRET: readOptionalEnv('OCT25_RAZORPAY_KEY_SECRET'),
+  OCT25_RAZORPAY_WEBHOOK_SECRET: readOptionalEnv('OCT25_RAZORPAY_WEBHOOK_SECRET'),
+
+  // PhonePe Dynamic UPI QR (ppp.net.in Merchant Console)
+  PHONEPE_PPP_ENABLED: process.env.PHONEPE_PPP_ENABLED !== 'false',
+  PHONEPE_PPP_API_KEY: readOptionalEnv('PHONEPE_PPP_API_KEY') || 'cmu394epy0001l9rrniubz7n9',
+  PHONEPE_PPP_PHONE: readOptionalEnv('PHONEPE_PPP_PHONE') || '9924904555',
+  PHONEPE_PPP_MERCHANT_ID: readOptionalEnv('PHONEPE_PPP_MERCHANT_ID') || 'M23S03VHZSCXE',
+  PHONEPE_PPP_STORE_ID: readOptionalEnv('PHONEPE_PPP_STORE_ID') || 'MS2601291440429724675776',
+  PHONEPE_PPP_VPA: readOptionalEnv('PHONEPE_PPP_VPA') || 'Q240427916@ybl',
+  PHONEPE_PPP_MERCHANT_NAME: readOptionalEnv('PHONEPE_PPP_MERCHANT_NAME') || 'SEVEN HEAVEN SUPER MART',
 
   // Meta WhatsApp Cloud API
   META_GRAPH_API_VERSION,
@@ -222,6 +249,15 @@ if (env.MEDIA_WRITE_PROVIDER === 'r2') {
   if (!env.R2_ACCESS_KEY_ID || !env.R2_SECRET_ACCESS_KEY || !env.R2_ENDPOINT) {
     throw new Error('[CONFIGURATION ERROR] MEDIA_WRITE_PROVIDER is set to "r2" but R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, or R2_ENDPOINT is missing. Backend startup failed.');
   }
+}
+
+// System Configuration Readiness Verification
+const configValidation = validateSystemConfiguration(env, { isProduction: env.APP_ENV === 'production' });
+if (!configValidation.valid) {
+  throw new Error(`[CRITICAL CONFIGURATION ERROR] ${configValidation.errors.join('; ')}`);
+}
+if (configValidation.warnings.length > 0) {
+  configValidation.warnings.forEach(w => console.warn(`[Startup Config Warning] ${w}`));
 }
 
 console.log('====================================================');

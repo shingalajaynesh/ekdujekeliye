@@ -17,6 +17,18 @@ export interface PaymentStatusResponse {
   programTime?: string;
   venue?: string;
   venueAddress?: string;
+  programId?: string;
+  programSlug?: string;
+  isMegaEvent?: boolean;
+  eventPaymentProvider?: 'razorpay' | 'phonepe';
+  zoneName?: string;
+  gate?: string;
+  promoCode?: {
+    code: string;
+    discountType: string;
+    discountValue: number;
+    discountAmount: number;
+  } | null;
   isPaymentEnabled?: boolean;
   earlyRegistrationMode?: boolean;
   isHousefull?: boolean;

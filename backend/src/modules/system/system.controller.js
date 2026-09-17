@@ -25,8 +25,8 @@ export async function getPublicConfig(req, res) {
       brandName: setting?.brandName || 'Ek Duje Ke Liye',
       businessCategory: setting?.businessCategory || 'Events & Programs',
       businessDescription: setting?.businessDescription || 'Ek Duje Ke Liye - A Special Program for Couples',
-      supportPhone: setting?.supportPhone || '+91 82003 02328',
-      supportWhatsapp: setting?.supportWhatsapp || '+91 82003 02328',
+      supportPhone: setting?.supportPhone || '+91 92135 32835',
+      supportWhatsapp: setting?.supportWhatsapp || '+91 92135 32835',
       supportEmail: setting?.supportEmail || 'privacy.ekdujekeliye@gmail.com',
       websiteEmail: setting?.websiteEmail || '',
       instagramUrl: setting?.instagramUrl || 'https://www.instagram.com/ekdujekeliye',
@@ -42,7 +42,7 @@ export async function getPublicConfig(req, res) {
       defaultCountry: setting?.defaultCountry || 'India',
       defaultCurrency: setting?.defaultCurrency || 'INR',
       defaultPrice: setting?.defaultPrice || Number(setting?.amount) || 1500,
-      defaultSpeakerName: setting?.defaultSpeakerName || 'Manish Vaghasiya',
+      defaultSpeakerName: setting?.defaultSpeakerName || 'Mr. Manish Vaghasiya',
       defaultSpeakerTitle: setting?.defaultSpeakerTitle || 'Couple Relationship Counselor & Life Coach',
       defaultFooterCopy: setting?.defaultFooterCopy || '',
       razorpayKeyId: getRazorpayKeyId(),
@@ -54,8 +54,8 @@ export async function getPublicConfig(req, res) {
       brandName: 'Ek Duje Ke Liye',
       businessCategory: 'Events & Programs',
       businessDescription: 'Ek Duje Ke Liye - A Special Program for Couples',
-      supportPhone: '+91 82003 02328',
-      supportWhatsapp: '+91 82003 02328',
+      supportPhone: '+91 92135 32835',
+      supportWhatsapp: '+91 92135 32835',
       supportEmail: 'privacy.ekdujekeliye@gmail.com',
       razorpayKeyId: getRazorpayKeyId(),
       currency: 'INR',
@@ -83,8 +83,9 @@ export function getSystemEnvironment(req, res) {
  * Session verification endpoint for checking JWT/session validity and role.
  */
 export function verifyAuthStatus(req, res) {
+  const role = req.user.role === 'SUPER_ADMIN' ? 'superadmin' : req.user.role === 'STAFF' ? 'staff' : 'admin';
   return res.json({
-    role: req.user.role === 'SUPER_ADMIN' ? 'superadmin' : 'admin',
+    role,
     authenticated: true
   });
 }

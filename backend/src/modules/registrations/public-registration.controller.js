@@ -5,8 +5,43 @@ import { mediaService } from '../media/media.service.js';
 import { clearSubmissionsCache } from './registration.controller.js';
 
 export const submitRegistration = async (req, res) => {
-  const { husbandName, wifeName, surname, phoneNumber, programId, whatsappOptIn } = req.body;
-  if (!husbandName || !wifeName || !surname || !phoneNumber || !programId) {
+  const {
+    husbandName,
+    wifeName,
+    surname,
+    phoneNumber,
+    programId,
+    whatsappOptIn,
+    zoneId,
+    husband,
+    wife,
+    anniversaryDate,
+    primaryContact
+  } = req.body;
+
+  let parsedHusband = {};
+  if (husband) {
+    try { parsedHusband = typeof husband === 'string' ? JSON.parse(husband) : husband; } catch {}
+  }
+  if (!parsedHusband.name) parsedHusband.name = req.body.husbandName || husbandName;
+  if (!parsedHusband.phone && !parsedHusband.mobile) parsedHusband.phone = req.body.husbandMobile || req.body.husbandPhone || phoneNumber;
+  if (!parsedHusband.email) parsedHusband.email = req.body.husbandEmail;
+  if (parsedHusband.mobile && !parsedHusband.phone) parsedHusband.phone = parsedHusband.mobile;
+
+  let parsedWife = {};
+  if (wife) {
+    try { parsedWife = typeof wife === 'string' ? JSON.parse(wife) : wife; } catch {}
+  }
+  if (!parsedWife.name) parsedWife.name = req.body.wifeName || wifeName;
+  if (!parsedWife.phone && !parsedWife.mobile) parsedWife.phone = req.body.wifeMobile || req.body.wifePhone;
+  if (!parsedWife.email) parsedWife.email = req.body.wifeEmail;
+  if (parsedWife.mobile && !parsedWife.phone) parsedWife.phone = parsedWife.mobile;
+
+  const effectiveHName = husbandName || parsedHusband.name;
+  const effectiveWName = wifeName || parsedWife.name;
+  const effectivePhone = phoneNumber || parsedHusband.phone || parsedWife.phone;
+
+  if (!effectiveHName || !effectiveWName || !surname || !effectivePhone || !programId) {
     return res.status(400).json({ error: 'All fields including couple names, phone number, and program slot are required.' });
   }
 
@@ -14,13 +49,18 @@ export const submitRegistration = async (req, res) => {
 
   try {
     const result = await registrationService.createRegistration({
-      husbandName,
-      wifeName,
+      husbandName: effectiveHName,
+      wifeName: effectiveWName,
       surname,
-      phoneNumber,
+      phoneNumber: effectivePhone,
       programId,
       couplePhotoFile,
-      whatsappOptIn: whatsappOptIn === true || whatsappOptIn === 'true' || whatsappOptIn === 'on'
+      whatsappOptIn: whatsappOptIn === true || whatsappOptIn === 'true' || whatsappOptIn === 'on',
+      zoneId: zoneId || null,
+      husband: parsedHusband,
+      wife: parsedWife,
+      anniversaryDate: anniversaryDate || req.body.anniversaryDate,
+      primaryContact: primaryContact || req.body.primaryContact || 'husband'
     });
 
     clearSubmissionsCache();
@@ -34,6 +74,8 @@ export const submitRegistration = async (req, res) => {
       customerToken: result.customerToken,
       amount: result.amount,
       programName: result.programName,
+      zoneId: result.zoneId || null,
+      zoneName: result.zoneName || null,
       earlyRegistration: Boolean(result.earlyRegistration),
       isPaymentEnabled: Boolean(result.isPaymentEnabled)
     });
@@ -99,10 +141,26 @@ export const getCouplePhotoRedirect = async (req, res) => {
 export const getPaymentScreenshotRedirect = async (req, res) => {
   const { inquiryId } = req.params;
   try {
-    const sub = await Registration.findOne({ inquiryId }, { paymentScreenshot: 1 }).lean();
+    const sub = await Registration.findOne({ inquiryId }, { paymentScreenshot: 1, customerToken: 1 }).lean();
     if (!sub || !sub.paymentScreenshot) {
       return res.status(404).json({ error: 'Screenshot not found.' });
     }
+
+    // Access Authorization:
+    // 1. Authenticated administrator (req.user set by auth middleware)
+    const isAdmin = Boolean(req.user && (req.user.role === 'SUPER_ADMIN' || req.user.role === 'EVENT_ADMIN' || req.user.authenticated));
+
+    // 2. Client-scoped token: Allow client access via ?token=... or Header x-customer-token
+    const clientToken = (req.query?.token ? String(req.query.token).trim() : '') ||
+      (req.headers['x-customer-token'] ? String(req.headers['x-customer-token']).trim() : '');
+    const isAuthorizedClient = Boolean(clientToken && sub.customerToken && clientToken === sub.customerToken);
+
+    if (!isAdmin && !isAuthorizedClient) {
+      return res.status(401).json({
+        error: 'Unauthorized: Access to payment screenshots requires administrative credentials or a valid client token (?token=<customerToken>).'
+      });
+    }
+
     if (sub.paymentScreenshot.startsWith('http://') || sub.paymentScreenshot.startsWith('https://')) {
       return res.redirect(302, sub.paymentScreenshot);
     }

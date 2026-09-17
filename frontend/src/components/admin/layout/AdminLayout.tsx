@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useAdmin } from '../../../features/admin/context/AdminContext';
 import { AdminSidebar } from './AdminSidebar';
 import { AdminTopbar } from './AdminTopbar';
 
@@ -13,6 +14,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   children,
   isSuperAdmin = false
 }) => {
+  const { role } = useAdmin();
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   return (
@@ -46,10 +48,12 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
                 className={`text-[9px] px-1.5 py-0.5 border font-extrabold rounded-md uppercase tracking-wider flex-shrink-0 ${
                   isSuperAdmin
                     ? 'bg-purple-50 border-purple-200 text-purple-700'
+                    : role === 'staff'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
                     : 'bg-rose-50 border-rose-200 text-rose-700'
                 }`}
               >
-                {isSuperAdmin ? 'Super Admin' : 'Admin'}
+                {isSuperAdmin ? 'Super Admin' : role === 'staff' ? 'Staff Desk' : 'Admin'}
               </span>
             </div>
           </div>

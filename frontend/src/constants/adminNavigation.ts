@@ -58,4 +58,33 @@ export const NORMAL_ADMIN_NAVIGATION: AdminNavItem[] = [
   }
 ];
 
+export const STAFF_ADMIN_NAVIGATION: AdminNavItem[] = [
+  {
+    id: 'registrations',
+    label: 'Registrations Desk',
+    iconName: 'UsersIcon'
+  },
+  {
+    id: 'vip_passes',
+    label: 'VIP Passes & Entry',
+    iconName: 'AwardIcon'
+  },
+  {
+    id: 'whatsapp',
+    label: 'WhatsApp Status',
+    iconName: 'MessageCircleIcon'
+  },
+  {
+    id: 'scanner',
+    label: 'Gate Scanner',
+    iconName: 'CameraIcon'
+  },
+  {
+    id: 'dashboard',
+    label: 'Event Overview',
+    iconName: 'LayoutDashboardIcon'
+  }
+];
+
+
 export const ADMIN_NAVIGATION = NORMAL_ADMIN_NAVIGATION;

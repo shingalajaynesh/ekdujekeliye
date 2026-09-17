@@ -182,6 +182,16 @@ export const AdminProvider = ({
     refreshPrograms();
   }, []);
 
+  // Protect staff from restricted administrative sections
+  useEffect(() => {
+    if (role === 'staff') {
+      const allowedSections: AdminSection[] = ['registrations', 'vip_passes', 'whatsapp', 'scanner', 'dashboard'];
+      if (!allowedSections.includes(activeSection)) {
+        setActiveSection('registrations');
+      }
+    }
+  }, [role, activeSection]);
+
   const logout = () => {
     if (typeof window !== 'undefined') {
       sessionStorage.removeItem('adminPassword');

@@ -29,7 +29,7 @@ export function NavigationHeader({
               Ek Duje Ke Liye
             </span>
             <span className="text-[10px] tracking-widest text-rose-700 font-bold uppercase block">
-              by Manish Vaghasiya
+              by Mr. Manish Vaghasiya
             </span>
           </div>
         </Link>
@@ -37,6 +37,10 @@ export function NavigationHeader({
         {/* Desktop Nav Links */}
         <div className="hidden md:flex items-center gap-8 text-sm font-semibold text-stone-600">
           <a href="#events" className="hover:text-rose-600 transition-colors">Upcoming Events</a>
+          <Link href="/tiers" className="hover:text-rose-600 transition-colors flex items-center gap-1 font-bold text-rose-700">
+            <span>Pass Tiers</span>
+            <span className="text-[10px] bg-rose-100 text-rose-700 px-1.5 py-0.2 rounded-full">5 Tiers</span>
+          </Link>
           <a href="#experience" className="hover:text-rose-600 transition-colors">The Experience</a>
           <a href="#about" className="hover:text-rose-600 transition-colors">About Host</a>
           <a href="#gallery" className="hover:text-rose-600 transition-colors">Gallery</a>
@@ -82,6 +86,14 @@ export function NavigationHeader({
           >
             Upcoming Events
           </button>
+          <Link
+            href="/tiers"
+            onClick={() => setMobileMenuOpen(false)}
+            className="text-stone-700 hover:text-rose-600 py-1 font-bold text-rose-700 flex items-center justify-between"
+          >
+            <span>Pass Tiers (5 Options)</span>
+            <span className="text-[10px] bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full">Explore</span>
+          </Link>
           <a
             href="#experience"
             onClick={() => setMobileMenuOpen(false)}
@@ -94,7 +106,7 @@ export function NavigationHeader({
             onClick={() => setMobileMenuOpen(false)}
             className="text-stone-700 hover:text-rose-600 py-1"
           >
-            About Manish Vaghasiya
+            About Mr. Manish Vaghasiya
           </a>
           <a
             href="#gallery"

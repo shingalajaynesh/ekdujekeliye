@@ -239,9 +239,21 @@ export const RegistrationsCardsList: React.FC<RegistrationsCardsListProps> = ({
                 {/* Details */}
                 <div className="flex-1 min-w-0 space-y-1">
                   <h4 className="font-extrabold text-slate-900 text-sm leading-snug break-words">
-                    {sub.husbandName} &amp; {sub.wifeName}
+                    {sub.husband?.name || sub.husbandName} &amp; {sub.wife?.name || sub.wifeName}
                   </h4>
-                  <p className="text-xs text-slate-600 font-semibold">{sub.surname}</p>
+                  <div className="flex items-center gap-1.5 flex-wrap text-xs text-slate-600 font-semibold">
+                    <span>{sub.surname}</span>
+                    {sub.zoneName && (
+                      <span className="text-[10px] font-bold bg-amber-50 text-amber-900 border border-amber-200 px-1.5 py-0.5 rounded">
+                        {sub.zoneName}
+                      </span>
+                    )}
+                    {sub.anniversaryDate && (
+                      <span className="text-[10px] text-stone-500 font-medium">
+                        Anniversary: {sub.anniversaryDate}
+                      </span>
+                    )}
+                  </div>
 
                   <div className="text-[11px] text-slate-500 font-medium flex items-center gap-1.5 pt-0.5">
                     <MapPinIcon className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />

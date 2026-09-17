@@ -46,11 +46,11 @@ export const EventModePanel: React.FC<EventModePanelProps> = ({
               <span>Confirmed: <b className="text-stone-800">{editingProgram.approvedCount ?? editingProgram.bookingsCount ?? 0}</b> couples</span>
               {(formData.capacity || 0) > (editingProgram.approvedCount ?? editingProgram.bookingsCount ?? 0) ? (
                 <span className="text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                  ✓ {(formData.capacity || 0) - (editingProgram.approvedCount ?? editingProgram.bookingsCount ?? 0)} seats open for booking
+                  {(formData.capacity || 0) - (editingProgram.approvedCount ?? editingProgram.bookingsCount ?? 0)} seats open for booking
                 </span>
               ) : (
                 <span className="text-rose-700 font-bold bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
-                  🚨 Capacity full (Marked Housefull)
+                  Capacity full (Marked Housefull)
                 </span>
               )}
             </div>
@@ -116,6 +116,42 @@ export const EventModePanel: React.FC<EventModePanelProps> = ({
           </div>
         )}
 
+        {/* Visible to Staff Portal Toggle */}
+        <div className="sm:col-span-2 flex items-center justify-between p-3.5 bg-blue-50/70 rounded-2xl border border-blue-200/80">
+          <div className="pr-2">
+            <span className="text-xs font-extrabold text-blue-950 block flex items-center gap-1.5">
+              <span>Visible in Staff Portal (/staff)</span>
+            </span>
+            <span className="text-[11px] text-blue-800/90 block leading-tight">
+              Allows gate verification staff and door operators to view, search, and check in attendees for this event.
+            </span>
+          </div>
+          <input
+            type="checkbox"
+            checked={formData.visibleToStaff !== false && formData.visibleToStaff !== undefined ? formData.visibleToStaff : false}
+            onChange={(e) => setFormData((prev) => ({ ...prev, visibleToStaff: e.target.checked }))}
+            className="w-5 h-5 text-blue-600 rounded cursor-pointer accent-blue-600 flex-shrink-0"
+          />
+        </div>
+
+        {/* Visible to Public Website Toggle */}
+        <div className="sm:col-span-2 flex items-center justify-between p-3.5 bg-emerald-50/70 rounded-2xl border border-emerald-200/80">
+          <div className="pr-2">
+            <span className="text-xs font-extrabold text-emerald-950 block flex items-center gap-1.5">
+              <span>Visible on Public Website & Home Page</span>
+            </span>
+            <span className="text-[11px] text-emerald-800/90 block leading-tight">
+              If unchecked, this event is hidden from public discovery and only accessible via direct link or staff portal.
+            </span>
+          </div>
+          <input
+            type="checkbox"
+            checked={formData.visibleToPublic !== false}
+            onChange={(e) => setFormData((prev) => ({ ...prev, visibleToPublic: e.target.checked }))}
+            className="w-5 h-5 text-emerald-600 rounded cursor-pointer accent-emerald-600 flex-shrink-0"
+          />
+        </div>
+
         {/* Pause Registrations Toggle */}
         <div className="sm:col-span-2 flex items-center justify-between p-3.5 bg-stone-50 rounded-2xl border border-stone-200">
           <div className="pr-2">
@@ -133,7 +169,228 @@ export const EventModePanel: React.FC<EventModePanelProps> = ({
             className="w-5 h-5 text-rose-600 rounded cursor-pointer accent-rose-600 flex-shrink-0"
           />
         </div>
+
+        {/* Guinness World Record Attempt Toggle */}
+        <div className="sm:col-span-2 flex items-center justify-between p-3.5 bg-amber-50/70 rounded-2xl border border-amber-200/80">
+          <div className="pr-2">
+            <span className="text-xs font-extrabold text-amber-950 block flex items-center gap-1.5">
+              <span>Official Guinness World Record Attempt</span>
+            </span>
+            <span className="text-[11px] text-amber-800/90 block leading-tight">
+              Highlights this event on the public home page with the official World Record badge.
+            </span>
+          </div>
+          <input
+            type="checkbox"
+            checked={formData.isGuinnessAttempt || false}
+            onChange={(e) => setFormData((prev) => ({ ...prev, isGuinnessAttempt: e.target.checked }))}
+            className="w-5 h-5 text-amber-600 rounded cursor-pointer accent-amber-600 flex-shrink-0"
+          />
+        </div>
+
+        {formData.isGuinnessAttempt && (
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-bold text-stone-700 mb-1">
+              Licensed Official Attempt Logo URL
+            </label>
+            <input
+              type="url"
+              value={formData.recordAttemptLogoUrl || ''}
+              onChange={(e) => setFormData((prev) => ({ ...prev, recordAttemptLogoUrl: e.target.value }))}
+              placeholder="Use only the GWR-approved licensed asset URL"
+              className="w-full px-3.5 py-2.5 bg-white border border-stone-300 rounded-xl text-base sm:text-xs font-medium text-stone-900 focus:outline-none focus:border-rose-500"
+            />
+            <p className="mt-1 text-[11px] text-stone-500">
+              Leave blank until the licensed asset supplied for this attempt is approved for website use.
+            </p>
+          </div>
+        )}
+
+        {/* Zone Seating & Tiered Pricing Toggle */}
+        <div className="sm:col-span-2 flex items-center justify-between p-3.5 bg-rose-50/70 rounded-2xl border border-rose-200/80">
+          <div className="pr-2">
+            <span className="text-xs font-extrabold text-rose-950 block">
+              Enable Zone Seating & Tiered Pricing
+            </span>
+            <span className="text-[11px] text-rose-800/90 block leading-tight">
+              Allows attendees to choose from dynamically configured seating zones with distinct pricing and quotas.
+            </span>
+          </div>
+          <input
+            type="checkbox"
+            checked={formData.hasZones || false}
+            onChange={(e) => {
+              const enabled = e.target.checked;
+              const defaultZones = formData.zones && formData.zones.length > 0
+                ? formData.zones
+                : [{
+                    id: `zone-${Date.now()}`,
+                    name: '',
+                    price: Number(formData.price) || 0,
+                    capacity: Number(formData.capacity) || 0,
+                    bookedCouples: 0,
+                    description: '',
+                    badge: '',
+                    amenities: []
+                  }];
+              const totalCap = defaultZones.reduce((sum, z) => sum + (Number(z.capacity) || 0), 0);
+              setFormData((prev) => ({
+                ...prev,
+                hasZones: enabled,
+                zones: enabled ? defaultZones : prev.zones,
+                capacity: enabled ? totalCap : prev.capacity,
+                price: enabled ? (defaultZones[defaultZones.length - 1]?.price || prev.price) : prev.price
+              }));
+            }}
+            className="w-5 h-5 text-rose-600 rounded cursor-pointer accent-rose-600 flex-shrink-0"
+          />
+        </div>
       </div>
+
+      {/* Customizable Zone Seating Editor */}
+      {formData.hasZones && (
+        <div className="mt-4 p-4 bg-stone-50/80 rounded-2xl border border-stone-200 space-y-4">
+          <div className="flex items-center justify-between flex-wrap gap-2 pb-2 border-b border-stone-200">
+            <div>
+              <h4 className="text-xs font-bold text-stone-900 uppercase tracking-wider">
+                Stadium Seating Zones & Quotas
+              </h4>
+              <p className="text-[11px] text-stone-500">
+                Customize zone names, ticket prices, couple capacity limits, and perks.
+              </p>
+            </div>
+            <div className="text-right">
+              <span className="text-xs font-bold text-stone-800">
+                Total: {(formData.zones || []).reduce((sum, z) => sum + (Number(z.capacity) || 0), 0)} Couples
+              </span>
+              <span className="text-[11px] text-stone-500 block">
+                ({(formData.zones || []).reduce((sum, z) => sum + (Number(z.capacity) || 0), 0) * 2} Attendees)
+              </span>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {(formData.zones || []).map((zone, index) => (
+              <div
+                key={zone.id || index}
+                className="p-3.5 bg-white rounded-xl border border-stone-200 shadow-xs space-y-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold text-rose-800 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
+                    Zone {index + 1}
+                  </span>
+                  <input
+                    type="text"
+                    value={zone.badge || ''}
+                    onChange={(e) => {
+                      const newZones = [...(formData.zones || [])];
+                      newZones[index] = { ...newZones[index], badge: e.target.value };
+                      setFormData((prev) => ({ ...prev, zones: newZones }));
+                    }}
+                    placeholder="Badge (e.g. VVIP Front Row)"
+                    className="text-[11px] font-semibold text-stone-600 bg-stone-50 border border-stone-200 px-2 py-1 rounded-lg focus:outline-none focus:border-rose-400"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                  <div className="sm:col-span-1">
+                    <label className="block text-[11px] font-bold text-stone-700 mb-0.5">Zone Name</label>
+                    <input
+                      type="text"
+                      value={zone.name}
+                      onChange={(e) => {
+                        const newZones = [...(formData.zones || [])];
+                        newZones[index] = { ...newZones[index], name: e.target.value };
+                        setFormData((prev) => ({ ...prev, zones: newZones }));
+                      }}
+                      className="w-full px-2.5 py-1.5 bg-stone-50 border border-stone-300 rounded-lg text-xs font-semibold text-stone-900 focus:outline-none focus:border-rose-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-stone-700 mb-0.5">Price (₹ INR)</label>
+                    <input
+                      type="number"
+                      value={zone.price}
+                      onChange={(e) => {
+                        const newZones = [...(formData.zones || [])];
+                        newZones[index] = { ...newZones[index], price: Number(e.target.value) };
+                        setFormData((prev) => ({ ...prev, zones: newZones }));
+                      }}
+                      className="w-full px-2.5 py-1.5 bg-stone-50 border border-stone-300 rounded-lg text-xs font-bold text-rose-900 focus:outline-none focus:border-rose-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-stone-700 mb-0.5">Couple Limit</label>
+                    <input
+                      type="number"
+                      value={zone.capacity}
+                      onChange={(e) => {
+                        const newZones = [...(formData.zones || [])];
+                        newZones[index] = { ...newZones[index], capacity: Number(e.target.value) };
+                        const newTotal = newZones.reduce((sum, z) => sum + (Number(z.capacity) || 0), 0);
+                        setFormData((prev) => ({ ...prev, zones: newZones, capacity: newTotal }));
+                      }}
+                      className="w-full px-2.5 py-1.5 bg-stone-50 border border-stone-300 rounded-lg text-xs font-bold text-stone-900 focus:outline-none focus:border-rose-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-stone-700 mb-0.5">Entry Gate</label>
+                    <input
+                      type="text"
+                      value={zone.gate || ''}
+                      onChange={(e) => {
+                        const newZones = [...(formData.zones || [])];
+                        newZones[index] = { ...newZones[index], gate: e.target.value };
+                        setFormData((prev) => ({ ...prev, zones: newZones }));
+                      }}
+                      placeholder="e.g. Gate B1"
+                      className="w-full px-2.5 py-1.5 bg-stone-50 border border-stone-300 rounded-lg text-xs font-semibold text-stone-900 focus:outline-none focus:border-rose-500"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-stone-600 mb-0.5">Perks / Description</label>
+                  <input
+                    type="text"
+                    value={zone.description || ''}
+                    onChange={(e) => {
+                      const newZones = [...(formData.zones || [])];
+                      newZones[index] = { ...newZones[index], description: e.target.value };
+                      setFormData((prev) => ({ ...prev, zones: newZones }));
+                    }}
+                    placeholder="Perks, keepsake, or seating location..."
+                    className="w-full px-2.5 py-1.5 bg-stone-50 border border-stone-300 rounded-lg text-xs text-stone-700 focus:outline-none focus:border-rose-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-stone-600 mb-0.5">
+                    Amenities &amp; Inclusions (One item per line)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={(zone.amenities || []).join('\n')}
+                    onChange={(e) => {
+                      const newZones = [...(formData.zones || [])];
+                      newZones[index] = {
+                        ...newZones[index],
+                        amenities: e.target.value.split('\n').map((s) => s.trim()).filter(Boolean)
+                      };
+                      setFormData((prev) => ({ ...prev, zones: newZones }));
+                    }}
+                    placeholder="Golden Rose&#10;Work Book&#10;Pen&#10;Bag&#10;Promise Card&#10;Thanks Card"
+                    className="w-full px-2.5 py-1.5 bg-stone-50 border border-stone-300 rounded-lg text-xs text-stone-700 focus:outline-none focus:border-rose-500 font-mono"
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

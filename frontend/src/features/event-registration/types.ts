@@ -29,6 +29,22 @@ export interface ProgramDetail {
   paymentOpeningNote?: string;
   isHousefull?: boolean;
   isClosed?: boolean;
+  hasZones?: boolean;
+  isGuinnessAttempt?: boolean;
+  recordAttemptLogoUrl?: string;
+  isMegaEvent?: boolean;
+  targetDatabase?: string;
+  zones?: Array<{
+    id: string;
+    name: string;
+    price: number;
+    capacity: number;
+    bookedCouples?: number;
+    description?: string;
+    badge?: string;
+    gate?: string;
+    amenities?: string[];
+  }>;
 }
 
 export type PaymentStatus =
@@ -42,10 +58,17 @@ export type PaymentStatus =
 
 export interface RegistrationFormState {
   husbandName: string;
+  husbandMobile: string;
+  husbandEmail: string;
   wifeName: string;
+  wifeMobile: string;
+  wifeEmail: string;
   surname: string;
   phoneNumber: string;
+  anniversaryDate: string;
+  primaryContact: 'husband' | 'wife';
   whatsappOptIn: boolean;
   couplePhoto: File | null;
   couplePhotoPreview: string | null;
+  zoneId?: string;
 }

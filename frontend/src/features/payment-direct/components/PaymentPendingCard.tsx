@@ -23,6 +23,7 @@ interface PaymentPendingCardProps {
   paying: boolean;
   redirectCountdown: number | null;
   handlePayNow: () => void;
+  isPhonePeEvent?: boolean;
 }
 
 export function PaymentPendingCard({
@@ -31,7 +32,8 @@ export function PaymentPendingCard({
   error,
   paying,
   redirectCountdown,
-  handlePayNow
+  handlePayNow,
+  isPhonePeEvent = false
 }: PaymentPendingCardProps) {
   const fee = statusData.price !== undefined ? statusData.price : statusData.amount || 1500;
 
@@ -284,12 +286,12 @@ export function PaymentPendingCard({
           {paying ? (
             <>
               <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-              <span>Opening Razorpay Gateway...</span>
+              <span>{isPhonePeEvent ? 'Opening PhonePe Payment...' : 'Opening Razorpay Gateway...'}</span>
             </>
           ) : (
             <>
               <TicketIcon className="w-4 h-4" />
-              <span>Pay ₹{fee} via Razorpay</span>
+              <span>{isPhonePeEvent ? `Pay ₹${fee} via PhonePe UPI / QR` : `Pay ₹${fee} via Razorpay`}</span>
             </>
           )}
         </button>

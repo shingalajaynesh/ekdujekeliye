@@ -1,0 +1,198 @@
+'use client';
+
+import React, { useEffect } from 'react';
+import Link from 'next/link';
+import {
+  TicketIcon,
+  ShieldCheckIcon,
+  CalendarIcon,
+  ClockIcon,
+  MapPinIcon,
+  CheckIcon,
+  XIcon
+} from '../../../components/Icons';
+import type { Program } from '../types';
+
+interface GuinnessRecordModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  event?: Program | null;
+}
+
+export function GuinnessRecordModal({ isOpen, onClose, event }: GuinnessRecordModalProps) {
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
+
+  const eventHref = event ? `/event/${event.slug || event.id}` : '/event/couple-seminar-25-october-2026';
+  const logoUrl = event?.recordAttemptLogoUrl && !event.recordAttemptLogoUrl.endsWith('.svg')
+    ? event.recordAttemptLogoUrl
+    : '/images/guinness-world-records-official.png';
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto animate-in fade-in duration-200">
+      {/* Dimmed Backdrop */}
+      <div
+        className="fixed inset-0 bg-stone-900/60 transition-opacity cursor-pointer"
+        onClick={onClose}
+      />
+
+      {/* Modal Container: Flex column with sticky header & footer on mobile */}
+      <div className="relative w-full max-w-2xl max-h-[92vh] flex flex-col bg-white border-2 border-stone-200 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden z-10 my-auto text-left mx-1 sm:mx-0">
+        {/* Top Header Strip with GWR Official Solid Navy */}
+        <div className="flex-shrink-0 bg-[#00205B] border-b-2 border-amber-400 text-white p-3.5 sm:p-5 relative">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="absolute top-3 right-3 sm:top-4 sm:right-4 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white flex items-center justify-center transition-all cursor-pointer"
+          >
+            <XIcon className="w-4 h-4 text-white" />
+          </button>
+
+          <div className="flex items-center gap-3 sm:gap-4 pr-8 sm:pr-0">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={logoUrl}
+              alt="Guinness World Records Official Attempt"
+              className="w-14 h-14 sm:w-20 sm:h-20 object-contain drop-shadow-md flex-shrink-0"
+            />
+            <div className="space-y-0.5 sm:space-y-1 min-w-0">
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                <span className="text-[9px] sm:text-xs font-bold uppercase tracking-wider text-amber-300 bg-amber-400/20 border border-amber-300/40 px-2 py-0.5 rounded-full">
+                  Official Record Attempt
+                </span>
+                <span className="text-[9px] sm:text-xs font-semibold text-white/90 bg-white/10 border border-white/20 px-1.5 py-0.5 rounded-md">
+                  Surat 2026
+                </span>
+              </div>
+              <h2 className="text-base sm:text-2xl font-black tracking-tight text-white leading-tight">
+                Guinness World Records™ Attempt
+              </h2>
+              <p className="text-[11px] sm:text-xs text-stone-200 font-medium line-clamp-1 sm:line-clamp-none">
+                Largest Couple &amp; Relationship Seminar Under One Roof
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Modal Body: Scrollable */}
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 sm:space-y-5">
+          {/* Official Verification Statement */}
+          <div className="p-3 sm:p-4 bg-rose-50/60 border border-rose-200 rounded-xl sm:rounded-2xl space-y-1 sm:space-y-1.5">
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <ShieldCheckIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-600 flex-shrink-0" />
+              <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-rose-900">
+                Official Verification Details
+              </span>
+            </div>
+            <p className="text-xs sm:text-sm text-stone-700 leading-relaxed font-medium">
+              Official record verification by <strong>Guinness World Records</strong>. Admitted couples receive official pass verification, commemorative seminar kit, and designated stadium entry.
+            </p>
+          </div>
+
+          {/* 4 Key Event Fast Facts Grid */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5">
+            <div className="p-2 sm:p-3 bg-stone-50 border border-stone-200 rounded-xl text-center space-y-0.5">
+              <span className="text-[9px] sm:text-[10px] font-bold text-stone-500 uppercase tracking-wider block">Target Couples</span>
+              <span className="text-sm sm:text-lg font-black text-rose-700">3,350</span>
+              <span className="text-[9px] sm:text-[10px] text-stone-400 block font-medium">(6,700 Total)</span>
+            </div>
+            <div className="p-2 sm:p-3 bg-stone-50 border border-stone-200 rounded-xl text-center space-y-0.5">
+              <span className="text-[9px] sm:text-[10px] font-bold text-stone-500 uppercase tracking-wider block">Event Date</span>
+              <span className="text-xs sm:text-base font-black text-stone-900">25 Oct 2026</span>
+              <span className="text-[9px] sm:text-[10px] text-stone-400 block font-medium">8:30 PM Onwards</span>
+            </div>
+            <div className="p-2 sm:p-3 bg-stone-50 border border-stone-200 rounded-xl text-center space-y-0.5">
+              <span className="text-[9px] sm:text-[10px] font-bold text-stone-500 uppercase tracking-wider block">Venue</span>
+              <span className="text-xs sm:text-base font-black text-stone-900 truncate block">Indoor Stadium</span>
+              <span className="text-[9px] sm:text-[10px] text-stone-400 block font-medium truncate">Athwalines, Surat</span>
+            </div>
+            <div className="p-2 sm:p-3 bg-stone-50 border border-stone-200 rounded-xl text-center space-y-0.5">
+              <span className="text-[9px] sm:text-[10px] font-bold text-stone-500 uppercase tracking-wider block">Pass Passes</span>
+              <span className="text-sm sm:text-lg font-black text-amber-700">From ₹999</span>
+              <span className="text-[9px] sm:text-[10px] text-stone-400 block font-medium">Per Couple</span>
+            </div>
+          </div>
+
+          {/* Included Deliverables in Every Official Pass */}
+          <div className="space-y-2">
+            <h4 className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-stone-800 flex items-center gap-1.5">
+              <ShieldCheckIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-600" />
+              <span>What Each Registered Couple Receives:</span>
+            </h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-stone-700">
+              <div className="flex items-start gap-2 bg-stone-50 p-2 sm:p-2.5 rounded-xl border border-stone-200">
+                <CheckIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-600 flex-shrink-0 mt-0.5" />
+                <span>Official Pass &amp; Verified Gate Entry for 2 Persons</span>
+              </div>
+              <div className="flex items-start gap-2 bg-stone-50 p-2 sm:p-2.5 rounded-xl border border-stone-200">
+                <CheckIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-600 flex-shrink-0 mt-0.5" />
+                <span>Commemorative Golden Rose &amp; Couple Kit</span>
+              </div>
+              <div className="flex items-start gap-2 bg-stone-50 p-2 sm:p-2.5 rounded-xl border border-stone-200">
+                <CheckIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-600 flex-shrink-0 mt-0.5" />
+                <span>Ek Duje Ke Liye Couple Workbook &amp; Executive Pen</span>
+              </div>
+              <div className="flex items-start gap-2 bg-stone-50 p-2 sm:p-2.5 rounded-xl border border-stone-200">
+                <CheckIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-600 flex-shrink-0 mt-0.5" />
+                <span>Promise Card, Thanks Card &amp; Seminar Bag</span>
+              </div>
+            </div>
+          </div>
+
+          {/* 5 Canonical Seating Zones */}
+          <div className="p-3 sm:p-3.5 bg-stone-50 border border-stone-200 rounded-xl sm:rounded-2xl space-y-1.5 sm:space-y-2">
+            <div className="flex items-center justify-between text-[11px] sm:text-xs font-bold text-stone-900">
+              <span>5 Official Seating Categories:</span>
+              <span className="text-[9px] sm:text-[10px] text-stone-500 font-medium">Limited couple allocation</span>
+            </div>
+            <div className="flex flex-wrap gap-1 sm:gap-1.5 text-[10px] sm:text-[11px]">
+              <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 bg-white border border-stone-300 rounded-lg font-bold text-stone-900">
+                Forever Love <strong className="text-rose-600">₹4,999</strong>
+              </span>
+              <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 bg-white border border-stone-300 rounded-lg font-bold text-stone-900">
+                Beloved <strong className="text-rose-600">₹3,499</strong>
+              </span>
+              <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 bg-white border border-stone-300 rounded-lg font-bold text-stone-900">
+                Pure Love <strong className="text-rose-600">₹2,999</strong>
+              </span>
+              <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 bg-white border border-stone-300 rounded-lg font-bold text-stone-900">
+                Warm Hug <strong className="text-rose-600">₹1,499</strong>
+              </span>
+              <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 bg-white border border-stone-300 rounded-lg font-bold text-stone-900">
+                Heartbeat <strong className="text-rose-600">₹999</strong>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Modal Action Buttons Footer: Sticky */}
+        <div className="flex-shrink-0 p-3.5 sm:p-4 bg-stone-50 border-t border-stone-200 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-full sm:w-auto text-xs font-bold text-stone-600 hover:text-stone-900 py-3 sm:py-2.5 px-4 text-center transition-colors cursor-pointer min-h-[42px] rounded-xl"
+          >
+            Close
+          </button>
+          <Link
+            href={eventHref}
+            onClick={onClose}
+            className="w-full sm:w-auto px-5 sm:px-6 py-3 bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs sm:text-sm uppercase tracking-wider rounded-xl transition-all shadow-md hover:shadow-lg text-center cursor-pointer min-h-[44px] flex items-center justify-center gap-2"
+          >
+            <TicketIcon className="w-4 h-4 flex-shrink-0" />
+            <span>Select Tier &amp; Register &rarr;</span>
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}

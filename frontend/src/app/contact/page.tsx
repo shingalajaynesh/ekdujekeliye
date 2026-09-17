@@ -16,8 +16,8 @@ export default function ContactPage() {
     businessDescription?: string;
   }>({
     brandName: 'Ek Duje Ke Liye',
-    supportPhone: '+91 82003 02328',
-    supportWhatsapp: '+91 82003 02328',
+    supportPhone: '+91 92135 32835',
+    supportWhatsapp: '+91 92135 32835',
     supportEmail: 'privacy.ekdujekeliye@gmail.com',
     defaultCity: 'Surat, Gujarat',
     businessCategory: 'Events & Programs',
@@ -54,7 +54,7 @@ export default function ContactPage() {
                 {config.brandName || 'Ek Duje Ke Liye'}
               </span>
               <span className="text-[10px] tracking-widest text-rose-700 font-bold uppercase block">
-                A Program for Couples by Manish Vaghasiya
+                A Program for Couples by Mr. Manish Vaghasiya
               </span>
             </div>
           </Link>

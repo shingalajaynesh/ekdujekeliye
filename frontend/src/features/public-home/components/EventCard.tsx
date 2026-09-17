@@ -6,7 +6,6 @@ import {
   MapPinIcon,
   CalendarIcon,
   ClockIcon,
-  SparklesIcon,
   AlertTriangleIcon,
   TicketIcon
 } from '../../../components/Icons';
@@ -25,6 +24,27 @@ export function EventCard({ prog }: EventCardProps) {
   const isTba = prog.status === 'date_tba';
   const isEarlyReg = Boolean(prog.earlyRegistrationMode || prog.isPaymentEnabled === false);
   const eventPrice = prog.price !== undefined ? prog.price : 1500;
+
+  const displayZones = React.useMemo(() => {
+    if (!prog.zones || prog.zones.length === 0) return [];
+    if (!prog.isMegaEvent) return prog.zones;
+
+    const items: typeof prog.zones = [];
+    const seen = new Set<string>();
+
+    for (const z of prog.zones) {
+      const id = z.id.startsWith('zone-heartbeat') ? 'zone-heartbeat' : z.id;
+      if (!seen.has(id)) {
+        seen.add(id);
+        items.push({
+          ...z,
+          id,
+          name: z.name.split('—')[0].split('-')[0].trim()
+        });
+      }
+    }
+    return items;
+  }, [prog.zones, prog.isMegaEvent]);
 
   let statusLabel = 'UPCOMING';
   let statusClass = 'bg-emerald-50 text-emerald-800 border-emerald-200';
@@ -49,37 +69,37 @@ export function EventCard({ prog }: EventCardProps) {
   }
 
   return (
-    <div className="bg-white border border-stone-200/90 hover:border-rose-400/70 rounded-3xl p-6 md:p-8 transition-all duration-300 shadow-md shadow-stone-200/50 hover:shadow-2xl hover:shadow-rose-950/10 flex flex-col justify-between space-y-6 group">
-      <div className="space-y-4">
+    <div className="bg-white border border-stone-200/90 hover:border-rose-400/70 rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 transition-all duration-300 shadow-md shadow-stone-200/50 hover:shadow-2xl hover:shadow-rose-950/10 flex flex-col justify-between space-y-4 sm:space-y-6 group">
+      <div className="space-y-3 sm:space-y-4">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-rose-50 border border-rose-200 text-rose-800 font-bold text-xs rounded-lg uppercase tracking-wider">
-              <MapPinIcon className="w-3.5 h-3.5 text-rose-600" />
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 sm:px-3 sm:py-1 bg-rose-50 border border-rose-200 text-rose-800 font-bold text-[11px] sm:text-xs rounded-lg uppercase tracking-wider">
+              <MapPinIcon className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-rose-600" />
               <span>{prog.city || 'Surat'}</span>
             </span>
             <span className="hidden sm:inline-block px-2.5 py-1 bg-amber-50 border border-amber-200 text-amber-900 font-bold text-[10px] rounded-lg uppercase tracking-wider">
               Couple Program
             </span>
           </div>
-          <span className={`px-3 py-1 font-bold text-[11px] rounded-lg border uppercase tracking-wider ${statusClass}`}>
+          <span className={`px-2.5 py-0.5 sm:px-3 sm:py-1 font-bold text-[10px] sm:text-[11px] rounded-lg border uppercase tracking-wider ${statusClass}`}>
             {statusLabel}
           </span>
         </div>
 
-        <h3 className="text-2xl font-extrabold text-stone-900 group-hover:text-rose-700 transition-colors">
+        <h3 className="text-xl sm:text-2xl font-extrabold text-stone-900 group-hover:text-rose-700 transition-colors leading-snug">
           {prog.name}
         </h3>
 
-        <div className="space-y-2.5 text-sm text-stone-600">
-          <div className="flex items-center gap-3">
+        <div className="space-y-2 sm:space-y-2.5 text-xs sm:text-sm text-stone-600">
+          <div className="flex items-center gap-2.5 sm:gap-3">
             <CalendarIcon className="w-4 h-4 text-rose-600 flex-shrink-0" />
             <span className="font-semibold text-stone-800">{formatIndianDate(prog.date)}</span>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3">
             <ClockIcon className="w-4 h-4 text-amber-600 flex-shrink-0" />
             <span className="font-medium text-stone-700">{prog.time}</span>
           </div>
-          <div className="flex items-start gap-3">
+          <div className="flex items-start gap-2.5 sm:gap-3">
             <MapPinIcon className="w-4 h-4 text-stone-500 flex-shrink-0 mt-0.5" />
             <span className="text-xs text-stone-600 leading-tight">
               {prog.venue || 'Venue to be announced'}
@@ -87,10 +107,47 @@ export function EventCard({ prog }: EventCardProps) {
           </div>
         </div>
 
+        {prog.isGuinnessAttempt && (
+          <div className="p-2.5 sm:p-3 bg-amber-50/80 border border-amber-300/80 rounded-xl sm:rounded-2xl flex items-center justify-between gap-2 shadow-xs">
+            <div className="flex items-center gap-2 min-w-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/guinness-world-records-official.png"
+                alt="Guinness World Records"
+                className="w-4 h-4 object-contain flex-shrink-0"
+              />
+              <span className="text-[11px] sm:text-xs font-extrabold text-amber-950 uppercase tracking-wide truncate">
+                Guinness World Record Attempt
+              </span>
+            </div>
+            <span className="text-[10px] sm:text-[11px] font-bold text-amber-900 bg-amber-100/90 px-2 py-0.5 rounded-lg border border-amber-300 flex-shrink-0">
+              {prog.capacity.toLocaleString('en-IN')} Couples
+            </span>
+          </div>
+        )}
+
+        {prog.hasZones && displayZones && displayZones.length > 0 && (
+          <div className="space-y-1 sm:space-y-1.5 pt-0.5 sm:pt-1">
+            <span className="text-[10px] uppercase font-extrabold text-stone-500 tracking-wider block">
+              {displayZones.length} Seating Zones:
+            </span>
+            <div className="flex flex-wrap gap-1 sm:gap-1.5">
+              {displayZones.map((z) => (
+                <span
+                  key={z.id}
+                  className="px-2 py-0.5 sm:px-2 sm:py-1 bg-stone-50 border border-stone-200 rounded-lg text-[10px] sm:text-[11px] font-semibold text-stone-800"
+                >
+                  {z.name} <span className="font-bold text-rose-700">₹{z.price}</span>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
         {isEarlyReg && (
-          <div className="p-3 bg-rose-50/70 border border-rose-200/90 rounded-2xl text-[11px] text-rose-900 space-y-1">
+          <div className="p-2.5 sm:p-3 bg-rose-50/70 border border-rose-200/90 rounded-xl sm:rounded-2xl text-[10px] sm:text-[11px] text-rose-900 space-y-1">
             <div className="font-bold flex items-center gap-1.5">
-              <SparklesIcon className="w-3.5 h-3.5 text-rose-600 flex-shrink-0" />
+              <ClockIcon className="w-3.5 h-3.5 text-rose-600 flex-shrink-0" />
               <span>Early Registration Open (વહેલી નોંધણી શરૂ)</span>
             </div>
             <p className="text-stone-600 leading-relaxed font-medium">
@@ -100,25 +157,29 @@ export function EventCard({ prog }: EventCardProps) {
         )}
       </div>
 
-      <div className="space-y-3 pt-3 border-t border-stone-200">
-        <div className="flex items-center justify-between gap-2 text-[11px] text-stone-500 font-semibold bg-stone-50 border border-stone-200 rounded-xl px-3 py-1.5">
-          <span className="text-amber-800 flex items-center gap-1.5 font-bold">
+      <div className="space-y-2.5 sm:space-y-3 pt-2.5 sm:pt-3 border-t border-stone-200">
+        <div className="flex items-center justify-between gap-1.5 sm:gap-2 text-[10px] sm:text-[11px] text-stone-500 font-semibold bg-stone-50 border border-stone-200 rounded-xl px-2.5 py-1 sm:px-3 sm:py-1.5">
+          <span className="text-amber-800 flex items-center gap-1 sm:gap-1.5 font-bold">
             <AlertTriangleIcon className="w-3.5 h-3.5 text-amber-600 flex-shrink-0" />
             <span>Non-Refundable &amp; No Event Transfer</span>
           </span>
-          <span className="text-stone-500 font-medium text-[10px]">(ફી રિફંડ કે અન્ય ઇવેન્ટમાં ટ્રાન્સફર થશે નહીં)</span>
+          <span className="text-stone-500 font-medium text-[9px] sm:text-[10px] hidden xs:inline sm:inline">(ફી રિફંડ કે ટ્રાન્સફર થશે નહીં)</span>
         </div>
 
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <span className="text-[10px] text-stone-500 block uppercase font-bold tracking-wider">Couple Pass</span>
-            <span className="text-2xl font-extrabold text-stone-900">₹{eventPrice}</span>
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4 pt-1">
+          <div className="flex items-baseline justify-between sm:block">
+            <span className="text-[10px] sm:text-[11px] text-stone-500 block uppercase font-bold tracking-wider">
+              {prog.hasZones && prog.zones && prog.zones.length > 0 ? 'Couple Passes From' : 'Couple Pass'}
+            </span>
+            <span className="text-xl sm:text-2xl font-extrabold text-stone-900">
+              ₹{prog.hasZones && prog.zones && prog.zones.length > 0 ? Math.min(...prog.zones.map(z => z.price)) : eventPrice}
+            </span>
           </div>
 
           {isCompleted || isHousefull || isClosed ? (
             <button
               disabled
-              className="px-6 py-3 bg-stone-200 text-stone-500 font-bold text-xs uppercase rounded-xl cursor-not-allowed"
+              className="w-full sm:w-auto px-5 sm:px-6 py-3 sm:py-2.5 bg-stone-200 text-stone-500 font-bold text-xs uppercase tracking-wider rounded-xl cursor-not-allowed min-h-[44px] text-center"
             >
               {isCompleted ? 'Completed' : isHousefull ? 'Housefull' : 'Closed'}
             </button>
@@ -127,17 +188,17 @@ export function EventCard({ prog }: EventCardProps) {
               href={prog.externalRegistrationUrl || 'https://linktr.ee/ekdujekeliye'}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition-all shadow-md shadow-rose-600/20 text-center"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3 sm:py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition-all shadow-md text-center min-h-[44px]"
             >
               <span>Register on Portal</span>
             </a>
           ) : (
             <Link
               href={`/event/${prog.slug || prog.id}`}
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-rose-600 via-rose-500 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition-all shadow-md shadow-rose-600/20 text-center transform hover:scale-105 active:scale-95"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3 sm:py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs sm:text-sm uppercase tracking-wider rounded-xl transition-all shadow-md hover:shadow-lg text-center transform active:scale-95 min-h-[44px]"
             >
-              <TicketIcon className="w-4 h-4" />
-              <span>{isEarlyReg ? 'Register Now' : 'Register for Seminar'}</span>
+              <TicketIcon className="w-4 h-4 flex-shrink-0" />
+              <span>{prog.isMegaEvent ? 'Select Tier & Register' : (isEarlyReg ? 'Register Now' : 'Register for Seminar')}</span>
             </Link>
           )}
         </div>

@@ -146,17 +146,25 @@ export const EventCard: React.FC<EventCardProps> = ({
         </div>
 
         {/* Fee & Inquiries Details */}
-        <div className="flex items-center justify-between text-xs px-1 text-stone-600">
+        <div className="flex items-center justify-between text-xs px-1 text-stone-600 flex-wrap gap-1.5">
           <div className="flex items-center gap-1 font-bold text-stone-900">
             <span>Fee:</span>
             <span className="text-rose-700 font-extrabold">₹{prog.price !== undefined ? prog.price : 1500} INR</span>
           </div>
-          {(prog.cardTemplate || prog.cardTemplateUrl) && (
-            <span className="text-[10px] bg-rose-50 text-rose-700 px-2 py-0.5 rounded border border-rose-200 font-bold flex items-center gap-1">
-              <SparklesIcon className="w-3 h-3" />
-              <span>Custom Card PNG</span>
-            </span>
-          )}
+          <div className="flex items-center gap-1 flex-wrap">
+            {prog.visibleToStaff && (
+              <span className="text-[10px] bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded-md border border-emerald-200 font-bold flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
+                <span>Staff Portal Active</span>
+              </span>
+            )}
+            {(prog.cardTemplate || prog.cardTemplateUrl) && (
+              <span className="text-[10px] bg-rose-50 text-rose-700 px-2 py-0.5 rounded border border-rose-200 font-bold flex items-center gap-1">
+                <SparklesIcon className="w-3 h-3" />
+                <span>Custom Card PNG</span>
+              </span>
+            )}
+          </div>
         </div>
       </div>
 

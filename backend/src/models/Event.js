@@ -81,7 +81,29 @@ const EventSchema = new mongoose.Schema({
     failedAssets: { type: Number, default: 0 },
     totalBytes: { type: Number, default: 0 },
     lastWorkerAt: { type: Date, default: null }
-  }
+  },
+  hasZones: { type: Boolean, default: false },
+  isGuinnessAttempt: { type: Boolean, default: false },
+  recordAttemptLogoUrl: { type: String, default: '' },
+  isMegaEvent: { type: Boolean, default: false },
+  visibleToPublic: { type: Boolean, default: true },
+  visibleToStaff: { type: Boolean, default: false },
+  paymentAccount: { type: String, default: 'primary' },
+  targetDatabase: { type: String, default: 'primary' },
+  bookedInquiryIds: { type: [String], default: [] },
+  zones: [{
+    id: { type: String, required: true },
+    name: { type: String, required: true },
+    price: { type: Number, required: true },
+    capacity: { type: Number, required: true },
+    bookedCouples: { type: Number, default: 0 },
+    bookedInquiryIds: { type: [String], default: [] },
+    description: { type: String, default: '' },
+    badge: { type: String, default: '' },
+    gate: { type: String, default: '' },
+    amenities: { type: [String], default: [] }
+  }],
+  testRunId: { type: String, default: null, index: true }
 }, {
   collection: 'program',
   timestamps: true,
@@ -93,5 +115,6 @@ EventSchema.index({ slug: 1 }, { unique: true, sparse: true });
 EventSchema.index({ date: 1 });
 EventSchema.index({ status: 1, date: 1 });
 
+export { EventSchema };
 export const Event = mongoose.models.Program || mongoose.model('Program', EventSchema);
 export const EventModel = Event;

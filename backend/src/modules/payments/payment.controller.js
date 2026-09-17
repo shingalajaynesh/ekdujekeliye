@@ -4,13 +4,15 @@ import { Event } from '../../models/Event.js';
 import { eventService } from '../events/event.service.js';
 import { communicationSchedulerService } from '../../services/communicationScheduler.service.js';
 import { verifyWebhookSignature, getRazorpayKeyId } from '../../integrations/razorpay/razorpay.service.js';
+import { env } from '../../config/env.js';
+import { getOct25Database } from '../../db/megaEventDb.js';
 
 export const createOrder = async (req, res) => {
-  const { inquiryId } = req.body;
+  const { inquiryId, customerToken } = req.body;
   if (!inquiryId) return res.status(400).json({ error: 'Inquiry ID is required.' });
 
   try {
-    const result = await paymentService.createOrder({ inquiryId });
+    const result = await paymentService.createOrder({ inquiryId, customerToken });
     res.json({
       success: true,
       keyId: getRazorpayKeyId(),
@@ -22,17 +24,24 @@ export const createOrder = async (req, res) => {
 };
 
 export const verifyPayment = async (req, res) => {
-  const { inquiryId, razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
-  if (!inquiryId || !razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
-    return res.status(400).json({ error: 'Missing payment signature verification parameters.' });
+  const inquiryId = req.body.inquiryId ? String(req.body.inquiryId).trim() : undefined;
+  const orderId = req.body.razorpay_order_id || req.body.razorpayOrderId || req.body.orderId;
+  const paymentId = req.body.razorpay_payment_id || req.body.razorpayPaymentId || req.body.paymentId;
+  const signature = req.body.razorpay_signature || req.body.razorpaySignature || req.body.signature;
+
+  if (!orderId || !paymentId || !signature) {
+    return res.status(400).json({ error: 'Missing payment signature verification parameters (orderId, paymentId, signature are required).' });
   }
 
   try {
     const submission = await paymentService.verifyPayment({
       inquiryId,
-      razorpay_order_id,
-      razorpay_payment_id,
-      razorpay_signature
+      razorpay_order_id: orderId,
+      razorpay_payment_id: paymentId,
+      razorpay_signature: signature,
+      orderId,
+      paymentId,
+      signature
     });
 
     res.json({
@@ -42,6 +51,7 @@ export const verifyPayment = async (req, res) => {
       status: submission.status
     });
   } catch (err) {
+    console.error(`[PaymentController] Payment verification failed for order ${orderId}:`, err.message);
     res.status(err.status || 400).json({ error: err.message || 'Payment verification failed.' });
   }
 };
@@ -54,23 +64,55 @@ export const handleRazorpayWebhook = async (req, res) => {
     return res.status(400).json({ error: 'Missing signature or payload.' });
   }
 
-  const isValid = verifyWebhookSignature({ rawBody, signature });
+  let event = null;
+  try {
+    event = typeof req.body === 'object' && req.body !== null ? req.body : JSON.parse(rawBody);
+  } catch {
+    return res.status(400).json({ error: 'Invalid webhook JSON payload.' });
+  }
+
+  // Extract order/inquiry to authoritatively resolve account context if available
+  const paymentEntity = event.payload?.payment?.entity || event.payload?.order?.entity || {};
+  const orderId = paymentEntity.order_id || event.payload?.order?.entity?.id;
+  const inquiryId = paymentEntity.notes?.inquiryId || event.payload?.order?.entity?.notes?.inquiryId;
+
+  let eventOrId = null;
+  if (orderId || inquiryId) {
+    if (env.OCT25_DB_NAME) {
+      try {
+        const octSub = await getOct25Database().Registration.findOne({
+          $or: [
+            ...(orderId ? [{ 'payment.razorpayOrderId': orderId }] : []),
+            ...(inquiryId ? [{ inquiryId: inquiryId.trim() }] : [])
+          ]
+        }).select('programId').lean();
+        if (octSub) eventOrId = 'oct25';
+      } catch {}
+    }
+    if (!eventOrId) {
+      try {
+        const priSub = await Registration.findOne({
+          $or: [
+            ...(orderId ? [{ 'payment.razorpayOrderId': orderId }] : []),
+            ...(inquiryId ? [{ inquiryId: inquiryId.trim() }] : [])
+          ]
+        }).select('programId').lean();
+        if (priSub) eventOrId = priSub.programId || 'primary';
+      } catch {}
+    }
+  }
+
+  const isValid = verifyWebhookSignature({ rawBody, signature, eventOrId });
   if (!isValid) {
     return res.status(400).json({ error: 'Invalid webhook signature.' });
   }
 
-  res.status(200).json({ status: 'ok' });
-
   try {
-    const event = req.body;
     const eventId = req.headers['x-razorpay-event-id'] || `rzp_evt_${Date.now()}`;
 
     if (event.event === 'payment.captured' || event.event === 'order.paid') {
-      const paymentEntity = event.payload?.payment?.entity || {};
-      const orderId = paymentEntity.order_id;
       const paymentId = paymentEntity.id;
       const amount = paymentEntity.amount;
-      const inquiryId = paymentEntity.notes?.inquiryId;
 
       await paymentService.finalizeWebhookPayment({
         eventId,
@@ -81,8 +123,11 @@ export const handleRazorpayWebhook = async (req, res) => {
         rawPayload: paymentEntity
       });
     }
+
+    return res.status(200).json({ status: 'ok' });
   } catch (err) {
     console.error('[Razorpay Webhook] Processing error:', err);
+    return res.status(500).json({ error: 'Webhook processing failed.' });
   }
 };
 
@@ -169,6 +214,12 @@ export const getPaymentStatus = async (req, res) => {
       payment: submission.payment || {},
       amount: submission.payment?.amount || program?.price || 1500,
       price: submission.payment?.amount || program?.price || 1500,
+      programId: submission.programId,
+      programSlug: program?.slug || '',
+      isMegaEvent: Boolean(program?.isMegaEvent),
+      zoneName: submission.zoneName || '',
+      gate: submission.gate || '',
+      promoCode: submission.promoCode || null,
       programName: program?.name || submission.programName,
       programDate: program?.date || submission.programDate,
       programTime: program?.time || submission.programTime,
@@ -191,5 +242,16 @@ export const getPaymentStatus = async (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ error: 'Server error fetching payment status.' });
+  }
+};
+
+export const triggerReconciliation = async (req, res) => {
+  try {
+    const limit = Math.min(Number(req.body?.limit || 50), 100);
+    const result = await paymentService.reconcilePendingFinalizations({ limit });
+    return res.status(200).json({ success: true, ...result });
+  } catch (err) {
+    console.error('[PaymentController] Reconciliation trigger error:', err);
+    return res.status(500).json({ success: false, message: err.message });
   }
 };

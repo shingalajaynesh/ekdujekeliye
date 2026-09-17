@@ -1,4 +1,4 @@
-export type AdminRole = 'superadmin' | 'admin' | 'guest';
+export type AdminRole = 'superadmin' | 'admin' | 'staff' | 'guest';
 
 export type AdminSection = 
   | 'dashboard'
@@ -14,7 +14,8 @@ export type AdminSection =
   | 'resources'
   | 'integrations'
   | 'storage'
-  | 'feedback';
+  | 'feedback'
+  | 'staff';
 
 export interface DatabaseStats {
   dataSizeMB: number;

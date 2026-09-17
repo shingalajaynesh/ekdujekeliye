@@ -3,8 +3,11 @@
 /**
  * Utility to dynamically load the Razorpay Standard Checkout SDK script
  */
+let razorpayScriptPromise: Promise<boolean> | null = null;
+
 export const loadRazorpayScript = (): Promise<boolean> => {
-  return new Promise((resolve) => {
+  if (razorpayScriptPromise) return razorpayScriptPromise;
+  razorpayScriptPromise = new Promise((resolve) => {
     if (typeof window === 'undefined') {
       return resolve(false);
     }
@@ -14,10 +17,22 @@ export const loadRazorpayScript = (): Promise<boolean> => {
     const script = document.createElement('script');
     script.src = 'https://checkout.razorpay.com/v1/checkout.js';
     script.async = true;
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
+    const timeout = window.setTimeout(() => {
+      razorpayScriptPromise = null;
+      resolve(false);
+    }, 12000);
+    script.onload = () => {
+      window.clearTimeout(timeout);
+      resolve(true);
+    };
+    script.onerror = () => {
+      window.clearTimeout(timeout);
+      razorpayScriptPromise = null;
+      resolve(false);
+    };
     document.body.appendChild(script);
   });
+  return razorpayScriptPromise;
 };
 
 export interface RazorpayOptions {
@@ -48,6 +63,10 @@ import toast from 'react-hot-toast';
  * Open Razorpay Standard Checkout modal
  */
 export const openRazorpayModal = async (options: RazorpayOptions): Promise<boolean> => {
+  if (!options.keyId || !options.orderId || !Number.isFinite(options.amount) || options.amount <= 0) {
+    toast.error('Payment order is incomplete. Please refresh and try again.');
+    return false;
+  }
   const isLoaded = await loadRazorpayScript();
   if (!isLoaded || !(window as any).Razorpay) {
     toast.error('Failed to load Razorpay Checkout SDK. Please check your internet connection.');
@@ -72,6 +91,7 @@ export const openRazorpayModal = async (options: RazorpayOptions): Promise<boole
       color: '#f43f5e' // Rose-500 luxury accent
     },
     modal: {
+      confirm_close: true,
       ondismiss: () => {
         if (options.onDismiss) {
           options.onDismiss();

@@ -7,10 +7,11 @@ import { Program, PublicConfig } from '../types';
 import { FALLBACK_PROGRAMS, GALLERY_IMAGES } from '../constants';
 
 export function usePublicHome() {
+  // Hydration-Safe State: Identical on SSR and initial client pass
   const [programs, setPrograms] = useState<Program[]>(FALLBACK_PROGRAMS);
   const [publicConfig, setPublicConfig] = useState<PublicConfig>({});
   const [selectedCity, setSelectedCity] = useState('All');
-  const [loadingEvents, setLoadingEvents] = useState(false);
+  const [loadingEvents, setLoadingEvents] = useState<boolean>(true);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedGalleryIdx, setSelectedGalleryIdx] = useState<number | null>(null);
@@ -81,8 +82,19 @@ export function usePublicHome() {
   useEffect(() => {
     let isMounted = true;
 
+    // Immediately restore cached events on client mount (safe after hydration)
+    const cached = safeSessionStorage.getItem('edkl_events');
+    if (cached) {
+      try {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setPrograms(parsed);
+          setLoadingEvents(false);
+        }
+      } catch {}
+    }
+
     const loadData = async () => {
-      setLoadingEvents(true);
       try {
         const [eventsRes, configRes] = await Promise.allSettled([
           fetch(`${API_BASE_URL}/api/public/home?t=${Date.now()}`, { cache: 'no-store' }),
@@ -96,8 +108,25 @@ export function usePublicHome() {
           if (isMounted) setPublicConfig(configData);
         }
 
+        let data: any = null;
         if (eventsRes.status === 'fulfilled' && eventsRes.value.ok) {
-          const data = await eventsRes.value.json();
+          try {
+            data = await eventsRes.value.json();
+          } catch {}
+        }
+
+        // Direct backend fallback if proxy rewrite was unavailable or failed
+        if (!data) {
+          try {
+            const fallbackUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001') + `/api/public/home?t=${Date.now()}`;
+            const directRes = await fetch(fallbackUrl, { cache: 'no-store' });
+            if (directRes.ok) {
+              data = await directRes.json();
+            }
+          } catch {}
+        }
+
+        if (data) {
           const list: Program[] = Array.isArray(data) ? data : (data.programs || []);
 
           // Sort: upcoming events first, then TBA, then completed events

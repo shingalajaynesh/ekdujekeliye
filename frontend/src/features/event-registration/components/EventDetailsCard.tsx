@@ -8,7 +8,7 @@ import {
   ClockIcon,
   MapPinIcon,
   TicketIcon,
-  SparklesIcon
+  ShieldCheckIcon
 } from '../../../components/Icons';
 
 interface EventDetailsCardProps {
@@ -33,15 +33,43 @@ export function EventDetailsCard({ event, isEarlyReg, price }: EventDetailsCardP
           {event.name}
         </h1>
         <p className="text-xs text-stone-500 mt-1 font-medium">
-          A Special Program for Couples led by Manish Vaghasiya
+          A Special Program for Couples led by Mr. Manish Vaghasiya
         </p>
       </div>
+
+      {/* Official Guinness World Record Attempt Highlight Box */}
+      {event.isGuinnessAttempt && (
+        <div className="p-4 bg-amber-50/90 border-2 border-amber-300 rounded-2xl flex items-start gap-3.5 shadow-xs text-left">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/images/guinness-world-records-official.png"
+            alt="Official Guinness World Records Attempt"
+            className="w-12 h-12 sm:w-14 sm:h-14 object-contain flex-shrink-0 drop-shadow-xs"
+          />
+          <div className="space-y-1 min-w-0">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-[10px] font-black uppercase tracking-wider text-rose-800 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full">
+                Official Attempt
+              </span>
+              <span className="text-[10px] font-bold text-amber-950 bg-amber-100/80 border border-amber-300 px-2 py-0.5 rounded-md">
+                3,350 Couples Capacity
+              </span>
+            </div>
+            <h3 className="text-sm font-extrabold text-stone-900 leading-tight">
+              Guinness World Records™ Official Attempt
+            </h3>
+            <p className="text-xs text-stone-600 leading-relaxed font-medium">
+              Official record verification by <strong>Guinness World Records</strong>. Admitted couples receive official pass verification, commemorative seminar kit, and designated stadium entry.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Prominent Early Registration Notice Box */}
       {isEarlyReg && (
         <div className="bg-rose-50/90 border border-rose-300 rounded-3xl p-5 shadow-xs space-y-4 text-stone-800">
           <div className="flex items-center gap-2 border-b border-rose-200 pb-2.5">
-            <SparklesIcon className="w-4 h-4 text-rose-700 flex-shrink-0" />
+            <ClockIcon className="w-4 h-4 text-rose-700 flex-shrink-0" />
             <div>
               <span className="text-xs font-extrabold uppercase tracking-wider text-rose-900 block">
                 Early Registration Open &bull; વહેલી નોંધણી શરૂ
@@ -136,7 +164,7 @@ export function EventDetailsCard({ event, isEarlyReg, price }: EventDetailsCardP
 
       <div className="bg-rose-50 border border-rose-200/80 rounded-2xl p-4 text-xs text-rose-900 space-y-1.5">
         <p className="font-bold flex items-center gap-1.5">
-          <SparklesIcon className="w-3.5 h-3.5 text-rose-600" />
+          <ShieldCheckIcon className="w-3.5 h-3.5 text-rose-600" />
           <span>Important Seminar Guidelines:</span>
         </p>
         <ul className="list-disc pl-4 space-y-1 text-stone-700">

@@ -111,7 +111,7 @@ export default function PublicHomePage() {
             "@context": "https://schema.org",
             "@type": "Organization",
             "name": publicConfig.brandName || "Ek Duje Ke Liye",
-            "description": "A special interactive program for couples led by Manish Vaghasiya.",
+            "description": "A special interactive program for couples led by Mr. Manish Vaghasiya.",
             "url": "https://www.ekdujekeliye.in",
             "areaServed": "IN"
           })

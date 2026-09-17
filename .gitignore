@@ -45,6 +45,9 @@ Docs/
 docs/*
 !docs/CODEBASE_ANALYSIS.md
 !docs/CODEBASE_FILE_INVENTORY.md
+!docs/AUTH_CLIENT_DASHBOARD_ARCHITECTURE.md
+!docs/future-platform-architecture/
+!docs/future-platform-architecture/**
 
 # Photo directories & raw camera photo dumps
 Photo/

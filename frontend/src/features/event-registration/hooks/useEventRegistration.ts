@@ -15,57 +15,26 @@ export function useEventRegistration() {
   const router = useRouter();
   const slug = (params?.slug as string) || '';
 
-  // Instant SWR Cache & Fallback Initialization (Zero Delay on iOS Safari)
-  const [event, setEvent] = useState<ProgramDetail | null>(() => {
-    if (!slug) return null;
-    const cached = safeSessionStorage.getItem(`edkl_event_${slug.toLowerCase()}`);
-    if (cached) {
-      try {
-        return JSON.parse(cached);
-      } catch (_) {}
-    }
-    const allCached = safeSessionStorage.getItem('edkl_events');
-    if (allCached) {
-      try {
-        const list: ProgramDetail[] = JSON.parse(allCached);
-        const found = list.find((p) => (p.slug && p.slug.toLowerCase() === slug.toLowerCase()) || p.id === slug);
-        if (found) return found;
-      } catch (_) {}
-    }
-    if (FALLBACK_EVENT_CATALOG[slug.toLowerCase()]) {
-      return FALLBACK_EVENT_CATALOG[slug.toLowerCase()];
-    }
-    return null;
-  });
-
-  const [loading, setLoading] = useState(() => {
-    if (!slug) return true;
-    const cached = safeSessionStorage.getItem(`edkl_event_${slug.toLowerCase()}`);
-    if (cached) return false;
-    const allCached = safeSessionStorage.getItem('edkl_events');
-    if (allCached) {
-      try {
-        const list: ProgramDetail[] = JSON.parse(allCached);
-        const found = list.find((p) => (p.slug && p.slug.toLowerCase() === slug.toLowerCase()) || p.id === slug);
-        if (found) return false;
-      } catch (_) {}
-    }
-    if (FALLBACK_EVENT_CATALOG[slug.toLowerCase()]) {
-      return false;
-    }
-    return true;
-  });
-
+  // Hydration-Safe State: Initial state is identical on SSR and initial client pass
+  const [event, setEvent] = useState<ProgramDetail | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
   // Form State
   const [husbandName, setHusbandName] = useState('');
+  const [husbandMobile, setHusbandMobile] = useState('');
+  const [husbandEmail, setHusbandEmail] = useState('');
   const [wifeName, setWifeName] = useState('');
+  const [wifeMobile, setWifeMobile] = useState('');
+  const [wifeEmail, setWifeEmail] = useState('');
   const [surname, setSurname] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
+  const [anniversaryDate, setAnniversaryDate] = useState('');
+  const [primaryContact, setPrimaryContact] = useState<'husband' | 'wife'>('husband');
   const [whatsappOptIn, setWhatsappOptIn] = useState(true);
   const [couplePhoto, setCouplePhoto] = useState<File | null>(null);
   const [couplePhotoPreview, setCouplePhotoPreview] = useState<string | null>(null);
+  const [selectedZoneId, setSelectedZoneId] = useState<string>('');
 
   // Submission & Payment State
   const [submitting, setSubmitting] = useState(false);
@@ -73,17 +42,77 @@ export function useEventRegistration() {
   const [createdInquiryId, setCreatedInquiryId] = useState<string | null>(null);
   const [createdCustomerToken, setCreatedCustomerToken] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [phonePeModalOpen, setPhonePeModalOpen] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (event?.hasZones && event.zones && event.zones.length > 0) {
+      if (!selectedZoneId) {
+        if (typeof window !== 'undefined') {
+          const urlParams = new URLSearchParams(window.location.search);
+          const tierParam = urlParams.get('tier');
+          if (tierParam) {
+            const match = event.zones.find(z => z.id === tierParam) ||
+              (tierParam.toLowerCase().includes('heartbeat') ? event.zones.find(z => z.id.includes('heartbeat')) : null);
+            if (match) {
+              setSelectedZoneId(match.id);
+              return;
+            }
+          }
+        }
+        // Default to lowest tier (Heartbeat) or first available zone
+        const heartbeatZone = event.zones.find(z => z.id === 'zone-heartbeat' || z.id === 'zone-heartbeat-c') || event.zones[0];
+        setSelectedZoneId(heartbeatZone.id);
+      } else {
+        // Validate currently selected zone still exists in event.zones
+        const exists = event.zones.some(z => z.id === selectedZoneId);
+        if (!exists) {
+          const fallback = event.zones.find(z => z.id === 'zone-heartbeat' || z.id === 'zone-heartbeat-c') || event.zones[0];
+          setSelectedZoneId(fallback.id);
+        }
+      }
+    }
+  }, [event, selectedZoneId]);
+
+  const selectedZone = event?.hasZones && event.zones ? event.zones.find(z => z.id === selectedZoneId) : null;
+  const effectivePrice = selectedZone ? selectedZone.price : (event?.price !== undefined ? event.price : 1500);
+
+  useEffect(() => {
     if (!slug) return;
-    fetchEventDetails();
+
+    let hasCached = false;
+    const cached = safeSessionStorage.getItem(`edkl_event_${slug.toLowerCase()}`);
+    if (cached) {
+      try {
+        const parsed = JSON.parse(cached);
+        if (parsed) {
+          setEvent(parsed);
+          setLoading(false);
+          hasCached = true;
+        }
+      } catch (_) {}
+    } else {
+      const allCached = safeSessionStorage.getItem('edkl_events');
+      if (allCached) {
+        try {
+          const list: ProgramDetail[] = JSON.parse(allCached);
+          const found = list.find((p) => (p.slug && p.slug.toLowerCase() === slug.toLowerCase()) || p.id === slug);
+          if (found) {
+            setEvent(found);
+            setLoading(false);
+            hasCached = true;
+          }
+        } catch (_) {}
+      }
+    }
+
+    fetchEventDetails(hasCached);
   }, [slug]);
 
-  const fetchEventDetails = async () => {
+  const fetchEventDetails = async (hasCachedData = false) => {
     try {
-      if (!event) {
+      if (!hasCachedData) {
         setLoading(true);
       }
       setError(null);
@@ -105,7 +134,7 @@ export function useEventRegistration() {
             return;
           }
         }
-        if (!event) {
+        if (!hasCachedData) {
           throw new Error('Event not found or registration is closed.');
         }
         return;
@@ -115,7 +144,7 @@ export function useEventRegistration() {
       setEvent(data);
       safeSessionStorage.setItem(`edkl_event_${slug.toLowerCase()}`, JSON.stringify(data));
     } catch (err: any) {
-      if (!event) {
+      if (!hasCachedData) {
         setError(err.message || 'Failed to load event details.');
       }
     } finally {
@@ -138,7 +167,13 @@ export function useEventRegistration() {
     }
   };
 
-  const initiatePaymentForInquiry = async (inquiryId: string, token?: string) => {
+  const isPhonePeEvent = Boolean(
+    event?.id === 'prog-25oct-mega-seminar-2026' ||
+    event?.slug === 'couple-seminar-25-october-2026' ||
+    (event?.id && event.id.includes('25oct'))
+  );
+
+  const openRazorpayCheckout = async (inquiryId: string, token?: string) => {
     try {
       setPaymentStatus('created');
       setSubmitting(true);
@@ -154,8 +189,16 @@ export function useEventRegistration() {
         throw new Error(orderData.error || 'Failed to create payment order.');
       }
 
+      if (orderData.alreadyPaid) {
+        setPaymentStatus('success');
+        return;
+      }
+      if (!orderData.keyId || !orderData.orderId || !orderData.amount) {
+        throw new Error('Payment gateway returned an incomplete checkout order. Please try again.');
+      }
+
       // Open Razorpay checkout modal
-      await openRazorpayModal({
+      const checkoutOpened = await openRazorpayModal({
         keyId: orderData.keyId,
         orderId: orderData.orderId,
         amount: orderData.amount,
@@ -164,7 +207,8 @@ export function useEventRegistration() {
         description: `Registration fee for ${event?.name || 'Ek Duje Ke Liye couple program'}`,
         prefill: {
           name: orderData.customerName,
-          contact: orderData.phoneNumber
+          contact: orderData.phoneNumber,
+          email: primaryContact === 'wife' ? wifeEmail.trim() : husbandEmail.trim()
         },
         notes: {
           inquiryId
@@ -179,19 +223,51 @@ export function useEventRegistration() {
                 inquiryId,
                 razorpay_order_id: response.razorpay_order_id,
                 razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_signature: response.razorpay_signature
+                razorpay_signature: response.razorpay_signature,
+                orderId: response.razorpay_order_id,
+                paymentId: response.razorpay_payment_id,
+                signature: response.razorpay_signature
               })
             });
 
             const verifyData = await verifyRes.json();
             if (verifyRes.ok && verifyData.success) {
               setPaymentStatus('success');
+              toast.success('પેમેન્ટ સફળતાપૂર્વક પૂર્ણ થયું છે! (Payment successful)');
             } else {
+              // Check payment status once as fallback in case background webhook beat checkout verification
+              try {
+                const statusRes = await fetch(`${API_BASE_URL}/api/payments/status/${inquiryId}`);
+                if (statusRes.ok) {
+                  const statusData = await statusRes.json();
+                  if (statusData.isPaid || statusData.status === 'approved' || statusData.paymentStatus === 'captured') {
+                    setPaymentStatus('success');
+                    return;
+                  }
+                }
+              } catch (_) {}
+
               setPaymentStatus('pending');
-              setErrorMessage(verifyData.error || 'Payment received. Awaiting server confirmation.');
+              const errText = verifyData.error || 'Payment confirmation pending. Please check status.';
+              setErrorMessage(errText);
+              toast.error(errText);
             }
-          } catch (verifyErr) {
+          } catch (verifyErr: any) {
+            try {
+              const statusRes = await fetch(`${API_BASE_URL}/api/payments/status/${inquiryId}`);
+              if (statusRes.ok) {
+                const statusData = await statusRes.json();
+                if (statusData.isPaid || statusData.status === 'approved' || statusData.paymentStatus === 'captured') {
+                  setPaymentStatus('success');
+                  return;
+                }
+              }
+            } catch (_) {}
+
             setPaymentStatus('pending');
+            const errText = verifyErr?.message || 'Payment confirmation pending. Please check status.';
+            setErrorMessage(errText);
+            toast.error(errText);
           }
         },
         onFailure: (err) => {
@@ -204,6 +280,9 @@ export function useEventRegistration() {
           setErrorMessage('Payment window closed. Your registration is saved. Please complete payment to get your pass.');
         }
       });
+      if (!checkoutOpened) {
+        throw new Error('Payment window could not open. Check your connection or browser content blocker, then try again.');
+      }
     } catch (err: any) {
       setErrorMessage(err.message || 'Error initializing payment.');
       setPaymentStatus('failed');
@@ -212,22 +291,109 @@ export function useEventRegistration() {
     }
   };
 
+  const initiatePaymentForInquiry = async (inquiryId: string, token?: string) => {
+    if (isPhonePeEvent) {
+      setPhonePeModalOpen(true);
+      return;
+    }
+    await openRazorpayCheckout(inquiryId, token);
+  };
+
+  const openRazorpayFallback = async () => {
+    if (!createdInquiryId) return;
+    await openRazorpayCheckout(createdInquiryId, createdCustomerToken || undefined);
+  };
+
+  const checkPaymentStatus = async (inquiryIdToCheck?: string) => {
+    const targetId = inquiryIdToCheck || createdInquiryId;
+    if (!targetId) return;
+    try {
+      setSubmitting(true);
+      const res = await fetch(`${API_BASE_URL}/api/payments/status/${targetId}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.isPaid || data.status === 'approved' || data.paymentStatus === 'captured') {
+          setPaymentStatus('success');
+          setErrorMessage(null);
+          toast.success('પેમેન્ટ સફળતાપૂર્વક ચકાસાઈ ગયું છે! (Payment confirmed)');
+          return true;
+        } else {
+          toast('પેમેન્ટ હજી કન્ફર્મ થયું નથી. જો ખાતામાંથી રકમ કપાઈ ગઈ હોય તો થોડી ક્ષણો રાહ જુઓ. (Payment is still pending)', { icon: '⏳' });
+        }
+      }
+    } catch (err: any) {
+      toast.error('સ્ટેટસ તપાસવામાં ક્ષતિ આવી છે. (Failed to check status)');
+    } finally {
+      setSubmitting(false);
+    }
+    return false;
+  };
+
+  const normalizePhone = (raw: string) => {
+    let digits = (raw || '').replace(/\D/g, '');
+    if (digits.length === 11 && digits.startsWith('0')) {
+      digits = digits.slice(1);
+    } else if (digits.length === 12 && digits.startsWith('91')) {
+      digits = digits.slice(2);
+    } else if (digits.length > 10) {
+      digits = digits.slice(-10);
+    }
+    return digits;
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!event) return;
+    const requiresDualContact = event.isMegaEvent === true;
 
-    if (!husbandName.trim() || !wifeName.trim() || !surname.trim()) {
-      toast.error('કૃપા કરીને પતિ, પત્ની અને અટકનું નામ દાખલ કરો!');
+    const showError = (msg: string) => {
+      setErrorMessage(msg);
+      toast.error(msg);
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 100, behavior: 'smooth' });
+      }
+    };
+
+    if (!husbandName.trim()) {
+      showError('કૃપા કરીને પતિનું નામ દાખલ કરો! (Husband name is required)');
       return;
     }
 
-    if (!/^[6-9]\d{9}$/.test(phoneNumber.trim())) {
-      toast.error('કૃપા કરીને સાચો 10-આંકડાનો મોબાઇલ નંબર દાખલ કરો!');
+    const cleanHMobile = normalizePhone(requiresDualContact ? husbandMobile : phoneNumber);
+    if (!/^\d{10}$/.test(cleanHMobile)) {
+      showError('કૃપા કરીને પતિનો સાચો 10-આંકડાનો મોબાઇલ નંબર દાખલ કરો! (Valid 10-digit mobile for husband required)');
       return;
     }
 
-    if (!couplePhoto) {
-      toast.error('કૃપા કરીને તમારો કપલ ફોટો અપલોડ કરો!');
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (requiresDualContact && (!husbandEmail.trim() || !emailRegex.test(husbandEmail.trim()))) {
+      showError('કૃપા કરીને પતિનું સાચું ઈમેલ સરનામું દાખલ કરો! (Valid email for husband required)');
+      return;
+    }
+
+    if (!wifeName.trim()) {
+      showError('કૃપા કરીને પત્નીનું નામ દાખલ કરો! (Wife name is required)');
+      return;
+    }
+
+    const cleanWMobile = normalizePhone(wifeMobile || phoneNumber);
+    if (requiresDualContact && !/^\d{10}$/.test(cleanWMobile)) {
+      showError('કૃપા કરીને પત્નીનો સાચો 10-આંકડાનો મોબાઇલ નંબર દાખલ કરો! (Valid 10-digit mobile for wife required)');
+      return;
+    }
+
+    if (requiresDualContact && (!wifeEmail.trim() || !emailRegex.test(wifeEmail.trim()))) {
+      showError('કૃપા કરીને પત્નીનું સાચું ઈમેલ સરનામું દાખલ કરો! (Valid email for wife required)');
+      return;
+    }
+
+    if (!surname.trim()) {
+      showError('કૃપા કરીને અટક દાખલ કરો! (Surname is required)');
+      return;
+    }
+
+    if (requiresDualContact && !anniversaryDate) {
+      showError('કૃપા કરીને તમારી લગ્ન તારીખ પસંદ કરો! (Anniversary date is required)');
       return;
     }
 
@@ -235,14 +401,45 @@ export function useEventRegistration() {
     setErrorMessage(null);
 
     try {
+      const effectivePrimaryPhone = requiresDualContact && primaryContact === 'wife' ? cleanWMobile : cleanHMobile;
       const formData = new FormData();
       formData.append('husbandName', husbandName.trim());
+      formData.append('husbandMobile', cleanHMobile);
+      if (requiresDualContact) formData.append('husbandEmail', husbandEmail.trim().toLowerCase());
       formData.append('wifeName', wifeName.trim());
+      if (requiresDualContact) formData.append('wifeMobile', cleanWMobile);
+      if (requiresDualContact) formData.append('wifeEmail', wifeEmail.trim().toLowerCase());
       formData.append('surname', surname.trim());
-      formData.append('phoneNumber', phoneNumber.trim());
+      formData.append('phoneNumber', effectivePrimaryPhone);
+      if (requiresDualContact) formData.append('anniversaryDate', anniversaryDate);
+      formData.append('primaryContact', requiresDualContact ? primaryContact : 'husband');
       formData.append('programId', event.id);
       formData.append('whatsappOptIn', whatsappOptIn ? 'true' : 'false');
-      formData.append('couplePhoto', couplePhoto);
+
+      // Append couplePhoto only if selected
+      if (couplePhoto) {
+        formData.append('couplePhoto', couplePhoto);
+      }
+
+      formData.append('husband', JSON.stringify({
+        name: husbandName.trim(),
+        mobile: cleanHMobile,
+        phone: cleanHMobile,
+        email: husbandEmail.trim().toLowerCase()
+      }));
+
+      formData.append('wife', JSON.stringify({
+        name: wifeName.trim(),
+        mobile: cleanWMobile,
+        phone: cleanWMobile,
+        email: wifeEmail.trim().toLowerCase()
+      }));
+
+      // Ensure a valid zoneId is provided if the event has zones
+      const zoneToSend = selectedZoneId || (event.zones && event.zones[0]?.id) || '';
+      if (zoneToSend) {
+        formData.append('zoneId', zoneToSend);
+      }
 
       const res = await fetch(`${API_BASE_URL}/api/submit`, {
         method: 'POST',
@@ -267,7 +464,12 @@ export function useEventRegistration() {
         setPaymentStatus('early_received');
         setSubmitting(false);
       } else {
-        await initiatePaymentForInquiry(data.inquiryId, data.customerToken);
+        if (isPhonePeEvent) {
+          setSubmitting(false);
+          setPhonePeModalOpen(true);
+        } else {
+          await initiatePaymentForInquiry(data.inquiryId, data.customerToken);
+        }
       }
     } catch (err: any) {
       setErrorMessage(err.message || 'An error occurred during registration.');
@@ -282,24 +484,46 @@ export function useEventRegistration() {
     error,
     husbandName,
     setHusbandName,
+    husbandMobile,
+    setHusbandMobile,
+    husbandEmail,
+    setHusbandEmail,
     wifeName,
     setWifeName,
+    wifeMobile,
+    setWifeMobile,
+    wifeEmail,
+    setWifeEmail,
     surname,
     setSurname,
     phoneNumber,
     setPhoneNumber,
+    anniversaryDate,
+    setAnniversaryDate,
+    primaryContact,
+    setPrimaryContact,
     whatsappOptIn,
     setWhatsappOptIn,
     couplePhoto,
     couplePhotoPreview,
     handlePhotoChange,
     fileInputRef,
+    selectedZoneId,
+    setSelectedZoneId,
+    selectedZone,
+    effectivePrice,
     submitting,
     paymentStatus,
+    setPaymentStatus,
     createdInquiryId,
     createdCustomerToken,
     errorMessage,
+    phonePeModalOpen,
+    setPhonePeModalOpen,
+    isPhonePeEvent,
+    openRazorpayFallback,
     initiatePaymentForInquiry,
+    checkPaymentStatus,
     handleSubmit
   };
 }

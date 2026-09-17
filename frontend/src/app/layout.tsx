@@ -27,11 +27,11 @@ const notoSansGujarati = Noto_Sans_Gujarati({
 
 export const metadata: Metadata = {
   title: "Ek Duje Ke Liye | A Special Program for Couples",
-  description: "Official registration and digital pass portal for Ek Duje Ke Liye — a special interactive program created for couples led by Manish Vaghasiya.",
-  keywords: ["Ek Duje Ke Liye", "Couple Seminar", "Couple Program", "Relationship Event", "Couple Experience", "Manish Vaghasiya"],
+  description: "Official registration and digital pass portal for Ek Duje Ke Liye — a special interactive program created for couples led by Mr. Manish Vaghasiya.",
+  keywords: ["Ek Duje Ke Liye", "Couple Seminar", "Couple Program", "Relationship Event", "Couple Experience", "Mr. Manish Vaghasiya"],
   openGraph: {
     title: "Ek Duje Ke Liye | A Special Program for Couples",
-    description: "A special interactive experience created for couples led by Manish Vaghasiya.",
+    description: "A special interactive experience created for couples led by Mr. Manish Vaghasiya.",
     type: "website",
     locale: "gu_IN",
   },

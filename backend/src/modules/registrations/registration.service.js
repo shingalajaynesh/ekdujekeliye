@@ -10,14 +10,29 @@ import { r2Provider } from '../../integrations/r2/r2.provider.js';
 import { sendUtilityTemplate } from '../../integrations/whatsapp/whatsapp.service.js';
 import { communicationSchedulerService } from '../../services/communicationScheduler.service.js';
 import { invitationCardService } from '../../services/invitationCard.service.js';
+import { resolveModelsForEvent, getOct25Database } from '../../db/megaEventDb.js';
+import { TransactionReadinessPolicy } from '../../policies/transactionReadiness.policy.js';
+import { resolveAuthoritativePrice } from '../../policies/capacity.policy.js';
 
 const registrationLocks = new Set();
 
 export class RegistrationService {
-  /**
-   * Submit a new Couple Registration
-   */
-  async createRegistration({ husbandName, wifeName, surname, phoneNumber, programId, couplePhotoFile, whatsappOptIn = true }, options = {}) {
+  async createRegistration(data, options = {}) {
+    const {
+      husbandName,
+      wifeName,
+      surname,
+      phoneNumber,
+      programId,
+      couplePhotoFile,
+      whatsappOptIn = true,
+      zoneId,
+      husband,
+      wife,
+      anniversaryDate,
+      primaryContact = 'husband'
+    } = data;
+
     // 1. Fetch Program & verify capacity
     const program = await eventService.getEventBySlug(programId) || await Event.findOne({
       $or: [{ id: programId }, { slug: programId }, { date: programId }]
@@ -28,11 +43,16 @@ export class RegistrationService {
       throw err;
     }
 
-    if (program.status === 'registration_closed' || program.isRegistrationOpen === false) {
-      const err = new Error('Registrations for this seminar date are currently closed.');
-      err.status = 400;
-      throw err;
-    }
+    // Server-authoritative fail-closed transactional readiness check
+    TransactionReadinessPolicy.assertRegistrationReady(program, options);
+
+    const { Registration: RegModel } = resolveModelsForEvent(program);
+
+    // Resolve authoritative price and validate zone eligibility server-side
+    const { price: registrationPrice, zone: selectedZone } = resolveAuthoritativePrice({
+      event: program,
+      zoneId
+    });
 
     // Cutoff Guard: Close public registration once event has started
     if (program.date && program.date.toUpperCase() !== 'TBD') {
@@ -46,14 +66,78 @@ export class RegistrationService {
       }
     }
 
-    // Normalize phone number to clean 10-digit format
-    const rawPhone = String(phoneNumber || '').trim();
-    const cleanPhone = rawPhone.replace(/\D/g, '').slice(-10);
+    // Normalize phone numbers and spouse names
+    const hName = String(husband?.name || husbandName || '').trim();
+    const wName = String(wife?.name || wifeName || '').trim();
+    const sName = String(surname || '').trim();
+
+    const rawHPhone = String(husband?.phone || phoneNumber || '').trim();
+    const cleanHPhone = rawHPhone.replace(/\D/g, '').slice(-10);
+
+    const rawWPhone = String(wife?.phone || '').trim();
+    const cleanWPhone = rawWPhone ? rawWPhone.replace(/\D/g, '').slice(-10) : '';
+
+    const hEmail = String(husband?.email || data?.email || '').trim().toLowerCase();
+    const wEmail = String(wife?.email || '').trim().toLowerCase();
+    const cleanAnniversary = String(anniversaryDate || '').trim();
+    const requiresDualContact = program.isMegaEvent === true;
+
+    const contactPref = primaryContact === 'wife' && cleanWPhone ? 'wife' : 'husband';
+    const cleanPhone = contactPref === 'wife' ? cleanWPhone : cleanHPhone;
+
     if (!cleanPhone || cleanPhone.length !== 10) {
       const err = new Error('કૃપા કરીને સાચો 10-આંકડાનો મોબાઇલ નંબર દાખલ કરો! (Please enter a valid 10-digit mobile number)');
       err.status = 400;
       throw err;
     }
+
+    if (cleanWPhone && cleanWPhone.length !== 10) {
+      const err = new Error('કૃપા કરીને પત્નીનો સાચો 10-આંકડાનો મોબાઇલ નંબર દાખલ કરો! (Please enter a valid 10-digit mobile number for wife)');
+      err.status = 400;
+      throw err;
+    }
+
+    if (requiresDualContact) {
+      const validIndianMobile = (value) => /^[6-9]\d{9}$/.test(value);
+      const validEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+      const validAnniversary = /^\d{4}-\d{2}-\d{2}$/.test(cleanAnniversary) &&
+        !Number.isNaN(Date.parse(`${cleanAnniversary}T00:00:00Z`)) &&
+        new Date(`${cleanAnniversary}T00:00:00Z`) <= new Date();
+      if (!validIndianMobile(cleanHPhone) || !validIndianMobile(cleanWPhone)) {
+        const err = new Error('Both husband and wife require valid 10-digit Indian mobile numbers for this event.');
+        err.status = 400;
+        err.code = 'DUAL_MOBILE_REQUIRED';
+        throw err;
+      }
+      if (!validEmail(hEmail) || !validEmail(wEmail)) {
+        const err = new Error('Both husband and wife require valid email addresses for this event.');
+        err.status = 400;
+        err.code = 'DUAL_EMAIL_REQUIRED';
+        throw err;
+      }
+      if (!validAnniversary) {
+        const err = new Error('A valid marriage anniversary date is required and cannot be in the future.');
+        err.status = 400;
+        err.code = 'ANNIVERSARY_DATE_REQUIRED';
+        throw err;
+      }
+    }
+
+    const husbandObj = {
+      name: hName,
+      phone: cleanHPhone || null,
+      normalizedPhone: cleanHPhone ? `+91${cleanHPhone}` : null,
+      email: hEmail || null,
+      normalizedEmail: hEmail || null
+    };
+
+    const wifeObj = {
+      name: wName,
+      phone: cleanWPhone || null,
+      normalizedPhone: cleanWPhone ? `+91${cleanWPhone}` : null,
+      email: wEmail || null,
+      normalizedEmail: wEmail || null
+    };
 
     // In-flight concurrency lock to prevent double-click duplicate creation
     const lockKey = `${cleanPhone}_${program.id}`;
@@ -78,7 +162,7 @@ export class RegistrationService {
       // In-flight active pending cutoff: only count pending checkouts initiated within the last 30 minutes.
       // Stale abandoned inquiries (>30m) must never hold up seats or block admin capacity changes.
       const thirtyMinutesAgo = new Date(Date.now() - 30 * 60 * 1000);
-      const activeCount = await Registration.countDocuments({
+      const activeCount = await RegModel.countDocuments({
         $and: [
           eventFilter,
           { isDeleted: { $ne: true } },
@@ -105,16 +189,46 @@ export class RegistrationService {
         throw err;
       }
 
+      if (selectedZone && selectedZone.capacity > 0) {
+        const activeZoneCount = await RegModel.countDocuments({
+          $and: [
+            eventFilter,
+            { zoneId: selectedZone.id },
+            { isDeleted: { $ne: true } },
+            {
+              $or: [
+                { status: 'approved' },
+                { 'payment.status': 'captured' },
+                { 'payment.provider': 'manual' },
+                { status: 'pending', createdAt: { $gte: thirtyMinutesAgo } }
+              ]
+            }
+          ]
+        });
+        if (activeZoneCount >= selectedZone.capacity) {
+          const err = new Error(`Zone "${selectedZone.name}" is already at full capacity.`);
+          err.status = 400;
+          err.code = 'ZONE_FULL';
+          throw err;
+        }
+      }
+
       // 2. Strict Per-event duplicate phone check (1 mobile = 1 entry)
       const phoneFilter = {
         $or: [
           { phoneNumber: cleanPhone },
           { phoneNumber: `91${cleanPhone}` },
-          { phoneNumber: `+91${cleanPhone}` }
+          { phoneNumber: `+91${cleanPhone}` },
+          ...(requiresDualContact ? [
+            { 'husband.normalizedPhone': { $in: [`+91${cleanHPhone}`, `+91${cleanWPhone}`] } },
+            { 'wife.normalizedPhone': { $in: [`+91${cleanHPhone}`, `+91${cleanWPhone}`] } },
+            { 'husband.normalizedEmail': { $in: [hEmail, wEmail] } },
+            { 'wife.normalizedEmail': { $in: [hEmail, wEmail] } }
+          ] : [])
         ]
       };
 
-      const existingRegistration = await Registration.findOne({
+      const existingRegistration = await RegModel.findOne({
         $and: [
           phoneFilter,
           eventFilter
@@ -134,13 +248,13 @@ export class RegistrationService {
       }
 
       // 3. Same Couple Duplicate Protection (Same husband + wife + surname on same event)
-      const hNameTrimmed = String(husbandName || '').trim();
-      const wNameTrimmed = String(wifeName || '').trim();
-      const sNameTrimmed = String(surname || '').trim();
+      const hNameTrimmed = hName;
+      const wNameTrimmed = wName;
+      const sNameTrimmed = sName;
 
       if (hNameTrimmed && wNameTrimmed && sNameTrimmed) {
         const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const existingByCouple = await Registration.findOne({
+        const existingByCouple = await RegModel.findOne({
           husbandName: { $regex: new RegExp(`^${escapeRegExp(hNameTrimmed)}$`, 'i') },
           wifeName: { $regex: new RegExp(`^${escapeRegExp(wNameTrimmed)}$`, 'i') },
           surname: { $regex: new RegExp(`^${escapeRegExp(sNameTrimmed)}$`, 'i') },
@@ -173,6 +287,19 @@ export class RegistrationService {
                 filename: `${existingByCouple.inquiryId}_couple`
               });
             }
+            const assignedGate = existingByCouple.gate && !existingByCouple.gate.includes('/')
+              ? existingByCouple.gate
+              : (selectedZone && (selectedZone.id === 'zone-heartbeat' || selectedZone.name?.toLowerCase().includes('heartbeat'))
+                ? ((await RegModel.countDocuments({ programId: program.id, zoneId: selectedZone.id, gate: 'Gate C', status: { $ne: 'rejected' } })) < 700 ? 'Gate C' : 'Gate D')
+                : (selectedZone?.gate || existingByCouple.gate || null));
+
+            existingByCouple.gate = assignedGate;
+            if (selectedZone) {
+              existingByCouple.zoneId = selectedZone.id;
+              existingByCouple.zoneName = selectedZone.name;
+              existingByCouple.zonePrice = registrationPrice;
+            }
+
             await existingByCouple.save();
 
             const isEarlyRegistration = Boolean(program.isPaymentEnabled === false || program.earlyRegistrationMode === true || program.communicationsEnabled === false);
@@ -181,8 +308,11 @@ export class RegistrationService {
               registration: existingByCouple,
               inquiryId: existingByCouple.inquiryId,
               customerToken: existingByCouple.customerToken,
-              amount: existingByCouple.payment?.amount || (program.price !== undefined ? Number(program.price) : 1500),
+              amount: existingByCouple.payment?.amount || registrationPrice,
               programName: program.name,
+              zoneId: selectedZone ? selectedZone.id : (existingByCouple.zoneId || null),
+              zoneName: selectedZone ? selectedZone.name : (existingByCouple.zoneName || null),
+              gate: assignedGate,
               earlyRegistration: isEarlyRegistration,
               isPaymentEnabled: !isEarlyRegistration
             };
@@ -192,6 +322,35 @@ export class RegistrationService {
 
     // 3. Generate Guaranteed Unique Inquiry ID
     const generateUniqueInquiryId = async () => {
+      // Tier-wise pass formatting for zoned/mega events: EKDL-{tierCode}-{number}
+      if (selectedZone && (program.isMegaEvent || program.hasZones)) {
+        const zoneId = (selectedZone.id || '').toLowerCase();
+        let tierCode = 'GN';
+        if (zoneId.includes('forever-love')) tierCode = 'FL';
+        else if (zoneId.includes('beloved')) tierCode = 'BL';
+        else if (zoneId.includes('pure-love')) tierCode = 'PL';
+        else if (zoneId.includes('warm-hug')) tierCode = 'WH';
+        else if (zoneId.includes('heartbeat-c')) tierCode = 'HC';
+        else if (zoneId.includes('heartbeat-d')) tierCode = 'HD';
+        else if (zoneId.includes('heartbeat')) tierCode = 'HB';
+        else {
+          tierCode = (selectedZone.name || zoneId).replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || 'TR';
+        }
+
+        const counterKey = `inquiryNumber_${program.id}_${tierCode}`;
+        const padLength = selectedZone.capacity && selectedZone.capacity >= 1000 ? 4 : 3;
+
+        for (let attempt = 0; attempt < 50; attempt++) {
+          const counterVal = await getNextSequence(counterKey);
+          const candidateId = `EKDL-${tierCode}-${String(counterVal).padStart(padLength, '0')}`;
+
+          const exists = await RegModel.findOne({ inquiryId: candidateId }).select('_id').lean();
+          if (!exists) {
+            return candidateId;
+          }
+        }
+      }
+
       const seqPad = String(program.sequenceNumber || 1).padStart(2, '0');
       const counterKey = program.sequenceNumber ? `inquiryNumber_${program.id}` : 'inquiryNumber';
 
@@ -201,7 +360,7 @@ export class RegistrationService {
           ? `EK${seqPad}-${String(counterVal).padStart(2, '0')}`
           : `CPL-${counterVal}`;
 
-        const exists = await Registration.findOne({ inquiryId: candidateId }).select('_id').lean();
+        const exists = await RegModel.findOne({ inquiryId: candidateId }).select('_id').lean();
         if (!exists) {
           return candidateId;
         }
@@ -269,15 +428,35 @@ export class RegistrationService {
 
     // 5. Generate secure customer lookup token
     const customerToken = crypto.randomBytes(16).toString('hex');
-    const amount = program.price !== undefined ? Number(program.price) : 1500;
+    const amount = registrationPrice;
 
-    const newRegistration = new Registration({
+    // Automatic gate assignment: Heartbeat splits 50% between Gate C (first 700) and Gate D (remaining)
+    let assignedGate = selectedZone?.gate || null;
+    if (selectedZone) {
+      if (selectedZone.id === 'zone-heartbeat' || selectedZone.name?.toLowerCase().includes('heartbeat')) {
+        const countGateC = await RegModel.countDocuments({
+          programId: program.id,
+          zoneId: selectedZone.id,
+          gate: 'Gate C',
+          status: { $ne: 'rejected' }
+        });
+        assignedGate = countGateC < 700 ? 'Gate C' : 'Gate D';
+      } else if (selectedZone.gate) {
+        assignedGate = selectedZone.gate;
+      }
+    }
+
+    const newRegistration = new RegModel({
       inquiryId,
       customerToken,
-      husbandName,
-      wifeName,
-      surname,
+      husbandName: hName,
+      wifeName: wName,
+      surname: sName,
       phoneNumber: cleanPhone,
+      husband: husbandObj,
+      wife: wifeObj,
+      anniversaryDate: cleanAnniversary || null,
+      primaryContact: contactPref,
       whatsappOptIn: Boolean(whatsappOptIn),
       whatsappOptInAt: whatsappOptIn ? new Date() : null,
       whatsappConsentSource: whatsappOptIn ? 'registration_form' : '',
@@ -290,12 +469,17 @@ export class RegistrationService {
       mediaProvider: r2MediaData ? 'R2' : 'CLOUDINARY',
       ...(r2MediaData ? { r2Media: r2MediaData } : {}),
       status: 'pending',
+      zoneId: selectedZone ? selectedZone.id : null,
+      zoneName: selectedZone ? selectedZone.name : null,
+      zonePrice: selectedZone ? amount : null,
+      gate: assignedGate,
       payment: {
         provider: 'razorpay',
         status: 'pending',
         amount,
         currency: 'INR'
-      }
+      },
+      ...(options?.testRunId || data?.testRunId ? { testRunId: options?.testRunId || data?.testRunId } : {})
     });
 
     // Save with duplicate key retry protection
@@ -363,6 +547,9 @@ export class RegistrationService {
       customerToken,
       amount,
       programName: program.name,
+      zoneId: selectedZone ? selectedZone.id : null,
+      zoneName: selectedZone ? selectedZone.name : null,
+      gate: selectedZone?.gate || null,
       earlyRegistration: isEarlyRegistration,
       isPaymentEnabled: !isEarlyRegistration
     };
@@ -377,7 +564,7 @@ export class RegistrationService {
   async getStatus(inquiryId) {
     if (!inquiryId) return null;
     const formattedId = String(inquiryId).trim();
-    const submission = await Registration.findOne({
+    let submission = await Registration.findOne({
       $or: [
         { inquiryId: formattedId },
         { inquiryId: formattedId.toUpperCase() },
@@ -386,6 +573,22 @@ export class RegistrationService {
       ],
       isDeleted: { $ne: true }
     }).lean();
+
+    if (!submission) {
+      try {
+        submission = await getOct25Database().Registration.findOne({
+          $or: [
+            { inquiryId: formattedId },
+            { inquiryId: formattedId.toUpperCase() },
+            { previousInquiryId: formattedId },
+            { previousInquiryId: formattedId.toUpperCase() }
+          ],
+          isDeleted: { $ne: true }
+        }).lean();
+      } catch {
+        submission = null;
+      }
+    }
 
     if (!submission) return null;
 

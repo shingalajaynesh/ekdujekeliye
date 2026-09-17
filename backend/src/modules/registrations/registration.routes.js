@@ -33,7 +33,7 @@ import {
 import {
   bulkMoveSubmissions
 } from './registration-transfer.controller.js';
-import { requireAuth } from '../../middleware/auth.js';
+import { requireAuth, optionalAuth } from '../../middleware/auth.js';
 
 const upload = multer({ storage: multer.memoryStorage() });
 export const registrationRouter = Router();
@@ -45,7 +45,7 @@ registrationRouter.get('/status/:inquiryId', getRegistrationStatus);
 
 // Direct Cloudinary CDN Redirects
 registrationRouter.get('/:inquiryId/photo', getCouplePhotoRedirect);
-registrationRouter.get('/:inquiryId/screenshot', getPaymentScreenshotRedirect);
+registrationRouter.get('/:inquiryId/screenshot', optionalAuth, getPaymentScreenshotRedirect);
 
 // Admin Listing & Sub-resources
 registrationRouter.get('/', requireAuth, getSubmissionsList);

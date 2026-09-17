@@ -29,6 +29,12 @@ export const SUPER_ADMIN_NAVIGATION: SuperAdminNavItem[] = [
     iconName: 'UsersIcon'
   },
   {
+    id: 'staff',
+    label: 'Staff Management',
+    gujaratiLabel: 'સ્ટાફ કંટ્રોલ',
+    iconName: 'ShieldCheckIcon'
+  },
+  {
     id: 'vip_passes',
     label: 'VIP Passes',
     iconName: 'AwardIcon'
