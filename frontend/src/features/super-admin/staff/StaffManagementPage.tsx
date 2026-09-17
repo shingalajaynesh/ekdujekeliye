@@ -66,8 +66,19 @@ export const StaffManagementPage: React.FC = () => {
     }
   };
 
+  const uniquePrograms = useMemo(() => {
+    const map = new Map<string, Program>();
+    for (const p of programs) {
+      const key = p.id || p.slug;
+      if (key && !map.has(key)) {
+        map.set(key, p);
+      }
+    }
+    return Array.from(map.values());
+  }, [programs]);
+
   const filteredPrograms = useMemo(() => {
-    return programs.filter((p) => {
+    return uniquePrograms.filter((p) => {
       const assigned = isAssigned(p);
       if (filterMode === 'assigned' && !assigned) return false;
       if (filterMode === 'unassigned' && assigned) return false;
@@ -82,11 +93,11 @@ export const StaffManagementPage: React.FC = () => {
         (p.date && p.date.toLowerCase().includes(q))
       );
     });
-  }, [programs, filterMode, searchQuery, optimisticStaffStatus]);
+  }, [uniquePrograms, filterMode, searchQuery, optimisticStaffStatus]);
 
   const assignedCount = useMemo(() => {
-    return programs.filter((p) => isAssigned(p)).length;
-  }, [programs, optimisticStaffStatus]);
+    return uniquePrograms.filter((p) => isAssigned(p)).length;
+  }, [uniquePrograms, optimisticStaffStatus]);
 
   return (
     <div className="space-y-6">

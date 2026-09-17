@@ -19,7 +19,8 @@ import {
   ShieldCheckIcon,
   AwardIcon,
   StarIcon,
-  SendIcon
+  SendIcon,
+  TagIcon
 } from '../../Icons';
 
 interface AdminSidebarProps {
@@ -36,6 +37,7 @@ const iconMap: Record<string, React.FC<{ className?: string }>> = {
   AwardIcon,
   StarIcon,
   DollarSignIcon,
+  TagIcon,
   MessageCircleIcon,
   MessageSquareIcon,
   SendIcon,

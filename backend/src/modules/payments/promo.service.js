@@ -1,8 +1,239 @@
 import { PromoCode } from '../../models/PromoCode.js';
 import { Registration } from '../../models/Registration.js';
-import { resolveModelsForEvent } from '../../db/megaEventDb.js';
+import { getOct25Database, resolveModelsForEvent } from '../../db/megaEventDb.js';
+import { env } from '../../config/env.js';
 
 export class PromoService {
+  /**
+   * Internal helper to synchronize promo mutations to the dedicated mega event DB
+   */
+  async _syncToOct25(promoDoc, action = 'upsert') {
+    if (!env.OCT25_DB_NAME) {
+      return;
+    }
+    try {
+      const octDb = getOct25Database();
+      if (action === 'delete') {
+        await octDb.PromoCode.deleteOne({ code: promoDoc.code });
+      } else {
+        const plainData = promoDoc.toObject ? promoDoc.toObject() : { ...promoDoc };
+        delete plainData._id;
+        delete plainData.__v;
+        await octDb.PromoCode.findOneAndUpdate(
+          { code: promoDoc.code },
+          { $set: plainData },
+          { upsert: true, new: true }
+        );
+      }
+    } catch (err) {
+      console.warn('[PromoService] Oct25 DB sync warning:', err.message);
+    }
+  }
+
+  /**
+   * Retrieves all promo codes and usage metrics for Super Admin
+   */
+  async getAllPromoCodes() {
+    const promoCodes = await PromoCode.find().sort({ createdAt: -1 }).lean();
+
+    const totalCodes = promoCodes.length;
+    const activeCodes = promoCodes.filter((p) => p.isActive).length;
+    const totalUsedCount = promoCodes.reduce((sum, p) => sum + (p.usedCount || 0), 0);
+    const flatCoupons = promoCodes.filter((p) => p.discountType === 'FLAT').length;
+    const percentageCoupons = promoCodes.filter((p) => p.discountType === 'PERCENTAGE').length;
+
+    return {
+      promoCodes,
+      stats: {
+        totalCodes,
+        activeCodes,
+        totalUsedCount,
+        flatCoupons,
+        percentageCoupons
+      }
+    };
+  }
+
+  /**
+   * Creates a new dynamic promo code and synchronizes across both databases
+   */
+  async createPromoCode(data) {
+    if (!data.code || typeof data.code !== 'string') {
+      throw new Error('પ્રોમો કોડ દાખલ કરવો ફરજિયાત છે (Promo code is required).');
+    }
+    const cleanCode = data.code.trim().toUpperCase();
+    if (!cleanCode) {
+      throw new Error('માન્ય પ્રોમો કોડ દાખલ કરો (Valid promo code is required).');
+    }
+
+    const existing = await PromoCode.findOne({ code: cleanCode });
+    if (existing) {
+      throw new Error(`પ્રોમો કોડ "${cleanCode}" પહેલેથી અસ્તિત્વમાં છે (Promo code "${cleanCode}" already exists).`);
+    }
+
+    const discountValue = Number(data.discountValue);
+    if (isNaN(discountValue) || discountValue <= 0) {
+      throw new Error('ડિસ્કાઉન્ટ રકમ 0 થી વધુ હોવી જરૂરી છે (Discount value must be greater than 0).');
+    }
+
+    const discountType = data.discountType === 'PERCENTAGE' ? 'PERCENTAGE' : 'FLAT';
+    if (discountType === 'PERCENTAGE' && discountValue > 100) {
+      throw new Error('ટકાવારી ડિસ્કાઉન્ટ 100% થી વધુ ન હોઈ શકે (Percentage discount cannot exceed 100%).');
+    }
+
+    const promoPayload = {
+      code: cleanCode,
+      description: (data.description || '').trim(),
+      discountType,
+      discountValue,
+      maxDiscount: data.maxDiscount ? Number(data.maxDiscount) : null,
+      minOrderAmount: Number(data.minOrderAmount || 0),
+      applicableEvents: Array.isArray(data.applicableEvents) ? data.applicableEvents.filter(Boolean) : [],
+      applicableZones: Array.isArray(data.applicableZones) ? data.applicableZones.filter(Boolean) : [],
+      usageLimit: data.usageLimit ? Number(data.usageLimit) : null,
+      usedCount: 0,
+      validFrom: data.validFrom ? new Date(data.validFrom) : new Date(),
+      validUntil: data.validUntil ? new Date(data.validUntil) : null,
+      isActive: data.isActive !== false
+    };
+
+    const newPromo = await PromoCode.create(promoPayload);
+    await this._syncToOct25(newPromo, 'upsert');
+
+    return newPromo;
+  }
+
+  /**
+   * Updates an existing promo code and synchronizes across both databases
+   */
+  async updatePromoCode(id, data) {
+    const promo = await PromoCode.findById(id);
+    if (!promo) {
+      throw new Error('પ્રોમો કોડ મળ્યો નથી (Promo code not found).');
+    }
+
+    const oldCode = promo.code;
+
+    if (data.code && typeof data.code === 'string') {
+      const cleanCode = data.code.trim().toUpperCase();
+      if (cleanCode !== oldCode) {
+        const existing = await PromoCode.findOne({ code: cleanCode, _id: { $ne: promo._id } });
+        if (existing) {
+          throw new Error(`પ્રોમો કોડ "${cleanCode}" પહેલેથી અસ્તિત્વમાં છે (Promo code "${cleanCode}" already exists).`);
+        }
+        promo.code = cleanCode;
+      }
+    }
+
+    if (data.description !== undefined) promo.description = String(data.description).trim();
+    if (data.discountType !== undefined) {
+      promo.discountType = data.discountType === 'PERCENTAGE' ? 'PERCENTAGE' : 'FLAT';
+    }
+    if (data.discountValue !== undefined) {
+      const discountVal = Number(data.discountValue);
+      if (isNaN(discountVal) || discountVal <= 0) {
+        throw new Error('ડિસ્કાઉન્ટ રકમ 0 થી વધુ હોવી જરૂરી છે (Discount value must be greater than 0).');
+      }
+      if (promo.discountType === 'PERCENTAGE' && discountVal > 100) {
+        throw new Error('ટકાવારી ડિસ્કાઉન્ટ 100% થી વધુ ન હોઈ શકે (Percentage discount cannot exceed 100%).');
+      }
+      promo.discountValue = discountVal;
+    }
+    if (data.maxDiscount !== undefined) {
+      promo.maxDiscount = data.maxDiscount ? Number(data.maxDiscount) : null;
+    }
+    if (data.minOrderAmount !== undefined) {
+      promo.minOrderAmount = Number(data.minOrderAmount || 0);
+    }
+    if (data.applicableEvents !== undefined) {
+      promo.applicableEvents = Array.isArray(data.applicableEvents) ? data.applicableEvents.filter(Boolean) : [];
+    }
+    if (data.applicableZones !== undefined) {
+      promo.applicableZones = Array.isArray(data.applicableZones) ? data.applicableZones.filter(Boolean) : [];
+    }
+    if (data.usageLimit !== undefined) {
+      promo.usageLimit = data.usageLimit ? Number(data.usageLimit) : null;
+    }
+    if (data.validFrom !== undefined) {
+      promo.validFrom = data.validFrom ? new Date(data.validFrom) : promo.validFrom;
+    }
+    if (data.validUntil !== undefined) {
+      promo.validUntil = data.validUntil ? new Date(data.validUntil) : null;
+    }
+    if (data.isActive !== undefined) {
+      promo.isActive = Boolean(data.isActive);
+    }
+
+    await promo.save();
+
+    if (oldCode !== promo.code && env.OCT25_DB_NAME) {
+      try {
+        const octDb = getOct25Database();
+        await octDb.PromoCode.deleteOne({ code: oldCode });
+      } catch (err) {
+        console.warn('[PromoService] Failed to cleanup old code from oct25 DB:', err.message);
+      }
+    }
+    await this._syncToOct25(promo, 'upsert');
+
+    return promo;
+  }
+
+  /**
+   * Toggles promo code active status
+   */
+  async togglePromoStatus(id) {
+    const promo = await PromoCode.findById(id);
+    if (!promo) {
+      throw new Error('પ્રોમો કોડ મળ્યો નથી (Promo code not found).');
+    }
+
+    promo.isActive = !promo.isActive;
+    await promo.save();
+    await this._syncToOct25(promo, 'upsert');
+
+    return promo;
+  }
+
+  /**
+   * Deletes promo code from primary and Oct 25 database
+   */
+  async deletePromoCode(id) {
+    const promo = await PromoCode.findById(id);
+    if (!promo) {
+      throw new Error('પ્રોમો કોડ મળ્યો નથી (Promo code not found).');
+    }
+
+    await PromoCode.findByIdAndDelete(id);
+    await this._syncToOct25(promo, 'delete');
+
+    return { success: true, message: `Promo code "${promo.code}" deleted successfully.` };
+  }
+
+  /**
+   * Records promo usage across both databases
+   */
+  async recordPromoUsage(code) {
+    if (!code) return;
+    const cleanCode = code.trim().toUpperCase();
+    await PromoCode.updateOne(
+      { code: cleanCode },
+      { $inc: { usedCount: 1 } }
+    ).catch(() => {});
+
+    if (env.OCT25_DB_NAME) {
+      try {
+        const octDb = getOct25Database();
+        await octDb.PromoCode.updateOne(
+          { code: cleanCode },
+          { $inc: { usedCount: 1 } }
+        ).catch(() => {});
+      } catch {
+        // ignore non-fatal secondary sync
+      }
+    }
+  }
+
   /**
    * Validates a promo code against registration and event boundaries
    */
@@ -178,3 +409,4 @@ export class PromoService {
 }
 
 export const promoService = new PromoService();
+

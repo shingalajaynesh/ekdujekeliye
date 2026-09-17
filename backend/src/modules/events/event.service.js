@@ -101,7 +101,17 @@ export class EventService {
       projection
     ).lean();
 
-    const events = [...primaryEvents, ...(oct25Events || [])];
+    // Deduplicate between primary and dedicated DB, prioritizing dedicated DB
+    const eventMap = new Map();
+    for (const p of primaryEvents) {
+      const key = p.id || p.slug;
+      if (key) eventMap.set(key, p);
+    }
+    for (const p of oct25Events || []) {
+      const key = p.id || p.slug;
+      if (key) eventMap.set(key, p);
+    }
+    const events = Array.from(eventMap.values());
 
     if (!events || events.length === 0) return [];
 
@@ -235,7 +245,18 @@ export class EventService {
       { id: 1, name: 1, shortName: 1, slug: 1, date: 1, time: 1, status: 1, city: 1, venue: 1, capacity: 1, price: 1, sequenceNumber: 1, isDateFinal: 1, isRegistrationOpen: 1, isPaymentEnabled: 1, earlyRegistrationMode: 1, hasZones: 1, zones: 1 }
     ).lean();
 
-    return this.sortEventsCategorized([...primaryEvents, ...(oct25Events || [])]);
+    // Deduplicate between primary and dedicated DB, prioritizing dedicated DB
+    const eventMap = new Map();
+    for (const p of primaryEvents) {
+      const key = p.id || p.slug;
+      if (key) eventMap.set(key, p);
+    }
+    for (const p of oct25Events || []) {
+      const key = p.id || p.slug;
+      if (key) eventMap.set(key, p);
+    }
+
+    return this.sortEventsCategorized(Array.from(eventMap.values()));
   }
 
 
@@ -332,7 +353,17 @@ export class EventService {
       ])
     ]);
 
-    const programs = [...programsPrimary, ...(oct25Programs || [])];
+    // Deduplicate between primary and dedicated DB, prioritizing dedicated DB
+    const programMap = new Map();
+    for (const p of programsPrimary) {
+      const key = p.id || p.slug;
+      if (key) programMap.set(key, p);
+    }
+    for (const p of oct25Programs || []) {
+      const key = p.id || p.slug;
+      if (key) programMap.set(key, p);
+    }
+    const programs = Array.from(programMap.values());
     const regStats = [...regStatsPrimary, ...(oct25RegStats || [])];
 
     // Ensure cardTemplate is always populated with the clean CDN URL, never a bloated base64 blob

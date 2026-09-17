@@ -15,7 +15,8 @@ export type AdminSection =
   | 'integrations'
   | 'storage'
   | 'feedback'
-  | 'staff';
+  | 'staff'
+  | 'promo_codes';
 
 export interface DatabaseStats {
   dataSizeMB: number;

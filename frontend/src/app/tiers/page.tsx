@@ -15,7 +15,7 @@ import type { Program } from '@/features/public-home/types';
 export default function TiersComparisonPage() {
   const router = useRouter();
   const [event, setEvent] = useState<Program | null>(null);
-  const [selectedTierId, setSelectedTierId] = useState<string>('zone-beloved');
+  const [selectedTierId, setSelectedTierId] = useState<string>('zone-forever-love');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -32,7 +32,8 @@ export default function TiersComparisonPage() {
         if (!zonedEvent) throw new Error('No zoned event is currently available.');
         if (active) {
           setEvent(zonedEvent);
-          const firstAvail = zonedEvent.zones?.find((z) => (z.bookedCouples || 0) < z.capacity);
+          const tier4999 = zonedEvent.zones?.find((z) => (z.price === 4999 || z.id === 'zone-forever-love') && (z.bookedCouples || 0) < z.capacity);
+          const firstAvail = tier4999 || zonedEvent.zones?.find((z) => (z.bookedCouples || 0) < z.capacity);
           if (firstAvail) setSelectedTierId(firstAvail.id);
         }
       })

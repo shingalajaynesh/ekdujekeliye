@@ -149,7 +149,15 @@ export const AdminProvider = ({
       isFetchingRef.current = true;
       setLoadingPrograms(true);
       const data = await eventsApi.getEventsSummary();
-      const list = data || [];
+      const rawList = data || [];
+      const uniqueMap = new Map<string, Program>();
+      for (const item of rawList) {
+        const key = item.id || item.slug;
+        if (key && !uniqueMap.has(key)) {
+          uniqueMap.set(key, item);
+        }
+      }
+      const list = Array.from(uniqueMap.values());
       setPrograms(list);
 
       // Automatically default to the nearest upcoming active event

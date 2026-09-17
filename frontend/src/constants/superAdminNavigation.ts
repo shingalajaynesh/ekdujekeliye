@@ -45,6 +45,12 @@ export const SUPER_ADMIN_NAVIGATION: SuperAdminNavItem[] = [
     iconName: 'DollarSignIcon'
   },
   {
+    id: 'promo_codes',
+    label: 'Promo Codes & Coupons',
+    gujaratiLabel: 'પ્રોમો કોડ મેનેજમેન્ટ',
+    iconName: 'TagIcon'
+  },
+  {
     id: 'feedback',
     label: 'Couples Feedback',
     gujaratiLabel: 'પ્રતિભાવ ડેશબોર્ડ',

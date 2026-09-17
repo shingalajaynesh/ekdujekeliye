@@ -12,7 +12,14 @@ import {
   applyPromo,
   removePromo
 } from './phonepe-payment.controller.js';
-import { requireAuth } from '../../middleware/auth.js';
+import {
+  listPromoCodes,
+  createPromoCode,
+  updatePromoCode,
+  togglePromoCode,
+  deletePromoCode
+} from './promo.controller.js';
+import { requireAuth, requireSuperAuth } from '../../middleware/auth.js';
 
 export const paymentRouter = Router();
 
@@ -28,3 +35,11 @@ paymentRouter.post('/phonepe/create-qr', createPhonePeQr);
 paymentRouter.post('/phonepe/verify', verifyPhonePePayment);
 paymentRouter.post('/promo/apply', applyPromo);
 paymentRouter.post('/promo/remove', removePromo);
+
+// Super Admin Promo Code Management Endpoints
+paymentRouter.get('/admin/promo-codes', requireSuperAuth, listPromoCodes);
+paymentRouter.post('/admin/promo-codes', requireSuperAuth, createPromoCode);
+paymentRouter.put('/admin/promo-codes/:id', requireSuperAuth, updatePromoCode);
+paymentRouter.patch('/admin/promo-codes/:id/toggle', requireSuperAuth, togglePromoCode);
+paymentRouter.delete('/admin/promo-codes/:id', requireSuperAuth, deletePromoCode);
+

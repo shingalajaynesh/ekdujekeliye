@@ -175,12 +175,9 @@ export async function verifyPhonePePayment(req, res) {
 
     await registration.save();
 
-    // 6. Increment Promo Code Used Count if promo was applied
+    // 6. Increment Promo Code Used Count if promo was applied (both databases)
     if (registration.promoCode?.code) {
-      await PromoCode.updateOne(
-        { code: registration.promoCode.code },
-        { $inc: { usedCount: 1 } }
-      ).catch(() => {});
+      await promoService.recordPromoUsage(registration.promoCode.code);
     }
 
     // 7. Issue Asymmetric Cryptographic Pass

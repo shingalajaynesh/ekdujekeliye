@@ -70,7 +70,9 @@ if (APP_ENV !== 'production') {
 }
 
 // Razorpay Mode & Prefix Safety Guard
-const RAZORPAY_MODE = (process.env.RAZORPAY_MODE || (APP_ENV === 'production' ? 'live' : 'test')).toLowerCase();
+let rawRazorpayMode = (process.env.RAZORPAY_MODE || (APP_ENV === 'production' ? 'live' : 'test')).toLowerCase();
+if (rawRazorpayMode === 'production') rawRazorpayMode = 'live';
+const RAZORPAY_MODE = rawRazorpayMode;
 const razorpayKeyId = process.env.RAZORPAY_KEY_ID || '';
 
 if (razorpayKeyId) {

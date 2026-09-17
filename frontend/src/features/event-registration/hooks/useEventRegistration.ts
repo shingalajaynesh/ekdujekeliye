@@ -48,6 +48,9 @@ export function useEventRegistration() {
 
   useEffect(() => {
     if (event?.hasZones && event.zones && event.zones.length > 0) {
+      const isMega = event.id === 'prog-25oct-mega-seminar-2026' || event.slug === 'couple-seminar-25-october-2026' || event.isMegaEvent;
+      const tier4999 = event.zones.find(z => z.price === 4999 || z.id === 'zone-forever-love');
+
       if (!selectedZoneId) {
         if (typeof window !== 'undefined') {
           const urlParams = new URLSearchParams(window.location.search);
@@ -61,14 +64,18 @@ export function useEventRegistration() {
             }
           }
         }
-        // Default to lowest tier (Heartbeat) or first available zone
-        const heartbeatZone = event.zones.find(z => z.id === 'zone-heartbeat' || z.id === 'zone-heartbeat-c') || event.zones[0];
-        setSelectedZoneId(heartbeatZone.id);
+        // For mega event, default to ₹4,999 ticket (Forever Love)
+        const defaultZone = (isMega && tier4999)
+          ? tier4999
+          : (tier4999 || event.zones.find(z => z.id === 'zone-heartbeat' || z.id === 'zone-heartbeat-c') || event.zones[0]);
+        setSelectedZoneId(defaultZone.id);
       } else {
         // Validate currently selected zone still exists in event.zones
         const exists = event.zones.some(z => z.id === selectedZoneId);
         if (!exists) {
-          const fallback = event.zones.find(z => z.id === 'zone-heartbeat' || z.id === 'zone-heartbeat-c') || event.zones[0];
+          const fallback = (isMega && tier4999)
+            ? tier4999
+            : (event.zones.find(z => z.id === 'zone-heartbeat' || z.id === 'zone-heartbeat-c') || event.zones[0]);
           setSelectedZoneId(fallback.id);
         }
       }

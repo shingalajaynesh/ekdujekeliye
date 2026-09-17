@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { EventSchema, Event } from '../models/Event.js';
 import { RegistrationSchema, Registration } from '../models/Registration.js';
 import { PaymentSchema, Payment } from '../models/Payment.js';
+import { PromoCodeSchema, PromoCode } from '../models/PromoCode.js';
 import { env } from '../config/env.js';
 
 /**
@@ -19,7 +20,8 @@ export function getOct25Database() {
     connection,
     Event: connection.models.Program || connection.model('Program', EventSchema),
     Registration: connection.models.Submission || connection.model('Submission', RegistrationSchema),
-    Payment: connection.models.Payment || connection.model('Payment', PaymentSchema)
+    Payment: connection.models.Payment || connection.model('Payment', PaymentSchema),
+    PromoCode: connection.models.PromoCode || connection.model('PromoCode', PromoCodeSchema)
   };
 }
 
@@ -43,6 +45,7 @@ export function resolveModelsForEvent(eventOrId) {
     connection: mongoose.connection,
     Event,
     Registration,
-    Payment
+    Payment,
+    PromoCode
   };
 }

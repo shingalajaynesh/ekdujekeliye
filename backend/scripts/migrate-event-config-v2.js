@@ -21,15 +21,15 @@ async function runMigration() {
     setting = new Setting({
       key: 'global',
       brandName: 'Ek Duje Ke Liye',
-      supportPhone: '+91 82003 02328',
-      supportWhatsapp: '+91 82003 02328',
+      supportPhone: '+91 92135 32835',
+      supportWhatsapp: '+91 92135 32835',
       supportEmail: 'privacy.ekdujekeliye@gmail.com',
       websiteEmail: 'info@ekdujekeliye.in',
       defaultCity: 'Surat',
       defaultCountry: 'India',
       defaultCurrency: 'INR',
       defaultPrice: 1500,
-      defaultSpeakerName: 'Manish Vaghasiya',
+      defaultSpeakerName: 'Mr. Manish Vaghasiya',
       defaultSpeakerTitle: 'Couple Relationship Counselor & Life Coach'
     });
     await setting.save();

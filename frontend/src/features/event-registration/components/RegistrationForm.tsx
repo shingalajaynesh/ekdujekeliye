@@ -179,7 +179,9 @@ function MegaEventRegistrationForm({
   // Determine active zone object and effective pricing
   const selectedZoneObj = useMemo(() => {
     if (!zones || zones.length === 0) return null;
-    return zones.find((z) => z.id === selectedZoneId) || zones[0] || null;
+    const tier4999 = zones.find((z) => z.price === 4999 || z.id === 'zone-forever-love');
+    const fallback = tier4999 || zones[0] || null;
+    return zones.find((z) => z.id === selectedZoneId) || fallback;
   }, [zones, selectedZoneId]);
 
   const effectiveTierPrice = selectedZoneObj ? selectedZoneObj.price : price;
@@ -187,7 +189,8 @@ function MegaEventRegistrationForm({
 
   const goToDetails = () => {
     if (!selectedZoneId && cleanZones.length > 0 && setSelectedZoneId) {
-      const firstAvailable = cleanZones.find((z) => (z.bookedCouples || 0) < z.capacity) || cleanZones[0];
+      const tier4999 = cleanZones.find((z) => (z.price === 4999 || z.id === 'zone-forever-love') && (z.bookedCouples || 0) < z.capacity);
+      const firstAvailable = tier4999 || cleanZones.find((z) => (z.bookedCouples || 0) < z.capacity) || cleanZones[0];
       if (firstAvailable) setSelectedZoneId(firstAvailable.id);
     }
     setStep('details');
@@ -309,7 +312,7 @@ function MegaEventRegistrationForm({
           {hasZones && cleanZones && cleanZones.length > 0 && (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 items-stretch">
               {cleanZones.map((zone) => {
-                const isSelected = selectedZoneId === zone.id || (zone.id === 'zone-heartbeat' && selectedZoneId?.startsWith('zone-heartbeat'));
+                const isSelected = selectedZoneId === zone.id;
                 const isFull = zone.capacity && (zone.bookedCouples || 0) >= zone.capacity;
 
                 const handleTierClick = () => {

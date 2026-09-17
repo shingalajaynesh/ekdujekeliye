@@ -12,6 +12,13 @@ import {
   getAdminDashboardSummary,
   getSuperAdminDashboardSummary
 } from './admin.controller.js';
+import {
+  listPromoCodes,
+  createPromoCode,
+  updatePromoCode,
+  togglePromoCode,
+  deletePromoCode
+} from '../payments/promo.controller.js';
 import { requireAuth, requireSuperAuth } from '../../middleware/auth.js';
 
 export const adminRouter = Router();
@@ -19,6 +26,13 @@ export const adminRouter = Router();
 // Fast Operational Dashboards (< 60ms)
 adminRouter.get('/dashboard', requireAuth, getAdminDashboardSummary);
 adminRouter.get('/super-dashboard', requireSuperAuth, getSuperAdminDashboardSummary);
+
+// Promo Code Management (Super Admin Only)
+adminRouter.get('/promo-codes', requireSuperAuth, listPromoCodes);
+adminRouter.post('/promo-codes', requireSuperAuth, createPromoCode);
+adminRouter.put('/promo-codes/:id', requireSuperAuth, updatePromoCode);
+adminRouter.patch('/promo-codes/:id/toggle', requireSuperAuth, togglePromoCode);
+adminRouter.delete('/promo-codes/:id', requireSuperAuth, deletePromoCode);
 
 // System, Resources, Backups & Destructive Actions (Super Admin Only)
 adminRouter.get('/system/resources', requireSuperAuth, getSystemResources);
