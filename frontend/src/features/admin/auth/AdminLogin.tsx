@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { apiClient } from '../../../services/apiClient';
 import { useAdmin } from '../context/AdminContext';
 import { ShieldCheckIcon, AlertTriangleIcon } from '../../../components/Icons';
@@ -36,8 +37,9 @@ export const AdminLogin = () => {
         setIsAuthenticated(true);
         refreshPrograms();
       }
-    } catch (err: any) {
-      setError(err.message || 'Invalid administrator password. Access denied.');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Invalid administrator password. Access denied.';
+      setError(msg);
     } finally {
       setLoading(false);
     }
@@ -52,7 +54,7 @@ export const AdminLogin = () => {
       {/* Top Header Branding */}
       <header className="w-full max-w-md pt-4 sm:pt-6 flex items-center justify-between z-10">
         <Link href="/" className="flex items-center gap-2.5">
-          <img src="/logo.png" alt="Ek Duje Ke Liye Logo" className="h-8 sm:h-9 w-auto object-contain" />
+          <Image src="/logo.png" alt="Ek Duje Ke Liye Logo" width={36} height={36} className="h-8 sm:h-9 w-auto object-contain" />
           <span className="font-extrabold text-slate-900 text-sm tracking-tight hidden sm:inline">
             Ek Duje Ke Liye
           </span>

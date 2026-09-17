@@ -132,11 +132,13 @@ export async function sendWhatsAppMessage(rawParams = {}) {
   const maskedPhone = maskPhoneNumber(normalizedPhone);
   const phoneHash = hashPhoneNumber(normalizedPhone);
 
-  // 3. Test Mode Allowlist Guard (Only applies when calling real Meta API in non-prod test mode)
+  // 3. Test Mode Allowlist Guard (Blocks Meta dispatch to non-allowlisted numbers in non-production)
   const isTestRunner = typeof process !== 'undefined' && Array.isArray(process.argv) && process.argv.some(arg => typeof arg === 'string' && (arg.includes('tests/') || arg.includes('tests\\')));
-  const isMock = providerMode === 'MOCK' || executionSource === 'AUTOMATED_TEST' || env.WHATSAPP_MODE === 'mock' || process.env.WHATSAPP_MODE === 'mock' || isTestRunner;
   const isBroadcast = trigger === 'marketing_broadcast' || executionSource === 'BROADCAST';
-  if (!isMock && !isBroadcast && (env.WHATSAPP_MODE === 'test' || (env.APP_ENV !== 'production' && trigger === 'marketing_test'))) {
+  const isMetaAttempt = providerMode === 'META' || (!providerMode && env.WHATSAPP_MODE !== 'mock');
+  const isNonProd = env.APP_ENV !== 'production' || env.WHATSAPP_MODE !== 'production';
+
+  if (isMetaAttempt && !isBroadcast && isNonProd) {
     const isAllowed = env.WHATSAPP_TEST_RECIPIENTS.includes(normalizedPhone);
     if (!isAllowed) {
       console.warn(`[WhatsApp Master Guard] Blocked test dispatch to non-allowlisted number: ${maskedPhone}`);

@@ -1,16 +1,9 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useAdmin } from '../context/AdminContext';
-import { dashboardApi } from '../../../services/admin/dashboardApi';
+import { dashboardApi, DashboardSummary } from '../../../services/admin/dashboardApi';
 import { RegistrationsPage } from '../registrations/RegistrationsPage';
-import {
-  CheckCircleIcon,
-  AlertTriangleIcon,
-  UsersIcon,
-  CalendarIcon,
-  BuildingIcon
-} from '../../../components/Icons';
 import { formatToDDMMYYYY } from '../../../utils/dateFormat';
 
 export const DashboardPage = () => {
@@ -29,12 +22,11 @@ export const DashboardPage = () => {
   const [availableSlots, setAvailableSlots] = useState<number>(1184);
   const [isHousefull, setIsHousefull] = useState<boolean>(false);
   const [eventStatus, setEventStatus] = useState<string>('upcoming');
-  const [latestTokenId, setLatestTokenId] = useState<string>('N/A');
   const [selectedEventName, setSelectedEventName] = useState<string>('');
 
-  const fetchStats = async () => {
+  const fetchStats = useCallback(async () => {
     try {
-      const data: any = await dashboardApi.getAdminDashboard(selectedProgramId);
+      const data: DashboardSummary = await dashboardApi.getAdminDashboard(selectedProgramId);
       if (data && data.stats) {
         const total = data.stats.total || 0;
         const app = data.stats.approved || 0;
@@ -79,15 +71,11 @@ export const DashboardPage = () => {
         } else {
           setSelectedEventName('All Events Scope');
         }
-
-        if (data.recentSubmissions && data.recentSubmissions.length > 0) {
-          setLatestTokenId(data.recentSubmissions[0].inquiryId);
-        }
       }
-    } catch (err) {
+    } catch (err: unknown) {
       console.error('Failed to load operational stats:', err);
     }
-  };
+  }, [selectedProgramId, programs]);
 
   useEffect(() => {
     if (loadingPrograms && !selectedProgramId) return;
@@ -101,7 +89,7 @@ export const DashboardPage = () => {
     }, 4000);
 
     return () => clearInterval(interval);
-  }, [selectedProgramId, programs, loadingPrograms]);
+  }, [selectedProgramId, loadingPrograms, fetchStats]);
 
   const fillPercentage = Math.min(100, Math.round((approvedCount / capacity) * 100));
 

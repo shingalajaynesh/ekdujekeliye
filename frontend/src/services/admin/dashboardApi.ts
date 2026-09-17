@@ -5,12 +5,25 @@ export interface DashboardSummary {
     total: number;
     approved: number;
     pending: number;
-    inquiry: number;
+    inquiry?: number;
     rejected: number;
     present: number;
     attendanceRate: number;
+    regularTotal?: number;
+    vipTotal?: number;
+    regularApproved?: number;
+    vipApproved?: number;
+    capacity?: number;
+    status?: string;
+    isClosed?: boolean;
   };
-  recentSubmissions: Array<{
+  selectedEvent?: {
+    name: string;
+    date: string;
+    capacity?: number;
+    status?: string;
+  };
+  recentSubmissions?: Array<{
     inquiryId: string;
     coupleName: string;
     partner1Name: string;
