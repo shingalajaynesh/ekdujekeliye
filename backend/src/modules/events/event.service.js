@@ -199,8 +199,28 @@ export class EventService {
       orConditions.push({ _id: slug });
     }
 
-    let event = await Event.findOne({ $or: orConditions }).lean();
+    // 2. Database lookup: Prioritize dedicated Oct25 DB for mega event queries
+    const isOct25Query = Boolean(
+      normalizedSlug === 'couple-seminar-25-october-2026' ||
+      normalizedSlug === 'prog-25oct-mega-seminar-2026' ||
+      normalizedSlug === '2026-10-25' ||
+      normalizedSlug.includes('25oct')
+    );
+
+    let event = null;
+    if (isOct25Query) {
+      try {
+        event = await getOct25Database().Event.findOne({ $or: orConditions }).lean();
+      } catch {
+        event = null;
+      }
+    }
+
     if (!event) {
+      event = await Event.findOne({ $or: orConditions }).lean();
+    }
+
+    if (!event && !isOct25Query) {
       try {
         event = await getOct25Database().Event.findOne({ $or: orConditions }).lean();
       } catch {

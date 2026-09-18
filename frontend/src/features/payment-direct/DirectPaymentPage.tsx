@@ -53,7 +53,7 @@ export function DirectPaymentPage() {
           </p>
           <Link
             href="/"
-            className="inline-block w-full py-3.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-xl transition-colors shadow-sm text-sm"
+            className="inline-block w-full py-3.5 bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white font-bold rounded-2xl transition-all shadow-md shadow-rose-600/25"
           >
             ← Return to Home
           </Link>

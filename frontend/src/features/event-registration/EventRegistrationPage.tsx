@@ -124,6 +124,7 @@ export function EventRegistrationPage() {
             husbandName={husbandName}
             wifeName={wifeName}
             surname={surname}
+            phoneNumber={phoneNumber || husbandMobile || wifeMobile}
           />
         )}
 
@@ -134,6 +135,11 @@ export function EventRegistrationPage() {
             price={price}
             errorMessage={errorMessage}
             submitting={submitting}
+            event={event}
+            husbandName={husbandName}
+            wifeName={wifeName}
+            surname={surname}
+            phoneNumber={phoneNumber || husbandMobile || wifeMobile}
             onRetryPayment={() =>
               initiatePaymentForInquiry(createdInquiryId, createdCustomerToken || undefined)
             }
