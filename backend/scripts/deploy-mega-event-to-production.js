@@ -24,7 +24,7 @@ async function deployGuinnessEventToProduction() {
     venue: 'Pandit Dindayal Upadhyay Indoor Stadium, Athwalines, Surat',
     venueAddress: 'Athwalines, Surat, Gujarat 395007',
     date: '2026-10-25',
-    time: '8:30 PM',
+    time: '1:30 PM',
     price: 999,
     currency: 'INR',
     capacity: 3350,
@@ -67,19 +67,22 @@ async function deployGuinnessEventToProduction() {
         bookedCouples: 0,
         gate: 'Gate B1',
         badge: 'VVIP Front Row',
-        description: 'Exclusive front-row couple experience with personal MV interaction and luxury couple kit.',
+        subtitle: 'The Ultimate Ek Duje Ke Liye Experience',
+        description: 'Exclusive front-row seating with personal interaction with Manish Vaghasiya, premium couple experiences, and our most complete signature couple kit.',
         amenities: [
-          'Front View interaction With MV',
-          'Photo With MV',
-          'Ek Duje K Liye Book',
-          'Couples Photo Frames',
+          'VVIP Front Row Seating',
+          'Personal Interaction with Manish Vaghasiya',
+          'Exclusive Couple Photo with Manish Vaghasiya',
+          'Ek Duje Ke Liye Book',
+          'Personalized Couple Photo Frame',
+          'Love Candle',
+          'Premium Couple Gift',
+          'Personalized Couple Planner',
           'Hanuman Chalisa',
-          'Gift',
-          'Personalized Couple planner book',
-          'Pen',
-          'Bag',
+          'Premium Pen',
+          'Premium Couple Bag',
           'Promise Card',
-          'Thanks Card'
+          'Thank You Card'
         ]
       },
       {
@@ -90,18 +93,21 @@ async function deployGuinnessEventToProduction() {
         bookedCouples: 0,
         gate: 'Gate B1',
         badge: 'Prime Executive',
-        description: 'Front view seating with stage interaction, commemorative frames, and relationship book kit.',
+        subtitle: 'A Premium Couple Experience',
+        description: 'Prime seating with closer stage interaction and a thoughtfully curated relationship kit.',
         amenities: [
-          'Front View interaction With MV',
-          'Ek Duje K Liye Book',
-          'Couples Photo Frames',
+          'Prime Front View Seating',
+          'Stage Interaction with Manish Vaghasiya',
+          'Ek Duje Ke Liye Book',
+          'Couple Photo Frame',
+          'Love Candle',
+          'Special Couple Gift',
+          'Relationship Workbook',
           'Hanuman Chalisa',
-          'Gift',
-          'Work Book',
           'Pen',
-          'Bag',
+          'Couple Bag',
           'Promise Card',
-          'Thanks Card'
+          'Thank You Card'
         ]
       },
       {
@@ -112,16 +118,18 @@ async function deployGuinnessEventToProduction() {
         bookedCouples: 0,
         gate: 'Gate B1',
         badge: 'Center Heart',
-        description: 'Near-stage couple seating with golden rose, relationship book, and complete workbook kit.',
+        subtitle: 'Closer to the Stage, Closer to the Experience',
+        description: 'Near-stage seating with meaningful keepsakes designed to make the evening memorable.',
         amenities: [
-          'Near Stage Seating',
+          'Near-Stage Couple Seating',
+          'Ek Duje Ke Liye Book',
           'Golden Rose',
-          'Work Book',
+          'Love Candle',
+          'Relationship Workbook',
           'Pen',
-          'Bag',
+          'Couple Bag',
           'Promise Card',
-          'Thanks Card',
-          'Ek Duje K Liye Book'
+          'Thank You Card'
         ]
       },
       {
@@ -132,14 +140,17 @@ async function deployGuinnessEventToProduction() {
         bookedCouples: 0,
         gate: 'Gate C1 - C2',
         badge: 'Classic Couple',
-        description: 'Classic couple seminar admission with official seminar workbook kit and golden rose.',
+        subtitle: 'A Beautiful Experience for Two',
+        description: 'Complete seminar admission with essential Ek Duje Ke Liye keepsakes for the couple.',
         amenities: [
+          'Classic Couple Seating',
           'Golden Rose',
-          'Work Book',
+          'Love Candle',
+          'Relationship Workbook',
           'Pen',
-          'Bag',
+          'Couple Bag',
           'Promise Card',
-          'Thanks Card'
+          'Thank You Card'
         ]
       },
       {
@@ -150,18 +161,32 @@ async function deployGuinnessEventToProduction() {
         bookedCouples: 0,
         gate: 'Gate C / Gate D',
         badge: 'World Record Couple Pass',
-        description: 'Heartbeat couple seminar admission with couple workbook kit and golden rose.',
+        subtitle: 'Be Part of History Together',
+        description: 'Official couple admission to the Surat 2026 Guinness World Records™ attempt.',
         amenities: [
+          'World Record Couple Seating',
           'Golden Rose',
-          'Work Book',
+          'Relationship Workbook',
           'Pen',
-          'Bag',
+          'Couple Bag',
           'Promise Card',
-          'Thanks Card'
+          'Thank You Card'
         ]
       }
     ]
   };
+
+  const existing = await Event.findOne({ id: megaEventDoc.id });
+  if (existing && existing.zones) {
+    megaEventDoc.zones = megaEventDoc.zones.map(newZone => {
+      const existingZone = existing.zones.find(z => z.id === newZone.id);
+      return {
+        ...newZone,
+        bookedCouples: existingZone ? existingZone.bookedCouples : 0,
+        bookedInquiryIds: existingZone ? existingZone.bookedInquiryIds : []
+      };
+    });
+  }
 
   const eventRes = await Event.findOneAndUpdate(
     { id: megaEventDoc.id },

@@ -99,6 +99,7 @@ const EventSchema = new mongoose.Schema({
     bookedCouples: { type: Number, default: 0 },
     bookedInquiryIds: { type: [String], default: [] },
     description: { type: String, default: '' },
+    subtitle: { type: String, default: '' },
     badge: { type: String, default: '' },
     gate: { type: String, default: '' },
     amenities: { type: [String], default: [] }

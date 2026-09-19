@@ -41,6 +41,7 @@ export interface Program {
     capacity: number;
     bookedCouples?: number;
     description?: string;
+    subtitle?: string;
     badge?: string;
     gate?: string;
     amenities?: string[];

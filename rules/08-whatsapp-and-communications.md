@@ -43,4 +43,5 @@
 - Broadcast requires audience preview, event scope, consent classification, exclusions, duplicate/invalid counts, template status, test/live mode, and explicit launch.
 - Marketing campaigns are super-admin, queued, bounded, auditable, and progress-visible.
 - Test mode sends only to configured allowlist and is visibly labeled.
+- Every broadcast dispatch (whether initiated from EventOS UI or CLI scripts) MUST persist each message to the MongoDB `whatsapp_messages` collection with its Meta `messageId` (`providerMessageId`), masked recipient phone, customer name, template name, trigger, and deterministic idempotency key. This ensures live visibility in EventOS Super Admin WhatsApp Center and enables Meta webhook status tracking (Delivered, Read, Failed).
 

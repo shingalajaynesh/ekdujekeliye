@@ -17,6 +17,7 @@ interface RegistrationZone {
   capacity: number;
   bookedCouples?: number;
   description?: string;
+  subtitle?: string;
   badge?: string;
   gate?: string;
   amenities?: string[];
@@ -153,6 +154,14 @@ function MegaEventRegistrationForm({
     const seen = new Set<string>();
     const list: RegistrationZone[] = [];
 
+    const fallbackSubtitles: Record<string, string> = {
+      'zone-forever-love': 'The Ultimate Ek Duje Ke Liye Experience',
+      'zone-beloved': 'A Premium Couple Experience',
+      'zone-pure-love': 'Closer to the Stage, Closer to the Experience',
+      'zone-warm-hug': 'A Beautiful Experience for Two',
+      'zone-heartbeat': 'Be Part of History Together'
+    };
+
     for (const zone of zones) {
       let normalizedId = zone.id;
       let normalizedName = zone.name.split('—')[0].split('-')[0].trim();
@@ -169,6 +178,7 @@ function MegaEventRegistrationForm({
           id: normalizedId,
           name: normalizedName,
           capacity: normalizedId === 'zone-heartbeat' ? 1400 : (zone.capacity || 0),
+          subtitle: zone.subtitle || fallbackSubtitles[normalizedId] || '',
           badge: normalizedId === 'zone-heartbeat' ? 'World Record Couple Pass' : (zone.badge || '')
         });
       }
@@ -348,8 +358,15 @@ function MegaEventRegistrationForm({
                               {zone.name}
                             </h3>
                           </div>
-                          {zone.badge && (
+                          {zone.subtitle && (
                             <div className="pl-7">
+                              <span className="text-[11px] font-bold text-rose-700 tracking-tight block">
+                                {zone.subtitle}
+                              </span>
+                            </div>
+                          )}
+                          {zone.badge && (
+                            <div className="pl-7 mt-0.5">
                               <span className="text-[10px] font-bold text-amber-900 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
                                 {zone.badge}
                               </span>
@@ -385,10 +402,20 @@ function MegaEventRegistrationForm({
                             {zone.amenities.map((item, idx) => (
                               <div key={idx} className="flex items-start gap-2">
                                 <CheckBadge className="w-4 h-4 text-rose-600 mt-0.5" />
-                                <span className="leading-snug font-medium">{item}</span>
+                                <span className={`leading-snug ${/interaction|photo with mv|frame|planner|candle|gift|chalisa|book|rose/i.test(item) ? 'font-bold text-stone-900' : 'font-medium'}`}>
+                                  {item}
+                                </span>
                               </div>
                             ))}
                           </div>
+
+                          {/* Heartbeat Candle Exclusion Notice */}
+                          {(zone.id.includes('heartbeat') || zone.name.toLowerCase().includes('heartbeat')) && (
+                            <div className="mt-3 p-2.5 bg-amber-50/90 border border-amber-200/80 rounded-xl text-[11px] font-semibold text-amber-900 leading-snug flex items-start gap-1.5">
+                              <span className="text-amber-600 font-bold">&bull;</span>
+                              <span>MV Signature Love Candle is not included in this tier.</span>
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>

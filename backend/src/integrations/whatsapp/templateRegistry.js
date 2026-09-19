@@ -604,6 +604,81 @@ Manish Vaghasiya`,
         ]
       }
     ]
+  },
+
+  // 24. Surat 25 Oct Mega Seminar Marketing Campaign
+  edkl_surat_25oct_couple_exp_v1: {
+    key: 'edkl_surat_25oct_couple_exp_v1',
+    metaName: 'edkl_surat_25oct_couple_exp_v1',
+    category: 'MARKETING',
+    section: 'MARKETING',
+    language: 'gu',
+    purpose: 'Promotional broadcast campaign for Surat 25 October 2026 World Record Couple Seminar',
+    trigger: 'manual_marketing_broadcast',
+    bodyVariables: [],
+    buttonVariables: [],
+    requiredVariables: [],
+    components: [
+      {
+        type: 'HEADER',
+        format: 'VIDEO'
+      },
+      {
+        type: 'BODY',
+        text: `❤️💫 એક તક… તમારા સંબંધને ફરી એકવાર ઉજવવાની! 💫❤️
+
+લગ્નજીવનમાં રોજની દોડધામ વચ્ચે ક્યારેક એવું લાગે છે ને…
+
+“પહેલા જેવો સમય હવે ક્યાં મળે છે?” ❤️
+
+એટલે જ આવી રહ્યું છે Suratનું એક ખાસ Couple Experience Event…
+
+✨ EK DUJE KE LIYE – PRO EDITION ✨
+🎤 With Transformation Speaker Manish Vaghasiya
+
+👫 3400 Couples | એક જ મંચ | એક યાદગાર અનુભવ
+
+📅 25 October 2026 | Sunday
+⏰ 1:30 PM
+📍 Indoor Stadium, Surat
+
+🔗 https://www.ekdujekeliye.in/event/couple-seminar-25-october-2026
+
+આ માત્ર Event નથી…
+આ છે તમારા જીવનસાથી સાથે ફરીથી એકબીજાને અનુભવવાની તક. ❤️
+
+👉 આ વખતે “ક્યાં જવું?” નહીં…
+👉 “સાથે ક્યાં જવું?” એ નક્કી કરો! 😍
+
+🎟️ Registration માટે આજે જ સંપર્ક કરો:
+📞 99780 78989
+📞 92742 36995
+📞 99049 36995
+
+⚠️ 3400 Couples માટે જ ખાસ આયોજન — તમારું Couple Registration આજે જ Confirm કરો!
+
+#EkDujeKeLiye #BiggestCouplesExperience #ManishVaghasiya #Surat #3400Couples`
+      },
+      {
+        type: 'FOOTER',
+        text: 'Ek Duje Ke Liye • Surat 2026'
+      },
+      {
+        type: 'BUTTONS',
+        buttons: [
+          {
+            type: 'URL',
+            text: 'Book Couple Pass',
+            url: 'https://www.ekdujekeliye.in/event/couple-seminar-25-october-2026'
+          },
+          {
+            type: 'PHONE_NUMBER',
+            text: 'Call for Booking',
+            phone_number: '+919978078989'
+          }
+        ]
+      }
+    ]
   }
 };
 

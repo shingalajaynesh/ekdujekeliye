@@ -108,7 +108,7 @@ export function GuinnessRecordModal({ isOpen, onClose, event }: GuinnessRecordMo
             <div className="p-2 sm:p-3 bg-stone-50 border border-stone-200 rounded-xl text-center space-y-0.5">
               <span className="text-[9px] sm:text-[10px] font-bold text-stone-500 uppercase tracking-wider block">Event Date</span>
               <span className="text-xs sm:text-base font-black text-stone-900">25 Oct 2026</span>
-              <span className="text-[9px] sm:text-[10px] text-stone-400 block font-medium">8:30 PM Onwards</span>
+              <span className="text-[9px] sm:text-[10px] text-stone-400 block font-medium">{event?.time ? `${event.time} Onwards` : '1:30 PM Onwards'}</span>
             </div>
             <div className="p-2 sm:p-3 bg-stone-50 border border-stone-200 rounded-xl text-center space-y-0.5">
               <span className="text-[9px] sm:text-[10px] font-bold text-stone-500 uppercase tracking-wider block">Venue</span>
@@ -143,7 +143,7 @@ export function GuinnessRecordModal({ isOpen, onClose, event }: GuinnessRecordMo
               </div>
               <div className="flex items-start gap-2 bg-stone-50 p-2 sm:p-2.5 rounded-xl border border-stone-200">
                 <CheckIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-600 flex-shrink-0 mt-0.5" />
-                <span>Promise Card, Thanks Card &amp; Seminar Bag</span>
+                <span>Promise Card, Thank You Card &amp; Couple Bag</span>
               </div>
             </div>
           </div>

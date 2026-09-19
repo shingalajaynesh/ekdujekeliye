@@ -52,6 +52,14 @@ export default function TiersComparisonPage() {
     const items: (typeof rawTiers)[number][] = [];
     const seen = new Set<string>();
 
+    const fallbackSubtitles: Record<string, string> = {
+      'zone-forever-love': 'The Ultimate Ek Duje Ke Liye Experience',
+      'zone-beloved': 'A Premium Couple Experience',
+      'zone-pure-love': 'Closer to the Stage, Closer to the Experience',
+      'zone-warm-hug': 'A Beautiful Experience for Two',
+      'zone-heartbeat': 'Be Part of History Together'
+    };
+
     for (const z of rawTiers) {
       const id = z.id.startsWith('zone-heartbeat') ? 'zone-heartbeat' : z.id;
       if (!seen.has(id)) {
@@ -60,6 +68,7 @@ export default function TiersComparisonPage() {
           ...z,
           id,
           name: z.name.split('—')[0].split('-')[0].trim(),
+          subtitle: z.subtitle || fallbackSubtitles[id] || '',
           badge: id === 'zone-heartbeat' ? 'World Record Couple Pass' : (z.badge || '')
         });
       }
@@ -230,7 +239,12 @@ export default function TiersComparisonPage() {
                     <h2 className="text-xl font-black text-stone-900 tracking-tight">
                       {t.name}
                     </h2>
-                    <p className="text-[11px] text-stone-500 font-medium line-clamp-2 mt-0.5 min-h-[32px]">
+                    {t.subtitle && (
+                      <p className="text-[11px] font-bold text-rose-700 tracking-tight mt-0.5">
+                        {t.subtitle}
+                      </p>
+                    )}
+                    <p className="text-[11px] text-stone-500 font-medium line-clamp-3 mt-1 min-h-[34px] leading-snug">
                       {t.description}
                     </p>
                   </div>
@@ -254,12 +268,20 @@ export default function TiersComparisonPage() {
                       {(t.amenities || []).map((amenity, idx) => (
                         <li key={idx} className="flex items-start gap-1.5 leading-snug">
                           <span className="text-rose-600 font-bold">&bull;</span>
-                          <span className={/interaction|photo with mv|frame|planner|book/i.test(amenity) ? 'font-bold text-stone-900' : 'text-stone-700'}>
+                          <span className={/interaction|photo with mv|frame|planner|candle|gift|chalisa|book|rose/i.test(amenity) ? 'font-bold text-stone-900' : 'text-stone-700'}>
                             {amenity}
                           </span>
                         </li>
                       ))}
                     </ul>
+
+                    {/* Heartbeat Love Candle Exclusion Notice */}
+                    {(t.id.includes('heartbeat') || t.name.toLowerCase().includes('heartbeat')) && (
+                      <div className="mt-3 p-2 bg-amber-50/90 border border-amber-200/80 rounded-lg text-[10.5px] font-semibold text-amber-900 leading-snug flex items-start gap-1.5">
+                        <span className="text-amber-600 font-bold">&bull;</span>
+                        <span>MV Signature Love Candle is not included in this tier.</span>
+                      </div>
+                    )}
                   </div>
                 </div>
 

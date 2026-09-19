@@ -352,19 +352,35 @@ export const EventModePanel: React.FC<EventModePanelProps> = ({
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-[11px] font-bold text-stone-600 mb-0.5">Perks / Description</label>
-                  <input
-                    type="text"
-                    value={zone.description || ''}
-                    onChange={(e) => {
-                      const newZones = [...(formData.zones || [])];
-                      newZones[index] = { ...newZones[index], description: e.target.value };
-                      setFormData((prev) => ({ ...prev, zones: newZones }));
-                    }}
-                    placeholder="Perks, keepsake, or seating location..."
-                    className="w-full px-2.5 py-1.5 bg-stone-50 border border-stone-300 rounded-lg text-xs text-stone-700 focus:outline-none focus:border-rose-500"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-stone-600 mb-0.5">Tagline / Subtitle</label>
+                    <input
+                      type="text"
+                      value={zone.subtitle || ''}
+                      onChange={(e) => {
+                        const newZones = [...(formData.zones || [])];
+                        newZones[index] = { ...newZones[index], subtitle: e.target.value };
+                        setFormData((prev) => ({ ...prev, zones: newZones }));
+                      }}
+                      placeholder="e.g. The Ultimate Ek Duje Ke Liye Experience"
+                      className="w-full px-2.5 py-1.5 bg-stone-50 border border-stone-300 rounded-lg text-xs text-stone-700 focus:outline-none focus:border-rose-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-stone-600 mb-0.5">Perks / Description</label>
+                    <input
+                      type="text"
+                      value={zone.description || ''}
+                      onChange={(e) => {
+                        const newZones = [...(formData.zones || [])];
+                        newZones[index] = { ...newZones[index], description: e.target.value };
+                        setFormData((prev) => ({ ...prev, zones: newZones }));
+                      }}
+                      placeholder="Perks, keepsake, or seating location..."
+                      className="w-full px-2.5 py-1.5 bg-stone-50 border border-stone-300 rounded-lg text-xs text-stone-700 focus:outline-none focus:border-rose-500"
+                    />
+                  </div>
                 </div>
 
                 <div>
@@ -372,7 +388,7 @@ export const EventModePanel: React.FC<EventModePanelProps> = ({
                     Amenities &amp; Inclusions (One item per line)
                   </label>
                   <textarea
-                    rows={3}
+                    rows={4}
                     value={(zone.amenities || []).join('\n')}
                     onChange={(e) => {
                       const newZones = [...(formData.zones || [])];
@@ -382,7 +398,7 @@ export const EventModePanel: React.FC<EventModePanelProps> = ({
                       };
                       setFormData((prev) => ({ ...prev, zones: newZones }));
                     }}
-                    placeholder="Golden Rose&#10;Work Book&#10;Pen&#10;Bag&#10;Promise Card&#10;Thanks Card"
+                    placeholder="Golden Rose&#10;Love Candle&#10;Relationship Workbook&#10;Pen&#10;Couple Bag&#10;Promise Card&#10;Thank You Card"
                     className="w-full px-2.5 py-1.5 bg-stone-50 border border-stone-300 rounded-lg text-xs text-stone-700 focus:outline-none focus:border-rose-500 font-mono"
                   />
                 </div>

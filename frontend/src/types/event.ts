@@ -89,6 +89,7 @@ export interface EventZone {
   capacity: number;
   bookedCouples?: number;
   description?: string;
+  subtitle?: string;
   badge?: string;
   gate?: string;
   amenities?: string[];
