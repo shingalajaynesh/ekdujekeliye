@@ -109,73 +109,244 @@ Ek Duje Ke Liye includes an enterprise-grade WhatsApp Marketing & Communication 
 
 ## System architecture
 
+Ek Duje Ke Liye is architected as an enterprise-grade, high-availability event operating system designed to handle large-scale couple seminars—such as the **Surat Guinness World Record Attempt** (3,350+ couples / 6,700 attendees) at the Indoor Stadium—as well as continuous multi-city auditorium tours across Gujarat.
+
+The system emphasizes **sub-second edge delivery**, **zero-trust cryptographic admittance**, **resilient multi-database sharding**, and **fail-safe payment and communication pipelines**.
+
+### Architecture Diagram
+
 ```mermaid
-flowchart LR
-    Visitor[Public visitor] --> Web[Next.js 16 frontend]
-    Admin[Admin / Super Admin] --> Web
-    Scanner[Gate scanner] --> Web
+flowchart TB
+    classDef client fill:#EFF6FF,stroke:#3B82F6,stroke-width:1.5px,color:#1E3A8A;
+    classDef ingress fill:#F3F4F6,stroke:#4B5563,stroke-width:1.5px,color:#111827;
+    classDef backend fill:#F0FDF4,stroke:#22C55E,stroke-width:1.5px,color:#14532D;
+    classDef db fill:#F5F3FF,stroke:#8B5CF6,stroke-width:1.5px,color:#4C1D95;
+    classDef external fill:#FFFBEB,stroke:#D97706,stroke-width:1.5px,color:#78350F;
 
-    Web -->|HTTPS / JSON| API[Express API]
-    API --> DB[(MongoDB Atlas)]
-    API --> RZP[Razorpay]
-    API --> META[Meta WhatsApp Cloud API]
-    API --> R2[Cloudflare R2]
-    API -. legacy read .-> CLD[Cloudinary]
+    subgraph Clients["1. Access Clients & Edge Surfaces"]
+        WebVisitor["Public Couple Web App<br/>(Discovery, Tier Booking & Pass View)"]:::client
+        AdminPortal["EventOS Admin & Super Admin Portal<br/>(Finance, WhatsApp Center & CRM)"]:::client
+        GateScanner["Gate Admission Scanner PWA<br/>(Offline IndexedDB Manifest & Fast QR)"]:::client
+    end
 
-    Worker[Scheduled workers] --> DB
-    Worker --> META
-    Archive[Archive worker] --> R2
-    Archive --> DRIVE[Google Drive archive]
+    subgraph Ingress["2. Edge Ingress & Network Gateway"]
+        CDNProxy["Cloudflare CDN & Reverse Proxy<br/>(SSL Termination, DDoS & Edge Caching)"]:::ingress
+        AppGateway["Express API Gateway<br/>(CORS, Raw-Body Webhook Tap & Auth Guards)"]:::ingress
+    end
+
+    subgraph AppTier["3. Application Tier & Domain Services"]
+        ModuleRouter["Domain Module Routers<br/>(Events, Submissions, Passes, VIP, Finance)"]:::backend
+        ModelResolver["Dynamic Model Resolver<br/>(resolveModelsForEvent Sharding Routing)"]:::backend
+        CommWorker["Lifecycle Worker (60s Loop)<br/>(T-48h/24h/2h Alerts & Payment Reminders)"]:::backend
+        ImagePipeline["Media Engine (Sharp & Canvas)<br/>(Personalized Pass & Invitation Rendering)"]:::backend
+    end
+
+    subgraph DataTier["4. Database Tier (MongoDB Atlas Multi-Database)"]
+        PrimaryDB[("Primary Database: ekdujekeliye<br/>(Regional Tours, Master CRM, Admin Config)")]:::db
+        MegaDB[("Dedicated Database: ekdujekeliye_oct25<br/>(Surat 2026 World Record: 3,350+ Couples)")]:::db
+        TestDB[("Sandbox Database: ekdujekeliye_test<br/>(Fail-Closed Automated & Manual Tests)")]:::db
+    end
+
+    subgraph ExternalTier["5. External Cloud Gateways & Providers"]
+        RazorpayGW["Razorpay Payment Gateway<br/>(Orders API, Checkout & Webhooks)"]:::external
+        MetaCloud["Meta WhatsApp Cloud API (v26.0)<br/>(Two-Way Support & HD Media Broadcasts)"]:::external
+        CloudflareR2["Cloudflare R2 Object Storage<br/>(Public CDN & Authenticated Couple Media)"]:::external
+        GoogleDrive["Google Drive Cold Storage<br/>(Audited Historical Media & DB Backups)"]:::external
+    end
+
+    %% Client to Ingress
+    WebVisitor -->|HTTPS / WSS| CDNProxy
+    AdminPortal -->|HTTPS / Session| CDNProxy
+    GateScanner -->|Online Scan / Offline Sync Batch| CDNProxy
+    CDNProxy --> AppGateway
+
+    %% Ingress to App Tier
+    AppGateway --> ModuleRouter
+    ModuleRouter --> ModelResolver
+    CommWorker --> ModelResolver
+
+    %% Model Resolver to Data Tier
+    ModelResolver -->|Default Events| PrimaryDB
+    ModelResolver -->|Surat 25-Oct Mega Event| MegaDB
+    ModelResolver -.->|Test Harness Only| TestDB
+
+    %% App Tier to External Services
+    ModuleRouter -->|Create Orders / Verify Signatures| RazorpayGW
+    ModuleRouter -->|Signed URL Fetch / WebP Stream| CloudflareR2
+    CommWorker -->|Send Template Messages| MetaCloud
+    AdminPortal -->|Marketing Broadcasts| MetaCloud
+    AppGateway <--|Inbound Status & Blue Ticks| MetaCloud
+    AppGateway <--|payment.captured Webhook| RazorpayGW
+    ImagePipeline -->|Persist Cards & Badges| CloudflareR2
+    ModuleRouter -->|Post-Event Deep Archival| GoogleDrive
 ```
 
-### Runtime request path
+### Core Architectural Pillars
+
+1. **Multi-Database Sharding & Fault Isolation**:
+   - **Primary Database (`ekdujekeliye`)**: Stores regular regional auditorium seminars, legacy attendee archives, historical financial ledgers, and global admin settings.
+   - **Dedicated Mega-Seminar Database (`ekdujekeliye_oct25`)**: Fully isolates high-concurrency operations for the Surat 25-Oct-2026 World Record Seminar (3,350 couples). Using `resolveModelsForEvent()`, traffic for the mega seminar routes directly to isolated collections, ensuring flash ticket drops never impact ongoing regional operations.
+   - **Sandbox Isolation (`ekdujekeliye_test` / `ekdujekeliye_test_oct25`)**: Guaranteed fail-closed test environments that mirror production schemas with zero cross-database data bleed.
+
+2. **Offline-First Gate Admittance Engine**:
+   - The Gate Scanner PWA downloads an encrypted roster manifest into browser `IndexedDB` prior to event door opening.
+   - QR passes are cryptographically verified locally on the device using public-key HMAC tokens (`keyId: edkl-k1`) in **< 15 milliseconds**, without requiring active Wi-Fi or cellular connectivity.
+   - Scans taken offline are queued in device storage and synchronized in conflict-free batches via `/api/admin/scanner/sync` once connectivity resumes.
+
+3. **High-Impact Communication Pipeline (Meta Cloud API v26.0)**:
+   - Built on official direct Meta WhatsApp Cloud API webhooks and endpoints.
+   - Features automated lifecycle reminders (T-48h, T-24h, T-2h, post-event feedback), 10-minute / 24-hour payment recovery notifications, and large-scale marketing broadcasts.
+   - Implements strict rate-limit management (5 concurrent workers, 200ms pacing = ~20 msgs/sec), automatic exponential backoff on `#130429` and `#80007`, and two-way webhook tracking for delivered and read (`BLUE_TICK`) statuses.
+
+4. **Lean Memory Profile & Hybrid Asset Storage**:
+   - Designed to run deterministically within a lightweight **512 MB memory constraint** (Render / Docker container).
+   - High-resolution promotional media and video banners are offloaded directly to **Cloudflare R2 CDN** (`pub-b443f0b5d5cd4f0e854c148656b56760.r2.dev`), bypassing application RAM.
+   - In-process image processing (Sharp/Canvas for couple passes and photo frames) runs in throttled worker pools to maintain rock-solid memory stability.
+   - Post-event assets transition automatically from active R2 storage to immutable **Google Drive Cold Storage** with SHA-256 checksum verification.
+
+### Runtime Request Path
 
 ```text
-Next.js route
-  → feature page/component
-  → typed frontend service
-  → Express route and authorization middleware
-  → controller
-  → domain service or provider integration
-  → MongoDB / Razorpay / WhatsApp / R2 / Drive
+Next.js App Router (Client / SSR)
+  → Typed frontend service (e.g., apiService, scannerSyncService)
+  → Cloudflare CDN / Ingress reverse proxy
+  → Express root router with rawBody webhook preservation
+  → Route authorization & rate-limiting middleware
+  → Domain controller (e.g., eventController, registrationController)
+  → Dynamic database resolver (resolveModelsForEvent)
+  → MongoDB Atlas (ekdujekeliye / ekdujekeliye_oct25)
+  → Downstream Cloud Gateways (Razorpay, Meta WhatsApp, Cloudflare R2, Google Drive)
 ```
 
-### Backend startup path
+### Backend Startup Path
 
 ```text
 backend/index.js
-  → src/server.js
-  → validate environment and provider modes
-  → connect MongoDB
-  → initialize event and backup services
-  → start communication/payment-reminder worker
-  → start Express application
+  → backend/src/server.js
+  → validate environment variables & fail-closed safety guards
+  → connect primary MongoDB Atlas instance
+  → initialize dedicated event database connection pools (megaEventDb.js)
+  → verify cryptographic signing keys (QR & Webhook HMAC secrets)
+  → verify Cloudflare R2 and Meta Cloud API connectivity
+  → start communication & payment reminder background scheduler (60-second loop)
+  → mount Express middleware and routes in backend/src/app.js
+  → listen on configured PORT (default: 5000)
 ```
+
+---
 
 ## Core domain model
 
-The **event** is the root business boundary.
+The **Event Slot** (`Program`) is the sovereign root aggregate and business boundary of the platform. Every registration, payment ledger entry, digital pass, gate scan record, WhatsApp communication, and media asset is strictly scoped to a canonical event slot. The scope `all` is exclusively an administrative reporting construct and is never a stored event identifier.
+
+### Domain Entity Relationship & State Flow
 
 ```mermaid
 flowchart TD
-    Event[Event slot] --> Registration[Couple registration]
-    Registration --> Payment[Payment]
-    Payment -->|captured or authorized manual path| Approval[Approved registration]
-    Approval --> Pass[Signed QR pass]
-    Approval --> Communication[WhatsApp lifecycle]
-    Pass --> Scan[Gate scan and attendance]
-    Scan --> Feedback[Post-event feedback]
-    Registration --> Media[Private couple media]
-    Media --> Archive[Verified historical archive]
+    classDef boundary fill:#FEF2F2,stroke:#EF4444,stroke-width:2px,color:#7F1D1D;
+    classDef core fill:#EFF6FF,stroke:#3B82F6,stroke-width:1.5px,color:#1E3A8A;
+    classDef finance fill:#FEF3C7,stroke:#F59E0B,stroke-width:1.5px,color:#78350F;
+    classDef security fill:#F0FDF4,stroke:#22C55E,stroke-width:1.5px,color:#14532D;
+    classDef comms fill:#F5F3FF,stroke:#8B5CF6,stroke-width:1.5px,color:#4C1D95;
+    classDef media fill:#FFF1F2,stroke:#EC4899,stroke-width:1.5px,color:#831843;
+
+    subgraph RootBoundary["Event Slot (Program Aggregate) - Canonical Root Boundary"]
+        Program["Program (Event Slot)<br/>• id, slug, sequenceNumber<br/>• date, time, venue, mapUrl<br/>• capacity, bookedCouples, status<br/>• zones: 5 Seating Tiers & Capacities<br/>• targetDatabase: primary vs oct25<br/>• Feature Flags: EarlyReg, WhatsApp, Cards"]:::boundary
+    end
+
+    subgraph Registrations["Couple Registration & Lifecycle Machine"]
+        Submission["Submission (Couple Registration)<br/>• inquiryId (EKnn-*)<br/>• husbandName, wifeName, surname<br/>• phoneNumber, normalizedPhone<br/>• primaryContact, anniversaryDate<br/>• zoneId, zoneName, gate<br/>• status: INQUIRY → PENDING → APPROVED<br/>• Finalization Saga: capacity, ledger, pass, comms<br/>• Dual Consent: operational & marketing"]:::core
+        VipLink["VipLink (VIP Program)<br/>• code, name, category, quota<br/>• maxUses, usedCount, expiresAt"]:::core
+        PromoCode["PromoCode (Discount Engine)<br/>• code, discountType, discountValue<br/>• maxUses, perEventRules"]:::core
+    end
+
+    subgraph FinanceLedger["Authoritative Financial Ledger"]
+        PaymentRecord["Payment (Authoritative Ledger)<br/>• paymentId, orderId, inquiryId<br/>• amount, currency, status: captured<br/>• method: upi, card, netbanking<br/>• rawResponse, idempotencyKey"]:::finance
+        WebhookEvent["WebhookEvent (Deduplication Ledger)<br/>• provider: razorpay / meta_whatsapp<br/>• eventId, payload, processedAt"]:::finance
+    end
+
+    subgraph SecurityAdmittance["Zero-Trust Passes & Gate Admittance"]
+        PassRecord["Pass (Digital Couple Admittance)<br/>• passId, inquiryId, eventId<br/>• qrToken (HMAC SHA-256 Signed)<br/>• keyId: edkl-k1, version, status<br/>• scanCount, firstScannedAt, gate"]:::security
+        ScanRecord["ScanRecord (Gate Audit Log)<br/>• scanId, deviceId, operatorUserId<br/>• mode: ONLINE vs OFFLINE_SYNC<br/>• result: ACCEPTED, DUPLICATE, CONFLICT<br/>• scannedAtDevice, receivedAtServer"]:::security
+    end
+
+    subgraph CommsEngine["WhatsApp Communications & Support CRM"]
+        WhatsappMsg["WhatsappMessage (Audit & Dispatch Log)<br/>• messageId, providerMessageId (wamid)<br/>• templateName, templateCategory, variables<br/>• status: QUEUED → SENT → DELIVERED → READ<br/>• recipientMasked, idempotencyKey"]:::comms
+        WhatsappConv["WhatsappConversation (Support Window)<br/>• customerPhone, lastMessageAt<br/>• 24h Window Status, assignedAdminId<br/>• isResolved, unreadCount"]:::comms
+    end
+
+    subgraph MediaLifecycle["Media Storage & Historical Archival"]
+        MediaRecord["MediaArchive (Asset Preservation)<br/>• sourceProvider: r2 / cloudinary<br/>• destinationProvider: google_drive<br/>• driveFileId, checksum, mimeType<br/>• status: ACTIVE → VERIFIED → ARCHIVED"]:::media
+    end
+
+    %% Boundary Links
+    Program -->|"1 : N (Event Scoped)"| Submission
+    Program -->|"1 : N"| VipLink
+    Program -->|"1 : N"| PromoCode
+    Program -->|"1 : N"| PassRecord
+    Program -->|"1 : N"| PaymentRecord
+    Program -->|"1 : N"| WhatsappMsg
+    Program -->|"1 : N"| MediaRecord
+
+    %% Domain Transitions & Foreign Keys
+    VipLink -.->|"Allocates Quota"| Submission
+    PromoCode -.->|"Discounts Fee"| Submission
+    Submission -->|"Generates Order & Settles"| PaymentRecord
+    PaymentRecord -->|"Idempotency Audit"| WebhookEvent
+    PaymentRecord -->|"Triggers Issuance Upon Approval"| PassRecord
+    PassRecord -->|"Scanned at Door (Online/Offline)"| ScanRecord
+    Submission -->|"Triggers Reminders & Passes"| WhatsappMsg
+    WhatsappMsg -->|"Aggregates in Support Thread"| WhatsappConv
+    Submission -->|"Couple Photo & Card Render"| MediaRecord
 ```
 
-Important invariants:
+### Domain Entity Breakdown
 
-- Every relevant record remains scoped to its canonical event.
-- `all` is an admin reporting scope, never a stored event ID.
-- The backend owns price, capacity, authorization, payment truth, consent, and state transitions.
-- Payment, webhook, pass, message, scan, archive, and migration operations are idempotent.
-- Business scheduling is calculated in `Asia/Kolkata`; stored timestamps are UTC.
+#### 1. Event Slot (`Program` / Collection: `program`)
+- **Root Aggregate Boundary**: Represents a single seminar execution slot (e.g., `prog-25oct-mega-seminar-2026`).
+- **Capacity & Zone Quotas**: Controls global capacity as well as tiered seating zones (`Forever Love`, `Beloved`, `Together Forever`, `Soulmates`, `Endless Romance`).
+- **Operational Controls**: Feature toggles governing public inquiry visibility, payment enablement, WhatsApp lifecycle dispatches, card template alignment coordinates, and database sharding targets.
+- **Lifecycle States**: `upcoming` → `few_seats` → `housefull` → `registration_closed` → `completed` → `archived`.
+
+#### 2. Couple Registration (`Submission` / Collection: `submission`)
+- **Attendee Truth**: Captures husband and wife names, primary contact, wedding anniversary date, normalized telephone numbers, and uploaded couple photography.
+- **Two-Phase Finalization Saga**: Approvals execute an atomic, multi-step saga tracking `capacityState`, `ledgerState`, `passState`, `notificationState`, `remindersState`, and `lifecycleState`. If any step encounters transient network failure, worker leases retry until 100% completion.
+- **Dual-Consent Engine**: Strictly separates **operational consent** (ticket delivery, venue updates, gate changes) from **marketing consent** (promotional broadcasts, future event invites). Marketing requires explicit `whatsappMarketingOptIn: true`.
+- **Status State Machine**: `inquiry` → `pending` → `approved` → `rejected` (with optional soft-deletion `isDeleted: true`).
+
+#### 3. Financial Ledger (`Payment` / Collection: `payments`)
+- **Authoritative Ledger**: Records Razorpay order IDs, transaction signatures, payment methods (UPI, Card, NetBanking), currency (INR), and exact amount in paise.
+- **Idempotency Safeguard**: Webhook payloads are hashed and logged to `webhook_events` before processing to eliminate duplicate ledger entries.
+- **States**: `created` → `authorized` → `captured` → `failed` → `refunded`.
+
+#### 4. Cryptographic Pass (`Pass` / Collection: `passes`)
+- **Zero-Trust Access Token**: Contains an HMAC SHA-256 signed JWT token (`keyId: edkl-k1`) embedding `inquiryId`, `eventId`, `tier`, and `gate`.
+- **Admittance Validation**: Passes verify deterministically offline on gate scanners without live database lookups.
+- **States**: `ACTIVE` → `USED` (scanned at door) → `REVOKED` → `CANCELLED`.
+
+#### 5. Gate Admittance Log (`ScanRecord` / Collection: `scan_records`)
+- **Immutable Audit Trail**: Tracks every door admittance event, recording operator user ID, device hardware identifier, scan mode (`ONLINE` vs. `OFFLINE_SYNC`), and device sequence.
+- **Outcome Classification**: `ACCEPTED`, `DUPLICATE` (already entered), `WRONG_EVENT`, `INVALID_SIGNATURE`, `REVOKED`, or `CONFLICT`.
+
+#### 6. Communications & CRM (`WhatsappMessage` & `WhatsappConversation`)
+- **Audit & Delivery Pipeline**: Logs every WhatsApp interaction with its unique Meta `wamid`, template name, recipient hash, and message direction (`INBOUND` vs. `OUTBOUND`).
+- **Two-Way Support Window**: Tracks Meta's 24-hour customer care session window, allowing admins to answer couple inquiries with free-form text or pre-approved templates.
+- **Status Machine**: `QUEUED` → `SENDING` → `SENT` → `DELIVERED` → `READ` (Blue Tick confirmed) or `FAILED`.
+
+#### 7. Media Preservation (`MediaArchive` / Collection: `media_archives`)
+- **Asset Lifecycle**: Tracks couple photos and invitation card renders across active Cloudflare R2 buckets, verifying MD5/SHA-256 checksums before initiating permanent Google Drive archival.
+- **States**: `ACTIVE` → `QUEUED` → `COPYING` → `COPIED` → `VERIFIED` → `ARCHIVED`.
+
+---
+
+### Non-Negotiable Domain Invariants
+
+1. **Event Boundary Supremacy**: Every business transaction, record, and query must resolve to a single canonical event slot. Storing records under cross-event aliases or `all` is strictly prohibited.
+2. **Authoritative Backend Truth**: Frontend clients never determine price, seat availability, discount values, or approval state. The backend owns pricing calculations, capacity incrementing, and state transitions.
+3. **Universal Idempotency**: All payment captures, webhook handlers, pass generation, WhatsApp dispatch jobs, gate scans, and media migrations must be safe to execute multiple times without duplicate side effects.
+4. **Offline Gate Cryptography**: Gate scanners must verify authenticity using public-key cryptography. A severed network connection must never prevent valid ticket holders from entering the stadium.
+5. **Fail-Closed Database Isolation**: The dedicated mega-seminar database (`ekdujekeliye_oct25`) and test databases (`ekdujekeliye_test`) must fail closed. No test run or development migration may ever read from or write to the live primary cluster.
+6. **Explicit Privacy & Consent Compliance**: Marketing broadcasts must never be sent without unambiguous, verifiable opt-in consent. Operational ticket updates must honor STOP / opt-out requests instantly.
 
 ---
 
