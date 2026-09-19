@@ -7,6 +7,8 @@
 - Validate decoded content, not file extension only.
 - Use opaque object keys; no customer phone/name in paths.
 - Couple photo and payment proof are private.
+- Marketing video headers and promotional media must be transcoded to web-optimized formats (e.g. H.264/AAC MP4 under Meta WhatsApp's 16 MB limit) and hosted on the Cloudflare R2 public bucket.
+- Raw video dumps (`Video/`) and camera photo folders (`Photo/`) are strictly git-ignored to protect repository size and prevent raw asset leaks.
 - Create shared WebP presets: thumb for lists, normal for detail, large only for print/render.
 - UI shows restrictions, preview, progress, replacement/removal, and retry.
 

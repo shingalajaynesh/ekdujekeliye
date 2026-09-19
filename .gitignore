@@ -57,6 +57,20 @@ Photos/
 photos/
 PHOTOS/
 
+# Video directories & raw video media files
+Video/
+video/
+VIDEO/
+Videos/
+videos/
+VIDEOS/
+*.MOV
+*.mov
+*.mp4
+*.mkv
+*.avi
+*.webm
+
 # Patch & diff dumps
 *.patch
 *.diff

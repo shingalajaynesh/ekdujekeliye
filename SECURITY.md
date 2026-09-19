@@ -96,6 +96,8 @@ Every change to this platform must adhere to the non-negotiable security laws do
 | **Idempotent Operations** | Payments, webhooks, digital passes, WhatsApp dispatches, ticket scans, archives, and migrations are strictly idempotent. |
 | **Environment Separation** | Production and test databases, Razorpay API keys, WhatsApp Cloud API phone numbers, and Cloudflare R2 storage credentials remain isolated and fail closed. |
 | **Media & Photo Privacy** | Attendee couple photos and pass assets are stored in isolated Cloudflare R2 object storage using signed, time-limited URLs with restricted public exposure. |
+| **Media Asset & Repository Security** | Raw camera photos (`Photo/`) and marketing video dumps (`Video/`) are strictly git-ignored to prevent repository bloat and prevent unintended asset leaks. |
+| **Broadcast & Data Privacy** | WhatsApp marketing dispatches enforce explicit marketing consent, recipient filtering, strict rate-limiting, masked phone numbers, and full audit logs in MongoDB. |
 | **Continuous Security** | Automated GitHub CI tests verify backend health and frontend build integrity on every commit and pull request. |
 
 ---

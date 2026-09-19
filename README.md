@@ -45,8 +45,11 @@ The platform contains a public website, event-admin workspace, super-admin comma
 ## Table of contents
 
 - [Product capabilities](#product-capabilities)
+- [Surat 2026 Guinness World Record & 5-Tier Architecture](#surat-2026-guinness-world-record--5-tier-architecture)
+- [Meta WhatsApp Broadcast & Communication Center](#meta-whatsapp-broadcast--communication-center)
 - [System architecture](#system-architecture)
 - [Core domain model](#core-domain-model)
+- [Payment & Pass Issuance Architecture](#payment--pass-issuance-architecture)
 - [Technology stack](#technology-stack)
 - [Repository structure](#repository-structure)
 - [Quick start](#quick-start)
@@ -75,6 +78,34 @@ The platform contains a public website, event-admin workspace, super-admin comma
 | Broadcasts | Audience preview, consent filtering, test mode, queued campaigns, delivery status, and campaign logs |
 | Media and storage | Private R2 uploads, WebP variants, signed access, legacy Cloudinary fallback, and Google Drive archive |
 | Administration | Dashboards, feedback, testimonials, settings, notifications, exports, backups, resource telemetry, and integration health |
+
+---
+
+## Surat 2026 Guinness World Record & 5-Tier Architecture
+
+The platform powers the **Surat 2026 World Record Couple Seminar** (25 October 2026 at Pandit Dindayal Upadhyay Indoor Stadium, Surat) with a dedicated 3,350 couples capacity (6,700 attendees).
+
+### Canonical Seating Tiers & Deliverables
+
+| Tier | Price | Badge | Subtitle | Deliverables & Inclusions |
+|---|---|---|---|---|
+| **Forever Love** | ₹4,999 | VVIP Front Row | *The Ultimate Ek Duje Ke Liye Experience* | **13 Items**: VVIP Front Row Seating, Personal Interaction with Manish Vaghasiya, Exclusive Couple Photo with MV, Ek Duje Ke Liye Book, Personalized Couple Photo Frame, **Love Candle**, Premium Couple Gift, Personalized Couple Planner, Hanuman Chalisa, Premium Pen, Premium Couple Bag, Promise Card, Thank You Card |
+| **Beloved** | ₹3,499 | Prime Executive | *A Premium Couple Experience* | **12 Items**: Prime Front View Seating, Stage Interaction with Manish Vaghasiya, Ek Duje Ke Liye Book, Couple Photo Frame, **Love Candle**, Special Couple Gift, Relationship Workbook, Hanuman Chalisa, Pen, Couple Bag, Promise Card, Thank You Card |
+| **Pure Love** | ₹2,999 | Center Heart | *Closer to the Stage, Closer to the Experience* | **9 Items**: Near-Stage Couple Seating, Ek Duje Ke Liye Book, Golden Rose, **Love Candle**, Relationship Workbook, Pen, Couple Bag, Promise Card, Thank You Card |
+| **Warm Hug** | ₹1,499 | Classic Couple | *A Beautiful Experience for Two* | **8 Items**: Classic Couple Seating, Golden Rose, **Love Candle**, Relationship Workbook, Pen, Couple Bag, Promise Card, Thank You Card |
+| **Heartbeat** | ₹999 | World Record Couple Pass | *Be Part of History Together* | **7 Items**: World Record Couple Seating, Golden Rose, Relationship Workbook, Pen, Couple Bag, Promise Card, Thank You Card *(Notice: MV Signature Love Candle is not included in this tier)* |
+
+---
+
+## Meta WhatsApp Broadcast & Communication Center
+
+Ek Duje Ke Liye includes an enterprise-grade WhatsApp Marketing & Communication pipeline powered by the official **Meta WhatsApp Cloud API (v26.0)**.
+
+- **High-Impact Marketing Broadcasts**: Supports registered and Meta-approved templates with hosted HD Video (`.mp4`) and Image banners on Cloudflare R2 CDN (`pub-b443f0b5d5cd4f0e854c148656b56760.r2.dev`).
+- **Real-Time EventOS Dashboard Integration**: Every dispatched broadcast message is persisted to MongoDB `whatsapp_messages` collection with its Meta `providerMessageId` (`wamid`), masked phone, couple name, and idempotency key.
+- **Two-Way Webhook Tracking**: Meta inbound webhooks automatically update message status to `DELIVERED`, `READ` (Confirmed Blue Ticks), or `FAILED` with provider error classification.
+- **Safe Execution & Throttling**: Batch concurrency (5 concurrent requests with 200ms pacing = ~20 msgs/sec), automatic exponential backoff on Meta rate limits (`#130429`, `#80007`), and persistent state files to guarantee 100% idempotency.
+- **Audience Previews & Exclusions**: Automated extraction, verification, sanitization, and dummy phone number exclusion from PDF/CSV contact rosters.
 
 ## System architecture
 
@@ -145,6 +176,105 @@ Important invariants:
 - The backend owns price, capacity, authorization, payment truth, consent, and state transitions.
 - Payment, webhook, pass, message, scan, archive, and migration operations are idempotent.
 - Business scheduling is calculated in `Asia/Kolkata`; stored timestamps are UTC.
+
+---
+
+## Payment & Pass Issuance Architecture
+
+The platform implements an end-to-end, zero-trust financial ledger and pass issuance workflow. Pricing, ticket quotas, and state transitions are strictly controlled on the backend, combining synchronous client payment verification with asynchronous signed Razorpay webhooks for fail-safe settlement.
+
+### End-to-End Payment & Fulfillment Lifecycle Graph
+
+```mermaid
+flowchart TD
+    classDef client fill:#EFF6FF,stroke:#3B82F6,stroke-width:1.5px,color:#1E3A8A;
+    classDef backend fill:#F0FDF4,stroke:#22C55E,stroke-width:1.5px,color:#14532D;
+    classDef rzp fill:#FEF3C7,stroke:#F59E0B,stroke-width:1.5px,color:#78350F;
+    classDef db fill:#F5F3FF,stroke:#8B5CF6,stroke-width:1.5px,color:#4C1D95;
+    classDef out fill:#FFF1F2,stroke:#F43F5E,stroke-width:1.5px,color:#881337;
+
+    subgraph Client["1. Client Browser (Next.js 16)"]
+        User["Couple Selects Tier & Submits Details"]:::client
+        CheckoutModal["Razorpay Checkout Modal<br/>(UPI / Card / NetBanking)"]:::client
+        SuccessScreen["Payment Verified Screen &<br/>Digital Pass Viewer"]:::client
+    end
+
+    subgraph BackendAPI["2. Authoritative Backend (Express & Services)"]
+        PriceCheck["Authoritative Price & Capacity Validation<br/>(Capacity Policy & Promo Code Service)"]:::backend
+        OrderGen["Order Creation Engine<br/>(Razorpay SDK: Currency INR, Amount in Paise)"]:::backend
+        SigVerify["Cryptographic Verification<br/>(HMAC SHA-256 Signature Matching)"]:::backend
+        LedgerLock["Idempotent Ledger & State Locking<br/>(Transition to APPROVED / PAID)"]:::backend
+        PassGen["Digital Pass & Security Engine<br/>(HMAC-Signed QR Token, Gate & Seat Allocation)"]:::backend
+    end
+
+    subgraph Gateway["3. Payment Gateway (Razorpay API)"]
+        RZPOrder["Razorpay Orders API"]:::rzp
+        BankSwitch["Banking Network / UPI Switch"]:::rzp
+        WebhookQueue["Signed Webhook Worker<br/>(payment.captured event)"]:::rzp
+    end
+
+    subgraph Database["4. MongoDB Atlas (ekdujekeliye / ekdujekeliye_oct25)"]
+        SubDB[("Submissions Collection<br/>(inquiryId, paymentId, status)")]:::db
+        ProgDB[("Program Collection<br/>(zones, bookedCouples, capacity)")]:::db
+        PayDB[("Payments Collection<br/>(ledger, orderId, signature)")]:::db
+        HookDB[("WebhookEvents Collection<br/>(idempotency key & raw payload)")]:::db
+    end
+
+    subgraph Delivery["5. Post-Payment Fulfillment & Gate Operations"]
+        MetaAPI["Meta WhatsApp Cloud API (v26.0)"]:::out
+        AttendeeWhatsApp["WhatsApp Pass & Welcome Notification"]:::out
+        GateScanner["Gate Admission Scanner<br/>(Online / Offline QR Check)"]:::out
+    end
+
+    %% Step-by-Step Flow
+    User -->|1. Submit Registration| PriceCheck
+    PriceCheck -->|2. Verify remaining capacity| ProgDB
+    PriceCheck -->|3. Request Order| OrderGen
+    OrderGen -->|4. POST /orders| RZPOrder
+    RZPOrder -->|5. Return razorpay_order_id| OrderGen
+    OrderGen -->|6. Initialize Checkout| CheckoutModal
+
+    CheckoutModal -->|7. Authorize & Pay| BankSwitch
+    BankSwitch -->|8. Payment Authorized| CheckoutModal
+    CheckoutModal -->|9. POST /verify-payment| SigVerify
+
+    BankSwitch -.->|Parallel Webhook| WebhookQueue
+    WebhookQueue -.->|POST /api/payments/webhook| HookDB
+    HookDB -.->|Verify Webhook Signature| SigVerify
+
+    SigVerify -->|10. Signature Validated| LedgerLock
+    LedgerLock -->|11. Record Transaction| PayDB
+    LedgerLock -->|12. Update Status -> APPROVED| SubDB
+    LedgerLock -->|13. Increment bookedCouples| ProgDB
+    LedgerLock -->|14. Trigger Pass Issuance| PassGen
+
+    PassGen -->|15. Return Pass Data & QR| SuccessScreen
+    PassGen -->|16. Dispatch Pass Message| MetaAPI
+    MetaAPI -->|17. Deliver Pass on WhatsApp| AttendeeWhatsApp
+
+    SuccessScreen -->|18. Present Pass at Stadium Gate| GateScanner
+    GateScanner -->|19. Validate Signed QR Token| SubDB
+```
+
+### Architectural Principles & Safeguards
+
+1. **Server-Authoritative Price & Capacity Validation:**
+   - Client prices or discounts are never trusted. `capacity.policy.js` evaluates real-time booked counts against zone capacities before order creation.
+   - For zoned events, `resolveAuthoritativePrice()` looks up the canonical database zone price, verifies promo coupon validity via `promo.service.js`, and sets the order amount in Indian paise (`₹1 = 100 paise`).
+2. **Cryptographic Payment Signature Verification:**
+   - Both client redirects (`/api/payments/verify`) and webhook notifications (`/api/payments/webhook`) calculate an HMAC SHA-256 digest over `${razorpay_order_id}|${razorpay_payment_id}` using `RAZORPAY_KEY_SECRET`.
+   - Any signature mismatch immediately throws an unauthorized error, aborting fulfillment.
+3. **Dual-Channel Settlement & Webhook Idempotency:**
+   - Payments converge reliably even if a user closes their browser before redirection: the background Razorpay webhook worker catches `payment.captured` and reconciles the transaction.
+   - The `WebhookEvent` collection deduplicates incoming payloads using the webhook event ID, ensuring no duplicate credits or double pass issuance can occur.
+4. **Idempotent Ledger & State Locking:**
+   - Registrations transition atomically from `PENDING_PAYMENT` to `APPROVED` / `PAID`.
+   - The zone's `bookedCouples` count is incremented atomically using MongoDB's `$inc` operator, preventing overbooking race conditions during high-volume flash registrations.
+5. **Tamper-Proof Digital Pass Generation:**
+   - When payment succeeds, `qrPassService` generates a signed digital pass with an embedded HMAC-SHA256 signature containing `inquiryId`, couple names, event date, designated gate (e.g. `Gate B1`), and zone tier.
+   - The pass can be verified offline by gate scanners using the platform's public key without requiring live stadium internet access.
+6. **Instant Multi-Channel WhatsApp Delivery:**
+   - The pass link and confirmation details are instantly dispatched to both partners via Meta Cloud API using utility-approved templates, backed by delivery, read, and failure tracking.
 
 ## Technology stack
 

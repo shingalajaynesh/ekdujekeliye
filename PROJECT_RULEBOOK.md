@@ -330,6 +330,7 @@ Any change must:
 - Launch is a queued batch, not a synchronous loop in an HTTP request.
 - Provide progress, sent/delivered/read/failed counts, pause/stop policy, and per-message logs.
 - Test mode can send only to configured allowlisted recipients and must be visibly labeled `MOCK`/test.
+- Every broadcast dispatch (CLI or UI) must persist each message to MongoDB `whatsapp_messages` with `providerMessageId` (`wamid`), masked phone, customer name, template details, and idempotency key to ensure EventOS visibility and Meta webhook delivery/read tracking.
 
 ## 9. Media, upload, storage, and archive rules
 
@@ -339,6 +340,7 @@ Any change must:
 - Upload session binds expected owner/event/purpose/content type/size and expires quickly.
 - Completion verifies object existence, metadata, and ownership before saving a reference.
 - Keep private couple photos/payment proofs private; public CDN is only for explicitly public assets.
+- Marketing video headers must be web-optimized (under Meta's 16 MB WhatsApp limit) and hosted on Cloudflare R2 public CDN. Raw video dumps (`Video/`) and camera photos (`Photo/`) are strictly git-ignored.
 - Use opaque keys, not names or phone numbers, in storage paths.
 - Create and use shared presets: thumb for lists, normal for detail, large only for print/render.
 
