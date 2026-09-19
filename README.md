@@ -175,8 +175,8 @@ flowchart TB
     ModuleRouter -->|Signed URL Fetch / WebP Stream| CloudflareR2
     CommWorker -->|Send Template Messages| MetaCloud
     AdminPortal -->|Marketing Broadcasts| MetaCloud
-    AppGateway <--|Inbound Status & Blue Ticks| MetaCloud
-    AppGateway <--|payment.captured Webhook| RazorpayGW
+    MetaCloud -->|Inbound Status & Blue Ticks| AppGateway
+    RazorpayGW -->|payment.captured Webhook| AppGateway
     ImagePipeline -->|Persist Cards & Badges| CloudflareR2
     ModuleRouter -->|Post-Event Deep Archival| GoogleDrive
 ```
