@@ -158,8 +158,9 @@ export function PhonePeQrModal({
   const [upiUri, setUpiUri] = useState<string>('');
   const [amount, setAmount] = useState<number>(initialAmount);
   const [originalPrice, setOriginalPrice] = useState<number>(initialAmount);
-  const [vpa, setVpa] = useState<string>('Q240427916@ybl');
-  const [merchantName, setMerchantName] = useState<string>('SEVEN HEAVEN SUPER MART');
+  const [vpa, setVpa] = useState<string>('eqt2601873121@equitas');
+  const [merchantName, setMerchantName] = useState<string>('VISHWASTRADING');
+  const [qrImageUrl, setQrImageUrl] = useState<string>('/images/oct25_payment_qr.jpeg');
   const [zoneName, setZoneName] = useState<string>(initialZoneName || '');
   const [gate, setGate] = useState<string>(initialGate || '');
 
@@ -206,6 +207,7 @@ export function PhonePeQrModal({
       setAmount(data.amount);
       if (data.vpa) setVpa(data.vpa);
       if (data.merchantName) setMerchantName(data.merchantName);
+      if (data.qrImageUrl) setQrImageUrl(data.qrImageUrl);
       if (data.zoneName) setZoneName(data.zoneName);
       if (data.gate) setGate(data.gate);
 
@@ -561,30 +563,23 @@ export function PhonePeQrModal({
                   )}
                 </div>
 
-                {/* Scannable Clean QR Code */}
-                <div className="inline-block bg-white p-3 rounded-xl border border-slate-200 shadow-xs">
-                  {loadingQr ? (
-                    <div className="w-[190px] h-[190px] flex flex-col items-center justify-center gap-2">
-                      <div className="w-6 h-6 border-2 border-slate-300 border-t-slate-800 rounded-full animate-spin" />
-                      <span className="text-[11px] font-medium text-slate-600">
-                        Generating QR...
-                      </span>
-                    </div>
-                  ) : qrDataUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={qrDataUrl}
-                      alt="Payment UPI QR Code"
-                      className="w-[190px] h-[190px] rounded-lg mx-auto block object-contain"
-                    />
-                  ) : (
-                    <div className="w-[190px] h-[190px] flex items-center justify-center text-xs text-rose-600 font-medium">
-                      Failed to load QR
-                    </div>
-                  )}
+                {/* Scannable Official Vishvas Equitas QR Code */}
+                <div className="inline-block bg-white p-3 rounded-2xl border-2 border-slate-200 shadow-sm text-center">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={qrImageUrl || '/images/oct25_payment_qr.jpeg'}
+                    alt="Official Vishvas UPI QR Code"
+                    className="w-[205px] h-auto max-h-[255px] rounded-xl mx-auto block object-contain shadow-2xs"
+                  />
+                  <div className="text-xs font-bold text-slate-800 mt-2 tracking-wide">
+                    VISHWAS TRADING
+                  </div>
+                  <div className="text-[11px] text-slate-500 font-medium">
+                    Equitas Small Finance Bank
+                  </div>
                 </div>
 
-                <div className="text-xs text-slate-600 mt-2.5 font-medium">
+                <div className="text-xs text-slate-600 mt-2 font-medium">
                   Scan QR code with Google Pay, PhonePe, Paytm, or any UPI app
                 </div>
               </div>
@@ -726,31 +721,31 @@ export function PhonePeQrModal({
                 )}
 
                 {/* 12-DIGIT UTR INPUT */}
-                <div className="border border-slate-200 rounded-xl p-3 bg-slate-50 space-y-2 text-xs">
-                  <div className="flex items-center justify-between text-slate-700">
-                    <span className="font-semibold text-slate-800">
-                      Paid but not detected yet?
+                <div className="border-2 border-emerald-300 bg-emerald-50/50 rounded-xl p-3.5 space-y-2 text-xs">
+                  <div className="flex items-center justify-between text-slate-800">
+                    <span className="font-bold text-slate-900 text-xs sm:text-sm flex items-center gap-1.5">
+                      <span className="text-base">⚡</span> Paid? Enter 12-Digit UTR to get Pass:
                     </span>
-                    <span className="text-[11px] font-mono text-slate-500">12-Digit UTR</span>
+                    <span className="text-[10px] font-mono font-bold bg-emerald-200 text-emerald-900 px-2 py-0.5 rounded-full">12-Digit Ref</span>
                   </div>
-                  <p className="text-[11px] text-slate-500 leading-tight">
-                    Enter the 12-digit UTR / UPI Reference Number from your payment app receipt:
+                  <p className="text-[11px] text-slate-600 leading-snug">
+                    પેમેન્ટ કર્યા પછી તમારી Google Pay / PhonePe / Paytm એપની રસીદમાંથી 12-અંકનો <b>UTR / UPI Ref</b> નંબર અહીં દાખલ કરો:
                   </p>
                   <form onSubmit={handleVerifyWithUtr} className="flex gap-2">
                     <input
                       type="text"
-                      maxLength={16}
+                      maxLength={18}
                       value={utrInput}
                       onChange={(e) => setUtrInput(e.target.value.trim())}
-                      placeholder="e.g. 626047680204"
-                      className="flex-1 px-3 py-1.5 text-xs font-mono font-semibold bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-slate-800 focus:ring-1 focus:ring-slate-800 text-slate-900"
+                      placeholder="e.g. 626315339547"
+                      className="flex-1 px-3 py-2 text-xs font-mono font-bold bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 text-slate-900 shadow-xs"
                     />
                     <button
                       type="submit"
                       disabled={verifyingUtr || !utrInput.trim()}
-                      className="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white text-xs font-bold rounded-lg transition-colors cursor-pointer whitespace-nowrap shadow-xs"
                     >
-                      {verifyingUtr ? 'Verifying...' : 'Verify UTR'}
+                      {verifyingUtr ? 'Verifying...' : 'Confirm & Get Pass →'}
                     </button>
                   </form>
                 </div>

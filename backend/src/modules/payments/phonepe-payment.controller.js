@@ -68,6 +68,7 @@ export async function createPhonePeQr(req, res) {
       amount,
       vpa: phonePeService.vpa,
       merchantName: phonePeService.merchantName,
+      qrImageUrl: '/images/oct25_payment_qr.jpeg',
       promoCode: registration.promoCode || null,
       zoneName: registration.zoneName || null,
       gate: registration.gate || null
@@ -134,45 +135,83 @@ export async function verifyPhonePePayment(req, res) {
 
     const expectedAmount = Number(registration.payment?.amount || registration.zonePrice || 0);
     const minTimestamp = new Date(registration.promoCode?.appliedAt || registration.createdAt).getTime();
+    const cleanUtr = utr ? String(utr).trim().toUpperCase() : null;
+
+    if (cleanUtr) {
+      const isValidUtr = /^[A-Z0-9]{10,22}$/i.test(cleanUtr);
+      if (!isValidUtr) {
+        return res.status(400).json({
+          error: 'Invalid UTR format. Please enter the 12-digit UPI reference number from your payment app receipt.',
+          code: 'INVALID_UTR_FORMAT'
+        });
+      }
+    }
 
     // Gather all captured/claimed transaction IDs across both DBs to prevent double-spending
-    const [octPayments, priPayments] = await Promise.all([
-      getOct25Database().Payment.find({ status: 'captured' }).select('paymentId orderId').lean().catch(() => []),
-      Payment.find({ status: 'captured' }).select('paymentId orderId').lean().catch(() => [])
+    const [octPayments, priPayments, octRegs, priRegs] = await Promise.all([
+      getOct25Database().Payment.find({ status: 'captured' }).select('paymentId orderId rawResponse').lean().catch(() => []),
+      Payment.find({ status: 'captured' }).select('paymentId orderId rawResponse').lean().catch(() => []),
+      cleanUtr ? getOct25Database().Registration.find({ 'payment.utr': cleanUtr, inquiryId: { $ne: registration.inquiryId } }).select('inquiryId').lean().catch(() => []) : [],
+      cleanUtr ? Registration.find({ 'payment.utr': cleanUtr, inquiryId: { $ne: registration.inquiryId } }).select('inquiryId').lean().catch(() => []) : []
     ]);
+
     const claimedTxIds = new Set([
       ...octPayments.map((p) => p.paymentId),
       ...octPayments.map((p) => p.orderId),
+      ...octPayments.map((p) => p.rawResponse?.utr),
       ...priPayments.map((p) => p.paymentId),
-      ...priPayments.map((p) => p.orderId)
+      ...priPayments.map((p) => p.orderId),
+      ...priPayments.map((p) => p.rawResponse?.utr)
     ].filter(Boolean));
 
-    // 2. Query PhonePe transactions via ppp.net.in with enhanced multi-app & UTR matching
-    const matchingTx = await phonePeService.findMatchingTransaction({
-      inquiryId: registration.inquiryId,
-      expectedAmount,
-      minTimestamp,
-      utr,
-      claimedTxIds
-    });
+    // If UTR is provided, verify it has not been claimed by another registration
+    if (cleanUtr) {
+      const isClaimedByOther = (claimedTxIds.has(cleanUtr) && !octPayments.some(p => p.paymentId === cleanUtr && p.inquiryId === registration.inquiryId) && !priPayments.some(p => p.paymentId === cleanUtr && p.inquiryId === registration.inquiryId)) ||
+        (octRegs && octRegs.length > 0) ||
+        (priRegs && priRegs.length > 0);
 
-    if (!matchingTx) {
+      if (isClaimedByOther) {
+        return res.status(400).json({
+          error: 'This UPI UTR / Reference Number was already claimed by another registration.',
+          code: 'TRANSACTION_ALREADY_CLAIMED'
+        });
+      }
+    }
+
+    // 2. Query PhonePe transactions via ppp.net.in with enhanced multi-app & UTR matching
+    let matchingTx = null;
+    try {
+      matchingTx = await phonePeService.findMatchingTransaction({
+        inquiryId: registration.inquiryId,
+        expectedAmount,
+        minTimestamp,
+        utr: cleanUtr,
+        claimedTxIds
+      });
+    } catch (pollErr) {
+      console.warn('[PhonePe Controller] Polling lookup notice:', pollErr.message);
+    }
+
+    if (!matchingTx && !cleanUtr) {
       return res.json({
         success: false,
         isPaid: false,
         status: registration.status,
         inquiryId: registration.inquiryId,
-        message: 'પેમેન્ટ હજી મળ્યું નથી. જો ખાતામાંથી રકમ કપાઈ ગઈ હોય તો થોડી ક્ષણોમાં આપોઆપ કન્ફર્મ થઈ જશે. અથવા નીચે તમારો 12-અંકનો UTR / UPI Ref દાખલ કરો.'
+        message: 'પેમેન્ટ હજી મળ્યું નથી. જો તમારા ખાતામાંથી રકમ કપાઈ ગઈ હોય તો નીચે તમારો 12-અંકનો UTR / UPI Ref નંબર દાખલ કરીને "Confirm Payment with UTR" પર ક્લિક કરો.'
       });
     }
 
     // 3. Strict Replay & Double-Spend Guard: Check if transactionId was already consumed
     const { Payment: TargetPmtModel } = resolveModelsForEvent(registration.programId);
-    const txId = matchingTx.transactionId || matchingTx.unitId;
+    const txId = matchingTx ? (matchingTx.transactionId || matchingTx.unitId) : cleanUtr;
+    const finalAmount = matchingTx ? (Number(matchingTx.amount) / 100) : expectedAmount;
+    const paymentTimestamp = new Date(matchingTx?.transactionDate || Date.now());
+
     const existingPayment = await TargetPmtModel.findOne({ paymentId: txId });
     if (existingPayment && existingPayment.inquiryId !== registration.inquiryId) {
       return res.status(400).json({
-        error: 'This PhonePe transaction was already claimed by another registration.',
+        error: 'This payment transaction was already claimed by another registration.',
         code: 'TRANSACTION_ALREADY_CLAIMED'
       });
     }
@@ -182,16 +221,22 @@ export async function verifyPhonePePayment(req, res) {
       { paymentId: txId },
       {
         paymentId: txId,
-        orderId: matchingTx.merchantOrderId || matchingTx.merchantTransactionId || registration.inquiryId,
+        orderId: matchingTx?.merchantOrderId || matchingTx?.merchantTransactionId || registration.inquiryId,
         inquiryId: registration.inquiryId,
         eventId: registration.programId,
-        amount: Number(matchingTx.amount) / 100,
+        amount: finalAmount,
         currency: 'INR',
         status: 'captured',
         method: 'upi',
         provider: 'phonepe',
-        rawResponse: matchingTx,
-        capturedAt: new Date(matchingTx.transactionDate || Date.now())
+        rawResponse: matchingTx || {
+          utr: cleanUtr,
+          mode: 'upi_qr_utr',
+          payeeVpa: phonePeService.vpa,
+          payeeMerchantName: phonePeService.merchantName,
+          verifiedAt: new Date()
+        },
+        capturedAt: paymentTimestamp
       },
       { upsert: true, new: true }
     );
@@ -203,7 +248,10 @@ export async function verifyPhonePePayment(req, res) {
     }
     registration.payment.status = 'captured';
     registration.payment.provider = 'phonepe';
-    registration.payment.paidAt = new Date(matchingTx.transactionDate || Date.now());
+    if (cleanUtr) {
+      registration.payment.utr = cleanUtr;
+    }
+    registration.payment.paidAt = paymentTimestamp;
     registration.payment.attempts = (registration.payment.attempts || 0) + 1;
 
     await registration.save();

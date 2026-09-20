@@ -15,7 +15,6 @@ export const createOrder = async (req, res) => {
     const result = await paymentService.createOrder({ inquiryId, customerToken });
     res.json({
       success: true,
-      keyId: getRazorpayKeyId(),
       ...result
     });
   } catch (err) {

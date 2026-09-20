@@ -31,8 +31,12 @@ export class PhonePeService {
     const cleanInquiryId = String(inquiryId).trim().toUpperCase();
     const formattedAmount = Number(amount).toFixed(2);
 
-    // Standard NPCI UPI URI Specification
-    return `upi://pay?pa=${encodeURIComponent(cleanVpa)}&pn=${encodeURIComponent(cleanPayee)}&am=${formattedAmount}&cu=INR&tn=${encodeURIComponent(cleanInquiryId)}`;
+    // Standard NPCI UPI URI Specification with verified merchant parameters
+    let uri = `upi://pay?pa=${encodeURIComponent(cleanVpa)}&pn=${encodeURIComponent(cleanPayee)}&am=${formattedAmount}&cu=INR&tn=${encodeURIComponent(cleanInquiryId)}`;
+    if (cleanVpa.includes('equitas')) {
+      uri += '&mode=01&orgid=159756&purpose=00&medium=03&mid=9265378494&mtid=9265378494&mc=5411';
+    }
+    return uri;
   }
 
   /**

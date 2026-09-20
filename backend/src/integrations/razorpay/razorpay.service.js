@@ -8,12 +8,16 @@ export const isOct25Event = (eventOrId = null) => {
     const s = eventOrId.trim();
     return (
       s === env.OCT25_DB_NAME ||
-      s === 'oct25'
+      s === 'oct25' ||
+      s === 'prog-25oct-mega-seminar-2026' ||
+      s === 'couple-seminar-25-october-2026' ||
+      s.includes('25oct') ||
+      s.includes('oct25')
     );
   }
   if (typeof eventOrId === 'object') {
     if (eventOrId.razorpayAccount === 'oct25' || eventOrId.paymentAccount === 'oct25') return true;
-    if ((env.OCT25_DB_NAME && eventOrId.targetDatabase === env.OCT25_DB_NAME) || eventOrId.isOct25 === true) return true;
+    if ((env.OCT25_DB_NAME && eventOrId.targetDatabase === env.OCT25_DB_NAME) || eventOrId.isOct25 === true || eventOrId.isMegaEvent === true) return true;
     if (eventOrId.id && isOct25Event(eventOrId.id)) return true;
     if (eventOrId.slug && isOct25Event(eventOrId.slug)) return true;
     if (eventOrId.programId && isOct25Event(eventOrId.programId)) return true;
