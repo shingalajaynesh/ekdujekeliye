@@ -6,105 +6,8 @@ import toast from 'react-hot-toast';
 import { API_BASE_URL } from '../../../config';
 
 /* =========================================================================
-   CLEAN HIGH-FIDELITY OFFICIAL BRAND & UI SVG ICONS
+   CLEAN UI SVG ICONS (NO AI ICONS)
    ========================================================================= */
-
-const GooglePayIcon = ({ className = 'w-5 h-5' }: { className?: string }) => (
-  <svg className={className} viewBox="0 0 24 24" fill="none">
-    <path
-      d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-      fill="#4285F4"
-    />
-    <path
-      d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-      fill="#34A853"
-    />
-    <path
-      d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-      fill="#FBBC05"
-    />
-    <path
-      d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-      fill="#EA4335"
-    />
-  </svg>
-);
-
-const PhonePeIcon = ({ className = 'w-5 h-5' }: { className?: string }) => (
-  <svg className={className} viewBox="0 0 24 24" fill="none">
-    <rect width="24" height="24" rx="6" fill="#5F259F" />
-    <path
-      d="M14.5 7h-4.5c-1.5 0-2.8 1.2-2.8 2.8v8.2c0 .5.4.9.9.9h1.5c.5 0 .9-.4.9-.9v-2.5h2.5c2.5 0 4.5-2 4.5-4.5S15.5 7 14.5 7zm0 6h-2.5v-3.5h2.5c1 0 1.8.8 1.8 1.8s-.8 1.7-1.8 1.7z"
-      fill="#FFFFFF"
-    />
-  </svg>
-);
-
-const PaytmIcon = ({ className = 'w-5 h-5' }: { className?: string }) => (
-  <svg className={className} viewBox="0 0 24 24" fill="none">
-    <rect width="24" height="24" rx="6" fill="#002E6E" />
-    <text
-      x="12"
-      y="15.5"
-      fontSize="7.5"
-      fontWeight="800"
-      textAnchor="middle"
-      fill="#00BAF2"
-      fontFamily="system-ui, -apple-system, sans-serif"
-    >
-      Paytm
-    </text>
-  </svg>
-);
-
-const BhimIcon = ({ className = 'w-5 h-5' }: { className?: string }) => (
-  <svg className={className} viewBox="0 0 24 24" fill="none">
-    <rect width="24" height="24" rx="6" fill="#0A5C36" />
-    <path d="M7 8l5 8 5-8H7z" fill="#F47920" />
-    <path d="M12 12l-2.5 4h5L12 12z" fill="#FFFFFF" />
-  </svg>
-);
-
-const UniversalUpiIcon = ({ className = 'w-5 h-5' }: { className?: string }) => (
-  <svg className={className} viewBox="0 0 24 24" fill="none">
-    <rect width="24" height="24" rx="6" fill="#0F172A" />
-    <path
-      d="M6.5 16.5L12 7.5L17.5 16.5H6.5Z"
-      stroke="#00D09C"
-      strokeWidth="2"
-      strokeLinejoin="round"
-    />
-    <path
-      d="M12 11.5L9.5 15.5H14.5L12 11.5Z"
-      fill="#FFFFFF"
-    />
-  </svg>
-);
-
-const QrScanIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
-  <svg
-    className={className}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <rect width="5" height="5" x="3" y="3" rx="1" />
-    <rect width="5" height="5" x="16" y="3" rx="1" />
-    <rect width="5" height="5" x="3" y="16" rx="1" />
-    <path d="M21 16v3a2 2 0 0 1-2 2h-3" />
-    <path d="M21 21v.01" />
-    <path d="M12 7v3a2 2 0 0 1-2 2H7" />
-    <path d="M3 12h.01" />
-    <path d="M12 3h.01" />
-    <path d="M12 16v.01" />
-    <path d="M16 12h1" />
-    <path d="M21 12v.01" />
-    <path d="M12 21v-4" />
-  </svg>
-);
 
 const CheckIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
   <svg
@@ -205,6 +108,31 @@ const ShieldCheckIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
   >
     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
     <path d="m9 12 2 2 4-4" />
+  </svg>
+);
+
+const QrScanIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+  <svg
+    className={className}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <rect width="5" height="5" x="3" y="3" rx="1" />
+    <rect width="5" height="5" x="16" y="3" rx="1" />
+    <rect width="5" height="5" x="3" y="16" rx="1" />
+    <path d="M21 16v3a2 2 0 0 1-2 2h-3" />
+    <path d="M21 21v.01" />
+    <path d="M12 7v3a2 2 0 0 1-2 2H7" />
+    <path d="M3 12h.01" />
+    <path d="M12 3h.01" />
+    <path d="M12 16v.01" />
+    <path d="M16 12h1" />
+    <path d="M21 12v.01" />
+    <path d="M12 21v-4" />
   </svg>
 );
 
@@ -581,6 +509,7 @@ export function PhonePeQrModal({
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/95 p-1.5 flex items-center justify-center flex-shrink-0 shadow-sm">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/logo.png"
                   alt="Ek Duje Ke Liye Logo"
@@ -676,9 +605,40 @@ export function PhonePeQrModal({
         </div>
 
         {/* =========================================================================
+            ACCEPTED OFFICIAL APPS STRIP
+            ========================================================================= */}
+        <div className="bg-white px-4 sm:px-6 py-2 border-b border-slate-200 flex items-center justify-between gap-2 text-xs">
+          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+            Official Apps:
+          </span>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <div className="w-5 h-5 flex items-center justify-center" title="Official PhonePe">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/images/payment-icons/phonepe-icon.svg" alt="PhonePe" className="w-full h-full object-contain" />
+            </div>
+            <div className="w-5 h-5 flex items-center justify-center" title="Official Google Pay">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/images/payment-icons/google-pay-icon.svg" alt="Google Pay" className="w-full h-full object-contain" />
+            </div>
+            <div className="h-3.5 w-auto flex items-center justify-center" title="Official Paytm">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/images/payment-icons/paytm.svg" alt="Paytm" className="h-full w-auto object-contain" />
+            </div>
+            <div className="h-3 w-auto flex items-center justify-center" title="Official BHIM">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/images/payment-icons/bhim.svg" alt="BHIM" className="h-full w-auto object-contain" />
+            </div>
+            <div className="h-3.5 w-auto flex items-center justify-center" title="Official NPCI UPI">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/images/payment-icons/upi.svg" alt="UPI" className="h-full w-auto object-contain" />
+            </div>
+          </div>
+        </div>
+
+        {/* =========================================================================
             MODAL BODY CONTENT
             ========================================================================= */}
-        <div className="p-4 sm:p-6 space-y-4 max-h-[72vh] overflow-y-auto">
+        <div className="p-4 sm:p-6 space-y-4 max-h-[70vh] overflow-y-auto">
           {isPaidSuccess ? (
             /* SUCCESS VIEW */
             <div className="text-center py-8 space-y-4 animate-in fade-in zoom-in-95 duration-200">
@@ -700,7 +660,7 @@ export function PhonePeQrModal({
             </div>
           ) : (
             <>
-              {/* SECTION: 1-TAP UPI APP SELECTION (PRIMARY VIEW) */}
+              {/* SECTION: 1-TAP UPI APP SELECTION (PRIMARY VIEW WITH PURE OFFICIAL ICONS) */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider">
@@ -721,20 +681,25 @@ export function PhonePeQrModal({
                 ) : (
                   <div className="grid grid-cols-1 gap-2.5">
                     
-                    {/* 1. PhonePe Option */}
+                    {/* 1. Official PhonePe Option */}
                     <a
                       href={phonePeIntentUrl}
                       onClick={() => handleUpiAppClick('PhonePe')}
                       className="group flex items-center justify-between p-3 sm:p-3.5 rounded-xl border border-slate-200 bg-white hover:bg-purple-50/50 hover:border-purple-300 hover:shadow-sm transition-all cursor-pointer"
                     >
                       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 pr-2">
-                        <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-purple-50 flex items-center justify-center flex-shrink-0 border border-purple-100 group-hover:scale-105 transition-transform">
-                          <PhonePeIcon className="w-5 h-5 sm:w-6 sm:h-6" />
+                        <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-purple-50 flex items-center justify-center flex-shrink-0 border border-purple-100 group-hover:scale-105 transition-transform overflow-hidden p-1 shadow-2xs">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src="/images/payment-icons/phonepe-icon.svg"
+                            alt="Official PhonePe Logo"
+                            className="w-full h-full object-contain"
+                          />
                         </div>
                         <div className="text-left min-w-0">
                           <div className="text-sm font-bold text-slate-900 group-hover:text-purple-950 flex items-center gap-1.5 truncate">
                             <span>PhonePe</span>
-                            <span className="text-[10px] font-semibold bg-purple-100 text-purple-800 px-1.5 py-0.2 rounded flex-shrink-0">Fast</span>
+                            <span className="text-[10px] font-semibold bg-purple-100 text-purple-800 px-1.5 py-0.2 rounded flex-shrink-0">Official</span>
                           </div>
                           <div className="text-[11px] text-slate-500 font-medium truncate">
                             Pay directly via PhonePe app
@@ -747,15 +712,20 @@ export function PhonePeQrModal({
                       </div>
                     </a>
 
-                    {/* 2. Google Pay Option */}
+                    {/* 2. Official Google Pay Option */}
                     <a
                       href={gpayIntentUrl}
                       onClick={() => handleUpiAppClick('Google Pay')}
                       className="group flex items-center justify-between p-3 sm:p-3.5 rounded-xl border border-slate-200 bg-white hover:bg-blue-50/50 hover:border-blue-300 hover:shadow-sm transition-all cursor-pointer"
                     >
                       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 pr-2">
-                        <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-50 flex items-center justify-center flex-shrink-0 border border-blue-100 group-hover:scale-105 transition-transform">
-                          <GooglePayIcon className="w-5 h-5 sm:w-6 sm:h-6" />
+                        <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white flex items-center justify-center flex-shrink-0 border border-slate-200 group-hover:scale-105 transition-transform overflow-hidden p-1 shadow-2xs">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src="/images/payment-icons/google-pay-icon.svg"
+                            alt="Official Google Pay Logo"
+                            className="w-full h-full object-contain"
+                          />
                         </div>
                         <div className="text-left min-w-0">
                           <div className="text-sm font-bold text-slate-900 group-hover:text-blue-950 flex items-center gap-1.5 truncate">
@@ -773,15 +743,20 @@ export function PhonePeQrModal({
                       </div>
                     </a>
 
-                    {/* 3. Paytm Option */}
+                    {/* 3. Official Paytm Option */}
                     <a
                       href={paytmIntentUrl}
                       onClick={() => handleUpiAppClick('Paytm')}
                       className="group flex items-center justify-between p-3 sm:p-3.5 rounded-xl border border-slate-200 bg-white hover:bg-sky-50/50 hover:border-sky-300 hover:shadow-sm transition-all cursor-pointer"
                     >
                       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 pr-2">
-                        <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-sky-50 flex items-center justify-center flex-shrink-0 border border-sky-100 group-hover:scale-105 transition-transform">
-                          <PaytmIcon className="w-5 h-5 sm:w-6 sm:h-6" />
+                        <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white flex items-center justify-center flex-shrink-0 border border-slate-200 group-hover:scale-105 transition-transform overflow-hidden p-1 shadow-2xs">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src="/images/payment-icons/paytm-icon.svg"
+                            alt="Official Paytm Logo"
+                            className="w-full h-full object-contain"
+                          />
                         </div>
                         <div className="text-left min-w-0">
                           <div className="text-sm font-bold text-slate-900 group-hover:text-sky-950 truncate">
@@ -798,15 +773,20 @@ export function PhonePeQrModal({
                       </div>
                     </a>
 
-                    {/* 4. BHIM UPI Option */}
+                    {/* 4. Official BHIM UPI Option */}
                     <a
                       href={bhimIntentUrl}
                       onClick={() => handleUpiAppClick('BHIM UPI')}
                       className="group flex items-center justify-between p-3 sm:p-3.5 rounded-xl border border-slate-200 bg-white hover:bg-emerald-50/50 hover:border-emerald-300 hover:shadow-sm transition-all cursor-pointer"
                     >
                       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 pr-2">
-                        <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 flex items-center justify-center flex-shrink-0 border border-emerald-100 group-hover:scale-105 transition-transform">
-                          <BhimIcon className="w-5 h-5 sm:w-6 sm:h-6" />
+                        <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white flex items-center justify-center flex-shrink-0 border border-slate-200 group-hover:scale-105 transition-transform overflow-hidden p-1 shadow-2xs">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src="/images/payment-icons/bhim-icon.svg"
+                            alt="Official BHIM UPI Logo"
+                            className="w-full h-full object-contain"
+                          />
                         </div>
                         <div className="text-left min-w-0">
                           <div className="text-sm font-bold text-slate-900 group-hover:text-emerald-950 truncate">
@@ -823,15 +803,20 @@ export function PhonePeQrModal({
                       </div>
                     </a>
 
-                    {/* 5. Universal / Any Other UPI App */}
+                    {/* 5. Official Universal / Any Other UPI App */}
                     <a
                       href={universalUpiUrl}
                       onClick={() => handleUpiAppClick('UPI App')}
                       className="group flex items-center justify-between p-3 sm:p-3.5 rounded-xl border border-slate-300 bg-slate-50/60 hover:bg-slate-900 hover:border-slate-900 hover:text-white transition-all cursor-pointer"
                     >
                       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 pr-2">
-                        <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-200 flex items-center justify-center flex-shrink-0 border border-slate-300 group-hover:bg-slate-800 group-hover:border-slate-700 group-hover:scale-105 transition-all">
-                          <UniversalUpiIcon className="w-5 h-5 sm:w-6 sm:h-6" />
+                        <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white flex items-center justify-center flex-shrink-0 border border-slate-300 group-hover:bg-white group-hover:scale-105 transition-all overflow-hidden p-1.5 shadow-2xs">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src="/images/payment-icons/upi.svg"
+                            alt="Official NPCI UPI Logo"
+                            className="w-full h-full object-contain"
+                          />
                         </div>
                         <div className="text-left min-w-0">
                           <div className="text-sm font-bold text-slate-900 group-hover:text-white truncate">
