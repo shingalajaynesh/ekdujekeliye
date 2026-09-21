@@ -127,10 +127,10 @@ export class PhonePeService {
       return null;
     }
 
-    // Pass 1: Explicit UTR match (Highest Confidence when provided by user)
+    // Pass 1: Explicit UTR match (Strict Verification when provided by user)
     if (cleanUtr) {
       for (const t of transactions) {
-        if (t.paymentState !== 'COMPLETED') continue;
+        if (t.paymentState !== 'COMPLETED' && t.paymentState !== 'SUCCESS') continue;
         const txId = String(t.transactionId || t.unitId || '').trim();
         if (claimedTxIds.has(txId)) continue;
 
@@ -148,19 +148,28 @@ export class PhonePeService {
           .map((u) => String(u).replace(/[^A-Za-z0-9]/g, '').toUpperCase());
 
         if (candidateUtrs.some((u) => u === cleanUtr || u.endsWith(cleanUtr) || cleanUtr.endsWith(u))) {
-          if (Number(t.amount) === expectedPaise) {
-            return t;
+          const paidPaise = Number(t.amount || 0);
+          if (paidPaise < expectedPaise) {
+            return {
+              insufficientAmount: true,
+              amount: paidPaise,
+              expectedAmount: expectedPaise / 100,
+              transaction: t
+            };
           }
+          return t;
         }
       }
+      // CRITICAL: When user enters a specific UTR, do NOT fall back to auto-matching someone else's payment!
+      return null;
     }
 
     // Pass 2: Transaction Note / Merchant Order ID match (PhonePe App, Web, etc.)
     for (const t of transactions) {
-      if (t.paymentState !== 'COMPLETED') continue;
+      if (t.paymentState !== 'COMPLETED' && t.paymentState !== 'SUCCESS') continue;
       const txId = String(t.transactionId || t.unitId || '').trim();
       if (claimedTxIds.has(txId)) continue;
-      if (Number(t.amount) !== expectedPaise) continue;
+      if (Number(t.amount) < expectedPaise) continue;
 
       const note = String(t.transactionNote || t.merchantTransactionId || t.merchantOrderId || '').toUpperCase();
       if (note.includes(cleanInquiry)) {
@@ -173,10 +182,10 @@ export class PhonePeService {
     const earliestAllowed = (minTimestamp ? minTimestamp : Date.now()) - (30 * 60 * 1000); // 30 min window
 
     for (const t of transactions) {
-      if (t.paymentState !== 'COMPLETED') continue;
+      if (t.paymentState !== 'COMPLETED' && t.paymentState !== 'SUCCESS') continue;
       const txId = String(t.transactionId || t.unitId || '').trim();
       if (claimedTxIds.has(txId)) continue;
-      if (Number(t.amount) !== expectedPaise) continue;
+      if (Number(t.amount) < expectedPaise) continue;
 
       if (t.transactionDate && t.transactionDate < earliestAllowed) continue;
 

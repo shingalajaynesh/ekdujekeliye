@@ -200,24 +200,49 @@ export async function verifyPhonePePayment(req, res) {
       console.warn('[PhonePe Controller] Polling lookup notice:', pollErr.message);
     }
 
-    if (!matchingTx && !cleanUtr) {
+    // Strict UTR Verification: If attendee submitted a manual UTR, it MUST be confirmed in the bank ledger
+    if (cleanUtr) {
+      if (!matchingTx) {
+        return res.status(400).json({
+          success: false,
+          isPaid: false,
+          error: 'આ 12-અંકનો UTR / UPI Ref નંબર અમારા બેંક રેકોર્ડમાં મળ્યો નથી. કૃપા કરીને ખાતરી કરો કે પેમેન્ટ સફળ થયું છે અને તમારી Google Pay / PhonePe એપની રસીદમાંથી સાચો 12-અંકનો UTR નંબર દાખલ કરો.',
+          message: 'No matching transaction found for this UTR in bank records. Please verify the 12-digit UTR from your payment receipt.',
+          code: 'UTR_NOT_FOUND'
+        });
+      }
+
+      if (matchingTx.insufficientAmount) {
+        const actualPaid = Number(matchingTx.amount) / 100;
+        return res.status(400).json({
+          success: false,
+          isPaid: false,
+          error: `આ UTR માટે જમા થયેલ રકમ (₹${actualPaid}) ટિકિટની જરૂરી રકમ (₹${expectedAmount}) કરતાં ઓછી છે. પેમેન્ટ અમાન્ય છે.`,
+          message: `Paid amount (₹${actualPaid}) is less than required ticket price (₹${expectedAmount}). Payment cannot be approved.`,
+          code: 'PAYMENT_AMOUNT_INSUFFICIENT'
+        });
+      }
+    }
+
+    // If silent auto-poll and no matching payment detected yet
+    if (!matchingTx) {
       return res.json({
         success: false,
         isPaid: false,
         status: registration.status,
         inquiryId: registration.inquiryId,
-        message: 'પેમેન્ટ હજી મળ્યું નથી. જો તમારા ખાતામાંથી રકમ કપાઈ ગઈ હોય તો નીચે તમારો 12-અંકનો UTR / UPI Ref નંબર દાખલ કરીને "Confirm Payment with UTR" પર ક્લિક કરો.'
+        message: 'પેમેન્ટ હજી મળ્યું નથી. જો તમારા ખાતામાંથી રકમ કપાઈ ગઈ હોય તો નીચે તમારો 12-અંકનો UTR / UPI Ref નંબર દાખલ કરીને "Confirm & Get Pass" પર ક્લિક કરો.'
       });
     }
 
     // 3. Strict Replay & Double-Spend Guard: Check if transactionId was already consumed
     const { Payment: TargetPmtModel } = resolveModelsForEvent(registration.programId);
-    const txId = matchingTx ? (matchingTx.transactionId || matchingTx.unitId) : cleanUtr;
-    const finalAmount = matchingTx ? (Number(matchingTx.amount) / 100) : expectedAmount;
+    const txId = String(matchingTx.transactionId || matchingTx.unitId || matchingTx.utr || cleanUtr).trim();
+    const finalAmount = Number(matchingTx.amount) / 100;
     const paymentTimestamp = new Date(matchingTx?.transactionDate || Date.now());
 
     // Strict Amount Guard: Prevent ticket approval if paid amount is less than required price
-    if (matchingTx && finalAmount < expectedAmount) {
+    if (finalAmount < expectedAmount) {
       return res.status(400).json({
         error: `Paid amount (₹${finalAmount}) is less than the required ticket amount (₹${expectedAmount}). Payment cannot be approved.`,
         code: 'PAYMENT_AMOUNT_INSUFFICIENT'
@@ -237,7 +262,7 @@ export async function verifyPhonePePayment(req, res) {
       { paymentId: txId },
       {
         paymentId: txId,
-        orderId: matchingTx?.merchantOrderId || matchingTx?.merchantTransactionId || registration.inquiryId,
+        orderId: matchingTx.merchantOrderId || matchingTx.merchantTransactionId || registration.inquiryId,
         inquiryId: registration.inquiryId,
         eventId: registration.programId,
         amount: finalAmount,
@@ -245,13 +270,7 @@ export async function verifyPhonePePayment(req, res) {
         status: 'captured',
         method: 'upi',
         provider: 'phonepe',
-        rawResponse: matchingTx || {
-          utr: cleanUtr,
-          mode: 'upi_qr_utr',
-          payeeVpa: phonePeService.vpa,
-          payeeMerchantName: phonePeService.merchantName,
-          verifiedAt: new Date()
-        },
+        rawResponse: matchingTx,
         capturedAt: paymentTimestamp
       },
       { upsert: true, new: true }
