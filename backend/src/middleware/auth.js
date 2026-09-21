@@ -1,5 +1,6 @@
 import { env } from '../config/env.js';
 import crypto from 'crypto';
+import { verifySessionToken } from '../modules/auth/auth.service.js';
 
 const STAFF_SESSION_TTL_SECONDS = 8 * 60 * 60;
 
@@ -198,4 +199,43 @@ export const requireCronAuth = (req, res, next) => {
     return next();
   }
   return res.status(403).json({ error: 'Forbidden: Invalid cron secret.' });
+};
+
+/**
+ * Attendee Authentication Middleware
+ * Supports Bearer token, edkl_session Cookie, or token query param
+ */
+export const requireAttendeeAuth = (req, res, next) => {
+  const authHeader = req.headers.authorization;
+  const bearerToken = authHeader ? authHeader.replace(/^Bearer\s+/i, '').trim() : '';
+  const cookieHeader = req.headers?.cookie;
+  let cookieToken = req.cookies?.edkl_session;
+  if (!cookieToken && cookieHeader) {
+    const match = cookieHeader.match(/(?:^|;\s*)edkl_session=([^;]*)/);
+    if (match) cookieToken = decodeURIComponent(match[1]);
+  }
+  const token = bearerToken || cookieToken || (req.query?.token ? String(req.query.token).trim() : '');
+
+  if (!token) {
+    return res.status(401).json({ error: 'Unauthorized: Attendee login required.' });
+  }
+
+  // Allow admin bypass for testing/support
+  if (token === env.ADMIN_PASSWORD || token === env.SUPER_ADMIN_PASSWORD) {
+    req.user = {
+      role: token === env.SUPER_ADMIN_PASSWORD ? 'SUPER_ADMIN' : 'EVENT_ADMIN',
+      identifier: 'admin',
+      name: 'Administrator',
+      authenticated: true
+    };
+    return next();
+  }
+
+  const decoded = verifySessionToken(token);
+  if (!decoded) {
+    return res.status(401).json({ error: 'Unauthorized: Invalid or expired attendee session.' });
+  }
+
+  req.user = decoded;
+  return next();
 };

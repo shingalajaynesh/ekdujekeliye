@@ -1,0 +1,221 @@
+import crypto from 'crypto';
+import { env, getMetaGraphApiUrl, normalizePhoneNumber, maskSecret } from '../../config/env.js';
+import { OtpVerification } from '../../models/OtpVerification.js';
+import { Registration } from '../../models/Registration.js';
+import { getOct25Database } from '../../db/megaEventDb.js';
+
+const AUTH_SECRET = env.STAFF_SESSION_SECRET || 'edkl_secure_jwt_session_secret_2026';
+const ATTENDEE_SESSION_EXPIRY_SECONDS = 21 * 24 * 60 * 60; // 21 Days
+const STAFF_SESSION_EXPIRY_SECONDS = 48 * 60 * 60; // 48 Hours
+const ADMIN_SESSION_EXPIRY_SECONDS = 24 * 60 * 60; // 24 Hours
+
+/**
+ * Generate cryptographically secure 6-digit OTP
+ */
+export function generateOtp() {
+  return String(crypto.randomInt(100000, 999999));
+}
+
+/**
+ * Hash OTP using HMAC SHA-256
+ */
+export function hashOtp(otp) {
+  return crypto.createHmac('sha256', AUTH_SECRET).update(String(otp).trim()).digest('hex');
+}
+
+/**
+ * Create Signed JWT Session Token
+ */
+export function createSessionToken({
+  role = 'ATTENDEE',
+  identifier,
+  phone = '',
+  email = '',
+  name = '',
+  inquiryId = ''
+}) {
+  let expSeconds = ATTENDEE_SESSION_EXPIRY_SECONDS;
+  if (role === 'STAFF') expSeconds = STAFF_SESSION_EXPIRY_SECONDS;
+  if (role === 'EVENT_ADMIN' || role === 'SUPER_ADMIN') expSeconds = ADMIN_SESSION_EXPIRY_SECONDS;
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const payload = {
+    role,
+    identifier,
+    phone,
+    email,
+    name,
+    inquiryId,
+    iat: nowSec,
+    exp: nowSec + expSeconds,
+    nonce: crypto.randomBytes(8).toString('hex')
+  };
+
+  const encodedPayload = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const signature = crypto.createHmac('sha256', AUTH_SECRET).update(encodedPayload).digest('base64url');
+
+  return {
+    token: `${encodedPayload}.${signature}`,
+    expiresAt: new Date((nowSec + expSeconds) * 1000),
+    expiresInSeconds: expSeconds,
+    payload
+  };
+}
+
+/**
+ * Verify Signed JWT Session Token
+ */
+export function verifySessionToken(token) {
+  if (!token) return null;
+  const [encodedPayload, signature, ...extra] = String(token).split('.');
+  if (!encodedPayload || !signature || extra.length > 0) return null;
+
+  const expectedSignature = crypto.createHmac('sha256', AUTH_SECRET).update(encodedPayload).digest('base64url');
+  const suppliedBuf = Buffer.from(signature);
+  const expectedBuf = Buffer.from(expectedSignature);
+
+  if (suppliedBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(suppliedBuf, expectedBuf)) {
+    return null;
+  }
+
+  try {
+    const decoded = JSON.parse(Buffer.from(encodedPayload, 'base64url').toString('utf8'));
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (!decoded.exp || decoded.exp <= nowSec) {
+      return null;
+    }
+    return decoded;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Dispatch OTP via WhatsApp (Mock in development/test, Meta Cloud API in production)
+ */
+export async function sendWhatsappOtpMessage(rawPhone, otp) {
+  const digits = String(rawPhone).replace(/\D/g, '');
+  const cleanPhone = digits.length === 10 ? `91${digits}` : digits;
+  const maskedPhone = cleanPhone.replace(/(\d{4})\d{4}(\d{2})/, '$1****$2');
+
+  // 1. Development / Mock Mode
+  if (env.WHATSAPP_MODE === 'mock' || env.APP_ENV !== 'production') {
+    console.log(`\n==================================================`);
+    console.log(`[WhatsApp Auth OTP MOCK]`);
+    console.log(`Recipient: +${cleanPhone} (${maskedPhone})`);
+    console.log(`6-Digit OTP Code: >>> ${otp} <<<`);
+    console.log(`Validity: 10 Minutes`);
+    console.log(`==================================================\n`);
+
+    return {
+      success: true,
+      mode: 'MOCK',
+      message: 'OTP sent in development mode.',
+      mockOtp: otp // Returned in dev/test mode for automated verification
+    };
+  }
+
+  // 2. Production: Dispatch Authentication Template via Meta Graph API
+  try {
+    const metaUrl = getMetaGraphApiUrl(`${env.WHATSAPP_PHONE_NUMBER_ID}/messages`);
+
+    const payload = {
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to: cleanPhone,
+      type: 'template',
+      template: {
+        name: 'edkl_auth_otp',
+        language: { code: 'en_US' },
+        components: [
+          {
+            type: 'body',
+            parameters: [
+              { type: 'text', text: otp }
+            ]
+          },
+          {
+            type: 'button',
+            sub_type: 'url',
+            index: '0',
+            parameters: [
+              { type: 'text', text: otp }
+            ]
+          }
+        ]
+      }
+    };
+
+    const res = await fetch(metaUrl, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.WHATSAPP_ACCESS_TOKEN}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    });
+
+    const data = await res.json();
+    if (!res.ok || data.error) {
+      console.error('[sendWhatsappOtpMessage Error]:', data.error);
+      return { success: false, error: data.error?.message || 'Failed to dispatch WhatsApp OTP.' };
+    }
+
+    return {
+      success: true,
+      mode: 'LIVE',
+      messageId: data.messages?.[0]?.id
+    };
+  } catch (err) {
+    console.error('[sendWhatsappOtpMessage Exception]:', err);
+    return { success: false, error: err.message };
+  }
+}
+
+/**
+ * Lookup user registrations across primary and dedicated databases
+ */
+export async function findRegistrationsForUser({ phone = '', email = '' }) {
+  const cleanPhone = phone ? phone.replace(/\D/g, '').slice(-10) : '';
+  const cleanEmail = email ? email.trim().toLowerCase() : '';
+
+  if (!cleanPhone && !cleanEmail) return [];
+
+  const phoneCandidates = cleanPhone ? [
+    cleanPhone,
+    `91${cleanPhone}`,
+    `+91${cleanPhone}`
+  ] : [];
+
+  const orFilter = [];
+  if (cleanPhone) {
+    orFilter.push(
+      { phoneNumber: { $in: phoneCandidates } },
+      { 'partner1.phone': { $in: phoneCandidates } },
+      { 'partner2.phone': { $in: phoneCandidates } }
+    );
+  }
+  if (cleanEmail) {
+    orFilter.push(
+      { email: { $regex: new RegExp(`^${cleanEmail}$`, 'i') } },
+      { 'partner1.email': { $regex: new RegExp(`^${cleanEmail}$`, 'i') } },
+      { 'partner2.email': { $regex: new RegExp(`^${cleanEmail}$`, 'i') } }
+    );
+  }
+
+  const query = { $or: orFilter, isDeleted: { $ne: true } };
+
+  const [primaryRegs, oct25Regs] = await Promise.all([
+    Registration.find(query).sort({ createdAt: -1 }).lean(),
+    getOct25Database().Registration.find(query).sort({ createdAt: -1 }).lean().catch(() => [])
+  ]);
+
+  const combined = [...primaryRegs, ...oct25Regs];
+  const seen = new Set();
+  return combined.filter(r => {
+    const id = r.inquiryId || String(r._id);
+    if (!id || seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+}

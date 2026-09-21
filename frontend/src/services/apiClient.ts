@@ -39,7 +39,7 @@ export async function apiClient<T = any>(endpoint: string, options: RequestOptio
   const method = (customConfig.method || 'GET').toUpperCase();
 
   const activeAuth = authPassword || 
-    (typeof window !== 'undefined' ? (safeSessionStorage.getItem('staffPassword') || safeSessionStorage.getItem('adminPassword') || safeLocalStorage.getItem('adminPassword') || safeSessionStorage.getItem('edkl_staff_token') || '') : '');
+    (typeof window !== 'undefined' ? (safeSessionStorage.getItem('staffPassword') || safeSessionStorage.getItem('adminPassword') || safeLocalStorage.getItem('adminPassword') || safeSessionStorage.getItem('edkl_staff_token') || safeLocalStorage.getItem('edkl_attendee_token') || '') : '');
 
   const reqHeaders: Record<string, string> = {
     ...(headers as Record<string, string> || {})
@@ -49,9 +49,17 @@ export async function apiClient<T = any>(endpoint: string, options: RequestOptio
     reqHeaders['Authorization'] = activeAuth.startsWith('Bearer ') ? activeAuth : `Bearer ${activeAuth}`;
   }
 
-  const url = endpoint.startsWith('http://') || endpoint.startsWith('https://')
-    ? endpoint
-    : `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
+  let cleanEndpoint = endpoint;
+  if (!cleanEndpoint.startsWith('http://') && !cleanEndpoint.startsWith('https://')) {
+    if (!cleanEndpoint.startsWith('/')) cleanEndpoint = `/${cleanEndpoint}`;
+    if (!cleanEndpoint.startsWith('/api/') && cleanEndpoint !== '/api') {
+      cleanEndpoint = `/api${cleanEndpoint}`;
+    }
+  }
+
+  const url = cleanEndpoint.startsWith('http://') || cleanEndpoint.startsWith('https://')
+    ? cleanEndpoint
+    : `${API_BASE_URL}${cleanEndpoint}`;
 
   // If mutation, invalidate client cache immediately
   if (method !== 'GET') {

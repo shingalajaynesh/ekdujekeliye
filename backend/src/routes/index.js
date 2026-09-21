@@ -19,6 +19,8 @@ import { invitationRouter } from '../modules/invitations/invitation.routes.js';
 import { feedbackRouter } from '../modules/feedback/feedback.routes.js';
 import { vipLinkPublicRouter, vipLinkAdminRouter } from '../modules/vip/vipLink.routes.js';
 import { staffRouter } from '../modules/staff/staff.routes.js';
+import { authRouter } from '../modules/auth/auth.routes.js';
+import { attendeeRouter } from '../modules/attendee/attendee.routes.js';
 
 // Legacy Routes & Backward-Compatible Aliases
 import { legacyRouter } from './legacy.routes.js';
@@ -61,6 +63,10 @@ rootRouter.use('/api/payments', paymentRouter);
 rootRouter.use('/api/passes', passRouter);
 rootRouter.use('/api/invitations', invitationRouter);
 rootRouter.use('/api/feedback', feedbackRouter);
+
+// Authentication & Attendee Self-Service Portal
+rootRouter.use('/api/auth', authRouter);
+rootRouter.use('/api/attendee', attendeeRouter);
 
 // WhatsApp Webhook & Lifecycle Communications
 rootRouter.use('/api/whatsapp', whatsappRouter);
