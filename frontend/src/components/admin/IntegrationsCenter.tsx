@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { API_BASE_URL } from '../../config';
 import { ShieldCheckIcon, RefreshCwIcon } from '../Icons';
+import { formatToDDMMYYYY } from '../../utils/dateFormat';
 
 interface IntegrationsData {
   razorpay: {
@@ -125,7 +126,7 @@ export const IntegrationsCenter = ({ authPassword }: { authPassword: string }) =
               {data.razorpay.lastPaymentAt && (
                 <div className="flex justify-between">
                   <span>Last Payment:</span>
-                  <span>{new Date(data.razorpay.lastPaymentAt).toLocaleDateString()}</span>
+                  <span>{formatToDDMMYYYY(data.razorpay.lastPaymentAt)}</span>
                 </div>
               )}
             </div>

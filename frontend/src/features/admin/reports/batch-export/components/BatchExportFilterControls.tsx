@@ -3,6 +3,7 @@ import { SearchIcon } from '../../../../../components/Icons';
 import { LuxurySelect } from '../../../../../components/LuxurySelect';
 import { Program } from '../../../../../types/event';
 import { ExportType } from '../types';
+import { formatToDDMMYYYY } from '../../../../../utils/dateFormat';
 
 interface BatchExportFilterControlsProps {
   programs: Program[];
@@ -64,7 +65,7 @@ export const BatchExportFilterControls: React.FC<BatchExportFilterControlsProps>
             ...programs.map((p) => ({
               value: p.id,
               label: p.name,
-              sublabel: p.date
+              sublabel: formatToDDMMYYYY(p.date)
             }))
           ]}
         />

@@ -14,6 +14,7 @@ import {
   CategoryFilter,
   INITIAL_EVENT_FORM
 } from '../types';
+import { parseDateToISO, formatToDDMMYYYY } from '../../../../utils/dateFormat';
 
 export function useEvents() {
   const { programs, refreshPrograms, loadingPrograms, role } = useAdmin();
@@ -561,22 +562,25 @@ export function useEvents() {
   const todayStr = new Date().toISOString().split('T')[0];
   const sortedPrograms = [...programs].sort((a, b) => {
     const isATbd = a.date === 'TBD' || a.date === 'TBA' || a.status === 'date_tba' || a.isDateFinal === false || !a.date;
-    const isAComp = a.status === 'completed' || a.status === 'archived' || (a.date < todayStr && !isATbd);
+    const aIso = parseDateToISO(a.date);
+    const isAComp = a.status === 'completed' || a.status === 'archived' || (aIso < todayStr && !isATbd);
     const rankA = isAComp ? 3 : isATbd ? 2 : 1;
 
     const isBTbd = b.date === 'TBD' || b.date === 'TBA' || b.status === 'date_tba' || b.isDateFinal === false || !b.date;
-    const isBComp = b.status === 'completed' || b.status === 'archived' || (b.date < todayStr && !isBTbd);
+    const bIso = parseDateToISO(b.date);
+    const isBComp = b.status === 'completed' || b.status === 'archived' || (bIso < todayStr && !isBTbd);
     const rankB = isBComp ? 3 : isBTbd ? 2 : 1;
 
     if (rankA !== rankB) return rankA - rankB;
-    if (rankA === 1) return (a.date || '').localeCompare(b.date || '') || (a.sequenceNumber || 0) - (b.sequenceNumber || 0);
+    if (rankA === 1) return (aIso || '').localeCompare(bIso || '') || (a.sequenceNumber || 0) - (b.sequenceNumber || 0);
     if (rankA === 2) return (a.sequenceNumber || 0) - (b.sequenceNumber || 0) || (a.name || '').localeCompare(b.name || '');
-    return (b.date || '').localeCompare(a.date || '') || (b.sequenceNumber || 0) - (a.sequenceNumber || 0);
+    return (bIso || '').localeCompare(aIso || '') || (b.sequenceNumber || 0) - (a.sequenceNumber || 0);
   });
 
   const filteredPrograms = sortedPrograms.filter((p) => {
     const isTbd = p.date === 'TBD' || p.date === 'TBA' || p.status === 'date_tba' || p.isDateFinal === false || !p.date;
-    const isCompleted = p.status === 'completed' || p.status === 'archived' || (p.date < todayStr && !isTbd);
+    const pIso = parseDateToISO(p.date);
+    const isCompleted = p.status === 'completed' || p.status === 'archived' || (pIso < todayStr && !isTbd);
     const isUpcoming = !isCompleted && !isTbd;
 
     if (categoryFilter === 'upcoming' && !isUpcoming) return false;
@@ -588,7 +592,7 @@ export function useEvents() {
       const matchName = (p.name || '').toLowerCase().includes(q);
       const matchCity = (p.city || '').toLowerCase().includes(q);
       const matchVenue = (p.venue || '').toLowerCase().includes(q);
-      const matchDate = (p.date || '').toLowerCase().includes(q);
+      const matchDate = (p.date || '').toLowerCase().includes(q) || formatToDDMMYYYY(p.date).includes(q);
       if (!matchName && !matchCity && !matchVenue && !matchDate) return false;
     }
 
@@ -597,7 +601,8 @@ export function useEvents() {
 
   const upcomingCount = programs.filter((p) => {
     const isTbd = p.date === 'TBD' || p.date === 'TBA' || p.status === 'date_tba' || p.isDateFinal === false || !p.date;
-    const isCompleted = p.status === 'completed' || p.status === 'archived' || (p.date < todayStr && !isTbd);
+    const pIso = parseDateToISO(p.date);
+    const isCompleted = p.status === 'completed' || p.status === 'archived' || (pIso < todayStr && !isTbd);
     return !isCompleted && !isTbd;
   }).length;
 
@@ -606,7 +611,7 @@ export function useEvents() {
   ).length;
 
   const completedCount = programs.filter(
-    (p) => p.status === 'completed' || p.status === 'archived' || (p.date < todayStr && p.date !== 'TBD' && p.date !== 'TBA')
+    (p) => p.status === 'completed' || p.status === 'archived' || (parseDateToISO(p.date) < todayStr && p.date !== 'TBD' && p.date !== 'TBA')
   ).length;
 
   const goToNextSection = (currentId: SectionId) => {

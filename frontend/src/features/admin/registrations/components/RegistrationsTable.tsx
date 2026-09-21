@@ -168,7 +168,7 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
                       )}
                       {sub.anniversaryDate && (
                         <span className="text-[10px] text-stone-500 font-medium" title="Marriage Anniversary Date">
-                          Anniversary: {sub.anniversaryDate}
+                          Anniversary: {formatToDDMMYYYY(sub.anniversaryDate)}
                         </span>
                       )}
                     </div>

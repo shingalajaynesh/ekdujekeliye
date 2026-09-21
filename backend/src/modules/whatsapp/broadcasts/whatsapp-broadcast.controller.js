@@ -7,6 +7,7 @@ import { WhatsappMessage, WHATSAPP_MESSAGE_STATUSES } from '../../../models/What
 import { WhatsappConversation } from '../../../models/WhatsappConversation.js';
 import { sendUtilityTemplate, normalizePhoneNumber, maskPhoneNumber } from '../../../integrations/whatsapp/whatsapp.service.js';
 import { TEMPLATE_REGISTRY } from '../../../integrations/whatsapp/templateRegistry.js';
+import { formatToDDMMYYYY } from '../../../utils/dateFormat.js';
 
 /**
  * Preview audience counts before launching manual broadcast
@@ -94,7 +95,7 @@ export const createEventBroadcast = async (req, res) => {
         templateParameters: {
           customerName,
           eventName: event?.name || reg.programName || 'Ek Duje Ke Liye Seminar',
-          eventDate: event?.date || reg.programDate || '',
+          eventDate: formatToDDMMYYYY(event?.date || reg.programDate) || '',
           eventTime: event?.time || reg.programTime || '8:30 PM',
           venue: event?.venue || 'Sardar Smruti Bhavan, Surat',
           registrationId: reg.inquiryId,
@@ -316,7 +317,7 @@ export const sendSpecificBroadcast = async (req, res) => {
           templateParameters: {
             customerName,
             eventName: event?.name || 'Ek Duje Ke Liye Seminar',
-            eventDate: event?.date || '',
+            eventDate: formatToDDMMYYYY(event?.date) || '',
             eventTime: event?.time || '8:30 PM',
             venue: event?.venue || 'Sardar Smruti Bhavan, Surat',
             registrationId: reg.inquiryId,

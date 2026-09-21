@@ -7,13 +7,16 @@ import { WhatsappMessage, WHATSAPP_MESSAGE_STATUSES } from '../../../models/What
 import { communicationSchedulerService } from '../../../services/communicationScheduler.service.js';
 import { sendUtilityTemplate, normalizePhoneNumber, maskPhoneNumber } from '../../../integrations/whatsapp/whatsapp.service.js';
 import { ensureFeedbackToken } from '../../feedback/feedback.controller.js';
+import { formatToDDMMYYYY, parseDateToISO } from '../../../utils/dateFormat.js';
 
 /**
  * Calculate Local Midnight (00:00 Asia/Kolkata) on the calendar day following the event date
  */
 export function calculateEventMidnightIST(eventDateStr) {
-  if (!eventDateStr || eventDateStr.toUpperCase() === 'TBD') return null;
-  const parts = eventDateStr.split('-').map(Number);
+  if (!eventDateStr || eventDateStr.toUpperCase() === 'TBD' || eventDateStr.toUpperCase() === 'TBA') return null;
+  const isoDate = parseDateToISO(eventDateStr);
+  if (!isoDate || isoDate === 'TBD' || isoDate === 'TBA') return null;
+  const parts = isoDate.split('-').map(Number);
   if (parts.length !== 3) return null;
   const [year, month, day] = parts;
   // Local 00:00:00 IST on (day + 1) in UTC is previous day 18:30:00 UTC
@@ -157,7 +160,7 @@ export const getPostEventStatus = async (req, res) => {
       success: true,
       eventId: event.id,
       eventName: event.name,
-      eventDate: event.date,
+      eventDate: formatToDDMMYYYY(event.date),
       midnightAt,
       isPastMidnight,
       lifecycleStatus,
@@ -347,7 +350,7 @@ export const resendMessage = async (req, res) => {
       variables: {
         customerName,
         eventName: event?.name || reg.programName || 'Ek Duje Ke Liye Seminar',
-        eventDate: event?.date || reg.programDate || '',
+        eventDate: formatToDDMMYYYY(event?.date || reg.programDate) || '',
         eventTime: event?.time || reg.programTime || '8:30 PM',
         venue: event?.venue || 'Sardar Smruti Bhavan, Surat',
         registrationId: reg.inquiryId,

@@ -4,6 +4,7 @@ import React from 'react';
 import { SearchIcon, XIcon } from '@/components/Icons';
 import { LuxurySelect } from '@/components/LuxurySelect';
 import { VipLinkItem } from '../types';
+import { formatToDDMMYYYY } from '@/utils/dateFormat';
 
 interface VipGuestsFilterBarProps {
   approvalFilter: 'all' | 'approved' | 'pending';
@@ -114,7 +115,7 @@ export function VipGuestsFilterBar({
                 ...programs.map((p) => ({
                   value: p.id,
                   label: p.name || p.id,
-                  sublabel: p.date
+                  sublabel: formatToDDMMYYYY(p.date)
                 }))
               ]}
             />

@@ -11,6 +11,7 @@ import {
   SparklesIcon,
   QrCodeIcon
 } from '../../../components/Icons';
+import { formatToDDMMYYYY } from '../../../utils/dateFormat';
 import toast from 'react-hot-toast';
 
 interface EditRegistrationModalProps {
@@ -353,7 +354,7 @@ export const EditRegistrationModal: React.FC<EditRegistrationModalProps> = ({
             >
               {programs.map((p) => (
                 <option key={p.id || p.slug} value={p.id || p.slug}>
-                  {p.name} ({p.date} • {p.time || '8:30 PM'})
+                  {p.name} ({formatToDDMMYYYY(p.date)} • {p.time || '8:30 PM'})
                 </option>
               ))}
             </select>

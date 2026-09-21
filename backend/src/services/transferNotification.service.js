@@ -7,6 +7,7 @@ import { qrPassService } from '../modules/passes/qrPass.service.js';
 import { invitationCardService } from './invitationCard.service.js';
 import { communicationSchedulerService } from './communicationScheduler.service.js';
 import { sendUtilityTemplate, normalizePhoneNumber } from '../integrations/whatsapp/whatsapp.service.js';
+import { formatToDDMMYYYY } from '../utils/dateFormat.js';
 
 export class TransferNotificationService {
   /**
@@ -99,7 +100,7 @@ export class TransferNotificationService {
           variables: {
             customerName,
             eventName: targetProgram.name || reg.programName || 'Ek Duje Ke Liye Seminar',
-            eventDate: targetProgram.date || reg.programDate || 'Upcoming',
+            eventDate: formatToDDMMYYYY(targetProgram.date || reg.programDate) || 'Upcoming',
             eventTime: targetProgram.time || reg.programTime || '8:30 PM',
             venue: targetProgram.venue || reg.venue || 'Sardar Smruti Bhavan, Surat',
             registrationId: activeInquiryId,

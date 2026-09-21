@@ -6,6 +6,7 @@ import { normalizePhoneNumber, env } from '../../config/env.js';
 import { maskPhoneNumber } from '../../integrations/whatsapp/whatsapp.service.js';
 import { generateEventSlug } from '../../utils/slug.js';
 import { getOct25Database } from '../../db/megaEventDb.js';
+import { formatToDDMMYYYY, parseDateToISO } from '../../utils/dateFormat.js';
 
 // In-Memory Short TTL Cache for Zero-Cost Reads
 let publicEventsCache = null;
@@ -21,8 +22,9 @@ const slugCache = new Map();
 export function parseEventStartTimestamp(dateStr, timeStr = '00:00') {
   if (!dateStr || dateStr === 'TBA' || dateStr === 'TBD') return null;
   try {
-    const cleanDate = String(dateStr).trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) return null;
+    const isoDate = parseDateToISO(dateStr);
+    if (!isoDate || isoDate === 'TBA' || isoDate === 'TBD') return null;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return null;
 
     let hours = 0;
     let minutes = 0;
@@ -41,7 +43,7 @@ export function parseEventStartTimestamp(dateStr, timeStr = '00:00') {
 
     const hh = String(hours).padStart(2, '0');
     const mm = String(minutes).padStart(2, '0');
-    const isoString = `${cleanDate}T${hh}:${mm}:00+05:30`;
+    const isoString = `${isoDate}T${hh}:${mm}:00+05:30`;
     const d = new Date(isoString);
     return isNaN(d.getTime()) ? null : d;
   } catch {
@@ -188,12 +190,17 @@ export class EventService {
       return cached.data;
     }
 
+    const isoDateCandidate = parseDateToISO(slug);
+    const dmyDateCandidate = formatToDDMMYYYY(slug);
+
     // 2. Database lookup: Try single indexed query with all candidates
     const orConditions = [
       { slug: normalizedSlug },
       { id: slug },
       { id: normalizedSlug },
-      { date: slug }
+      { date: slug },
+      ...(isoDateCandidate && isoDateCandidate !== slug ? [{ date: isoDateCandidate }] : []),
+      ...(dmyDateCandidate && dmyDateCandidate !== slug ? [{ date: dmyDateCandidate }] : [])
     ];
     if (typeof slug === 'string' && /^[0-9a-fA-F]{24}$/.test(slug)) {
       orConditions.push({ _id: slug });
@@ -240,7 +247,13 @@ export class EventService {
     slugCache.set(normalizedSlug, cacheEntry);
     if (event.slug) slugCache.set(event.slug.toLowerCase(), cacheEntry);
     if (event.id) slugCache.set(event.id.toLowerCase(), cacheEntry);
-    if (event.date) slugCache.set(event.date.toLowerCase(), cacheEntry);
+    if (event.date) {
+      slugCache.set(event.date.toLowerCase(), cacheEntry);
+      const iso = parseDateToISO(event.date);
+      if (iso && iso !== event.date) slugCache.set(iso.toLowerCase(), cacheEntry);
+      const dmy = formatToDDMMYYYY(event.date);
+      if (dmy && dmy !== event.date) slugCache.set(dmy.toLowerCase(), cacheEntry);
+    }
 
     return mapped;
   }
@@ -295,7 +308,8 @@ export class EventService {
     const getRank = (e) => {
       if (e.status === 'completed' || e.status === 'archived') return 3; // Completed / Archived show last
       if (e.status === 'date_tba' || e.date === 'TBA' || e.date === 'TBD' || e.isDateFinal === false || !e.date) return 2; // TBD / TBA show middle
-      if (e.date < istDateStr) return 3; // Past dated show last
+      const iso = parseDateToISO(e.date);
+      if (iso && iso < istDateStr) return 3; // Past dated show last
       return 1; // Upcoming show FIRST
     };
 
@@ -307,14 +321,18 @@ export class EventService {
 
       // Upcoming (Rank 1): nearest date first
       if (rankA === 1) {
-        return (a.date || '').localeCompare(b.date || '') || (a.sequenceNumber || 0) - (b.sequenceNumber || 0);
+        const isoA = parseDateToISO(a.date) || '';
+        const isoB = parseDateToISO(b.date) || '';
+        return isoA.localeCompare(isoB) || (a.sequenceNumber || 0) - (b.sequenceNumber || 0);
       }
       // TBD (Rank 2): by sequenceNumber or name
       if (rankA === 2) {
         return (a.sequenceNumber || 0) - (b.sequenceNumber || 0) || (a.name || '').localeCompare(b.name || '');
       }
       // Completed (Rank 3): most recent completed first
-      return (b.date || '').localeCompare(a.date || '') || (b.sequenceNumber || 0) - (a.sequenceNumber || 0);
+      const isoA = parseDateToISO(a.date) || '';
+      const isoB = parseDateToISO(b.date) || '';
+      return isoB.localeCompare(isoA) || (b.sequenceNumber || 0) - (a.sequenceNumber || 0);
     });
   }
 

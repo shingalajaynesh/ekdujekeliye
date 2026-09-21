@@ -5,6 +5,7 @@ import { Program } from '../../../../types';
 import { RadioIcon } from '../../../../components/Icons';
 import { LuxurySelect } from '../../../../components/LuxurySelect';
 import { ServerGateStats } from '../types';
+import { formatToDDMMYYYY } from '../../../../utils/dateFormat';
 
 interface ScannerMeshHeaderProps {
   isOnline: boolean;
@@ -67,7 +68,7 @@ export const ScannerMeshHeader: React.FC<ScannerMeshHeaderProps> = ({
           options={programs.map((p) => ({
             value: p.id,
             label: p.name || p.id,
-            sublabel: p.date
+            sublabel: formatToDDMMYYYY(p.date)
           }))}
         />
       </div>

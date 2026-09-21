@@ -7,6 +7,7 @@ import {
   RegistrationCommunicationRow
 } from '../../../../services/admin/whatsappApi';
 import { Program } from '../../../../types/event';
+import { formatToDDMMYYYY } from '../../../../utils/dateFormat';
 import toast from 'react-hot-toast';
 
 export const useWhatsAppDashboard = () => {
@@ -212,7 +213,7 @@ export const useWhatsAppDashboard = () => {
     selectedEventId === 'all'
       ? 'All Events (Global Ledger)'
       : selectedEvent
-        ? `${selectedEvent.name} (${selectedEvent.date || 'TBD'})`
+        ? `${selectedEvent.name} (${formatToDDMMYYYY(selectedEvent.date) || 'TBD'})`
         : 'Selected Seminar Slot';
 
   return {

@@ -15,6 +15,7 @@ import {
   MessageSquareIcon,
   RefreshCwIcon
 } from '@/components/Icons';
+import { formatToDDMMYYYY } from '@/utils/dateFormat';
 
 interface WhatsAppInboxContainerProps {
   events: Program[];
@@ -87,7 +88,7 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
   const getEventName = (eventId?: string) => {
     if (!eventId) return undefined;
     const evt = events.find(e => e.id === eventId || (e as any)._id === eventId);
-    return evt ? `${evt.name} — ${evt.date || 'TBA'}` : undefined;
+    return evt ? `${evt.name} — ${formatToDDMMYYYY(evt.date) || 'TBA'}` : undefined;
   };
 
   return (

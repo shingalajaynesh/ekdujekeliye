@@ -215,7 +215,7 @@ export function useEventRegistration() {
         prefill: {
           name: orderData.customerName,
           contact: orderData.phoneNumber,
-          email: primaryContact === 'wife' ? wifeEmail.trim() : husbandEmail.trim()
+          email: (primaryContact === 'wife' && wifeEmail.trim()) || husbandEmail.trim() || wifeEmail.trim() || ''
         },
         notes: {
           inquiryId
@@ -373,9 +373,18 @@ export function useEventRegistration() {
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (requiresDualContact && (!husbandEmail.trim() || !emailRegex.test(husbandEmail.trim()))) {
-      showError('કૃપા કરીને પતિનું સાચું ઈમેલ સરનામું દાખલ કરો! (Valid email for husband required)');
-      return;
+    const hEmailClean = husbandEmail.trim();
+    const wEmailClean = wifeEmail.trim();
+
+    if (requiresDualContact) {
+      if (!hEmailClean && !wEmailClean) {
+        showError('કૃપા કરીને પતિ અથવા પત્નીમાંથી કોઈ એકનું ઈમેલ સરનામું દાખલ કરો! (At least one email address is required)');
+        return;
+      }
+      if (hEmailClean && !emailRegex.test(hEmailClean)) {
+        showError('કૃપા કરીને પતિનું સાચું ઈમેલ સરનામું દાખલ કરો! (Please enter a valid email for husband)');
+        return;
+      }
     }
 
     if (!wifeName.trim()) {
@@ -389,8 +398,8 @@ export function useEventRegistration() {
       return;
     }
 
-    if (requiresDualContact && (!wifeEmail.trim() || !emailRegex.test(wifeEmail.trim()))) {
-      showError('કૃપા કરીને પત્નીનું સાચું ઈમેલ સરનામું દાખલ કરો! (Valid email for wife required)');
+    if (requiresDualContact && wEmailClean && !emailRegex.test(wEmailClean)) {
+      showError('કૃપા કરીને પત્નીનું સાચું ઈમેલ સરનામું દાખલ કરો! (Please enter a valid email for wife)');
       return;
     }
 
@@ -412,10 +421,10 @@ export function useEventRegistration() {
       const formData = new FormData();
       formData.append('husbandName', husbandName.trim());
       formData.append('husbandMobile', cleanHMobile);
-      if (requiresDualContact) formData.append('husbandEmail', husbandEmail.trim().toLowerCase());
+      if (requiresDualContact && hEmailClean) formData.append('husbandEmail', hEmailClean.toLowerCase());
       formData.append('wifeName', wifeName.trim());
       if (requiresDualContact) formData.append('wifeMobile', cleanWMobile);
-      if (requiresDualContact) formData.append('wifeEmail', wifeEmail.trim().toLowerCase());
+      if (requiresDualContact && wEmailClean) formData.append('wifeEmail', wEmailClean.toLowerCase());
       formData.append('surname', surname.trim());
       formData.append('phoneNumber', effectivePrimaryPhone);
       if (requiresDualContact) formData.append('anniversaryDate', anniversaryDate);
@@ -432,14 +441,14 @@ export function useEventRegistration() {
         name: husbandName.trim(),
         mobile: cleanHMobile,
         phone: cleanHMobile,
-        email: husbandEmail.trim().toLowerCase()
+        email: hEmailClean ? hEmailClean.toLowerCase() : null
       }));
 
       formData.append('wife', JSON.stringify({
         name: wifeName.trim(),
         mobile: cleanWMobile,
         phone: cleanWMobile,
-        email: wifeEmail.trim().toLowerCase()
+        email: wEmailClean ? wEmailClean.toLowerCase() : null
       }));
 
       // Ensure a valid zoneId is provided if the event has zones

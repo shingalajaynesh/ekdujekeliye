@@ -577,8 +577,15 @@ function MegaEventRegistrationForm({
               </div>
 
               <div>
-                <label className="text-xs font-bold text-stone-700 block mb-1">
-                  Husband&apos;s Email Address (પતિનું ઈમેલ) *
+                <label className="text-xs font-bold text-stone-700 flex items-center justify-between mb-1">
+                  <span>Husband&apos;s Email Address (પતિનું ઈમેલ)</span>
+                  <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${
+                    wifeEmail.trim()
+                      ? 'text-stone-500 bg-stone-100 border-stone-200'
+                      : 'text-amber-800 bg-amber-50 border-amber-200'
+                  }`}>
+                    {wifeEmail.trim() ? 'Optional (વૈકલ્પિક)' : 'Any 1 Email Required *'}
+                  </span>
                 </label>
                 <input
                   type="email"
@@ -587,6 +594,11 @@ function MegaEventRegistrationForm({
                   placeholder="e.g. ramesh@example.com"
                   className="w-full bg-white border border-stone-300 focus:border-rose-600 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-3.5 py-2.5 text-sm sm:text-base text-stone-900 outline-none transition-all min-h-[44px]"
                 />
+                <span className="text-[10px] text-stone-500 mt-1 block">
+                  {wifeEmail.trim()
+                    ? 'Optional since wife\'s email is provided (પત્નીનું ઈમેલ આપેલું હોવાથી વૈકલ્પિક છે)'
+                    : 'Husband or wife email required (પતિ અથવા પત્નીમાંથી કોઈ પણ એક ઈમેલ જરૂરી છે)'}
+                </span>
               </div>
             </div>
 
@@ -628,8 +640,15 @@ function MegaEventRegistrationForm({
               </div>
 
               <div>
-                <label className="text-xs font-bold text-stone-700 block mb-1">
-                  Wife&apos;s Email Address (પત્નીનું ઈમેલ) *
+                <label className="text-xs font-bold text-stone-700 flex items-center justify-between mb-1">
+                  <span>Wife&apos;s Email Address (પત્નીનું ઈમેલ)</span>
+                  <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${
+                    husbandEmail.trim()
+                      ? 'text-stone-500 bg-stone-100 border-stone-200'
+                      : 'text-amber-800 bg-amber-50 border-amber-200'
+                  }`}>
+                    {husbandEmail.trim() ? 'Optional (વૈકલ્પિક)' : 'Any 1 Email Required *'}
+                  </span>
                 </label>
                 <input
                   type="email"
@@ -638,6 +657,11 @@ function MegaEventRegistrationForm({
                   placeholder="e.g. geeta@example.com"
                   className="w-full bg-white border border-stone-300 focus:border-rose-600 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-3.5 py-2.5 text-sm sm:text-base text-stone-900 outline-none transition-all min-h-[44px]"
                 />
+                <span className="text-[10px] text-stone-500 mt-1 block">
+                  {husbandEmail.trim()
+                    ? 'Optional since husband\'s email is provided (પતિનું ઈમેલ આપેલું હોવાથી વૈકલ્પિક છે)'
+                    : 'Husband or wife email required (પતિ અથવા પત્નીમાંથી કોઈ પણ એક ઈમેલ જરૂરી છે)'}
+                </span>
               </div>
             </div>
           </div>

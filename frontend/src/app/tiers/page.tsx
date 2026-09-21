@@ -10,6 +10,7 @@ import {
 } from '@/components/Icons';
 import { API_BASE_URL } from '@/config';
 import type { Program } from '@/features/public-home/types';
+import { formatDDMonthYYYY } from '@/utils/dateFormat';
 
 export default function TiersComparisonPage() {
   const router = useRouter();
@@ -177,7 +178,7 @@ export default function TiersComparisonPage() {
       {/* Hero Headline */}
       <section className="px-4 sm:px-6 pt-6 pb-4 text-center max-w-4xl mx-auto space-y-2.5">
         <div className="inline-flex items-center gap-2 px-3 py-1 bg-rose-50 border border-rose-200 text-rose-800 rounded-full text-xs font-bold uppercase tracking-wide">
-          <span>Surat 2026 &bull; {event.date}</span>
+          <span>Surat 2026 &bull; {formatDDMonthYYYY(event.date)}</span>
         </div>
         <h1 className="text-3xl sm:text-4xl font-black text-stone-900 tracking-tight leading-tight">
           Choose Your Experience Tier
@@ -190,7 +191,7 @@ export default function TiersComparisonPage() {
         <div className="flex items-center justify-center flex-wrap gap-4 pt-1 text-xs font-semibold text-stone-600">
           <span className="flex items-center gap-1.5">
             <CalendarIcon className="w-4 h-4 text-rose-600" />
-            {event.date} ({event.time})
+            {formatDDMonthYYYY(event.date)} ({event.time})
           </span>
           <span className="hidden sm:inline text-stone-300">&bull;</span>
           <span className="flex items-center gap-1.5">

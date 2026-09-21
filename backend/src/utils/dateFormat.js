@@ -53,9 +53,37 @@ export function formatToDDMMYYYY(dateInput, separator = '-') {
 }
 
 /**
- * Normalizes any DD-MM-YYYY, DD/MM/YYYY, or ISO input to standard ISO YYYY-MM-DD
+ * Format date as DD MMM YYYY (e.g. 25 Oct 2026) or DD Month YYYY (e.g. 25 October 2026)
+ * @param {string|Date|number} dateInput - Raw date string or Date object
+ * @param {boolean} [shortMonth=true] - true for '25 Oct 2026', false for '25 October 2026'
+ * @returns {string} Formatted date string
+ */
+export function formatDDMonthYYYY(dateInput, shortMonth = true) {
+  if (!dateInput) return '';
+  const str = String(dateInput).trim();
+  if (str.toUpperCase() === 'TBD' || str.toUpperCase() === 'TBA') {
+    return 'તારીખ ટૂંક સમયમાં (TBD)';
+  }
+
+  const dmy = formatToDDMMYYYY(dateInput, '-');
+  if (dmy.includes('TBD') || !dmy.includes('-')) return dmy;
+
+  const parts = dmy.split('-');
+  if (parts.length === 3) {
+    const [day, month, year] = parts;
+    const shortMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const fullMonths = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const mIdx = parseInt(month, 10) - 1;
+    const mName = shortMonth ? (shortMonths[mIdx] || month) : (fullMonths[mIdx] || month);
+    return `${day} ${mName} ${year}`;
+  }
+  return dmy;
+}
+
+/**
+ * Normalizes any DD-MM-YYYY, DD/MM/YYYY, DD Month YYYY, or ISO input to standard ISO YYYY-MM-DD
  * Ensures MongoDB string queries and sorting always remain 100% stable.
- * @param {string} dateInput 
+ * @param {string|Date} dateInput 
  * @returns {string} YYYY-MM-DD or original string if non-standard
  */
 export function parseDateToISO(dateInput) {
@@ -75,13 +103,39 @@ export function parseDateToISO(dateInput) {
   }
 
   // Already YYYY-MM-DD
-  const ymdMatch = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+  const ymdMatch = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
   if (ymdMatch) {
     const year = ymdMatch[1];
     const month = ymdMatch[2].padStart(2, '0');
     const day = ymdMatch[3].padStart(2, '0');
     return `${year}-${month}-${day}`;
   }
+
+  // DD Month YYYY (e.g. 25 Oct 2026, 25 October 2026)
+  const monthNameMatch = str.match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/);
+  if (monthNameMatch) {
+    const day = monthNameMatch[1].padStart(2, '0');
+    const mStr = monthNameMatch[2].toLowerCase();
+    const year = monthNameMatch[3];
+    const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+    const mIdx = months.findIndex(m => mStr.startsWith(m));
+    if (mIdx !== -1) {
+      const month = String(mIdx + 1).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+  }
+
+  try {
+    const d = new Date(dateInput);
+    if (!isNaN(d.getTime())) {
+      const utcMs = d.getTime() + (d.getTimezoneOffset() * 60 * 1000);
+      const istDate = new Date(utcMs + (5.5 * 60 * 60 * 1000));
+      const year = istDate.getFullYear();
+      const month = String(istDate.getMonth() + 1).padStart(2, '0');
+      const day = String(istDate.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+  } catch (_) {}
 
   return str;
 }

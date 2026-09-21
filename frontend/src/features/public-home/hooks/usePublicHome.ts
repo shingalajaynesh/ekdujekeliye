@@ -5,6 +5,7 @@ import { API_BASE_URL } from '../../../config';
 import { safeSessionStorage } from '../../../utils/safeStorage';
 import { Program, PublicConfig } from '../types';
 import { FALLBACK_PROGRAMS, GALLERY_IMAGES } from '../constants';
+import { parseDateToISO } from '../../../utils/dateFormat';
 
 export function usePublicHome() {
   // Hydration-Safe State: Identical on SSR and initial client pass
@@ -140,9 +141,9 @@ export function usePublicHome() {
           }).sort((a, b) => {
             const isACompleted = a.status === 'completed';
             const isBCompleted = b.status === 'completed';
-            if (isACompleted && !isBCompleted) return 1;
-            if (!isACompleted && isBCompleted) return -1;
-            return (a.sequenceNumber || 0) - (b.sequenceNumber || 0) || (a.date || '').localeCompare(b.date || '');
+            const isoA = parseDateToISO(a.date) || '';
+            const isoB = parseDateToISO(b.date) || '';
+            return (a.sequenceNumber || 0) - (b.sequenceNumber || 0) || isoA.localeCompare(isoB);
           });
 
           if (isMounted) {

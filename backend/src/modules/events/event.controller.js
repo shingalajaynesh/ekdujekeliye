@@ -7,6 +7,7 @@ import { storageService } from '../../services/storage.service.js';
 import { invalidateDashboardCache } from '../admin/admin.controller.js';
 import { getOct25Database } from '../../db/megaEventDb.js';
 import { env } from '../../config/env.js';
+import { parseDateToISO } from '../../utils/dateFormat.js';
 
 export const getPublicEvents = async (req, res) => {
   try {
@@ -164,7 +165,7 @@ export const createEvent = async (req, res) => {
       externalRegistrationUrl: externalRegistrationUrl || '',
       featured: featured === true || featured === 'true',
       sortOrder: sortOrder ? Number(sortOrder) : 0,
-      date,
+      date: parseDateToISO(date),
       time: time || '8:30 PM',
       capacity: Number(capacity),
       isDateFinal: isDateFinal !== undefined ? (isDateFinal === true || isDateFinal === 'true') : true,
@@ -252,6 +253,9 @@ export const updateEvent = async (req, res) => {
       if (updates.visibleToPublic !== undefined) updates.visibleToPublic = Boolean(updates.visibleToPublic);
     }
 
+    if (updates.date) {
+      updates.date = parseDateToISO(updates.date);
+    }
     if (updates.capacity !== undefined) {
       updates.capacity = Number(updates.capacity);
     }

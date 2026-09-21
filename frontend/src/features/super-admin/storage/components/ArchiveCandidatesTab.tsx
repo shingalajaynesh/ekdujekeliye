@@ -11,6 +11,7 @@ import {
   XIcon
 } from '@/components/Icons';
 import { ArchiveCandidate } from '@/types';
+import { formatToDDMMYYYY } from '@/utils/dateFormat';
 
 interface ArchiveCandidatesTabProps {
   candidates: ArchiveCandidate[];
@@ -79,7 +80,7 @@ export function ArchiveCandidatesTab({
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-bold text-slate-900 text-sm truncate">{cand.name}</span>
                     <span className="text-[10px] px-2 py-0.5 bg-slate-100 text-slate-700 font-bold rounded-md uppercase">
-                      {cand.city} &bull; {cand.date}
+                      {cand.city} &bull; {formatToDDMMYYYY(cand.date)}
                     </span>
                     {cand.isProtected && (
                       <span className="text-[10px] px-2 py-0.5 bg-blue-100 text-blue-800 font-extrabold rounded-md uppercase tracking-wider border border-blue-200">

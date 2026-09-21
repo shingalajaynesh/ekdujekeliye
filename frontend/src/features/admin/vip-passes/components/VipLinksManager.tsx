@@ -59,7 +59,7 @@ export function VipLinksManager({
               <span>VIP &amp; Sponsor Links</span>
             </span>
             <span className="text-xs font-black text-slate-900">
-              {activeProg ? `${activeProg.name} (${activeProg.date})` : 'All Event Slots'}
+              {activeProg ? `${activeProg.name} (${formatToDDMMYYYY(activeProg.date)})` : 'All Event Slots'}
             </span>
             <span className="text-[11px] text-slate-500 font-bold">
               &bull; {vipLinks.length} Active Links

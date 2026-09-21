@@ -3,6 +3,7 @@
 import React from 'react';
 import { Program } from '../../../../types';
 import { LuxurySelect } from '../../../../components/LuxurySelect';
+import { formatToDDMMYYYY } from '../../../../utils/dateFormat';
 
 interface BulkTransferBarProps {
   selectedCount: number;
@@ -37,7 +38,7 @@ export const BulkTransferBar: React.FC<BulkTransferBarProps> = ({
             options={programs.map((p) => ({
               value: p.id,
               label: p.name || p.id,
-              sublabel: p.date
+              sublabel: formatToDDMMYYYY(p.date)
             }))}
           />
         </div>

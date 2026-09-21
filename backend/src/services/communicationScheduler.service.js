@@ -8,7 +8,7 @@ import { sendUtilityTemplate, maskPhoneNumber, getCachedMetaTemplateStatus } fro
 import { ensureFeedbackToken } from '../modules/feedback/feedback.controller.js';
 import { invitationCardService } from './invitationCard.service.js';
 import { TEMPLATE_REGISTRY } from '../integrations/whatsapp/templateRegistry.js';
-import { formatToDDMMYYYY } from '../utils/dateFormat.js';
+import { formatToDDMMYYYY, parseDateToISO } from '../utils/dateFormat.js';
 
 let workerStartedAt = null;
 
@@ -17,12 +17,15 @@ export class CommunicationSchedulerService {
    * Parse event date and time string into timezone-aware IST Date
    */
   parseEventDateTime(dateStr, timeStr = '8:30 PM') {
-    if (!dateStr || dateStr.toUpperCase() === 'TBD') {
+    if (!dateStr || dateStr.toUpperCase() === 'TBD' || dateStr.toUpperCase() === 'TBA') {
       return null;
     }
 
     try {
-      let [year, month, day] = dateStr.split('-').map(Number);
+      const isoDate = parseDateToISO(dateStr);
+      if (!isoDate || isoDate === 'TBD' || isoDate === 'TBA') return null;
+
+      let [year, month, day] = isoDate.split('-').map(Number);
       if (!year || !month || !day) return null;
 
       let hours = 20;
@@ -76,8 +79,9 @@ export class CommunicationSchedulerService {
       reminderSendAt: new Date(eventStartAt.getTime() - 48 * 60 * 60 * 1000),
       // Post-Event combined memories & feedback: 12:00 AM (midnight IST) on the day following the event
       feedbackSendAt: (() => {
-        if (date && String(date).includes('-')) {
-          const parts = String(date).split('-').map(Number);
+        const iso = parseDateToISO(date);
+        if (iso && iso.includes('-')) {
+          const parts = iso.split('-').map(Number);
           if (parts.length === 3) {
             const [year, month, day] = parts;
             return new Date(Date.UTC(year, month - 1, day + 1, 0, 0, 0) - (5.5 * 60 * 60 * 1000));
@@ -114,7 +118,8 @@ export class CommunicationSchedulerService {
     if (!registration || !event) return { success: false, reason: 'MISSING_DATA' };
 
     // Strict exclusion of old legacy events (< 2026-09-07 or completed/archived)
-    if (event.status === 'completed' || event.status === 'archived' || event.status === 'cancelled' || (event.date && event.date < '2026-09-07')) {
+    const isoEventDate = parseDateToISO(event.date);
+    if (event.status === 'completed' || event.status === 'archived' || event.status === 'cancelled' || (isoEventDate && isoEventDate < '2026-09-07')) {
       return { success: false, reason: 'OLD_EVENT_EXCLUDED' };
     }
 
@@ -523,7 +528,8 @@ export class CommunicationSchedulerService {
         $or: [{ id: job.eventId }, { slug: job.eventId }]
       });
 
-      if (!event || event.status === 'archived' || event.status === 'cancelled' || event.status === 'completed' || (event.date && event.date < '2026-09-07')) {
+      const isoEventDate = parseDateToISO(event?.date);
+      if (!event || event.status === 'archived' || event.status === 'cancelled' || event.status === 'completed' || (isoEventDate && isoEventDate < '2026-09-07')) {
         job.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
         job.lastErrorMessage = `Event ${job.eventId} is inactive, past, or cancelled.`;
         await job.save();
@@ -820,7 +826,7 @@ export class CommunicationSchedulerService {
             customerName,
             eventName: event.name || 'Ek Duje Ke Liye Seminar',
             registrationId: reg.inquiryId,
-            eventDate: event.date || ''
+            eventDate: formatToDDMMYYYY(event.date) || ''
           },
           idempotencyKey: `EVENT_CANCELLED:${event.id || event.slug}:${reg._id}`,
           registrationId: reg._id,
@@ -849,7 +855,8 @@ export class CommunicationSchedulerService {
         $or: [{ id: eventId }, { slug: eventId }, { date: eventId }]
       }).lean();
 
-      if (!event || event.status === 'archived' || event.status === 'cancelled' || event.status === 'completed' || (event.date && event.date < '2026-09-07')) {
+      const isoEventDate = parseDateToISO(event?.date);
+      if (!event || event.status === 'archived' || event.status === 'cancelled' || event.status === 'completed' || (isoEventDate && isoEventDate < '2026-09-07')) {
         return { success: false, reason: 'INACTIVE_EVENT' };
       }
 

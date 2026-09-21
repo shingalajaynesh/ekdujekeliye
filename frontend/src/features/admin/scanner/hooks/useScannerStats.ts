@@ -14,6 +14,7 @@ import {
 } from '../../../../services/scannerDb';
 import { canUseOfflineEd25519 } from '../../../../services/offlineCrypto';
 import { ServerGateStats } from '../types';
+import { formatToDDMMYYYY } from '../../../../utils/dateFormat';
 
 export function useScannerStats(activeEventId: string) {
   const [deviceId, setDeviceId] = useState<string>('EDKL-GATE-INIT');
@@ -129,7 +130,7 @@ export function useScannerStats(activeEventId: string) {
 
       await savePreparedEvent(data);
       setPreparedEvent(data);
-      setPrepSuccessMessage(`Offline ready for ${data.eventName} (${data.eventDate})`);
+      setPrepSuccessMessage(`Offline ready for ${data.eventName} (${formatToDDMMYYYY(data.eventDate)})`);
       toast.success(`Offline database ready for ${data.eventName}!`);
       setTimeout(() => setPrepSuccessMessage(null), 4000);
     } catch (err: any) {

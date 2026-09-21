@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { AdminRole, AdminSection, Program } from '../../../types';
 import { eventsApi } from '../../../services/admin/eventsApi';
+import { parseDateToISO } from '../../../utils/dateFormat';
 
 interface AdminContextType {
   isAuthenticated: boolean;
@@ -69,10 +70,12 @@ export const computeDefaultUpcomingEvent = (
         p.date !== 'TBD' &&
         p.status !== 'date_tba' &&
         p.isDateFinal !== false &&
-        p.date >= todayStr
+        parseDateToISO(p.date) >= todayStr
     )
     .sort((a, b) => {
-      const dateCmp = (a.date || '').localeCompare(b.date || '');
+      const isoA = parseDateToISO(a.date) || '';
+      const isoB = parseDateToISO(b.date) || '';
+      const dateCmp = isoA.localeCompare(isoB);
       if (dateCmp !== 0) return dateCmp;
       return (a.time || '').localeCompare(b.time || '');
     });
@@ -94,7 +97,9 @@ export const computeDefaultUpcomingEvent = (
 
   // 3. Most recent non-archived event
   const sortedRecent = [...eligible].sort((a, b) => {
-    return (b.date || '').localeCompare(a.date || '');
+    const isoA = parseDateToISO(a.date) || '';
+    const isoB = parseDateToISO(b.date) || '';
+    return isoB.localeCompare(isoA);
   });
 
   return sortedRecent[0] || null;

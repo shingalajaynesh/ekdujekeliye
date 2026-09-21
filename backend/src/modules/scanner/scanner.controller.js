@@ -7,6 +7,14 @@ import { qrPassService } from '../passes/qrPass.service.js';
 import { eventService } from '../events/event.service.js';
 import { mediaService } from '../media/media.service.js';
 import { invalidateDashboardCache } from '../admin/admin.controller.js';
+import { formatToDDMMYYYY, parseDateToISO } from '../../utils/dateFormat.js';
+
+function getDateVariants(dateStr) {
+  if (!dateStr || dateStr === 'TBD' || dateStr === 'TBA') return [];
+  const iso = parseDateToISO(dateStr);
+  const dmy = formatToDDMMYYYY(dateStr);
+  return Array.from(new Set([dateStr, iso, dmy].filter(Boolean)));
+}
 
 function resolveScannerCouplePhoto(reg) {
   if (!reg) return null;
@@ -104,21 +112,25 @@ export async function handleOnlineScan(req, res) {
 
     // 1. Resolve Canonical Event & All Valid Alias Identifiers (id, slug, date, _id)
     const isObjectId = typeof eventId === 'string' && /^[0-9a-fA-F]{24}$/.test(eventId);
+    const inputDateVariants = getDateVariants(eventId);
     const activeEvent = await Event.findOne({
       $or: [
         { id: eventId },
         { slug: eventId },
         { date: eventId },
+        ...inputDateVariants.map(d => ({ date: d })),
         ...(isObjectId ? [{ _id: eventId }] : [])
       ]
     }).lean();
 
     const canonicalEventId = activeEvent?.id || eventId;
+    const eventDateVariants = getDateVariants(activeEvent?.date);
     const validEventIds = Array.from(new Set([
       eventId,
       canonicalEventId,
       activeEvent?.slug,
-      activeEvent?.date
+      activeEvent?.date,
+      ...eventDateVariants
     ].filter(Boolean)));
 
     // A. Cryptographic Signature Verification & Resilient Multi-Format Fallback
@@ -575,11 +587,12 @@ export async function prepareOfflineEvent(req, res) {
 
     // Auto-Heal: Ensure all approved registrations for this event have an active Pass before caching roster
     try {
+      const eventDateVariants = getDateVariants(event.date);
       const approvedWithoutPass = await Registration.find({
         $or: [
           { programId: event.id },
           { programId: event.slug },
-          ...(event.date ? [{ programDate: event.date }] : [])
+          ...eventDateVariants.map(d => ({ programDate: d }))
         ],
         status: 'approved',
         isDeleted: { $ne: true }
@@ -1129,11 +1142,12 @@ export async function handleResetScannerAttendance(req, res) {
     const eventIds = [eventId, event?.id, event?.slug, event?.date].filter(Boolean);
 
     // 1. Reset Attendance on Registrations
+    const eventDateVariants = getDateVariants(event?.date);
     const regResult = await Registration.updateMany(
       {
         $or: [
           { programId: { $in: eventIds } },
-          ...(event?.date ? [{ programDate: event.date }] : [])
+          ...eventDateVariants.map(d => ({ programDate: d }))
         ]
       },
       {

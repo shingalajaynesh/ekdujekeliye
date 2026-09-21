@@ -104,14 +104,18 @@ export const verifyCheckoutSignature = ({ razorpay_order_id, razorpay_payment_id
     return false;
   }
 
-  // Strict account binding: exactly ONE secret selected authoritatively from event/account context
+  // Account binding: select account secret based on event, falling back to primary secret if Oct25 secret is not configured
   const isOct = isOct25Event(eventOrId);
-  const rawSecret = isOct
+  let rawSecret = isOct
     ? (env.OCT25_RAZORPAY_KEY_SECRET || '')
     : (process.env.RAZORPAY_KEY_SECRET || env.RAZORPAY_KEY_SECRET || '');
 
+  if (isOct && !rawSecret) {
+    rawSecret = process.env.RAZORPAY_KEY_SECRET || env.RAZORPAY_KEY_SECRET || '';
+  }
+
   if (!rawSecret) {
-    console.error(`[Razorpay Service] Missing secret for account: ${isOct ? 'oct25' : 'primary'}`);
+    console.error(`[Razorpay Service] Missing secret for account: ${isOct ? 'oct25 (and primary fallback)' : 'primary'}`);
     return false;
   }
 
@@ -158,15 +162,20 @@ export const verifyWebhookSignature = ({ rawBody, signature, eventOrId = null })
     return false;
   }
 
-  // If specific event/account context is supplied, bind strictly to that account's secret without fallback
+  // If specific event/account context is supplied, bind to that account's secret,
+  // falling back to primary secret if Oct25-specific secret is not configured.
   if (eventOrId !== null && eventOrId !== undefined) {
     const isOct = isOct25Event(eventOrId);
-    const rawWebhookSecret = isOct
+    let rawWebhookSecret = isOct
       ? (env.OCT25_RAZORPAY_WEBHOOK_SECRET || process.env.OCT25_RAZORPAY_WEBHOOK_SECRET)
       : (process.env.RAZORPAY_WEBHOOK_SECRET || env.RAZORPAY_WEBHOOK_SECRET);
 
+    if (isOct && !rawWebhookSecret) {
+      rawWebhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET || env.RAZORPAY_WEBHOOK_SECRET;
+    }
+
     if (!rawWebhookSecret) {
-      console.error(`[Razorpay Service] Missing webhook secret for account: ${isOct ? 'oct25' : 'primary'}`);
+      console.error(`[Razorpay Service] Missing webhook secret for account: ${isOct ? 'oct25 (and primary fallback)' : 'primary'}`);
       return false;
     }
     return verifyHmacBuffer(rawBody, signature, rawWebhookSecret);

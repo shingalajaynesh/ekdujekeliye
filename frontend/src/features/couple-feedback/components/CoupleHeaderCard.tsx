@@ -3,6 +3,7 @@
 import React from 'react';
 import { UsersIcon, CalendarIcon, MapPinIcon } from '../../../components/Icons';
 import { FeedbackData } from '../types';
+import { formatToDDMMYYYY } from '../../../utils/dateFormat';
 
 interface CoupleHeaderCardProps {
   data: FeedbackData;
@@ -29,7 +30,7 @@ export function CoupleHeaderCard({ data }: CoupleHeaderCardProps) {
         {data.eventDate && (
           <span className="flex items-center gap-1">
             <CalendarIcon className="w-3.5 h-3.5 text-rose-800" />
-            <span>{data.eventDate}</span>
+            <span>{formatToDDMMYYYY(data.eventDate)}</span>
           </span>
         )}
         {data.eventVenue && (

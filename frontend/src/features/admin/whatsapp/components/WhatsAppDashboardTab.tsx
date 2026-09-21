@@ -104,8 +104,8 @@ export const WhatsAppDashboardTab: React.FC<WhatsAppDashboardTabProps> = ({
                   { value: 'all', label: 'All Events (Global Ledger)', badge: 'ALL' },
                   ...events.map((evt) => ({
                     value: evt.id || (evt as any)._id,
-                    label: `${evt.name} (${evt.date || 'TBD'})`,
-                    badge: evt.date || (evt.status === 'upcoming' ? 'ACTIVE' : undefined),
+                    label: `${evt.name} (${formatToDDMMYYYY(evt.date) || 'TBD'})`,
+                    badge: formatToDDMMYYYY(evt.date) || (evt.status === 'upcoming' ? 'ACTIVE' : undefined),
                     sublabel: `${evt.city || ''} ${evt.venue ? '• ' + evt.venue : ''}`.trim()
                   }))
                 ]}
@@ -122,7 +122,7 @@ export const WhatsAppDashboardTab: React.FC<WhatsAppDashboardTabProps> = ({
             {selectedEventId && selectedEventId !== 'all' && (
               <span className="hidden xl:inline-flex px-3 py-2 bg-slate-50 text-slate-700 rounded-xl text-xs font-bold border border-slate-200/80 items-center gap-1.5">
                 <CalendarIcon className="w-3.5 h-3.5 text-slate-500" />
-                <span>{selectedEvent?.date || 'Event Slot'}</span>
+                <span>{formatToDDMMYYYY(selectedEvent?.date) || 'Event Slot'}</span>
               </span>
             )}
             <button

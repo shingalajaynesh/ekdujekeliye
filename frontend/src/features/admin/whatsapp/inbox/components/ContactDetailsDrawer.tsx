@@ -11,6 +11,7 @@ import {
   CheckCircleIcon
 } from '@/components/Icons';
 import { WhatsAppAvatar } from './WhatsAppAvatar';
+import { formatToDDMMYYYY } from '@/utils/dateFormat';
 import toast from 'react-hot-toast';
 
 interface ContactDetailsDrawerProps {
@@ -219,7 +220,7 @@ export const ContactDetailsDrawer: React.FC<ContactDetailsDrawerProps> = ({
                   <div key={i} className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-[11px] space-y-1">
                     <div className="flex items-center justify-between text-[9px] text-amber-800 font-bold">
                       <span>{note.adminName || 'Staff'}</span>
-                      <span className="font-mono">{new Date(note.createdAt).toLocaleDateString()}</span>
+                      <span className="font-mono">{formatToDDMMYYYY(note.createdAt)}</span>
                     </div>
                     <p className="text-amber-950 font-medium whitespace-pre-wrap break-words leading-relaxed">
                       {note.text}

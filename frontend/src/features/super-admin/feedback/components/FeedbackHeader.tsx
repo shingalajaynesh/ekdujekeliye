@@ -3,6 +3,7 @@
 import React from 'react';
 import { CalendarIcon, RefreshCwIcon, DownloadIcon } from '@/components/Icons';
 import { feedbackApi } from '@/services/admin/feedbackApi';
+import { formatToDDMMYYYY } from '@/utils/dateFormat';
 
 interface FeedbackHeaderProps {
   selectedEventSlot: string;
@@ -58,7 +59,7 @@ export function FeedbackHeader({
               <option value="all">🌐 All Event Slots (તમામ સ્લોટ)</option>
               {programs.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name || p.id} ({p.date || 'TBD'})
+                  {p.name || p.id} ({formatToDDMMYYYY(p.date) || 'TBD'})
                 </option>
               ))}
             </select>
@@ -96,7 +97,7 @@ export function FeedbackHeader({
               <span className="font-extrabold underline decoration-rose-400">
                 {programs.find((p) => p.id === activeEventId)?.name || activeEventId}
               </span>{' '}
-              ({programs.find((p) => p.id === activeEventId)?.date || ''})
+              ({formatToDDMMYYYY(programs.find((p) => p.id === activeEventId)?.date) || ''})
             </span>
           </div>
           <button

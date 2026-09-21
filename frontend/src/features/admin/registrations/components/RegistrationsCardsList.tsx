@@ -13,6 +13,7 @@ import {
   EditIcon
 } from '../../../../components/Icons';
 import { resolveDisplayImageUrl } from '../../../../utils/mediaPresets';
+import { formatToDDMMYYYY } from '../../../../utils/dateFormat';
 import {
   getCleanDigits,
   getDirectWhatsAppUrl,
@@ -250,7 +251,7 @@ export const RegistrationsCardsList: React.FC<RegistrationsCardsListProps> = ({
                     )}
                     {sub.anniversaryDate && (
                       <span className="text-[10px] text-stone-500 font-medium">
-                        Anniversary: {sub.anniversaryDate}
+                        Anniversary: {formatToDDMMYYYY(sub.anniversaryDate)}
                       </span>
                     )}
                   </div>

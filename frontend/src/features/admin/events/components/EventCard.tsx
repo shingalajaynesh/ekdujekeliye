@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Program } from '../../../../types';
-import { formatToDDMMYYYY } from '../../../../utils/dateFormat';
+import { formatToDDMMYYYY, parseDateToISO } from '../../../../utils/dateFormat';
 import {
   CalendarIcon,
   BuildingIcon,
@@ -38,7 +38,8 @@ export const EventCard: React.FC<EventCardProps> = ({
   onDelete
 }) => {
   const isTbd = prog.date === 'TBD' || prog.date === 'TBA' || prog.status === 'date_tba' || !prog.isDateFinal;
-  const isCompleted = prog.status === 'completed' || prog.status === 'archived' || (prog.date < todayStr && !isTbd);
+  const isoProgDate = parseDateToISO(prog.date);
+  const isCompleted = prog.status === 'completed' || prog.status === 'archived' || (isoProgDate < todayStr && !isTbd);
   const capacity = prog.capacity && prog.capacity > 0 ? prog.capacity : 1000;
   const approved = prog.approvedCount ?? prog.bookingsCount ?? 0;
   const pending = prog.pendingCount ?? 0;

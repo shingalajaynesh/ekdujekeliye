@@ -7,15 +7,29 @@ import { getOct25Database } from '../../db/megaEventDb.js';
 import { invalidateLiveAttendanceStatsCache } from '../scanner/scanner.controller.js';
 import { clearSubmissionsCache } from '../registrations/admin-registration.controller.js';
 import { createStaffSessionToken } from '../../middleware/auth.js';
+import { formatToDDMMYYYY, parseDateToISO } from '../../utils/dateFormat.js';
 
-const eventLookup = (id) => ({
-  $or: [
-    { id },
-    { slug: id },
-    { date: id },
-    ...(typeof id === 'string' && id.match(/^[0-9a-fA-F]{24}$/) ? [{ _id: id }] : [])
-  ]
-});
+function getDateVariants(dateStr) {
+  if (!dateStr || dateStr === 'TBD' || dateStr === 'TBA') return [];
+  const iso = parseDateToISO(dateStr);
+  const dmy = formatToDDMMYYYY(dateStr);
+  return Array.from(new Set([dateStr, iso, dmy].filter(Boolean)));
+}
+
+const eventLookup = (id) => {
+  const iso = parseDateToISO(id);
+  const dmy = formatToDDMMYYYY(id);
+  return {
+    $or: [
+      { id },
+      { slug: id },
+      { date: id },
+      ...(iso && iso !== id ? [{ date: iso }] : []),
+      ...(dmy && dmy !== id ? [{ date: dmy }] : []),
+      ...(typeof id === 'string' && id.match(/^[0-9a-fA-F]{24}$/) ? [{ _id: id }] : [])
+    ]
+  };
+};
 
 async function resolveStaffEvent(id) {
   const primaryEvent = await Event.findOne(eventLookup(id)).lean();
@@ -100,7 +114,11 @@ export const getStaffEvents = async (req, res) => {
     const combined = [...primaryEvents, ...oct25Events];
 
     // Sort: earliest date first
-    combined.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    combined.sort((a, b) => {
+      const isoA = parseDateToISO(a.date) || '';
+      const isoB = parseDateToISO(b.date) || '';
+      return isoA.localeCompare(isoB);
+    });
 
     res.setHeader('Cache-Control', 'no-store');
     return res.json({ success: true, events: combined });
@@ -126,13 +144,14 @@ export const getStaffAttendees = async (req, res) => {
       return res.status(404).json({ error: 'Event not found.' });
     }
 
-    const progIdentifiers = [event.id, event.slug, event.date].filter(Boolean);
+    const dateVariants = getDateVariants(event.date);
+    const progIdentifiers = [event.id, event.slug, ...dateVariants].filter(Boolean);
     const andConditions = [
       { isDeleted: { $ne: true } },
       {
         $or: [
           { programId: { $in: progIdentifiers } },
-          ...(event.date ? [{ programDate: event.date }] : [])
+          ...dateVariants.map(d => ({ programDate: d }))
         ]
       }
     ];
@@ -210,14 +229,14 @@ export const getStaffAttendees = async (req, res) => {
         isDeleted: { $ne: true },
         $or: [
           { programId: { $in: progIdentifiers } },
-          ...(event.date ? [{ programDate: event.date }] : [])
+          ...dateVariants.map(d => ({ programDate: d }))
         ]
       }),
       RegModel.countDocuments({
         isDeleted: { $ne: true },
         $or: [
           { programId: { $in: progIdentifiers } },
-          ...(event.date ? [{ programDate: event.date }] : [])
+          ...dateVariants.map(d => ({ programDate: d }))
         ],
         $or: [{ status: 'approved' }, { 'payment.status': 'captured' }]
       }),
@@ -225,7 +244,7 @@ export const getStaffAttendees = async (req, res) => {
         isDeleted: { $ne: true },
         $or: [
           { programId: { $in: progIdentifiers } },
-          ...(event.date ? [{ programDate: event.date }] : [])
+          ...dateVariants.map(d => ({ programDate: d }))
         ],
         status: { $ne: 'approved' },
         'payment.status': { $ne: 'captured' }
@@ -234,7 +253,7 @@ export const getStaffAttendees = async (req, res) => {
         isDeleted: { $ne: true },
         $or: [
           { programId: { $in: progIdentifiers } },
-          ...(event.date ? [{ programDate: event.date }] : [])
+          ...dateVariants.map(d => ({ programDate: d }))
         ],
         attendance: 'present'
       })
@@ -289,13 +308,14 @@ export const staffCheckin = async (req, res) => {
       return res.status(404).json({ error: 'Event not found.' });
     }
     const { event, RegistrationModel: RegModel } = resolved;
-    const progIdentifiers = [event.id, event.slug, event.date].filter(Boolean);
+    const dateVariants = getDateVariants(event.date);
+    const progIdentifiers = [event.id, event.slug, ...dateVariants].filter(Boolean);
 
     const registration = await RegModel.findOne({
       inquiryId: String(inquiryId).trim(),
       $or: [
         { programId: { $in: progIdentifiers } },
-        ...(event.date ? [{ programDate: event.date }] : [])
+        ...dateVariants.map(d => ({ programDate: d }))
       ],
       isDeleted: { $ne: true }
     });
@@ -366,12 +386,13 @@ export const getStaffVipGuests = async (req, res) => {
       return res.status(404).json({ error: 'Event not found.' });
     }
     const { event, RegistrationModel: RegModel } = resolved;
-    const progIdentifiers = [event.id, event.slug, event.date].filter(Boolean);
+    const dateVariants = getDateVariants(event.date);
+    const progIdentifiers = [event.id, event.slug, ...dateVariants].filter(Boolean);
 
     const query = {
       $or: [
         { programId: { $in: progIdentifiers } },
-        ...(event.date ? [{ programDate: event.date }] : [])
+        ...dateVariants.map(d => ({ programDate: d }))
       ],
       isDeleted: { $ne: true },
       $and: [
@@ -454,14 +475,15 @@ export const staffVipIssue = async (req, res) => {
       return res.status(404).json({ error: 'Event not found.' });
     }
     const { event, RegistrationModel: RegModel } = resolved;
-    const progIdentifiers = [event.id, event.slug, event.date].filter(Boolean);
+    const dateVariants = getDateVariants(event.date);
+    const progIdentifiers = [event.id, event.slug, ...dateVariants].filter(Boolean);
 
     // Duplicate mobile check for this event
     const existing = await RegModel.findOne({
       phoneNumber: { $in: [cleanPhone, `91${cleanPhone}`, `+91${cleanPhone}`] },
       $or: [
         { programId: { $in: progIdentifiers } },
-        ...(event.date ? [{ programDate: event.date }] : [])
+        ...dateVariants.map(d => ({ programDate: d }))
       ],
       status: { $ne: 'rejected' },
       isDeleted: { $ne: true }
@@ -530,12 +552,13 @@ export const getStaffWhatsappStatus = async (req, res) => {
       return res.status(404).json({ error: 'Event not found.' });
     }
     const { event, RegistrationModel: RegModel } = resolved;
-    const progIdentifiers = [event.id, event.slug, event.date].filter(Boolean);
+    const dateVariants = getDateVariants(event.date);
+    const progIdentifiers = [event.id, event.slug, ...dateVariants].filter(Boolean);
 
     const query = {
       $or: [
         { programId: { $in: progIdentifiers } },
-        ...(event.date ? [{ programDate: event.date }] : [])
+        ...dateVariants.map(d => ({ programDate: d }))
       ],
       isDeleted: { $ne: true }
     };

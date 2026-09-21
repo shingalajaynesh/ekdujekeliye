@@ -4,6 +4,7 @@ import React, { ChangeEvent, FormEvent } from 'react';
 import toast from 'react-hot-toast';
 import { SparklesIcon, XIcon, AlertTriangleIcon } from '@/components/Icons';
 import { LuxurySelect } from '@/components/LuxurySelect';
+import { formatToDDMMYYYY } from '@/utils/dateFormat';
 
 interface ManualVipPassModalProps {
   isOpen: boolean;
@@ -184,7 +185,7 @@ export function ManualVipPassModal({
               options={programs.map((p) => ({
                 value: p.id,
                 label: p.name || p.id,
-                sublabel: `${p.date || ''} • ${p.time || '8:30 PM'}`
+                sublabel: `${formatToDDMMYYYY(p.date) || ''} • ${p.time || '8:30 PM'}`
               }))}
             />
           </div>

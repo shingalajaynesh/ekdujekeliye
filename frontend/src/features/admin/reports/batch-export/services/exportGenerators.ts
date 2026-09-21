@@ -94,7 +94,7 @@ export const generateExcelDownload = (
         `"${wEmail.replace(/"/g, '""')}"`,
         `"${(s.surname || '').replace(/"/g, '""')}"`,
         `'${s.phoneNumber}`,
-        s.anniversaryDate || '',
+        formatToDDMMYYYY(s.anniversaryDate),
         `"${(s.zoneName || 'Standard').replace(/"/g, '""')}"`,
         `"${(s.programName || '').replace(/"/g, '""')}"`,
         formatToDDMMYYYY(s.programDate),
@@ -103,7 +103,7 @@ export const generateExcelDownload = (
         s.payment?.razorpayPaymentId || s.payment?.provider || 'Online',
         s.attendance || 'unmarked',
         isVip ? 'VIP / Honorary Pass' : 'Online Couple Pass',
-        s.createdAt ? new Date(s.createdAt).toLocaleDateString() : ''
+        s.createdAt ? formatToDDMMYYYY(s.createdAt) : ''
       ];
     })
   ];

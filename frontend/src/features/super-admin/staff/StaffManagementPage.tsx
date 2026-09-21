@@ -18,6 +18,7 @@ import {
 } from '../../../components/Icons';
 import { clearApiClientCache } from '../../../services/apiClient';
 import { safeSessionStorage } from '../../../utils/safeStorage';
+import { formatToDDMMYYYY } from '../../../utils/dateFormat';
 import toast from 'react-hot-toast';
 
 export const StaffManagementPage: React.FC = () => {
@@ -285,7 +286,7 @@ export const StaffManagementPage: React.FC = () => {
                     <div className="flex items-center gap-4 text-xs text-slate-600 flex-wrap">
                       <span className="flex items-center gap-1">
                         <CalendarIcon className="w-3.5 h-3.5 text-slate-400" />
-                        <span className="font-semibold text-slate-800">{program.date || 'TBD'}</span>
+                        <span className="font-semibold text-slate-800">{formatToDDMMYYYY(program.date) || 'TBD'}</span>
                       </span>
 
                       {program.time && (

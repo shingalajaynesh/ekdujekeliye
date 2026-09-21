@@ -109,10 +109,24 @@ export class RegistrationService {
         err.code = 'DUAL_MOBILE_REQUIRED';
         throw err;
       }
-      if (!validEmail(hEmail) || !validEmail(wEmail)) {
-        const err = new Error('Both husband and wife require valid email addresses for this event.');
+      const hasHEmail = Boolean(hEmail);
+      const hasWEmail = Boolean(wEmail);
+      if (!hasHEmail && !hasWEmail) {
+        const err = new Error('At least one email address (husband or wife) is required for this event.');
         err.status = 400;
-        err.code = 'DUAL_EMAIL_REQUIRED';
+        err.code = 'EMAIL_REQUIRED';
+        throw err;
+      }
+      if (hasHEmail && !validEmail(hEmail)) {
+        const err = new Error('Please provide a valid email address for husband.');
+        err.status = 400;
+        err.code = 'INVALID_HUSBAND_EMAIL';
+        throw err;
+      }
+      if (hasWEmail && !validEmail(wEmail)) {
+        const err = new Error('Please provide a valid email address for wife.');
+        err.status = 400;
+        err.code = 'INVALID_WIFE_EMAIL';
         throw err;
       }
       if (!validAnniversary) {

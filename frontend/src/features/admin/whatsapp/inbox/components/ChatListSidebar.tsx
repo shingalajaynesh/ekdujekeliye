@@ -1,6 +1,7 @@
 import React from 'react';
 import { WhatsappConversationItem } from '@/services/admin/whatsappApi';
 import { Program } from '@/types/event';
+import { formatToDDMMYYYY } from '@/utils/dateFormat';
 import { ConversationListItem } from './ConversationListItem';
 import { LuxurySelect } from '@/components/LuxurySelect';
 import {
@@ -65,7 +66,7 @@ export const ChatListSidebar: React.FC<ChatListSidebarProps> = ({
     ...events.map(evt => ({
       value: evt.id || (evt as any)._id,
       label: evt.name,
-      badge: evt.date || 'TBA',
+      badge: formatToDDMMYYYY(evt.date) || 'TBA',
       sublabel: evt.venue
     }))
   ];

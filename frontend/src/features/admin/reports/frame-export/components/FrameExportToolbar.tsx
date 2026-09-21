@@ -3,6 +3,7 @@ import { SearchIcon, CheckCircleIcon } from '../../../../../components/Icons';
 import { LuxurySelect } from '../../../../../components/LuxurySelect';
 import { Program } from '../../../../../types/event';
 import { PaymentFilter, PrintStatusFilter } from '../types';
+import { formatToDDMMYYYY } from '../../../../../utils/dateFormat';
 
 interface FrameExportToolbarProps {
   programs: Program[];
@@ -69,7 +70,7 @@ export const FrameExportToolbar: React.FC<FrameExportToolbarProps> = ({
             onChange={(val) => onSelectProgram(val)}
             options={programs.map((p) => ({
               value: p.id,
-              label: `${p.name} (${p.date || 'TBA'})`
+              label: `${p.name} (${formatToDDMMYYYY(p.date) || 'TBA'})`
             }))}
             variant="outline"
           />

@@ -20,6 +20,7 @@ import {
   setHasRanInitialStatusRepair,
   repairConversationStatuses
 } from './whatsapp-conversation.service.js';
+import { formatToDDMMYYYY } from '../../../utils/dateFormat.js';
 
 export { repairConversationStatuses, invalidateConversationStatsCache };
 
@@ -440,7 +441,7 @@ export const templateReplyConversation = async (req, res) => {
     const mergedVars = {
       customerName,
       eventName: event?.name || 'Ek Duje Ke Liye Seminar',
-      eventDate: event?.date || '',
+      eventDate: formatToDDMMYYYY(event?.date) || '',
       eventTime: event?.time || '8:30 PM',
       venue: event?.venue || 'Sardar Smruti Bhavan, Surat',
       registrationId: reg?.inquiryId || conversation.inquiryId || '',

@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { API_BASE_URL } from '../../config';
 import { DollarSignIcon, DownloadIcon, RefreshCwIcon } from '../Icons';
+import { formatToDDMMYYYY } from '../../utils/dateFormat';
 import toast from 'react-hot-toast';
 
 interface FinanceData {
@@ -120,7 +121,7 @@ export const FinanceOverview = ({
       <tr style="border-bottom: 1px solid #e2e8f0; height: 22px;">
         <td style="padding: 5px 8px; text-align: center; border: 1px solid #cbd5e1; font-size: 10px;">${idx + 1}</td>
         <td style="padding: 5px 8px; border: 1px solid #cbd5e1; font-size: 11px; font-weight: bold;">${ev.name}</td>
-        <td style="padding: 5px 8px; text-align: center; border: 1px solid #cbd5e1; font-size: 10px;">${ev.date} (${ev.city})</td>
+        <td style="padding: 5px 8px; text-align: center; border: 1px solid #cbd5e1; font-size: 10px;">${formatToDDMMYYYY(ev.date)} (${ev.city})</td>
         <td style="padding: 5px 8px; text-align: center; border: 1px solid #cbd5e1; font-size: 10px;">₹${ev.price}</td>
         <td style="padding: 5px 8px; text-align: center; border: 1px solid #cbd5e1; font-weight: bold; font-size: 10px;">${ev.paidRegistrations}</td>
         <td style="padding: 5px 8px; text-align: right; border: 1px solid #cbd5e1; font-weight: bold; font-size: 10px; color: #059669;">₹${ev.grossRevenue.toLocaleString('en-IN')}</td>
@@ -149,7 +150,7 @@ export const FinanceOverview = ({
         <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #059669; padding-bottom: 8px;">
           <div>
             <h2 style="margin: 0; color: #065f46; font-size: 18px;">Ek Duje Ke Liye &bull; Financial Revenue Statement</h2>
-            <p style="margin: 3px 0 0 0; color: #475569; font-size: 11px;">Authoritative Payment Ledger Statement &bull; Generated: ${new Date().toLocaleDateString()}</p>
+            <p style="margin: 3px 0 0 0; color: #475569; font-size: 11px;">Authoritative Payment Ledger Statement &bull; Generated: ${formatToDDMMYYYY(new Date())}</p>
           </div>
           <button onclick="window.print()" style="padding: 8px 16px; background-color: #059669; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px;">
             Print / Save as PDF

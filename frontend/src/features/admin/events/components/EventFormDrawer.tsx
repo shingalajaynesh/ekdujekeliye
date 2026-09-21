@@ -13,6 +13,7 @@ import {
 import { SectionId, SECTIONS } from '../types';
 import { EventModePanel } from './EventModePanel';
 import { PassTemplateEditor } from './PassTemplateEditor';
+import { parseDateToISO } from '../../../../utils/dateFormat';
 
 interface EventFormDrawerProps {
   isOpen: boolean;
@@ -136,7 +137,7 @@ export const EventFormDrawer: React.FC<EventFormDrawerProps> = ({
             <input
               type="date"
               required={formData.isDateFinal}
-              value={formData.date || ''}
+              value={parseDateToISO(formData.date) || ''}
               onChange={(e) => setFormData((prev) => ({ ...prev, date: e.target.value }))}
               className="w-full px-3.5 py-2.5 bg-white border border-stone-300 rounded-xl text-base sm:text-xs font-medium text-stone-900 focus:outline-none focus:border-rose-500"
             />

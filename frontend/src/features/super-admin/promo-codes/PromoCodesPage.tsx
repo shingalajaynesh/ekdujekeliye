@@ -20,6 +20,7 @@ import {
   ClockIcon,
   TicketIcon
 } from '../../../components/Icons';
+import { formatToDDMMYYYY } from '../../../utils/dateFormat';
 import toast from 'react-hot-toast';
 
 export const PromoCodesPage: React.FC = () => {
@@ -882,7 +883,7 @@ export const PromoCodesPage: React.FC = () => {
                   <option value="">Universal — All Events & Seminars (બધી ઇવેન્ટ્સ)</option>
                   {programs.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name} ({p.city || 'Seminar'} - {p.date || 'Upcoming'})
+                      {p.name} ({p.city || 'Seminar'} - {formatToDDMMYYYY(p.date) || 'Upcoming'})
                     </option>
                   ))}
                 </select>

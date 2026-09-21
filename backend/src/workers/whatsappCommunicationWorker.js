@@ -5,7 +5,7 @@ import { sendUtilityTemplate } from '../integrations/whatsapp/whatsapp.service.j
 import { ensureFeedbackToken } from '../modules/feedback/feedback.controller.js';
 import { invitationCardService } from '../services/invitationCard.service.js';
 import { env } from '../config/env.js';
-import { formatToDDMMYYYY } from '../utils/dateFormat.js';
+import { formatToDDMMYYYY, parseDateToISO } from '../utils/dateFormat.js';
 
 /**
  * Helper to parse event date and time into Asia/Kolkata Date object
@@ -13,8 +13,11 @@ import { formatToDDMMYYYY } from '../utils/dateFormat.js';
 export function getEventDateTime(dateStr, timeStr = '8:30 PM') {
   if (!dateStr || dateStr === 'TBA' || dateStr === 'TBD') return null;
 
-  // Parse dateStr (e.g. 2026-09-15)
-  const [year, month, day] = dateStr.split('-').map(Number);
+  const isoDate = parseDateToISO(dateStr);
+  if (!isoDate || isoDate === 'TBA' || isoDate === 'TBD') return null;
+
+  // Parse ISO date (YYYY-MM-DD)
+  const [year, month, day] = isoDate.split('-').map(Number);
   if (!year || !month || !day) return null;
 
   let hour = 20;

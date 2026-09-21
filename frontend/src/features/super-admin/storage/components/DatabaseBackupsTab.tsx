@@ -3,6 +3,7 @@
 import React from 'react';
 import { RefreshCwIcon, CheckIcon, ExternalLinkIcon } from '@/components/Icons';
 import { BackupRecordItem } from '@/types';
+import { formatToDDMMYYYY } from '@/utils/dateFormat';
 
 interface DatabaseBackupsTabProps {
   backups: BackupRecordItem[];
@@ -331,7 +332,7 @@ export function DatabaseBackupsTab({
                     </span>
                     <div className="flex justify-between text-[11px] text-slate-500 font-medium">
                       <span>Size: {b.size ? `${(b.size / 1024).toFixed(1)} KB` : '...'}</span>
-                      <span>{new Date(b.startedAt).toLocaleDateString()}</span>
+                      <span>{formatToDDMMYYYY(b.startedAt)}</span>
                     </div>
                   </div>
 

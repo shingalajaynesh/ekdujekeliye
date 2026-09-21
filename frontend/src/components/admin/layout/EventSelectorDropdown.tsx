@@ -9,6 +9,7 @@ import {
   CheckIcon,
   LayersIcon
 } from '../../Icons';
+import { formatToDDMMYYYY, parseDateToISO } from '../../../utils/dateFormat';
 
 interface EventSelectorDropdownProps {
   programs: Program[];
@@ -57,7 +58,7 @@ export const EventSelectorDropdown: React.FC<EventSelectorDropdownProps> = ({
   );
 
   const completedPrograms = programs.filter(
-    (p) => p.status === 'completed' || p.status === 'archived' || (p.date && p.date < todayStr && p.date !== 'TBD' && p.date !== 'TBA')
+    (p) => p.status === 'completed' || p.status === 'archived' || (p.date && parseDateToISO(p.date) < todayStr && p.date !== 'TBD' && p.date !== 'TBA')
   );
 
   const upcomingPrograms = programs.filter(
@@ -101,7 +102,7 @@ export const EventSelectorDropdown: React.FC<EventSelectorDropdownProps> = ({
                   'All Events (Global View)'
                 ) : currentProgram ? (
                   <>
-                    {currentProgram.city || 'Surat'} &bull; {currentProgram.date === 'TBD' ? 'Date TBA' : currentProgram.date} ({currentProgram.name || currentProgram.shortName})
+                    {currentProgram.city || 'Surat'} &bull; {currentProgram.date === 'TBD' ? 'Date TBA' : formatToDDMMYYYY(currentProgram.date)} ({currentProgram.name || currentProgram.shortName})
                   </>
                 ) : (
                   'Select Event Workspace'
@@ -214,7 +215,7 @@ export const EventSelectorDropdown: React.FC<EventSelectorDropdownProps> = ({
                             )}
                           </div>
                           <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
-                            <span className="font-medium">{isTbd ? 'Date to be announced' : p.date}</span>
+                            <span className="font-medium">{isTbd ? 'Date to be announced' : formatToDDMMYYYY(p.date)}</span>
                             <span>&bull;</span>
                             <span className="font-semibold text-slate-700">₹{p.price ?? 1500}</span>
                             {p.venue && (
@@ -326,7 +327,7 @@ export const EventSelectorDropdown: React.FC<EventSelectorDropdownProps> = ({
                             </span>
                           </div>
                           <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
-                            <span>{p.date}</span>
+                            <span>{formatToDDMMYYYY(p.date)}</span>
                             <span>&bull;</span>
                             <span>₹{p.price ?? 1000}</span>
                           </div>

@@ -3,6 +3,7 @@
 import React, { FormEvent } from 'react';
 import { SparklesIcon, XIcon } from '@/components/Icons';
 import { VipCategory, VipLinkItem, VIP_TIER_PRESETS } from '../types';
+import { formatToDDMMYYYY } from '@/utils/dateFormat';
 
 interface VipLinkModalProps {
   isOpen: boolean;
@@ -178,7 +179,7 @@ export function VipLinkModal({
               <option value="">-- Any / All Event Slots --</option>
               {programs.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name} ({p.date})
+                  {p.name} ({formatToDDMMYYYY(p.date)})
                 </option>
               ))}
             </select>

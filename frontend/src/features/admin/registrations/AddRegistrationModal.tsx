@@ -10,6 +10,7 @@ import {
   TicketIcon,
   AlertTriangleIcon
 } from '../../../components/Icons';
+import { formatToDDMMYYYY } from '../../../utils/dateFormat';
 import toast from 'react-hot-toast';
 
 interface AddRegistrationModalProps {
@@ -310,7 +311,7 @@ export const AddRegistrationModal: React.FC<AddRegistrationModalProps> = ({
                 >
                   {programs.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name} ({p.date || 'TBD'}) — ₹{p.price || 1500}
+                      {p.name} ({formatToDDMMYYYY(p.date) || 'TBD'}) — ₹{p.price || 1500}
                     </option>
                   ))}
                 </select>
