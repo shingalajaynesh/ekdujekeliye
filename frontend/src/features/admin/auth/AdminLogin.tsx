@@ -20,13 +20,14 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false })
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!inputPass) return;
+    const cleanPass = inputPass.trim();
+    if (!cleanPass) return;
 
     try {
       setLoading(true);
       setError('');
       const res = await apiClient<{ role: 'superadmin' | 'admin' | 'staff'; authenticated: boolean }>('/api/auth/verify', {
-        authPassword: inputPass
+        authPassword: cleanPass
       });
 
       if (res.authenticated) {
@@ -35,16 +36,19 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false })
         const roleKey = isStaffPortal ? 'staffRole' : 'adminRole';
 
         if (typeof window !== 'undefined') {
-          sessionStorage.setItem(storageKey, inputPass);
+          sessionStorage.setItem(storageKey, cleanPass);
           sessionStorage.setItem(roleKey, effectiveRole);
         }
-        setPassword(inputPass);
+        setPassword(cleanPass);
         setRole(effectiveRole);
         setIsAuthenticated(true);
         refreshPrograms();
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Invalid access password. Access denied.';
+      const rawMsg = err instanceof Error ? err.message : '';
+      const msg = rawMsg && !rawMsg.includes('status') && !rawMsg.includes('credentials')
+        ? rawMsg
+        : 'Invalid access password. Please verify the password (case-sensitive) and try again.';
       setError(msg);
     } finally {
       setLoading(false);

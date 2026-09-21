@@ -58,8 +58,16 @@ const SuperAdminAppContent = () => {
             sessionStorage.setItem('superAdminRole', res.role);
           }
         } catch (_) {
-          sessionStorage.removeItem('superAdminPassword');
-          sessionStorage.removeItem('superAdminRole');
+          if (typeof window !== 'undefined') {
+            sessionStorage.removeItem('superAdminPassword');
+            sessionStorage.removeItem('superAdminRole');
+            sessionStorage.removeItem('adminPassword');
+            sessionStorage.removeItem('adminRole');
+            localStorage.removeItem('superAdminPassword');
+            localStorage.removeItem('superAdminRole');
+            localStorage.removeItem('adminPassword');
+            localStorage.removeItem('adminRole');
+          }
         }
       }
       setCheckingAuth(false);

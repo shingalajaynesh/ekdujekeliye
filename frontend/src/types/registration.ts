@@ -65,6 +65,8 @@ export interface Submission {
     currency?: string;
     razorpayOrderId?: string;
     razorpayPaymentId?: string;
+    paymentId?: string;
+    utr?: string;
     paidAt?: string;
   };
   createdAt?: string;

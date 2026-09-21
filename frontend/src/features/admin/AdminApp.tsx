@@ -39,7 +39,7 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
       const storageKey = isStaffPortal ? 'staffPassword' : 'adminPassword';
       const roleKey = isStaffPortal ? 'staffRole' : 'adminRole';
       const savedPass = typeof window !== 'undefined'
-        ? sessionStorage.getItem(storageKey)
+        ? (sessionStorage.getItem(storageKey) || localStorage.getItem(storageKey))
         : null;
 
       if (savedPass) {
@@ -57,8 +57,18 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
             sessionStorage.setItem(roleKey, effectiveRole);
           }
         } catch {
-          sessionStorage.removeItem(storageKey);
-          sessionStorage.removeItem(roleKey);
+          if (typeof window !== 'undefined') {
+            sessionStorage.removeItem(storageKey);
+            sessionStorage.removeItem(roleKey);
+            sessionStorage.removeItem('adminPassword');
+            sessionStorage.removeItem('adminRole');
+            sessionStorage.removeItem('staffPassword');
+            sessionStorage.removeItem('staffRole');
+            localStorage.removeItem('adminPassword');
+            localStorage.removeItem('adminRole');
+            localStorage.removeItem('staffPassword');
+            localStorage.removeItem('staffRole');
+          }
         }
       }
       setCheckingAuth(false);

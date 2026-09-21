@@ -7,6 +7,8 @@ import { Event } from '../../models/Event.js';
 import { eventService } from '../events/event.service.js';
 import { qrPassService } from '../passes/qrPass.service.js';
 import { communicationSchedulerService } from '../../services/communicationScheduler.service.js';
+import { sendUtilityTemplate } from '../../integrations/whatsapp/whatsapp.service.js';
+import { formatToDDMMYYYY } from '../../utils/dateFormat.js';
 import { resolveModelsForEvent, getOct25Database } from '../../db/megaEventDb.js';
 
 /**
@@ -68,7 +70,7 @@ export async function createPhonePeQr(req, res) {
       amount,
       vpa: phonePeService.vpa,
       merchantName: phonePeService.merchantName,
-      qrImageUrl: '/images/oct25_payment_qr.jpeg',
+      qrImageUrl: '/images/oct25_payment_qr.jpeg?v=2',
       promoCode: registration.promoCode || null,
       zoneName: registration.zoneName || null,
       gate: registration.gate || null
@@ -261,19 +263,82 @@ export async function verifyPhonePePayment(req, res) {
       await promoService.recordPromoUsage(registration.promoCode.code);
     }
 
-    // 7. Issue Asymmetric Cryptographic Pass
-    const event = await eventService.getEventBySlug(registration.programId) || await Event.findOne({ id: registration.programId }).lean();
+    // 7. Increment Event Capacity & Zone Booked Counters
+    const { Event: TargetEvtModel } = resolveModelsForEvent(registration.programId);
+    const event = await TargetEvtModel.findOne({ id: registration.programId }) ||
+      await eventService.getEventBySlug(registration.programId) ||
+      await Event.findOne({ id: registration.programId });
+
+    if (event) {
+      if (registration.zoneId && event.hasZones) {
+        await TargetEvtModel.updateOne(
+          {
+            _id: event._id,
+            'zones.id': registration.zoneId,
+            'zones.bookedInquiryIds': { $ne: registration.inquiryId }
+          },
+          {
+            $inc: { 'zones.$.bookedCouples': 1, bookingsCount: 1 },
+            $addToSet: { 'zones.$.bookedInquiryIds': registration.inquiryId }
+          }
+        );
+      } else {
+        await TargetEvtModel.updateOne(
+          {
+            _id: event._id,
+            bookedInquiryIds: { $ne: registration.inquiryId }
+          },
+          {
+            $inc: { bookingsCount: 1 },
+            $addToSet: { bookedInquiryIds: registration.inquiryId }
+          }
+        );
+      }
+    }
+
+    // 8. Issue Asymmetric Cryptographic Pass
     try {
       await qrPassService.ensurePass(registration, event);
     } catch (passErr) {
       console.warn(`[PhonePe Controller] Pass issuance notice for ${registration.inquiryId}:`, passErr.message);
     }
 
-    // 8. Trigger Post-Payment Lifecycle Effects (WhatsApp confirmation, capacity ledger)
+    // 9. Schedule Future Lifecycle (48h invitation, 24h reminder, feedback)
     try {
-      await communicationSchedulerService.schedulePaymentSuccessEffects(registration, event);
+      await communicationSchedulerService.scheduleRegistrationLifecycle(registration, event);
     } catch (schedErr) {
-      console.warn(`[PhonePe Controller] Post-payment scheduler notice for ${registration.inquiryId}:`, schedErr.message);
+      console.warn(`[PhonePe Controller] Lifecycle scheduler notice for ${registration.inquiryId}:`, schedErr.message);
+    }
+
+    // 10. WhatsApp Payment Confirmation & Pass Notification
+    try {
+      const customerName = `${registration.husbandName || ''} & ${registration.wifeName || ''}`.trim() || 'Respected Couple';
+      const eventName = event?.name || registration.programName || 'Ek Duje Ke Liye Seminar';
+      const eventDate = formatToDDMMYYYY(event?.date || registration.programDate) || '';
+      const eventTime = event?.time || registration.programTime || '8:30 PM';
+      const venue = event?.venue || 'Pandit Dindayal Upadhyay Indoor Stadium, Athwalines, Surat';
+
+      await sendUtilityTemplate({
+        recipientPhone: registration.phoneNumber,
+        templateKey: 'edkl_payment_confirmed_pass_v1',
+        languageCode: 'en_US',
+        variables: {
+          customerName,
+          eventName,
+          eventDate,
+          eventTime,
+          venue,
+          registrationId: registration.inquiryId,
+          inquiryId: registration.inquiryId
+        },
+        idempotencyKey: `PAYMENT_CONFIRMED:${registration._id}:${txId}`,
+        registrationId: registration._id,
+        eventId: registration.programId,
+        inquiryId: registration.inquiryId,
+        trigger: 'phonepe_payment_verified'
+      });
+    } catch (waErr) {
+      console.warn(`[PhonePe Controller] WhatsApp confirmation notice for ${registration.inquiryId}:`, waErr.message);
     }
 
     return res.json({

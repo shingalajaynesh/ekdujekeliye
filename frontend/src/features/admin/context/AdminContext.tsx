@@ -160,6 +160,10 @@ export const AdminProvider = ({
   };
 
   const refreshPrograms = useCallback(async () => {
+    if (!isAuthenticated) {
+      setLoadingPrograms(false);
+      return;
+    }
     if (isFetchingRef.current) return;
     try {
       isFetchingRef.current = true;
@@ -225,11 +229,15 @@ export const AdminProvider = ({
       setLoadingPrograms(false);
       isFetchingRef.current = false;
     }
-  }, [role]);
+  }, [role, isAuthenticated]);
 
   useEffect(() => {
-    refreshPrograms();
-  }, [refreshPrograms]);
+    if (isAuthenticated) {
+      refreshPrograms();
+    } else {
+      setLoadingPrograms(false);
+    }
+  }, [isAuthenticated, refreshPrograms]);
 
   // Protect staff from restricted administrative sections
   useEffect(() => {
@@ -259,6 +267,7 @@ export const AdminProvider = ({
     setPassword('');
     setIsAuthenticated(false);
     setRole(initialRole || 'admin');
+    setPrograms([]);
   };
 
   return (

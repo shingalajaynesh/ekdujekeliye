@@ -182,12 +182,49 @@ export function useRegistrations() {
   };
 
   const handleApprove = async (inquiryId: string) => {
-    try {
-      await registrationsApi.approveSubmission(inquiryId);
-      setSubmissions((prev) =>
-        prev.map((s) => (s.inquiryId === inquiryId ? { ...s, status: 'approved' } : s))
+    const sub = submissions.find((s) => s.inquiryId === inquiryId);
+    const isAlreadyPaid = sub?.payment?.status === 'captured' || sub?.isVip;
+    let utr: string | undefined = undefined;
+
+    if (!isAlreadyPaid && (sub?.payment?.amount || sub?.zonePrice || 0) > 0) {
+      const priceStr = sub?.zonePrice || sub?.payment?.amount;
+      const enteredUtr = prompt(
+        `Registration ${inquiryId} is currently UNPAID (₹${priceStr}).\n\nEnter the 12-digit UPI UTR / Ref Number from the client's payment:`
       );
-      toast.success(`Registration ${inquiryId} approved!`);
+      if (enteredUtr === null) return; // Cancelled
+      if (enteredUtr.trim()) {
+        utr = enteredUtr.trim().toUpperCase();
+      } else {
+        const proceedWithout = confirm(
+          `No UTR was entered. Are you sure you want to approve ${inquiryId} as an unverified manual/cash override?`
+        );
+        if (!proceedWithout) return;
+      }
+    }
+
+    try {
+      const res = await registrationsApi.approveSubmission(inquiryId, utr ? { utr } : undefined);
+      setSubmissions((prev) =>
+        prev.map((s) =>
+          s.inquiryId === inquiryId
+            ? {
+                ...s,
+                status: 'approved',
+                payment: {
+                  ...s.payment,
+                  status: 'captured',
+                  provider: utr ? 'phonepe' : s.payment?.provider || 'manual',
+                  utr: utr || s.payment?.utr
+                }
+              }
+            : s
+        )
+      );
+      toast.success(
+        utr
+          ? `Registration ${inquiryId} approved with UTR ${utr}!`
+          : `Registration ${inquiryId} approved!`
+      );
     } catch (err: any) {
       toast.error(err.message || 'Failed to approve submission.');
     }

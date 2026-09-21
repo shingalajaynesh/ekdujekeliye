@@ -160,7 +160,7 @@ export function PhonePeQrModal({
   const [originalPrice, setOriginalPrice] = useState<number>(initialAmount);
   const [vpa, setVpa] = useState<string>('eqt2601873121@equitas');
   const [merchantName, setMerchantName] = useState<string>('VISHWASTRADING');
-  const [qrImageUrl, setQrImageUrl] = useState<string>('/images/oct25_payment_qr.jpeg');
+  const [qrImageUrl, setQrImageUrl] = useState<string>('/images/oct25_payment_qr.jpeg?v=2');
   const [zoneName, setZoneName] = useState<string>(initialZoneName || '');
   const [gate, setGate] = useState<string>(initialGate || '');
 
@@ -175,7 +175,7 @@ export function PhonePeQrModal({
   } | null>(null);
   const [promoMessage, setPromoMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  // Verification & Polling State
+  // Verification & Countdown State
   const [verifying, setVerifying] = useState<boolean>(false);
   const [isPaidSuccess, setIsPaidSuccess] = useState<boolean>(false);
   const [verifyNotice, setVerifyNotice] = useState<string | null>(null);
@@ -279,7 +279,7 @@ export function PhonePeQrModal({
     [inquiryId, isPaidSuccess, onPaymentSuccess, utrInput]
   );
 
-  // 3. Mount / Unmount lifecycle
+  // 3. Mount / Unmount lifecycle: Instant auto-check on focus + 3-second rapid polling
   useEffect(() => {
     if (isOpen && inquiryId) {
       setIsPaidSuccess(false);
@@ -288,10 +288,24 @@ export function PhonePeQrModal({
       setUtrInput('');
       loadQrData();
 
-      // Start 4-second auto-polling for payment arrival
+      // Rapid initial auto-check after 1.5s
+      const initialTimer = setTimeout(() => {
+        checkPaymentStatus(false);
+      }, 1500);
+
+      // Continuous 3-second auto-polling for quickest detection
       pollIntervalRef.current = setInterval(() => {
         checkPaymentStatus(false);
-      }, 4000);
+      }, 3000);
+
+      // Immediate auto-check whenever user switches back from UPI app
+      const handleReturnToPage = () => {
+        if (document.visibilityState === 'visible') {
+          checkPaymentStatus(false);
+        }
+      };
+      document.addEventListener('visibilitychange', handleReturnToPage);
+      window.addEventListener('focus', handleReturnToPage);
 
       // Start 15-minute countdown
       timerIntervalRef.current = setInterval(() => {
@@ -303,12 +317,15 @@ export function PhonePeQrModal({
           return prev - 1;
         });
       }, 1000);
-    }
 
-    return () => {
-      if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
-      if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
-    };
+      return () => {
+        clearTimeout(initialTimer);
+        if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
+        if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
+        document.removeEventListener('visibilitychange', handleReturnToPage);
+        window.removeEventListener('focus', handleReturnToPage);
+      };
+    }
   }, [isOpen, inquiryId, loadQrData, checkPaymentStatus]);
 
   // Format MM:SS
@@ -567,7 +584,7 @@ export function PhonePeQrModal({
                 <div className="inline-block bg-white p-3 rounded-2xl border-2 border-slate-200 shadow-sm text-center">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={qrImageUrl || '/images/oct25_payment_qr.jpeg'}
+                    src={qrImageUrl || '/images/oct25_payment_qr.jpeg?v=2'}
                     alt="Official Vishvas UPI QR Code"
                     className="w-[205px] h-auto max-h-[255px] rounded-xl mx-auto block object-contain shadow-2xs"
                   />

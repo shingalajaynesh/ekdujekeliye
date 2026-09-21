@@ -27,6 +27,7 @@ export function clearSubmissionsCache() {
 
 export const approveRegistration = async (req, res) => {
   const { inquiryId } = req.params;
+  const { utr } = req.body || {};
   try {
     let sub = await Registration.findOne({ inquiryId });
     if (!sub) {
@@ -36,32 +37,120 @@ export const approveRegistration = async (req, res) => {
     }
     if (!sub) return res.status(404).json({ error: 'Registration not found.' });
 
+    // Validate and check duplicate UTR if provided
+    let cleanUtr = utr ? String(utr).trim().toUpperCase() : null;
+    if (cleanUtr) {
+      const isValidUtr = /^[A-Z0-9]{10,22}$/i.test(cleanUtr);
+      if (!isValidUtr) {
+        return res.status(400).json({
+          error: 'Invalid UTR format. Please enter a valid 10-22 character UPI reference number.',
+          code: 'INVALID_UTR_FORMAT'
+        });
+      }
+
+      // Replay & double-spending guard across both databases
+      const [priClaimed, octClaimed] = await Promise.all([
+        Registration.findOne({ 'payment.utr': cleanUtr, inquiryId: { $ne: inquiryId } }).select('inquiryId').lean().catch(() => null),
+        getOct25Database().Registration.findOne({ 'payment.utr': cleanUtr, inquiryId: { $ne: inquiryId } }).select('inquiryId').lean().catch(() => null)
+      ]);
+
+      if (priClaimed || octClaimed) {
+        const otherId = priClaimed?.inquiryId || octClaimed?.inquiryId;
+        return res.status(400).json({
+          error: `This UTR (${cleanUtr}) has already been claimed by registration ${otherId}.`,
+          code: 'UTR_ALREADY_CLAIMED'
+        });
+      }
+    }
+
+    const { Event: TargetEvtModel, Payment: TargetPmtModel } = resolveModelsForEvent(sub.programId);
+    const event = await TargetEvtModel.findOne({
+      $or: [{ id: sub.programId }, { slug: sub.programId }, { date: sub.programDate }]
+    }) || await eventService.getEventBySlug(sub.programId) || await Event.findOne({
+      $or: [{ id: sub.programId }, { slug: sub.programId }, { date: sub.programDate }]
+    }).lean();
+
     sub.status = 'approved';
+    const finalAmount = sub.isVip ? 0 : (sub.payment?.amount || sub.zonePrice || (event?.price || 1500));
+    const resolvedProvider = cleanUtr ? 'phonepe' : (sub.isVip ? 'manual_invite' : (sub.payment?.provider || 'manual'));
+
     if (!sub.payment) {
       sub.payment = {
-        provider: sub.isVip ? 'manual_invite' : 'manual',
+        provider: resolvedProvider,
         status: 'captured',
-        amount: sub.isVip ? 0 : 1500,
+        amount: finalAmount,
         currency: 'INR'
       };
     } else {
       sub.payment.status = 'captured';
+      sub.payment.amount = finalAmount;
+      sub.payment.provider = resolvedProvider;
       if (sub.isVip) {
         sub.payment.provider = 'manual_invite';
         sub.payment.amount = 0;
       }
     }
-    sub.payment.paidAt = new Date();
+    if (cleanUtr) {
+      sub.payment.utr = cleanUtr;
+    }
+    sub.payment.paidAt = sub.payment.paidAt || new Date();
     sub.frameExportStatus = 'NOT_EXPORTED';
     sub.frameExportedAt = null;
     await sub.save();
     clearSubmissionsCache();
 
+    // Increment event zone / bookings capacity
+    if (event) {
+      if (sub.zoneId && event.hasZones) {
+        await TargetEvtModel.updateOne(
+          {
+            _id: event._id,
+            'zones.id': sub.zoneId,
+            'zones.bookedInquiryIds': { $ne: sub.inquiryId }
+          },
+          {
+            $inc: { 'zones.$.bookedCouples': 1, bookingsCount: 1 },
+            $addToSet: { 'zones.$.bookedInquiryIds': sub.inquiryId }
+          }
+        ).catch(() => {});
+      } else {
+        await TargetEvtModel.updateOne(
+          {
+            _id: event._id,
+            bookedInquiryIds: { $ne: sub.inquiryId }
+          },
+          {
+            $inc: { bookingsCount: 1 },
+            $addToSet: { bookedInquiryIds: sub.inquiryId }
+          }
+        ).catch(() => {});
+      }
+    }
+
+    // Sync central payment ledger
+    const pmtId = cleanUtr || sub.payment?.razorpayPaymentId || sub.payment?.utr || `MANUAL_APPROVE_${sub.inquiryId}`;
+    await TargetPmtModel.updateOne(
+      { paymentId: pmtId },
+      {
+        $set: {
+          paymentId: pmtId,
+          orderId: sub.payment?.razorpayOrderId || sub.inquiryId,
+          inquiryId: sub.inquiryId,
+          eventId: sub.programId,
+          amount: finalAmount,
+          currency: 'INR',
+          status: 'captured',
+          method: sub.payment?.provider === 'phonepe' ? 'upi' : (sub.isVip ? 'vip' : 'manual'),
+          provider: sub.payment?.provider || (sub.isVip ? 'manual_invite' : 'manual'),
+          capturedAt: sub.payment?.paidAt || new Date(),
+          ...(cleanUtr ? { rawResponse: { utr: cleanUtr, mode: 'admin_utr_verified', verifiedAt: new Date() } } : {})
+        }
+      },
+      { upsert: true }
+    ).catch(() => {});
+
     // Ensure asymmetric pass & communication lifecycle are triggered for ANY approved registration (VIP or Normal)
     try {
-      const event = await eventService.getEventBySlug(sub.programId) || await Event.findOne({
-        $or: [{ id: sub.programId }, { slug: sub.programId }, { date: sub.programDate }]
-      }).lean();
       if (event) {
         await qrPassService.ensurePass(sub, event);
         if (sub.isVip) {
