@@ -83,6 +83,9 @@ export function getSystemEnvironment(req, res) {
  * Session verification endpoint for checking JWT/session validity and role.
  */
 export function verifyAuthStatus(req, res) {
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.set('Pragma', 'no-cache');
+  res.set('Expires', '0');
   const role = req.user.role === 'SUPER_ADMIN' ? 'superadmin' : req.user.role === 'STAFF' ? 'staff' : 'admin';
   return res.json({
     role,

@@ -33,7 +33,7 @@ export const registrationsApi = {
     if (params._t) query.append('_t', String(params._t));
 
     const queryString = query.toString();
-    return apiClient<SubmissionsResponse>(`/api/submissions${queryString ? `?${queryString}` : ''}`);
+    return apiClient<SubmissionsResponse>(`/api/submissions${queryString ? `?${queryString}` : ''}`, { skipCache: true });
   },
 
   async getDuplicates(): Promise<DuplicateGroup[]> {

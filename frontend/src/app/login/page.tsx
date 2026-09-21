@@ -56,16 +56,14 @@ function LoginContent() {
     script.async = true;
     script.defer = true;
     script.onload = () => {
-      // @ts-ignore
-      if (window.google?.accounts?.id) {
-        // @ts-ignore
-        window.google.accounts.id.initialize({
+      const google = (window as unknown as { google?: { accounts?: { id?: { initialize: (cfg: unknown) => void; renderButton: (el: HTMLElement | null, opt: unknown) => void } } } }).google;
+      if (google?.accounts?.id) {
+        google.accounts.id.initialize({
           client_id: googleClientId,
           callback: handleGoogleCredentialResponse,
           auto_select: false
         });
-        // @ts-ignore
-        window.google.accounts.id.renderButton(
+        google.accounts.id.renderButton(
           document.getElementById('googleSignInContainer'),
           { theme: 'outline', size: 'large', width: 340, shape: 'pill' }
         );

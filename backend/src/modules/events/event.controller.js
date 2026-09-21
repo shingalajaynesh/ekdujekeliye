@@ -5,6 +5,7 @@ import { WhatsappMessage } from '../../models/WhatsappMessage.js';
 import { generateEventSlug } from '../../utils/slug.js';
 import { storageService } from '../../services/storage.service.js';
 import { invalidateDashboardCache } from '../admin/admin.controller.js';
+import { clearSubmissionsCache } from '../registrations/admin-registration.controller.js';
 import { getOct25Database } from '../../db/megaEventDb.js';
 import { env } from '../../config/env.js';
 import { parseDateToISO } from '../../utils/dateFormat.js';
@@ -57,7 +58,9 @@ export const getAdminEvents = async (req, res) => {
       return await getPublicEvents(req, res);
     }
     const events = await eventService.getAdminEvents();
-    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
 
     // Root business boundary: Enforce event scoping by role
     const userRole = req.user?.role;
@@ -623,6 +626,7 @@ export const updateEventVisibility = async (req, res) => {
     await event.save();
     eventService.invalidateCache();
     invalidateDashboardCache();
+    clearSubmissionsCache();
 
     return res.json({
       success: true,

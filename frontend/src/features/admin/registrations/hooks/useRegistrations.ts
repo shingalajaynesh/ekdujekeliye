@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAdmin } from '../../context/AdminContext';
 import { registrationsApi } from '../../../../services/admin/registrationsApi';
 import { mediaApi } from '../../../../services/admin/mediaApi';
@@ -80,9 +80,12 @@ export function useRegistrations() {
     }
   };
 
+  const hasPrograms = programs.length > 0;
+  const firstProgramId = programs[0]?.id || '';
+
   const fetchList = useCallback(async (page = 1) => {
     // If staff has no events assigned, strictly return 0 registrations
-    if (role === 'staff' && programs.length === 0) {
+    if (role === 'staff' && !hasPrograms) {
       setSubmissions([]);
       setTotalPages(1);
       setTotalSubmissions(0);
@@ -91,7 +94,7 @@ export function useRegistrations() {
     }
 
     const effectiveProgramId = (role === 'staff' && (!selectedProgramId || selectedProgramId === 'all'))
-      ? (programs[0]?.id || '')
+      ? firstProgramId
       : selectedProgramId;
 
     if (role === 'staff' && !effectiveProgramId) {
@@ -113,7 +116,8 @@ export function useRegistrations() {
         paymentStatus: paymentFilter,
         programId: effectiveProgramId,
         attendance: attendanceFilter,
-        ...(isVipParam !== undefined ? { isVip: isVipParam } : {})
+        ...(isVipParam !== undefined ? { isVip: isVipParam } : {}),
+        _t: Date.now()
       });
 
       setSubmissions(res.submissions || []);
@@ -125,24 +129,30 @@ export function useRegistrations() {
     } finally {
       setLoading(false);
     }
-  }, [pageSize, searchQuery, statusFilter, paymentFilter, selectedProgramId, attendanceFilter, entryTypeFilter, role, programs]);
+  }, [pageSize, searchQuery, statusFilter, paymentFilter, selectedProgramId, attendanceFilter, entryTypeFilter, role, hasPrograms, firstProgramId]);
 
+  // Initial load and filter changes (except searchQuery which is handled by debounced effect)
   useEffect(() => {
     if (loadingPrograms && !selectedProgramId) return;
     if (viewMode === 'all') {
       fetchList(1);
     }
-  }, [selectedProgramId, statusFilter, paymentFilter, attendanceFilter, entryTypeFilter, viewMode, pageSize, loadingPrograms, fetchList]);
+  }, [selectedProgramId, statusFilter, paymentFilter, attendanceFilter, entryTypeFilter, viewMode, pageSize, loadingPrograms]);
 
-  // Debounced search
+  // Debounced search effect
+  const isFirstRender = useRef(true);
   useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
     const timer = setTimeout(() => {
       if (viewMode === 'all') {
         fetchList(1);
       }
-    }, 400);
+    }, 350);
     return () => clearTimeout(timer);
-  }, [searchQuery, viewMode, fetchList]);
+  }, [searchQuery]);
 
   // Silent 6-second live polling for gate attendance synchronization across devices
   useEffect(() => {
@@ -150,15 +160,20 @@ export function useRegistrations() {
     const interval = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible' && !searchQuery) {
         const isVipParam = entryTypeFilter === 'vip' ? 'true' : entryTypeFilter === 'regular' ? 'false' : undefined;
+        const effectiveProgramId = (role === 'staff' && (!selectedProgramId || selectedProgramId === 'all'))
+          ? firstProgramId
+          : selectedProgramId;
+
         registrationsApi.getSubmissions({
           page: currentPage,
           limit: pageSize,
-          search: searchQuery,
+          search: '',
           status: statusFilter,
           paymentStatus: paymentFilter,
-          programId: selectedProgramId,
+          programId: effectiveProgramId,
           attendance: attendanceFilter,
-          ...(isVipParam !== undefined ? { isVip: isVipParam } : {})
+          ...(isVipParam !== undefined ? { isVip: isVipParam } : {}),
+          _t: Date.now()
         }).then((res) => {
           if (res?.submissions) {
             setSubmissions(res.submissions);
@@ -169,7 +184,7 @@ export function useRegistrations() {
     }, 6000);
 
     return () => clearInterval(interval);
-  }, [currentPage, selectedProgramId, statusFilter, paymentFilter, attendanceFilter, entryTypeFilter, viewMode, pageSize, searchQuery]);
+  }, [currentPage, selectedProgramId, statusFilter, paymentFilter, attendanceFilter, entryTypeFilter, viewMode, pageSize, searchQuery, role, firstProgramId]);
 
   const copyPaymentLink = (inquiryId: string) => {
     const url = `https://www.ekdujekeliye.in/payment/${inquiryId}`;

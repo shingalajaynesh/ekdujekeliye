@@ -9,14 +9,17 @@ import { ShieldCheckIcon, AlertTriangleIcon } from '../../../components/Icons';
 
 interface AdminLoginProps {
   isStaffPortal?: boolean;
+  isSuperAdmin?: boolean;
 }
 
-export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false }) => {
+export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, isSuperAdmin = false }) => {
   const { setPassword, setIsAuthenticated, setRole, refreshPrograms } = useAdmin();
   const [inputPass, setInputPass] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  const isExplicitSuper = isSuperAdmin || (typeof window !== 'undefined' && (window.location.pathname.startsWith('/super-admin') || window.location.pathname.startsWith('/1908')));
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,18 +30,34 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false })
       setLoading(true);
       setError('');
       const res = await apiClient<{ role: 'superadmin' | 'admin' | 'staff'; authenticated: boolean }>('/api/auth/verify', {
-        authPassword: cleanPass
+        authPassword: cleanPass,
+        skipCache: true
       });
 
       if (res.authenticated) {
+        if (isExplicitSuper && res.role !== 'superadmin') {
+          setError('Access Denied: This portal requires Super Administrator credentials. Your password does not have super administrative privileges.');
+          setLoading(false);
+          return;
+        }
+
         const effectiveRole = isStaffPortal ? 'staff' : res.role;
-        const storageKey = isStaffPortal ? 'staffPassword' : 'adminPassword';
-        const roleKey = isStaffPortal ? 'staffRole' : 'adminRole';
 
         if (typeof window !== 'undefined') {
-          sessionStorage.setItem(storageKey, cleanPass);
-          sessionStorage.setItem(roleKey, effectiveRole);
+          if (isExplicitSuper || res.role === 'superadmin') {
+            sessionStorage.setItem('superAdminPassword', cleanPass);
+            sessionStorage.setItem('superAdminRole', 'superadmin');
+            sessionStorage.setItem('adminPassword', cleanPass);
+            sessionStorage.setItem('adminRole', 'superadmin');
+          } else if (isStaffPortal) {
+            sessionStorage.setItem('staffPassword', cleanPass);
+            sessionStorage.setItem('staffRole', effectiveRole);
+          } else {
+            sessionStorage.setItem('adminPassword', cleanPass);
+            sessionStorage.setItem('adminRole', effectiveRole);
+          }
         }
+
         setPassword(cleanPass);
         setRole(effectiveRole);
         setIsAuthenticated(true);
@@ -70,7 +89,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false })
           </span>
         </Link>
         <span className="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 tracking-wider">
-          {isStaffPortal ? 'Staff Gate Portal' : 'Management Portal'}
+          {isExplicitSuper ? 'Super Admin Portal' : isStaffPortal ? 'Staff Gate Portal' : 'Management Portal'}
         </span>
       </header>
 
@@ -83,10 +102,12 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false })
               <ShieldCheckIcon className="w-7 h-7" />
             </div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              {isStaffPortal ? 'Staff Desk Operations' : 'EDKL EventOS'}
+              {isExplicitSuper ? 'Super Admin Command' : isStaffPortal ? 'Staff Desk Operations' : 'EDKL EventOS'}
             </h1>
             <p className="text-xs text-slate-500 font-medium">
-              {isStaffPortal
+              {isExplicitSuper
+                ? 'Master Multi-Event System Control & Full Access'
+                : isStaffPortal
                 ? 'Mega Event Gate Scanner & Attendee Check-In'
                 : 'Event Management & Financial Command Center'}
             </p>
@@ -105,7 +126,11 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false })
             <div>
               <div className="flex justify-between items-center mb-1.5">
                 <label className="block text-[11px] font-extrabold text-slate-700 uppercase tracking-wider">
-                  {isStaffPortal ? 'Staff Access Password' : 'Access Password (Admin / Staff)'}
+                  {isExplicitSuper
+                    ? 'Super Admin Password'
+                    : isStaffPortal
+                    ? 'Staff Access Password'
+                    : 'Access Password (Admin / Staff)'}
                 </label>
                 <button
                   type="button"
@@ -122,7 +147,13 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false })
                   autoFocus
                   value={inputPass}
                   onChange={(e) => setInputPass(e.target.value)}
-                  placeholder={isStaffPortal ? 'Enter staff password...' : 'Enter admin or staff password...'}
+                  placeholder={
+                    isExplicitSuper
+                      ? 'Enter super admin password...'
+                      : isStaffPortal
+                      ? 'Enter staff password...'
+                      : 'Enter admin or staff password...'
+                  }
                   className="w-full px-4 py-3 bg-slate-50 border border-slate-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-2xl text-slate-900 text-base outline-none transition-all"
                 />
               </div>
@@ -139,7 +170,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false })
                   <span>Authenticating Session...</span>
                 </>
               ) : (
-                <span>Sign In to Command Center</span>
+                <span>{isExplicitSuper ? 'Sign In to Super Admin' : 'Sign In to Command Center'}</span>
               )}
             </button>
           </form>

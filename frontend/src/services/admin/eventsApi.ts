@@ -11,7 +11,7 @@ export const eventsApi = {
   },
 
   async getEventsSummary(): Promise<Program[]> {
-    return apiClient<Program[]>('/api/admin/events/summary');
+    return apiClient<Program[]>('/api/admin/events/summary', { skipCache: true });
   },
 
   async createEvent(eventData: Partial<Program>): Promise<Program> {

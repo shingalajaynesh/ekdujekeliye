@@ -38,8 +38,46 @@ export async function apiClient<T = any>(endpoint: string, options: RequestOptio
   const { authPassword, headers, skipCache = false, ...customConfig } = options;
   const method = (customConfig.method || 'GET').toUpperCase();
 
-  const activeAuth = authPassword || 
-    (typeof window !== 'undefined' ? (safeSessionStorage.getItem('staffPassword') || safeSessionStorage.getItem('adminPassword') || safeLocalStorage.getItem('adminPassword') || safeSessionStorage.getItem('edkl_staff_token') || safeLocalStorage.getItem('edkl_attendee_token') || '') : '');
+  let activeAuth = authPassword || '';
+  if (!activeAuth && typeof window !== 'undefined') {
+    const pathname = window.location.pathname || '';
+    const isSuperAdminPortal = pathname.startsWith('/super-admin') || pathname.startsWith('/1908');
+    const isStaffPortal = pathname.startsWith('/staff');
+    const isAdminPortal = pathname.startsWith('/admin');
+
+    if (isSuperAdminPortal) {
+      activeAuth =
+        safeSessionStorage.getItem('superAdminPassword') ||
+        safeLocalStorage.getItem('superAdminPassword') ||
+        safeSessionStorage.getItem('adminPassword') ||
+        safeLocalStorage.getItem('adminPassword') ||
+        '';
+    } else if (isStaffPortal) {
+      activeAuth =
+        safeSessionStorage.getItem('staffPassword') ||
+        safeLocalStorage.getItem('staffPassword') ||
+        safeSessionStorage.getItem('edkl_staff_token') ||
+        safeSessionStorage.getItem('adminPassword') ||
+        '';
+    } else if (isAdminPortal) {
+      activeAuth =
+        safeSessionStorage.getItem('adminPassword') ||
+        safeLocalStorage.getItem('adminPassword') ||
+        safeSessionStorage.getItem('superAdminPassword') ||
+        safeLocalStorage.getItem('superAdminPassword') ||
+        '';
+    } else {
+      activeAuth =
+        safeSessionStorage.getItem('superAdminPassword') ||
+        safeLocalStorage.getItem('superAdminPassword') ||
+        safeSessionStorage.getItem('adminPassword') ||
+        safeLocalStorage.getItem('adminPassword') ||
+        safeSessionStorage.getItem('staffPassword') ||
+        safeSessionStorage.getItem('edkl_staff_token') ||
+        safeLocalStorage.getItem('edkl_attendee_token') ||
+        '';
+    }
+  }
 
   const reqHeaders: Record<string, string> = {
     ...(headers as Record<string, string> || {})
@@ -66,11 +104,22 @@ export async function apiClient<T = any>(endpoint: string, options: RequestOptio
     responseCache.clear();
   }
 
+  // Real-time operational endpoints must NEVER serve stale in-memory cached responses
+  const isRealTimeEndpoint =
+    cleanEndpoint.includes('/submissions') ||
+    cleanEndpoint.includes('/events/summary') ||
+    cleanEndpoint.includes('/admin/dashboard') ||
+    cleanEndpoint.includes('/staff/') ||
+    cleanEndpoint.includes('/auth/verify') ||
+    cleanEndpoint.includes('/visibility');
+
+  const shouldCache = method === 'GET' && !skipCache && !isRealTimeEndpoint;
+
   // Cache key based on URL, method, and auth
   const cacheKey = `${method}:${url}:${reqHeaders['Authorization'] || 'public'}`;
 
   // Check cache for GET requests
-  if (method === 'GET' && !skipCache) {
+  if (shouldCache) {
     const cached = responseCache.get(cacheKey);
     if (cached && Date.now() < cached.expiresAt) {
       return cached.data as T;
@@ -107,7 +156,7 @@ export async function apiClient<T = any>(endpoint: string, options: RequestOptio
       const data = await response.json();
 
       // Store in short-term cache for GET
-      if (method === 'GET' && !skipCache) {
+      if (shouldCache) {
         responseCache.set(cacheKey, {
           data,
           expiresAt: Date.now() + 15 * 1000 // 15s TTL
@@ -125,7 +174,7 @@ export async function apiClient<T = any>(endpoint: string, options: RequestOptio
     }
   })();
 
-  if (method === 'GET' && !skipCache) {
+  if (shouldCache) {
     inFlightRequests.set(cacheKey, fetchPromise);
   }
 

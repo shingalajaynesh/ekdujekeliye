@@ -17,9 +17,9 @@ import { mediaService } from '../media/media.service.js';
 import { warmRegistrationMediaCache, invalidateRegistrationMediaCache } from '../media/media.controller.js';
 import { resolveModelsForEvent, getOct25Database } from '../../db/megaEventDb.js';
 
-// High-speed In-Memory Query Cache for Admin Registrations List
+// High-speed In-Memory Query Cache for Admin Registrations List (Short 3s TTL to deduplicate concurrent parallel requests without persisting stale data)
 const submissionsQueryCache = new Map();
-const SUBMISSIONS_CACHE_TTL_MS = 15 * 1000; // 15s TTL
+const SUBMISSIONS_CACHE_TTL_MS = 3 * 1000; // 3s TTL for deduplication only
 
 export function clearSubmissionsCache() {
   submissionsQueryCache.clear();
@@ -435,14 +435,14 @@ export const getSubmissionsList = async (req, res) => {
   const now = Date.now();
   const cached = !isCacheBusted ? submissionsQueryCache.get(cacheKey) : null;
   if (cached && now < cached.expiry) {
-    res.set('Cache-Control', 'private, max-age=5, stale-while-revalidate=10');
-    res.set('ETag', cached.etag);
-    if (req.headers['if-none-match'] === cached.etag) {
-      return res.status(304).end();
-    }
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.set('Pragma', 'no-cache');
+    res.set('Expires', '0');
     return res.json(cached.data);
   }
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.set('Pragma', 'no-cache');
+  res.set('Expires', '0');
 
   // Role Boundary Scoping: Staff only sees assigned events; Event Admin only sees visible events
   let staffEvents = null;
@@ -864,12 +864,9 @@ export const getSubmissionsList = async (req, res) => {
       }
     }
 
-    res.set('Cache-Control', 'private, max-age=15, stale-while-revalidate=60');
-    res.set('ETag', etag);
-
-    if (req.headers['if-none-match'] === etag) {
-      return res.status(304).end();
-    }
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.set('Pragma', 'no-cache');
+    res.set('Expires', '0');
 
     res.json(responsePayload);
 

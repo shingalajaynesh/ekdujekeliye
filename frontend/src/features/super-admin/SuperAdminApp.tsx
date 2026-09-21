@@ -46,16 +46,20 @@ const SuperAdminAppContent = () => {
         : null;
       if (savedPass) {
         try {
-          const res = await apiClient<{ role: 'superadmin' | 'admin'; authenticated: boolean }>(
+          const res = await apiClient<{ role: 'superadmin' | 'admin' | 'staff'; authenticated: boolean }>(
             '/api/auth/verify',
-            { authPassword: savedPass }
+            { authPassword: savedPass, skipCache: true }
           );
-          if (res.authenticated) {
+          if (res.authenticated && res.role === 'superadmin') {
             setPassword(savedPass);
-            setRole(res.role);
+            setRole('superadmin');
             setIsAuthenticated(true);
             sessionStorage.setItem('superAdminPassword', savedPass);
-            sessionStorage.setItem('superAdminRole', res.role);
+            sessionStorage.setItem('superAdminRole', 'superadmin');
+            sessionStorage.setItem('adminPassword', savedPass);
+            sessionStorage.setItem('adminRole', 'superadmin');
+          } else {
+            setIsAuthenticated(false);
           }
         } catch (_) {
           if (typeof window !== 'undefined') {
@@ -104,7 +108,7 @@ const SuperAdminAppContent = () => {
   }
 
   if (!isAuthenticated) {
-    return <AdminLogin />;
+    return <AdminLogin isSuperAdmin={true} />;
   }
 
   // Strict Super Admin Access Guard
@@ -163,7 +167,7 @@ const SuperAdminAppContent = () => {
 
 export const SuperAdminApp = () => {
   return (
-    <AdminProvider>
+    <AdminProvider initialRole="superadmin">
       <SuperAdminAppContent />
     </AdminProvider>
   );

@@ -239,6 +239,33 @@ export const AdminProvider = ({
     }
   }, [isAuthenticated, refreshPrograms]);
 
+  // Real-time synchronization: sync events immediately on window focus or tab visibility, and periodically
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
+    const handleSync = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        refreshPrograms();
+      }
+    };
+
+    window.addEventListener('focus', handleSync);
+    document.addEventListener('visibilitychange', handleSync);
+
+    // 12-second live sync interval for active staff desk and admin command centers
+    const syncInterval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        refreshPrograms();
+      }
+    }, 12000);
+
+    return () => {
+      window.removeEventListener('focus', handleSync);
+      document.removeEventListener('visibilitychange', handleSync);
+      clearInterval(syncInterval);
+    };
+  }, [isAuthenticated, refreshPrograms]);
+
   // Protect staff from restricted administrative sections
   useEffect(() => {
     if (role === 'staff') {
