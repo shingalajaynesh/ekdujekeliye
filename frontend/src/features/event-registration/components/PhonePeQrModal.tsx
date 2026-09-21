@@ -293,13 +293,19 @@ export function PhonePeQrModal({
     }
   }, [inquiryId, customerToken, lockUpiAmountUri]);
 
+  const isPaidSuccessRef = useRef<boolean>(isPaidSuccess);
+  isPaidSuccessRef.current = isPaidSuccess;
+
+  const utrInputRef = useRef<string>(utrInput);
+  utrInputRef.current = utrInput;
+
   // 2. Verification Function (Silent or Manual, with optional UTR)
   const checkPaymentStatus = useCallback(
     async (isManual = false, overrideUtr?: string) => {
-      if (!inquiryId || isPaidSuccess) return;
+      if (!inquiryId || isPaidSuccessRef.current) return;
       try {
         if (isManual) setVerifying(true);
-        const utrToSend = overrideUtr || (isManual && utrInput.trim() ? utrInput.trim() : undefined);
+        const utrToSend = overrideUtr || (isManual && utrInputRef.current.trim() ? utrInputRef.current.trim() : undefined);
         const res = await fetch(`${API_BASE_URL}/api/payments/phonepe/verify`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -312,6 +318,7 @@ export function PhonePeQrModal({
         const data = await res.json();
         if (data.isPaid || data.success) {
           setIsPaidSuccess(true);
+          isPaidSuccessRef.current = true;
           if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
           if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
           toast.success('Payment confirmed successfully!');
@@ -344,33 +351,41 @@ export function PhonePeQrModal({
         if (isManual) setVerifying(false);
       }
     },
-    [inquiryId, isPaidSuccess, onPaymentSuccess, utrInput]
+    [inquiryId, onPaymentSuccess]
   );
 
+  const checkPaymentStatusRef = useRef(checkPaymentStatus);
+  checkPaymentStatusRef.current = checkPaymentStatus;
+
+  const loadQrDataRef = useRef(loadQrData);
+  loadQrDataRef.current = loadQrData;
+
   // 3. Mount / Unmount lifecycle: Instant auto-check on focus + 3-second rapid polling
+  // Depends strictly on [isOpen, inquiryId] so typing in UTR never resets the modal or wipes the input
   useEffect(() => {
     if (isOpen && inquiryId) {
       setIsPaidSuccess(false);
+      isPaidSuccessRef.current = false;
       setVerifyNotice(null);
       setSecondsLeft(900);
       setUtrInput('');
       setShowQrCode(false); // keep QR hidden by default on open
-      loadQrData();
+      loadQrDataRef.current();
 
       // Rapid initial auto-check after 1.5s
       const initialTimer = setTimeout(() => {
-        checkPaymentStatus(false);
+        checkPaymentStatusRef.current(false);
       }, 1500);
 
       // Continuous 3-second auto-polling for quickest detection
       pollIntervalRef.current = setInterval(() => {
-        checkPaymentStatus(false);
+        checkPaymentStatusRef.current(false);
       }, 3000);
 
       // Immediate auto-check whenever user switches back from UPI app
       const handleReturnToPage = () => {
         if (document.visibilityState === 'visible') {
-          checkPaymentStatus(false);
+          checkPaymentStatusRef.current(false);
         }
       };
       document.addEventListener('visibilitychange', handleReturnToPage);
@@ -395,7 +410,7 @@ export function PhonePeQrModal({
         window.removeEventListener('focus', handleReturnToPage);
       };
     }
-  }, [isOpen, inquiryId, loadQrData, checkPaymentStatus]);
+  }, [isOpen, inquiryId]);
 
   // Format MM:SS
   const formatTimer = (totalSeconds: number) => {

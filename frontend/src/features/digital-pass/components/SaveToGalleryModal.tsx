@@ -75,13 +75,17 @@ export function SaveToGalleryModal({
           <button
             type="button"
             onClick={() => {
-              const win = window.open();
-              if (win) {
-                win.document.write(
-                  `<title>EDKL Digital Pass - ${inquiryId}</title><style>body{margin:0;background:#111;display:flex;justify-content:center;align-items:center;min-height:100vh;}img{max-width:100%;max-height:100vh;object-fit:contain;}</style><img src="${passImageDataUrl}" alt="Digital Pass" />`
-                );
-              } else {
-                window.location.href = passImageDataUrl;
+              try {
+                const win = window.open();
+                if (win) {
+                  win.document.write(
+                    `<title>EDKL Digital Pass - ${inquiryId}</title><style>body{margin:0;background:#111;display:flex;justify-content:center;align-items:center;min-height:100vh;}img{max-width:100%;max-height:100vh;object-fit:contain;}</style><img src="${passImageDataUrl}" alt="Digital Pass" />`
+                  );
+                } else {
+                  onTriggerDownload(passImageDataUrl);
+                }
+              } catch (_) {
+                onTriggerDownload(passImageDataUrl);
               }
             }}
             className="flex-1 py-2.5 px-3 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs transition-all shadow-md shadow-rose-600/20 cursor-pointer"

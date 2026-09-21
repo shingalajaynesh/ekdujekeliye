@@ -140,9 +140,8 @@ export function useDigitalPass() {
         const fileName = `EDKL_Pass_${pass.inquiryId}.png`;
         const file = new File([blob], fileName, { type: 'image/png' });
 
-        // 1. iPhone / iPad (iOS): Native Web Share API allows saving directly to Camera Roll ("Save Image")
+        // 1. Mobile (Android & iOS): Native Web Share API allows saving directly to Camera Roll / Photos / Gallery / WhatsApp
         if (
-          isIos &&
           typeof navigator !== 'undefined' &&
           navigator.canShare &&
           navigator.canShare({ files: [file] })

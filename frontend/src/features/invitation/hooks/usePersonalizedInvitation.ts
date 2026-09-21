@@ -220,8 +220,8 @@ export function usePersonalizedInvitation() {
         finalDataUrl || (finalBlob ? URL.createObjectURL(finalBlob) : submission.invitationCardUrl || '');
       setModalCardImageUrl(previewUrl);
 
-      // 4. iOS Safari / iPhone Photos ONLY:
-      if (isIos && finalBlob && typeof navigator !== 'undefined' && navigator.canShare) {
+      // 4. Native Web Share API (Android & iOS):
+      if (finalBlob && typeof navigator !== 'undefined' && navigator.canShare) {
         const file = new File([finalBlob], fileName, { type: mimeType });
         if (navigator.canShare({ files: [file] })) {
           try {
