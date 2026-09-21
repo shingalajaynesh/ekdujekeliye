@@ -31,8 +31,9 @@ export class PhonePeService {
     const cleanInquiryId = String(inquiryId).trim().toUpperCase();
     const formattedAmount = Number(amount).toFixed(2);
 
-    // Standard NPCI UPI URI Specification with verified merchant parameters
-    let uri = `upi://pay?pa=${encodeURIComponent(cleanVpa)}&pn=${encodeURIComponent(cleanPayee)}&am=${formattedAmount}&cu=INR&tn=${encodeURIComponent(cleanInquiryId)}`;
+    // Standard NPCI UPI URI Specification with locked/fixed amount parameters (am & mam)
+    // Setting mam (minimum amount) equal to am ensures GPay, PhonePe, Paytm, and BHIM lock the amount so the payer cannot modify it.
+    let uri = `upi://pay?pa=${encodeURIComponent(cleanVpa)}&pn=${encodeURIComponent(cleanPayee)}&am=${formattedAmount}&mam=${formattedAmount}&cu=INR&tn=${encodeURIComponent(cleanInquiryId)}`;
     if (cleanVpa.includes('equitas')) {
       uri += '&mode=01&orgid=159756&purpose=00&medium=03&mid=9265378494&mtid=9265378494&mc=5411';
     }

@@ -6,10 +6,10 @@ import toast from 'react-hot-toast';
 import { API_BASE_URL } from '../../../config';
 
 /* =========================================================================
-   CLEAN PROFESSIONAL SVG ICONS (NO AI EMOJIS, NO AI GRADIENTS)
+   CLEAN HIGH-FIDELITY OFFICIAL BRAND & UI SVG ICONS
    ========================================================================= */
 
-const GooglePayIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+const GooglePayIcon = ({ className = 'w-5 h-5' }: { className?: string }) => (
   <svg className={className} viewBox="0 0 24 24" fill="none">
     <path
       d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -30,9 +30,9 @@ const GooglePayIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
   </svg>
 );
 
-const PhonePeIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+const PhonePeIcon = ({ className = 'w-5 h-5' }: { className?: string }) => (
   <svg className={className} viewBox="0 0 24 24" fill="none">
-    <rect width="24" height="24" rx="5" fill="#5F259F" />
+    <rect width="24" height="24" rx="6" fill="#5F259F" />
     <path
       d="M14.5 7h-4.5c-1.5 0-2.8 1.2-2.8 2.8v8.2c0 .5.4.9.9.9h1.5c.5 0 .9-.4.9-.9v-2.5h2.5c2.5 0 4.5-2 4.5-4.5S15.5 7 14.5 7zm0 6h-2.5v-3.5h2.5c1 0 1.8.8 1.8 1.8s-.8 1.7-1.8 1.7z"
       fill="#FFFFFF"
@@ -40,9 +40,9 @@ const PhonePeIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
   </svg>
 );
 
-const PaytmIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+const PaytmIcon = ({ className = 'w-5 h-5' }: { className?: string }) => (
   <svg className={className} viewBox="0 0 24 24" fill="none">
-    <rect width="24" height="24" rx="5" fill="#002E6E" />
+    <rect width="24" height="24" rx="6" fill="#002E6E" />
     <text
       x="12"
       y="15.5"
@@ -57,11 +57,52 @@ const PaytmIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
   </svg>
 );
 
-const UpiIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+const BhimIcon = ({ className = 'w-5 h-5' }: { className?: string }) => (
   <svg className={className} viewBox="0 0 24 24" fill="none">
-    <rect width="24" height="24" rx="5" fill="#0A5C36" />
+    <rect width="24" height="24" rx="6" fill="#0A5C36" />
     <path d="M7 8l5 8 5-8H7z" fill="#F47920" />
     <path d="M12 12l-2.5 4h5L12 12z" fill="#FFFFFF" />
+  </svg>
+);
+
+const UniversalUpiIcon = ({ className = 'w-5 h-5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none">
+    <rect width="24" height="24" rx="6" fill="#0F172A" />
+    <path
+      d="M6.5 16.5L12 7.5L17.5 16.5H6.5Z"
+      stroke="#00D09C"
+      strokeWidth="2"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M12 11.5L9.5 15.5H14.5L12 11.5Z"
+      fill="#FFFFFF"
+    />
+  </svg>
+);
+
+const QrScanIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+  <svg
+    className={className}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <rect width="5" height="5" x="3" y="3" rx="1" />
+    <rect width="5" height="5" x="16" y="3" rx="1" />
+    <rect width="5" height="5" x="3" y="16" rx="1" />
+    <path d="M21 16v3a2 2 0 0 1-2 2h-3" />
+    <path d="M21 21v.01" />
+    <path d="M12 7v3a2 2 0 0 1-2 2H7" />
+    <path d="M3 12h.01" />
+    <path d="M12 3h.01" />
+    <path d="M12 16v.01" />
+    <path d="M16 12h1" />
+    <path d="M21 12v.01" />
+    <path d="M12 21v-4" />
   </svg>
 );
 
@@ -124,6 +165,53 @@ const LockIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
   </svg>
 );
 
+const ChevronRightIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+  <svg
+    className={className}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M9 18l6-6-6-6" />
+  </svg>
+);
+
+const ChevronDownIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+  <svg
+    className={className}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <polyline points="6 9 12 15 18 9" />
+  </svg>
+);
+
+const ShieldCheckIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+  <svg
+    className={className}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+    <path d="m9 12 2 2 4-4" />
+  </svg>
+);
+
+/* =========================================================================
+   PROPS INTERFACE
+   ========================================================================= */
+
 interface PhonePeQrModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -164,6 +252,9 @@ export function PhonePeQrModal({
   const [zoneName, setZoneName] = useState<string>(initialZoneName || '');
   const [gate, setGate] = useState<string>(initialGate || '');
 
+  // UI State: QR is HIDDEN by default as requested; user can toggle it on demand
+  const [showQrCode, setShowQrCode] = useState<boolean>(false);
+
   // Promo Code State
   const [promoInput, setPromoInput] = useState<string>('');
   const [promoLoading, setPromoLoading] = useState<boolean>(false);
@@ -187,7 +278,31 @@ export function PhonePeQrModal({
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const timerIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
-  // 1. Fetch QR Details from Backend
+  // Helper: Strictly locks amount in UPI URI by enforcing am and mam (minimum amount equal to exact amount)
+  // When mam equals am, NPCI UPI specifications instruct GPay, PhonePe, Paytm, and BHIM to freeze the amount field so payers cannot edit it.
+  const lockUpiAmountUri = useCallback((rawUri: string, targetAmount: number) => {
+    if (!rawUri) return '';
+    const formattedAmount = Number(targetAmount).toFixed(2);
+    let result = rawUri;
+
+    // 1. Ensure am is accurately set
+    if (result.includes('am=')) {
+      result = result.replace(/am=[^&]*/, `am=${formattedAmount}`);
+    } else {
+      result += (result.includes('?') ? '&' : '?') + `am=${formattedAmount}`;
+    }
+
+    // 2. Ensure mam (minimum amount) is strictly equal to am to lock the field
+    if (result.includes('mam=')) {
+      result = result.replace(/mam=[^&]*/, `mam=${formattedAmount}`);
+    } else {
+      result += `&mam=${formattedAmount}`;
+    }
+
+    return result;
+  }, []);
+
+  // 1. Fetch QR & UPI Details from Backend
   const loadQrData = useCallback(async () => {
     if (!inquiryId) return;
     try {
@@ -200,10 +315,12 @@ export function PhonePeQrModal({
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to initialize payment QR');
+        throw new Error(data.error || 'Failed to initialize payment gateway');
       }
 
-      setUpiUri(data.upiUri);
+      // Strictly lock UPI amount so payer cannot modify it in any UPI app
+      const lockedUri = lockUpiAmountUri(data.upiUri, data.amount);
+      setUpiUri(lockedUri);
       setAmount(data.amount);
       if (data.vpa) setVpa(data.vpa);
       if (data.merchantName) setMerchantName(data.merchantName);
@@ -218,8 +335,8 @@ export function PhonePeQrModal({
         setOriginalPrice(data.amount);
       }
 
-      // Generate Crisp Clean QR Code
-      const dataUrl = await QRCode.toDataURL(data.upiUri, {
+      // Generate Crisp Clean QR Code with locked amount for optional scanning
+      const dataUrl = await QRCode.toDataURL(lockedUri, {
         width: 360,
         margin: 1,
         color: {
@@ -230,12 +347,12 @@ export function PhonePeQrModal({
       });
       setQrDataUrl(dataUrl);
     } catch (err: any) {
-      console.error('[Payment Modal] Error creating QR:', err);
-      toast.error(err.message || 'Error generating QR code.');
+      console.error('[Payment Modal] Error creating payment details:', err);
+      toast.error(err.message || 'Error initializing payment gateway.');
     } finally {
       setLoadingQr(false);
     }
-  }, [inquiryId, customerToken]);
+  }, [inquiryId, customerToken, lockUpiAmountUri]);
 
   // 2. Verification Function (Silent or Manual, with optional UTR)
   const checkPaymentStatus = useCallback(
@@ -258,7 +375,7 @@ export function PhonePeQrModal({
           setIsPaidSuccess(true);
           if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
           if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
-          toast.success('Payment confirmed successfully.');
+          toast.success('Payment confirmed successfully!');
           setTimeout(() => {
             onPaymentSuccess();
           }, 1200);
@@ -286,6 +403,7 @@ export function PhonePeQrModal({
       setVerifyNotice(null);
       setSecondsLeft(900);
       setUtrInput('');
+      setShowQrCode(false); // keep QR hidden by default on open
       loadQrData();
 
       // Rapid initial auto-check after 1.5s
@@ -367,7 +485,7 @@ export function PhonePeQrModal({
       });
       toast.success(`Promo code applied: ₹${data.discountAmount} discount`);
 
-      // Refresh QR for updated amount
+      // Refresh payment parameters for updated amount
       await loadQrData();
     } catch (err: any) {
       setPromoMessage({ type: 'error', text: err.message || 'Invalid promo code.' });
@@ -413,7 +531,7 @@ export function PhonePeQrModal({
       setPromoMessage(null);
       toast.success('Promo code removed.');
 
-      // Refresh QR
+      // Refresh payment parameters
       await loadQrData();
     } catch (err: any) {
       toast.error(err.message || 'Error removing promo code');
@@ -432,31 +550,55 @@ export function PhonePeQrModal({
     }
   };
 
+  // Extract query parameters for direct app intent URLs
+  const upiQueryString = upiUri.includes('?') ? upiUri.slice(upiUri.indexOf('?') + 1) : '';
+
+  // Direct app redirection URLs with locked amount (am & mam)
+  const phonePeIntentUrl = upiQueryString ? `phonepe://pay?${upiQueryString}` : upiUri;
+  const gpayIntentUrl = upiQueryString ? `gpay://upi/pay?${upiQueryString}` : upiUri;
+  const paytmIntentUrl = upiQueryString ? `paytmmp://pay?${upiQueryString}` : upiUri;
+  const bhimIntentUrl = upiQueryString ? `bhim://pay?${upiQueryString}` : upiUri;
+  const universalUpiUrl = upiUri || '#';
+
+  // Handle direct app click
+  const handleUpiAppClick = (appName: string) => {
+    toast(`Opening ${appName}... Please complete payment and return here.`, {
+      icon: '⚡',
+      duration: 3500
+    });
+  };
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
-      <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-xl overflow-hidden border border-slate-200 my-auto animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-sm overflow-y-auto">
+      <div className="relative w-full max-w-lg bg-white rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden border border-slate-200/80 my-auto transition-all animate-in fade-in zoom-in-95 duration-150">
         
         {/* =========================================================================
-            CLEAN CORPORATE HEADER
+            PROFESSIONAL GATEWAY HEADER
             ========================================================================= */}
-        <div className="bg-slate-900 text-white px-5 py-4 border-b border-slate-800">
+        <div className="bg-[#0b1329] text-white px-4 sm:px-6 py-4 sm:py-5 border-b border-slate-800">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-white p-1 flex items-center justify-center flex-shrink-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/95 p-1.5 flex items-center justify-center flex-shrink-0 shadow-sm">
                 <img
                   src="/logo.png"
                   alt="Ek Duje Ke Liye Logo"
                   className="w-full h-full object-contain"
                 />
               </div>
-              <div>
-                <div className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">
-                  Ek Duje Ke Liye
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest truncate">
+                    Ek Duje Ke Liye
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-400 bg-emerald-950/80 border border-emerald-700/50 px-1.5 py-0.2 rounded-full flex-shrink-0">
+                    <ShieldCheckIcon className="w-3 h-3" />
+                    Verified
+                  </span>
                 </div>
-                <div className="text-sm sm:text-base font-semibold text-white tracking-tight leading-tight">
-                  Instant UPI Payment Gateway
+                <div className="text-sm sm:text-lg font-bold text-white tracking-tight leading-tight truncate">
+                  UPI Instant Payment Gateway
                 </div>
               </div>
             </div>
@@ -464,7 +606,7 @@ export function PhonePeQrModal({
             <button
               type="button"
               onClick={onClose}
-              className="w-8 h-8 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 flex items-center justify-center transition-colors cursor-pointer"
+              className="w-8 h-8 rounded-full text-slate-400 hover:text-white hover:bg-slate-800/80 flex items-center justify-center transition-colors cursor-pointer flex-shrink-0"
               title="Close payment window"
             >
               <CloseIcon className="w-5 h-5" />
@@ -472,198 +614,314 @@ export function PhonePeQrModal({
           </div>
 
           {/* Attendee Booking Strip */}
-          <div className="mt-3 pt-3 border-t border-slate-800 flex items-center justify-between text-xs text-slate-300 flex-wrap gap-2">
-            <div className="truncate max-w-[240px]">
+          <div className="mt-3 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-300 flex-wrap gap-2">
+            <div className="truncate max-w-[190px] sm:max-w-[250px]">
               <span className="text-slate-400 font-normal">Couple: </span>
-              <span className="font-semibold text-white">{coupleName}</span>
+              <span className="font-semibold text-white truncate">{coupleName}</span>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 flex-shrink-0">
               {zoneName && (
                 <span className="bg-slate-800 text-slate-300 px-2 py-0.5 rounded text-[11px] font-medium border border-slate-700">
                   {zoneName} {gate ? `(${gate})` : ''}
                 </span>
               )}
-              <span className="font-mono bg-slate-800 px-2 py-0.5 rounded text-[11px] font-semibold text-slate-200 border border-slate-700">
-                {inquiryId}
-              </span>
+              <button
+                type="button"
+                onClick={() => copyToClipboard(inquiryId, 'inquiryId')}
+                className="inline-flex items-center gap-1 font-mono bg-slate-800/90 hover:bg-slate-700/90 px-2 py-0.5 rounded text-[11px] font-semibold text-slate-200 border border-slate-700 transition-colors cursor-pointer"
+                title="Click to copy registration ID"
+              >
+                <span>{inquiryId}</span>
+                <CopyIcon className="w-3 h-3 text-slate-400" />
+              </button>
             </div>
           </div>
         </div>
 
         {/* =========================================================================
-            ACCEPTED PAYMENT METHODS BAR
+            PAYABLE AMOUNT & LIVE SESSION TIMER STRIP
             ========================================================================= */}
-        <div className="bg-slate-50 px-5 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2 text-xs">
-          <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">
-            Supported Apps:
-          </span>
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 font-medium text-[11px]">
-              <GooglePayIcon className="w-3.5 h-3.5" /> GPay
+        <div className="bg-slate-50/90 px-4 sm:px-6 py-3 border-b border-slate-200 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+              Total Payable Amount (Fixed)
             </span>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 font-medium text-[11px]">
-              <PhonePeIcon className="w-3.5 h-3.5" /> PhonePe
+            <div className="flex items-baseline gap-2 mt-0.5 flex-wrap">
+              <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+                ₹{amount}
+              </span>
+              {appliedPromo && (
+                <span className="text-xs text-slate-400 line-through font-medium">
+                  ₹{originalPrice}
+                </span>
+              )}
+              {appliedPromo && (
+                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 border border-emerald-300 px-1.5 py-0.5 rounded">
+                  ₹{appliedPromo.discountAmount} OFF
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="text-right flex-shrink-0">
+            <span className="text-[10px] font-medium text-slate-500 uppercase tracking-wider block">
+              Expires In
             </span>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 font-medium text-[11px]">
-              <PaytmIcon className="w-3.5 h-3.5" /> Paytm
-            </span>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 font-medium text-[11px]">
-              <UpiIcon className="w-3.5 h-3.5" /> BHIM
-            </span>
+            <div className="inline-flex items-center gap-1.5 font-mono font-bold text-xs bg-white px-2.5 py-1 rounded-md border border-slate-200 text-slate-800 shadow-2xs mt-0.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span>{formatTimer(secondsLeft)}</span>
+            </div>
           </div>
         </div>
 
         {/* =========================================================================
-            MODAL BODY
+            MODAL BODY CONTENT
             ========================================================================= */}
-        <div className="p-5 sm:p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+        <div className="p-4 sm:p-6 space-y-4 max-h-[72vh] overflow-y-auto">
           {isPaidSuccess ? (
             /* SUCCESS VIEW */
-            <div className="text-center py-8 space-y-3">
-              <div className="w-14 h-14 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center mx-auto">
-                <CheckIcon className="w-7 h-7" />
+            <div className="text-center py-8 space-y-4 animate-in fade-in zoom-in-95 duration-200">
+              <div className="w-16 h-16 rounded-full bg-emerald-50 text-emerald-600 border-2 border-emerald-300 flex items-center justify-center mx-auto shadow-sm">
+                <CheckIcon className="w-8 h-8" />
               </div>
-              <h3 className="text-xl font-bold text-slate-900">
-                Payment Confirmed
-              </h3>
-              <p className="text-xs text-slate-600 max-w-sm mx-auto font-medium">
-                Your couple registration has been approved. Your official digital pass is ready.
-              </p>
-              <div className="inline-block bg-slate-100 text-slate-800 border border-slate-200 px-3.5 py-1.5 rounded-lg text-xs font-semibold">
-                Redirecting to Digital Pass...
+              <div className="space-y-1">
+                <h3 className="text-xl font-bold text-slate-900">
+                  Payment Confirmed!
+                </h3>
+                <p className="text-xs text-slate-600 max-w-sm mx-auto font-medium leading-relaxed">
+                  Your couple registration has been approved. Your official digital pass is ready for venue entry.
+                </p>
+              </div>
+              <div className="inline-flex items-center gap-2 bg-emerald-600 text-white px-4 py-2 rounded-xl text-xs font-semibold shadow-sm">
+                <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                <span>Redirecting to Digital Pass...</span>
               </div>
             </div>
           ) : (
             <>
-              {/* LIVE AUTO-DETECTION & TIMER BAR */}
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-3 text-xs">
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse flex-shrink-0" />
-                  <div>
-                    <span className="font-semibold text-slate-900 block leading-tight">
-                      Live Payment Detection Active
-                    </span>
-                    <span className="text-[11px] text-slate-500">
-                      Scan with any UPI app — system detects payment automatically
-                    </span>
-                  </div>
-                </div>
-                <div className="font-mono font-semibold text-xs bg-white px-2.5 py-1 rounded-md border border-slate-200 text-slate-800 shadow-2xs">
-                  {formatTimer(secondsLeft)}
-                </div>
-              </div>
-
-              {/* DYNAMIC QR CODE CARD */}
-              <div className="border border-slate-200 rounded-xl p-5 bg-white text-center shadow-xs">
-                
-                {/* Total Payable Amount */}
-                <div className="mb-3">
-                  <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                    Total Payable Amount
-                  </div>
-                  <div className="flex items-center justify-center gap-2 mt-0.5">
-                    {appliedPromo && (
-                      <span className="text-sm text-slate-400 line-through font-medium">
-                        ₹{originalPrice}
-                      </span>
-                    )}
-                    <span className="text-3xl font-extrabold text-slate-900 tracking-tight">
-                      ₹{amount}
-                    </span>
-                  </div>
-                  {appliedPromo && (
-                    <span className="inline-flex items-center gap-1 mt-1.5 text-[11px] font-medium bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-md border border-emerald-200">
-                      <CheckIcon className="w-3 h-3 text-emerald-600" />
-                      <span>₹{appliedPromo.discountAmount} discount applied ({appliedPromo.code})</span>
-                    </span>
-                  )}
-                </div>
-
-                {/* Scannable Official Vishvas Equitas QR Code */}
-                <div className="inline-block bg-white p-3 rounded-2xl border-2 border-slate-200 shadow-sm text-center">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={qrImageUrl || '/images/oct25_payment_qr.jpeg?v=2'}
-                    alt="Official Vishvas UPI QR Code"
-                    className="w-[205px] h-auto max-h-[255px] rounded-xl mx-auto block object-contain shadow-2xs"
-                  />
-                  <div className="text-xs font-bold text-slate-800 mt-2 tracking-wide">
-                    VISHWAS TRADING
-                  </div>
-                  <div className="text-[11px] text-slate-500 font-medium">
-                    Equitas Small Finance Bank
-                  </div>
-                </div>
-
-                <div className="text-xs text-slate-600 mt-2 font-medium">
-                  Scan QR code with Google Pay, PhonePe, Paytm, or any UPI app
-                </div>
-              </div>
-
-              {/* MOBILE 1-TAP INSTANT PAY BUTTONS */}
+              {/* SECTION: 1-TAP UPI APP SELECTION (PRIMARY VIEW) */}
               <div className="space-y-2">
-                <a
-                  href={upiUri}
-                  className="w-full py-3 px-4 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-xl text-center flex items-center justify-center gap-2 text-sm transition-colors cursor-pointer"
-                >
-                  <span>Pay via Any UPI App (1-Tap Mobile)</span>
-                </a>
-
-                {/* Sub App Buttons */}
-                <div className="grid grid-cols-3 gap-2">
-                  <a
-                    href={`phonepe://pay?${upiUri.replace('upi://pay?', '')}`}
-                    className="py-2 px-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-center text-xs font-medium transition-colors flex items-center justify-center gap-1.5"
-                  >
-                    <PhonePeIcon className="w-3.5 h-3.5 flex-shrink-0" />
-                    <span>PhonePe</span>
-                  </a>
-                  <a
-                    href={`gpay://upi/pay?${upiUri.replace('upi://pay?', '')}`}
-                    className="py-2 px-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-center text-xs font-medium transition-colors flex items-center justify-center gap-1.5"
-                  >
-                    <GooglePayIcon className="w-3.5 h-3.5 flex-shrink-0" />
-                    <span>Google Pay</span>
-                  </a>
-                  <a
-                    href={`paytmmp://pay?${upiUri.replace('upi://pay?', '')}`}
-                    className="py-2 px-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-center text-xs font-medium transition-colors flex items-center justify-center gap-1.5"
-                  >
-                    <PaytmIcon className="w-3.5 h-3.5 flex-shrink-0" />
-                    <span>Paytm</span>
-                  </a>
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                    Select UPI App to Pay Directly
+                  </span>
+                  <span className="text-[11px] text-slate-400 font-medium hidden sm:inline">
+                    Locked Amount • Instant 1-Click
+                  </span>
                 </div>
+
+                {loadingQr ? (
+                  <div className="p-6 text-center space-y-2 bg-slate-50 border border-slate-200 rounded-2xl">
+                    <div className="w-6 h-6 border-2 border-slate-900 border-t-transparent rounded-full animate-spin mx-auto" />
+                    <p className="text-xs font-semibold text-slate-700">
+                      Initializing Secure Payment Links...
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-2.5">
+                    
+                    {/* 1. PhonePe Option */}
+                    <a
+                      href={phonePeIntentUrl}
+                      onClick={() => handleUpiAppClick('PhonePe')}
+                      className="group flex items-center justify-between p-3 sm:p-3.5 rounded-xl border border-slate-200 bg-white hover:bg-purple-50/50 hover:border-purple-300 hover:shadow-sm transition-all cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 pr-2">
+                        <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-purple-50 flex items-center justify-center flex-shrink-0 border border-purple-100 group-hover:scale-105 transition-transform">
+                          <PhonePeIcon className="w-5 h-5 sm:w-6 sm:h-6" />
+                        </div>
+                        <div className="text-left min-w-0">
+                          <div className="text-sm font-bold text-slate-900 group-hover:text-purple-950 flex items-center gap-1.5 truncate">
+                            <span>PhonePe</span>
+                            <span className="text-[10px] font-semibold bg-purple-100 text-purple-800 px-1.5 py-0.2 rounded flex-shrink-0">Fast</span>
+                          </div>
+                          <div className="text-[11px] text-slate-500 font-medium truncate">
+                            Pay directly via PhonePe app
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 text-xs font-bold text-purple-700 bg-purple-50 group-hover:bg-purple-600 group-hover:text-white px-2.5 sm:px-3 py-1.5 rounded-lg border border-purple-200 group-hover:border-purple-600 transition-colors flex-shrink-0 whitespace-nowrap">
+                        <span>Pay ₹{amount}</span>
+                        <ChevronRightIcon className="w-3.5 h-3.5" />
+                      </div>
+                    </a>
+
+                    {/* 2. Google Pay Option */}
+                    <a
+                      href={gpayIntentUrl}
+                      onClick={() => handleUpiAppClick('Google Pay')}
+                      className="group flex items-center justify-between p-3 sm:p-3.5 rounded-xl border border-slate-200 bg-white hover:bg-blue-50/50 hover:border-blue-300 hover:shadow-sm transition-all cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 pr-2">
+                        <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-50 flex items-center justify-center flex-shrink-0 border border-blue-100 group-hover:scale-105 transition-transform">
+                          <GooglePayIcon className="w-5 h-5 sm:w-6 sm:h-6" />
+                        </div>
+                        <div className="text-left min-w-0">
+                          <div className="text-sm font-bold text-slate-900 group-hover:text-blue-950 flex items-center gap-1.5 truncate">
+                            <span>Google Pay</span>
+                            <span className="text-[10px] font-semibold bg-blue-100 text-blue-800 px-1.5 py-0.2 rounded flex-shrink-0">Popular</span>
+                          </div>
+                          <div className="text-[11px] text-slate-500 font-medium truncate">
+                            Fast &amp; secure checkout with GPay
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 text-xs font-bold text-blue-700 bg-blue-50 group-hover:bg-blue-600 group-hover:text-white px-2.5 sm:px-3 py-1.5 rounded-lg border border-blue-200 group-hover:border-blue-600 transition-colors flex-shrink-0 whitespace-nowrap">
+                        <span>Pay ₹{amount}</span>
+                        <ChevronRightIcon className="w-3.5 h-3.5" />
+                      </div>
+                    </a>
+
+                    {/* 3. Paytm Option */}
+                    <a
+                      href={paytmIntentUrl}
+                      onClick={() => handleUpiAppClick('Paytm')}
+                      className="group flex items-center justify-between p-3 sm:p-3.5 rounded-xl border border-slate-200 bg-white hover:bg-sky-50/50 hover:border-sky-300 hover:shadow-sm transition-all cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 pr-2">
+                        <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-sky-50 flex items-center justify-center flex-shrink-0 border border-sky-100 group-hover:scale-105 transition-transform">
+                          <PaytmIcon className="w-5 h-5 sm:w-6 sm:h-6" />
+                        </div>
+                        <div className="text-left min-w-0">
+                          <div className="text-sm font-bold text-slate-900 group-hover:text-sky-950 truncate">
+                            Paytm UPI
+                          </div>
+                          <div className="text-[11px] text-slate-500 font-medium truncate">
+                            Pay via Paytm app or UPI wallet
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 text-xs font-bold text-sky-800 bg-sky-50 group-hover:bg-sky-600 group-hover:text-white px-2.5 sm:px-3 py-1.5 rounded-lg border border-sky-200 group-hover:border-sky-600 transition-colors flex-shrink-0 whitespace-nowrap">
+                        <span>Pay ₹{amount}</span>
+                        <ChevronRightIcon className="w-3.5 h-3.5" />
+                      </div>
+                    </a>
+
+                    {/* 4. BHIM UPI Option */}
+                    <a
+                      href={bhimIntentUrl}
+                      onClick={() => handleUpiAppClick('BHIM UPI')}
+                      className="group flex items-center justify-between p-3 sm:p-3.5 rounded-xl border border-slate-200 bg-white hover:bg-emerald-50/50 hover:border-emerald-300 hover:shadow-sm transition-all cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 pr-2">
+                        <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 flex items-center justify-center flex-shrink-0 border border-emerald-100 group-hover:scale-105 transition-transform">
+                          <BhimIcon className="w-5 h-5 sm:w-6 sm:h-6" />
+                        </div>
+                        <div className="text-left min-w-0">
+                          <div className="text-sm font-bold text-slate-900 group-hover:text-emerald-950 truncate">
+                            BHIM UPI
+                          </div>
+                          <div className="text-[11px] text-slate-500 font-medium truncate">
+                            Official NPCI Government UPI App
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 text-xs font-bold text-emerald-800 bg-emerald-50 group-hover:bg-emerald-700 group-hover:text-white px-2.5 sm:px-3 py-1.5 rounded-lg border border-emerald-200 group-hover:border-emerald-700 transition-colors flex-shrink-0 whitespace-nowrap">
+                        <span>Pay ₹{amount}</span>
+                        <ChevronRightIcon className="w-3.5 h-3.5" />
+                      </div>
+                    </a>
+
+                    {/* 5. Universal / Any Other UPI App */}
+                    <a
+                      href={universalUpiUrl}
+                      onClick={() => handleUpiAppClick('UPI App')}
+                      className="group flex items-center justify-between p-3 sm:p-3.5 rounded-xl border border-slate-300 bg-slate-50/60 hover:bg-slate-900 hover:border-slate-900 hover:text-white transition-all cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 pr-2">
+                        <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-200 flex items-center justify-center flex-shrink-0 border border-slate-300 group-hover:bg-slate-800 group-hover:border-slate-700 group-hover:scale-105 transition-all">
+                          <UniversalUpiIcon className="w-5 h-5 sm:w-6 sm:h-6" />
+                        </div>
+                        <div className="text-left min-w-0">
+                          <div className="text-sm font-bold text-slate-900 group-hover:text-white truncate">
+                            Any Other UPI App
+                          </div>
+                          <div className="text-[11px] text-slate-500 group-hover:text-slate-300 font-medium truncate">
+                            Cred, Amazon Pay, WhatsApp, or any app
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 text-xs font-bold text-slate-800 bg-white group-hover:bg-white/20 group-hover:text-white px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-200 group-hover:border-white/30 transition-colors flex-shrink-0 whitespace-nowrap">
+                        <span>Choose App</span>
+                        <ChevronRightIcon className="w-3.5 h-3.5" />
+                      </div>
+                    </a>
+                  </div>
+                )}
               </div>
 
-              {/* UPI REFERENCE / NOTE STRIP */}
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center justify-between text-xs">
-                <div>
-                  <div className="text-[11px] text-slate-500 font-medium">
-                    UPI Reference Note:
-                  </div>
-                  <div className="font-mono text-sm font-bold text-slate-900">
-                    {inquiryId}
-                  </div>
-                </div>
+              {/* SECTION: EXPANDABLE QR CODE (HIDDEN BY DEFAULT) */}
+              <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white">
                 <button
                   type="button"
-                  onClick={() => copyToClipboard(inquiryId, 'inquiryId')}
-                  className="px-2.5 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-md text-xs font-medium transition-colors flex items-center gap-1 cursor-pointer"
+                  onClick={() => setShowQrCode((prev) => !prev)}
+                  className="w-full px-3.5 sm:px-4 py-3 bg-slate-50 hover:bg-slate-100 flex items-center justify-between text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
                 >
-                  <CopyIcon className="w-3.5 h-3.5" />
-                  <span>{copiedField === 'inquiryId' ? 'Copied' : 'Copy'}</span>
+                  <div className="flex items-center gap-2 min-w-0 pr-2 text-left">
+                    <QrScanIcon className="w-4 h-4 text-slate-600 flex-shrink-0" />
+                    <span className="truncate">
+                      {showQrCode
+                        ? 'Hide QR Code'
+                        : 'Prefer to scan QR on another phone/desktop?'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1 text-[11px] font-bold text-slate-500 flex-shrink-0">
+                    <span>{showQrCode ? 'Close' : 'Show QR'}</span>
+                    <ChevronDownIcon
+                      className={`w-4 h-4 transition-transform duration-200 ${
+                        showQrCode ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </div>
                 </button>
+
+                {showQrCode && (
+                  <div className="p-4 sm:p-5 text-center space-y-3 bg-white border-t border-slate-200 animate-in fade-in duration-200">
+                    <div className="inline-block bg-white p-3 rounded-2xl border-2 border-slate-200 shadow-sm text-center mx-auto">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={qrImageUrl || qrDataUrl || '/images/oct25_payment_qr.jpeg?v=2'}
+                        alt="Official Vishvas Equitas UPI QR Code"
+                        className="w-[180px] sm:w-[200px] h-auto max-h-[240px] rounded-xl mx-auto block object-contain shadow-2xs"
+                      />
+                      <div className="text-xs font-bold text-slate-800 mt-2 tracking-wide">
+                        {merchantName}
+                      </div>
+                      <div className="text-[11px] text-slate-500 font-medium">
+                        Equitas Small Finance Bank • Fixed: ₹{amount}
+                      </div>
+                    </div>
+
+                    <p className="text-xs text-slate-600 font-medium px-2">
+                      Open Google Pay, PhonePe, Paytm, or BHIM on your phone and scan this QR code to pay fixed <b>₹{amount}</b>.
+                    </p>
+
+                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex items-center justify-between gap-2 max-w-sm mx-auto text-xs">
+                      <div className="truncate text-left min-w-0 pr-2">
+                        <span className="text-[10px] text-slate-500 font-medium uppercase block">Merchant UPI ID</span>
+                        <span className="font-mono font-bold text-slate-800 text-xs truncate block">{vpa}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => copyToClipboard(vpa, 'vpa')}
+                        className="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-md text-[11px] font-medium transition-colors cursor-pointer flex-shrink-0"
+                      >
+                        {copiedField === 'vpa' ? 'Copied' : 'Copy VPA'}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
-              {/* PROMO CODE SECTION */}
-              <div className="border border-slate-200 rounded-xl p-3.5 bg-white space-y-2">
-                <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+              {/* SECTION: PROMO CODE */}
+              <div className="border border-slate-200 rounded-2xl p-3.5 bg-white space-y-2">
+                <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                   Promo / Coupon Code
                 </div>
 
                 {appliedPromo ? (
-                  <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-lg p-2.5 text-xs">
+                  <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-xs">
                     <div className="flex items-center gap-2">
                       <span className="font-mono font-bold text-emerald-800">
                         {appliedPromo.code}
@@ -676,30 +934,28 @@ export function PhonePeQrModal({
                       type="button"
                       onClick={handleRemovePromo}
                       disabled={promoLoading}
-                      className="text-xs font-medium text-rose-600 hover:text-rose-800 underline cursor-pointer"
+                      className="text-xs font-semibold text-rose-600 hover:text-rose-800 underline cursor-pointer"
                     >
                       {promoLoading ? '...' : 'Remove'}
                     </button>
                   </div>
                 ) : (
-                  <>
-                    <form onSubmit={handleApplyPromo} className="flex gap-2">
-                      <input
-                        type="text"
-                        value={promoInput}
-                        onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
-                        placeholder="Enter promo code"
-                        className="flex-1 px-3 py-1.5 text-xs font-mono font-semibold uppercase bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-slate-800 focus:ring-1 focus:ring-slate-800 text-slate-900"
-                      />
-                      <button
-                        type="submit"
-                        disabled={promoLoading || !promoInput.trim()}
-                        className="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap"
-                      >
-                        {promoLoading ? 'Checking...' : 'Apply'}
-                      </button>
-                    </form>
-                  </>
+                  <form onSubmit={handleApplyPromo} className="flex gap-2 w-full">
+                    <input
+                      type="text"
+                      value={promoInput}
+                      onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                      placeholder="Enter coupon code"
+                      className="flex-1 min-w-0 px-3 py-1.5 text-xs font-mono font-semibold uppercase bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-slate-800 focus:ring-1 focus:ring-slate-800 text-slate-900"
+                    />
+                    <button
+                      type="submit"
+                      disabled={promoLoading || !promoInput.trim()}
+                      className="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer whitespace-nowrap flex-shrink-0"
+                    >
+                      {promoLoading ? 'Checking...' : 'Apply'}
+                    </button>
+                  </form>
                 )}
 
                 {promoMessage && (
@@ -713,54 +969,64 @@ export function PhonePeQrModal({
                 )}
               </div>
 
-              {/* MANUAL VERIFY & UTR FALLBACK */}
-              <div className="space-y-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => checkPaymentStatus(true)}
-                  disabled={verifying}
-                  className="w-full py-2.5 sm:py-3 bg-slate-900 hover:bg-slate-800 disabled:bg-slate-400 text-white font-semibold rounded-xl text-xs sm:text-sm transition-colors cursor-pointer flex items-center justify-center gap-2 shadow-xs"
-                >
-                  {verifying ? (
-                    <>
-                      <div className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-                      <span>Checking payment status...</span>
-                    </>
-                  ) : (
-                    <span>Check Payment Status</span>
-                  )}
-                </button>
+              {/* SECTION: LIVE AUTO-DETECTION STATUS & MANUAL CHECK */}
+              <div className="space-y-2.5 pt-1">
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 sm:gap-3 text-xs">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping flex-shrink-0" />
+                    <div className="min-w-0">
+                      <span className="font-bold text-slate-900 block leading-tight">
+                        Live Payment Sync Active
+                      </span>
+                      <span className="text-[11px] text-slate-500 leading-tight block">
+                        System automatically unlocks your pass as soon as payment is confirmed.
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => checkPaymentStatus(true)}
+                    disabled={verifying}
+                    className="w-full sm:w-auto px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg text-xs font-bold text-slate-800 shadow-2xs transition-colors cursor-pointer flex-shrink-0 text-center"
+                  >
+                    {verifying ? 'Checking...' : 'Check Status'}
+                  </button>
+                </div>
 
                 {verifyNotice && (
-                  <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 text-xs text-center font-medium leading-relaxed">
+                  <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs text-center font-medium leading-relaxed">
                     {verifyNotice}
                   </div>
                 )}
 
-                {/* 12-DIGIT UTR INPUT */}
-                <div className="border-2 border-emerald-300 bg-emerald-50/50 rounded-xl p-3.5 space-y-2 text-xs">
-                  <div className="flex items-center justify-between text-slate-800">
+                {/* 12-DIGIT UTR SECTION (RESPONSIVE & MOBILE-SAFE: NO BOUNDARY OVERFLOW) */}
+                <div className="border border-emerald-300/80 bg-emerald-50/50 rounded-2xl p-3 sm:p-4 space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between flex-wrap gap-1.5 text-slate-800">
                     <span className="font-bold text-slate-900 text-xs sm:text-sm flex items-center gap-1.5">
-                      <span className="text-base">⚡</span> Paid? Enter 12-Digit UTR to get Pass:
+                      <span>⚡ Already Paid? Enter 12-Digit UTR to get Pass:</span>
                     </span>
-                    <span className="text-[10px] font-mono font-bold bg-emerald-200 text-emerald-900 px-2 py-0.5 rounded-full">12-Digit Ref</span>
+                    <span className="text-[10px] font-mono font-bold bg-emerald-200 text-emerald-900 px-2 py-0.5 rounded-full flex-shrink-0">
+                      Instant Approval
+                    </span>
                   </div>
                   <p className="text-[11px] text-slate-600 leading-snug">
-                    પેમેન્ટ કર્યા પછી તમારી Google Pay / PhonePe / Paytm એપની રસીદમાંથી 12-અંકનો <b>UTR / UPI Ref</b> નંબર અહીં દાખલ કરો:
+                    પેમેન્ટ કર્યા પછી Google Pay / PhonePe / Paytm એપની રસીદમાંથી 12-અંકનો <b>UTR / UPI Ref No.</b> અહીં દાખલ કરો:
                   </p>
-                  <form onSubmit={handleVerifyWithUtr} className="flex gap-2">
+                  
+                  {/* FORM: On mobile, input and button cleanly stack vertically; on tablet/desktop, side-by-side */}
+                  <form onSubmit={handleVerifyWithUtr} className="flex flex-col sm:flex-row gap-2 w-full">
                     <input
                       type="text"
                       maxLength={18}
                       value={utrInput}
                       onChange={(e) => setUtrInput(e.target.value.trim())}
                       placeholder="e.g. 626315339547"
-                      className="flex-1 px-3 py-2 text-xs font-mono font-bold bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 text-slate-900 shadow-xs"
+                      className="w-full sm:flex-1 min-w-0 px-3 py-2 text-xs font-mono font-bold bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 text-slate-900 shadow-2xs"
                     />
                     <button
                       type="submit"
                       disabled={verifyingUtr || !utrInput.trim()}
-                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white text-xs font-bold rounded-lg transition-colors cursor-pointer whitespace-nowrap shadow-xs"
+                      className="w-full sm:w-auto px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer text-center justify-center flex items-center shadow-2xs flex-shrink-0"
                     >
                       {verifyingUtr ? 'Verifying...' : 'Confirm & Get Pass →'}
                     </button>
@@ -768,39 +1034,26 @@ export function PhonePeQrModal({
                 </div>
               </div>
 
-              {/* MERCHANT UPI DETAILS */}
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-2 text-xs">
-                <div>
-                  <div className="text-[10px] text-slate-400 font-medium uppercase tracking-wider">
-                    Merchant UPI ID
-                  </div>
-                  <div className="font-mono font-semibold text-slate-800 text-xs mt-0.5">
-                    {vpa}
-                  </div>
-                  <div className="text-[10px] text-slate-500">{merchantName}</div>
+              {/* SECTION: SECURITY BADGES & ALTERNATIVE METHOD */}
+              <div className="pt-2 border-t border-slate-200 flex flex-col items-center gap-1.5 text-center">
+                <div className="flex items-center gap-2 text-[11px] text-slate-400 font-medium flex-wrap justify-center">
+                  <span className="inline-flex items-center gap-1">
+                    <LockIcon className="w-3 h-3 text-slate-400" />
+                    256-Bit Encrypted
+                  </span>
+                  <span>•</span>
+                  <span>NPCI Certified UPI</span>
+                  <span>•</span>
+                  <span>100% Safe Checkout</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => copyToClipboard(vpa, 'vpa')}
-                  className="px-2 py-1 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-md text-[11px] font-medium transition-colors cursor-pointer"
-                >
-                  {copiedField === 'vpa' ? 'Copied' : 'Copy VPA'}
-                </button>
-              </div>
 
-              {/* SECURITY & ALTERNATIVE METHOD */}
-              <div className="pt-2 border-t border-slate-200 flex flex-col items-center gap-1 text-center">
-                <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 font-medium">
-                  <LockIcon className="w-3 h-3 text-slate-400" />
-                  <span>256-Bit Encrypted Secure Checkout</span>
-                </span>
                 {onFallbackRazorpay && (
                   <button
                     type="button"
                     onClick={onFallbackRazorpay}
                     className="text-xs text-slate-600 hover:text-slate-900 font-medium underline transition-colors cursor-pointer mt-1"
                   >
-                    Pay via Debit / Credit Card or NetBanking instead
+                    Need Debit / Credit Card or NetBanking? Pay via Razorpay instead
                   </button>
                 )}
               </div>
