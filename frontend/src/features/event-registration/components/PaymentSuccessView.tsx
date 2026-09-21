@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { ProgramDetail } from '../types';
 import { CheckCircleIcon, TicketIcon, UserIcon, PhoneIcon, CalendarIcon } from '../../../components/Icons';
@@ -23,6 +23,23 @@ export function PaymentSuccessView({
   surname,
   phoneNumber
 }: PaymentSuccessViewProps) {
+  const [seconds, setSeconds] = useState(3);
+
+  useEffect(() => {
+    if (!createdInquiryId) return;
+    const interval = setInterval(() => {
+      setSeconds((prev) => {
+        if (prev <= 1) {
+          clearInterval(interval);
+          window.location.href = `/pass/${encodeURIComponent(createdInquiryId)}`;
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [createdInquiryId]);
+
   return (
     <div className="bg-white border border-emerald-200 rounded-3xl p-8 md:p-12 shadow-2xl text-center space-y-6 max-w-2xl mx-auto animate-fade-in">
       <div className="w-16 h-16 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto text-3xl font-bold">
@@ -36,6 +53,12 @@ export function PaymentSuccessView({
         <p className="text-stone-600 text-sm mt-2 font-medium">
           Your registration for <strong>{event.name}</strong> has been successfully confirmed and your couple pass is ready.
         </p>
+
+        {/* Auto Redirect Countdown Pill */}
+        <div className="mt-3 inline-flex items-center gap-2 bg-emerald-50 text-emerald-800 border border-emerald-200 px-3.5 py-1.5 rounded-full text-xs font-semibold animate-pulse">
+          <div className="w-2 h-2 rounded-full bg-emerald-500" />
+          <span>Redirecting to your digital pass in {seconds}s...</span>
+        </div>
       </div>
 
       {/* Prominent Registration Number Badge */}

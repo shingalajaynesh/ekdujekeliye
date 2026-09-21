@@ -69,6 +69,7 @@ export async function getPassDetails(req, res) {
       $or: [
         { inquiryId: cleanInquiryId },
         { inquiryId: inquiryId },
+        { inquiryId: { $regex: new RegExp(`^${cleanInquiryId}$`, 'i') } },
         { previousInquiryId: cleanInquiryId },
         { previousInquiryId: inquiryId }
       ],
@@ -81,6 +82,7 @@ export async function getPassDetails(req, res) {
           $or: [
             { inquiryId: cleanInquiryId },
             { inquiryId: inquiryId },
+            { inquiryId: { $regex: new RegExp(`^${cleanInquiryId}$`, 'i') } },
             { previousInquiryId: cleanInquiryId },
             { previousInquiryId: inquiryId }
           ],

@@ -218,6 +218,7 @@ export function EventRegistrationPage() {
           onPaymentSuccess={() => {
             setPhonePeModalOpen(false);
             setPaymentStatus('success');
+            window.location.href = `/pass/${encodeURIComponent(createdInquiryId)}`;
           }}
           onFallbackRazorpay={() => {
             setPhonePeModalOpen(false);

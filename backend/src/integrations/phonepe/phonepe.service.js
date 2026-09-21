@@ -31,11 +31,14 @@ export class PhonePeService {
     const cleanInquiryId = String(inquiryId).trim().toUpperCase();
     const formattedAmount = Number(amount).toFixed(2);
 
-    // Standard NPCI UPI URI Specification with locked/fixed amount parameters (am & mam)
-    // Setting mam (minimum amount) equal to am ensures GPay, PhonePe, Paytm, and BHIM lock the amount so the payer cannot modify it.
-    let uri = `upi://pay?pa=${encodeURIComponent(cleanVpa)}&pn=${encodeURIComponent(cleanPayee)}&am=${formattedAmount}&mam=${formattedAmount}&cu=INR&tn=${encodeURIComponent(cleanInquiryId)}`;
+    // Standard NPCI UPI URI Specification with locked/fixed amount
+    // 1. Exclude 'mam' (minimum amount) because apps like Google Pay interpret 'mam' as an editable amount with a minimum floor.
+    // 2. Include 'tr' (transaction reference) and 'mode=02' (dynamic merchant checkout) which instructs UPI apps to freeze the amount field.
+    let uri = `upi://pay?pa=${encodeURIComponent(cleanVpa)}&pn=${encodeURIComponent(cleanPayee)}&am=${formattedAmount}&cu=INR&tr=${encodeURIComponent(cleanInquiryId)}&tn=${encodeURIComponent(cleanInquiryId)}`;
     if (cleanVpa.includes('equitas')) {
-      uri += '&mode=01&orgid=159756&purpose=00&medium=03&mid=9265378494&mtid=9265378494&mc=5411';
+      uri += '&mode=02&orgid=159756&purpose=00&medium=03&mid=9265378494&mtid=9265378494&mc=5411';
+    } else {
+      uri += '&mode=02';
     }
     return uri;
   }
@@ -137,10 +140,12 @@ export class PhonePeService {
           t.customerReferenceId,
           t.transactionId,
           t.providerReferenceId,
-          ...(Array.isArray(t.instrumentDetails) ? t.instrumentDetails.map((d) => d.utr) : [])
+          t.merchantTransactionId,
+          t.merchantOrderId,
+          ...(Array.isArray(t.instrumentDetails) ? t.instrumentDetails.map((d) => d.utr || d.bankReferenceNo) : [])
         ]
           .filter(Boolean)
-          .map((u) => String(u).trim().toUpperCase());
+          .map((u) => String(u).replace(/[^A-Za-z0-9]/g, '').toUpperCase());
 
         if (candidateUtrs.some((u) => u === cleanUtr || u.endsWith(cleanUtr) || cleanUtr.endsWith(u))) {
           if (Number(t.amount) === expectedPaise) {

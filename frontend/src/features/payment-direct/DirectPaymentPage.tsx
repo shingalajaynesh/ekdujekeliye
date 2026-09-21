@@ -99,6 +99,7 @@ export function DirectPaymentPage() {
             setStatusData((prev) =>
               prev ? { ...prev, passAvailable: true, paymentStatus: 'captured' } : null
             );
+            window.location.href = `/pass/${encodeURIComponent(statusData.inquiryId)}`;
           }}
           onFallbackRazorpay={() => {
             setPhonePeModalOpen(false);

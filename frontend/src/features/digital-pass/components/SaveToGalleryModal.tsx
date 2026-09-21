@@ -38,18 +38,26 @@ export function SaveToGalleryModal({
         </div>
 
         <h3 className="text-base font-bold text-stone-900">
-          {isIos ? 'Save Pass to iPhone Photos' : 'Pass Saved to Gallery & Downloads!'}
+          {isIos ? 'Save Pass to iPhone Photos' : 'Pass Ready (ડાઉનલોડ / સેવ કરો)'}
         </h3>
         <p className="text-xs text-stone-600 mt-1 mb-4 leading-relaxed">
           {isIos ? (
             <>
               <strong>Press and hold</strong> the pass image below, then tap{' '}
-              <span className="font-bold text-rose-700">&quot;Save to Photos&quot;</span> to keep it directly in your camera roll gallery.
+              <span className="font-bold text-rose-700">&quot;Save to Photos&quot;</span> to keep it in your gallery.
+              <br />
+              <span className="text-[11px] text-stone-500 font-medium mt-1 block">
+                ફોટો પર લાંબો સમય દબાવી રાખીને &quot;Save to Photos&quot; સિલેક્ટ કરો.
+              </span>
             </>
           ) : (
             <>
-              Your digital pass has been downloaded to your phone&apos;s{' '}
-              <span className="font-bold text-emerald-700">Gallery &amp; Downloads</span>. You can also press and hold the image below to view or save.
+              Your pass has been downloaded to your phone&apos;s{' '}
+              <span className="font-bold text-emerald-700">Gallery &amp; Downloads</span>.
+              <br />
+              <span className="text-[11px] text-stone-500 font-medium mt-1 block">
+                વોટ્સએપમાં અથવા બ્રાઉઝરમાં નીચે આપેલા પાસ ફોટો પર <strong>Press &amp; Hold (દબાવી રાખીને)</strong> પણ સેવ કરી શકો છો.
+              </span>
             </>
           )}
         </p>

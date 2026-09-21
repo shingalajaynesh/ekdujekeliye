@@ -142,7 +142,6 @@ export function usePersonalizedInvitation() {
     const link = document.createElement('a');
     link.download = fileName;
     link.href = url;
-    link.target = '_blank';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -171,10 +170,18 @@ export function usePersonalizedInvitation() {
 
       // 1. If user adjusted framing on canvas, capture custom canvas blob
       if (hasAdjusted && canvasRef.current) {
-        finalDataUrl = canvasDataUrl || canvasRef.current.toDataURL('image/png');
+        try {
+          finalDataUrl = canvasDataUrl || canvasRef.current.toDataURL('image/png');
+        } catch (_) {
+          finalDataUrl = canvasDataUrl;
+        }
         finalBlob = await new Promise<Blob | null>((resolve) => {
           if (canvasRef.current) {
-            canvasRef.current.toBlob((b) => resolve(b), 'image/png');
+            try {
+              canvasRef.current.toBlob((b) => resolve(b), 'image/png');
+            } catch (_) {
+              resolve(null);
+            }
           } else {
             resolve(null);
           }

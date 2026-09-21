@@ -206,12 +206,18 @@ export function PhonePeQrModal({
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const timerIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Helper: Strictly locks amount in UPI URI by enforcing am and mam (minimum amount equal to exact amount)
-  // When mam equals am, NPCI UPI specifications instruct GPay, PhonePe, Paytm, and BHIM to freeze the amount field so payers cannot edit it.
+  // Helper: Strictly locks amount in UPI URI:
+  // 1. Removes mam entirely: in Google Pay, mam means "Minimum Amount" which unlocks user editing!
+  // 2. Sets am=formattedAmount.
+  // 3. Ensures tr (Transaction Reference) is present and set to inquiryId.
+  // 4. Sets mode=02 (dynamic checkout) instead of mode=01 (static P2P transfer).
   const lockUpiAmountUri = useCallback((rawUri: string, targetAmount: number) => {
     if (!rawUri) return '';
     const formattedAmount = Number(targetAmount).toFixed(2);
     let result = rawUri;
+
+    // Remove any mam parameter so Google Pay does not treat it as an open editable amount
+    result = result.replace(/[?&]mam=[^&]*/g, '');
 
     // 1. Ensure am is accurately set
     if (result.includes('am=')) {
@@ -220,15 +226,20 @@ export function PhonePeQrModal({
       result += (result.includes('?') ? '&' : '?') + `am=${formattedAmount}`;
     }
 
-    // 2. Ensure mam (minimum amount) is strictly equal to am to lock the field
-    if (result.includes('mam=')) {
-      result = result.replace(/mam=[^&]*/, `mam=${formattedAmount}`);
-    } else {
-      result += `&mam=${formattedAmount}`;
+    // 2. Ensure mode=02 (dynamic merchant checkout) so UPI apps freeze the amount
+    if (result.includes('mode=01')) {
+      result = result.replace('mode=01', 'mode=02');
+    } else if (!result.includes('mode=')) {
+      result += `&mode=02`;
+    }
+
+    // 3. Ensure tr (transaction reference) is set to inquiryId
+    if (inquiryId && !result.includes('tr=')) {
+      result += `&tr=${encodeURIComponent(inquiryId)}`;
     }
 
     return result;
-  }, []);
+  }, [inquiryId]);
 
   // 1. Fetch QR & UPI Details from Backend
   const loadQrData = useCallback(async () => {
@@ -306,16 +317,28 @@ export function PhonePeQrModal({
           toast.success('Payment confirmed successfully!');
           setTimeout(() => {
             onPaymentSuccess();
+            // Automatically navigate directly to attendee's digital pass
+            window.location.href = `/pass/${encodeURIComponent(inquiryId)}`;
           }, 1200);
         } else if (isManual) {
-          setVerifyNotice(
+          const errMsg =
+            data.error ||
             data.message ||
-              'Payment not detected yet. If debited, please wait a moment or enter your 12-digit UTR below.'
-          );
+            (utrToSend
+              ? 'UTR verification could not locate transaction yet. Please double check the 12 digits or try again in a few seconds.'
+              : 'Payment not detected yet. If debited, please wait a moment or enter your 12-digit UTR below.');
+          setVerifyNotice(errMsg);
+          if (data.error) {
+            toast.error(data.error);
+          } else if (utrToSend) {
+            toast(errMsg, { icon: 'ℹ️' });
+          }
         }
-      } catch (err) {
+      } catch (err: any) {
         if (isManual) {
-          setVerifyNotice('Error verifying payment. Please try again.');
+          const errMsg = err?.message || 'Error verifying payment. Please try again.';
+          setVerifyNotice(errMsg);
+          toast.error(errMsg);
         }
       } finally {
         if (isManual) setVerifying(false);
@@ -429,9 +452,12 @@ export function PhonePeQrModal({
 
   const handleVerifyWithUtr = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    const cleanUtr = utrInput.trim();
-    if (!cleanUtr) {
-      toast.error('Please enter your 12-digit UTR number.');
+    let cleanUtr = utrInput.trim().replace(/^(UPI|UTR|REF|NO|TXN|ID|#|:|-|\s)+/i, '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+    const digitMatch = cleanUtr.match(/\d{10,22}/);
+    if (digitMatch) cleanUtr = digitMatch[0];
+
+    if (!cleanUtr || cleanUtr.length < 8) {
+      toast.error('Please enter the 12-digit UTR / UPI reference number from your payment receipt.');
       return;
     }
     setVerifyingUtr(true);
@@ -481,11 +507,33 @@ export function PhonePeQrModal({
   // Extract query parameters for direct app intent URLs
   const upiQueryString = upiUri.includes('?') ? upiUri.slice(upiUri.indexOf('?') + 1) : '';
 
-  // Direct app redirection URLs with locked amount (am & mam)
-  const phonePeIntentUrl = upiQueryString ? `phonepe://pay?${upiQueryString}` : upiUri;
-  const gpayIntentUrl = upiQueryString ? `gpay://upi/pay?${upiQueryString}` : upiUri;
-  const paytmIntentUrl = upiQueryString ? `paytmmp://pay?${upiQueryString}` : upiUri;
-  const bhimIntentUrl = upiQueryString ? `bhim://pay?${upiQueryString}` : upiUri;
+  const isAndroid = typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent || '');
+
+  // Direct app redirection URLs with strictly locked amount (am only, tr transaction reference, mode=02 dynamic checkout)
+  const phonePeIntentUrl = upiQueryString
+    ? isAndroid
+      ? `intent://pay?${upiQueryString}#Intent;scheme=upi;package=com.phonepe.app;end`
+      : `phonepe://pay?${upiQueryString}`
+    : upiUri;
+
+  const gpayIntentUrl = upiQueryString
+    ? isAndroid
+      ? `intent://pay?${upiQueryString}#Intent;scheme=upi;package=com.google.android.apps.nbu.paisa.user;end`
+      : `gpay://upi/pay?${upiQueryString}`
+    : upiUri;
+
+  const paytmIntentUrl = upiQueryString
+    ? isAndroid
+      ? `intent://pay?${upiQueryString}#Intent;scheme=upi;package=net.one97.paytm;end`
+      : `paytmmp://pay?${upiQueryString}`
+    : upiUri;
+
+  const bhimIntentUrl = upiQueryString
+    ? isAndroid
+      ? `intent://pay?${upiQueryString}#Intent;scheme=upi;package=in.org.npci.upiapp;end`
+      : `bhim://pay?${upiQueryString}`
+    : upiUri;
+
   const universalUpiUrl = upiUri || '#';
 
   // Handle direct app click
@@ -1002,9 +1050,19 @@ export function PhonePeQrModal({
                   <form onSubmit={handleVerifyWithUtr} className="flex flex-col sm:flex-row gap-2 w-full">
                     <input
                       type="text"
-                      maxLength={18}
+                      maxLength={24}
                       value={utrInput}
-                      onChange={(e) => setUtrInput(e.target.value.trim())}
+                      onChange={(e) => {
+                        const val = e.target.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+                        setUtrInput(val);
+                      }}
+                      onPaste={(e) => {
+                        e.preventDefault();
+                        const pasted = e.clipboardData.getData('text');
+                        let cleaned = pasted.trim().replace(/^(UPI|UTR|REF|NO|TXN|ID|#|:|-|\s)+/i, '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+                        const match = cleaned.match(/\d{10,22}/);
+                        setUtrInput(match ? match[0] : cleaned.slice(0, 22));
+                      }}
                       placeholder="e.g. 626315339547"
                       className="w-full sm:flex-1 min-w-0 px-3 py-2 text-xs font-mono font-bold bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 text-slate-900 shadow-2xs"
                     />

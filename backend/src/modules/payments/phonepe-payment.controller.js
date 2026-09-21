@@ -137,13 +137,17 @@ export async function verifyPhonePePayment(req, res) {
 
     const expectedAmount = Number(registration.payment?.amount || registration.zonePrice || 0);
     const minTimestamp = new Date(registration.promoCode?.appliedAt || registration.createdAt).getTime();
-    const cleanUtr = utr ? String(utr).trim().toUpperCase() : null;
+    let cleanUtr = null;
+    if (utr) {
+      let stripped = String(utr).trim().replace(/^(UPI|UTR|REF|NO|TXN|ID|#|:|-|\s)+/i, '');
+      stripped = stripped.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+      const digitMatch = stripped.match(/\d{10,22}/);
+      cleanUtr = digitMatch ? digitMatch[0] : stripped;
 
-    if (cleanUtr) {
-      const isValidUtr = /^[A-Z0-9]{10,22}$/i.test(cleanUtr);
+      const isValidUtr = /^[A-Z0-9]{8,24}$/i.test(cleanUtr);
       if (!isValidUtr) {
         return res.status(400).json({
-          error: 'Invalid UTR format. Please enter the 12-digit UPI reference number from your payment app receipt.',
+          error: 'Invalid UTR format. Please enter the 12-digit UPI reference number from your payment app receipt (e.g. 626315339547).',
           code: 'INVALID_UTR_FORMAT'
         });
       }
@@ -151,8 +155,8 @@ export async function verifyPhonePePayment(req, res) {
 
     // Gather all captured/claimed transaction IDs across both DBs to prevent double-spending
     const [octPayments, priPayments, octRegs, priRegs] = await Promise.all([
-      getOct25Database().Payment.find({ status: 'captured' }).select('paymentId orderId rawResponse').lean().catch(() => []),
-      Payment.find({ status: 'captured' }).select('paymentId orderId rawResponse').lean().catch(() => []),
+      getOct25Database().Payment.find({ status: 'captured' }).select('paymentId orderId rawResponse inquiryId').lean().catch(() => []),
+      Payment.find({ status: 'captured' }).select('paymentId orderId rawResponse inquiryId').lean().catch(() => []),
       cleanUtr ? getOct25Database().Registration.find({ 'payment.utr': cleanUtr, inquiryId: { $ne: registration.inquiryId } }).select('inquiryId').lean().catch(() => []) : [],
       cleanUtr ? Registration.find({ 'payment.utr': cleanUtr, inquiryId: { $ne: registration.inquiryId } }).select('inquiryId').lean().catch(() => []) : []
     ]);
@@ -168,11 +172,13 @@ export async function verifyPhonePePayment(req, res) {
 
     // If UTR is provided, verify it has not been claimed by another registration
     if (cleanUtr) {
-      const isClaimedByOther = (claimedTxIds.has(cleanUtr) && !octPayments.some(p => p.paymentId === cleanUtr && p.inquiryId === registration.inquiryId) && !priPayments.some(p => p.paymentId === cleanUtr && p.inquiryId === registration.inquiryId)) ||
-        (octRegs && octRegs.length > 0) ||
-        (priRegs && priRegs.length > 0);
+      const isClaimedByOtherPmt =
+        octPayments.some(p => (p.paymentId === cleanUtr || p.rawResponse?.utr === cleanUtr) && p.inquiryId && p.inquiryId !== registration.inquiryId) ||
+        priPayments.some(p => (p.paymentId === cleanUtr || p.rawResponse?.utr === cleanUtr) && p.inquiryId && p.inquiryId !== registration.inquiryId);
 
-      if (isClaimedByOther) {
+      const isClaimedByOtherReg = (octRegs && octRegs.length > 0) || (priRegs && priRegs.length > 0);
+
+      if (isClaimedByOtherPmt || isClaimedByOtherReg) {
         return res.status(400).json({
           error: 'This UPI UTR / Reference Number was already claimed by another registration.',
           code: 'TRANSACTION_ALREADY_CLAIMED'
@@ -209,6 +215,14 @@ export async function verifyPhonePePayment(req, res) {
     const txId = matchingTx ? (matchingTx.transactionId || matchingTx.unitId) : cleanUtr;
     const finalAmount = matchingTx ? (Number(matchingTx.amount) / 100) : expectedAmount;
     const paymentTimestamp = new Date(matchingTx?.transactionDate || Date.now());
+
+    // Strict Amount Guard: Prevent ticket approval if paid amount is less than required price
+    if (matchingTx && finalAmount < expectedAmount) {
+      return res.status(400).json({
+        error: `Paid amount (₹${finalAmount}) is less than the required ticket amount (₹${expectedAmount}). Payment cannot be approved.`,
+        code: 'PAYMENT_AMOUNT_INSUFFICIENT'
+      });
+    }
 
     const existingPayment = await TargetPmtModel.findOne({ paymentId: txId });
     if (existingPayment && existingPayment.inquiryId !== registration.inquiryId) {
@@ -314,29 +328,32 @@ export async function verifyPhonePePayment(req, res) {
     try {
       const customerName = `${registration.husbandName || ''} & ${registration.wifeName || ''}`.trim() || 'Respected Couple';
       const eventName = event?.name || registration.programName || 'Ek Duje Ke Liye Seminar';
-      const eventDate = formatToDDMMYYYY(event?.date || registration.programDate) || '';
+      const eventDate = formatToDDMMYYYY(event?.date || registration.programDate) || '25-10-2026';
       const eventTime = event?.time || registration.programTime || '8:30 PM';
       const venue = event?.venue || 'Pandit Dindayal Upadhyay Indoor Stadium, Athwalines, Surat';
+      const recipientPhone = registration.phoneNumber || registration.husband?.phone || registration.wife?.phone || registration.husbandMobile || registration.wifeMobile;
 
-      await sendUtilityTemplate({
-        recipientPhone: registration.phoneNumber,
-        templateKey: 'edkl_payment_confirmed_pass_v1',
-        languageCode: 'en_US',
-        variables: {
-          customerName,
-          eventName,
-          eventDate,
-          eventTime,
-          venue,
-          registrationId: registration.inquiryId,
-          inquiryId: registration.inquiryId
-        },
-        idempotencyKey: `PAYMENT_CONFIRMED:${registration._id}:${txId}`,
-        registrationId: registration._id,
-        eventId: registration.programId,
-        inquiryId: registration.inquiryId,
-        trigger: 'phonepe_payment_verified'
-      });
+      if (recipientPhone) {
+        await sendUtilityTemplate({
+          recipientPhone,
+          templateKey: 'edkl_payment_confirmed_pass_v1',
+          languageCode: 'en_US',
+          variables: {
+            customerName,
+            eventName,
+            eventDate,
+            eventTime,
+            venue,
+            registrationId: registration.inquiryId,
+            inquiryId: registration.inquiryId
+          },
+          idempotencyKey: `PAYMENT_CONFIRMED:${registration._id}:${txId || Date.now()}`,
+          registrationId: registration._id,
+          eventId: registration.programId,
+          inquiryId: registration.inquiryId,
+          trigger: 'phonepe_payment_verified'
+        });
+      }
     } catch (waErr) {
       console.warn(`[PhonePe Controller] WhatsApp confirmation notice for ${registration.inquiryId}:`, waErr.message);
     }

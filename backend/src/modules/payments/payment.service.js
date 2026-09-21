@@ -715,29 +715,32 @@ export class PaymentService {
         const evt = eventObj || await eventService.getEventBySlug(submission.programId);
         const customerName = `${submission.husbandName || ''} & ${submission.wifeName || ''}`.trim() || 'Guest';
         const eventName = evt?.name || submission.programName || 'Ek Duje Ke Liye Seminar';
-        const eventDate = formatToDDMMYYYY(evt?.date || submission.programDate) || '';
+        const eventDate = formatToDDMMYYYY(evt?.date || submission.programDate) || '25-10-2026';
         const eventTime = evt?.time || submission.programTime || '8:30 PM';
         const venue = evt?.venue || 'Sardar Smruti Bhavan, Surat';
+        const recipientPhone = submission.phoneNumber || submission.husband?.phone || submission.wife?.phone || submission.husbandMobile || submission.wifeMobile;
 
-        await sendUtilityTemplate({
-          recipientPhone: submission.phoneNumber,
-          templateKey: 'edkl_payment_confirmed_pass_v1',
-          languageCode: 'en_US',
-          variables: {
-            customerName,
-            eventName,
-            eventDate,
-            eventTime,
-            venue,
-            registrationId: submission.inquiryId,
-            inquiryId: submission.inquiryId
-          },
-          idempotencyKey: `PAYMENT_CONFIRMED:${submission._id}:${paymentId}`,
-          registrationId: submission._id,
-          eventId: submission.programId,
-          inquiryId: submission.inquiryId,
-          trigger: triggerSource
-        });
+        if (recipientPhone) {
+          await sendUtilityTemplate({
+            recipientPhone,
+            templateKey: 'edkl_payment_confirmed_pass_v1',
+            languageCode: 'en_US',
+            variables: {
+              customerName,
+              eventName,
+              eventDate,
+              eventTime,
+              venue,
+              registrationId: submission.inquiryId,
+              inquiryId: submission.inquiryId
+            },
+            idempotencyKey: `PAYMENT_CONFIRMED:${submission._id}:${paymentId}`,
+            registrationId: submission._id,
+            eventId: submission.programId,
+            inquiryId: submission.inquiryId,
+            trigger: triggerSource
+          });
+        }
 
         const updated = await TargetRegModel.findOneAndUpdate(
           { _id: submission._id },

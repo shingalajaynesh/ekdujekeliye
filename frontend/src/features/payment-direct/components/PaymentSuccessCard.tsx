@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { PaymentStatusResponse } from '../types';
 import {
@@ -18,6 +18,23 @@ interface PaymentSuccessCardProps {
 }
 
 export function PaymentSuccessCard({ statusData, coupleDisplayName }: PaymentSuccessCardProps) {
+  const [seconds, setSeconds] = useState(3);
+
+  useEffect(() => {
+    if (!statusData?.inquiryId) return;
+    const interval = setInterval(() => {
+      setSeconds((prev) => {
+        if (prev <= 1) {
+          clearInterval(interval);
+          window.location.href = `/pass/${encodeURIComponent(statusData.inquiryId)}`;
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [statusData?.inquiryId]);
+
   return (
     <div className="bg-white border border-emerald-200 rounded-3xl p-8 md:p-10 shadow-2xl text-center space-y-6">
       <div className="w-16 h-16 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto">
@@ -31,6 +48,12 @@ export function PaymentSuccessCard({ statusData, coupleDisplayName }: PaymentSuc
         <p className="text-stone-600 text-sm mt-2 font-medium">
           Your payment for <strong>{statusData.programName}</strong> is confirmed.
         </p>
+
+        {/* Auto Redirect Countdown Pill */}
+        <div className="mt-3 inline-flex items-center gap-2 bg-emerald-50 text-emerald-800 border border-emerald-200 px-3.5 py-1.5 rounded-full text-xs font-semibold animate-pulse">
+          <div className="w-2 h-2 rounded-full bg-emerald-500" />
+          <span>Redirecting to your entry pass in {seconds}s...</span>
+        </div>
       </div>
 
       {/* Prominent Registration Number Badge */}

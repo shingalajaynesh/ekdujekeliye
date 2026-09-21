@@ -84,6 +84,21 @@ export function useDigitalPass() {
     if (urlOrBlob instanceof Blob) {
       url = URL.createObjectURL(urlOrBlob);
       isObjectUrl = true;
+    } else if (typeof urlOrBlob === 'string' && urlOrBlob.startsWith('data:')) {
+      try {
+        const byteString = atob(urlOrBlob.split(',')[1]);
+        const mimeString = urlOrBlob.split(',')[0].split(':')[1].split(';')[0];
+        const ab = new ArrayBuffer(byteString.length);
+        const ia = new Uint8Array(ab);
+        for (let i = 0; i < byteString.length; i++) {
+          ia[i] = byteString.charCodeAt(i);
+        }
+        const blob = new Blob([ab], { type: mimeString });
+        url = URL.createObjectURL(blob);
+        isObjectUrl = true;
+      } catch (_) {
+        url = urlOrBlob;
+      }
     } else {
       url = urlOrBlob;
     }
@@ -91,7 +106,6 @@ export function useDigitalPass() {
     const link = document.createElement('a');
     link.download = fileName;
     link.href = url;
-    link.target = '_blank';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -102,7 +116,7 @@ export function useDigitalPass() {
   };
 
   /**
-   * Seamless Download & Save to Gallery (Optimized for iPhone / iOS Photos & Android/Desktop)
+   * Seamless Download & Save to Gallery (Universal for Android, iPhone / iOS Photos & Desktop)
    */
   const handleDownloadPass = async () => {
     if (!pass || !qrDataUrl) return;
@@ -126,8 +140,7 @@ export function useDigitalPass() {
         const fileName = `EDKL_Pass_${pass.inquiryId}.png`;
         const file = new File([blob], fileName, { type: 'image/png' });
 
-        // 1. iOS Safari / iPhone Photos ONLY:
-        // Native Web Share API has built-in "Save Image" option directly into Camera Roll
+        // 1. iPhone / iPad (iOS): Native Web Share API allows saving directly to Camera Roll ("Save Image")
         if (
           isIos &&
           typeof navigator !== 'undefined' &&
@@ -142,24 +155,19 @@ export function useDigitalPass() {
             });
             setDownloadSuccess(true);
             setDownloading(false);
+            setShowSaveModal(true);
             return;
           } catch (shareErr: any) {
-            if (shareErr.name === 'AbortError') {
-              // User dismissed sheet
-              setDownloading(false);
-              return;
-            }
+            // If user closed share sheet, still trigger direct download and show modal
+            triggerDirectDownload(blob, fileName);
+            setDownloadSuccess(true);
+            setDownloading(false);
+            setShowSaveModal(true);
+            return;
           }
         }
 
-        // 2. iOS fallback: Show dedicated preview sheet to press & hold "Save to Photos"
-        if (isIos) {
-          setShowSaveModal(true);
-          setDownloading(false);
-          return;
-        }
-
-        // 3. Android & Desktop: Direct PNG file download via Blob URL into Gallery / Downloads
+        // 2. Android & Desktop: Direct PNG file download via Blob URL into Gallery / Downloads
         triggerDirectDownload(blob, fileName);
         setDownloadSuccess(true);
         setDownloading(false);
@@ -168,6 +176,7 @@ export function useDigitalPass() {
     } catch (err: any) {
       console.error('Download pass error:', err);
       setDownloading(false);
+      setShowSaveModal(true);
     }
   };
 

@@ -13,10 +13,25 @@ export const generatePassCanvas = async (
   data: PassData,
   qrSrc: string
 ): Promise<HTMLCanvasElement> => {
-  if (data.isMegaEvent || data.zoneName || data.zoneId) {
-    return generateMegaEventTicketCanvas(data, qrSrc);
+  try {
+    const canvas =
+      data.isMegaEvent || data.zoneName || data.zoneId
+        ? await generateMegaEventTicketCanvas(data, qrSrc, true)
+        : await generateClassicPassCanvas(data, qrSrc, true);
+
+    // Verify canvas is not tainted by attempting export
+    canvas.toDataURL('image/png');
+    return canvas;
+  } catch (err: any) {
+    console.warn(
+      '[CanvasGenerator] Canvas export failed or was tainted by external photo, re-rendering with safe clean avatar:',
+      err?.message || err
+    );
+    // Bulletproof fallback: re-render with clean monogram avatar to guarantee toDataURL / toBlob works
+    return data.isMegaEvent || data.zoneName || data.zoneId
+      ? await generateMegaEventTicketCanvas({ ...data, couplePhoto: undefined }, qrSrc, false)
+      : await generateClassicPassCanvas({ ...data, couplePhoto: undefined }, qrSrc, false);
   }
-  return generateClassicPassCanvas(data, qrSrc);
 };
 
 /**
@@ -25,7 +40,8 @@ export const generatePassCanvas = async (
  */
 async function generateMegaEventTicketCanvas(
   data: PassData,
-  qrSrc: string
+  qrSrc: string,
+  allowPhoto: boolean = true
 ): Promise<HTMLCanvasElement> {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
@@ -232,7 +248,7 @@ async function generateMegaEventTicketCanvas(
   const photoY = coupleY + 14;
 
   let imgLoaded = false;
-  if (data.couplePhoto) {
+  if (allowPhoto && data.couplePhoto) {
     try {
       const cImg = new Image();
       cImg.crossOrigin = 'anonymous';
@@ -384,7 +400,8 @@ async function generateMegaEventTicketCanvas(
  */
 async function generateClassicPassCanvas(
   data: PassData,
-  qrSrc: string
+  qrSrc: string,
+  allowPhoto: boolean = true
 ): Promise<HTMLCanvasElement> {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
@@ -512,7 +529,7 @@ async function generateClassicPassCanvas(
 
   // Try loading couple photo safely without tainting canvas
   let coupleImgLoaded = false;
-  if (data.couplePhoto) {
+  if (allowPhoto && data.couplePhoto) {
     try {
       const photoPath = data.couplePhoto;
       const cImg = new Image();
