@@ -66,7 +66,7 @@ export function useScanProcessor({
   }, [latestResult]);
 
   const processOnlineScan = useCallback(async (qrToken: string) => {
-    const savedPass = sessionStorage.getItem('adminPassword') || '';
+    const savedPass = sessionStorage.getItem('staffPassword') || sessionStorage.getItem('adminPassword') || '';
     const currentSeq = sequenceRef.current++;
 
     const res = await fetch(`${API_BASE_URL}/api/admin/scanner/scan`, {
@@ -333,7 +333,7 @@ export function useScanProcessor({
 
     setManualLoading(true);
     try {
-      const savedPass = sessionStorage.getItem('adminPassword') || '';
+      const savedPass = sessionStorage.getItem('staffPassword') || sessionStorage.getItem('adminPassword') || '';
       const res = await fetch(`${API_BASE_URL}/api/admin/scanner/manual`, {
         method: 'POST',
         headers: {

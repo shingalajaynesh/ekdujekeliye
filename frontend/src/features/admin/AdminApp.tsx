@@ -18,13 +18,15 @@ import { AdminSection } from '../../types';
 
 interface AdminAppProps {
   initialSection?: AdminSection;
+  isStaffPortal?: boolean;
 }
 
-const NormalAdminAppContent = () => {
+const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: boolean }) => {
   const {
     isAuthenticated,
     setIsAuthenticated,
     setPassword,
+    role,
     setRole,
     activeSection
   } = useAdmin();
@@ -34,9 +36,12 @@ const NormalAdminAppContent = () => {
 
   useEffect(() => {
     const checkSavedSession = async () => {
+      const storageKey = isStaffPortal ? 'staffPassword' : 'adminPassword';
+      const roleKey = isStaffPortal ? 'staffRole' : 'adminRole';
       const savedPass = typeof window !== 'undefined'
-        ? (sessionStorage.getItem('adminPassword') || localStorage.getItem('adminPassword'))
+        ? sessionStorage.getItem(storageKey)
         : null;
+
       if (savedPass) {
         try {
           const res = await apiClient<{ role: 'superadmin' | 'admin' | 'staff'; authenticated: boolean }>(
@@ -44,36 +49,35 @@ const NormalAdminAppContent = () => {
             { authPassword: savedPass }
           );
           if (res.authenticated) {
+            const effectiveRole = isStaffPortal ? 'staff' : res.role;
             setPassword(savedPass);
-            setRole(res.role);
+            setRole(effectiveRole);
             setIsAuthenticated(true);
-            sessionStorage.setItem('adminPassword', savedPass);
-            sessionStorage.setItem('adminRole', res.role);
+            sessionStorage.setItem(storageKey, savedPass);
+            sessionStorage.setItem(roleKey, effectiveRole);
           }
         } catch {
-          sessionStorage.removeItem('adminPassword');
-          sessionStorage.removeItem('adminRole');
-          localStorage.removeItem('adminPassword');
-          localStorage.removeItem('adminRole');
+          sessionStorage.removeItem(storageKey);
+          sessionStorage.removeItem(roleKey);
         }
       }
       setCheckingAuth(false);
     };
 
     checkSavedSession();
-  }, [setIsAuthenticated, setPassword, setRole]);
+  }, [setIsAuthenticated, setPassword, setRole, isStaffPortal]);
 
   if (checkingAuth) {
     return (
       <div className="min-h-screen bg-[#FAF9F6] flex flex-col items-center justify-center gap-3 text-slate-800 text-xs font-bold">
         <div className="w-8 h-8 border-3 border-rose-600 border-t-transparent rounded-full animate-spin" />
-        <span>Initializing Event Operations...</span>
+        <span>{isStaffPortal ? 'Initializing Staff Gate Desk...' : 'Initializing Event Operations...'}</span>
       </div>
     );
   }
 
   if (!isAuthenticated) {
-    return <AdminLogin />;
+    return <AdminLogin isStaffPortal={isStaffPortal} />;
   }
 
   return (
@@ -88,19 +92,21 @@ const NormalAdminAppContent = () => {
       {activeSection === 'whatsapp_inbox' && <WhatsAppInboxPage />}
       {activeSection === 'settings' && <SettingsPage />}
 
-      {/* Export Modal */}
-      <BatchExportModal
-        isOpen={showExportModal}
-        onClose={() => setShowExportModal(false)}
-      />
+      {/* Export Modal (Admin/Super Admin only) */}
+      {role !== 'staff' && (
+        <BatchExportModal
+          isOpen={showExportModal}
+          onClose={() => setShowExportModal(false)}
+        />
+      )}
     </AdminLayout>
   );
 };
 
-export const AdminApp: React.FC<AdminAppProps> = ({ initialSection }) => {
+export const AdminApp: React.FC<AdminAppProps> = ({ initialSection, isStaffPortal = false }) => {
   return (
-    <AdminProvider initialSection={initialSection}>
-      <NormalAdminAppContent />
+    <AdminProvider initialSection={initialSection} initialRole={isStaffPortal ? 'staff' : undefined}>
+      <NormalAdminAppContent isStaffPortal={isStaffPortal} />
     </AdminProvider>
   );
 };

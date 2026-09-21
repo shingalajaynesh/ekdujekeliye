@@ -56,7 +56,7 @@ export const eventsApi = {
     });
   },
 
-  async updateEventVisibility(id: string, visibility: { visibleToStaff?: boolean; visibleToPublic?: boolean }): Promise<{ success: boolean; message: string; event: any }> {
+  async updateEventVisibility(id: string, visibility: { visibleToStaff?: boolean; visibleToAdmin?: boolean; visibleToPublic?: boolean }): Promise<{ success: boolean; message: string; event: any }> {
     return apiClient<{ success: boolean; message: string; event: any }>(`/api/events/${id}/visibility`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },

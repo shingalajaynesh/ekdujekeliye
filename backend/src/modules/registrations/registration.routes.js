@@ -33,7 +33,7 @@ import {
 import {
   bulkMoveSubmissions
 } from './registration-transfer.controller.js';
-import { requireAuth, optionalAuth } from '../../middleware/auth.js';
+import { requireAuth, requireSuperAuth, optionalAuth } from '../../middleware/auth.js';
 
 const upload = multer({ storage: multer.memoryStorage() });
 export const registrationRouter = Router();
@@ -59,7 +59,7 @@ registrationRouter.post('/manual', requireAuth, upload.fields([{ name: 'couplePh
 registrationRouter.post('/bulk-attendance', requireAuth, bulkUpdateAttendance);
 registrationRouter.post('/attendance-by-absentees', requireAuth, attendanceByAbsentees);
 registrationRouter.post('/bulk-move', requireAuth, bulkMoveSubmissions);
-registrationRouter.post('/bulk-delete', requireAuth, bulkDeleteSubmissions);
+registrationRouter.post('/bulk-delete', requireSuperAuth, bulkDeleteSubmissions);
 registrationRouter.post('/mark-frame-exported', requireAuth, markFramesExported);
 registrationRouter.post('/bulk-alignments', requireAuth, bulkUpdateFrameAlignments);
 
@@ -68,6 +68,6 @@ registrationRouter.post('/:inquiryId/approve', requireAuth, approveRegistration)
 registrationRouter.post('/:inquiryId/reject', requireAuth, rejectRegistration);
 registrationRouter.post('/:inquiryId/attendance', requireAuth, markAttendance);
 registrationRouter.post('/:inquiryId/restore', requireAuth, restoreSubmission);
-registrationRouter.delete('/:inquiryId/permanent', requireAuth, permanentDeleteSubmission);
+registrationRouter.delete('/:inquiryId/permanent', requireSuperAuth, permanentDeleteSubmission);
 registrationRouter.delete('/:inquiryId', requireAuth, softDeleteSubmission);
 registrationRouter.put('/:inquiryId', requireAuth, upload.fields([{ name: 'couplePhoto', maxCount: 1 }]), updateSubmission);

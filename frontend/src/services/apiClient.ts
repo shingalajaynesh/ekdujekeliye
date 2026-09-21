@@ -39,7 +39,7 @@ export async function apiClient<T = any>(endpoint: string, options: RequestOptio
   const method = (customConfig.method || 'GET').toUpperCase();
 
   const activeAuth = authPassword || 
-    (typeof window !== 'undefined' ? (safeSessionStorage.getItem('adminPassword') || safeLocalStorage.getItem('adminPassword') || safeSessionStorage.getItem('edkl_staff_token') || '') : '');
+    (typeof window !== 'undefined' ? (safeSessionStorage.getItem('staffPassword') || safeSessionStorage.getItem('adminPassword') || safeLocalStorage.getItem('adminPassword') || safeSessionStorage.getItem('edkl_staff_token') || '') : '');
 
   const reqHeaders: Record<string, string> = {
     ...(headers as Record<string, string> || {})

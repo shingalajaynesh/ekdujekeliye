@@ -15,7 +15,8 @@ export function useVipPasses() {
     programs,
     password,
     selectedProgramId: globalProgramId,
-    setSelectedProgramId: setGlobalProgramId
+    setSelectedProgramId: setGlobalProgramId,
+    role
   } = useAdmin();
 
   const [vipGuests, setVipGuests] = useState<Submission[]>([]);
@@ -71,12 +72,21 @@ export function useVipPasses() {
     success: boolean;
   } | null>(null);
 
-  // Sync with global topbar event selector
+  const [linkSubmitting, setLinkSubmitting] = useState(false);
+
+  // Sync selectedProgramId with globalProgramId changes
   useEffect(() => {
-    if (globalProgramId) {
+    if (globalProgramId !== undefined && globalProgramId !== null) {
       setSelectedProgramId(globalProgramId);
     }
   }, [globalProgramId]);
+
+  // Sync linkProgramId when programs change
+  useEffect(() => {
+    if (programs && programs.length > 0 && !linkProgramId) {
+      setLinkProgramId(programs[0]?.id || '');
+    }
+  }, [programs, linkProgramId]);
 
   const handleSelectProgram = (val: string) => {
     setSelectedProgramId(val);
@@ -86,21 +96,29 @@ export function useVipPasses() {
   };
 
   const fetchVipGuests = useCallback(async () => {
+    if (role === 'staff' && programs.length === 0) {
+      setVipGuests([]);
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
+      const effectiveProgramId = (role === 'staff' && (!selectedProgramId || selectedProgramId === 'all') && programs.length > 0)
+        ? programs[0].id
+        : selectedProgramId;
       const timestamp = Date.now();
       const url =
-        selectedProgramId && selectedProgramId !== 'all'
-          ? `/api/submissions?isVip=true&programId=${selectedProgramId}&limit=500&_t=${timestamp}`
+        effectiveProgramId && effectiveProgramId !== 'all'
+          ? `/api/submissions?isVip=true&programId=${effectiveProgramId}&limit=500&_t=${timestamp}`
           : `/api/submissions?isVip=true&limit=500&_t=${timestamp}`;
       const res: any = await apiClient(url, { skipCache: true });
       const rawList = res?.submissions || res?.data || (Array.isArray(res) ? res : []);
 
-      const selectedProg = programs.find((p) => p.id === selectedProgramId);
+      const selectedProg = programs.find((p) => p.id === effectiveProgramId);
       const list = rawList.filter((g: Submission) => {
-        if (!selectedProgramId || selectedProgramId === 'all') return true;
+        if (!effectiveProgramId || effectiveProgramId === 'all') return true;
         return (
-          g.programId === selectedProgramId ||
+          g.programId === effectiveProgramId ||
           (selectedProg?.slug && g.programId === selectedProg.slug) ||
           (selectedProg?.date && g.programDate === selectedProg.date)
         );
@@ -111,14 +129,22 @@ export function useVipPasses() {
     } finally {
       setLoading(false);
     }
-  }, [selectedProgramId, programs]);
+  }, [selectedProgramId, programs, role]);
 
   const fetchVipLinks = useCallback(async () => {
+    if (role === 'staff' && programs.length === 0) {
+      setVipLinks([]);
+      setLoadingLinks(false);
+      return;
+    }
     try {
       setLoadingLinks(true);
+      const effectiveProgramId = (role === 'staff' && (!selectedProgramId || selectedProgramId === 'all') && programs.length > 0)
+        ? programs[0].id
+        : selectedProgramId;
       const queryParam =
-        selectedProgramId && selectedProgramId !== 'all'
-          ? `?programId=${selectedProgramId}&_t=${Date.now()}`
+        effectiveProgramId && effectiveProgramId !== 'all'
+          ? `?programId=${effectiveProgramId}&_t=${Date.now()}`
           : `?_t=${Date.now()}`;
       const res: any = await apiClient(`/api/admin/vip-links${queryParam}`, { skipCache: true });
       const list = res?.links || res?.data || (Array.isArray(res) ? res : []);
@@ -128,7 +154,7 @@ export function useVipPasses() {
     } finally {
       setLoadingLinks(false);
     }
-  }, [selectedProgramId]);
+  }, [selectedProgramId, programs, role]);
 
   useEffect(() => {
     fetchVipGuests();

@@ -77,6 +77,7 @@ export interface Program {
   isMegaEvent?: boolean;
   visibleToPublic?: boolean;
   visibleToStaff?: boolean;
+  visibleToAdmin?: boolean;
   paymentAccount?: string;
   targetDatabase?: string;
   zones?: EventZone[];

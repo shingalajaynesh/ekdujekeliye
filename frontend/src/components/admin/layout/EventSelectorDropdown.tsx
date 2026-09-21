@@ -16,13 +16,15 @@ interface EventSelectorDropdownProps {
   selectedProgramId: string;
   onSelectProgram: (id: string) => void;
   defaultUpcoming?: Program | null;
+  role?: string;
 }
 
 export const EventSelectorDropdown: React.FC<EventSelectorDropdownProps> = ({
   programs,
   selectedProgramId,
   onSelectProgram,
-  defaultUpcoming
+  defaultUpcoming,
+  role
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -94,18 +96,32 @@ export const EventSelectorDropdown: React.FC<EventSelectorDropdownProps> = ({
           </div>
           <div className="min-w-0 flex-1">
             <span className="text-[10px] font-extrabold uppercase text-slate-600 tracking-wider block">
-              {isGlobalView ? 'Scope' : 'Active Event'}
+              {role === 'staff'
+                ? programs.length === 1
+                  ? 'Assigned Event Desk'
+                  : 'Staff Event'
+                : isGlobalView
+                ? 'Scope'
+                : 'Active Event'}
             </span>
             <div className="flex items-center gap-1.5 min-w-0">
               <span className="text-xs font-bold text-slate-900 truncate">
-                {isGlobalView ? (
+                {role === 'staff' && isGlobalView ? (
+                  currentProgram ? (
+                    <>
+                      {currentProgram.city || 'Surat'} &bull; {currentProgram.date === 'TBD' ? 'Date TBA' : formatToDDMMYYYY(currentProgram.date)} ({currentProgram.name || currentProgram.shortName})
+                    </>
+                  ) : (
+                    'Select Assigned Event'
+                  )
+                ) : isGlobalView ? (
                   'All Events (Global View)'
                 ) : currentProgram ? (
                   <>
                     {currentProgram.city || 'Surat'} &bull; {currentProgram.date === 'TBD' ? 'Date TBA' : formatToDDMMYYYY(currentProgram.date)} ({currentProgram.name || currentProgram.shortName})
                   </>
                 ) : (
-                  'Select Event Workspace'
+                  programs.length === 0 ? 'No Assigned Events' : 'Select Event Workspace'
                 )}
               </span>
             </div>
@@ -124,7 +140,7 @@ export const EventSelectorDropdown: React.FC<EventSelectorDropdownProps> = ({
         <div className="absolute left-0 right-0 sm:left-auto sm:right-0 mt-2 w-full sm:w-[380px] md:w-[420px] bg-white border border-slate-200 rounded-2xl shadow-xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
           <div className="p-2 border-b border-slate-100 bg-slate-50/70 flex justify-between items-center px-3.5 py-2.5">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
-              Select Event Workspace
+              {role === 'staff' ? 'Assigned Staff Workspaces' : 'Select Event Workspace'}
             </span>
             <span className="text-[10px] font-bold text-slate-600 bg-white border border-slate-200 px-2 py-0.5 rounded-md">
               {programs.length} total
@@ -132,39 +148,47 @@ export const EventSelectorDropdown: React.FC<EventSelectorDropdownProps> = ({
           </div>
 
           <div className="max-h-[340px] overflow-y-auto divide-y divide-slate-100 p-1.5 space-y-1">
-            {/* Global Workspace Option */}
-            <div className="pb-1">
-              <button
-                type="button"
-                onClick={() => {
-                  onSelectProgram('all');
-                  setIsOpen(false);
-                }}
-                className={`w-full text-left p-2.5 rounded-xl transition-all flex items-center justify-between gap-3 cursor-pointer ${
-                  isGlobalView
-                    ? 'bg-rose-50/80 border border-rose-200/80 text-rose-900 font-bold'
-                    : 'hover:bg-slate-50 text-slate-800'
-                }`}
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 ${
-                    isGlobalView ? 'bg-rose-600 text-white' : 'bg-slate-100 text-slate-600'
-                  }`}>
-                    <LayersIcon className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-extrabold text-slate-900 truncate">All Events</span>
-                      <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">
-                        Global
-                      </span>
+            {/* Global Workspace Option (Hidden for Staff) */}
+            {role !== 'staff' && (
+              <div className="pb-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectProgram('all');
+                    setIsOpen(false);
+                  }}
+                  className={`w-full text-left p-2.5 rounded-xl transition-all flex items-center justify-between gap-3 cursor-pointer ${
+                    isGlobalView
+                      ? 'bg-rose-50/80 border border-rose-200/80 text-rose-900 font-bold'
+                      : 'hover:bg-slate-50 text-slate-800'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 ${
+                      isGlobalView ? 'bg-rose-600 text-white' : 'bg-slate-100 text-slate-600'
+                    }`}>
+                      <LayersIcon className="w-4 h-4" />
                     </div>
-                    <p className="text-[11px] text-slate-500 truncate">Unified cross-event data &amp; reporting</p>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-extrabold text-slate-900 truncate">All Events</span>
+                        <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">
+                          Global
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 truncate">Unified cross-event data &amp; reporting</p>
+                    </div>
                   </div>
-                </div>
-                {isGlobalView && <CheckIcon className="w-4 h-4 text-rose-600 flex-shrink-0" />}
-              </button>
-            </div>
+                  {isGlobalView && <CheckIcon className="w-4 h-4 text-rose-600 flex-shrink-0" />}
+                </button>
+              </div>
+            )}
+
+            {programs.length === 0 && (
+              <div className="p-5 text-center text-xs text-slate-500">
+                No events currently assigned to Staff. Please contact Super Admin.
+              </div>
+            )}
 
             {/* Upcoming Active Events Group */}
             {upcomingPrograms.length > 0 && (

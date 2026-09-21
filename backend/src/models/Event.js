@@ -88,6 +88,7 @@ const EventSchema = new mongoose.Schema({
   isMegaEvent: { type: Boolean, default: false },
   visibleToPublic: { type: Boolean, default: true },
   visibleToStaff: { type: Boolean, default: false },
+  visibleToAdmin: { type: Boolean, default: true },
   paymentAccount: { type: String, default: 'primary' },
   targetDatabase: { type: String, default: 'primary' },
   bookedInquiryIds: { type: [String], default: [] },

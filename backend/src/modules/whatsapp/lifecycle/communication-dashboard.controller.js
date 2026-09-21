@@ -3,6 +3,7 @@ import { Registration } from '../../../models/Registration.js';
 import { WhatsappMessage } from '../../../models/WhatsappMessage.js';
 import { Pass } from '../../../models/Pass.js';
 import { Event } from '../../../models/Event.js';
+import { getOct25Database } from '../../../db/megaEventDb.js';
 import { eventService } from '../../events/event.service.js';
 import { communicationSchedulerService } from '../../../services/communicationScheduler.service.js';
 import { calculateEventMidnightIST } from './communication-admin.controller.js';
@@ -147,10 +148,91 @@ export const getEventCommunicationDashboard = async (req, res) => {
 
   try {
     const now = Date.now();
-    const cacheKey = String(eventId || 'all');
+    const userRole = req.user?.role || 'ANON';
+    const cacheKey = `${userRole}_${String(eventId || 'all')}`;
     const cached = commDashboardCache.get(cacheKey);
     if (cached && now < cached.expiry) {
       return res.json(cached.data);
+    }
+
+    let staffEvents = null;
+    if (userRole === 'STAFF') {
+      const [primStaffEvents, octStaffEvents] = await Promise.all([
+        Event.find({ visibleToStaff: true }).select('id slug date').lean(),
+        getOct25Database().Event.find({ visibleToStaff: true }).select('id slug date').lean().catch(() => [])
+      ]);
+      const merged = [...primStaffEvents, ...octStaffEvents];
+      const seen = new Set();
+      staffEvents = merged.filter(e => {
+        const id = e.id || e.slug;
+        if (!id || seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      });
+      if (!staffEvents || staffEvents.length === 0) {
+        return res.json({
+          success: true,
+          eventId: 'none',
+          eventName: 'No Assigned Events',
+          eventDate: '',
+          eventTime: '',
+          venue: '',
+          summary: {
+            totalRegistrations: 0,
+            confirmedRegistrations: 0,
+            paymentPendingRegistrations: 0,
+            whatsappOptIn: 0,
+            whatsappOptOut: 0,
+            attendedRegistrations: 0,
+            totalMessagesAttempted: 0,
+            totalMessagesSent: 0,
+            totalMessagesDelivered: 0,
+            totalMessagesRead: 0,
+            totalMessagesFailed: 0,
+            totalMessagesScheduled: 0,
+            actionNeededCount: 0,
+            deliveryRate: 0,
+            readRate: 0,
+            failureRate: 0
+          },
+          messageTypeStats: {},
+          eventSettings: {}
+        });
+      }
+
+      if (eventId && eventId !== 'all') {
+        const isAllowed = staffEvents.some(e => e.id === eventId || e.slug === eventId || e.date === eventId);
+        if (!isAllowed) {
+          return res.json({
+            success: true,
+            eventId,
+            eventName: 'Not Assigned',
+            eventDate: '',
+            eventTime: '',
+            venue: '',
+            summary: {
+              totalRegistrations: 0,
+              confirmedRegistrations: 0,
+              paymentPendingRegistrations: 0,
+              whatsappOptIn: 0,
+              whatsappOptOut: 0,
+              attendedRegistrations: 0,
+              totalMessagesAttempted: 0,
+              totalMessagesSent: 0,
+              totalMessagesDelivered: 0,
+              totalMessagesRead: 0,
+              totalMessagesFailed: 0,
+              totalMessagesScheduled: 0,
+              actionNeededCount: 0,
+              deliveryRate: 0,
+              readRate: 0,
+              failureRate: 0
+            },
+            messageTypeStats: {},
+            eventSettings: {}
+          });
+        }
+      }
     }
 
     let eventRegMatch = {};
@@ -189,9 +271,26 @@ export const getEventCommunicationDashboard = async (req, res) => {
         communicationSchedulerService.reconcileEventLifecycleQueues(eventId).catch(() => {});
       }
     } else {
-      // Global Overview: All events across the platform
-      eventRegMatch = { isDeleted: { $ne: true } };
-      eventMsgMatch = {};
+      if (userRole === 'STAFF' && staffEvents) {
+        const allowedIds = staffEvents.flatMap(e => [e.id, e.slug, e.date].filter(Boolean));
+        eventRegMatch = {
+          $or: [
+            { programId: { $in: allowedIds } },
+            { programDate: { $in: staffEvents.map(e => e.date).filter(Boolean) } }
+          ],
+          isDeleted: { $ne: true }
+        };
+        eventMsgMatch = {
+          $or: [
+            { eventId: { $in: allowedIds } },
+            { eventDate: { $in: staffEvents.map(e => e.date).filter(Boolean) } }
+          ]
+        };
+      } else {
+        // Global Overview: All events across the platform
+        eventRegMatch = { isDeleted: { $ne: true } };
+        eventMsgMatch = {};
+      }
     }
 
     // Parallel aggregate queries in single roundtrip (< 30ms)
@@ -419,9 +518,10 @@ export const getEventRegistrationsCommunication = async (req, res) => {
     const messageStatusFilter = req.query.messageStatus ? String(req.query.messageStatus).toUpperCase() : 'ALL';
     const messageTypeFilter = req.query.messageType ? String(req.query.messageType).toLowerCase() : 'ALL';
     const healthFilter = req.query.health ? String(req.query.health).toUpperCase() : 'ALL';
+    const userRole = req.user?.role || 'ANON';
 
     const now = Date.now();
-    const cacheKey = JSON.stringify({ eventId, page, limit, search, paymentFilter, attendanceFilter, messageStatusFilter, messageTypeFilter, healthFilter });
+    const cacheKey = JSON.stringify({ userRole, eventId, page, limit, search, paymentFilter, attendanceFilter, messageStatusFilter, messageTypeFilter, healthFilter });
     const cached = eventRegsCommCache.get(cacheKey);
     if (cached && now < cached.expiry) {
       res.set('Cache-Control', 'private, max-age=15, stale-while-revalidate=60');
@@ -430,6 +530,42 @@ export const getEventRegistrationsCommunication = async (req, res) => {
         return res.status(304).end();
       }
       return res.json(cached.data);
+    }
+
+    let staffEvents = null;
+    if (userRole === 'STAFF') {
+      const [primStaffEvents, octStaffEvents] = await Promise.all([
+        Event.find({ visibleToStaff: true }).select('id slug date').lean(),
+        getOct25Database().Event.find({ visibleToStaff: true }).select('id slug date').lean().catch(() => [])
+      ]);
+      const merged = [...primStaffEvents, ...octStaffEvents];
+      const seen = new Set();
+      staffEvents = merged.filter(e => {
+        const id = e.id || e.slug;
+        if (!id || seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      });
+      if (!staffEvents || staffEvents.length === 0) {
+        return res.json({
+          success: true,
+          eventId: eventId || 'all',
+          pagination: { total: 0, page: 1, limit, totalPages: 1 },
+          rows: []
+        });
+      }
+
+      if (eventId && eventId !== 'all') {
+        const isAllowed = staffEvents.some(e => e.id === eventId || e.slug === eventId || e.date === eventId);
+        if (!isAllowed) {
+          return res.json({
+            success: true,
+            eventId,
+            pagination: { total: 0, page: 1, limit, totalPages: 1 },
+            rows: []
+          });
+        }
+      }
     }
 
     let eventMatchOr = [];
@@ -451,8 +587,16 @@ export const getEventRegistrationsCommunication = async (req, res) => {
         ...(event?.date ? [{ programDate: event.date }] : [])
       ];
     } else {
-      // Global Overview: Show all non-deleted registrations across all events
-      eventMatchOr = [];
+      if (userRole === 'STAFF' && staffEvents) {
+        const allowedIds = staffEvents.flatMap(e => [e.id, e.slug, e.date].filter(Boolean));
+        eventMatchOr = [
+          { programId: { $in: allowedIds } },
+          { programDate: { $in: staffEvents.map(e => e.date).filter(Boolean) } }
+        ];
+      } else {
+        // Global Overview: Show all non-deleted registrations across all events
+        eventMatchOr = [];
+      }
     }
 
     const andConditions = [

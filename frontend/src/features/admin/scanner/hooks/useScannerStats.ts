@@ -76,7 +76,7 @@ export function useScannerStats(activeEventId: string) {
   const fetchServerStats = useCallback(async () => {
     if (!isOnline || !activeEventId) return;
     try {
-      const savedPass = sessionStorage.getItem('adminPassword') || '';
+      const savedPass = sessionStorage.getItem('staffPassword') || sessionStorage.getItem('adminPassword') || '';
       const res = await fetch(`${API_BASE_URL}/api/admin/scanner/stats?eventId=${encodeURIComponent(activeEventId)}`, {
         headers: { Authorization: `Bearer ${savedPass}` }
       });
@@ -106,7 +106,7 @@ export function useScannerStats(activeEventId: string) {
     setPrepSuccessMessage(null);
 
     try {
-      const savedPass = sessionStorage.getItem('adminPassword') || '';
+      const savedPass = sessionStorage.getItem('staffPassword') || sessionStorage.getItem('adminPassword') || '';
       const res = await fetch(`${API_BASE_URL}/api/admin/scanner/prepare`, {
         method: 'POST',
         headers: {
@@ -153,7 +153,7 @@ export function useScannerStats(activeEventId: string) {
         return;
       }
 
-      const savedPass = sessionStorage.getItem('adminPassword') || '';
+      const savedPass = sessionStorage.getItem('staffPassword') || sessionStorage.getItem('adminPassword') || '';
       const res = await fetch(`${API_BASE_URL}/api/admin/scanner/sync`, {
         method: 'POST',
         headers: {

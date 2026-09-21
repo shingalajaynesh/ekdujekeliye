@@ -146,16 +146,20 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
               className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs flex-shrink-0 ${
                 isSuperAdmin
                   ? 'bg-purple-100 border border-purple-300 text-purple-800'
+                  : role === 'staff'
+                  ? 'bg-emerald-100 border border-emerald-300 text-emerald-800'
                   : 'bg-rose-100 border border-rose-200 text-rose-700'
               }`}
             >
-              {role === 'superadmin' ? 'SA' : 'A'}
+              {role === 'superadmin' ? 'SA' : role === 'staff' ? 'ST' : 'EA'}
             </div>
             <div className="min-w-0">
               <p className="text-xs font-bold text-slate-800 capitalize truncate">
-                {role === 'superadmin' ? 'Super Admin' : 'Event Admin'}
+                {role === 'superadmin' ? 'Super Admin' : role === 'staff' ? 'Staff Desk' : 'Event Admin'}
               </p>
-              <span className="text-[10px] text-slate-500 font-medium block">Active Session</span>
+              <span className="text-[10px] text-slate-500 font-medium block">
+                {role === 'staff' ? 'Gate Operations' : 'Active Session'}
+              </span>
             </div>
           </div>
           <button

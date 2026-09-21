@@ -7,7 +7,11 @@ import { apiClient } from '../../../services/apiClient';
 import { useAdmin } from '../context/AdminContext';
 import { ShieldCheckIcon, AlertTriangleIcon } from '../../../components/Icons';
 
-export const AdminLogin = () => {
+interface AdminLoginProps {
+  isStaffPortal?: boolean;
+}
+
+export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false }) => {
   const { setPassword, setIsAuthenticated, setRole, refreshPrograms } = useAdmin();
   const [inputPass, setInputPass] = useState('');
   const [showPass, setShowPass] = useState(false);
@@ -26,19 +30,21 @@ export const AdminLogin = () => {
       });
 
       if (res.authenticated) {
+        const effectiveRole = isStaffPortal ? 'staff' : res.role;
+        const storageKey = isStaffPortal ? 'staffPassword' : 'adminPassword';
+        const roleKey = isStaffPortal ? 'staffRole' : 'adminRole';
+
         if (typeof window !== 'undefined') {
-          sessionStorage.setItem('adminPassword', inputPass);
-          sessionStorage.setItem('adminRole', res.role);
-          localStorage.setItem('adminPassword', inputPass);
-          localStorage.setItem('adminRole', res.role);
+          sessionStorage.setItem(storageKey, inputPass);
+          sessionStorage.setItem(roleKey, effectiveRole);
         }
         setPassword(inputPass);
-        setRole(res.role);
+        setRole(effectiveRole);
         setIsAuthenticated(true);
         refreshPrograms();
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Invalid administrator password. Access denied.';
+      const msg = err instanceof Error ? err.message : 'Invalid access password. Access denied.';
       setError(msg);
     } finally {
       setLoading(false);
@@ -60,7 +66,7 @@ export const AdminLogin = () => {
           </span>
         </Link>
         <span className="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 tracking-wider">
-          Management Portal
+          {isStaffPortal ? 'Staff Gate Portal' : 'Management Portal'}
         </span>
       </header>
 
@@ -73,10 +79,12 @@ export const AdminLogin = () => {
               <ShieldCheckIcon className="w-7 h-7" />
             </div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              EDKL EventOS
+              {isStaffPortal ? 'Staff Desk Operations' : 'EDKL EventOS'}
             </h1>
             <p className="text-xs text-slate-500 font-medium">
-              Event Management &amp; Financial Command Center
+              {isStaffPortal
+                ? 'Mega Event Gate Scanner & Attendee Check-In'
+                : 'Event Management & Financial Command Center'}
             </p>
           </div>
 
@@ -93,7 +101,7 @@ export const AdminLogin = () => {
             <div>
               <div className="flex justify-between items-center mb-1.5">
                 <label className="block text-[11px] font-extrabold text-slate-700 uppercase tracking-wider">
-                  Access Password (Admin / Staff)
+                  {isStaffPortal ? 'Staff Access Password' : 'Access Password (Admin / Staff)'}
                 </label>
                 <button
                   type="button"
@@ -110,7 +118,7 @@ export const AdminLogin = () => {
                   autoFocus
                   value={inputPass}
                   onChange={(e) => setInputPass(e.target.value)}
-                  placeholder="Enter admin or staff password..."
+                  placeholder={isStaffPortal ? 'Enter staff password...' : 'Enter admin or staff password...'}
                   className="w-full px-4 py-3 bg-slate-50 border border-slate-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-2xl text-slate-900 text-base outline-none transition-all"
                 />
               </div>

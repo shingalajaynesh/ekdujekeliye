@@ -32,7 +32,7 @@ interface RegistrationsCardsListProps {
   onApprove: (inquiryId: string) => void;
   onReject: (inquiryId: string) => void;
   onAttendance: (inquiryId: string, att: 'present' | 'absent' | 'unmarked') => void;
-  onDelete: (inquiryId: string) => void;
+  onDelete?: (inquiryId: string) => void;
   onOpenArchivedOriginal: (registrationId: string, directDriveUrl?: string) => void;
   onSelectImage: (url: string) => void;
   onEditSubmission: (sub: Submission) => void;
@@ -130,13 +130,15 @@ export const RegistrationsCardsList: React.FC<RegistrationsCardsListProps> = ({
                       {formatSubmissionTime(sub.createdAt)}
                     </span>
                   ) : null}
-                  <button
-                    onClick={() => onDelete(sub.inquiryId)}
-                    className="p-1 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer"
-                    title="Move to Trash"
-                  >
-                    <TrashIcon className="w-3.5 h-3.5" />
-                  </button>
+                  {onDelete && (
+                    <button
+                      onClick={() => onDelete(sub.inquiryId)}
+                      className="p-1 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer"
+                      title="Move to Trash"
+                    >
+                      <TrashIcon className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
 

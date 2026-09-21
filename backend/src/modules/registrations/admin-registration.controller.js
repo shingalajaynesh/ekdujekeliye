@@ -341,7 +341,8 @@ export const getSubmissionsList = async (req, res) => {
 
   // Fast In-Memory Cache Check (< 1ms) - bypass if cache-buster _t is present
   const isCacheBusted = Boolean(req.query._t);
-  const cacheKey = JSON.stringify({ programId, status, attendance, paymentStatus, isVip, search, sortBy, sortOrder, frameExportStatus, page: safePage, limit: safeLimit });
+  const userRole = req.user?.role || 'ANON';
+  const cacheKey = JSON.stringify({ userRole, programId, status, attendance, paymentStatus, isVip, search, sortBy, sortOrder, frameExportStatus, page: safePage, limit: safeLimit });
   const now = Date.now();
   const cached = !isCacheBusted ? submissionsQueryCache.get(cacheKey) : null;
   if (cached && now < cached.expiry) {
@@ -354,9 +355,117 @@ export const getSubmissionsList = async (req, res) => {
   }
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
 
+  // Role Boundary Scoping: Staff only sees assigned events; Event Admin only sees visible events
+  let staffEvents = null;
+  let hasStaffMegaEvent = false;
+  let hasStaffPrimaryEvent = false;
+
+  if (userRole === 'STAFF') {
+    const [primStaffEvents, octStaffEvents] = await Promise.all([
+      Event.find({ visibleToStaff: true })
+        .select('id slug date isMegaEvent targetDatabase')
+        .lean(),
+      getOct25Database().Event.find({ visibleToStaff: true })
+        .select('id slug date isMegaEvent targetDatabase')
+        .lean().catch(() => [])
+    ]);
+    const merged = [...primStaffEvents, ...octStaffEvents];
+    const seen = new Set();
+    staffEvents = merged.filter(e => {
+      const id = e.id || e.slug || e._id;
+      if (!id || seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
+
+    // If staff has NO assigned events, they cannot view ANY registrations
+    if (!staffEvents || staffEvents.length === 0) {
+      return res.json({
+        success: true,
+        submissions: [],
+        totalSubmissions: 0,
+        total: 0,
+        currentPage: safePage,
+        page: safePage,
+        totalPages: 1
+      });
+    }
+
+    hasStaffMegaEvent = staffEvents.some(
+      (e) => e.isMegaEvent || e.id === 'prog-25oct-mega-seminar-2026' || e.slug === 'couple-seminar-25-october-2026' || (e.targetDatabase && e.targetDatabase !== 'primary' && e.targetDatabase !== 'default')
+    );
+    hasStaffPrimaryEvent = staffEvents.some(
+      (e) => !e.isMegaEvent && e.id !== 'prog-25oct-mega-seminar-2026' && e.slug !== 'couple-seminar-25-october-2026' && (!e.targetDatabase || e.targetDatabase === 'primary' || e.targetDatabase === 'default')
+    );
+
+    if (programId && programId !== 'all') {
+      const isAllowed = staffEvents.some(
+        (e) => e.id === programId || e.slug === programId || e.date === programId
+      );
+      if (!isAllowed) {
+        return res.json({
+          success: true,
+          submissions: [],
+          totalSubmissions: 0,
+          total: 0,
+          currentPage: safePage,
+          page: safePage,
+          totalPages: 1
+        });
+      }
+    }
+  }
+
+  if (userRole === 'EVENT_ADMIN') {
+    const hiddenEvents = await Event.find({ visibleToAdmin: false })
+      .select('id slug date')
+      .lean();
+
+    if (hiddenEvents && hiddenEvents.length > 0) {
+      if (programId && programId !== 'all') {
+        const isHidden = hiddenEvents.some(
+          (e) => e.id === programId || e.slug === programId || e.date === programId
+        );
+        if (isHidden) {
+          return res.json({
+            success: true,
+            submissions: [],
+            totalSubmissions: 0,
+            total: 0,
+            currentPage: safePage,
+            page: safePage,
+            totalPages: 1
+          });
+        }
+      }
+    }
+  }
+
   const andConditions = [
     { isDeleted: { $ne: true } }
   ];
+
+  if (userRole === 'STAFF' && (!programId || programId === 'all') && staffEvents) {
+    const allowedIds = staffEvents.flatMap((e) => [e.id, e.slug, e.date].filter(Boolean));
+    andConditions.push({
+      $or: [
+        { programId: { $in: allowedIds } },
+        { programDate: { $in: staffEvents.map((e) => e.date).filter(Boolean) } }
+      ]
+    });
+  }
+
+  if (userRole === 'EVENT_ADMIN' && (!programId || programId === 'all')) {
+    const hiddenEvents = await Event.find({ visibleToAdmin: false })
+      .select('id slug date')
+      .lean();
+    if (hiddenEvents && hiddenEvents.length > 0) {
+      const hiddenIds = hiddenEvents.flatMap((e) => [e.id, e.slug, e.date].filter(Boolean));
+      andConditions.push({
+        programId: { $nin: hiddenIds }
+      });
+    }
+  }
 
   if (isVip === 'true') {
     andConditions.push({
@@ -508,22 +617,32 @@ export const getSubmissionsList = async (req, res) => {
         Registration.countDocuments(query)
       ]);
     } else {
-      // Global query ('all' or omitted): aggregate across primary and dedicated databases
-      const oct25Reg = getOct25Database().Registration;
+      // Global query ('all' or omitted): aggregate across primary and dedicated databases based on role boundaries
+      const shouldQueryOct25 = userRole !== 'STAFF' || hasStaffMegaEvent;
+      const shouldQueryPrimary = userRole !== 'STAFF' || hasStaffPrimaryEvent;
+
+      const oct25Reg = shouldQueryOct25 ? getOct25Database().Registration : null;
       const [primaryCount, oct25Count] = await Promise.all([
-        Registration.countDocuments(query),
-        oct25Reg.countDocuments(query)
+        shouldQueryPrimary ? Registration.countDocuments(query) : 0,
+        oct25Reg ? oct25Reg.countDocuments(query).catch(() => 0) : 0
       ]);
       total = primaryCount + oct25Count;
 
-      if (oct25Count === 0) {
+      if (oct25Count === 0 && shouldQueryPrimary) {
         submissions = await Registration.find(query)
           .sort({ [sortField]: sortDirection })
           .skip(skip)
           .limit(safeLimit)
           .select('-paymentScreenshot')
           .lean();
-      } else {
+      } else if (!shouldQueryPrimary && oct25Reg) {
+        submissions = await oct25Reg.find(query)
+          .sort({ [sortField]: sortDirection })
+          .skip(skip)
+          .limit(safeLimit)
+          .select('-paymentScreenshot')
+          .lean();
+      } else if (oct25Count > 0 && shouldQueryPrimary) {
         const fetchLimit = Math.min(skip + safeLimit, 2000);
         const [primaryItems, oct25Items] = await Promise.all([
           Registration.find(query)
@@ -671,6 +790,9 @@ export const getSubmissionsList = async (req, res) => {
 };
 
 export const getDuplicateSubmissions = async (req, res) => {
+  if (req.user?.role === 'STAFF') {
+    return res.status(403).json({ error: 'Forbidden: Staff cannot access duplicate registrations analysis.' });
+  }
   try {
     const [primarySubs, oct25Subs] = await Promise.all([
       Registration.find({ isDeleted: { $ne: true } }).sort({ createdAt: -1 }).lean(),
@@ -731,6 +853,9 @@ export const getDuplicateSubmissions = async (req, res) => {
 };
 
 export const getTrashSubmissions = async (req, res) => {
+  if (req.user?.role === 'STAFF') {
+    return res.status(403).json({ error: 'Forbidden: Staff cannot access trash bin.' });
+  }
   const { page = 1, limit = 10 } = req.query;
   const safeLimit = Math.max(1, Number(limit) || 10);
   const safePage = Math.max(1, Number(page) || 1);
@@ -762,6 +887,9 @@ export const getTrashSubmissions = async (req, res) => {
 };
 
 export const restoreSubmission = async (req, res) => {
+  if (req.user?.role === 'STAFF') {
+    return res.status(403).json({ error: 'Forbidden: Staff cannot restore submissions.' });
+  }
   const { inquiryId } = req.params;
   try {
     let result = await Registration.updateOne({ inquiryId }, { $set: { isDeleted: false } });
@@ -794,6 +922,9 @@ export const permanentDeleteSubmission = async (req, res) => {
 };
 
 export const softDeleteSubmission = async (req, res) => {
+  if (req.user?.role === 'STAFF') {
+    return res.status(403).json({ error: 'Forbidden: Staff cannot delete registrations.' });
+  }
   const { inquiryId } = req.params;
   try {
     let result = await Registration.updateOne({ inquiryId }, { $set: { isDeleted: true } });

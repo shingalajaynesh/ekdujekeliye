@@ -58,7 +58,19 @@ export const getAdminEvents = async (req, res) => {
     }
     const events = await eventService.getAdminEvents();
     res.setHeader('Cache-Control', 'no-store');
-    res.json(events);
+
+    // Root business boundary: Enforce event scoping by role
+    const userRole = req.user?.role;
+    if (userRole === 'STAFF') {
+      const staffEvents = events.filter((e) => e.visibleToStaff === true);
+      return res.json(staffEvents);
+    }
+    if (userRole === 'EVENT_ADMIN') {
+      const adminEvents = events.filter((e) => e.visibleToAdmin !== false);
+      return res.json(adminEvents);
+    }
+
+    return res.json(events);
   } catch (err) {
     console.error('[getAdminEvents Error]:', err);
     res.status(500).json({ error: 'Server error fetching admin events.', details: err.message });
@@ -565,7 +577,7 @@ export const uploadEventAsset = async (req, res) => {
 
 export const updateEventVisibility = async (req, res) => {
   const { id } = req.params;
-  const { visibleToPublic, visibleToStaff } = req.body;
+  const { visibleToPublic, visibleToStaff, visibleToAdmin } = req.body;
 
   try {
     let event = await Event.findOne({
@@ -604,6 +616,9 @@ export const updateEventVisibility = async (req, res) => {
     if (visibleToStaff !== undefined) {
       event.visibleToStaff = Boolean(visibleToStaff);
     }
+    if (visibleToAdmin !== undefined) {
+      event.visibleToAdmin = Boolean(visibleToAdmin);
+    }
 
     await event.save();
     eventService.invalidateCache();
@@ -616,7 +631,8 @@ export const updateEventVisibility = async (req, res) => {
         id: event.id,
         name: event.name,
         visibleToPublic: event.visibleToPublic,
-        visibleToStaff: event.visibleToStaff
+        visibleToStaff: event.visibleToStaff,
+        visibleToAdmin: event.visibleToAdmin
       }
     });
   } catch (err) {

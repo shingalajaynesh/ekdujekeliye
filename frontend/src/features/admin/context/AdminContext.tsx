@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { AdminRole, AdminSection, Program } from '../../../types';
 import { eventsApi } from '../../../services/admin/eventsApi';
 import { parseDateToISO } from '../../../utils/dateFormat';
@@ -107,14 +107,25 @@ export const computeDefaultUpcomingEvent = (
 
 export const AdminProvider = ({
   children,
-  initialSection
+  initialSection,
+  initialRole
 }: {
   children: React.ReactNode;
   initialSection?: AdminSection;
+  initialRole?: AdminRole;
 }) => {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [password, setPassword] = useState<string>('');
-  const [role, setRole] = useState<AdminRole>('admin');
+  const [role, setRole] = useState<AdminRole>(() => {
+    if (initialRole) return initialRole;
+    if (typeof window !== 'undefined') {
+      const savedRole = sessionStorage.getItem('adminRole') || localStorage.getItem('adminRole');
+      if (savedRole === 'superadmin' || savedRole === 'admin' || savedRole === 'staff') {
+        return savedRole;
+      }
+    }
+    return 'admin';
+  });
   const [activeSection, setActiveSection] = useState<AdminSection>(() => {
     if (initialSection) return initialSection;
     if (typeof window !== 'undefined') {
@@ -148,7 +159,7 @@ export const AdminProvider = ({
     }
   };
 
-  const refreshPrograms = async () => {
+  const refreshPrograms = useCallback(async () => {
     if (isFetchingRef.current) return;
     try {
       isFetchingRef.current = true;
@@ -162,26 +173,51 @@ export const AdminProvider = ({
           uniqueMap.set(key, item);
         }
       }
-      const list = Array.from(uniqueMap.values());
+      let list = Array.from(uniqueMap.values());
+
+      // Role-based boundary filtering
+      if (role === 'staff') {
+        list = list.filter((p) => p.visibleToStaff === true);
+      } else if (role === 'admin') {
+        list = list.filter((p) => p.visibleToAdmin !== false);
+      }
+
       setPrograms(list);
 
       // Automatically default to the nearest upcoming active event
       const defaultEvent = computeDefaultUpcomingEvent(list);
       const savedId = typeof window !== 'undefined' ? sessionStorage.getItem('admin_selected_program_id') : null;
 
-      // If a specific individual event was explicitly chosen, preserve it.
-      // Otherwise (empty or 'all'), automatically focus on the upcoming event!
-      if (savedId && savedId !== 'all' && list.some((p) => p.id === savedId || p.slug === savedId)) {
-        setSelectedProgramIdState(savedId);
-      } else if (defaultEvent) {
-        setSelectedProgramIdState(defaultEvent.id);
-        if (typeof window !== 'undefined') {
-          sessionStorage.setItem('admin_selected_program_id', defaultEvent.id);
+      if (role === 'staff') {
+        // Staff cannot view 'all' global view; force single/scoped event
+        if (list.length === 1) {
+          setSelectedProgramIdState(list[0].id);
+          if (typeof window !== 'undefined') sessionStorage.setItem('admin_selected_program_id', list[0].id);
+        } else if (savedId && savedId !== 'all' && list.some((p) => p.id === savedId || p.slug === savedId)) {
+          setSelectedProgramIdState(savedId);
+        } else if (defaultEvent) {
+          setSelectedProgramIdState(defaultEvent.id);
+          if (typeof window !== 'undefined') sessionStorage.setItem('admin_selected_program_id', defaultEvent.id);
+        } else if (list.length > 0) {
+          setSelectedProgramIdState(list[0].id);
+          if (typeof window !== 'undefined') sessionStorage.setItem('admin_selected_program_id', list[0].id);
+        } else {
+          setSelectedProgramIdState('');
         }
-      } else if (list.length > 0) {
-        setSelectedProgramIdState(list[0].id);
       } else {
-        setSelectedProgramIdState('all');
+        // Admins and Super Admins
+        if (savedId && savedId !== 'all' && list.some((p) => p.id === savedId || p.slug === savedId)) {
+          setSelectedProgramIdState(savedId);
+        } else if (defaultEvent) {
+          setSelectedProgramIdState(defaultEvent.id);
+          if (typeof window !== 'undefined') {
+            sessionStorage.setItem('admin_selected_program_id', defaultEvent.id);
+          }
+        } else if (list.length > 0) {
+          setSelectedProgramIdState(list[0].id);
+        } else {
+          setSelectedProgramIdState('all');
+        }
       }
     } catch (err) {
       console.error('Failed to fetch events in context:', err);
@@ -189,11 +225,11 @@ export const AdminProvider = ({
       setLoadingPrograms(false);
       isFetchingRef.current = false;
     }
-  };
+  }, [role]);
 
   useEffect(() => {
     refreshPrograms();
-  }, []);
+  }, [refreshPrograms]);
 
   // Protect staff from restricted administrative sections
   useEffect(() => {
@@ -209,12 +245,20 @@ export const AdminProvider = ({
     if (typeof window !== 'undefined') {
       sessionStorage.removeItem('adminPassword');
       sessionStorage.removeItem('adminRole');
+      sessionStorage.removeItem('staffPassword');
+      sessionStorage.removeItem('staffRole');
+      sessionStorage.removeItem('superAdminPassword');
+      sessionStorage.removeItem('superAdminRole');
       localStorage.removeItem('adminPassword');
       localStorage.removeItem('adminRole');
+      localStorage.removeItem('staffPassword');
+      localStorage.removeItem('staffRole');
+      localStorage.removeItem('superAdminPassword');
+      localStorage.removeItem('superAdminRole');
     }
     setPassword('');
     setIsAuthenticated(false);
-    setRole('admin');
+    setRole(initialRole || 'admin');
   };
 
   return (

@@ -16,8 +16,12 @@ import { RegistrationsCardsList } from './components/RegistrationsCardsList';
 import { RegistrationsPagination } from './components/RegistrationsPagination';
 import { PhotoLightboxModal } from './components/PhotoLightboxModal';
 import { ArchivedDriveModal } from './components/ArchivedDriveModal';
+import { useAdmin } from '../context/AdminContext';
 
 export const RegistrationsPage = ({ isEmbedded = false }: { isEmbedded?: boolean }) => {
+  const { role } = useAdmin();
+  const isStaff = role === 'staff';
+
   const {
     selectedProgramId,
     programs,
@@ -72,10 +76,17 @@ export const RegistrationsPage = ({ isEmbedded = false }: { isEmbedded?: boolean
     handleBulkMove
   } = useRegistrationSelection();
 
+  // Protect staff from viewing trash or duplicates
+  React.useEffect(() => {
+    if (isStaff && viewMode !== 'all') {
+      setViewMode('all');
+    }
+  }, [isStaff, viewMode, setViewMode]);
+
   return (
     <div className="space-y-6">
-      {/* Top View Mode Switcher */}
-      {!isEmbedded && (
+      {/* Top View Mode Switcher (Admin/Super Admin only) */}
+      {!isEmbedded && !isStaff && (
         <ViewModeSwitcher
           viewMode={viewMode}
           setViewMode={setViewMode}
@@ -83,9 +94,9 @@ export const RegistrationsPage = ({ isEmbedded = false }: { isEmbedded?: boolean
         />
       )}
 
-      {viewMode === 'duplicates' ? (
+      {viewMode === 'duplicates' && !isStaff ? (
         <DuplicateSubmissionsView />
-      ) : viewMode === 'trash' ? (
+      ) : viewMode === 'trash' && !isStaff ? (
         <TrashSubmissionsView />
       ) : (
         <div className="space-y-4">
@@ -105,17 +116,20 @@ export const RegistrationsPage = ({ isEmbedded = false }: { isEmbedded?: boolean
             setAttendanceFilter={setAttendanceFilter}
             pageSize={pageSize}
             setPageSize={setPageSize}
+            isStaff={isStaff}
           />
 
-          {/* Bulk Transfer Action Bar */}
-          <BulkTransferBar
-            selectedCount={selectedIds.length}
-            targetProgramId={targetProgramId}
-            setTargetProgramId={setTargetProgramId}
-            programs={programs}
-            onBulkMove={() => handleBulkMove(() => fetchList(currentPage))}
-            onClear={clearSelection}
-          />
+          {/* Bulk Transfer Action Bar (Admin/Super Admin only) */}
+          {!isStaff && (
+            <BulkTransferBar
+              selectedCount={selectedIds.length}
+              targetProgramId={targetProgramId}
+              setTargetProgramId={setTargetProgramId}
+              programs={programs}
+              onBulkMove={() => handleBulkMove(() => fetchList(currentPage))}
+              onClear={clearSelection}
+            />
+          )}
 
           {/* Registrations List Container */}
           <div className="bg-white border border-slate-200 shadow-xs rounded-2xl overflow-hidden">
@@ -132,7 +146,7 @@ export const RegistrationsPage = ({ isEmbedded = false }: { isEmbedded?: boolean
               onApprove={handleApprove}
               onReject={handleReject}
               onAttendance={handleAttendance}
-              onDelete={handleDelete}
+              onDelete={isStaff ? undefined : handleDelete}
               onOpenArchivedOriginal={handleOpenArchivedOriginal}
               onSelectImage={(url) => setSelectedImage(url)}
               onEditSubmission={(sub) => setEditingSubmission(sub)}
@@ -150,7 +164,7 @@ export const RegistrationsPage = ({ isEmbedded = false }: { isEmbedded?: boolean
               onApprove={handleApprove}
               onReject={handleReject}
               onAttendance={handleAttendance}
-              onDelete={handleDelete}
+              onDelete={isStaff ? undefined : handleDelete}
               onOpenArchivedOriginal={handleOpenArchivedOriginal}
               onSelectImage={(url) => setSelectedImage(url)}
               onEditSubmission={(sub) => setEditingSubmission(sub)}
@@ -181,12 +195,14 @@ export const RegistrationsPage = ({ isEmbedded = false }: { isEmbedded?: boolean
         onClose={() => setArchivedViewer((prev) => ({ ...prev, isOpen: false }))}
       />
 
-      {/* Dynamic Data Export Center Modal */}
-      <BatchExportModal
-        isOpen={showExportModal}
-        onClose={() => setShowExportModal(false)}
-        defaultProgramId={selectedProgramId}
-      />
+      {/* Dynamic Data Export Center Modal (Admin/Super Admin only) */}
+      {!isStaff && (
+        <BatchExportModal
+          isOpen={showExportModal}
+          onClose={() => setShowExportModal(false)}
+          defaultProgramId={selectedProgramId}
+        />
+      )}
 
       {/* Add New Registration Modal */}
       <AddRegistrationModal

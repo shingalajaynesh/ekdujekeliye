@@ -1,6 +1,7 @@
 import { VipLink } from '../../models/VipLink.js';
 import { Event } from '../../models/Event.js';
 import { Registration } from '../../models/Registration.js';
+import { getOct25Database } from '../../db/megaEventDb.js';
 
 /**
  * Public endpoint to check VIP link status, housefull state, and remaining seats
@@ -89,7 +90,51 @@ export const checkVipLink = async (req, res) => {
 export const getVipLinks = async (req, res) => {
   try {
     const { programId } = req.query;
+    const userRole = req.user?.role || 'ANON';
     const query = programId && programId !== 'all' ? { programId } : {};
+
+    let staffEvents = null;
+    if (userRole === 'STAFF') {
+      const [primStaffEvents, octStaffEvents] = await Promise.all([
+        Event.find({ visibleToStaff: true }).select('id slug date isMegaEvent targetDatabase').lean(),
+        getOct25Database().Event.find({ visibleToStaff: true }).select('id slug date isMegaEvent targetDatabase').lean().catch(() => [])
+      ]);
+      const merged = [...primStaffEvents, ...octStaffEvents];
+      const seen = new Set();
+      staffEvents = merged.filter(e => {
+        const id = e.id || e.slug;
+        if (!id || seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      });
+      if (!staffEvents || staffEvents.length === 0) {
+        return res.json({ success: true, links: [], data: [] });
+      }
+      const allowedIds = staffEvents.flatMap(e => [e.id, e.slug, e.date].filter(Boolean));
+      if (programId && programId !== 'all') {
+        const isAllowed = staffEvents.some(e => e.id === programId || e.slug === programId || e.date === programId);
+        if (!isAllowed) {
+          return res.json({ success: true, links: [], data: [] });
+        }
+      } else {
+        query.programId = { $in: allowedIds };
+      }
+    }
+
+    if (userRole === 'EVENT_ADMIN') {
+      const hiddenEvents = await Event.find({ visibleToAdmin: false }).select('id slug date').lean();
+      if (hiddenEvents && hiddenEvents.length > 0) {
+        const hiddenIds = hiddenEvents.flatMap(e => [e.id, e.slug, e.date].filter(Boolean));
+        if (programId && programId !== 'all') {
+          const isHidden = hiddenEvents.some(e => e.id === programId || e.slug === programId || e.date === programId);
+          if (isHidden) {
+            return res.json({ success: true, links: [], data: [] });
+          }
+        } else {
+          query.programId = { $nin: hiddenIds };
+        }
+      }
+    }
 
     const links = await VipLink.find(query).sort({ createdAt: -1 }).lean();
 
@@ -129,6 +174,9 @@ export const getVipLinks = async (req, res) => {
  */
 export const createVipLink = async (req, res) => {
   try {
+    if (req.user?.role === 'STAFF') {
+      return res.status(403).json({ error: 'Forbidden: Staff cannot create VIP links.' });
+    }
     const {
       name,
       code,
@@ -201,6 +249,9 @@ export const createVipLink = async (req, res) => {
  */
 export const updateVipLink = async (req, res) => {
   try {
+    if (req.user?.role === 'STAFF') {
+      return res.status(403).json({ error: 'Forbidden: Staff cannot modify VIP links.' });
+    }
     const { id } = req.params;
     const { name, maxSeats, status, notes, programId, category, sponsorName } = req.body;
 
@@ -246,6 +297,9 @@ export const updateVipLink = async (req, res) => {
  */
 export const toggleVipLinkStatus = async (req, res) => {
   try {
+    if (req.user?.role === 'STAFF') {
+      return res.status(403).json({ error: 'Forbidden: Staff cannot modify VIP links.' });
+    }
     const { id } = req.params;
     const link = await VipLink.findById(id);
     if (!link) {
@@ -273,6 +327,9 @@ export const toggleVipLinkStatus = async (req, res) => {
  */
 export const deleteVipLink = async (req, res) => {
   try {
+    if (req.user?.role === 'STAFF') {
+      return res.status(403).json({ error: 'Forbidden: Staff cannot delete VIP links.' });
+    }
     const { id } = req.params;
     const link = await VipLink.findById(id);
     if (!link) {

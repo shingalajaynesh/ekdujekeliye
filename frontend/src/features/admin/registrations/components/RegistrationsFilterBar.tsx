@@ -20,6 +20,7 @@ interface RegistrationsFilterBarProps {
   setAttendanceFilter: (val: string) => void;
   pageSize: number;
   setPageSize: (val: number) => void;
+  isStaff?: boolean;
 }
 
 export const RegistrationsFilterBar: React.FC<RegistrationsFilterBarProps> = ({
@@ -36,7 +37,8 @@ export const RegistrationsFilterBar: React.FC<RegistrationsFilterBarProps> = ({
   attendanceFilter,
   setAttendanceFilter,
   pageSize,
-  setPageSize
+  setPageSize,
+  isStaff = false
 }) => {
   return (
     <div className="bg-white border border-slate-200 shadow-xs rounded-2xl p-3 sm:p-4 md:p-5 space-y-4 w-full min-w-0">
@@ -79,15 +81,17 @@ export const RegistrationsFilterBar: React.FC<RegistrationsFilterBarProps> = ({
             <span>+ Add Registration</span>
           </button>
 
-          <button
-            type="button"
-            onClick={onOpenExportModal}
-            className="w-full sm:w-auto px-4 py-2.5 min-h-[42px] bg-rose-700 hover:bg-rose-800 text-white font-extrabold text-xs rounded-xl shadow-xs flex items-center justify-center gap-2 cursor-pointer transition-all whitespace-nowrap active:scale-95"
-            title="Open Custom Dynamic Export Center"
-          >
-            <DownloadIcon className="w-4 h-4 flex-shrink-0" />
-            <span>Export Center</span>
-          </button>
+          {!isStaff && (
+            <button
+              type="button"
+              onClick={onOpenExportModal}
+              className="w-full sm:w-auto px-4 py-2.5 min-h-[42px] bg-rose-700 hover:bg-rose-800 text-white font-extrabold text-xs rounded-xl shadow-xs flex items-center justify-center gap-2 cursor-pointer transition-all whitespace-nowrap active:scale-95"
+              title="Open Custom Dynamic Export Center"
+            >
+              <DownloadIcon className="w-4 h-4 flex-shrink-0" />
+              <span>Export Center</span>
+            </button>
+          )}
         </div>
       </div>
 

@@ -42,7 +42,7 @@ const SuperAdminAppContent = () => {
   useEffect(() => {
     const checkSavedSession = async () => {
       const savedPass = typeof window !== 'undefined'
-        ? (sessionStorage.getItem('adminPassword') || localStorage.getItem('adminPassword'))
+        ? (sessionStorage.getItem('superAdminPassword') || sessionStorage.getItem('adminPassword') || localStorage.getItem('adminPassword'))
         : null;
       if (savedPass) {
         try {
@@ -54,14 +54,12 @@ const SuperAdminAppContent = () => {
             setPassword(savedPass);
             setRole(res.role);
             setIsAuthenticated(true);
-            sessionStorage.setItem('adminPassword', savedPass);
-            sessionStorage.setItem('adminRole', res.role);
+            sessionStorage.setItem('superAdminPassword', savedPass);
+            sessionStorage.setItem('superAdminRole', res.role);
           }
         } catch (_) {
-          sessionStorage.removeItem('adminPassword');
-          sessionStorage.removeItem('adminRole');
-          localStorage.removeItem('adminPassword');
-          localStorage.removeItem('adminRole');
+          sessionStorage.removeItem('superAdminPassword');
+          sessionStorage.removeItem('superAdminRole');
         }
       }
       setCheckingAuth(false);

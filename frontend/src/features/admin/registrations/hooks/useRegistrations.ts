@@ -14,7 +14,7 @@ import {
 } from '../types';
 
 export function useRegistrations() {
-  const { selectedProgramId, programs, loadingPrograms } = useAdmin();
+  const { selectedProgramId, programs, loadingPrograms, role } = useAdmin();
 
   const [viewMode, setViewMode] = useState<ViewMode>('all');
   const [submissions, setSubmissions] = useState<Submission[]>([]);
@@ -81,6 +81,27 @@ export function useRegistrations() {
   };
 
   const fetchList = useCallback(async (page = 1) => {
+    // If staff has no events assigned, strictly return 0 registrations
+    if (role === 'staff' && programs.length === 0) {
+      setSubmissions([]);
+      setTotalPages(1);
+      setTotalSubmissions(0);
+      setLoading(false);
+      return;
+    }
+
+    const effectiveProgramId = (role === 'staff' && (!selectedProgramId || selectedProgramId === 'all'))
+      ? (programs[0]?.id || '')
+      : selectedProgramId;
+
+    if (role === 'staff' && !effectiveProgramId) {
+      setSubmissions([]);
+      setTotalPages(1);
+      setTotalSubmissions(0);
+      setLoading(false);
+      return;
+    }
+
     try {
       setLoading(true);
       const isVipParam = entryTypeFilter === 'vip' ? 'true' : entryTypeFilter === 'regular' ? 'false' : undefined;
@@ -90,7 +111,7 @@ export function useRegistrations() {
         search: searchQuery,
         status: statusFilter,
         paymentStatus: paymentFilter,
-        programId: selectedProgramId,
+        programId: effectiveProgramId,
         attendance: attendanceFilter,
         ...(isVipParam !== undefined ? { isVip: isVipParam } : {})
       });
@@ -104,7 +125,7 @@ export function useRegistrations() {
     } finally {
       setLoading(false);
     }
-  }, [pageSize, searchQuery, statusFilter, paymentFilter, selectedProgramId, attendanceFilter, entryTypeFilter]);
+  }, [pageSize, searchQuery, statusFilter, paymentFilter, selectedProgramId, attendanceFilter, entryTypeFilter, role, programs]);
 
   useEffect(() => {
     if (loadingPrograms && !selectedProgramId) return;

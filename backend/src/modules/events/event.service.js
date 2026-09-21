@@ -85,7 +85,7 @@ export class EventService {
       registrationMode: 1, externalRegistrationUrl: 1,
       heroImage: 1, posterImage: 1, isActive: 1,
       hasZones: 1, zones: 1, isGuinnessAttempt: 1, recordAttemptLogoUrl: 1, targetDatabase: 1,
-      visibleToPublic: 1, visibleToStaff: 1, isMegaEvent: 1
+      visibleToPublic: 1, visibleToStaff: 1, visibleToAdmin: 1, isMegaEvent: 1
     };
 
     let oct25Events = [];

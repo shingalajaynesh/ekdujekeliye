@@ -429,7 +429,8 @@ export const getAdminDashboardSummary = async (req, res) => {
   try {
     const now = Date.now();
     const eventId = req.query.eventId || 'all';
-    const cacheKey = String(eventId);
+    const userRole = req.user?.role || 'ANON';
+    const cacheKey = `${userRole}_${String(eventId)}`;
 
     const cached = dashboardCacheMap.get(cacheKey);
     if (cached && now < cached.expiry) {
@@ -439,6 +440,134 @@ export const getAdminDashboardSummary = async (req, res) => {
         return res.status(304).end();
       }
       return res.json(cached.data);
+    }
+
+    let staffEvents = null;
+    let hasStaffMegaEvent = false;
+    let hasStaffPrimaryEvent = false;
+
+    if (userRole === 'STAFF') {
+      const [primStaffEvents, octStaffEvents] = await Promise.all([
+        Event.find({ visibleToStaff: true })
+          .select('id name shortName slug date time status city venue capacity isMegaEvent targetDatabase')
+          .lean(),
+        getOct25Database().Event.find({ visibleToStaff: true })
+          .select('id name shortName slug date time status city venue capacity isMegaEvent targetDatabase')
+          .lean().catch(() => [])
+      ]);
+      const merged = [...primStaffEvents, ...octStaffEvents];
+      const seen = new Set();
+      staffEvents = merged.filter(e => {
+        const id = e.id || e.slug || e._id;
+        if (!id || seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      });
+
+      if (!staffEvents || staffEvents.length === 0) {
+        const emptyResult = {
+          stats: {
+            total: 0,
+            approved: 0,
+            pending: 0,
+            inquiry: 0,
+            rejected: 0,
+            present: 0,
+            vipTotal: 0,
+            vipApproved: 0,
+            regularTotal: 0,
+            regularApproved: 0,
+            capacity: 0,
+            availableSlots: 0,
+            isHousefull: false,
+            isClosed: false,
+            status: 'upcoming',
+            attendanceRate: 0
+          },
+          selectedEvent: null,
+          recentSubmissions: [],
+          activeEvents: []
+        };
+        return res.json(emptyResult);
+      }
+
+      hasStaffMegaEvent = staffEvents.some(
+        (e) => e.isMegaEvent || e.id === 'prog-25oct-mega-seminar-2026' || e.slug === 'couple-seminar-25-october-2026' || (e.targetDatabase && e.targetDatabase !== 'primary' && e.targetDatabase !== 'default')
+      );
+      hasStaffPrimaryEvent = staffEvents.some(
+        (e) => !e.isMegaEvent && e.id !== 'prog-25oct-mega-seminar-2026' && e.slug !== 'couple-seminar-25-october-2026' && (!e.targetDatabase || e.targetDatabase === 'primary' || e.targetDatabase === 'default')
+      );
+
+      if (eventId && eventId !== 'all') {
+        const isAllowed = staffEvents.some(
+          (e) => e.id === eventId || e.slug === eventId || e.date === eventId
+        );
+        if (!isAllowed) {
+          const emptyResult = {
+            stats: {
+              total: 0,
+              approved: 0,
+              pending: 0,
+              inquiry: 0,
+              rejected: 0,
+              present: 0,
+              vipTotal: 0,
+              vipApproved: 0,
+              regularTotal: 0,
+              regularApproved: 0,
+              capacity: 0,
+              availableSlots: 0,
+              isHousefull: false,
+              isClosed: false,
+              status: 'upcoming',
+              attendanceRate: 0
+            },
+            selectedEvent: null,
+            recentSubmissions: [],
+            activeEvents: []
+          };
+          return res.json(emptyResult);
+        }
+      }
+    }
+
+    let hiddenEvents = null;
+    if (userRole === 'EVENT_ADMIN') {
+      hiddenEvents = await Event.find({ visibleToAdmin: false })
+        .select('id slug date')
+        .lean();
+
+      if (hiddenEvents && hiddenEvents.length > 0 && eventId && eventId !== 'all') {
+        const isHidden = hiddenEvents.some(
+          (e) => e.id === eventId || e.slug === eventId || e.date === eventId
+        );
+        if (isHidden) {
+          const emptyResult = {
+            stats: {
+              total: 0,
+              approved: 0,
+              pending: 0,
+              inquiry: 0,
+              rejected: 0,
+              present: 0,
+              vipTotal: 0,
+              vipApproved: 0,
+              regularTotal: 0,
+              regularApproved: 0,
+              capacity: 0,
+              availableSlots: 0,
+              isHousefull: false,
+              isClosed: false,
+              status: 'upcoming',
+              attendanceRate: 0
+            },
+            selectedEvent: null,
+            recentSubmissions: [],
+            activeEvents: []
+          };
+          return res.json(emptyResult);
+        }
+      }
     }
 
     let selectedEventObj = null;
@@ -460,6 +589,23 @@ export const getAdminDashboardSummary = async (req, res) => {
         { programId: { $in: matchedIds } },
         ...(selectedEventObj?.date ? [{ programDate: selectedEventObj.date }] : [])
       ];
+    } else {
+      if (userRole === 'STAFF' && staffEvents) {
+        const allowedIds = staffEvents.flatMap((e) => [e.id, e.slug, e.date].filter(Boolean));
+        matchFilter.$or = [
+          { programId: { $in: allowedIds } },
+          { programDate: { $in: staffEvents.map((e) => e.date).filter(Boolean) } }
+        ];
+        if (staffEvents.length === 1) {
+          selectedEventObj = staffEvents[0];
+        }
+      } else if (userRole === 'EVENT_ADMIN' && hiddenEvents && hiddenEvents.length > 0) {
+        const hiddenIds = hiddenEvents.flatMap((e) => [e.id, e.slug, e.date].filter(Boolean));
+        matchFilter.$and = [
+          { programId: { $nin: hiddenIds } },
+          { programDate: { $nin: hiddenEvents.map((e) => e.date).filter(Boolean) } }
+        ];
+      }
     }
 
     const isMega = Boolean(
@@ -526,18 +672,30 @@ export const getAdminDashboardSummary = async (req, res) => {
     let recentSubmissions = [];
     let activeEvents = [];
 
-    const activeEventsPromise = Promise.all([
-      Event.find({ status: { $in: ['upcoming', 'few_seats'] } })
-        .sort({ date: 1 })
-        .limit(3)
-        .select('id name shortName date time status city venue capacity')
-        .lean(),
-      getOct25Database().Event.find({ status: { $in: ['upcoming', 'few_seats'] } })
-        .sort({ date: 1 })
-        .limit(3)
-        .select('id name shortName date time status city venue capacity')
-        .lean().catch(() => [])
-    ]).then(([primEvents, octEvents]) => {
+    const activeEventsPromise = (async () => {
+      if (userRole === 'STAFF') {
+        return (staffEvents || [])
+          .filter(e => ['upcoming', 'few_seats', 'housefull', 'registration_open', 'published'].includes(e.status))
+          .slice(0, 3);
+      }
+
+      const adminFilter = { status: { $in: ['upcoming', 'few_seats'] } };
+      if (userRole === 'EVENT_ADMIN') {
+        adminFilter.visibleToAdmin = { $ne: false };
+      }
+
+      const [primEvents, octEvents] = await Promise.all([
+        Event.find(adminFilter)
+          .sort({ date: 1 })
+          .limit(3)
+          .select('id name shortName date time status city venue capacity')
+          .lean(),
+        getOct25Database().Event.find(adminFilter)
+          .sort({ date: 1 })
+          .limit(3)
+          .select('id name shortName date time status city venue capacity')
+          .lean().catch(() => [])
+      ]);
       const merged = [...primEvents, ...octEvents];
       const seen = new Set();
       return merged.filter(e => {
@@ -546,7 +704,7 @@ export const getAdminDashboardSummary = async (req, res) => {
         seen.add(id);
         return true;
       }).slice(0, 3);
-    });
+    })();
 
     if (isMega) {
       const TargetReg = resolveModelsForEvent(selectedEventObj || eventId).Registration;
@@ -576,21 +734,24 @@ export const getAdminDashboardSummary = async (req, res) => {
       recentSubmissions = primRecent;
       activeEvents = eventsList;
     } else {
-      // Global overview: aggregate across primary and dedicated databases
+      // Global overview: aggregate across databases allowed for this role
+      const shouldQueryPrimary = userRole !== 'STAFF' || hasStaffPrimaryEvent;
+      const shouldQueryMega = userRole !== 'STAFF' || hasStaffMegaEvent;
       const oct25Reg = getOct25Database().Registration;
+
       const [primStats, octStats, primRecent, octRecent, eventsList] = await Promise.all([
-        Registration.aggregate(aggregationPipeline),
-        oct25Reg.aggregate(aggregationPipeline).catch(() => []),
-        Registration.find(matchFilter)
+        shouldQueryPrimary ? Registration.aggregate(aggregationPipeline) : Promise.resolve([]),
+        shouldQueryMega ? oct25Reg.aggregate(aggregationPipeline).catch(() => []) : Promise.resolve([]),
+        shouldQueryPrimary ? Registration.find(matchFilter)
           .sort({ _id: -1 })
           .limit(5)
           .select('inquiryId coupleName partner1Name partner2Name husbandName wifeName surname phoneNumber city status paymentStatus attendance createdAt programId isVip')
-          .lean(),
-        oct25Reg.find(matchFilter)
+          .lean() : Promise.resolve([]),
+        shouldQueryMega ? oct25Reg.find(matchFilter)
           .sort({ _id: -1 })
           .limit(5)
           .select('inquiryId coupleName partner1Name partner2Name husbandName wifeName surname phoneNumber city status paymentStatus attendance createdAt programId isVip')
-          .lean().catch(() => []),
+          .lean().catch(() => []) : Promise.resolve([]),
         activeEventsPromise
       ]);
 

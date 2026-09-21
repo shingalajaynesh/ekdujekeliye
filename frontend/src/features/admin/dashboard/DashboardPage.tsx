@@ -7,7 +7,7 @@ import { RegistrationsPage } from '../registrations/RegistrationsPage';
 import { formatToDDMMYYYY } from '../../../utils/dateFormat';
 
 export const DashboardPage = () => {
-  const { selectedProgramId, programs, loadingPrograms } = useAdmin();
+  const { selectedProgramId, programs, loadingPrograms, role } = useAdmin();
   const [totalInquiries, setTotalInquiries] = useState<number>(0);
   const [approvedCount, setApprovedCount] = useState<number>(0);
   const [pendingCount, setPendingCount] = useState<number>(0);
@@ -25,8 +25,31 @@ export const DashboardPage = () => {
   const [selectedEventName, setSelectedEventName] = useState<string>('');
 
   const fetchStats = useCallback(async () => {
+    if (role === 'staff' && !loadingPrograms && programs.length === 0) {
+      setTotalInquiries(0);
+      setApprovedCount(0);
+      setPendingCount(0);
+      setRejectedCount(0);
+      setRegularTotal(0);
+      setVipTotal(0);
+      setRegularApproved(0);
+      setVipApproved(0);
+      setPresentCount(0);
+      setAttendanceRate(0);
+      setCapacity(0);
+      setAvailableSlots(0);
+      setIsHousefull(false);
+      setEventStatus('upcoming');
+      setSelectedEventName('No Assigned Events');
+      return;
+    }
+
     try {
-      const data: DashboardSummary = await dashboardApi.getAdminDashboard(selectedProgramId);
+      const effectiveProgramId = (role === 'staff' && (!selectedProgramId || selectedProgramId === 'all') && programs.length > 0)
+        ? programs[0].id
+        : selectedProgramId;
+
+      const data: DashboardSummary = await dashboardApi.getAdminDashboard(effectiveProgramId);
       if (data && data.stats) {
         const total = data.stats.total || 0;
         const app = data.stats.approved || 0;
@@ -36,8 +59,8 @@ export const DashboardPage = () => {
         const vTot = data.stats.vipTotal || 0;
         const regApp = data.stats.regularApproved || 0;
         const vApp = data.stats.vipApproved || 0;
-        const matched = programs.find((p) => p.id === selectedProgramId || p.slug === selectedProgramId);
-        const cap = matched?.capacity && matched.capacity > 0 ? matched.capacity : (data.selectedEvent?.capacity || data.stats.capacity || 1000);
+        const matched = programs.find((p) => p.id === effectiveProgramId || p.slug === effectiveProgramId);
+        const cap = matched?.capacity && matched.capacity > 0 ? matched.capacity : (data.selectedEvent?.capacity || data.stats.capacity || (role === 'staff' && programs.length === 0 ? 0 : 1000));
         const rawStatus = matched?.status || data.selectedEvent?.status || data.stats.status || 'upcoming';
         const isCapacityFull = cap > 0 && app >= cap;
         const housefull = isCapacityFull;
@@ -68,6 +91,8 @@ export const DashboardPage = () => {
           setSelectedEventName(`${data.selectedEvent.name} (${formatToDDMMYYYY(data.selectedEvent.date)})`);
         } else if (matched) {
           setSelectedEventName(`${matched.name} (${formatToDDMMYYYY(matched.date)})`);
+        } else if (role === 'staff') {
+          setSelectedEventName(programs.length === 0 ? 'No Assigned Events' : `${programs[0].name} (${formatToDDMMYYYY(programs[0].date)})`);
         } else {
           setSelectedEventName('All Events Scope');
         }
@@ -75,7 +100,7 @@ export const DashboardPage = () => {
     } catch (err: unknown) {
       console.error('Failed to load operational stats:', err);
     }
-  }, [selectedProgramId, programs]);
+  }, [selectedProgramId, programs, loadingPrograms, role]);
 
   useEffect(() => {
     if (loadingPrograms && !selectedProgramId) return;
@@ -91,7 +116,9 @@ export const DashboardPage = () => {
     return () => clearInterval(interval);
   }, [selectedProgramId, loadingPrograms, fetchStats]);
 
-  const fillPercentage = Math.min(100, Math.round((approvedCount / capacity) * 100));
+  const fillPercentage = capacity > 0 ? Math.min(100, Math.round((approvedCount / capacity) * 100)) : 0;
+
+  const isStaffEmpty = role === 'staff' && !loadingPrograms && programs.length === 0;
 
   return (
     <div className="space-y-6">
@@ -106,9 +133,13 @@ export const DashboardPage = () => {
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <span className="text-[11px] font-extrabold uppercase px-2.5 py-0.5 rounded-lg bg-stone-100 text-stone-700 border border-stone-200">
-                {selectedProgramId === 'all' || !selectedProgramId ? 'Global Overview' : 'Selected Event Slot'}
+                {isStaffEmpty ? 'Staff Desk' : (selectedProgramId === 'all' || !selectedProgramId ? 'Global Overview' : 'Selected Event Slot')}
               </span>
-              {isHousefull ? (
+              {isStaffEmpty ? (
+                <span className="px-2.5 py-0.5 rounded-lg text-[10px] font-black uppercase bg-stone-500 text-white shadow-xs">
+                  No Events Assigned
+                </span>
+              ) : isHousefull ? (
                 <span className="px-2.5 py-0.5 rounded-lg text-[10px] font-black uppercase bg-rose-600 text-white shadow-xs animate-pulse">
                   🚨 HOUSEFULL / SOLD OUT
                 </span>
@@ -127,8 +158,13 @@ export const DashboardPage = () => {
               )}
             </div>
             <h3 className="font-extrabold text-stone-900 text-base leading-tight">
-              {selectedEventName || 'All Events Combined'}
+              {selectedEventName || (isStaffEmpty ? 'No Events Assigned to Staff' : 'All Events Combined')}
             </h3>
+            {isStaffEmpty && (
+              <p className="text-xs text-stone-500 font-medium">
+                Please contact Super Admin to assign an active event to Staff Desk.
+              </p>
+            )}
           </div>
 
           <div className="text-left sm:text-right space-y-0.5">
@@ -136,7 +172,9 @@ export const DashboardPage = () => {
               Capacity: <span className="font-mono font-extrabold text-stone-900 text-sm">{approvedCount}</span> / {capacity} couples
             </div>
             <div className="text-[11px] font-semibold text-stone-500">
-              {isHousefull ? (
+              {isStaffEmpty ? (
+                <span className="text-stone-500 font-bold">0 events active</span>
+              ) : isHousefull ? (
                 <span className="text-rose-700 font-bold">0 slots remaining (Capacity Full)</span>
               ) : (
                 <span className="text-emerald-700 font-bold">{availableSlots} slots remaining</span>
