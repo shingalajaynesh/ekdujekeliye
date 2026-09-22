@@ -13,8 +13,8 @@ export class PhonePeService {
     this.merchantId = env.PHONEPE_MERCHANT_ID || 'M23S03VHZSCXE';
     this.groupId = env.PHONEPE_GROUP_ID || '19148660';
     this.storeId = env.PHONEPE_STORE_ID || 'MS2601291440429724675776';
-    this.vpa = env.PHONEPE_VPA || 'eqt2601873121@equitas';
-    this.merchantName = env.PHONEPE_MERCHANT_NAME || 'VISHWASTRADING';
+    this.vpa = env.PHONEPE_VPA || 'Q240427916@ybl';
+    this.merchantName = env.PHONEPE_MERCHANT_NAME || 'SEVEN HEAVEN SUPER MART';
 
     this._txCache = null;
     this._txCacheExpiry = 0;
@@ -85,12 +85,7 @@ export class PhonePeService {
     // Standard NPCI UPI URI Specification with locked/fixed amount
     // 1. Exclude 'mam' (minimum amount) because apps like Google Pay interpret 'mam' as an editable amount.
     // 2. Include 'tr' (transaction reference) and 'mode=02' (dynamic merchant checkout) which instructs UPI apps to freeze the amount field.
-    let uri = `upi://pay?pa=${encodeURIComponent(cleanVpa)}&pn=${encodeURIComponent(cleanPayee)}&am=${formattedAmount}&cu=INR&tr=${encodeURIComponent(cleanInquiryId)}&tn=${encodeURIComponent(cleanInquiryId)}`;
-    if (cleanVpa.includes('equitas')) {
-      uri += '&mode=02&orgid=159756&purpose=00&medium=03&mid=9265378494&mtid=9265378494&mc=5411';
-    } else {
-      uri += '&mode=02';
-    }
+    let uri = `upi://pay?pa=${encodeURIComponent(cleanVpa)}&pn=${encodeURIComponent(cleanPayee)}&am=${formattedAmount}&cu=INR&tr=${encodeURIComponent(cleanInquiryId)}&tn=${encodeURIComponent(cleanInquiryId)}&mc=0000&mode=02&purpose=00`;
     return uri;
   }
 

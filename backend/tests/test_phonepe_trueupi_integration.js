@@ -49,7 +49,7 @@ export async function runTrueUpiIntegrationTests() {
       assert.strictEqual(phonePeService.phone, '9924904555', 'Phone number must match');
       assert.strictEqual(phonePeService.merchantId, 'M23S03VHZSCXE', 'Merchant ID must match');
       assert.strictEqual(phonePeService.storeId, 'MS2601291440429724675776', 'Store ID must match');
-      assert.strictEqual(phonePeService.vpa, 'eqt2601873121@equitas', 'VPA must match');
+      assert.strictEqual(phonePeService.vpa, 'Q240427916@ybl', 'VPA must match');
     });
 
     await test('Universal UPI URI generator formats locked amount and inquiry reference correctly', async () => {

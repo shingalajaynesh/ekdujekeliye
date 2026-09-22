@@ -214,7 +214,7 @@ export async function createPhonePeQr(req, res) {
       amount,
       vpa: phonePeService.vpa,
       merchantName: phonePeService.merchantName,
-      qrImageUrl: '/images/oct25_payment_qr.jpeg?v=2',
+      qrImageUrl: '/images/seven_heaven_qr.jpg',
       promoCode: registration.promoCode || null,
       zoneName: registration.zoneName || null,
       gate: registration.gate || null
