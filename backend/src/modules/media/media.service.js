@@ -427,10 +427,20 @@ export class MediaService {
       throw { status: 400, message: 'registrationId is required.' };
     }
 
-    const registration = await Registration.findOne({
+    let registration = await Registration.findOne({
       inquiryId: registrationId,
       isDeleted: { $ne: true }
     }).lean();
+
+    if (!registration) {
+      try {
+        const { getOct25Database } = await import('../../db/megaEventDb.js');
+        registration = await getOct25Database().Registration.findOne({
+          inquiryId: registrationId,
+          isDeleted: { $ne: true }
+        }).lean();
+      } catch {}
+    }
 
     if (!registration) {
       throw { status: 404, message: `Registration ${registrationId} not found.` };

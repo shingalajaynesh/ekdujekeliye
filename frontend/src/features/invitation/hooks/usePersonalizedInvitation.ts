@@ -201,7 +201,6 @@ export function usePersonalizedInvitation() {
           if (res.ok) {
             finalBlob = await res.blob();
             finalDataUrl = defaultCardUrl;
-            isJpeg = true;
           }
         } catch (_) {}
       }
@@ -211,8 +210,29 @@ export function usePersonalizedInvitation() {
         finalDataUrl = canvasDataUrl;
       }
 
-      const ext = isJpeg ? 'jpg' : 'png';
-      const mimeType = isJpeg ? 'image/jpeg' : 'image/png';
+      let ext = 'webp';
+      let mimeType = 'image/webp';
+      if (finalBlob?.type) {
+        if (finalBlob.type.includes('jpeg') || finalBlob.type.includes('jpg')) {
+          ext = 'jpg';
+          mimeType = 'image/jpeg';
+        } else if (finalBlob.type.includes('png')) {
+          ext = 'png';
+          mimeType = 'image/png';
+        } else if (finalBlob.type.includes('webp')) {
+          ext = 'webp';
+          mimeType = 'image/webp';
+        }
+      } else if (defaultCardUrl) {
+        if (defaultCardUrl.endsWith('.jpg') || defaultCardUrl.endsWith('.jpeg')) {
+          ext = 'jpg';
+          mimeType = 'image/jpeg';
+        } else if (defaultCardUrl.endsWith('.png')) {
+          ext = 'png';
+          mimeType = 'image/png';
+        }
+      }
+
       const fileName = `${coupleTitle}_Invitation_Card.${ext}`;
 
       // Save image preview URL for modal

@@ -46,17 +46,35 @@ export async function getInvitationCardJpeg(req, res) {
     if (!inquiryId) return res.status(400).json({ error: 'Inquiry ID is required' });
 
     const cleanInquiryId = String(inquiryId).replace(/[^a-zA-Z0-9_-]/g, '');
-    const reg = await Registration.findOne({ inquiryId: { $regex: new RegExp(`^${cleanInquiryId}$`, 'i') } });
+    let reg = await Registration.findOne({ inquiryId: { $regex: new RegExp(`^${cleanInquiryId}$`, 'i') } });
+    if (!reg) {
+      try {
+        const { getOct25Database } = await import('../../db/megaEventDb.js');
+        reg = await getOct25Database().Registration.findOne({ inquiryId: { $regex: new RegExp(`^${cleanInquiryId}$`, 'i') } });
+      } catch {}
+    }
     if (!reg) return res.status(404).json({ error: 'Registration not found' });
 
     // Fetch Event details
-    const event = await Event.findOne({
+    let event = await Event.findOne({
       $or: [
         { id: reg.programId },
         { slug: reg.programId },
         { date: reg.programDate }
       ]
     }).lean();
+    if (!event) {
+      try {
+        const { getOct25Database } = await import('../../db/megaEventDb.js');
+        event = await getOct25Database().Event.findOne({
+          $or: [
+            { id: reg.programId },
+            { slug: reg.programId },
+            { date: reg.programDate }
+          ]
+        }).lean();
+      } catch {}
+    }
 
     // Ensure valid, hash-matched card exists on R2
     const cardResult = await invitationCardService.ensureInvitationCardImage(reg, event);

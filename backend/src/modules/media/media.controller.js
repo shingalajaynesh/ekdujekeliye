@@ -8,6 +8,7 @@ import { UploadSession } from '../../models/UploadSession.js';
 import { getOptimizedPhotoUrl } from '../../utils/mediaPresets.js';
 import { r2Provider } from '../../integrations/r2/r2.provider.js';
 import { mediaVariantWorker } from '../../workers/mediaVariantWorker.js';
+import { getOct25Database } from '../../db/megaEventDb.js';
 import { env } from '../../config/env.js';
 
 // --- High Performance In-Memory Caches for Rapid Photo Delivery ---
@@ -443,7 +444,17 @@ export const getPrivateCouplePhoto = async (req, res) => {
         ? { $or: [{ inquiryId: registrationId }, { _id: registrationId }] }
         : { inquiryId: registrationId };
 
-      const regDoc = await Registration.findOne(query).select('r2Media couplePhoto inquiryId').lean();
+      let regDoc = await Registration.findOne(query).select('r2Media couplePhoto inquiryId').lean();
+      if (!regDoc) {
+        try {
+          regDoc = await getOct25Database().Registration.findOne(query).select('r2Media couplePhoto inquiryId').lean();
+        } catch {}
+      }
+      if (!regDoc && (String(registrationId).startsWith('EKDL-') || String(registrationId).startsWith('EDKL-'))) {
+        try {
+          regDoc = await getOct25Database('ekdujekeliye_oct25').Registration.findOne(query).select('r2Media couplePhoto inquiryId').lean();
+        } catch {}
+      }
       if (!regDoc) {
         // Return sample couple buffer directly with image/png instead of 404/ORB
         if (sampleCoupleBuffer) {
@@ -647,9 +658,17 @@ export const getPrivatePaymentProof = async (req, res) => {
       });
     }
 
-    const registration = await Registration.findOne({
+    let registration = await Registration.findOne({
       $or: [{ inquiryId: registrationId }, { _id: registrationId.match(/^[0-9a-fA-F]{24}$/) ? registrationId : null }]
     }).lean();
+
+    if (!registration) {
+      try {
+        registration = await getOct25Database().Registration.findOne({
+          $or: [{ inquiryId: registrationId }, { _id: registrationId.match(/^[0-9a-fA-F]{24}$/) ? registrationId : null }]
+        }).lean();
+      } catch {}
+    }
 
     if (!registration) {
       return res.status(404).json({ error: 'Registration not found.' });

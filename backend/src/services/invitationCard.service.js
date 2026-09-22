@@ -8,6 +8,7 @@ import { eventService } from '../modules/events/event.service.js';
 import { storageService } from './storage.service.js';
 import { r2Provider } from '../integrations/r2/r2.provider.js';
 import { formatToDDMMYYYY } from '../utils/dateFormat.js';
+import { getOct25Database } from '../db/megaEventDb.js';
 
 // In-Memory Template & SVG Caches for sub-10ms response times
 const transparentTemplateCache = new Map();
@@ -206,6 +207,11 @@ export class InvitationCardService {
     let reg = registrationOrInquiryId;
     if (typeof registrationOrInquiryId === 'string') {
       reg = await Registration.findOne({ inquiryId: { $regex: new RegExp(`^${registrationOrInquiryId}$`, 'i') } });
+      if (!reg) {
+        try {
+          reg = await getOct25Database().Registration.findOne({ inquiryId: { $regex: new RegExp(`^${registrationOrInquiryId}$`, 'i') } });
+        } catch {}
+      }
     }
     if (!reg) return null;
 
@@ -214,13 +220,17 @@ export class InvitationCardService {
       event = await eventService.getEventBySlug(reg.programId);
     }
     if (!event?.cardTemplate && !event?.cardTemplateUrl) {
-      const fresh = await Event.findOne({
-        $or: [
-          { id: reg.programId },
-          { slug: reg.programId },
-          ...(reg.programDate && reg.programDate !== 'TBD' ? [{ date: reg.programDate }] : [])
-        ]
-      }).lean();
+      const searchConditions = [
+        { id: reg.programId },
+        { slug: reg.programId },
+        ...(reg.programDate && reg.programDate !== 'TBD' ? [{ date: reg.programDate }] : [])
+      ];
+      let fresh = await Event.findOne({ $or: searchConditions }).lean();
+      if (!fresh) {
+        try {
+          fresh = await getOct25Database().Event.findOne({ $or: searchConditions }).lean();
+        } catch {}
+      }
       if (fresh && (fresh.cardTemplate || fresh.cardTemplateUrl)) {
         event = { ...(event || {}), ...fresh };
       }
@@ -306,11 +316,29 @@ export class InvitationCardService {
     const cacheKey = `${tplUrl}_${hX}_${hY}_${hW}_${hH}`;
     let transparentTemplateBuf = transparentTemplateCache.get(cacheKey) || null;
 
-    if (!transparentTemplateBuf && tplUrl && tplUrl.startsWith('http')) {
+    if (!transparentTemplateBuf && tplUrl) {
       try {
-        const res = await fetch(tplUrl);
-        if (res.ok) {
-          const templateBuf = Buffer.from(await res.arrayBuffer());
+        let templateBuf = null;
+        if (tplUrl.includes('r2.dev') || tplUrl.startsWith('event-assets/')) {
+          const key = tplUrl.includes('r2.dev/') ? tplUrl.split('r2.dev/')[1] : tplUrl;
+          try {
+            templateBuf = await r2Provider.getObjectBuffer({
+              bucket: r2Provider.publicBucket,
+              key
+            });
+          } catch (r2Err) {
+            console.warn('[InvitationCardService] Error loading template from R2 directly:', r2Err.message);
+          }
+        }
+
+        if (!templateBuf && tplUrl.startsWith('http')) {
+          const res = await fetch(tplUrl);
+          if (res.ok) {
+            templateBuf = Buffer.from(await res.arrayBuffer());
+          }
+        }
+
+        if (templateBuf) {
           const { data: tplPixels } = await sharp(templateBuf)
             .resize(width, height, { fit: 'fill' })
             .ensureAlpha()
@@ -463,6 +491,11 @@ export class InvitationCardService {
     let reg = registrationOrInquiryId;
     if (typeof registrationOrInquiryId === 'string') {
       reg = await Registration.findOne({ inquiryId: { $regex: new RegExp(`^${registrationOrInquiryId}$`, 'i') } });
+      if (!reg) {
+        try {
+          reg = await getOct25Database().Registration.findOne({ inquiryId: { $regex: new RegExp(`^${registrationOrInquiryId}$`, 'i') } });
+        } catch {}
+      }
     }
     if (!reg) return null;
 
@@ -474,7 +507,12 @@ export class InvitationCardService {
       if (event?.id) searchConditions.push({ id: event.id });
       if (event?.slug) searchConditions.push({ slug: event.slug });
 
-      const freshEvent = await Event.findOne({ $or: searchConditions }).lean();
+      let freshEvent = await Event.findOne({ $or: searchConditions }).lean();
+      if (!freshEvent) {
+        try {
+          freshEvent = await getOct25Database().Event.findOne({ $or: searchConditions }).lean();
+        } catch {}
+      }
       if (freshEvent) {
         event = { ...(event || {}), ...freshEvent };
       }

@@ -22,6 +22,8 @@ export function InvitationCardPreview({
   submission,
   coupleDisplayName
 }: InvitationCardPreviewProps) {
+  const [imageLoaded, setImageLoaded] = React.useState(false);
+
   return (
     <>
       {/* Title Header */}
@@ -41,6 +43,14 @@ export function InvitationCardPreview({
         className="overflow-hidden rounded-2xl border border-stone-300 shadow-xl max-w-full relative bg-stone-950 flex items-center justify-center"
         style={{ width: '300px', height: '533px' }}
       >
+        {/* Loading Spinner / Skeleton */}
+        {!hasAdjusted && !imageLoaded && (
+          <div className="absolute inset-0 bg-stone-900 flex flex-col items-center justify-center gap-3 p-4 text-center z-10">
+            <div className="w-8 h-8 border-2 border-amber-500/30 border-t-amber-400 rounded-full animate-spin" />
+            <span className="text-xs font-medium text-amber-200/80">Loading invitation card...</span>
+          </div>
+        )}
+
         <canvas
           ref={setCanvasRef}
           style={{ width: '300px', height: '533px' }}
@@ -71,23 +81,32 @@ export function InvitationCardPreview({
             }
             alt="Personalized Invitation Card"
             loading="eager"
+            onLoad={() => setImageLoaded(true)}
             style={{ width: '300px', height: '533px' }}
-            className="mx-auto block bg-stone-950 object-contain"
+            className={`mx-auto block bg-stone-950 object-contain transition-opacity duration-300 ${
+              imageLoaded ? 'opacity-100' : 'opacity-0'
+            }`}
           />
         ) : canvasDataUrl ? (
           <img
             src={canvasDataUrl}
             alt="Personalized Invitation Card"
+            onLoad={() => setImageLoaded(true)}
             style={{ width: '300px', height: '533px' }}
-            className="mx-auto block bg-stone-950 object-contain"
+            className={`mx-auto block bg-stone-950 object-contain transition-opacity duration-300 ${
+              imageLoaded ? 'opacity-100' : 'opacity-0'
+            }`}
           />
         ) : (
           <img
             src={`${API_BASE_URL}/api/invitations/${encodeURIComponent(submission.inquiryId)}/card.jpg`}
             alt="Personalized Invitation Card"
             loading="eager"
+            onLoad={() => setImageLoaded(true)}
             style={{ width: '300px', height: '533px' }}
-            className="mx-auto block bg-stone-950 object-contain"
+            className={`mx-auto block bg-stone-950 object-contain transition-opacity duration-300 ${
+              imageLoaded ? 'opacity-100' : 'opacity-0'
+            }`}
           />
         )}
       </div>
