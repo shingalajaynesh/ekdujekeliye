@@ -215,32 +215,24 @@ import { communicationSchedulerService } from '../../services/communicationSched
 export const updateEvent = async (req, res) => {
   const { id } = req.params;
   try {
-    let event = await Event.findOne({
+    const eventQuery = {
       $or: [
         { id },
         { slug: id },
         { date: id },
         ...(typeof id === 'string' && id.match(/^[0-9a-fA-F]{24}$/) ? [{ _id: id }] : [])
       ]
-    });
-    let isOct25 = false;
-    if (!event) {
-      try {
-        event = await getOct25Database().Event.findOne({
-          $or: [
-            { id },
-            { slug: id },
-            { date: id },
-            ...(typeof id === 'string' && id.match(/^[0-9a-fA-F]{24}$/) ? [{ _id: id }] : [])
-          ]
-        });
-        if (event) isOct25 = true;
-      } catch {
-        event = null;
-      }
+    };
+    let event = await Event.findOne(eventQuery);
+    let oct25Event = null;
+    try {
+      oct25Event = await getOct25Database().Event.findOne(eventQuery);
+    } catch {
+      oct25Event = null;
     }
-    if (!event) return res.status(404).json({ error: 'Event program not found.' });
-
+    const isOct25 = Boolean(oct25Event || event?.isMegaEvent || event?.targetDatabase === env.OCT25_DB_NAME);
+    if (!event && !oct25Event) return res.status(404).json({ error: 'Event program not found.' });
+    if (!event && oct25Event) event = oct25Event;
 
     const previousDate = event.date;
     const previousTime = event.time;
@@ -331,8 +323,14 @@ export const updateEvent = async (req, res) => {
     }
     updates.bookingsCount = approvedCount;
 
-    Object.assign(event, updates);
-    await event.save();
+    if (event) {
+      Object.assign(event, updates);
+      await event.save();
+    }
+    if (oct25Event) {
+      Object.assign(oct25Event, updates);
+      await oct25Event.save();
+    }
     eventService.invalidateCache();
     invalidateDashboardCache();
 
@@ -583,47 +581,50 @@ export const updateEventVisibility = async (req, res) => {
   const { visibleToPublic, visibleToStaff, visibleToAdmin } = req.body;
 
   try {
-    let event = await Event.findOne({
+    const query = {
       $or: [
         { id },
         { slug: id },
         { date: id },
         ...(typeof id === 'string' && id.match(/^[0-9a-fA-F]{24}$/) ? [{ _id: id }] : [])
       ]
-    });
+    };
 
-    let isOct25 = false;
-    if (!event) {
-      try {
-        event = await getOct25Database().Event.findOne({
-          $or: [
-            { id },
-            { slug: id },
-            { date: id },
-            ...(typeof id === 'string' && id.match(/^[0-9a-fA-F]{24}$/) ? [{ _id: id }] : [])
-          ]
-        });
-        if (event) isOct25 = true;
-      } catch {
-        event = null;
-      }
+    let event = await Event.findOne(query);
+    let oct25Event = null;
+    try {
+      oct25Event = await getOct25Database().Event.findOne(query);
+    } catch {
+      oct25Event = null;
     }
 
-    if (!event) {
+    if (!event && !oct25Event) {
       return res.status(404).json({ error: 'Event not found.' });
     }
 
+    const updates = {};
     if (visibleToPublic !== undefined) {
-      event.visibleToPublic = Boolean(visibleToPublic);
+      updates.visibleToPublic = Boolean(visibleToPublic);
     }
     if (visibleToStaff !== undefined) {
-      event.visibleToStaff = Boolean(visibleToStaff);
+      updates.visibleToStaff = Boolean(visibleToStaff);
     }
     if (visibleToAdmin !== undefined) {
-      event.visibleToAdmin = Boolean(visibleToAdmin);
+      updates.visibleToAdmin = Boolean(visibleToAdmin);
     }
 
-    await event.save();
+    if (event) {
+      Object.assign(event, updates);
+      await event.save();
+    }
+
+    if (oct25Event) {
+      Object.assign(oct25Event, updates);
+      await oct25Event.save();
+    }
+
+    const refEvent = oct25Event || event;
+
     eventService.invalidateCache();
     invalidateDashboardCache();
     clearSubmissionsCache();
@@ -632,11 +633,11 @@ export const updateEventVisibility = async (req, res) => {
       success: true,
       message: 'Event visibility updated successfully.',
       event: {
-        id: event.id,
-        name: event.name,
-        visibleToPublic: event.visibleToPublic,
-        visibleToStaff: event.visibleToStaff,
-        visibleToAdmin: event.visibleToAdmin
+        id: refEvent.id,
+        name: refEvent.name,
+        visibleToPublic: refEvent.visibleToPublic,
+        visibleToStaff: refEvent.visibleToStaff,
+        visibleToAdmin: refEvent.visibleToAdmin
       }
     });
   } catch (err) {

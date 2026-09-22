@@ -16,6 +16,8 @@ import { communicationSchedulerService } from '../../services/communicationSched
 import { mediaService } from '../media/media.service.js';
 import { warmRegistrationMediaCache, invalidateRegistrationMediaCache } from '../media/media.controller.js';
 import { resolveModelsForEvent, getOct25Database } from '../../db/megaEventDb.js';
+import { sendUtilityTemplate } from '../../integrations/whatsapp/whatsapp.service.js';
+import { formatToDDMMYYYY } from '../../utils/dateFormat.js';
 
 // High-speed In-Memory Query Cache for Admin Registrations List (Short 3s TTL to deduplicate concurrent parallel requests without persisting stale data)
 const submissionsQueryCache = new Map();
@@ -157,6 +159,37 @@ export const approveRegistration = async (req, res) => {
           await invitationCardService.ensureInvitationCardImage(sub, event);
         }
         await communicationSchedulerService.scheduleRegistrationLifecycle(sub, event);
+
+        // Automatically dispatch official WhatsApp digital pass confirmation to attendee
+        if (!sub.isVip) {
+          const recipientPhone = sub.phoneNumber || sub.husband?.phone || sub.wife?.phone || sub.husbandMobile || sub.wifeMobile;
+          if (recipientPhone) {
+            const customerName = `${sub.husbandName || ''} & ${sub.wifeName || ''}`.trim() || 'Respected Couple';
+            const eventName = event.name || sub.programName || 'Ek Duje Ke Liye Seminar';
+            const eventDate = formatToDDMMYYYY(event.date || sub.programDate) || '25-10-2026';
+            const eventTime = event.time || sub.programTime || '8:30 PM';
+            const venue = event.venue || 'Pandit Dindayal Upadhyay Indoor Stadium, Athwalines, Surat';
+            sendUtilityTemplate({
+              recipientPhone,
+              templateKey: 'edkl_payment_confirmed_pass_v1',
+              languageCode: 'en_US',
+              variables: {
+                customerName,
+                eventName,
+                eventDate,
+                eventTime,
+                venue,
+                registrationId: sub.inquiryId,
+                inquiryId: sub.inquiryId
+              },
+              idempotencyKey: `PAYMENT_CONFIRMED:${sub._id}:${Date.now()}`,
+              registrationId: sub._id,
+              eventId: sub.programId,
+              inquiryId: sub.inquiryId,
+              trigger: 'admin_manual_approval'
+            }).catch(err => console.warn(`[approveRegistration] WhatsApp confirmation notice for ${sub.inquiryId}:`, err.message));
+          }
+        }
       }
     } catch (passErr) {
       console.warn(`[approveRegistration] Pass/Card/Lifecycle generation notice for ${inquiryId}:`, passErr.message);

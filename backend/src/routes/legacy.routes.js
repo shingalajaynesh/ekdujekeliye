@@ -16,6 +16,9 @@ import {
   getPaymentStatus
 } from '../modules/payments/payment.controller.js';
 import {
+  handlePhonePeWebhook
+} from '../modules/payments/phonepe-payment.controller.js';
+import {
   handleVerification,
   handleEvents,
   getActiveTemplate,
@@ -61,6 +64,8 @@ legacyRouter.post('/api/payments/create-order', createOrder);
 legacyRouter.post('/api/payments/verify', verifyPayment);
 legacyRouter.get('/api/payments/status/:inquiryId', getPaymentStatus);
 legacyRouter.post('/api/webhooks/razorpay', handleRazorpayWebhook);
+legacyRouter.post('/api/webhooks/phonepe', handlePhonePeWebhook);
+legacyRouter.post('/api/webhook/phonepe', handlePhonePeWebhook);
 
 // ============================================================================
 // 3. Direct Legacy WhatsApp Webhooks & Templates

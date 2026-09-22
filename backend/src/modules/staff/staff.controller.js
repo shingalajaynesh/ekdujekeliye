@@ -32,12 +32,41 @@ const eventLookup = (id) => {
 };
 
 async function resolveStaffEvent(id) {
+  const isMega = Boolean(
+    id === 'prog-25oct-mega-seminar-2026' ||
+    id === 'couple-seminar-25-october-2026' ||
+    String(id).includes('25oct') ||
+    String(id).includes('2026-10-25') ||
+    String(id).includes('25-10-2026')
+  );
+
+  if (isMega && env.OCT25_DB_NAME) {
+    try {
+      const dedicated = getOct25Database();
+      const dedicatedEvent = await dedicated.Event.findOne(eventLookup(id)).lean();
+      if (dedicatedEvent) return { event: dedicatedEvent, RegistrationModel: dedicated.Registration };
+    } catch {}
+  }
+
   const primaryEvent = await Event.findOne(eventLookup(id)).lean();
-  if (primaryEvent) return { event: primaryEvent, RegistrationModel: Registration };
-  if (!env.OCT25_DB_NAME) return null;
-  const dedicated = getOct25Database();
-  const dedicatedEvent = await dedicated.Event.findOne(eventLookup(id)).lean();
-  return dedicatedEvent ? { event: dedicatedEvent, RegistrationModel: dedicated.Registration } : null;
+  if (primaryEvent) {
+    if ((primaryEvent.isMegaEvent || primaryEvent.targetDatabase === 'ekdujekeliye_oct25' || primaryEvent.id === 'prog-25oct-mega-seminar-2026') && env.OCT25_DB_NAME) {
+      try {
+        const dedicated = getOct25Database();
+        return { event: primaryEvent, RegistrationModel: dedicated.Registration };
+      } catch {}
+    }
+    return { event: primaryEvent, RegistrationModel: Registration };
+  }
+
+  if (env.OCT25_DB_NAME) {
+    try {
+      const dedicated = getOct25Database();
+      const dedicatedEvent = await dedicated.Event.findOne(eventLookup(id)).lean();
+      return dedicatedEvent ? { event: dedicatedEvent, RegistrationModel: dedicated.Registration } : null;
+    } catch {}
+  }
+  return null;
 }
 
 /**
@@ -111,7 +140,17 @@ export const getStaffEvents = async (req, res) => {
       projection
     ).lean();
 
-    const combined = [...primaryEvents, ...oct25Events];
+    // Deduplicate between primary and dedicated DB, prioritizing dedicated DB
+    const eventMap = new Map();
+    for (const p of primaryEvents) {
+      const key = p.id || p.slug;
+      if (key) eventMap.set(key, p);
+    }
+    for (const p of oct25Events || []) {
+      const key = p.id || p.slug;
+      if (key) eventMap.set(key, p);
+    }
+    const combined = Array.from(eventMap.values());
 
     // Sort: earliest date first
     combined.sort((a, b) => {

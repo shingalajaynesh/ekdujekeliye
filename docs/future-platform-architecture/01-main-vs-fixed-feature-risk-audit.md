@@ -10,7 +10,7 @@ The main repository is the only viable production foundation. It has stronger ev
 |---|---|---|---|
 | Public event discovery | Dynamic Mongo events, public aggregation, event slugs | Static HTML plus JSON events | Keep main; remove remaining frontend fallback event data |
 | Registration | Event-scoped, capacity/duplicate validation, photo pipeline, inquiry ID | Booking object with client-supplied tier/event fields | Keep main; extend contacts and couple ownership |
-| Payment | Razorpay order, signature/webhook, ledger, reconciliation concepts | Mixed Razorpay/UPI/PPP logic with unsafe fallbacks | Keep main only |
+| Payment | Razorpay order, signature/webhook, ledger, reconciliation concepts | Mixed Razorpay/TrueUPI logic with isolated event bounds | Keep main only |
 | Pass/invitation | Signed QR, invitation rendering, stable public links | Pass pages and frames without equivalent trust boundary | Keep main; reuse product presentation ideas only |
 | Scanner | Signed online/offline flow, encrypted local package, sync IDs | Staff PIN and offline roster | Keep main; add staff/device/event assignment |
 | Client dashboard | Not yet present | History, total spend, attendance, gift summary | Rebuild product in main using authenticated ownership |

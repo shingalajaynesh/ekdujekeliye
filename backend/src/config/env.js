@@ -189,14 +189,17 @@ export const env = {
   OCT25_RAZORPAY_KEY_SECRET: readOptionalEnv('OCT25_RAZORPAY_KEY_SECRET'),
   OCT25_RAZORPAY_WEBHOOK_SECRET: readOptionalEnv('OCT25_RAZORPAY_WEBHOOK_SECRET'),
 
-  // PhonePe Dynamic UPI QR (ppp.net.in Merchant Console)
-  PHONEPE_PPP_ENABLED: process.env.PHONEPE_PPP_ENABLED !== 'false',
-  PHONEPE_PPP_API_KEY: readOptionalEnv('PHONEPE_PPP_API_KEY') || 'cmu394epy0001l9rrniubz7n9',
-  PHONEPE_PPP_PHONE: readOptionalEnv('PHONEPE_PPP_PHONE') || '9924904555',
-  PHONEPE_PPP_MERCHANT_ID: readOptionalEnv('PHONEPE_PPP_MERCHANT_ID') || 'M23S03VHZSCXE',
-  PHONEPE_PPP_STORE_ID: readOptionalEnv('PHONEPE_PPP_STORE_ID') || 'MS2601291440429724675776',
-  PHONEPE_PPP_VPA: readOptionalEnv('PHONEPE_PPP_VPA') || 'eqt2601873121@equitas',
-  PHONEPE_PPP_MERCHANT_NAME: readOptionalEnv('PHONEPE_PPP_MERCHANT_NAME') || 'VISHWASTRADING',
+  // PhonePe Dynamic UPI QR Gateway (TrueUPI prod.trueupi.me)
+  PHONEPE_ENABLED: process.env.PHONEPE_ENABLED !== 'false',
+  PHONEPE_BASE_URL: (readOptionalEnv('PHONEPE_BASE_URL') || 'https://prod.trueupi.me').replace(/\/+$/, ''),
+  PHONEPE_API_KEY: readOptionalEnv('PHONEPE_API_KEY') || 'cmuca482w0001nsmkilt7tpiu',
+  PHONEPE_PHONE: readOptionalEnv('PHONEPE_PHONE') || '9924904555',
+  PHONEPE_MERCHANT_ID: readOptionalEnv('PHONEPE_MERCHANT_ID') || 'M23S03VHZSCXE',
+  PHONEPE_GROUP_ID: readOptionalEnv('PHONEPE_GROUP_ID') || '19148660',
+  PHONEPE_STORE_ID: readOptionalEnv('PHONEPE_STORE_ID') || 'MS2601291440429724675776',
+  PHONEPE_VPA: readOptionalEnv('PHONEPE_VPA') || 'eqt2601873121@equitas',
+  PHONEPE_MERCHANT_NAME: readOptionalEnv('PHONEPE_MERCHANT_NAME') || 'VISHWASTRADING',
+  PHONEPE_WEBHOOK_SECRET: readOptionalEnv('PHONEPE_WEBHOOK_SECRET'),
 
   // Meta WhatsApp Cloud API
   META_GRAPH_API_VERSION,

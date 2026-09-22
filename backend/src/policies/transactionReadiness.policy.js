@@ -83,7 +83,7 @@ export class TransactionReadinessPolicy {
     );
 
     if (isMega25Oct) {
-      const isPhonePeReady = env.PHONEPE_PPP_ENABLED !== false && Boolean(env.PHONEPE_PPP_API_KEY);
+      const isPhonePeReady = env.PHONEPE_ENABLED !== false && Boolean(env.PHONEPE_API_KEY);
       const isRazorpayReady = Boolean(
         (env.OCT25_RAZORPAY_KEY_ID && env.OCT25_RAZORPAY_KEY_SECRET) ||
         (env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET)
