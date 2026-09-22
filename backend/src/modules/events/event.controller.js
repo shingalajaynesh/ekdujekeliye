@@ -230,6 +230,18 @@ export const updateEvent = async (req, res) => {
     } catch {
       oct25Event = null;
     }
+
+    // Cross-link by business id if document was matched by Mongo _id in one database
+    if (!event && oct25Event?.id) {
+      event = await Event.findOne({ id: oct25Event.id });
+    } else if (!oct25Event && event?.id) {
+      try {
+        oct25Event = await getOct25Database().Event.findOne({ id: event.id });
+      } catch {
+        oct25Event = null;
+      }
+    }
+
     const isOct25 = Boolean(oct25Event || event?.isMegaEvent || event?.targetDatabase === env.OCT25_DB_NAME);
     if (!event && !oct25Event) return res.status(404).json({ error: 'Event program not found.' });
     if (!event && oct25Event) event = oct25Event;
@@ -248,10 +260,20 @@ export const updateEvent = async (req, res) => {
     const previousPhotoOffsetY = event.photoOffsetY;
 
     const updates = { ...req.body };
+    delete updates._id;
+    delete updates.__v;
+    delete updates.createdAt;
+    delete updates.updatedAt;
     delete updates.id;
     delete updates.sequenceNumber;
     delete updates.archiveStats;
     delete updates.archiveStatus;
+    if (Array.isArray(updates.zones)) {
+      updates.zones = updates.zones.map(z => {
+        const { _id, ...rest } = z;
+        return rest;
+      });
+    }
     if (req.user?.role !== 'SUPER_ADMIN' && req.user?.role !== 'EVENT_ADMIN') {
       delete updates.visibleToPublic;
       delete updates.visibleToStaff;
@@ -327,7 +349,7 @@ export const updateEvent = async (req, res) => {
       Object.assign(event, updates);
       await event.save();
     }
-    if (oct25Event) {
+    if (oct25Event && String(oct25Event._id) !== String(event?._id)) {
       Object.assign(oct25Event, updates);
       await oct25Event.save();
     }
@@ -598,6 +620,16 @@ export const updateEventVisibility = async (req, res) => {
       oct25Event = null;
     }
 
+    if (!event && oct25Event?.id) {
+      event = await Event.findOne({ id: oct25Event.id });
+    } else if (!oct25Event && event?.id) {
+      try {
+        oct25Event = await getOct25Database().Event.findOne({ id: event.id });
+      } catch {
+        oct25Event = null;
+      }
+    }
+
     if (!event && !oct25Event) {
       return res.status(404).json({ error: 'Event not found.' });
     }
@@ -618,7 +650,7 @@ export const updateEventVisibility = async (req, res) => {
       await event.save();
     }
 
-    if (oct25Event) {
+    if (oct25Event && String(oct25Event._id) !== String(event?._id)) {
       Object.assign(oct25Event, updates);
       await oct25Event.save();
     }
