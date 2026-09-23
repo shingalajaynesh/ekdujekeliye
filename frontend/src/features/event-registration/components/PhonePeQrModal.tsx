@@ -390,14 +390,7 @@ export function PhonePeQrModal({
       setSecondsLeft(900);
       setUtrInput('');
 
-      // Auto-detect client device:
-      // Desktop / laptop users have QR dropdown expanded by default for scanning
-      // Mobile smartphone users have it collapsed by default
-      const isMobile = typeof window !== 'undefined' && (
-        window.innerWidth < 768 ||
-        /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent || '')
-      );
-      setShowQrCode(!isMobile);
+      setShowQrCode(false); // Dynamic QR code in dropdown is hidden by default on all devices; user can toggle to show
       loadQrDataRef.current();
 
       // Rapid initial auto-check after 1.5s
