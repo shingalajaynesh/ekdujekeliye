@@ -176,12 +176,12 @@ export function PhonePeQrModal({
   const [originalPrice, setOriginalPrice] = useState<number>(initialAmount);
   const [vpa, setVpa] = useState<string>('Q240427916@ybl');
   const [merchantName, setMerchantName] = useState<string>('SEVEN HEAVEN SUPER MART');
-  const [qrImageUrl, setQrImageUrl] = useState<string>('/images/seven_heaven_qr.jpg');
+  const [qrImageUrl, setQrImageUrl] = useState<string | null>(null);
   const [zoneName, setZoneName] = useState<string>(initialZoneName || '');
   const [gate, setGate] = useState<string>(initialGate || '');
 
-  // UI State: Default to showing the Seven Heaven QR code prominently
-  const [paymentMode, setPaymentMode] = useState<'qr' | 'apps'>('qr');
+  // UI State: Default mode adapts to device (phone = 1-Tap apps, desktop = Dynamic QR)
+  const [paymentMode, setPaymentMode] = useState<'qr' | 'apps'>('apps');
 
   // Promo Code State
   const [promoInput, setPromoInput] = useState<string>('');
@@ -216,26 +216,46 @@ export function PhonePeQrModal({
     const formattedAmount = Number(targetAmount).toFixed(2);
     let result = rawUri;
 
-    // Remove any mam parameter so Google Pay does not treat it as an open editable amount
+    // Remove any mam parameter so Google Pay and PhonePe do not treat amount as open/editable
     result = result.replace(/[?&]mam=[^&]*/g, '');
 
-    // 1. Ensure am is accurately set
+    // 1. Ensure am is accurately set with fixed 2 decimal places
     if (result.includes('am=')) {
       result = result.replace(/am=[^&]*/, `am=${formattedAmount}`);
     } else {
       result += (result.includes('?') ? '&' : '?') + `am=${formattedAmount}`;
     }
 
-    // 2. Ensure mode=02 (dynamic merchant checkout) so UPI apps freeze the amount
+    // 2. Ensure mode=02 (dynamic merchant checkout) which instructs UPI apps to freeze amount and note
     if (result.includes('mode=01')) {
       result = result.replace('mode=01', 'mode=02');
     } else if (!result.includes('mode=')) {
       result += `&mode=02`;
     }
 
-    // 3. Ensure tr (transaction reference) is set to inquiryId
+    // 3. Ensure tr (transaction reference) is strictly set to inquiryId
     if (inquiryId && !result.includes('tr=')) {
       result += `&tr=${encodeURIComponent(inquiryId)}`;
+    }
+
+    // 4. Ensure tn (transaction note) is strictly set to inquiryId
+    if (inquiryId && !result.includes('tn=')) {
+      result += `&tn=${encodeURIComponent(inquiryId)}`;
+    }
+
+    // 5. Ensure cu=INR is present
+    if (!result.includes('cu=')) {
+      result += `&cu=INR`;
+    }
+
+    // 6. Ensure mc=5411 (supermarket/grocery category)
+    if (!result.includes('mc=')) {
+      result += `&mc=5411`;
+    }
+
+    // 7. Ensure purpose=00 (standard transaction)
+    if (!result.includes('purpose=')) {
+      result += `&purpose=00`;
     }
 
     return result;
@@ -369,7 +389,15 @@ export function PhonePeQrModal({
       setVerifyNotice(null);
       setSecondsLeft(900);
       setUtrInput('');
-      setPaymentMode('qr'); // show Seven Heaven QR by default
+
+      // Auto-detect client device:
+      // Mobile smartphones prefer 1-Tap UPI Apps (PhonePe, GPay, etc.)
+      // Desktop / laptop browsers prefer scanning the Dynamic QR code with their mobile phone
+      const isMobile = typeof window !== 'undefined' && (
+        window.innerWidth < 768 ||
+        /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent || '')
+      );
+      setPaymentMode(isMobile ? 'apps' : 'qr');
       loadQrDataRef.current();
 
       // Rapid initial auto-check after 1.5s
@@ -723,20 +751,8 @@ export function PhonePeQrModal({
             </div>
           ) : (
             <>
-              {/* PAYMENT MODE SELECTOR (SCAN SEVEN HEAVEN QR vs 1-TAP UPI APPS) */}
+              {/* PAYMENT MODE SELECTOR (1-TAP UPI APPS vs DYNAMIC QR) */}
               <div className="flex rounded-xl bg-slate-100 p-1 border border-slate-200">
-                <button
-                  type="button"
-                  onClick={() => setPaymentMode('qr')}
-                  className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                    paymentMode === 'qr'
-                      ? 'bg-[#5f259f] text-white shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <QrScanIcon className="w-4 h-4" />
-                  <span>Scan Seven Heaven QR</span>
-                </button>
                 <button
                   type="button"
                   onClick={() => setPaymentMode('apps')}
@@ -749,29 +765,62 @@ export function PhonePeQrModal({
                   <span>⚡</span>
                   <span>1-Tap UPI Apps</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setPaymentMode('qr')}
+                  className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                    paymentMode === 'qr'
+                      ? 'bg-[#5f259f] text-white shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <QrScanIcon className="w-4 h-4" />
+                  <span>Scan Dynamic QR</span>
+                </button>
               </div>
 
-              {/* TAB 1: SCAN SEVEN HEAVEN QR (DEFAULT PROMINENT VIEW) */}
+              {/* TAB 1: SCAN DYNAMIC QR (DYNAMICALLY GENERATED, LOCKED AMOUNT & NOTE) */}
               {paymentMode === 'qr' && (
                 <div className="p-4 sm:p-5 text-center space-y-3 bg-white border border-purple-200 rounded-2xl shadow-xs animate-in fade-in duration-200">
-                  <div className="inline-block bg-white p-3 rounded-2xl border-2 border-purple-300 shadow-md text-center mx-auto">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src="/images/seven_heaven_qr.jpg"
-                      alt="Official PhonePe UPI QR Code - SEVEN HEAVEN SUPER MART"
-                      className="w-[210px] sm:w-[240px] h-auto max-h-[320px] rounded-xl mx-auto block object-contain shadow-xs"
-                      loading="eager"
-                    />
+                  <div className="inline-block bg-white p-3.5 sm:p-4 rounded-2xl border-2 border-purple-300 shadow-md text-center mx-auto transition-all">
+                    {loadingQr || !qrDataUrl ? (
+                      <div className="w-[200px] h-[200px] sm:w-[220px] sm:h-[220px] rounded-xl bg-purple-50/50 border border-dashed border-purple-200 flex flex-col items-center justify-center gap-2.5 mx-auto">
+                        <div className="w-7 h-7 border-2 border-purple-600 border-t-transparent rounded-full animate-spin" />
+                        <span className="text-[11px] font-semibold text-purple-700">Generating Dynamic QR...</span>
+                      </div>
+                    ) : (
+                      <div className="relative mx-auto inline-block">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={qrDataUrl}
+                          alt={`Dynamic UPI QR Code for ₹${amount} - ${merchantName}`}
+                          className="w-[200px] sm:w-[230px] h-auto rounded-xl mx-auto block object-contain shadow-2xs"
+                          loading="eager"
+                        />
+                        {/* Center PhonePe Verified Badge */}
+                        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                          <div className="w-8 h-8 rounded-lg bg-white p-1 shadow-md border border-purple-200 flex items-center justify-center">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src="/images/payment-icons/phonepe-icon.svg" alt="PhonePe" className="w-full h-full object-contain" />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
                     <div className="text-sm font-extrabold text-slate-900 mt-2.5 tracking-wide">
                       {merchantName}
                     </div>
-                    <div className="text-xs font-bold text-purple-700 mt-0.5">
-                      PhonePe Verified Business • Fixed Amount: ₹{amount}
+                    <div className="inline-flex items-center gap-1.5 text-xs font-bold text-purple-800 bg-purple-100 border border-purple-300 px-2.5 py-0.5 rounded-full mt-1">
+                      <LockIcon className="w-3 h-3 text-purple-700" />
+                      <span>Fixed Amount: ₹{amount} (Locked)</span>
+                    </div>
+                    <div className="text-[11px] font-mono text-slate-500 font-medium mt-1">
+                      Inquiry ID: <span className="font-bold text-slate-800">{inquiryId}</span>
                     </div>
                   </div>
 
-                  <p className="text-xs text-slate-600 font-medium px-2 max-w-sm mx-auto">
-                    Scan this QR code with <b>PhonePe, Google Pay, Paytm, BHIM</b>, or any banking UPI app on your phone to complete your payment of <b>₹{amount}</b>.
+                  <p className="text-xs text-slate-600 font-medium px-2 max-w-sm mx-auto leading-relaxed">
+                    Scan this dynamic QR code with <b>PhonePe, Google Pay, Paytm, BHIM</b>, or any banking UPI app. The payment amount (<b>₹{amount}</b>) and booking reference (<b>{inquiryId}</b>) are strictly locked.
                   </p>
 
                   <div className="bg-purple-50/70 border border-purple-200 rounded-xl p-2.5 flex items-center justify-between gap-2 max-w-sm mx-auto text-xs">
@@ -986,7 +1035,7 @@ export function PhonePeQrModal({
                       className="text-xs font-bold text-purple-700 hover:text-purple-900 underline flex items-center justify-center gap-1 mx-auto cursor-pointer"
                     >
                       <QrScanIcon className="w-3.5 h-3.5" />
-                      <span>Prefer to scan Seven Heaven QR on another phone/desktop?</span>
+                      <span>Prefer to scan Dynamic QR on another phone/desktop?</span>
                     </button>
                   </div>
                 </div>

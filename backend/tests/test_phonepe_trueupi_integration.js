@@ -60,7 +60,9 @@ export async function runTrueUpiIntegrationTests() {
       assert(uri.startsWith('upi://pay?'), 'Must start with upi://pay?');
       assert(uri.includes('am=1500.00'), 'Amount must be formatted as 1500.00');
       assert(uri.includes('tr=EKDL-TEST-001'), 'Transaction reference must be present');
-      assert(uri.includes('mode=02'), 'Mode 02 must be set to lock amount');
+      assert(uri.includes('tn=EKDL-TEST-001'), 'Transaction note must be locked to inquiry reference');
+      assert(uri.includes('mode=02'), 'Mode 02 must be set to lock amount and note');
+      assert(!uri.includes('mam='), 'Must not include mam parameter which allows editing');
     });
 
     // --------------------------------------------------------------------------

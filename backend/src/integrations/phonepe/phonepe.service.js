@@ -82,10 +82,10 @@ export class PhonePeService {
     const cleanInquiryId = String(inquiryId).trim().toUpperCase();
     const formattedAmount = Number(amount).toFixed(2);
 
-    // Standard NPCI UPI URI Specification with locked/fixed amount
-    // 1. Exclude 'mam' (minimum amount) because apps like Google Pay interpret 'mam' as an editable amount.
-    // 2. Include 'tr' (transaction reference) and 'mode=02' (dynamic merchant checkout) which instructs UPI apps to freeze the amount field.
-    let uri = `upi://pay?pa=${encodeURIComponent(cleanVpa)}&pn=${encodeURIComponent(cleanPayee)}&am=${formattedAmount}&cu=INR&tr=${encodeURIComponent(cleanInquiryId)}&tn=${encodeURIComponent(cleanInquiryId)}&mc=0000&mode=02&purpose=00`;
+    // Standard NPCI UPI URI Specification with strictly locked/fixed amount and note:
+    // 1. Exclude 'mam' (minimum amount) because Google Pay/PhonePe treat 'mam' as an editable amount.
+    // 2. Include 'tr' (transaction reference) and 'mode=02' (dynamic merchant checkout) which instructs UPI apps to freeze both amount and note.
+    let uri = `upi://pay?pa=${encodeURIComponent(cleanVpa)}&pn=${encodeURIComponent(cleanPayee)}&am=${formattedAmount}&cu=INR&tr=${encodeURIComponent(cleanInquiryId)}&tn=${encodeURIComponent(cleanInquiryId)}&mc=5411&mode=02&purpose=00`;
     return uri;
   }
 
