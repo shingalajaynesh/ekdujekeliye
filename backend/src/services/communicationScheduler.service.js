@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import mongoose from 'mongoose';
 import { env, normalizePhoneNumber, maskSecret } from '../config/env.js';
 import { Registration, hasOperationalWhatsappConsent } from '../models/Registration.js';
 import { Event } from '../models/Event.js';
@@ -9,6 +10,7 @@ import { ensureFeedbackToken } from '../modules/feedback/feedback.controller.js'
 import { invitationCardService } from './invitationCard.service.js';
 import { TEMPLATE_REGISTRY } from '../integrations/whatsapp/templateRegistry.js';
 import { formatToDDMMYYYY, parseDateToISO } from '../utils/dateFormat.js';
+import { resolveModelsForEvent, getOct25Database } from '../db/megaEventDb.js';
 
 let workerStartedAt = null;
 
@@ -436,7 +438,8 @@ export class CommunicationSchedulerService {
         ]
       };
       if (options.eventId && options.eventId !== 'all') {
-        const eventDoc = await Event.findOne({
+        const { Event: TargetEvent, Registration: TargetReg } = resolveModelsForEvent(options.eventId);
+        const eventDoc = await TargetEvent.findOne({
           $or: [
             { id: options.eventId },
             { slug: options.eventId },
@@ -446,7 +449,7 @@ export class CommunicationSchedulerService {
         }).lean();
         const eventIds = [options.eventId, eventDoc?.id, eventDoc?.slug, eventDoc?.date].filter(Boolean);
 
-        const eventRegs = await Registration.find({
+        const eventRegs = await TargetReg.find({
           $or: [
             { programId: { $in: eventIds } },
             ...(eventDoc?.date ? [{ programDate: eventDoc.date }] : [])
@@ -505,7 +508,17 @@ export class CommunicationSchedulerService {
 
         summary.processed++;
 
-      const registration = job.registrationId;
+      let registration = job.registrationId;
+      if (!registration || !registration._id) {
+        const { Registration: TargetReg } = resolveModelsForEvent(job.eventId || job.inquiryId);
+        registration = await TargetReg.findOne({
+          $or: [
+            ...(job.registrationId ? [{ _id: job.registrationId }] : []),
+            ...(job.inquiryId ? [{ inquiryId: job.inquiryId }] : [])
+          ]
+        });
+      }
+
       if (!registration || registration.isDeleted) {
         job.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
         job.lastErrorMessage = 'Registration record deleted or missing.';
@@ -524,7 +537,8 @@ export class CommunicationSchedulerService {
       }
 
       // Revalidate: Event status
-      const event = await Event.findOne({
+      const { Event: TargetEvent } = resolveModelsForEvent(job.eventId || registration.programId);
+      const event = await TargetEvent.findOne({
         $or: [{ id: job.eventId }, { slug: job.eventId }]
       });
 
@@ -851,7 +865,8 @@ export class CommunicationSchedulerService {
     if (!eventId || eventId === 'all') return { success: false, reason: 'INVALID_EVENT' };
 
     try {
-      const event = await Event.findOne({
+      const { Event: TargetEvent, Registration: TargetReg } = resolveModelsForEvent(eventId);
+      const event = await TargetEvent.findOne({
         $or: [{ id: eventId }, { slug: eventId }, { date: eventId }]
       }).lean();
 
@@ -861,7 +876,7 @@ export class CommunicationSchedulerService {
       }
 
       const matchedIds = [event.id, event.slug, eventId].filter(Boolean);
-      const confirmedRegs = await Registration.find({
+      const confirmedRegs = await TargetReg.find({
         $or: [
           { programId: { $in: matchedIds } },
           ...(event.date ? [{ programDate: event.date }] : [])
@@ -874,11 +889,12 @@ export class CommunicationSchedulerService {
 
       const confirmedInquiryIds = new Set(confirmedRegs.map(r => r.inquiryId));
 
-      // Orphan cleanup: Cancel queued messages under this event whose registrations are no longer approved in this event
+      // Orphan cleanup: Cancel queued messages under this event whose registrations are no longer approved in this event (strictly preserve pending payment reminders!)
       await WhatsappMessage.updateMany(
         {
           eventId: { $in: matchedIds },
           status: WHATSAPP_MESSAGE_STATUSES.QUEUED,
+          messageType: { $ne: 'payment_pending' },
           inquiryId: { $nin: Array.from(confirmedInquiryIds) }
         },
         {

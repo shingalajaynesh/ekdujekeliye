@@ -9,6 +9,7 @@ import { communicationSchedulerService } from '../../../services/communicationSc
 import { sendUtilityTemplate, normalizePhoneNumber, maskPhoneNumber } from '../../../integrations/whatsapp/whatsapp.service.js';
 import { ensureFeedbackToken } from '../../feedback/feedback.controller.js';
 import { formatToDDMMYYYY, parseDateToISO } from '../../../utils/dateFormat.js';
+import { runPaymentReminders } from '../../../jobs/paymentReminders.job.js';
 
 /**
  * Calculate Local Midnight (00:00 Asia/Kolkata) on the calendar day following the event date
@@ -359,6 +360,11 @@ export const triggerPostEventSend = async (req, res) => {
 export const runSchedulerWorker = async (req, res) => {
   try {
     const { simulatedNow, eventId, forceRun } = req.body || {};
+    try {
+      await runPaymentReminders();
+    } catch (remErr) {
+      console.warn('[runSchedulerWorker] Warning running payment reminders:', remErr.message);
+    }
     const summary = await communicationSchedulerService.processScheduledJobs({ simulatedNow, eventId, forceRun: forceRun ?? true });
     if (summary?.reason === 'CONCURRENCY_LOCK_ACTIVE') {
       return res.json({

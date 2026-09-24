@@ -7,6 +7,7 @@ import { Registration } from '../../models/Registration.js';
 import { whatsappTemplateService } from './whatsappTemplate.service.js';
 import { invitationCardService } from '../../services/invitationCard.service.js';
 import { formatToDDMMYYYY } from '../../utils/dateFormat.js';
+import { resolveModelsForEvent, getOct25Database } from '../../db/megaEventDb.js';
 
 // In-Memory cache of Meta template statuses (refreshed every 5 minutes)
 let metaTemplateStatusCache = new Map();
@@ -183,13 +184,26 @@ export async function sendWhatsAppMessage(rawParams = {}) {
   // 4. Opt-Out & Opt-In Verification from Database
   if (registrationId || inquiryId || normalizedPhone) {
     try {
-      const reg = await Registration.findOne({
+      let reg = await Registration.findOne({
         $or: [
           ...(registrationId ? [{ _id: registrationId }] : []),
           ...(inquiryId ? [{ inquiryId }] : []),
           { phoneNumber: normalizedPhone }
         ]
       }).lean();
+
+      if (!reg && (eventId === 'prog-25oct-mega-seminar-2026' || (typeof inquiryId === 'string' && inquiryId.startsWith('EKDL-')))) {
+        try {
+          const oct25 = getOct25Database();
+          reg = await oct25.Registration.findOne({
+            $or: [
+              ...(registrationId ? [{ _id: registrationId }] : []),
+              ...(inquiryId ? [{ inquiryId }] : []),
+              { phoneNumber: normalizedPhone }
+            ]
+          }).lean();
+        } catch (_) {}
+      }
 
       if (reg) {
         if (reg.whatsappOptOutAt) {
@@ -310,7 +324,8 @@ export async function sendWhatsAppMessage(rawParams = {}) {
   const clean10Phone = normalizedPhone.replace(/^91/, '');
   let targetRegistration = null;
   try {
-    const registrations = await Registration.find({
+    const { Registration: TargetReg } = resolveModelsForEvent(eventId || inquiryId);
+    const registrations = await TargetReg.find({
       $or: [
         ...(registrationId ? [{ _id: registrationId }] : []),
         ...(inquiryId ? [{ inquiryId }] : []),
