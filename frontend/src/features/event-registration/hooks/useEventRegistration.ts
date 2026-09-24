@@ -174,10 +174,13 @@ export function useEventRegistration() {
     }
   };
 
+  // Temporarily turned off PhonePe modal; defaulting to Razorpay checkout system per user request.
+  // Can be re-enabled via NEXT_PUBLIC_PHONEPE_ENABLED='true' or by switching this flag back.
   const isPhonePeEvent = Boolean(
-    event?.id === 'prog-25oct-mega-seminar-2026' ||
-    event?.slug === 'couple-seminar-25-october-2026' ||
-    (event?.id && event.id.includes('25oct'))
+    process.env.NEXT_PUBLIC_PHONEPE_ENABLED === 'true' &&
+    (event?.id === 'prog-25oct-mega-seminar-2026' ||
+     event?.slug === 'couple-seminar-25-october-2026' ||
+     (event?.id && event.id.includes('25oct')))
   );
 
   const openRazorpayCheckout = async (inquiryId: string, token?: string) => {
