@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { env } from '../../../config/env.js';
 import { Event } from '../../../models/Event.js';
 import { Registration } from '../../../models/Registration.js';
+import { resolveModelsForEvent, getOct25Database } from '../../../db/megaEventDb.js';
 import { WhatsappMessage, WHATSAPP_MESSAGE_STATUSES } from '../../../models/WhatsappMessage.js';
 import { communicationSchedulerService } from '../../../services/communicationScheduler.service.js';
 import { sendUtilityTemplate, normalizePhoneNumber, maskPhoneNumber } from '../../../integrations/whatsapp/whatsapp.service.js';
@@ -40,12 +41,28 @@ export const triggerGalleryReady = async (req, res) => {
       ).catch(() => {});
     }
 
-    const attendees = await Registration.find({
-      programId: eventId,
-      status: 'approved',
-      $or: [{ attendance: 'PRESENT' }, { attendance: 'present' }, { attendance: true }],
-      whatsappOptIn: true,
-      isDeleted: false
+    const isMega = Boolean(
+      eventId === 'prog-25oct-mega-seminar-2026' ||
+      eventId === 'couple-seminar-25-october-2026' ||
+      eventId === '2026-10-25' ||
+      eventId === '25-10-2026' ||
+      (typeof eventId === 'string' && eventId.includes('25oct'))
+    );
+    const TargetReg = resolveModelsForEvent(eventId).Registration;
+
+    const attendees = await TargetReg.find({
+      $and: [
+        {
+          $or: [
+            { programId: { $in: [eventId, 'prog-25oct-mega-seminar-2026', 'couple-seminar-25-october-2026'] } },
+            ...(isMega ? [{ programDate: { $in: ['2026-10-25', '25-10-2026'] } }] : [])
+          ]
+        },
+        { status: 'approved' },
+        { $or: [{ attendance: 'PRESENT' }, { attendance: 'present' }, { attendance: true }] },
+        { whatsappOptIn: true },
+        { isDeleted: false }
+      ]
     }).lean();
 
     let queuedCount = 0;
@@ -107,7 +124,21 @@ export const triggerGalleryReady = async (req, res) => {
 export const getPostEventStatus = async (req, res) => {
   const { eventId } = req.params;
   try {
-    const event = await Event.findOne({ $or: [{ id: eventId }, { slug: eventId }] }).lean();
+    let event = await Event.findOne({ $or: [{ id: eventId }, { slug: eventId }] }).lean();
+    const isMega = Boolean(
+      eventId === 'prog-25oct-mega-seminar-2026' ||
+      eventId === 'couple-seminar-25-october-2026' ||
+      eventId === '2026-10-25' ||
+      eventId === '25-10-2026' ||
+      (typeof eventId === 'string' && eventId.includes('25oct'))
+    );
+    if (!event && isMega) {
+      try {
+        event = await getOct25Database().Event.findOne({ $or: [{ id: eventId }, { slug: eventId }] }).lean();
+      } catch {
+        event = null;
+      }
+    }
     if (!event) return res.status(404).json({ error: 'Event not found.' });
 
     const midnightAt = calculateEventMidnightIST(event.date);
@@ -115,15 +146,28 @@ export const getPostEventStatus = async (req, res) => {
     const isPastMidnight = midnightAt ? now >= midnightAt : false;
 
     // Count PRESENT attendees
+    const TargetReg = resolveModelsForEvent(eventId).Registration;
     const matchEvent = {
-      programId: { $in: [event.id, event.slug, event.date].filter(Boolean) },
-      status: 'approved',
-      $or: [{ attendance: 'PRESENT' }, { attendance: 'present' }, { attendance: true }],
-      isDeleted: false
+      $and: [
+        {
+          $or: [
+            { programId: { $in: [event.id, event.slug, event.date, eventId].filter(Boolean) } },
+            ...(isMega ? [{ programDate: { $in: ['2026-10-25', '25-10-2026'] } }] : [])
+          ]
+        },
+        { status: 'approved' },
+        { $or: [{ attendance: 'PRESENT' }, { attendance: 'present' }, { attendance: true }] },
+        { isDeleted: false }
+      ]
     };
 
-    const presentCount = await Registration.countDocuments(matchEvent);
-    const eligibleWhatsappCount = await Registration.countDocuments({ ...matchEvent, whatsappOptIn: true });
+    const presentCount = await TargetReg.countDocuments(matchEvent);
+    const eligibleWhatsappCount = await TargetReg.countDocuments({
+      $and: [
+        matchEvent,
+        { whatsappOptIn: true }
+      ]
+    });
 
     const alreadySentCount = await WhatsappMessage.countDocuments({
       eventId: { $in: [event.id, event.slug] },
@@ -184,7 +228,21 @@ export const triggerPostEventSend = async (req, res) => {
   if (!eventId) return res.status(400).json({ error: 'Event ID is required.' });
 
   try {
-    const event = await Event.findOne({ $or: [{ id: eventId }, { slug: eventId }] }).lean();
+    let event = await Event.findOne({ $or: [{ id: eventId }, { slug: eventId }] }).lean();
+    const isMega = Boolean(
+      eventId === 'prog-25oct-mega-seminar-2026' ||
+      eventId === 'couple-seminar-25-october-2026' ||
+      eventId === '2026-10-25' ||
+      eventId === '25-10-2026' ||
+      (typeof eventId === 'string' && eventId.includes('25oct'))
+    );
+    if (!event && isMega) {
+      try {
+        event = await getOct25Database().Event.findOne({ $or: [{ id: eventId }, { slug: eventId }] }).lean();
+      } catch {
+        event = null;
+      }
+    }
     if (!event) return res.status(404).json({ error: 'Event not found.' });
 
     // Persist photoLink to event for future reference
@@ -207,12 +265,20 @@ export const triggerPostEventSend = async (req, res) => {
     }
 
     // Strictly PRESENT attendees only
-    const attendees = await Registration.find({
-      programId: { $in: [event.id, event.slug, event.date].filter(Boolean) },
-      status: 'approved',
-      $or: [{ attendance: 'PRESENT' }, { attendance: 'present' }, { attendance: true }],
-      whatsappOptIn: true,
-      isDeleted: false
+    const TargetReg = resolveModelsForEvent(eventId).Registration;
+    const attendees = await TargetReg.find({
+      $and: [
+        {
+          $or: [
+            { programId: { $in: [event.id, event.slug, event.date, eventId].filter(Boolean) } },
+            ...(isMega ? [{ programDate: { $in: ['2026-10-25', '25-10-2026'] } }] : [])
+          ]
+        },
+        { status: 'approved' },
+        { $or: [{ attendance: 'PRESENT' }, { attendance: 'present' }, { attendance: true }] },
+        { whatsappOptIn: true },
+        { isDeleted: false }
+      ]
     }).lean();
 
     let queuedCount = 0;
@@ -323,7 +389,14 @@ export const resendMessage = async (req, res) => {
   }
 
   try {
-    const reg = await Registration.findOne({ inquiryId: { $regex: new RegExp(`^${inquiryId.trim()}$`, 'i') } });
+    let reg = await Registration.findOne({ inquiryId: { $regex: new RegExp(`^${inquiryId.trim()}$`, 'i') } });
+    if (!reg) {
+      try {
+        reg = await getOct25Database().Registration.findOne({ inquiryId: { $regex: new RegExp(`^${inquiryId.trim()}$`, 'i') } });
+      } catch {
+        reg = null;
+      }
+    }
     if (!reg) return res.status(404).json({ error: 'Registration record not found.' });
 
     // Cooldown check: 2 minutes cooldown between manual resends for same template & inquiry
@@ -340,7 +413,14 @@ export const resendMessage = async (req, res) => {
       });
     }
 
-    const event = await Event.findOne({ $or: [{ id: reg.programId }, { slug: reg.programId }] });
+    let event = await Event.findOne({ $or: [{ id: reg.programId }, { slug: reg.programId }] });
+    if (!event && (reg.programId === 'prog-25oct-mega-seminar-2026' || reg.programId?.includes('25oct') || reg.programDate === '2026-10-25')) {
+      try {
+        event = await getOct25Database().Event.findOne({ $or: [{ id: reg.programId }, { slug: reg.programId }] });
+      } catch {
+        event = null;
+      }
+    }
     const customerName = `${reg.husbandName || ''} & ${reg.wifeName || ''}`.trim() || 'Respected Couple';
 
     const sendRes = await sendUtilityTemplate({
@@ -388,7 +468,7 @@ export const retryEventFailedMessages = async (req, res) => {
     };
 
     if (eventId && eventId !== 'all') {
-      const event = await Event.findOne({
+      let event = await Event.findOne({
         $or: [
           { id: eventId },
           { slug: eventId },
@@ -396,12 +476,32 @@ export const retryEventFailedMessages = async (req, res) => {
           ...(mongoose.isValidObjectId(eventId) ? [{ _id: eventId }] : [])
         ]
       }).lean();
+      const isMega = Boolean(
+        eventId === 'prog-25oct-mega-seminar-2026' ||
+        eventId === 'couple-seminar-25-october-2026' ||
+        eventId === '2026-10-25' ||
+        eventId === '25-10-2026' ||
+        (typeof eventId === 'string' && eventId.includes('25oct'))
+      );
+      if (!event && isMega) {
+        try {
+          event = await getOct25Database().Event.findOne({ $or: [{ id: eventId }, { slug: eventId }] }).lean();
+        } catch {
+          event = null;
+        }
+      }
       const eventIds = [eventId, event?.id, event?.slug, event?.date].filter(Boolean);
+      if (isMega) {
+        ['prog-25oct-mega-seminar-2026', 'couple-seminar-25-october-2026'].forEach(id => {
+          if (!eventIds.includes(id)) eventIds.push(id);
+        });
+      }
 
-      const eventRegs = await Registration.find({
+      const TargetReg = resolveModelsForEvent(eventId).Registration;
+      const eventRegs = await TargetReg.find({
         $or: [
           { programId: { $in: eventIds } },
-          ...(event?.date ? [{ programDate: event.date }] : [])
+          ...(isMega ? [{ programDate: { $in: ['2026-10-25', '25-10-2026'] } }] : (event?.date ? [{ programDate: event.date }] : []))
         ],
         isDeleted: { $ne: true }
       }).select('_id inquiryId').lean();
@@ -464,12 +564,24 @@ export const retryEventFailedMessages = async (req, res) => {
 
       // If this is a pending payment reminder but the attendee has already paid, cancel it to avoid spamming
       if (msg.messageType === 'payment_pending') {
-        const reg = await Registration.findOne({
+        let reg = await Registration.findOne({
           $or: [
             ...(msg.registrationId ? [{ _id: msg.registrationId }] : []),
             ...(msg.inquiryId ? [{ inquiryId: msg.inquiryId }] : [])
           ]
         }).lean();
+        if (!reg) {
+          try {
+            reg = await getOct25Database().Registration.findOne({
+              $or: [
+                ...(msg.registrationId ? [{ _id: msg.registrationId }] : []),
+                ...(msg.inquiryId ? [{ inquiryId: msg.inquiryId }] : [])
+              ]
+            }).lean();
+          } catch {
+            reg = null;
+          }
+        }
         if (reg && (reg.status === 'approved' || reg.payment?.status === 'captured')) {
           msg.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
           await WhatsappMessage.updateOne(

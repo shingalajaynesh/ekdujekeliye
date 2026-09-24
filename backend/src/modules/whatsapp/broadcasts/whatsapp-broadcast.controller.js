@@ -3,6 +3,7 @@ import path from 'path';
 import { env } from '../../../config/env.js';
 import { Event } from '../../../models/Event.js';
 import { Registration } from '../../../models/Registration.js';
+import { resolveModelsForEvent, getOct25Database } from '../../../db/megaEventDb.js';
 import { WhatsappMessage, WHATSAPP_MESSAGE_STATUSES } from '../../../models/WhatsappMessage.js';
 import { WhatsappConversation } from '../../../models/WhatsappConversation.js';
 import { sendUtilityTemplate, normalizePhoneNumber, maskPhoneNumber } from '../../../integrations/whatsapp/whatsapp.service.js';
@@ -17,7 +18,24 @@ export const previewBroadcastAudience = async (req, res) => {
   if (!eventId) return res.status(400).json({ error: 'eventId is required.' });
 
   try {
-    const match = { programId: eventId, isDeleted: false };
+    const isMega = Boolean(
+      eventId === 'prog-25oct-mega-seminar-2026' ||
+      eventId === 'couple-seminar-25-october-2026' ||
+      eventId === '2026-10-25' ||
+      eventId === '25-10-2026' ||
+      (typeof eventId === 'string' && eventId.includes('25oct'))
+    );
+    const TargetReg = resolveModelsForEvent(eventId).Registration;
+
+    const match = { isDeleted: false };
+    if (!isMega) {
+      match.programId = eventId;
+    } else {
+      match.$or = [
+        { programId: { $in: [eventId, 'prog-25oct-mega-seminar-2026', 'couple-seminar-25-october-2026'] } },
+        { programDate: { $in: ['2026-10-25', '25-10-2026'] } }
+      ];
+    }
     if (audience === 'ALL_CONFIRMED') match.status = 'approved';
     if (audience === 'PAYMENT_PENDING') match.status = { $in: ['pending', 'inquiry'] };
     if (audience === 'ATTENDED') {
@@ -25,10 +43,10 @@ export const previewBroadcastAudience = async (req, res) => {
       match.$or = [{ attendance: 'PRESENT' }, { attendance: 'present' }, { attendance: true }];
     }
 
-    const totalRegistrations = await Registration.countDocuments(match);
-    const eligibleCount = await Registration.countDocuments({ ...match, whatsappOptIn: true, phoneNumber: { $exists: true, $ne: '' } });
-    const optedOutCount = await Registration.countDocuments({ ...match, whatsappOptIn: false });
-    const missingPhoneCount = await Registration.countDocuments({ ...match, $or: [{ phoneNumber: '' }, { phoneNumber: null }] });
+    const totalRegistrations = await TargetReg.countDocuments(match);
+    const eligibleCount = await TargetReg.countDocuments({ ...match, whatsappOptIn: true, phoneNumber: { $exists: true, $ne: '' } });
+    const optedOutCount = await TargetReg.countDocuments({ ...match, whatsappOptIn: false });
+    const missingPhoneCount = await TargetReg.countDocuments({ ...match, $or: [{ phoneNumber: '' }, { phoneNumber: null }] });
 
     res.json({
       success: true,
@@ -54,7 +72,24 @@ export const createEventBroadcast = async (req, res) => {
   }
 
   try {
-    const match = { programId: eventId, isDeleted: false, whatsappOptIn: true, phoneNumber: { $exists: true, $ne: '' } };
+    const isMega = Boolean(
+      eventId === 'prog-25oct-mega-seminar-2026' ||
+      eventId === 'couple-seminar-25-october-2026' ||
+      eventId === '2026-10-25' ||
+      eventId === '25-10-2026' ||
+      (typeof eventId === 'string' && eventId.includes('25oct'))
+    );
+    const TargetReg = resolveModelsForEvent(eventId).Registration;
+
+    const match = { isDeleted: false, whatsappOptIn: true, phoneNumber: { $exists: true, $ne: '' } };
+    if (!isMega) {
+      match.programId = eventId;
+    } else {
+      match.$or = [
+        { programId: { $in: [eventId, 'prog-25oct-mega-seminar-2026', 'couple-seminar-25-october-2026'] } },
+        { programDate: { $in: ['2026-10-25', '25-10-2026'] } }
+      ];
+    }
     if (audience === 'ALL_CONFIRMED') match.status = 'approved';
     if (audience === 'PAYMENT_PENDING') match.status = { $in: ['pending', 'inquiry'] };
     if (audience === 'ATTENDED') {
@@ -62,8 +97,15 @@ export const createEventBroadcast = async (req, res) => {
       match.$or = [{ attendance: 'PRESENT' }, { attendance: 'present' }, { attendance: true }];
     }
 
-    const recipients = await Registration.find(match).lean();
-    const event = await Event.findOne({ $or: [{ id: eventId }, { slug: eventId }] }).lean();
+    const recipients = await TargetReg.find(match).lean();
+    let event = await Event.findOne({ $or: [{ id: eventId }, { slug: eventId }] }).lean();
+    if (!event && isMega) {
+      try {
+        event = await getOct25Database().Event.findOne({ $or: [{ id: eventId }, { slug: eventId }] }).lean();
+      } catch {
+        event = null;
+      }
+    }
 
     let queuedCount = 0;
     const now = new Date();
@@ -134,12 +176,34 @@ export const previewSpecificBroadcast = async (req, res) => {
 
     const uniqueNumbers = [...new Set(rawList.map((num) => normalizePhoneNumber(num)))];
 
-    // Find registrations matching this event
-    const event = await Event.findOne({ $or: [{ id: eventId }, { slug: eventId }] }).lean();
+    let event = await Event.findOne({ $or: [{ id: eventId }, { slug: eventId }] }).lean();
+    const isMega = Boolean(
+      eventId === 'prog-25oct-mega-seminar-2026' ||
+      eventId === 'couple-seminar-25-october-2026' ||
+      eventId === '2026-10-25' ||
+      eventId === '25-10-2026' ||
+      (typeof eventId === 'string' && eventId.includes('25oct'))
+    );
+    if (!event && isMega) {
+      try {
+        event = await getOct25Database().Event.findOne({ $or: [{ id: eventId }, { slug: eventId }] }).lean();
+      } catch {
+        event = null;
+      }
+    }
     const eventIds = [eventId, event?.id, event?.slug, event?.date].filter(Boolean);
+    if (isMega) {
+      ['prog-25oct-mega-seminar-2026', 'couple-seminar-25-october-2026'].forEach(id => {
+        if (!eventIds.includes(id)) eventIds.push(id);
+      });
+    }
 
-    const matchedRegistrations = await Registration.find({
-      programId: { $in: eventIds },
+    const TargetReg = resolveModelsForEvent(eventId).Registration;
+    const matchedRegistrations = await TargetReg.find({
+      $or: [
+        { programId: { $in: eventIds } },
+        ...(isMega ? [{ programDate: { $in: ['2026-10-25', '25-10-2026'] } }] : (event?.date ? [{ programDate: event.date }] : []))
+      ],
       isDeleted: false
     }).lean();
 
@@ -230,11 +294,34 @@ export const sendSpecificBroadcast = async (req, res) => {
       .filter((s) => s.length >= 10);
 
     const uniqueNumbers = [...new Set(rawList.map((num) => normalizePhoneNumber(num)))];
-    const event = await Event.findOne({ $or: [{ id: eventId }, { slug: eventId }] }).lean();
+    let event = await Event.findOne({ $or: [{ id: eventId }, { slug: eventId }] }).lean();
+    const isMega = Boolean(
+      eventId === 'prog-25oct-mega-seminar-2026' ||
+      eventId === 'couple-seminar-25-october-2026' ||
+      eventId === '2026-10-25' ||
+      eventId === '25-10-2026' ||
+      (typeof eventId === 'string' && eventId.includes('25oct'))
+    );
+    if (!event && isMega) {
+      try {
+        event = await getOct25Database().Event.findOne({ $or: [{ id: eventId }, { slug: eventId }] }).lean();
+      } catch {
+        event = null;
+      }
+    }
     const eventIds = [eventId, event?.id, event?.slug, event?.date].filter(Boolean);
+    if (isMega) {
+      ['prog-25oct-mega-seminar-2026', 'couple-seminar-25-october-2026'].forEach(id => {
+        if (!eventIds.includes(id)) eventIds.push(id);
+      });
+    }
 
-    const matchedRegistrations = await Registration.find({
-      programId: { $in: eventIds },
+    const TargetReg = resolveModelsForEvent(eventId).Registration;
+    const matchedRegistrations = await TargetReg.find({
+      $or: [
+        { programId: { $in: eventIds } },
+        ...(isMega ? [{ programDate: { $in: ['2026-10-25', '25-10-2026'] } }] : (event?.date ? [{ programDate: event.date }] : []))
+      ],
       isDeleted: false
     }).lean();
 

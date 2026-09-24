@@ -41,11 +41,15 @@ export function resolveModelsForEvent(eventOrId) {
         eventOrId.isMegaEvent ||
         eventOrId.id === 'prog-25oct-mega-seminar-2026' ||
         eventOrId.slug === 'couple-seminar-25-october-2026' ||
+        eventOrId.date === '2026-10-25' ||
+        eventOrId.date === '25-10-2026' ||
         (eventOrId.targetDatabase && eventOrId.targetDatabase !== 'primary' && eventOrId.targetDatabase !== 'default')
       )) ||
       (typeof eventOrId === 'string' && (
         eventOrId === 'prog-25oct-mega-seminar-2026' ||
         eventOrId === 'couple-seminar-25-october-2026' ||
+        eventOrId === '2026-10-25' ||
+        eventOrId === '25-10-2026' ||
         eventOrId.includes('25oct')
       ))
     )

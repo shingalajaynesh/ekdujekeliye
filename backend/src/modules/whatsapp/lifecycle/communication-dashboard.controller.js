@@ -3,7 +3,7 @@ import { Registration } from '../../../models/Registration.js';
 import { WhatsappMessage } from '../../../models/WhatsappMessage.js';
 import { Pass } from '../../../models/Pass.js';
 import { Event } from '../../../models/Event.js';
-import { getOct25Database } from '../../../db/megaEventDb.js';
+import { getOct25Database, resolveModelsForEvent } from '../../../db/megaEventDb.js';
 import { eventService } from '../../events/event.service.js';
 import { communicationSchedulerService } from '../../../services/communicationScheduler.service.js';
 import { calculateEventMidnightIST } from './communication-admin.controller.js';
@@ -56,10 +56,22 @@ export const getRegistrationTimeline = async (req, res) => {
   if (!inquiryId) return res.status(400).json({ error: 'Inquiry ID is required.' });
 
   try {
-    const reg = await Registration.findOne({ inquiryId: { $regex: new RegExp(`^${inquiryId.trim()}$`, 'i') } }).lean();
+    let reg = await Registration.findOne({ inquiryId: { $regex: new RegExp(`^${inquiryId.trim()}$`, 'i') } }).lean();
+    if (!reg) {
+      try {
+        reg = await getOct25Database().Registration.findOne({ inquiryId: { $regex: new RegExp(`^${inquiryId.trim()}$`, 'i') } }).lean();
+      } catch {
+        reg = null;
+      }
+    }
     if (!reg) return res.status(404).json({ error: 'Registration not found.' });
 
-    const pass = await Pass.findOne({ registrationId: reg._id }).lean();
+    const pass = await Pass.findOne({
+      $or: [
+        { registrationId: reg._id },
+        { inquiryId: reg.inquiryId }
+      ]
+    }).lean();
 
     const messages = await WhatsappMessage.find({
       $or: [
@@ -239,30 +251,68 @@ export const getEventCommunicationDashboard = async (req, res) => {
     let eventMsgMatch = {};
     let event = null;
 
+    const isMega = Boolean(
+      eventId === 'prog-25oct-mega-seminar-2026' ||
+      eventId === 'couple-seminar-25-october-2026' ||
+      eventId === '2026-10-25' ||
+      eventId === '25-10-2026' ||
+      (typeof eventId === 'string' && eventId.includes('25oct'))
+    );
+
     if (eventId && eventId !== 'all') {
-      event = await Event.findOne(
+      event = await eventService.getEventBySlug(eventId) || await Event.findOne(
         { $or: [{ id: eventId }, { slug: eventId }, { date: eventId }] },
-        'id name slug date time venue city capacity status price isPaymentEnabled earlyRegistrationMode'
+        'id name slug date time venue city capacity status price isPaymentEnabled earlyRegistrationMode targetDatabase isMegaEvent'
       ).lean();
+
+      if (!event && isMega) {
+        try {
+          event = await getOct25Database().Event.findOne(
+            { $or: [{ id: eventId }, { slug: eventId }, { date: eventId }] },
+            'id name slug date time venue city capacity status price isPaymentEnabled earlyRegistrationMode targetDatabase isMegaEvent'
+          ).lean();
+        } catch {
+          event = null;
+        }
+      }
 
       const matchedIds = [eventId];
       if (event) {
         if (event.id && !matchedIds.includes(event.id)) matchedIds.push(event.id);
         if (event.slug && !matchedIds.includes(event.slug)) matchedIds.push(event.slug);
       }
+      if (isMega) {
+        ['prog-25oct-mega-seminar-2026', 'couple-seminar-25-october-2026'].forEach(id => {
+          if (!matchedIds.includes(id)) matchedIds.push(id);
+        });
+      }
+
+      const dateMatches = [];
+      if (event?.date) dateMatches.push({ programDate: event.date });
+      if (isMega) {
+        dateMatches.push({ programDate: '2026-10-25' });
+        dateMatches.push({ programDate: '25-10-2026' });
+      }
 
       eventRegMatch = {
         $or: [
           { programId: { $in: matchedIds } },
-          ...(event?.date ? [{ programDate: event.date }] : [])
+          ...dateMatches
         ],
         isDeleted: { $ne: true }
       };
 
+      const msgDateMatches = [];
+      if (event?.date) msgDateMatches.push({ eventDate: event.date });
+      if (isMega) {
+        msgDateMatches.push({ eventDate: '2026-10-25' });
+        msgDateMatches.push({ eventDate: '25-10-2026' });
+      }
+
       eventMsgMatch = {
         $or: [
           { eventId: { $in: matchedIds } },
-          ...(event?.date ? [{ eventDate: event.date }] : [])
+          ...msgDateMatches
         ]
       };
 
@@ -293,61 +343,67 @@ export const getEventCommunicationDashboard = async (req, res) => {
       }
     }
 
-    // Parallel aggregate queries in single roundtrip (< 30ms)
-    const [regAggList, breakdown, actionNeededIds] = await Promise.all([
-      Registration.aggregate([
-        { $match: eventRegMatch },
-        {
-          $group: {
-            _id: null,
-            total: { $sum: 1 },
-            confirmed: { $sum: { $cond: [{ $eq: ['$status', 'approved'] }, 1, 0] } },
-            pending: { $sum: { $cond: [{ $in: ['$status', ['pending', 'inquiry']] }, 1, 0] } },
-            optIn: { $sum: { $cond: [{ $eq: ['$whatsappOptIn', true] }, 1, 0] } },
-            optOut: { $sum: { $cond: [{ $eq: ['$whatsappOptIn', false] }, 1, 0] } },
-            attended: {
-              $sum: {
-                $cond: [
-                  {
-                    $and: [
-                      { $eq: ['$status', 'approved'] },
-                      { $in: ['$attendance', ['PRESENT', 'present', true]] }
-                    ]
-                  },
-                  1,
-                  0
-                ]
-              }
+    const isMegaEvent = isMega || Boolean(
+      event && (
+        event.isMegaEvent ||
+        event.id === 'prog-25oct-mega-seminar-2026' ||
+        event.slug === 'couple-seminar-25-october-2026' ||
+        event.date === '2026-10-25' ||
+        event.date === '25-10-2026' ||
+        (event.targetDatabase && event.targetDatabase !== 'primary' && event.targetDatabase !== 'default')
+      )
+    );
+
+    const aggPipeline = [
+      { $match: eventRegMatch },
+      {
+        $group: {
+          _id: null,
+          total: { $sum: 1 },
+          confirmed: { $sum: { $cond: [{ $eq: ['$status', 'approved'] }, 1, 0] } },
+          pending: { $sum: { $cond: [{ $in: ['$status', ['pending', 'inquiry']] }, 1, 0] } },
+          optIn: { $sum: { $cond: [{ $eq: ['$whatsappOptIn', true] }, 1, 0] } },
+          optOut: { $sum: { $cond: [{ $eq: ['$whatsappOptIn', false] }, 1, 0] } },
+          attended: {
+            $sum: {
+              $cond: [
+                {
+                  $and: [
+                    { $eq: ['$status', 'approved'] },
+                    { $in: ['$attendance', ['PRESENT', 'present', true]] }
+                  ]
+                },
+                1,
+                0
+              ]
             }
           }
         }
-      ]),
-      WhatsappMessage.aggregate([
-        { $match: eventMsgMatch },
-        {
-          $group: {
-            _id: { messageType: '$messageType', templateName: '$templateName', status: '$status' },
-            count: { $sum: 1 }
-          }
-        }
-      ]),
-      Registration.find(eventRegMatch)
-        .select('inquiryId status payment whatsappOptOutAt')
-        .lean()
-        .then(async (regs) => {
-          if (!regs || regs.length === 0) return [];
-          const regIds = regs.map((r) => r.inquiryId);
-          const failedInquiries = await WhatsappMessage.distinct('inquiryId', {
-            inquiryId: { $in: regIds },
-            status: 'FAILED'
-          });
-          const paymentFailedInquiries = regs.filter((r) => r.status !== 'approved' && r.payment?.status === 'failed').map((r) => r.inquiryId);
-          const optOutInquiries = regs.filter((r) => r.whatsappOptOutAt).map((r) => r.inquiryId);
-          return Array.from(new Set([...failedInquiries, ...paymentFailedInquiries, ...optOutInquiries]));
-        })
-    ]);
+      }
+    ];
 
-    const regAgg = regAggList[0] || {
+    const fetchActionNeededForModel = async (RegModel) => {
+      try {
+        const regs = await RegModel.find(eventRegMatch)
+          .select('inquiryId status payment whatsappOptOutAt')
+          .lean();
+        if (!regs || regs.length === 0) return [];
+        const regIds = regs.map((r) => r.inquiryId);
+        const failedInquiries = await WhatsappMessage.distinct('inquiryId', {
+          inquiryId: { $in: regIds },
+          status: 'FAILED'
+        });
+        const paymentFailedInquiries = regs
+          .filter((r) => r.status !== 'approved' && r.payment?.status === 'failed')
+          .map((r) => r.inquiryId);
+        const optOutInquiries = regs.filter((r) => r.whatsappOptOutAt).map((r) => r.inquiryId);
+        return Array.from(new Set([...failedInquiries, ...paymentFailedInquiries, ...optOutInquiries]));
+      } catch {
+        return [];
+      }
+    };
+
+    let regAgg = {
       total: 0,
       confirmed: 0,
       pending: 0,
@@ -355,6 +411,81 @@ export const getEventCommunicationDashboard = async (req, res) => {
       optOut: 0,
       attended: 0
     };
+    let breakdown = [];
+    let actionNeededIds = [];
+
+    if (isMegaEvent) {
+      const TargetReg = resolveModelsForEvent(event || eventId).Registration;
+      const [regAggList, msgBreakdown, actIds] = await Promise.all([
+        TargetReg.aggregate(aggPipeline),
+        WhatsappMessage.aggregate([
+          { $match: eventMsgMatch },
+          {
+            $group: {
+              _id: { messageType: '$messageType', templateName: '$templateName', status: '$status' },
+              count: { $sum: 1 }
+            }
+          }
+        ]),
+        fetchActionNeededForModel(TargetReg)
+      ]);
+      regAgg = regAggList[0] || regAgg;
+      breakdown = msgBreakdown;
+      actionNeededIds = actIds;
+    } else if (eventId && eventId !== 'all') {
+      const [regAggList, msgBreakdown, actIds] = await Promise.all([
+        Registration.aggregate(aggPipeline),
+        WhatsappMessage.aggregate([
+          { $match: eventMsgMatch },
+          {
+            $group: {
+              _id: { messageType: '$messageType', templateName: '$templateName', status: '$status' },
+              count: { $sum: 1 }
+            }
+          }
+        ]),
+        fetchActionNeededForModel(Registration)
+      ]);
+      regAgg = regAggList[0] || regAgg;
+      breakdown = msgBreakdown;
+      actionNeededIds = actIds;
+    } else {
+      // Global Overview ('all')
+      const shouldQueryOct25 = userRole !== 'STAFF' || (staffEvents && staffEvents.some(e => e.isMegaEvent || e.id === 'prog-25oct-mega-seminar-2026' || e.slug === 'couple-seminar-25-october-2026' || e.date === '2026-10-25'));
+      const shouldQueryPrimary = userRole !== 'STAFF' || (staffEvents && staffEvents.some(e => !e.isMegaEvent && e.id !== 'prog-25oct-mega-seminar-2026' && e.slug !== 'couple-seminar-25-october-2026'));
+
+      const oct25Reg = shouldQueryOct25 ? getOct25Database().Registration : null;
+
+      const [primAggList, octAggList, msgBreakdown, primActIds, octActIds] = await Promise.all([
+        shouldQueryPrimary ? Registration.aggregate(aggPipeline) : [],
+        oct25Reg ? oct25Reg.aggregate(aggPipeline).catch(() => []) : [],
+        WhatsappMessage.aggregate([
+          { $match: eventMsgMatch },
+          {
+            $group: {
+              _id: { messageType: '$messageType', templateName: '$templateName', status: '$status' },
+              count: { $sum: 1 }
+            }
+          }
+        ]),
+        shouldQueryPrimary ? fetchActionNeededForModel(Registration) : [],
+        oct25Reg ? fetchActionNeededForModel(oct25Reg) : []
+      ]);
+
+      const primAgg = primAggList[0] || { total: 0, confirmed: 0, pending: 0, optIn: 0, optOut: 0, attended: 0 };
+      const octAgg = octAggList[0] || { total: 0, confirmed: 0, pending: 0, optIn: 0, optOut: 0, attended: 0 };
+
+      regAgg = {
+        total: primAgg.total + octAgg.total,
+        confirmed: primAgg.confirmed + octAgg.confirmed,
+        pending: primAgg.pending + octAgg.pending,
+        optIn: primAgg.optIn + octAgg.optIn,
+        optOut: primAgg.optOut + octAgg.optOut,
+        attended: primAgg.attended + octAgg.attended
+      };
+      breakdown = msgBreakdown;
+      actionNeededIds = Array.from(new Set([...primActIds, ...octActIds]));
+    }
 
     const totalRegistrations = regAgg.total;
     const confirmedRegistrations = regAgg.confirmed;
@@ -461,12 +592,12 @@ export const getEventCommunicationDashboard = async (req, res) => {
 
     const result = {
       success: true,
-      eventId: event?.id || eventId,
-      eventName: event?.name || (eventId === 'all' ? 'All Seminar Slots' : 'Seminar Slot'),
-      eventDate: event?.date || '',
-      eventTime: event?.time || '',
-      venue: event?.venue || '',
-      city: event?.city || '',
+      eventId: event?.id || (isMegaEvent ? 'prog-25oct-mega-seminar-2026' : eventId),
+      eventName: event?.name || (isMegaEvent ? 'Ek Duje Ke Liye - World Record Couple Seminar' : (eventId === 'all' ? 'All Seminar Slots' : 'Seminar Slot')),
+      eventDate: event?.date || (isMegaEvent ? '2026-10-25' : ''),
+      eventTime: event?.time || (isMegaEvent ? '8:30 PM' : ''),
+      venue: event?.venue || (isMegaEvent ? 'Sardar Smruti Bhavan, Surat' : ''),
+      city: event?.city || (isMegaEvent ? 'Surat' : ''),
       capacity: event?.capacity || 0,
       price: event?.price || 1500,
       summary: {
@@ -570,21 +701,53 @@ export const getEventRegistrationsCommunication = async (req, res) => {
 
     let eventMatchOr = [];
     let event = null;
+
+    const isMega = Boolean(
+      eventId === 'prog-25oct-mega-seminar-2026' ||
+      eventId === 'couple-seminar-25-october-2026' ||
+      eventId === '2026-10-25' ||
+      eventId === '25-10-2026' ||
+      (typeof eventId === 'string' && eventId.includes('25oct'))
+    );
+
     if (eventId && eventId !== 'all') {
       event = await eventService.getEventBySlug(eventId) || await Event.findOne(
         { $or: [{ id: eventId }, { slug: eventId }, { date: eventId }] },
-        'id name slug date time venue city capacity status price isPaymentEnabled earlyRegistrationMode'
+        'id name slug date time venue city capacity status price isPaymentEnabled earlyRegistrationMode targetDatabase isMegaEvent'
       ).lean();
+
+      if (!event && isMega) {
+        try {
+          event = await getOct25Database().Event.findOne(
+            { $or: [{ id: eventId }, { slug: eventId }, { date: eventId }] },
+            'id name slug date time venue city capacity status price isPaymentEnabled earlyRegistrationMode targetDatabase isMegaEvent'
+          ).lean();
+        } catch {
+          event = null;
+        }
+      }
 
       const matchedIds = [eventId];
       if (event) {
         if (event.id && !matchedIds.includes(event.id)) matchedIds.push(event.id);
         if (event.slug && !matchedIds.includes(event.slug)) matchedIds.push(event.slug);
       }
+      if (isMega) {
+        ['prog-25oct-mega-seminar-2026', 'couple-seminar-25-october-2026'].forEach(id => {
+          if (!matchedIds.includes(id)) matchedIds.push(id);
+        });
+      }
+
+      const dateMatches = [];
+      if (event?.date) dateMatches.push({ programDate: event.date });
+      if (isMega) {
+        dateMatches.push({ programDate: '2026-10-25' });
+        dateMatches.push({ programDate: '25-10-2026' });
+      }
 
       eventMatchOr = [
         { programId: { $in: matchedIds } },
-        ...(event?.date ? [{ programDate: event.date }] : [])
+        ...dateMatches
       ];
     } else {
       if (userRole === 'STAFF' && staffEvents) {
@@ -658,15 +821,87 @@ export const getEventRegistrationsCommunication = async (req, res) => {
 
     const matchQuery = { $and: andConditions };
 
-    const [totalRegistrations, registrations] = await Promise.all([
-      Registration.countDocuments(matchQuery),
-      Registration.find(matchQuery)
-        .sort({ createdAt: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .select('inquiryId customerToken husbandName wifeName surname phoneNumber programId programName programDate isVip whatsappOptIn whatsappMarketingOptIn whatsappOptOutAt status payment attendance isDeleted createdAt updatedAt')
-        .lean()
-    ]);
+    const isMegaEvent = isMega || Boolean(
+      event && (
+        event.isMegaEvent ||
+        event.id === 'prog-25oct-mega-seminar-2026' ||
+        event.slug === 'couple-seminar-25-october-2026' ||
+        event.date === '2026-10-25' ||
+        event.date === '25-10-2026' ||
+        (event.targetDatabase && event.targetDatabase !== 'primary' && event.targetDatabase !== 'default')
+      )
+    );
+
+    let totalRegistrations = 0;
+    let registrations = [];
+    const selectFields = 'inquiryId customerToken husbandName wifeName surname phoneNumber programId programName programDate isVip whatsappOptIn whatsappMarketingOptIn whatsappOptOutAt status payment attendance isDeleted createdAt updatedAt paymentReminder';
+
+    if (isMegaEvent) {
+      const TargetReg = resolveModelsForEvent(event || eventId).Registration;
+      [totalRegistrations, registrations] = await Promise.all([
+        TargetReg.countDocuments(matchQuery),
+        TargetReg.find(matchQuery)
+          .sort({ createdAt: -1 })
+          .skip((page - 1) * limit)
+          .limit(limit)
+          .select(selectFields)
+          .lean()
+      ]);
+    } else if (eventId && eventId !== 'all') {
+      [totalRegistrations, registrations] = await Promise.all([
+        Registration.countDocuments(matchQuery),
+        Registration.find(matchQuery)
+          .sort({ createdAt: -1 })
+          .skip((page - 1) * limit)
+          .limit(limit)
+          .select(selectFields)
+          .lean()
+      ]);
+    } else {
+      // Global Overview ('all')
+      const shouldQueryOct25 = userRole !== 'STAFF' || (staffEvents && staffEvents.some(e => e.isMegaEvent || e.id === 'prog-25oct-mega-seminar-2026' || e.slug === 'couple-seminar-25-october-2026' || e.date === '2026-10-25'));
+      const shouldQueryPrimary = userRole !== 'STAFF' || (staffEvents && staffEvents.some(e => !e.isMegaEvent && e.id !== 'prog-25oct-mega-seminar-2026' && e.slug !== 'couple-seminar-25-october-2026'));
+
+      const oct25Reg = shouldQueryOct25 ? getOct25Database().Registration : null;
+      const [primaryCount, oct25Count] = await Promise.all([
+        shouldQueryPrimary ? Registration.countDocuments(matchQuery) : 0,
+        oct25Reg ? oct25Reg.countDocuments(matchQuery).catch(() => 0) : 0
+      ]);
+      totalRegistrations = primaryCount + oct25Count;
+
+      const skip = (page - 1) * limit;
+      if (oct25Count === 0 && shouldQueryPrimary) {
+        registrations = await Registration.find(matchQuery)
+          .sort({ createdAt: -1 })
+          .skip(skip)
+          .limit(limit)
+          .select(selectFields)
+          .lean();
+      } else if (!shouldQueryPrimary && oct25Reg) {
+        registrations = await oct25Reg.find(matchQuery)
+          .sort({ createdAt: -1 })
+          .skip(skip)
+          .limit(limit)
+          .select(selectFields)
+          .lean();
+      } else if (oct25Count > 0 && shouldQueryPrimary) {
+        const fetchLimit = Math.min(skip + limit, 500);
+        const [primDocs, octDocs] = await Promise.all([
+          Registration.find(matchQuery)
+            .sort({ createdAt: -1 })
+            .limit(fetchLimit)
+            .select(selectFields)
+            .lean(),
+          oct25Reg.find(matchQuery)
+            .sort({ createdAt: -1 })
+            .limit(fetchLimit)
+            .select(selectFields)
+            .lean()
+        ]);
+        const merged = [...primDocs, ...octDocs].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+        registrations = merged.slice(skip, skip + limit);
+      }
+    }
 
     const totalPages = Math.ceil(totalRegistrations / limit) || 1;
     const regIds = registrations.map((r) => r._id);
@@ -674,7 +909,12 @@ export const getEventRegistrationsCommunication = async (req, res) => {
 
     // Fetch passes and messages in parallel batch (< 40ms)
     const [passes, messages] = await Promise.all([
-      Pass.find({ registrationId: { $in: regIds } })
+      Pass.find({
+        $or: [
+          { registrationId: { $in: regIds } },
+          { inquiryId: { $in: inquiryIds } }
+        ]
+      })
         .select('passId status version qrVersion registrationId inquiryId')
         .lean(),
       WhatsappMessage.find({
@@ -689,19 +929,40 @@ export const getEventRegistrationsCommunication = async (req, res) => {
     ]);
 
     const passMap = new Map();
-    passes.forEach((p) => passMap.set(String(p.registrationId), p));
+    passes.forEach((p) => {
+      if (p.registrationId) passMap.set(String(p.registrationId), p);
+      if (p.inquiryId) passMap.set(String(p.inquiryId), p);
+    });
 
     const msgMap = new Map();
     messages.forEach((m) => {
-      const key = m.registrationId ? String(m.registrationId) : String(m.inquiryId);
-      if (!msgMap.has(key)) msgMap.set(key, []);
-      msgMap.get(key).push(m);
+      if (m.registrationId) {
+        const key = String(m.registrationId);
+        if (!msgMap.has(key)) msgMap.set(key, []);
+        msgMap.get(key).push(m);
+      }
+      if (m.inquiryId) {
+        const key = String(m.inquiryId);
+        if (!msgMap.has(key)) msgMap.set(key, []);
+        msgMap.get(key).push(m);
+      }
     });
 
     const rows = registrations.map((reg) => {
       const regIdStr = String(reg._id);
-      const regMsgs = msgMap.get(regIdStr) || msgMap.get(reg.inquiryId) || [];
-      const pass = passMap.get(regIdStr);
+      const pass = passMap.get(regIdStr) || passMap.get(reg.inquiryId);
+
+      const regMsgsByRegId = msgMap.get(regIdStr) || [];
+      const regMsgsByInquiry = msgMap.get(reg.inquiryId) || [];
+      const seenMsgIds = new Set();
+      const regMsgs = [];
+      for (const m of [...regMsgsByRegId, ...regMsgsByInquiry]) {
+        const mKey = String(m.messageId || m._id);
+        if (!seenMsgIds.has(mKey)) {
+          seenMsgIds.add(mKey);
+          regMsgs.push(m);
+        }
+      }
 
       const isPaid = reg.payment?.status === 'captured' || reg.status === 'approved';
       const isPresent = reg.attendance === 'PRESENT' || reg.attendance === 'present' || reg.attendance === true;
@@ -859,8 +1120,8 @@ export const getEventRegistrationsCommunication = async (req, res) => {
         coupleName: `${reg.husbandName || ''} & ${reg.wifeName || ''} ${reg.surname || ''}`.trim(),
         maskedPhone: reg.phoneNumber ? reg.phoneNumber.replace(/(\d{4})\d{4}(\d{2})/, '$1****$2') : '',
         programId: reg.programId,
-        programName: reg.programName || event?.name || 'Seminar Slot',
-        programDate: reg.programDate || event?.date || '',
+        programName: reg.programName || event?.name || (isMegaEvent ? 'Ek Duje Ke Liye - World Record Couple Seminar' : 'Seminar Slot'),
+        programDate: reg.programDate || event?.date || (isMegaEvent ? '2026-10-25' : ''),
         paymentStatus: isPaid ? 'PAID' : (isPaymentNotOpen ? 'NOT_OPEN_YET' : (reg.payment?.status === 'failed' ? 'FAILED' : 'PENDING')),
         paymentAmount: reg.payment?.amount || 1500,
         passId: pass?.passId || null,
