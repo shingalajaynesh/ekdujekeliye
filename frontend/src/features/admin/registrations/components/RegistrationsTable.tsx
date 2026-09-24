@@ -55,6 +55,19 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
   onSelectImage,
   onEditSubmission
 }) => {
+  const [copiedRefId, setCopiedRefId] = React.useState<string | null>(null);
+
+  const handleCopyRef = (text: string, id: string) => {
+    if (!text) return;
+    try {
+      navigator.clipboard.writeText(text);
+      setCopiedRefId(id);
+      setTimeout(() => setCopiedRefId(null), 2000);
+    } catch (e) {
+      console.error('Failed to copy', e);
+    }
+  };
+
   return (
     <div className="hidden lg:block overflow-x-auto">
       <table className="w-full text-left text-xs text-slate-700">
@@ -238,15 +251,89 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
                   </td>
                   <td className="px-4 py-3.5">
                     {isPaid ? (
-                      <div className="space-y-0.5">
+                      <div className="space-y-1">
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-50 border border-emerald-200 text-emerald-800 whitespace-nowrap">
                           <CheckCircleIcon className="w-3 h-3 text-emerald-600" />
                           PAID (₹{displayAmount})
                         </span>
-                        <span className="text-[9px] text-slate-400 block font-mono">
-                          {sub.payment?.provider ? sub.payment.provider.toUpperCase() : 'CONFIRMED'}
-                          {sub.payment?.razorpayPaymentId ? ` • ${sub.payment.razorpayPaymentId.slice(-6)}` : ''}
-                        </span>
+                        <div className="flex flex-col gap-0.5">
+                          <div className="flex items-center gap-1 flex-wrap">
+                            <span
+                              className={`px-1.5 py-0.2 rounded text-[9px] font-extrabold uppercase border ${
+                                sub.payment?.provider === 'razorpay'
+                                  ? 'bg-blue-50 border-blue-200 text-blue-800'
+                                  : sub.payment?.provider === 'phonepe'
+                                  ? 'bg-purple-50 border-purple-200 text-purple-800'
+                                  : sub.payment?.provider === 'manual' || sub.payment?.provider === 'manual_invite'
+                                  ? 'bg-amber-50 border-amber-300 text-amber-900'
+                                  : 'bg-slate-100 border-slate-200 text-slate-700'
+                              }`}
+                            >
+                              {sub.payment?.provider
+                                ? sub.payment.provider === 'manual_invite'
+                                  ? 'VIP'
+                                  : sub.payment.provider.toUpperCase()
+                                : 'CONFIRMED'}
+                            </span>
+
+                            {sub.payment?.utr && (
+                              <button
+                                type="button"
+                                onClick={() => handleCopyRef(sub.payment!.utr!, sub.inquiryId)}
+                                className="font-mono text-[9px] font-semibold text-slate-700 bg-slate-50 border border-slate-200 hover:bg-slate-100 px-1.5 py-0.2 rounded cursor-pointer flex items-center gap-1 transition-colors"
+                                title="Click to copy UTR"
+                              >
+                                <span>UTR: {sub.payment.utr}</span>
+                                {copiedRefId === sub.inquiryId ? (
+                                  <span className="text-emerald-600 font-bold">✓</span>
+                                ) : (
+                                  <span className="text-slate-400 text-[8px]">📋</span>
+                                )}
+                              </button>
+                            )}
+                          </div>
+
+                          {!sub.payment?.utr && sub.payment?.razorpayPaymentId && (
+                            <button
+                              type="button"
+                              onClick={() => handleCopyRef(sub.payment!.razorpayPaymentId!, sub.inquiryId)}
+                              className="font-mono text-[9px] text-slate-600 bg-slate-50 border border-slate-200 hover:bg-slate-100 px-1.5 py-0.2 rounded cursor-pointer flex items-center gap-1 transition-colors w-fit"
+                              title="Click to copy Payment ID"
+                            >
+                              <span className="truncate max-w-[120px]">{sub.payment.razorpayPaymentId}</span>
+                              {copiedRefId === sub.inquiryId ? (
+                                <span className="text-emerald-600 font-bold">✓</span>
+                              ) : (
+                                <span className="text-slate-400 text-[8px]">📋</span>
+                              )}
+                            </button>
+                          )}
+
+                          {!sub.payment?.utr && !sub.payment?.razorpayPaymentId && sub.payment?.paymentId && (
+                            <button
+                              type="button"
+                              onClick={() => handleCopyRef(sub.payment!.paymentId!, sub.inquiryId)}
+                              className="font-mono text-[9px] text-slate-600 bg-slate-50 border border-slate-200 hover:bg-slate-100 px-1.5 py-0.2 rounded cursor-pointer flex items-center gap-1 transition-colors w-fit"
+                              title="Click to copy ID"
+                            >
+                              <span className="truncate max-w-[120px]">ID: {sub.payment.paymentId}</span>
+                              {copiedRefId === sub.inquiryId ? (
+                                <span className="text-emerald-600 font-bold">✓</span>
+                              ) : (
+                                <span className="text-slate-400 text-[8px]">📋</span>
+                              )}
+                            </button>
+                          )}
+
+                          {sub.payment?.utr && sub.payment?.razorpayPaymentId && (
+                            <span
+                              className="text-[8.5px] text-slate-400 block font-mono truncate max-w-[140px]"
+                              title={sub.payment.razorpayPaymentId}
+                            >
+                              {sub.payment.razorpayPaymentId}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     ) : isPaymentFailed ? (
                       <div className="space-y-0.5">

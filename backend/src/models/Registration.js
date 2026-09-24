@@ -49,6 +49,9 @@ const RegistrationSchema = new mongoose.Schema({
     razorpayOrderId: { type: String },
     razorpayPaymentId: { type: String },
     razorpaySignature: { type: String },
+    paymentId: { type: String },
+    utr: { type: String },
+    method: { type: String },
     attempts: { type: Number, default: 0 },
     paidAt: { type: Date },
     createdAt: { type: Date, default: Date.now }
@@ -203,6 +206,8 @@ RegistrationSchema.index({ phoneNumber: 1, status: 1 });
 RegistrationSchema.index({ phoneNumber: 1, programId: 1, status: 1 });
 RegistrationSchema.index({ 'payment.razorpayOrderId': 1 });
 RegistrationSchema.index({ 'payment.razorpayPaymentId': 1 });
+RegistrationSchema.index({ 'payment.utr': 1 });
+RegistrationSchema.index({ 'payment.paymentId': 1 });
 
 
 // Consent Evaluation Helpers

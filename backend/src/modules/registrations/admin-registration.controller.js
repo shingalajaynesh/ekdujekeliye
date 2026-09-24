@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import sharp from 'sharp';
 import { Registration } from '../../models/Registration.js';
 import { Event } from '../../models/Event.js';
+import { Payment } from '../../models/Payment.js';
 import { Pass } from '../../models/Pass.js';
 import { VipLink } from '../../models/VipLink.js';
 import { MediaArchive } from '../../models/MediaArchive.js';
@@ -94,6 +95,7 @@ export const approveRegistration = async (req, res) => {
     }
     if (cleanUtr) {
       sub.payment.utr = cleanUtr;
+      sub.payment.paymentId = cleanUtr;
     }
     sub.payment.paidAt = sub.payment.paidAt || new Date();
     sub.frameExportStatus = 'NOT_EXPORTED';
@@ -803,18 +805,32 @@ export const getSubmissionsList = async (req, res) => {
     const inquiryIds = submissions.map((s) => s.inquiryId);
     const programIds = Array.from(new Set(submissions.map((s) => s.programId).filter(Boolean)));
 
-    const [archives, events] = await Promise.all([
+    const [archives, events, primaryPayments, oct25Payments] = await Promise.all([
       inquiryIds.length > 0 ? MediaArchive.find({
         registrationId: { $in: inquiryIds },
         status: { $in: ['VERIFIED', 'ARCHIVED', 'QUEUED', 'COPYING'] }
       }).select('registrationId status driveFileId filename operationalThumbnailUrl operationalThumbnailPublicId cloudinaryOriginalStatus').lean() : [],
       programIds.length > 0 ? Event.find({
         $or: [{ id: { $in: programIds } }, { slug: { $in: programIds } }]
-      }).select('id slug status date').lean() : []
+      }).select('id slug status date').lean() : [],
+      inquiryIds.length > 0 ? Payment.find({
+        inquiryId: { $in: inquiryIds }
+      }).select('inquiryId paymentId orderId amount currency status method provider rawResponse capturedAt').lean().catch(() => []) : [],
+      inquiryIds.length > 0 ? getOct25Database().Payment.find({
+        inquiryId: { $in: inquiryIds }
+      }).select('inquiryId paymentId orderId amount currency status method provider rawResponse capturedAt').lean().catch(() => []) : []
     ]);
 
     const archiveMap = new Map();
     archives.forEach((a) => archiveMap.set(a.registrationId, a));
+
+    const paymentMap = new Map();
+    primaryPayments.forEach((p) => {
+      if (p.inquiryId) paymentMap.set(p.inquiryId, p);
+    });
+    oct25Payments.forEach((p) => {
+      if (p.inquiryId) paymentMap.set(p.inquiryId, p);
+    });
 
     const eventMap = new Map();
     events.forEach((e) => {
@@ -839,18 +855,61 @@ export const getSubmissionsList = async (req, res) => {
     const enrichedSubmissions = submissions.map((sub) => {
       const archive = archiveMap.get(sub.inquiryId);
       const eventObj = eventMap.get(sub.programId);
+      const pmt = paymentMap.get(sub.inquiryId);
       const mediaState = mediaService.resolveRegistrationMediaSync(sub, archive, eventObj);
 
       const isOldEvent = sub.programDate?.startsWith('2026-08') || sub.inquiryId?.startsWith('EK05') || sub.inquiryId?.startsWith('IP') || sub.inquiryId?.startsWith('EK01') || sub.inquiryId?.startsWith('EK02') || sub.inquiryId?.startsWith('EK03') || sub.inquiryId?.startsWith('EK04');
       const defaultAmount = isOldEvent ? 1000 : 1500;
+
+      let resolvedProvider = sub.payment?.provider;
+      let resolvedUtr = sub.payment?.utr;
+      let resolvedPaymentId = sub.payment?.paymentId;
+      let resolvedRazorpayPaymentId = sub.payment?.razorpayPaymentId;
+
+      if (pmt) {
+        if (pmt.provider) {
+          resolvedProvider = pmt.provider;
+        }
+        resolvedPaymentId = resolvedPaymentId || pmt.paymentId;
+        const acquirerRrn = pmt.rawResponse?.acquirer_data?.rrn || pmt.rawResponse?.acquirer_data?.upi_transaction_id;
+        const phonePeUtr = pmt.rawResponse?.utr || pmt.rawResponse?.transactionId || (pmt.provider === 'phonepe' && /^\d{10,22}$/.test(String(pmt.paymentId || '')) ? pmt.paymentId : null);
+        resolvedUtr = resolvedUtr || acquirerRrn || phonePeUtr;
+        if (pmt.provider === 'razorpay') {
+          resolvedRazorpayPaymentId = resolvedRazorpayPaymentId || pmt.paymentId;
+        }
+      }
+
+      // Detection fallback: if razorpayPaymentId exists and starts with "pay_", provider is Razorpay
+      if (resolvedRazorpayPaymentId && String(resolvedRazorpayPaymentId).startsWith('pay_')) {
+        resolvedProvider = 'razorpay';
+        resolvedPaymentId = resolvedPaymentId || resolvedRazorpayPaymentId;
+      }
+
+      // If UTR is in paymentId (e.g. 10-22 numeric digits for PhonePe/UPI)
+      if (!resolvedUtr && resolvedPaymentId && /^\d{10,22}$/.test(String(resolvedPaymentId).trim())) {
+        resolvedUtr = String(resolvedPaymentId).trim();
+      }
+
+      // Default provider fallback
+      if (!resolvedProvider) {
+        resolvedProvider = (sub.status === 'approved' || sub.payment?.status === 'captured') ? 'phonepe' : 'legacy_upi';
+      }
+
       const paymentObj = sub.payment ? {
         ...sub.payment,
-        amount: sub.payment.amount !== undefined ? sub.payment.amount : defaultAmount
+        provider: resolvedProvider,
+        amount: sub.payment.amount !== undefined ? sub.payment.amount : defaultAmount,
+        utr: resolvedUtr || sub.payment.utr,
+        paymentId: resolvedPaymentId || sub.payment.paymentId,
+        razorpayPaymentId: resolvedRazorpayPaymentId || sub.payment.razorpayPaymentId
       } : {
-        provider: 'legacy_upi',
+        provider: resolvedProvider,
         status: sub.status === 'approved' ? 'captured' : 'pending',
         amount: defaultAmount,
-        currency: 'INR'
+        currency: 'INR',
+        utr: resolvedUtr,
+        paymentId: resolvedPaymentId,
+        razorpayPaymentId: resolvedRazorpayPaymentId
       };
 
       return {

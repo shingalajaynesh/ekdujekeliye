@@ -54,6 +54,19 @@ export const RegistrationsCardsList: React.FC<RegistrationsCardsListProps> = ({
   onSelectImage,
   onEditSubmission
 }) => {
+  const [copiedRefId, setCopiedRefId] = React.useState<string | null>(null);
+
+  const handleCopyRef = (text: string, id: string) => {
+    if (!text) return;
+    try {
+      navigator.clipboard.writeText(text);
+      setCopiedRefId(id);
+      setTimeout(() => setCopiedRefId(null), 2000);
+    } catch (e) {
+      console.error('Failed to copy', e);
+    }
+  };
+
   return (
     <div className="lg:hidden p-3 sm:p-4 space-y-3.5">
       {loading && submissions.length === 0 ? (
@@ -184,6 +197,76 @@ export const RegistrationsCardsList: React.FC<RegistrationsCardsListProps> = ({
                 >
                   {sub.attendance === 'present' ? '✓ Present' : sub.attendance === 'absent' ? 'Absent' : 'Unmarked'}
                 </span>
+
+                {isPaid && (
+                  <div className="flex items-center gap-1.5 flex-wrap w-full pt-1.5 border-t border-slate-100">
+                    <span
+                      className={`px-1.5 py-0.2 rounded text-[9px] font-extrabold uppercase border ${
+                        sub.payment?.provider === 'razorpay'
+                          ? 'bg-blue-50 border-blue-200 text-blue-800'
+                          : sub.payment?.provider === 'phonepe'
+                          ? 'bg-purple-50 border-purple-200 text-purple-800'
+                          : sub.payment?.provider === 'manual' || sub.payment?.provider === 'manual_invite'
+                          ? 'bg-amber-50 border-amber-300 text-amber-900'
+                          : 'bg-slate-100 border-slate-200 text-slate-700'
+                      }`}
+                    >
+                      {sub.payment?.provider
+                        ? sub.payment.provider === 'manual_invite'
+                          ? 'VIP'
+                          : sub.payment.provider.toUpperCase()
+                        : 'CONFIRMED'}
+                    </span>
+
+                    {sub.payment?.utr && (
+                      <button
+                        type="button"
+                        onClick={() => handleCopyRef(sub.payment!.utr!, sub.inquiryId)}
+                        className="font-mono text-[9px] font-semibold text-slate-700 bg-slate-50 border border-slate-200 hover:bg-slate-100 px-1.5 py-0.5 rounded cursor-pointer flex items-center gap-1 transition-colors"
+                        title="Click to copy UTR"
+                      >
+                        <span>UTR: {sub.payment.utr}</span>
+                        {copiedRefId === sub.inquiryId ? (
+                          <span className="text-emerald-600 font-bold">✓</span>
+                        ) : (
+                          <span className="text-slate-400 text-[8px]">📋</span>
+                        )}
+                      </button>
+                    )}
+
+                    {!sub.payment?.utr && sub.payment?.razorpayPaymentId && (
+                      <button
+                        type="button"
+                        onClick={() => handleCopyRef(sub.payment!.razorpayPaymentId!, sub.inquiryId)}
+                        className="font-mono text-[9px] text-slate-600 bg-slate-50 border border-slate-200 hover:bg-slate-100 px-1.5 py-0.5 rounded cursor-pointer flex items-center gap-1 transition-colors"
+                        title="Click to copy Payment ID"
+                      >
+                        <span className="truncate max-w-[130px]">{sub.payment.razorpayPaymentId}</span>
+                        {copiedRefId === sub.inquiryId ? (
+                          <span className="text-emerald-600 font-bold">✓</span>
+                        ) : (
+                          <span className="text-slate-400 text-[8px]">📋</span>
+                        )}
+                      </button>
+                    )}
+
+                    {!sub.payment?.utr && !sub.payment?.razorpayPaymentId && sub.payment?.paymentId && (
+                      <button
+                        type="button"
+                        onClick={() => handleCopyRef(sub.payment!.paymentId!, sub.inquiryId)}
+                        className="font-mono text-[9px] text-slate-600 bg-slate-50 border border-slate-200 hover:bg-slate-100 px-1.5 py-0.5 rounded cursor-pointer flex items-center gap-1 transition-colors"
+                        title="Click to copy ID"
+                      >
+                        <span className="truncate max-w-[130px]">ID: {sub.payment.paymentId}</span>
+                        {copiedRefId === sub.inquiryId ? (
+                          <span className="text-emerald-600 font-bold">✓</span>
+                        ) : (
+                          <span className="text-slate-400 text-[8px]">📋</span>
+                        )}
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Row 3: Couple Information + Photo */}

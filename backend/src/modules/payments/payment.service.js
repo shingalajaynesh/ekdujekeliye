@@ -465,13 +465,21 @@ export class PaymentService {
 
     try {
       // 1. Core Registration Capture Transition (Atomic Conditional Transition)
+      const resolvedUtr = rawPayload?.acquirer_data?.rrn ||
+        rawPayload?.acquirer_data?.upi_transaction_id ||
+        rawPayload?.acquirer_data?.bank_transaction_id ||
+        null;
+
       const transitionResult = await TargetRegModel.findOneAndUpdate(
         { _id: submission._id },
         {
           $set: {
             status: 'approved',
             'payment.status': 'captured',
+            'payment.provider': 'razorpay',
             'payment.razorpayPaymentId': paymentId,
+            'payment.paymentId': paymentId,
+            ...(resolvedUtr ? { 'payment.utr': String(resolvedUtr).trim() } : {}),
             ...(orderId ? { 'payment.razorpayOrderId': orderId } : {}),
             ...(signature ? { 'payment.razorpaySignature': signature } : {}),
             'payment.paidAt': submission.payment?.paidAt || new Date(),

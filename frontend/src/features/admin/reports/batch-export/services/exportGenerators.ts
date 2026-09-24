@@ -100,7 +100,7 @@ export const generateExcelDownload = (
         formatToDDMMYYYY(s.programDate),
         amt,
         s.payment?.status || s.status || 'pending',
-        s.payment?.razorpayPaymentId || s.payment?.provider || 'Online',
+        s.payment?.utr ? `UTR: ${s.payment.utr}` : (s.payment?.razorpayPaymentId || s.payment?.paymentId || s.payment?.provider || 'Online'),
         s.attendance || 'unmarked',
         isVip ? 'VIP / Honorary Pass' : 'Online Couple Pass',
         s.createdAt ? formatToDDMMYYYY(s.createdAt) : ''
