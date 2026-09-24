@@ -61,8 +61,12 @@ async function finalizeApprovedPhonePeRegistration({
   }
   registration.payment.status = 'captured';
   registration.payment.provider = 'phonepe';
-  if (cleanUtr) {
-    registration.payment.utr = cleanUtr;
+  const resolvedUtr = cleanUtr || matchingTx?.utr || matchingTx?.transactionId;
+  if (resolvedUtr) {
+    registration.payment.utr = String(resolvedUtr).trim();
+  }
+  if (txId) {
+    registration.payment.paymentId = String(txId).trim();
   }
   registration.payment.paidAt = paymentTimestamp;
   registration.payment.attempts = (registration.payment.attempts || 0) + 1;

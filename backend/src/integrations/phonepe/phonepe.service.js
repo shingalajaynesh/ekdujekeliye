@@ -85,7 +85,7 @@ export class PhonePeService {
     // Standard NPCI UPI URI Specification with strictly locked/fixed amount and note:
     // 1. Exclude 'mam' (minimum amount) because Google Pay/PhonePe treat 'mam' as an editable amount.
     // 2. Include 'tr' (transaction reference) and 'mode=02' (dynamic merchant checkout) which instructs UPI apps to freeze both amount and note.
-    let uri = `upi://pay?pa=${encodeURIComponent(cleanVpa)}&pn=${encodeURIComponent(cleanPayee)}&am=${formattedAmount}&cu=INR&tr=${encodeURIComponent(cleanInquiryId)}&tn=${encodeURIComponent(cleanInquiryId)}&mc=5411&mode=02&purpose=00`;
+    let uri = `upi://pay?pa=${encodeURIComponent(cleanVpa)}&pn=${encodeURIComponent(cleanPayee)}&mc=5411&tr=${encodeURIComponent(cleanInquiryId)}&tn=${encodeURIComponent(cleanInquiryId)}&am=${formattedAmount}&cu=INR&mode=02&purpose=00`;
     return uri;
   }
 
@@ -200,8 +200,10 @@ export class PhonePeService {
     const cleanUtr = utr ? String(utr).trim().toUpperCase() : null;
     const expectedPaise = Math.round(Number(expectedAmount) * 100);
 
-    // Pass 0: Direct TrueUPI /api/v1/status lookup when UTR or transaction ID is provided
-    if (cleanUtr) {
+    // Pass 0: Direct TrueUPI /api/v1/status lookup ONLY when identifier is a PhonePe internal transaction ID (e.g. starts with T26... or OM...)
+    // NOTE: TrueUPI /api/v1/status proxies to PhonePe /apis/merchant-insights/v3/transactions/transaction/{id}/details which returns HTTP 404 for 12-digit bank UTRs.
+    const isPhonePeInternalId = cleanUtr && /^[A-Z][A-Z0-9]{15,}$/i.test(cleanUtr);
+    if (cleanUtr && isPhonePeInternalId) {
       try {
         const statusRes = await this.fetchTransactionStatus({ transactionId: cleanUtr, phoneNumber: this.phone });
         if (statusRes && statusRes.ok && statusRes.status === 'COMPLETED' && statusRes.transaction) {
@@ -257,7 +259,7 @@ export class PhonePeService {
 
     let transactions = [];
     try {
-      transactions = await this.fetchRecentTransactions({ limit: 50 });
+      transactions = await this.fetchRecentTransactions({ limit: cleanUtr ? 100 : 50 });
     } catch (err) {
       console.warn('[PhonePe Service] Notice during transaction polling:', err.message);
       return null;
@@ -285,7 +287,15 @@ export class PhonePeService {
         if (claimedTxIds.has(txId) || claimedTxIds.has(cleanUtr) || candidateUtrs.some((u) => claimedTxIds.has(u))) continue;
 
         if (candidateUtrs.some((u) => u === cleanUtr || u.endsWith(cleanUtr) || cleanUtr.endsWith(u))) {
-          const paidPaise = Number(t.amount || 0);
+          let paidPaise = Number(t.amount || 0);
+          if (t.amountMoney?.currency === 'INR' && t.amountMoney?.amount) {
+            const moneyAmt = Number(t.amountMoney.amount);
+            paidPaise = (moneyAmt === expectedAmount || paidPaise === expectedAmount) ? Math.round(expectedAmount * 100) : paidPaise;
+          }
+          if (paidPaise < 1000 && expectedPaise >= 1000) {
+            paidPaise = Math.round(paidPaise * 100);
+          }
+
           if (paidPaise < expectedPaise) {
             return {
               insufficientAmount: true,
@@ -294,7 +304,12 @@ export class PhonePeService {
               transaction: t
             };
           }
-          return t;
+          return {
+            ...t,
+            amount: paidPaise,
+            transactionId: txId || cleanUtr,
+            utr: t.utr || cleanUtr
+          };
         }
       }
       // CRITICAL: When user enters a specific UTR, do NOT fall back to auto-matching someone else's payment!

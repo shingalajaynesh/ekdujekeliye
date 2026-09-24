@@ -540,37 +540,20 @@ export function PhonePeQrModal({
     }
   };
 
-  // Extract query parameters for direct app intent URLs
+  // Extract query parameters for direct app UPI URLs
   const upiQueryString = upiUri.includes('?') ? upiUri.slice(upiUri.indexOf('?') + 1) : '';
 
-  const isAndroid = typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent || '');
+  // Direct app redirection URLs with strictly locked amount
+  // CRITICAL: Strictly use standard universal upi://pay scheme instead of Android intent:// URLs.
+  // Android intent://pay URLs often fail with net::ERR_UNKNOWN_URL_SCHEME or get blocked by mobile browsers.
+  // Standard upi://pay triggers the native Android & iOS UPI app chooser dialog directly and seamlessly.
+  const upiPayUrl = upiUri || (upiQueryString ? `upi://pay?${upiQueryString}` : '#');
 
-  // Direct app redirection URLs with strictly locked amount (am only, tr transaction reference, mode=02 dynamic checkout)
-  const phonePeIntentUrl = upiQueryString
-    ? isAndroid
-      ? `intent://pay?${upiQueryString}#Intent;scheme=upi;package=com.phonepe.app;end`
-      : `phonepe://pay?${upiQueryString}`
-    : upiUri;
-
-  const gpayIntentUrl = upiQueryString
-    ? isAndroid
-      ? `intent://pay?${upiQueryString}#Intent;scheme=upi;package=com.google.android.apps.nbu.paisa.user;end`
-      : `gpay://upi/pay?${upiQueryString}`
-    : upiUri;
-
-  const paytmIntentUrl = upiQueryString
-    ? isAndroid
-      ? `intent://pay?${upiQueryString}#Intent;scheme=upi;package=net.one97.paytm;end`
-      : `paytmmp://pay?${upiQueryString}`
-    : upiUri;
-
-  const bhimIntentUrl = upiQueryString
-    ? isAndroid
-      ? `intent://pay?${upiQueryString}#Intent;scheme=upi;package=in.org.npci.upiapp;end`
-      : `bhim://pay?${upiQueryString}`
-    : upiUri;
-
-  const universalUpiUrl = upiUri || '#';
+  const phonePeIntentUrl = upiPayUrl;
+  const gpayIntentUrl = upiPayUrl;
+  const paytmIntentUrl = upiPayUrl;
+  const bhimIntentUrl = upiPayUrl;
+  const universalUpiUrl = upiPayUrl;
 
   // Handle direct app click
   const handleUpiAppClick = (appName: string) => {
