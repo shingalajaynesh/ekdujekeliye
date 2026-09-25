@@ -56,16 +56,25 @@ Use the change-coupling matrix in the analysis. Update contracts, tests, docs, m
 
 Agents and automated tooling must never execute `git commit` or `git push` autonomously. All modifications must remain in the working tree for developer inspection and approval until the user gives explicit, affirmative instruction to commit or push.
 
+### R-012 — Zero feature recreation and surgical minimalism
+
+Ek Duje Ke Liye is an already deployed, automated production platform with operational background jobs, live events, and existing UI components.
+- Never assume a feature is missing or rewrite/recreate an already deployed capability.
+- Always inspect the existing codebase, schemas, and recent git history (`git log`) first to understand the original architecture and author intent.
+- Never add speculative bloat, unrequested response fields, redundant flags, or multi-layer modifications.
+- Diagnose the exact single root cause and apply a minimal, surgical fix at the single authoritative layer. Never modify frontend UI/contracts to mask backend query/index bugs (or vice-versa).
+
 ## 2. Mandatory workflow for Antigravity or a developer
 
 ### Before editing
 
-1. Read this rulesbook and `docs/CODEBASE_ANALYSIS.md`.
+1. Read this rulesbook, `rules/17-zero-bloat-and-feature-preservation.md`, and `docs/CODEBASE_ANALYSIS.md`.
 2. Read `AGENTS.md` files that apply to the target directory. For frontend Next.js work, read the relevant installed Next.js 16 documentation before assuming framework APIs.
 3. Check `git status`; preserve unrelated user changes.
-4. Find the target behavior through routes, UI callers, services, models, tests, and scripts using `rg`.
-5. State the current behavior, desired behavior, affected domains, data migration need, external side effects, and rollback path.
-6. For a risky data/payment/message/archive change, create a dry-run or test path before a live mutation path.
+4. Inspect recent git history (`git log`) and existing deployed controllers, jobs, models, and components. Understand how the feature was originally designed and deployed.
+5. Find the target behavior through routes, UI callers, services, models, tests, and scripts using `rg`.
+6. State the current behavior, desired behavior, affected domains, data migration need, external side effects, and rollback path.
+7. For a risky data/payment/message/archive change, create a dry-run or test path before a live mutation path.
 
 ### During editing
 
@@ -628,3 +637,7 @@ Read compatibility -> default semantics -> write path -> backfill dry run -> ind
 - Do not run production scripts without dry-run, exact cohort, environment guard, backup, and verification.
 - Do not treat a successful HTTP response from a provider as captured payment or delivered/read WhatsApp unless the provider contract says so.
 - Do not mark work complete when only a subset of affected files/tests was checked.
+- Do not recreate, duplicate, or overwrite existing deployed features or jobs.
+- Do not modify frontend components or API types to compensate for backend query or controller bugs.
+- Do not introduce speculative fields, unrequested flags, or ad-hoc response structures.
+- Do not rewrite or heavily refactor working code while diagnosing a localized defect.

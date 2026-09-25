@@ -4,6 +4,7 @@ import { MediaArchive } from '../../models/MediaArchive.js';
 import { mediaService } from '../media/media.service.js';
 import { clearSubmissionsCache } from './registration.controller.js';
 import { getOct25Database } from '../../db/megaEventDb.js';
+import { storageService } from '../../services/storage.service.js';
 
 export const submitRegistration = async (req, res) => {
   const {
@@ -178,5 +179,68 @@ export const getPaymentScreenshotRedirect = async (req, res) => {
     return res.status(404).json({ error: 'Screenshot not available.' });
   } catch (err) {
     res.status(500).json({ error: 'Error redirecting to screenshot.' });
+  }
+};
+
+export const uploadCouplePhotoPublic = async (req, res) => {
+  const { inquiryId } = req.params;
+  try {
+    if (!inquiryId) return res.status(400).json({ error: 'Inquiry ID is required.' });
+    const cleanInquiryId = inquiryId.trim().toUpperCase();
+
+    let isOct25 = false;
+    let existing = await Registration.findOne({
+      $or: [
+        { inquiryId: cleanInquiryId, isDeleted: { $ne: true } },
+        { inquiryId: inquiryId.trim(), isDeleted: { $ne: true } },
+        { inquiryId: cleanInquiryId }
+      ]
+    });
+
+    if (!existing) {
+      try {
+        existing = await getOct25Database().Registration.findOne({
+          $or: [
+            { inquiryId: cleanInquiryId, isDeleted: { $ne: true } },
+            { inquiryId: inquiryId.trim(), isDeleted: { $ne: true } },
+            { inquiryId: cleanInquiryId }
+          ]
+        });
+        if (existing) isOct25 = true;
+      } catch {}
+    }
+
+    if (!existing) return res.status(404).json({ error: 'Registration not found.' });
+
+    const couplePhotoFile = req.files && req.files['couplePhoto'] ? req.files['couplePhoto'][0] : null;
+    if (!couplePhotoFile) {
+      return res.status(400).json({ error: 'Please select a couple photo to upload.' });
+    }
+
+    const base64Data = `data:${couplePhotoFile.mimetype};base64,${couplePhotoFile.buffer.toString('base64')}`;
+    const couplePhotoUrl = await storageService.upload({
+      data: base64Data,
+      folder: 'couplePhotos',
+      filename: `${existing.inquiryId}_couple`
+    });
+
+    existing.couplePhoto = couplePhotoUrl;
+    existing.photoThumbnailUrl = couplePhotoUrl;
+    existing.invitationHash = null;
+    existing.invitationCardUrl = null;
+    existing.frameExportStatus = 'MODIFIED';
+    await existing.save();
+
+    clearSubmissionsCache();
+
+    return res.status(200).json({
+      success: true,
+      message: 'Couple photo uploaded successfully.',
+      couplePhoto: couplePhotoUrl,
+      inquiryId: existing.inquiryId
+    });
+  } catch (err) {
+    console.error(`[uploadCouplePhotoPublic] Error for ${inquiryId}:`, err);
+    return res.status(500).json({ error: err.message || 'Failed to upload couple photo.' });
   }
 };

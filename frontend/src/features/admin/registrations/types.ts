@@ -1,4 +1,5 @@
 import { Submission } from '../../../types';
+import { formatToDDMMYYYY } from '../../../utils/dateFormat';
 
 export type ViewMode = 'all' | 'duplicates' | 'trash';
 
@@ -54,12 +55,103 @@ export const formatSubmissionTime = (dateStr?: string): string => {
   }
 };
 
-export const getWhatsAppMessageUrl = (sub: Submission): string => {
-  const digits = getCleanDigits(sub.phoneNumber);
+export interface CoupleContactInfo {
+  cleanPrimary: string;
+  hasTwoDistinctNumbers: boolean;
+  husbandPhone: string;
+  wifePhone: string;
+}
+
+export const getCoupleContactInfo = (sub: Submission): CoupleContactInfo => {
+  const cleanPrimary = getCleanDigits(sub.phoneNumber);
+  const cleanHusband = getCleanDigits(sub.husband?.phone || sub.husband?.mobile);
+  const cleanWife = getCleanDigits(sub.wife?.phone || sub.wife?.mobile);
+
+  const distinctWife = Boolean(cleanWife && cleanWife !== cleanPrimary && cleanWife !== cleanHusband);
+  const distinctHusband = Boolean(cleanHusband && cleanHusband !== cleanPrimary && cleanHusband !== cleanWife);
+
+  const hasTwo = Boolean(
+    (cleanHusband && cleanWife && cleanHusband !== cleanWife) ||
+    distinctWife ||
+    (distinctHusband && cleanWife)
+  );
+
+  const husbandPhone = cleanHusband || cleanPrimary;
+  const wifePhone = cleanWife || (distinctHusband ? cleanPrimary : '');
+
+  return {
+    cleanPrimary,
+    hasTwoDistinctNumbers: Boolean(hasTwo && husbandPhone && wifePhone && husbandPhone !== wifePhone),
+    husbandPhone,
+    wifePhone
+  };
+};
+
+export const getWhatsAppMessageUrl = (sub: Submission, targetPhone?: string): string => {
+  const digits = getCleanDigits(targetPhone || sub.phoneNumber);
   if (!digits) return '#';
   const isPaid = sub.payment?.status === 'captured' || sub.status === 'approved';
+  const customerName = `${sub.husbandName || sub.husband?.name || ''} & ${sub.wifeName || sub.wife?.name || ''}`.trim() || 'કપલ';
+  const eventName = sub.programName || 'એક દુજે કે લિયે સેમિનાર';
+  const eventDate = sub.programDate ? formatToDDMMYYYY(sub.programDate) : '25-10-2026';
+  const eventTime = sub.programTime || '8:30 PM';
+  const venue = sub.zoneName ? `${sub.zoneName}, Surat` : 'Surat';
+  const feeAmount = `₹${sub.payment?.amount !== undefined ? sub.payment.amount : 1500}`;
+
   const text = isPaid
-    ? `નમસ્તે ${sub.husbandName} & ${sub.wifeName}, એક દુજે કે લિયે સેમિનાર (${sub.inquiryId}) માટે તમારું કપલ રજીસ્ટ્રેશન કન્ફર્મ થયેલ છે.\n\nતમારો ડિજિટલ એન્ટ્રી પાસ: https://www.ekdujekeliye.in/pass/${sub.inquiryId}\n\nતમારું પર્સનલાઇઝ્ડ ઇન્વિટેશન કાર્ડ: https://www.ekdujekeliye.in/invitation/${sub.inquiryId}`
-    : `નમસ્તે ${sub.husbandName} & ${sub.wifeName}, એક દુજે કે લિયે સેમિનાર (${sub.inquiryId}) માટે તમારું રજીસ્ટ્રેશન પેન્ડિંગ છે. પેમેન્ટ પૂર્ણ કરવા માટે કૃપા કરીને આ લિંક પર ક્લિક કરો: https://www.ekdujekeliye.in/payment/${sub.inquiryId}`;
+    ? `નમસ્તે ${customerName},
+એક દુજે કે લિયે સેમિનાર (${sub.inquiryId}) માટે તમારું કપલ રજીસ્ટ્રેશન કન્ફર્મ થયેલ છે. 🎉
+
+🎫 તમારો ડિજિટલ એન્ટ્રી પાસ:
+https://www.ekdujekeliye.in/pass/${sub.inquiryId}
+(આ ડિજિટલ પાસ સેમિનારના દિવસે એન્ટ્રી વખતે ગેટ પર બતાવવાનો રહેશે.)
+
+💌 તમારું પર્સનલાઇઝ્ડ ઇન્વિટેશન કાર્ડ:
+https://www.ekdujekeliye.in/invitation/${sub.inquiryId}
+
+📲 સ્પેશિયલ વિનંતી:
+તમારું પર્સનલાઇઝ્ડ ઇન્વિટેશન કાર્ડ ડાઉનલોડ કરીને તમારા સોશિયલ મીડિયા (ઇન્સ્ટાગ્રામ) પર સ્ટોરી મૂકવા વિનંતી.
+સાથે @ekdujekeliye01 અને @manaslifecoach ને ટેગ / મેન્શન કરશો જેથી અમે તમને ફરીથી રિમેન્શન કરી શકીએ! 📸✨
+
+— ટીમ એક દુજે કે લિયે`
+    : `નમસ્તે ${customerName},
+
+એક દુજે કે લિયે સેમિનારમાં આપનું હાર્દિક સ્વાગત છે. આપનું ${eventName} માટેનું રજીસ્ટ્રેશન સફળતાપૂર્વક સ્વીકારવામાં આવ્યું છે.
+(Welcome to Ek Duje Ke Liye. Your registration for ${eventName} has been received.)
+
+📌 રજીસ્ટ્રેશન વિગત (Details):
+• Registration ID: ${sub.inquiryId}
+• Date (તારીખ): ${eventDate}
+• Time (સમય): ${eventTime}
+• Venue (સ્થળ): ${venue}
+• Fee (ફી): ${feeAmount}
+
+આપનો કપલ પાસ કન્ફર્મ કરવા માટે કૃપા કરીને નીચે આપેલી લિંક પર ક્લિક કરીને પેમેન્ટ પૂર્ણ કરવા નમ્ર વિનંતી છે.
+👉 https://www.ekdujekeliye.in/payment/${sub.inquiryId}
+(Kindly complete your payment using the link above to confirm your couple pass.)
+
+આભાર (Thank You),
+એક દુજે કે લિયે (Ek Duje Ke Liye)`;
   return `https://wa.me/91${digits}?text=${encodeURIComponent(text)}`;
 };
+
+export const getMissingPhotoWhatsAppUrl = (sub: Submission, targetPhone?: string): string => {
+  const digits = getCleanDigits(targetPhone || sub.phoneNumber);
+  if (!digits) return '#';
+  const customerName = `${sub.husbandName || sub.husband?.name || ''} & ${sub.wifeName || sub.wife?.name || ''}`.trim() || 'કપલ';
+
+  const text = `નમસ્તે ${customerName},
+
+એક દુજે કે લિયે સેમિનાર (${sub.inquiryId}) માટે તમારું રજીસ્ટ્રેશન નોંધાયેલ છે.
+
+સેમિનારના ડિજિટલ એન્ટ્રી પાસ અને પર્સનલાઇઝ્ડ ઇન્વિટેશન કાર્ડ માટે તમારો કપલ ફોટો જરૂરી છે.
+
+કૃપા કરીને નીચે આપેલ લિંક પર ક્લિક કરીને તમારો સારો કપલ ફોટો અપલોડ કરવા નમ્ર વિનંતી છે:
+https://www.ekdujekeliye.in/photo/${sub.inquiryId}
+
+આભાર,
+— ટીમ એક દુજે કે લિયે`;
+
+  return `https://wa.me/91${digits}?text=${encodeURIComponent(text)}`;
+};
+

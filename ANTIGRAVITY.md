@@ -12,11 +12,12 @@ Before proposing or making any code modifications, read these documents in seque
 2. [`rules/README.md`](file:///D:/WEBSITE%20DEVELOPMENT/ekdujekeliye/rules/README.md) — Canonical rules index and domain-specific guidebooks.
 3. [`rules/00-core-invariants.md`](file:///D:/WEBSITE%20DEVELOPMENT/ekdujekeliye/rules/00-core-invariants.md) — Fundamental engineering and security laws.
 4. [`rules/02-target-architecture-and-naming.md`](file:///D:/WEBSITE%20DEVELOPMENT/ekdujekeliye/rules/02-target-architecture-and-naming.md) — Canonical directory layout, naming patterns, and size limits.
-5. [`rules/13-change-impact-map.md`](file:///D:/WEBSITE%20DEVELOPMENT/ekdujekeliye/rules/13-change-impact-map.md) — Upstream/downstream blast radius verification.
-6. [`rules/16-code-restructure-manifest.md`](file:///D:/WEBSITE%20DEVELOPMENT/ekdujekeliye/rules/16-code-restructure-manifest.md) — Structural split and refactoring destinations.
-7. [`docs/CODEBASE_ANALYSIS.md`](file:///D:/WEBSITE%20DEVELOPMENT/ekdujekeliye/docs/CODEBASE_ANALYSIS.md) — Current state, coupling analysis, and known technical debt.
-8. Domain-specific rulebooks (`03` through `12`) matching your specific assignment.
-9. For frontend tasks, read [`frontend/AGENTS.md`](file:///D:/WEBSITE%20DEVELOPMENT/ekdujekeliye/frontend/AGENTS.md) and reference the installed Next.js 16 documentation.
+5. [`rules/17-zero-bloat-and-feature-preservation.md`](file:///D:/WEBSITE%20DEVELOPMENT/ekdujekeliye/rules/17-zero-bloat-and-feature-preservation.md) — Zero bloat, preserving deployed features, and surgical root-cause investigation.
+6. [`rules/13-change-impact-map.md`](file:///D:/WEBSITE%20DEVELOPMENT/ekdujekeliye/rules/13-change-impact-map.md) — Upstream/downstream blast radius verification.
+7. [`rules/16-code-restructure-manifest.md`](file:///D:/WEBSITE%20DEVELOPMENT/ekdujekeliye/rules/16-code-restructure-manifest.md) — Structural split and refactoring destinations.
+8. [`docs/CODEBASE_ANALYSIS.md`](file:///D:/WEBSITE%20DEVELOPMENT/ekdujekeliye/docs/CODEBASE_ANALYSIS.md) — Current state, coupling analysis, and known technical debt.
+9. Domain-specific rulebooks (`03` through `12`) matching your specific assignment.
+10. For frontend tasks, read [`frontend/AGENTS.md`](file:///D:/WEBSITE%20DEVELOPMENT/ekdujekeliye/frontend/AGENTS.md) and reference the installed Next.js 16 documentation.
 
 ---
 
@@ -33,6 +34,7 @@ All changes must satisfy these platform laws without exception:
 | **R-005** | **Safe Refactoring & Preserved Links** | Public inquiry links, pass tokens, and VIP URLs must never break. Deprecated routes must retain working legacy aliases until formal phase migration. |
 | **R-006** | **Zero Hardcoded Business Data** | Never embed real phone numbers, attendee names, hardcoded pricing, mock program arrays, or secrets in production code. Verified by static audit. |
 | **R-007** | **No Autonomous Commits/Pushes** | Never execute `git commit` or `git push` autonomously. All changes must remain uncommitted in the working tree for explicit user review. |
+| **R-008** | **Zero Feature Recreation & Surgical Minimalism** | This is an already deployed, automated production system. Never rewrite, duplicate, or overwrite existing deployed features. Never add speculative fields, bloated types, or unneeded abstractions. Trace root cause first, inspect existing code and git history, and apply minimal surgical fixes at the authoritative layer. |
 
 ---
 
@@ -95,15 +97,17 @@ flowchart LR
 
 ## 5. Mandatory Pre-Flight Protocol
 
-Never code directly from a prompt. Before implementing any functional change, evaluate and document:
+Never code directly from a prompt. Before implementing any functional change or bug fix, evaluate and document:
 
-1. **Current vs. Desired Behavior**: What is changing and why?
-2. **Scope**: Is this change global, or strictly scoped to an individual event?
-3. **Frontend Blast Radius**: Which routes, components, hooks, and types are touched?
-4. **Backend Blast Radius**: Which routes, controllers, services, models, and workers are touched?
-5. **State & Persistence**: Does this alter database schema, indexes, payment states, or WhatsApp templates?
-6. **Compatibility & Rollback**: Are older URLs or clients affected? How can changes be safely reversed?
-7. **Verification Plan**: Which tests and audits will prove zero regressions?
+1. **Existing Code & History Audit**: Inspect existing code, schemas, and `git log` / past commits first. Understand how the system was originally designed and deployed. Never assume functionality is missing or rebuild existing features.
+2. **Current vs. Desired Behavior**: What is the observed defect or requested change, and why?
+3. **Root-Cause Isolation & Zero Bloat**: Isolate the exact root cause to the authoritative line or query. Forbid adding speculative fields, redundant flags, or patching around symptoms. Never alter frontend contracts or UI components when the issue originates in a backend query or controller (and vice versa).
+4. **Scope**: Is this change global, or strictly scoped to an individual event?
+5. **Frontend Blast Radius**: Which routes, components, hooks, and types are touched? (Must be zero if backend-only defect!)
+6. **Backend Blast Radius**: Which routes, controllers, services, models, and workers are touched? (Keep minimal and surgical!)
+7. **State & Persistence**: Does this alter database schema, indexes, payment states, or WhatsApp templates?
+8. **Compatibility & Rollback**: Are older URLs or clients affected? How can changes be safely reversed?
+9. **Verification Plan**: Which tests and audits will prove zero regressions?
 
 ---
 

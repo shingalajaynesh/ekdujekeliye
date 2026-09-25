@@ -4,7 +4,8 @@ import {
   submitRegistration,
   getRegistrationStatus,
   getCouplePhotoRedirect,
-  getPaymentScreenshotRedirect
+  getPaymentScreenshotRedirect,
+  uploadCouplePhotoPublic
 } from './public-registration.controller.js';
 import {
   submitVipRequest,
@@ -42,6 +43,8 @@ export const registrationRouter = Router();
 registrationRouter.post('/submit', upload.fields([{ name: 'couplePhoto', maxCount: 1 }]), submitRegistration);
 registrationRouter.post('/vip-request', upload.fields([{ name: 'couplePhoto', maxCount: 1 }]), submitVipRequest);
 registrationRouter.get('/status/:inquiryId', getRegistrationStatus);
+registrationRouter.post('/photo/:inquiryId', upload.fields([{ name: 'couplePhoto', maxCount: 1 }]), uploadCouplePhotoPublic);
+registrationRouter.post('/:inquiryId/photo', upload.fields([{ name: 'couplePhoto', maxCount: 1 }]), uploadCouplePhotoPublic);
 
 // Direct Cloudinary CDN Redirects
 registrationRouter.get('/:inquiryId/photo', getCouplePhotoRedirect);

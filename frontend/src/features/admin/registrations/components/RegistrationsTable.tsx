@@ -17,6 +17,8 @@ import {
   getCleanDigits,
   getDirectWhatsAppUrl,
   getWhatsAppMessageUrl,
+  getMissingPhotoWhatsAppUrl,
+  getCoupleContactInfo,
   formatSubmissionTime
 } from '../types';
 
@@ -115,6 +117,7 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
               const isPaid = sub.payment?.status === 'captured' || sub.status === 'approved' || isVip;
               const isPaymentFailed = sub.payment?.status === 'failed';
               const cleanDigits = getCleanDigits(sub.phoneNumber);
+              const { cleanPrimary, hasTwoDistinctNumbers, husbandPhone, wifePhone } = getCoupleContactInfo(sub);
               const programObj = programs.find((p) => p.id === sub.programId || p.slug === sub.programId || p.date === sub.programDate);
               const dynamicPrice = programObj?.price !== undefined ? programObj.price : 1500;
               const displayAmount = sub.payment?.amount !== undefined ? sub.payment.amount : (isVip ? 0 : dynamicPrice);
@@ -132,9 +135,8 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
                   <td className="px-4 py-3.5">
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-1 flex-wrap">
-                        <span className={`font-mono font-extrabold text-xs px-1.5 py-0.5 rounded ${
-                          isVip ? 'bg-amber-50 text-amber-900 border border-amber-300' : 'text-rose-700'
-                        }`}>
+                        <span className={`font-mono font-extrabold text-xs px-1.5 py-0.5 rounded ${isVip ? 'bg-amber-50 text-amber-900 border border-amber-300' : 'text-rose-700'
+                          }`}>
                           {sub.inquiryId}
                         </span>
                         {isVip && (
@@ -187,54 +189,116 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
                     </div>
                   </td>
                   <td className="px-4 py-3.5">
-                    <div className="flex flex-col gap-1 items-start">
-                      <a
-                        href={`tel:+91${cleanDigits}`}
-                        className="font-mono font-bold text-slate-900 hover:text-rose-600 flex items-center gap-1 group transition-colors"
-                        title="Click to Call Mobile Number"
-                      >
-                        <PhoneIcon className="w-3.5 h-3.5 text-slate-400 group-hover:text-rose-600" />
-                        <span>{sub.phoneNumber}</span>
-                      </a>
-                      {(sub.husband?.mobile || sub.wife?.mobile) && (
-                        <div className="text-[10px] text-stone-500 font-medium space-y-0.5">
-                          {sub.husband?.mobile && sub.husband.mobile !== sub.phoneNumber && (
-                            <div>H: {sub.husband.mobile}</div>
-                          )}
-                          {sub.wife?.mobile && sub.wife.mobile !== sub.phoneNumber && (
-                            <div>W: {sub.wife.mobile}</div>
-                          )}
-                        </div>
-                      )}
-                      {(sub.husband?.email || sub.wife?.email) && (
-                        <span className="text-[10px] text-stone-400 truncate max-w-[170px]" title={`H: ${sub.husband?.email || '-'} | W: ${sub.wife?.email || '-'}`}>
-                          Email: {sub.husband?.email || sub.wife?.email}
-                        </span>
-                      )}
-                      <div className="flex items-center gap-1 mt-0.5">
-                        <a
-                          href={getDirectWhatsAppUrl(sub.phoneNumber)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-md text-[10px] font-bold transition-all shadow-2xs cursor-pointer hover:scale-105"
-                          title="Open WhatsApp Chat directly"
-                        >
-                          <WhatsappIcon className="w-3 h-3 text-emerald-600" />
-                          <span>WhatsApp</span>
-                        </a>
-                        {!isPaid && (
+                    {hasTwoDistinctNumbers ? (
+                      <div className="flex flex-col gap-1 items-start">
+                        <div className="flex items-center gap-2">
                           <a
-                            href={getWhatsAppMessageUrl(sub)}
+                            href={`tel:+91${husbandPhone}`}
+                            className="font-mono font-bold text-xs text-slate-900 hover:text-rose-600 flex items-center gap-1 transition-colors"
+                            title="Call Husband"
+                          >
+                            <span className="text-[10px] text-slate-400 font-semibold">👨 H:</span>
+                            <PhoneIcon className="w-3 h-3 text-slate-400" />
+                            <span>{husbandPhone}</span>
+                          </a>
+                          <a
+                            href={getDirectWhatsAppUrl(husbandPhone)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-md text-[9px] font-bold transition-all cursor-pointer"
-                            title="Send payment link on WhatsApp"
+                            className="text-emerald-600 hover:text-emerald-700 transition-colors"
+                            title="Chat with Husband on WhatsApp"
                           >
-                            <span>Remind</span>
+                            <WhatsappIcon className="w-3 h-3" />
                           </a>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <a
+                            href={`tel:+91${wifePhone}`}
+                            className="font-mono font-bold text-xs text-slate-900 hover:text-rose-600 flex items-center gap-1 transition-colors"
+                            title="Call Wife"
+                          >
+                            <span className="text-[10px] text-slate-400 font-semibold">👩 W:</span>
+                            <PhoneIcon className="w-3 h-3 text-slate-400" />
+                            <span>{wifePhone}</span>
+                          </a>
+                          <a
+                            href={getDirectWhatsAppUrl(wifePhone)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-emerald-600 hover:text-emerald-700 transition-colors"
+                            title="Chat with Wife on WhatsApp"
+                          >
+                            <WhatsappIcon className="w-3 h-3" />
+                          </a>
+                        </div>
+                        {(sub.husband?.email || sub.wife?.email) && (
+                          <span className="text-[10px] text-stone-400 truncate max-w-[170px]" title={`H: ${sub.husband?.email || '-'} | W: ${sub.wife?.email || '-'}`}>
+                            Email: {sub.husband?.email || sub.wife?.email}
+                          </span>
+                        )}
+                        {!isPaid && (
+                          <div className="flex items-center gap-1 mt-0.5">
+                            <a
+                              href={getWhatsAppMessageUrl(sub, husbandPhone)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded text-[9px] font-bold transition-all cursor-pointer"
+                              title="Send payment link to Husband"
+                            >
+                              <span>Remind 👨</span>
+                            </a>
+                            <a
+                              href={getWhatsAppMessageUrl(sub, wifePhone)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded text-[9px] font-bold transition-all cursor-pointer"
+                              title="Send payment link to Wife"
+                            >
+                              <span>Remind 👩</span>
+                            </a>
+                          </div>
                         )}
                       </div>
-                    </div>
+                    ) : (
+                      <div className="flex flex-col gap-1 items-start">
+                        <a
+                          href={`tel:+91${cleanPrimary || cleanDigits}`}
+                          className="font-mono font-bold text-slate-900 hover:text-rose-600 flex items-center gap-1 group transition-colors"
+                          title="Click to Call Mobile Number"
+                        >
+                          <PhoneIcon className="w-3.5 h-3.5 text-slate-400 group-hover:text-rose-600" />
+                          <span>{sub.phoneNumber}</span>
+                        </a>
+                        {(sub.husband?.email || sub.wife?.email) && (
+                          <span className="text-[10px] text-stone-400 truncate max-w-[170px]" title={`H: ${sub.husband?.email || '-'} | W: ${sub.wife?.email || '-'}`}>
+                            Email: {sub.husband?.email || sub.wife?.email}
+                          </span>
+                        )}
+                        <div className="flex items-center gap-1 mt-0.5">
+                          <a
+                            href={getDirectWhatsAppUrl(cleanPrimary || sub.phoneNumber)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-md text-[10px] font-bold transition-all shadow-2xs cursor-pointer hover:scale-105"
+                            title="Open WhatsApp Chat directly"
+                          >
+                            <WhatsappIcon className="w-3 h-3 text-emerald-600" />
+                            <span>WhatsApp</span>
+                          </a>
+                          {!isPaid && (
+                            <a
+                              href={getWhatsAppMessageUrl(sub)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-md text-[9px] font-bold transition-all cursor-pointer"
+                              title="Send payment link on WhatsApp"
+                            >
+                              <span>Remind</span>
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </td>
                   <td className="px-4 py-3.5">
                     <span className="text-slate-900 font-semibold truncate block max-w-[170px]">
@@ -259,15 +323,14 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
                         <div className="flex flex-col gap-0.5">
                           <div className="flex items-center gap-1 flex-wrap">
                             <span
-                              className={`px-1.5 py-0.2 rounded text-[9px] font-extrabold uppercase border ${
-                                sub.payment?.provider === 'razorpay'
+                              className={`px-1.5 py-0.2 rounded text-[9px] font-extrabold uppercase border ${sub.payment?.provider === 'razorpay'
                                   ? 'bg-blue-50 border-blue-200 text-blue-800'
                                   : sub.payment?.provider === 'phonepe'
-                                  ? 'bg-purple-50 border-purple-200 text-purple-800'
-                                  : sub.payment?.provider === 'manual' || sub.payment?.provider === 'manual_invite'
-                                  ? 'bg-amber-50 border-amber-300 text-amber-900'
-                                  : 'bg-slate-100 border-slate-200 text-slate-700'
-                              }`}
+                                    ? 'bg-purple-50 border-purple-200 text-purple-800'
+                                    : sub.payment?.provider === 'manual' || sub.payment?.provider === 'manual_invite'
+                                      ? 'bg-amber-50 border-amber-300 text-amber-900'
+                                      : 'bg-slate-100 border-slate-200 text-slate-700'
+                                }`}
                             >
                               {sub.payment?.provider
                                 ? sub.payment.provider === 'manual_invite'
@@ -363,13 +426,12 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
                   </td>
                   <td className="px-4 py-3.5">
                     <span
-                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border whitespace-nowrap ${
-                        isApproved
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border whitespace-nowrap ${isApproved
                           ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
                           : isRejected
-                          ? 'bg-red-50 border-red-200 text-red-700'
-                          : 'bg-amber-50 border-amber-200 text-amber-800'
-                      }`}
+                            ? 'bg-red-50 border-red-200 text-red-700'
+                            : 'bg-amber-50 border-amber-200 text-amber-800'
+                        }`}
                     >
                       {sub.status || 'pending'}
                     </span>
@@ -392,7 +454,7 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
                   <td className="px-4 py-3.5">
                     <div className="flex flex-col gap-1.5 items-start">
                       <div className="flex items-center gap-1.5">
-                        {sub.couplePhoto && (
+                        {sub.couplePhoto && sub.couplePhoto.trim().length > 5 && !sub.couplePhoto.includes('sample_couple') ? (
                           <button
                             type="button"
                             onClick={() => {
@@ -416,6 +478,16 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
                               }}
                             />
                           </button>
+                        ) : (
+                          <a
+                            href={getMissingPhotoWhatsAppUrl(sub, husbandPhone)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="w-8 h-8 rounded-md bg-rose-50 hover:bg-rose-100 border-2 border-red-500 flex items-center justify-center text-red-600 shadow-2xs cursor-pointer hover:scale-110 active:scale-95 transition-transform"
+                            title={`Photo Missing: Click to request couple photo on WhatsApp (https://www.ekdujekeliye.in/photo/${sub.inquiryId})`}
+                          >
+                            <span className="text-base font-black leading-none text-red-600 select-none">?</span>
+                          </a>
                         )}
                         {sub.hasArchivedOriginal && (
                           <a
@@ -482,15 +554,40 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
                           >
                             Card ↗
                           </a>
-                          <a
-                            href={getWhatsAppMessageUrl(sub)}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="p-1.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 rounded-lg cursor-pointer transition-colors"
-                            title="Send Pass & Card on WhatsApp"
-                          >
-                            <WhatsappIcon className="w-3.5 h-3.5 text-emerald-600" />
-                          </a>
+                          {hasTwoDistinctNumbers ? (
+                            <>
+                              <a
+                                href={getWhatsAppMessageUrl(sub, husbandPhone)}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="p-1.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 rounded-lg cursor-pointer transition-colors flex items-center gap-0.5"
+                                title="Send Pass & Card to Husband on WhatsApp"
+                              >
+                                <WhatsappIcon className="w-3.5 h-3.5 text-emerald-600" />
+                                <span className="text-[10px] font-bold">👨</span>
+                              </a>
+                              <a
+                                href={getWhatsAppMessageUrl(sub, wifePhone)}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="p-1.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 rounded-lg cursor-pointer transition-colors flex items-center gap-0.5"
+                                title="Send Pass & Card to Wife on WhatsApp"
+                              >
+                                <WhatsappIcon className="w-3.5 h-3.5 text-emerald-600" />
+                                <span className="text-[10px] font-bold">👩</span>
+                              </a>
+                            </>
+                          ) : (
+                            <a
+                              href={getWhatsAppMessageUrl(sub)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="p-1.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 rounded-lg cursor-pointer transition-colors"
+                              title="Send Pass & Card on WhatsApp"
+                            >
+                              <WhatsappIcon className="w-3.5 h-3.5 text-emerald-600" />
+                            </a>
+                          )}
                         </>
                       )}
                       {isRejected && (

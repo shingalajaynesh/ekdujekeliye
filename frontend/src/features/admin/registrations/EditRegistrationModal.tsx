@@ -70,11 +70,48 @@ export const EditRegistrationModal: React.FC<EditRegistrationModalProps> = ({
   const getWhatsAppMessageUrl = () => {
     if (!cleanDigits) return '#';
     const isPaid = paymentStatus === 'captured' || status === 'approved' || isVip;
-    const text = isVip
-      ? `નમસ્તે ${husbandName} & ${wifeName}, એક દુજે કે લિયે સેમિનાર (${submission.inquiryId}) માટે તમારો VIP પાસ તૈયાર છે.\n\nતમારો ડિજિટલ એન્ટ્રી પાસ: https://www.ekdujekeliye.in/pass/${submission.inquiryId}\n\nતમારું પર્સનલાઇઝ્ડ ઇન્વિટેશન કાર્ડ: https://www.ekdujekeliye.in/invitation/${submission.inquiryId}`
-      : isPaid
-      ? `નમસ્તે ${husbandName} & ${wifeName}, એક દુજે કે લિયે સેમિનાર (${submission.inquiryId}) માટે તમારું કપલ રજીસ્ટ્રેશન કન્ફર્મ થયેલ છે.\n\nતમારો ડિજિટલ એન્ટ્રી પાસ: https://www.ekdujekeliye.in/pass/${submission.inquiryId}\n\nતમારું પર્સનલાઇઝ્ડ ઇન્વિટેશન કાર્ડ: https://www.ekdujekeliye.in/invitation/${submission.inquiryId}`
-      : `નમસ્તે ${husbandName} & ${wifeName}, એક દુજે કે લિયે સેમિનાર (${submission.inquiryId}) માટે તમારું રજીસ્ટ્રેશન પેન્ડિંગ છે. પેમેન્ટ પૂર્ણ કરવા માટે કૃપા કરીને આ લિંક પર ક્લિક કરો: https://www.ekdujekeliye.in/payment/${submission.inquiryId}`;
+    const customerName = `${husbandName} & ${wifeName}`.trim() || 'કપલ';
+    const currentProgram = programs.find((p) => p.id === programId || p.slug === programId);
+    const eventName = currentProgram?.name || submission.programName || 'એક દુજે કે લિયે સેમિનાર';
+    const eventDate = currentProgram?.date ? formatToDDMMYYYY(currentProgram.date) : (submission.programDate ? formatToDDMMYYYY(submission.programDate) : '25-10-2026');
+    const eventTime = submission.programTime || currentProgram?.time || '8:30 PM';
+    const venue = submission.zoneName ? `${submission.zoneName}, Surat` : 'Surat';
+    const feeAmount = `₹${paymentAmount !== undefined ? paymentAmount : (submission.payment?.amount || 1500)}`;
+
+    const text = (isPaid || isVip)
+      ? `નમસ્તે ${customerName},
+એક દુજે કે લિયે સેમિનાર (${submission.inquiryId}) માટે તમારું ${isVip ? 'VIP ' : ''}કપલ રજીસ્ટ્રેશન કન્ફર્મ થયેલ છે. 🎉
+
+🎫 તમારો ડિજિટલ એન્ટ્રી પાસ:
+https://www.ekdujekeliye.in/pass/${submission.inquiryId}
+(આ ડિજિટલ પાસ સેમિનારના દિવસે એન્ટ્રી વખતે ગેટ પર બતાવવાનો રહેશે.)
+
+💌 તમારું પર્સનલાઇઝ્ડ ઇન્વિટેશન કાર્ડ:
+https://www.ekdujekeliye.in/invitation/${submission.inquiryId}
+
+📲 સ્પેશિયલ વિનંતી:
+તમારું પર્સનલાઇઝ્ડ ઇન્વિટેશન કાર્ડ ડાઉનલોડ કરીને તમારા સોશિયલ મીડિયા (ઇન્સ્ટાગ્રામ) પર સ્ટોરી મૂકવા વિનંતી.
+સાથે @ekdujekeliye01 અને @manaslifecoach ને ટેગ / મેન્શન કરશો જેથી અમે તમને ફરીથી રિમેન્શન કરી શકીએ! 📸✨
+
+— ટીમ એક દુજે કે લિયે`
+      : `નમસ્તે ${customerName},
+
+એક દુજે કે લિયે સેમિનારમાં આપનું હાર્દિક સ્વાગત છે. આપનું ${eventName} માટેનું રજીસ્ટ્રેશન સફળતાપૂર્વક સ્વીકારવામાં આવ્યું છે.
+(Welcome to Ek Duje Ke Liye. Your registration for ${eventName} has been received.)
+
+📌 રજીસ્ટ્રેશન વિગત (Details):
+• Registration ID: ${submission.inquiryId}
+• Date (તારીખ): ${eventDate}
+• Time (સમય): ${eventTime}
+• Venue (સ્થળ): ${venue}
+• Fee (ફી): ${feeAmount}
+
+આપનો કપલ પાસ કન્ફર્મ કરવા માટે કૃપા કરીને નીચે આપેલી લિંક પર ક્લિક કરીને પેમેન્ટ પૂર્ણ કરવા નમ્ર વિનંતી છે.
+👉 https://www.ekdujekeliye.in/payment/${submission.inquiryId}
+(Kindly complete your payment using the link above to confirm your couple pass.)
+
+આભાર (Thank You),
+એક દુજે કે લિયે (Ek Duje Ke Liye)`;
     return `https://wa.me/91${cleanDigits}?text=${encodeURIComponent(text)}`;
   };
 

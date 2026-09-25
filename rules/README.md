@@ -7,17 +7,19 @@ This directory is the canonical, modular development rule system for Ek Duje Ke 
 Every task reads:
 
 1. `00-core-invariants.md`
-2. `01-workflow-and-definition-of-done.md`
-3. `02-target-architecture-and-naming.md`
-4. `13-change-impact-map.md`
-5. the domain-specific files affected by the task
-6. `14-refactoring-and-migrations.md` for moves, renames, schema work, or compatibility changes
+2. `17-zero-bloat-and-feature-preservation.md`
+3. `01-workflow-and-definition-of-done.md`
+4. `02-target-architecture-and-naming.md`
+5. `13-change-impact-map.md`
+6. the domain-specific files affected by the task
+7. `14-refactoring-and-migrations.md` for moves, renames, schema work, or compatibility changes
 
 ## Rule books by development area
 
 | File | Area | Read when |
 |---|---|---|
 | `00-core-invariants.md` | Global laws | Always |
+| `17-zero-bloat-and-feature-preservation.md` | Zero bloat, preserving deployed features, surgical fixes | Always |
 | `01-workflow-and-definition-of-done.md` | Work method and completion | Always |
 | `02-target-architecture-and-naming.md` | Folder structure and naming | Always |
 | `03-frontend-and-design-system.md` | UI, dropdowns, notifications, responsive design | Any frontend/design change |

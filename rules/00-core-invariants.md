@@ -17,4 +17,5 @@ Rules in this file are mandatory for every change.
 13. **Preserve user work:** inspect the working tree before editing; never overwrite unrelated changes.
 14. **Evidence before completion:** affected tests, build/lint, migrations, compatibility, and deployment actions are part of the change.
 15. **No autonomous commit or push:** never execute `git commit` or `git push` without explicit, affirmative user instruction. All changes remain staged/unstaged in the working tree for user inspection.
+16. **Zero feature recreation and surgical minimalism:** this repository is an already deployed, automated production platform. Never rewrite, overwrite, or duplicate existing deployed features, components, or services. Before editing, inspect existing implementation, schemas, and git history to find how the system was originally designed. Do not add bloat, redundant flags, speculative fields, or multi-layer modifications when a defect has a localized root cause. Fix the exact root cause with minimal footprint at the single authoritative layer.
 

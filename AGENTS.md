@@ -15,6 +15,7 @@ Non-negotiable invariants:
 - Never mass-move or mass-rename application files without completing the phase gate in `rules/14-refactoring-and-migrations.md`.
 - Preserve unrelated working-tree changes.
 - Never run `git commit` or `git push` autonomously; all changes must remain in the working tree for user review unless the user explicitly commands a commit or push.
+- Zero feature recreation & surgical minimalism: This is an already deployed, automated production system. Never assume a feature is missing or rewrite/duplicate existing deployed features. Always inspect existing code, schema, and git history first to understand the original design. Never add extra bloat, speculative fields, or unnecessary layers. Diagnose the exact root cause and apply the minimal, surgical fix at the single authoritative layer.
 
 For frontend work, also follow `frontend/AGENTS.md`, including its requirement to consult the installed Next.js documentation before using framework APIs.
 
