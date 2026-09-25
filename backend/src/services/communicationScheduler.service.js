@@ -156,6 +156,27 @@ export class CommunicationSchedulerService {
       templateName: 'edkl_event_reminder_v1',
       status: 'QUEUED'
     }).catch(() => {});
+
+    // Cancel any pending payment reminders immediately upon confirmed registration
+    await WhatsappMessage.updateMany(
+      {
+        $or: [
+          ...(registration._id ? [{ registrationId: registration._id }] : []),
+          ...(inquiryId ? [{ inquiryId }] : [])
+        ],
+        messageType: 'payment_pending',
+        status: { $in: ['QUEUED', 'SENDING'] }
+      },
+      {
+        $set: {
+          status: 'CANCELLED',
+          lastErrorMessage: 'Registration already paid. Payment reminder cancelled.',
+          cancelledAt: new Date(),
+          cancellationReason: 'REGISTRATION_CONFIRMED'
+        }
+      }
+    ).catch(() => {});
+
     const remainingMs = eventStartAt.getTime() - now.getTime();
     const remainingMinutes = remainingMs / (60 * 1000);
 

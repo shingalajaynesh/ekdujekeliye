@@ -150,6 +150,17 @@ export const runPaymentReminders = async () => {
 
       // Reminder #2: 24-Hour Reminder (For unpaid registrations >= 24h old, strictly before event starts)
       if (new Date(reg.createdAt) <= twentyFourHoursAgo) {
+        // Enforce: If 10m reminder failed (e.g. phone not on WhatsApp) or was cancelled, do not send 24h reminder
+        if (existing10m && (existing10m.status === 'FAILED' || existing10m.status === 'CANCELLED')) {
+          // If a 24h reminder was already queued for this failed phone, cancel it
+          const twentyFourHourKey = `REMINDER_24H:${event.id}:${reg._id}`;
+          await WhatsappMessage.updateOne(
+            { idempotencyKey: twentyFourHourKey, status: WHATSAPP_MESSAGE_STATUSES.QUEUED },
+            { $set: { status: WHATSAPP_MESSAGE_STATUSES.CANCELLED, lastErrorMessage: 'Cancelled because initial 10m reminder failed delivery.' } }
+          );
+          continue;
+        }
+
         const twentyFourHourKey = `REMINDER_24H:${event.id}:${reg._id}`;
         const existing24h = await WhatsappMessage.findOne({ idempotencyKey: twentyFourHourKey }).select('_id status').lean();
 

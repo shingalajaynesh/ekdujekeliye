@@ -1115,6 +1115,48 @@ export const getEventRegistrationsCommunication = async (req, res) => {
         m.messageType === 'feedback_request'
       );
 
+      const m10m = mPayReminders.find((m) => m.trigger === 'payment_reminder_10m' || m.trigger === 'registration_created');
+      const m24h = mPayReminders.find((m) => m.trigger === 'payment_reminder_24h');
+
+      const regAgeMs = Date.now() - new Date(reg.createdAt || 0).getTime();
+      const isUnder10mCooldown = regAgeMs < 10 * 60 * 1000;
+      const has24hQueued = Boolean(m24h && ['QUEUED', 'SENDING'].includes(m24h.status));
+      const has10mQueued = Boolean(m10m && ['QUEUED', 'SENDING'].includes(m10m.status));
+
+      let reminderStatus = 'SCHEDULED';
+      if (isPaid) {
+        reminderStatus = 'NOT_REQUIRED';
+      } else if (remindersSentCount > 0) {
+        const deliveredOrRead = [m24h, m10m].filter((m) => m && ['SENT', 'DELIVERED', 'READ'].includes(m.status));
+        if (deliveredOrRead.some((m) => m.status === 'READ')) {
+          reminderStatus = 'READ';
+        } else if (deliveredOrRead.some((m) => m.status === 'DELIVERED')) {
+          reminderStatus = 'DELIVERED';
+        } else if (deliveredOrRead.some((m) => m.status === 'SENT')) {
+          reminderStatus = 'SENT';
+        } else {
+          reminderStatus = 'SENT';
+        }
+      } else if (remindersFailedCount > 0) {
+        reminderStatus = 'FAILED';
+      } else if (reg.status === 'rejected' || reg.status === 'cancelled') {
+        reminderStatus = 'NOT_REQUIRED';
+      } else if (isPaymentNotOpen) {
+        reminderStatus = 'NOT_OPEN_YET';
+      } else if (isUnder10mCooldown) {
+        reminderStatus = 'COOLDOWN_10M';
+      } else if (has10mQueued) {
+        reminderStatus = 'QUEUED_10M';
+      } else {
+        reminderStatus = 'WAITING_10M';
+      }
+
+      const cooldownRemainingMinutes = isUnder10mCooldown
+        ? Math.max(1, Math.ceil((10 * 60 * 1000 - regAgeMs) / 60000))
+        : null;
+
+      const nextScheduledAt = m24h?.scheduledFor || reg.paymentReminder?.nextReminderAt || null;
+
       return {
         inquiryId: reg.inquiryId,
         coupleName: `${reg.husbandName || ''} & ${reg.wifeName || ''} ${reg.surname || ''}`.trim(),
@@ -1133,9 +1175,7 @@ export const getEventRegistrationsCommunication = async (req, res) => {
             count: mPayReminders.length,
             sentCount: remindersSentCount,
             failedCount: remindersFailedCount,
-            status: mPayReminders.length > 0
-              ? mPayReminders[mPayReminders.length - 1].status
-              : (isPaid ? 'NOT_REQUIRED' : (isPaymentNotOpen ? 'NOT_OPEN_YET' : 'SCHEDULED')),
+            status: reminderStatus,
             lastError: mPayReminders.find((m) => m.status === 'FAILED')?.lastErrorMessage ||
                        (mPayReminders.find((m) => m.status === 'FAILED')?.providerErrorCode === '131026' ? 'Phone number not reachable on WhatsApp' : mPayReminders.find((m) => m.status === 'FAILED')?.providerErrorMessage) || null,
             lastErrorCode: mPayReminders.find((m) => m.status === 'FAILED')?.providerErrorCode || mPayReminders.find((m) => m.status === 'FAILED')?.lastErrorCode || null,
@@ -1150,7 +1190,7 @@ export const getEventRegistrationsCommunication = async (req, res) => {
               error: m.lastErrorMessage || (m.providerErrorCode === '131026' ? 'Phone number not reachable on WhatsApp' : m.providerErrorMessage) || null,
               errorCode: m.providerErrorCode || m.lastErrorCode || null
             })),
-            nextScheduledAt: reg.paymentReminder?.nextReminderAt || null,
+            nextScheduledAt,
             reasonIfMissing: mPayReminders.length === 0 ? getReason('payment_reminder') : null
           },
 
