@@ -71,7 +71,7 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
   };
 
   return (
-    <div className="hidden lg:block overflow-x-auto">
+    <div className="hidden md:block overflow-x-auto">
       <table className="w-full text-left text-xs text-slate-700">
         <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider border-b border-slate-200">
           <tr>

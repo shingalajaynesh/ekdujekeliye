@@ -169,7 +169,7 @@ export function DatabaseBackupsTab({
         </div>
 
         {/* Desktop Table */}
-        <div className="hidden lg:block overflow-x-auto">
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-xs text-slate-700">
             <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider border-b border-slate-200">
               <tr>
@@ -286,7 +286,7 @@ export function DatabaseBackupsTab({
         </div>
 
         {/* Mobile & Tablet Backup Cards */}
-        <div className="lg:hidden space-y-3">
+        <div className="md:hidden space-y-3">
           {loadingBackups && backups.length === 0 ? (
             <div className="text-center py-12 text-slate-400 font-medium text-xs">
               Loading backups...

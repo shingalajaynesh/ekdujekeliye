@@ -5,6 +5,8 @@ import Image from 'next/image';
 import { useAdmin } from '../../../features/admin/context/AdminContext';
 import { AdminSidebar } from './AdminSidebar';
 import { AdminTopbar } from './AdminTopbar';
+import { AdminBottomNav } from './AdminBottomNav';
+import { AdminQuickActionSheet } from './AdminQuickActionSheet';
 
 interface AdminLayoutProps {
   children: React.ReactNode;
@@ -17,6 +19,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
 }) => {
   const { role } = useAdmin();
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [quickActionsOpen, setQuickActionsOpen] = useState(false);
 
   return (
     <div className="flex bg-[#F8FAFC] min-h-screen text-slate-800 antialiased overflow-x-hidden w-full relative">
@@ -77,14 +80,29 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           </button>
         </header>
 
-        {/* Content View Container */}
-        <main className="p-3 sm:p-5 md:p-6 lg:p-8 space-y-6 flex-grow overflow-y-auto max-w-[1600px] mx-auto w-full min-w-0">
+        {/* Content View Container with Mobile Bottom Bar Clearance */}
+        <main className="p-3 sm:p-5 md:p-6 lg:p-8 space-y-6 flex-grow overflow-y-auto max-w-[1600px] mx-auto w-full min-w-0 pb-24 md:pb-8">
           <AdminTopbar isSuperAdmin={isSuperAdmin} />
           <div className="w-full min-w-0">
             {children}
           </div>
         </main>
       </div>
+
+      {/* Mobile Application Fixed Bottom Navigation Bar (md:hidden) */}
+      <AdminBottomNav
+        onOpenQuickActions={() => setQuickActionsOpen(true)}
+        onOpenFullMenu={() => setMobileSidebarOpen(true)}
+        isSuperAdmin={isSuperAdmin}
+      />
+
+      {/* Mobile Application Quick Action Bottom Sheet (md:hidden) */}
+      <AdminQuickActionSheet
+        isOpen={quickActionsOpen}
+        onClose={() => setQuickActionsOpen(false)}
+        onOpenFullMenu={() => setMobileSidebarOpen(true)}
+        isSuperAdmin={isSuperAdmin}
+      />
     </div>
   );
 };

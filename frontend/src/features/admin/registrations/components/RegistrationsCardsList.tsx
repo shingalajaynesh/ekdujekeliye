@@ -70,7 +70,7 @@ export const RegistrationsCardsList: React.FC<RegistrationsCardsListProps> = ({
   };
 
   return (
-    <div className="lg:hidden p-3 sm:p-4 space-y-3.5">
+    <div className="md:hidden p-3 sm:p-4 space-y-3.5">
       {loading && submissions.length === 0 ? (
         <div className="text-center py-12 text-slate-400 font-medium text-xs">
           Loading registrations...
