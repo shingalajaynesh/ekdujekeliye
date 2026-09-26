@@ -177,6 +177,17 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
 
           {/* Security Subtext */}
           <div className="pt-2 border-t border-slate-100 text-center space-y-2">
+            {isStaffPortal && (
+              <div className="pb-1">
+                <Link
+                  href="/login?purpose=STAFF_LOGIN&redirect=/staff"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 hover:text-emerald-700 transition-colors py-1 px-3 rounded-xl bg-emerald-50/80 border border-emerald-200/60"
+                >
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                  Sign in with WhatsApp OTP instead →
+                </Link>
+              </div>
+            )}
             <div className="flex items-center justify-center gap-1.5 text-[10px] text-slate-400 font-semibold">
               <ShieldCheckIcon className="w-3.5 h-3.5 text-slate-400" />
               <span>Protected internal system &bull; Authorized personnel only</span>

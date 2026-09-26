@@ -552,6 +552,7 @@ console.log('HTML report generated at:', tempHtmlPath);
 // Target PDF paths
 const downloadPdfPath = 'C:/Users/jayne/Downloads/EkDujeKeLiye_Oct25_Financial_Audit_Report.pdf';
 const artifactPdfPath = 'C:/Users/jayne/.gemini/antigravity-ide/brain/58d4ac0c-fe72-4e1b-8520-71be6430cf86/EkDujeKeLiye_Oct25_Financial_Audit_Report.pdf';
+const currentConvPdfPath = 'C:/Users/jayne/.gemini/antigravity-ide/brain/19100ae6-f8c9-4049-8d65-7dbd956a7f22/EkDujeKeLiye_Oct25_Financial_Audit_Report.pdf';
 
 const edgePath = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 
@@ -559,8 +560,11 @@ console.log('Compiling PDF via Headless Edge...');
 const cmd = `"${edgePath}" --headless --disable-gpu --run-all-compositor-stages-before-draw --print-to-pdf="${downloadPdfPath}" --no-margins --print-to-pdf-no-header "${tempHtmlPath}"`;
 execSync(cmd, { stdio: 'inherit' });
 
-// Copy to artifact directory
-fs.copyFileSync(downloadPdfPath, artifactPdfPath);
+// Copy to artifact directories
+if (fs.existsSync(path.dirname(artifactPdfPath))) {
+  fs.copyFileSync(downloadPdfPath, artifactPdfPath);
+}
+fs.copyFileSync(downloadPdfPath, currentConvPdfPath);
 
 const stats = fs.statSync(downloadPdfPath);
 console.log(`PDF Successfully Created: ${downloadPdfPath}`);

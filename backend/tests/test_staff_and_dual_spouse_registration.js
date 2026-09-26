@@ -62,7 +62,7 @@ async function runTests() {
       id: testEventId,
       name: 'Staff Verification Test Seminar',
       slug: testEventId,
-      date: '2026-10-25',
+      date: '2026-11-15',
       time: '8:30 PM',
       city: 'Surat',
       venue: 'Indoor Stadium',

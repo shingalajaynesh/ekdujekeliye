@@ -17,7 +17,26 @@ export function createStaffSessionToken(role = 'STAFF') {
   return `${payload}.${signStaffSessionPayload(payload)}`;
 }
 
+function extractToken(req) {
+  const authHeader = req.headers.authorization;
+  const bearerToken = authHeader ? authHeader.replace(/^Bearer\s+/i, '').trim() : '';
+  let cookieToken = req.cookies?.edkl_session;
+  if (!cookieToken && req.headers?.cookie) {
+    const match = req.headers.cookie.match(/(?:^|;\s*)edkl_session=([^;]*)/);
+    if (match) cookieToken = decodeURIComponent(match[1]);
+  }
+  return bearerToken || cookieToken || (req.query?.token ? String(req.query.token).trim() : '') || (req.query?.auth_token ? String(req.query.auth_token).trim() : '');
+}
+
 function verifyStaffSessionToken(token) {
+  if (!token) return null;
+  // Standard signed session token check
+  const decoded = verifySessionToken(token);
+  if (decoded && ['STAFF', 'EVENT_ADMIN', 'SUPER_ADMIN'].includes(decoded.role)) {
+    return decoded;
+  }
+
+  // Legacy staff session payload fallback
   const [payload, signature, ...extra] = String(token || '').split('.');
   if (!payload || !signature || extra.length > 0) return null;
   const expected = signStaffSessionPayload(payload);
@@ -25,10 +44,10 @@ function verifyStaffSessionToken(token) {
   const expectedBuffer = Buffer.from(expected);
   if (suppliedBuffer.length !== expectedBuffer.length || !crypto.timingSafeEqual(suppliedBuffer, expectedBuffer)) return null;
   try {
-    const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-    if (!decoded.exp || decoded.exp <= Math.floor(Date.now() / 1000)) return null;
-    if (!['STAFF', 'EVENT_ADMIN', 'SUPER_ADMIN'].includes(decoded.role)) return null;
-    return decoded;
+    const legacy = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!legacy.exp || legacy.exp <= Math.floor(Date.now() / 1000)) return null;
+    if (!['STAFF', 'EVENT_ADMIN', 'SUPER_ADMIN'].includes(legacy.role)) return null;
+    return legacy;
   } catch {
     return null;
   }
@@ -38,10 +57,7 @@ function verifyStaffSessionToken(token) {
  * Authentication Middleware with RBAC & Legacy Password Support
  */
 export const requireAuth = (req, res, next) => {
-  const authHeader = req.headers.authorization;
-  const token = (authHeader ? authHeader.replace(/^Bearer\s+/i, '').trim() : '') ||
-    (req.query?.token ? String(req.query.token).trim() : '') ||
-    (req.query?.auth_token ? String(req.query.auth_token).trim() : '');
+  const token = extractToken(req);
 
   if (!token) {
     return res.status(401).json({ error: 'Unauthorized. No authorization credentials provided.' });
@@ -73,10 +89,7 @@ export const requireAuth = (req, res, next) => {
  * Attaches req.user if authorization header or query token is valid, but allows unauthenticated to pass through
  */
 export const optionalAuth = (req, res, next) => {
-  const authHeader = req.headers.authorization;
-  const token = (authHeader ? authHeader.replace(/^Bearer\s+/i, '').trim() : '') ||
-    (req.query?.token ? String(req.query.token).trim() : '') ||
-    (req.query?.auth_token ? String(req.query.auth_token).trim() : '');
+  const token = extractToken(req);
 
   if (!token) return next();
 
@@ -126,10 +139,7 @@ export const requireSuperAuth = (req, res, next) => {
  * Staff-level Authentication (Accessible by Staff, Admin, or Super Admin)
  */
 export const requireStaffAuth = (req, res, next) => {
-  const authHeader = req.headers.authorization;
-  const token = (authHeader ? authHeader.replace(/^Bearer\s+/i, '').trim() : '') ||
-    (req.query?.token ? String(req.query.token).trim() : '') ||
-    (req.query?.auth_token ? String(req.query.auth_token).trim() : '');
+  const token = extractToken(req);
 
   if (!token) {
     return res.status(401).json({ error: 'Unauthorized. Staff credentials required.' });
@@ -206,15 +216,7 @@ export const requireCronAuth = (req, res, next) => {
  * Supports Bearer token, edkl_session Cookie, or token query param
  */
 export const requireAttendeeAuth = (req, res, next) => {
-  const authHeader = req.headers.authorization;
-  const bearerToken = authHeader ? authHeader.replace(/^Bearer\s+/i, '').trim() : '';
-  const cookieHeader = req.headers?.cookie;
-  let cookieToken = req.cookies?.edkl_session;
-  if (!cookieToken && cookieHeader) {
-    const match = cookieHeader.match(/(?:^|;\s*)edkl_session=([^;]*)/);
-    if (match) cookieToken = decodeURIComponent(match[1]);
-  }
-  const token = bearerToken || cookieToken || (req.query?.token ? String(req.query.token).trim() : '');
+  const token = extractToken(req);
 
   if (!token) {
     return res.status(401).json({ error: 'Unauthorized: Attendee login required.' });

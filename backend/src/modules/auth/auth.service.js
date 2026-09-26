@@ -119,52 +119,66 @@ export async function sendWhatsappOtpMessage(rawPhone, otp) {
   try {
     const metaUrl = getMetaGraphApiUrl(`${env.WHATSAPP_PHONE_NUMBER_ID}/messages`);
 
-    const payload = {
-      messaging_product: 'whatsapp',
-      recipient_type: 'individual',
-      to: cleanPhone,
-      type: 'template',
-      template: {
-        name: 'edkl_auth_otp',
-        language: { code: 'en_US' },
-        components: [
-          {
-            type: 'body',
-            parameters: [
-              { type: 'text', text: otp }
-            ]
-          },
-          {
-            type: 'button',
-            sub_type: 'url',
-            index: '0',
-            parameters: [
-              { type: 'text', text: otp }
-            ]
-          }
-        ]
-      }
+    const sendTemplateWithLang = async (langCode) => {
+      const payload = {
+        messaging_product: 'whatsapp',
+        recipient_type: 'individual',
+        to: cleanPhone,
+        type: 'template',
+        template: {
+          name: 'edkl_auth_otp',
+          language: { code: langCode },
+          components: [
+            {
+              type: 'body',
+              parameters: [
+                { type: 'text', text: otp }
+              ]
+            },
+            {
+              type: 'button',
+              sub_type: 'url',
+              index: '0',
+              parameters: [
+                { type: 'text', text: otp }
+              ]
+            }
+          ]
+        }
+      };
+
+      const res = await fetch(metaUrl, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${env.WHATSAPP_ACCESS_TOKEN}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      return { ok: res.ok, status: res.status, data };
     };
 
-    const res = await fetch(metaUrl, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${env.WHATSAPP_ACCESS_TOKEN}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(payload)
-    });
+    // Primary: en_US
+    let result = await sendTemplateWithLang('en_US');
 
-    const data = await res.json();
-    if (!res.ok || data.error) {
-      console.error('[sendWhatsappOtpMessage Error]:', data.error);
-      return { success: false, error: data.error?.message || 'Failed to dispatch WhatsApp OTP.' };
+    // Fallback: If language mismatch (Meta error 132001 or 132000), try 'en'
+    if (!result.ok && (result.data?.error?.code === 132001 || result.data?.error?.code === 132000)) {
+      result = await sendTemplateWithLang('en');
+    }
+
+    if (!result.ok || result.data?.error) {
+      console.error('[sendWhatsappOtpMessage Error]:', result.data?.error);
+      return {
+        success: false,
+        error: result.data?.error?.message || 'Failed to dispatch WhatsApp OTP.'
+      };
     }
 
     return {
       success: true,
       mode: 'LIVE',
-      messageId: data.messages?.[0]?.id
+      messageId: result.data.messages?.[0]?.id
     };
   } catch (err) {
     console.error('[sendWhatsappOtpMessage Exception]:', err);
@@ -191,6 +205,10 @@ export async function findRegistrationsForUser({ phone = '', email = '' }) {
   if (cleanPhone) {
     orFilter.push(
       { phoneNumber: { $in: phoneCandidates } },
+      { 'husband.phone': { $in: phoneCandidates } },
+      { 'wife.phone': { $in: phoneCandidates } },
+      { 'husband.normalizedPhone': { $in: phoneCandidates } },
+      { 'wife.normalizedPhone': { $in: phoneCandidates } },
       { 'partner1.phone': { $in: phoneCandidates } },
       { 'partner2.phone': { $in: phoneCandidates } }
     );
@@ -198,6 +216,10 @@ export async function findRegistrationsForUser({ phone = '', email = '' }) {
   if (cleanEmail) {
     orFilter.push(
       { email: { $regex: new RegExp(`^${cleanEmail}$`, 'i') } },
+      { 'husband.email': { $regex: new RegExp(`^${cleanEmail}$`, 'i') } },
+      { 'wife.email': { $regex: new RegExp(`^${cleanEmail}$`, 'i') } },
+      { 'husband.normalizedEmail': { $regex: new RegExp(`^${cleanEmail}$`, 'i') } },
+      { 'wife.normalizedEmail': { $regex: new RegExp(`^${cleanEmail}$`, 'i') } },
       { 'partner1.email': { $regex: new RegExp(`^${cleanEmail}$`, 'i') } },
       { 'partner2.email': { $regex: new RegExp(`^${cleanEmail}$`, 'i') } }
     );

@@ -7,7 +7,7 @@ import {
   findRegistrationsForUser
 } from './auth.service.js';
 import { OtpVerification } from '../../models/OtpVerification.js';
-import { env } from '../../config/env.js';
+import { env, isAuthorizedStaffPhone, isAuthorizedAdminPhone } from '../../config/env.js';
 
 /**
  * POST /api/auth/otp/send
@@ -26,6 +26,19 @@ export const sendOtp = async (req, res) => {
 
     if (cleanPhone.length !== 10 || !/^[6-9]\d{9}$/.test(cleanPhone)) {
       return res.status(400).json({ error: 'Please enter a valid 10-digit Indian mobile number.' });
+    }
+
+    // Strict Authorization: Verify phone number eligibility for privileged roles
+    if (purpose === 'STAFF_LOGIN' && !isAuthorizedStaffPhone(cleanPhone)) {
+      return res.status(403).json({
+        error: 'This mobile number is not authorized for Event Staff access.'
+      });
+    }
+
+    if (purpose === 'ADMIN_LOGIN' && !isAuthorizedAdminPhone(cleanPhone)) {
+      return res.status(403).json({
+        error: 'This mobile number is not authorized for Event Administrator access.'
+      });
     }
 
     const normalizedIdentifier = `91${cleanPhone}`;
@@ -133,10 +146,20 @@ export const verifyOtp = async (req, res) => {
     await record.save();
     await OtpVerification.deleteMany({ identifier: normalizedIdentifier, purpose });
 
-    // Determine user role and registration details
+    // Determine user role and enforce authorization checks
     let role = 'ATTENDEE';
-    if (purpose === 'STAFF_LOGIN') role = 'STAFF';
-    if (purpose === 'ADMIN_LOGIN') role = 'EVENT_ADMIN';
+    if (purpose === 'STAFF_LOGIN') {
+      if (!isAuthorizedStaffPhone(cleanPhone)) {
+        return res.status(403).json({ error: 'This mobile number is not authorized for Event Staff access.' });
+      }
+      role = 'STAFF';
+    }
+    if (purpose === 'ADMIN_LOGIN') {
+      if (!isAuthorizedAdminPhone(cleanPhone)) {
+        return res.status(403).json({ error: 'This mobile number is not authorized for Event Administrator access.' });
+      }
+      role = 'EVENT_ADMIN';
+    }
 
     // Lookup attendee records across primary and dedicated databases
     const userRegs = await findRegistrationsForUser({ phone: cleanPhone });
@@ -266,6 +289,29 @@ export const getMe = async (req, res) => {
 
     if (!token) {
       return res.status(401).json({ authenticated: false, error: 'No active session.' });
+    }
+
+    // Admin / Staff direct master password token support
+    if (token === env.SUPER_ADMIN_PASSWORD || token === env.ADMIN_PASSWORD) {
+      return res.json({
+        authenticated: true,
+        user: {
+          role: token === env.SUPER_ADMIN_PASSWORD ? 'SUPER_ADMIN' : 'EVENT_ADMIN',
+          identifier: 'admin',
+          name: 'Administrator'
+        }
+      });
+    }
+
+    if (env.STAFF_PASSWORD && token === env.STAFF_PASSWORD) {
+      return res.json({
+        authenticated: true,
+        user: {
+          role: 'STAFF',
+          identifier: 'staff',
+          name: 'Event Staff'
+        }
+      });
     }
 
     const decoded = verifySessionToken(token);

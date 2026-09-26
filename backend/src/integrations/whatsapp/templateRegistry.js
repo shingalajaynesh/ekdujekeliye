@@ -679,6 +679,40 @@ Manish Vaghasiya`,
         ]
       }
     ]
+  },
+
+  // 12. Secure Login OTP (Authentication Template)
+  edkl_auth_otp: {
+    key: 'edkl_auth_otp',
+    metaName: 'edkl_auth_otp',
+    category: 'AUTHENTICATION',
+    section: 'OPERATIONS',
+    language: 'en_US',
+    purpose: 'Secure 6-digit WhatsApp OTP verification code for attendee pass dashboard and authorized staff access',
+    trigger: 'auth_otp_requested',
+    bodyVariables: ['otpCode'],
+    buttonVariables: ['otpCode'],
+    requiredVariables: ['otpCode'],
+    components: [
+      {
+        type: 'BODY',
+        text: '{{1}} is your Ek Duje Ke Liye verification code. Valid for 10 minutes. For your security, do not share this code with anyone.',
+        example: {
+          body_text: [['492817']]
+        }
+      },
+      {
+        type: 'BUTTONS',
+        buttons: [
+          {
+            type: 'URL',
+            text: 'Verify Code',
+            url: 'https://www.ekdujekeliye.in/login?code={{1}}',
+            example: ['492817']
+          }
+        ]
+      }
+    ]
   }
 };
 

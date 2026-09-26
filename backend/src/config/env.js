@@ -114,6 +114,28 @@ export function normalizePhoneNumber(phone) {
   return clean;
 }
 
+/**
+ * Check if a phone number is authorized for Staff OTP login
+ */
+export function isAuthorizedStaffPhone(phone) {
+  if (!phone) return false;
+  const clean = String(phone).replace(/\D/g, '').slice(-10);
+  if (!clean || clean.length !== 10) return false;
+  const list = env?.STAFF_PHONE_WHITELIST || [];
+  return list.includes(clean);
+}
+
+/**
+ * Check if a phone number is authorized for Admin OTP login
+ */
+export function isAuthorizedAdminPhone(phone) {
+  if (!phone) return false;
+  const clean = String(phone).replace(/\D/g, '').slice(-10);
+  if (!clean || clean.length !== 10) return false;
+  const list = env?.ADMIN_PHONE_WHITELIST || [];
+  return list.includes(clean);
+}
+
 export const META_GRAPH_API_VERSION = process.env.META_GRAPH_API_VERSION || 'v26.0';
 
 /**
@@ -159,11 +181,17 @@ export const env = {
   DATABASE_NAME: databaseName,
   DATABASE_ENV: databaseName.includes('test') ? 'TEST' : (databaseName.includes('staging') ? 'STAGING' : 'PRODUCTION'),
 
-  // Passwords
+  // Passwords & Authorized Phone Access
   ADMIN_PASSWORD,
   SUPER_ADMIN_PASSWORD,
   STAFF_PASSWORD,
   STAFF_SESSION_SECRET,
+  STAFF_PHONE_WHITELIST: process.env.STAFF_PHONE_WHITELIST
+    ? process.env.STAFF_PHONE_WHITELIST.split(',').map(s => s.replace(/\D/g, '').slice(-10)).filter(Boolean)
+    : (APP_ENV === 'production' ? [] : ['8320594829', '9924904555']),
+  ADMIN_PHONE_WHITELIST: process.env.ADMIN_PHONE_WHITELIST
+    ? process.env.ADMIN_PHONE_WHITELIST.split(',').map(s => s.replace(/\D/g, '').slice(-10)).filter(Boolean)
+    : (APP_ENV === 'production' ? [] : ['8320594829', '9924904555']),
 
   // Cloudinary
   CLOUDINARY_ENV: process.env.CLOUDINARY_ENV || (APP_ENV === 'production' ? 'production' : 'test'),
