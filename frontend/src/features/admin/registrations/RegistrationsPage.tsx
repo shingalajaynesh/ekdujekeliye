@@ -16,9 +16,27 @@ import { RegistrationsCardsList } from './components/RegistrationsCardsList';
 import { RegistrationsPagination } from './components/RegistrationsPagination';
 import { PhotoLightboxModal } from './components/PhotoLightboxModal';
 import { ArchivedDriveModal } from './components/ArchivedDriveModal';
+import { RegistrationsOverviewRibbon } from './components/RegistrationsOverviewRibbon';
+import { dashboardApi } from '../../../services/admin/dashboardApi';
 import { useAdmin } from '../context/AdminContext';
 
-export const RegistrationsPage = ({ isEmbedded = false }: { isEmbedded?: boolean }) => {
+export interface RegistrationsPageProps {
+  isEmbedded?: boolean;
+  externalStatusFilter?: string;
+  externalAttendanceFilter?: string;
+  externalTierFilter?: string;
+  externalPhotoFilter?: string;
+  onFilterChange?: (filters: { status: string; attendance: string; tier: string; photo: string }) => void;
+}
+
+export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
+  isEmbedded = false,
+  externalStatusFilter,
+  externalAttendanceFilter,
+  externalTierFilter,
+  externalPhotoFilter,
+  onFilterChange
+}) => {
   const { role } = useAdmin();
   const isStaff = role === 'staff';
 
@@ -42,6 +60,16 @@ export const RegistrationsPage = ({ isEmbedded = false }: { isEmbedded?: boolean
     setPaymentFilter,
     attendanceFilter,
     setAttendanceFilter,
+    tierFilter,
+    setTierFilter,
+    photoFilter,
+    setPhotoFilter,
+    dateRangeFilter,
+    setDateRangeFilter,
+    startDateFilter,
+    setStartDateFilter,
+    endDateFilter,
+    setEndDateFilter,
     entryTypeFilter,
     setEntryTypeFilter,
     currentPage,
@@ -64,7 +92,12 @@ export const RegistrationsPage = ({ isEmbedded = false }: { isEmbedded?: boolean
     handleReject,
     handleAttendance,
     handleDelete
-  } = useRegistrations();
+  } = useRegistrations({
+    initialStatusFilter: externalStatusFilter,
+    initialAttendanceFilter: externalAttendanceFilter,
+    initialTierFilter: externalTierFilter,
+    initialPhotoFilter: externalPhotoFilter
+  });
 
   const {
     selectedIds,
@@ -83,6 +116,144 @@ export const RegistrationsPage = ({ isEmbedded = false }: { isEmbedded?: boolean
     }
   }, [isStaff, viewMode, setViewMode]);
 
+  // Synchronize incoming external filter changes from Overview dashboard
+  React.useEffect(() => {
+    if (externalStatusFilter !== undefined && externalStatusFilter !== statusFilter) {
+      setStatusFilter(externalStatusFilter);
+    }
+  }, [externalStatusFilter]);
+
+  React.useEffect(() => {
+    if (externalAttendanceFilter !== undefined && externalAttendanceFilter !== attendanceFilter) {
+      setAttendanceFilter(externalAttendanceFilter);
+    }
+  }, [externalAttendanceFilter]);
+
+  React.useEffect(() => {
+    if (externalTierFilter !== undefined && externalTierFilter !== tierFilter) {
+      setTierFilter(externalTierFilter);
+    }
+  }, [externalTierFilter]);
+
+  React.useEffect(() => {
+    if (externalPhotoFilter !== undefined && externalPhotoFilter !== photoFilter) {
+      setPhotoFilter(externalPhotoFilter);
+    }
+  }, [externalPhotoFilter]);
+
+  // Notify parent of filter changes if callback provided
+  React.useEffect(() => {
+    onFilterChange?.({
+      status: statusFilter,
+      attendance: attendanceFilter,
+      tier: tierFilter,
+      photo: photoFilter
+    });
+  }, [statusFilter, attendanceFilter, tierFilter, photoFilter, onFilterChange]);
+
+  // Dynamically compute available Ticket Tier / Zone options based on active event
+  const selectedEvent = programs.find((p) => p.id === selectedProgramId || p.slug === selectedProgramId);
+  const tierOptions = React.useMemo(() => {
+    const options: Array<{ value: string; label: string; badge?: string }> = [
+      { value: 'all', label: 'All Tiers / Zones', badge: 'ALL' }
+    ];
+
+    if (selectedEvent?.zones && selectedEvent.zones.length > 0) {
+      selectedEvent.zones.forEach((z) => {
+        options.push({
+          value: z.name || z.id,
+          label: z.name,
+          badge: z.badge || (z.price ? `₹${z.price}` : undefined)
+        });
+      });
+    } else {
+      options.push({ value: 'General', label: 'General / Standard', badge: 'STD' });
+    }
+
+    // Also include any zoneName found in current submissions that isn't in options yet
+    submissions.forEach((s) => {
+      if (s.zoneName && !options.some((o) => o.value.toLowerCase() === s.zoneName!.toLowerCase())) {
+        options.push({
+          value: s.zoneName,
+          label: s.zoneName,
+          badge: s.zonePrice ? `₹${s.zonePrice}` : undefined
+        });
+      }
+    });
+
+    return options;
+  }, [selectedEvent, submissions]);
+
+  // Overview metrics state for the 5 interactive control cards
+  const [overviewStats, setOverviewStats] = React.useState<{
+    total: number;
+    approved: number;
+    present: number;
+    pending: number;
+    rejected: number;
+    regularTotal: number;
+    vipTotal: number;
+  }>({
+    total: 0,
+    approved: 0,
+    present: 0,
+    pending: 0,
+    rejected: 0,
+    regularTotal: 0,
+    vipTotal: 0
+  });
+
+  const fetchOverviewStats = React.useCallback(async () => {
+    try {
+      const effectiveProgramId = (isStaff && (!selectedProgramId || selectedProgramId === 'all') && programs.length > 0)
+        ? programs[0].id
+        : selectedProgramId;
+      const data = await dashboardApi.getAdminDashboard({
+        eventId: effectiveProgramId,
+        dateRange: dateRangeFilter,
+        startDate: startDateFilter,
+        endDate: endDateFilter
+      });
+      if (data?.stats) {
+        setOverviewStats({
+          total: data.stats.total || 0,
+          approved: data.stats.approved || 0,
+          present: data.stats.present || 0,
+          pending: data.stats.pending || 0,
+          rejected: data.stats.rejected || 0,
+          regularTotal: data.stats.regularTotal || 0,
+          vipTotal: data.stats.vipTotal || 0
+        });
+      }
+    } catch (err) {
+      console.error('Failed to load overview counts in RegistrationsPage:', err);
+    }
+  }, [selectedProgramId, isStaff, programs, dateRangeFilter, startDateFilter, endDateFilter]);
+
+  React.useEffect(() => {
+    fetchOverviewStats();
+  }, [fetchOverviewStats]);
+
+  const onApproveWithRefresh = async (inquiryId: string) => {
+    await handleApprove(inquiryId);
+    fetchOverviewStats();
+  };
+
+  const onRejectWithRefresh = async (inquiryId: string) => {
+    await handleReject(inquiryId);
+    fetchOverviewStats();
+  };
+
+  const onAttendanceWithRefresh = async (inquiryId: string, att: 'present' | 'absent' | 'unmarked') => {
+    await handleAttendance(inquiryId, att);
+    fetchOverviewStats();
+  };
+
+  const onDeleteWithRefresh = async (inquiryId: string) => {
+    await handleDelete(inquiryId);
+    fetchOverviewStats();
+  };
+
   return (
     <div className="space-y-6">
       {/* Top View Mode Switcher (Admin/Super Admin only) */}
@@ -100,6 +271,23 @@ export const RegistrationsPage = ({ isEmbedded = false }: { isEmbedded?: boolean
         <TrashSubmissionsView />
       ) : (
         <div className="space-y-4">
+          {/* 5 Interactive Metric Overview Cards (Transferred to Registrations Tab for Staff, Admin, Super Admin) */}
+          <RegistrationsOverviewRibbon
+            total={overviewStats.total}
+            approved={overviewStats.approved}
+            present={overviewStats.present}
+            pending={overviewStats.pending}
+            rejected={overviewStats.rejected}
+            regularTotal={overviewStats.regularTotal}
+            vipTotal={overviewStats.vipTotal}
+            statusFilter={statusFilter}
+            attendanceFilter={attendanceFilter}
+            onFilterChange={(filters) => {
+              setStatusFilter(filters.status);
+              setAttendanceFilter(filters.attendance);
+            }}
+          />
+
           {/* Filter & Search Bar with Direct Export Actions */}
           <RegistrationsFilterBar
             searchQuery={searchQuery}
@@ -114,6 +302,17 @@ export const RegistrationsPage = ({ isEmbedded = false }: { isEmbedded?: boolean
             setPaymentFilter={setPaymentFilter}
             attendanceFilter={attendanceFilter}
             setAttendanceFilter={setAttendanceFilter}
+            tierFilter={tierFilter}
+            setTierFilter={setTierFilter}
+            tierOptions={tierOptions}
+            photoFilter={photoFilter}
+            setPhotoFilter={setPhotoFilter}
+            dateRangeFilter={dateRangeFilter}
+            setDateRangeFilter={setDateRangeFilter}
+            startDateFilter={startDateFilter}
+            setStartDateFilter={setStartDateFilter}
+            endDateFilter={endDateFilter}
+            setEndDateFilter={setEndDateFilter}
             pageSize={pageSize}
             setPageSize={setPageSize}
             isStaff={isStaff}
@@ -126,13 +325,16 @@ export const RegistrationsPage = ({ isEmbedded = false }: { isEmbedded?: boolean
               targetProgramId={targetProgramId}
               setTargetProgramId={setTargetProgramId}
               programs={programs}
-              onBulkMove={() => handleBulkMove(() => fetchList(currentPage))}
+              onBulkMove={() => handleBulkMove(() => {
+                fetchList(currentPage);
+                fetchOverviewStats();
+              })}
               onClear={clearSelection}
             />
           )}
 
           {/* Registrations List Container */}
-          <div className="bg-white border border-slate-200 shadow-xs rounded-2xl overflow-hidden">
+          <div className="bg-white border border-stone-200 shadow-xs rounded-2xl overflow-hidden">
             {/* Desktop Table View */}
             <RegistrationsTable
               submissions={submissions}
@@ -143,10 +345,10 @@ export const RegistrationsPage = ({ isEmbedded = false }: { isEmbedded?: boolean
               programs={programs}
               copiedId={copiedId}
               onCopyPaymentLink={copyPaymentLink}
-              onApprove={handleApprove}
-              onReject={handleReject}
-              onAttendance={handleAttendance}
-              onDelete={isStaff ? undefined : handleDelete}
+              onApprove={onApproveWithRefresh}
+              onReject={onRejectWithRefresh}
+              onAttendance={onAttendanceWithRefresh}
+              onDelete={isStaff ? undefined : onDeleteWithRefresh}
               onOpenArchivedOriginal={handleOpenArchivedOriginal}
               onSelectImage={(url) => setSelectedImage(url)}
               onEditSubmission={(sub) => setEditingSubmission(sub)}
@@ -161,10 +363,10 @@ export const RegistrationsPage = ({ isEmbedded = false }: { isEmbedded?: boolean
               programs={programs}
               copiedId={copiedId}
               onCopyPaymentLink={copyPaymentLink}
-              onApprove={handleApprove}
-              onReject={handleReject}
-              onAttendance={handleAttendance}
-              onDelete={isStaff ? undefined : handleDelete}
+              onApprove={onApproveWithRefresh}
+              onReject={onRejectWithRefresh}
+              onAttendance={onAttendanceWithRefresh}
+              onDelete={isStaff ? undefined : onDeleteWithRefresh}
               onOpenArchivedOriginal={handleOpenArchivedOriginal}
               onSelectImage={(url) => setSelectedImage(url)}
               onEditSubmission={(sub) => setEditingSubmission(sub)}
@@ -214,6 +416,7 @@ export const RegistrationsPage = ({ isEmbedded = false }: { isEmbedded?: boolean
           setSubmissions((prev) => [newSub, ...prev]);
           setTotalSubmissions((prev) => prev + 1);
           fetchList(1);
+          fetchOverviewStats();
         }}
       />
 
@@ -228,6 +431,7 @@ export const RegistrationsPage = ({ isEmbedded = false }: { isEmbedded?: boolean
             prev.map((s) => (s.inquiryId === updatedSub.inquiryId ? updatedSub : s))
           );
           fetchList(currentPage);
+          fetchOverviewStats();
         }}
       />
     </div>

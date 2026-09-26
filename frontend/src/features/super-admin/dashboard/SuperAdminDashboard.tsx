@@ -1,94 +1,172 @@
-import React, { useState, useEffect } from 'react';
+'use client';
+
+import React, { useState, useEffect, useCallback } from 'react';
 import { useAdmin } from '../../admin/context/AdminContext';
-import { dashboardApi } from '../../../services/admin/dashboardApi';
+import { dashboardApi, DashboardSummary, TierStat } from '../../../services/admin/dashboardApi';
 import { settingsApi } from '../../../services/admin/settingsApi';
 import { DatabaseStats } from '../../../types';
-import { RegistrationsPage } from '../../admin/registrations/RegistrationsPage';
+import { ExecutiveOperationsDashboard } from '../../admin/dashboard/components/ExecutiveOperationsDashboard';
+import { formatToDDMMYYYY } from '../../../utils/dateFormat';
 
 export const SuperAdminDashboard = () => {
-  const { selectedProgramId } = useAdmin();
+  const { selectedProgramId, programs } = useAdmin();
   const [totalInquiries, setTotalInquiries] = useState<number>(0);
   const [approvedCount, setApprovedCount] = useState<number>(0);
   const [pendingCount, setPendingCount] = useState<number>(0);
-  const [latestTokenId, setLatestTokenId] = useState<string>('N/A');
+  const [rejectedCount, setRejectedCount] = useState<number>(0);
+  const [regularTotal, setRegularTotal] = useState<number>(0);
+  const [vipTotal, setVipTotal] = useState<number>(0);
+  const [regularApproved, setRegularApproved] = useState<number>(0);
+  const [vipApproved, setVipApproved] = useState<number>(0);
+  const [presentCount, setPresentCount] = useState<number>(0);
+  const [attendanceRate, setAttendanceRate] = useState<number>(0);
+  const [capacity, setCapacity] = useState<number>(1000);
+  const [availableSlots, setAvailableSlots] = useState<number>(1000);
+  const [isHousefull, setIsHousefull] = useState<boolean>(false);
+  const [eventStatus, setEventStatus] = useState<string>('upcoming');
+  const [selectedEventName, setSelectedEventName] = useState<string>('');
+  const [selectedEvent, setSelectedEvent] = useState<DashboardSummary['selectedEvent'] | null>(null);
+  const [tierStats, setTierStats] = useState<TierStat[]>([]);
+  const [timeline, setTimeline] = useState<Array<{ date: string; total: number; approved: number }>>([]);
+  const [cityStats, setCityStats] = useState<Array<{ city: string; count: number; percentage: number }>>([]);
+  const [recentSubmissions, setRecentSubmissions] = useState<DashboardSummary['recentSubmissions']>([]);
+  const [photosUploaded, setPhotosUploaded] = useState<number>(0);
+  const [photosMissing, setPhotosMissing] = useState<number>(0);
   const [dbStats, setDbStats] = useState<DatabaseStats | null>(null);
+  const [dateRange, setDateRange] = useState<string>('all');
+  const [startDate, setStartDate] = useState<string>('');
+  const [endDate, setEndDate] = useState<string>('');
 
-  const fetchCommandStats = async () => {
+  const fetchCommandStats = useCallback(async () => {
     try {
       const [dash, db] = await Promise.all([
-        dashboardApi.getAdminDashboard(selectedProgramId).catch(() => null),
+        dashboardApi.getAdminDashboard({ eventId: selectedProgramId, dateRange, startDate, endDate }).catch(() => null),
         settingsApi.getDbStatus().catch(() => null)
       ]);
 
       if (dash && dash.stats) {
-        setTotalInquiries(dash.stats.total || 0);
-        setApprovedCount(dash.stats.approved || 0);
-        setPendingCount(dash.stats.pending || 0);
-        if (dash.recentSubmissions && dash.recentSubmissions.length > 0) {
-          setLatestTokenId(dash.recentSubmissions[0].inquiryId);
+        const s = dash.stats;
+        const total = s.total || 0;
+        const app = s.approved || 0;
+        const pend = s.pending || 0;
+        const rej = s.rejected || 0;
+        const matched = programs.find((p) => p.id === selectedProgramId || p.slug === selectedProgramId);
+        const cap = matched?.capacity && matched.capacity > 0 ? matched.capacity : (dash.selectedEvent?.capacity || s.capacity || 1000);
+        const rawStatus = matched?.status || dash.selectedEvent?.status || s.status || 'upcoming';
+        const isFull = cap > 0 && app >= cap;
+        const isClosed = rawStatus === 'registration_closed' || Boolean(s.isClosed);
+        const avail = (isFull || isClosed) ? 0 : Math.max(0, cap - app);
+
+        setTotalInquiries(total);
+        setApprovedCount(app);
+        setPendingCount(pend);
+        setRejectedCount(rej);
+        setPresentCount(s.present || 0);
+        setAttendanceRate(s.attendanceRate || 0);
+        setRegularTotal(s.regularTotal || 0);
+        setVipTotal(s.vipTotal || 0);
+        setRegularApproved(s.regularApproved || 0);
+        setVipApproved(s.vipApproved || 0);
+        setCapacity(cap);
+        setAvailableSlots(avail);
+        setIsHousefull(isFull);
+        setEventStatus(rawStatus);
+        setTierStats(s.tierStats || []);
+        setTimeline(s.timeline || []);
+        setCityStats(s.cityStats || []);
+        setRecentSubmissions(dash.recentSubmissions || []);
+        setSelectedEvent(dash.selectedEvent || null);
+        setPhotosUploaded(s.photosUploaded ?? (total - (s.photosMissing || 0)));
+        setPhotosMissing(s.photosMissing || 0);
+
+        if (dash.selectedEvent) {
+          setSelectedEventName(`${dash.selectedEvent.name} (${formatToDDMMYYYY(dash.selectedEvent.date)})`);
+        } else if (matched) {
+          setSelectedEventName(`${matched.name} (${formatToDDMMYYYY(matched.date)})`);
+        } else {
+          setSelectedEventName('Global Master Scope (All Events)');
         }
       }
+
       if (db) setDbStats(db);
     } catch (err) {
       console.error('Failed to load Super Admin command metrics:', err);
     }
-  };
+  }, [selectedProgramId, programs, dateRange, startDate, endDate]);
 
   useEffect(() => {
     fetchCommandStats();
-  }, [selectedProgramId]);
+  }, [fetchCommandStats]);
 
   return (
     <div className="space-y-6">
-      {/* Top Command Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5 lg:gap-6">
-        {/* Total Inquiries */}
-        <div className="p-4 sm:p-5 lg:p-6 bg-white border border-slate-200/90 rounded-2xl shadow-xs space-y-1">
-          <span className="text-[11px] sm:text-xs text-slate-500 font-bold uppercase tracking-wider block">Total Inquiries</span>
-          <span className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-900 block truncate">{totalInquiries}</span>
-          <span className="text-[10px] sm:text-[11px] text-slate-400 font-medium block truncate">Latest Token: {latestTokenId}</span>
-        </div>
-
-        {/* Approved Passes */}
-        <div className="p-4 sm:p-5 lg:p-6 bg-white border border-slate-200/90 rounded-2xl shadow-xs space-y-1">
-          <span className="text-[11px] sm:text-xs text-slate-500 font-bold uppercase tracking-wider block">Approved Passes</span>
-          <span className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-emerald-600 block truncate">{approvedCount}</span>
-          <span className="text-[10px] sm:text-[11px] text-emerald-600/80 font-medium block truncate">Confirmed couple slots</span>
-        </div>
-
-        {/* Pending Review */}
-        <div className="p-4 sm:p-5 lg:p-6 bg-white border border-slate-200/90 rounded-2xl shadow-xs space-y-1">
-          <span className="text-[11px] sm:text-xs text-slate-500 font-bold uppercase tracking-wider block">Pending Review</span>
-          <span className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-amber-600 block truncate">{pendingCount}</span>
-          <span className="text-[10px] sm:text-[11px] text-amber-600/80 font-medium block truncate">Awaiting verification</span>
-        </div>
-
-        {/* MongoDB Database Storage & System Health */}
-        <div className="p-4 sm:p-5 lg:p-6 bg-white border border-slate-200/90 rounded-2xl shadow-xs space-y-1">
-          <span className="text-[11px] sm:text-xs text-slate-500 font-bold uppercase tracking-wider block">Database &amp; System</span>
-          <span className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 block truncate">
-            {dbStats ? `${(Number(dbStats.storageSizeMB ?? dbStats.dataSizeMB ?? 0)).toFixed(1)} MB / ${Number(dbStats.totalLimitMB || 512)} MB` : 'Loading...'}
-          </span>
-          {dbStats && (
-            <div className="mt-2 space-y-1">
-              <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
-                <div
-                  className={`h-1.5 rounded-full ${
-                    (Number(dbStats.storageSizeMB ?? dbStats.dataSizeMB ?? 0) / Number(dbStats.totalLimitMB || 512)) > 0.8 ? 'bg-red-500' : 'bg-emerald-500'
-                  }`}
-                  style={{ width: `${Math.min(100, (Number(dbStats.storageSizeMB ?? dbStats.dataSizeMB ?? 0) / Number(dbStats.totalLimitMB || 512)) * 100)}%` }}
-                />
-              </div>
-              <span className="text-[10px] text-slate-400 font-medium block truncate">
-                {((Number(dbStats.storageSizeMB ?? dbStats.dataSizeMB ?? 0) / Number(dbStats.totalLimitMB || 512)) * 100).toFixed(1)}% of free tier storage used
+      {/* Super Admin Database Infrastructure Telemetry Banner */}
+      {dbStats && (
+        <div className="p-4 bg-white border border-stone-200/90 rounded-2xl shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+            <div>
+              <span className="text-xs font-extrabold text-stone-800 uppercase tracking-tight block">
+                MongoDB Atlas Infrastructure Telemetry
+              </span>
+              <span className="text-[11px] text-stone-500 font-medium">
+                Storage: {(Number(dbStats.storageSizeMB ?? dbStats.dataSizeMB ?? 0)).toFixed(1)} MB / {Number(dbStats.totalLimitMB || 512)} MB limit
               </span>
             </div>
-          )}
-        </div>
-      </div>
+          </div>
 
-      {/* Global Workspace Table */}
-      <RegistrationsPage isEmbedded={true} />
+          <div className="w-full sm:w-64 space-y-1">
+            <div className="w-full bg-stone-100 rounded-full h-2 overflow-hidden">
+              <div
+                className={`h-2 rounded-full transition-all ${
+                  (Number(dbStats.storageSizeMB ?? dbStats.dataSizeMB ?? 0) / Number(dbStats.totalLimitMB || 512)) > 0.8 ? 'bg-[#9F1239]' : 'bg-[#047857]'
+                }`}
+                style={{ width: `${Math.min(100, (Number(dbStats.storageSizeMB ?? dbStats.dataSizeMB ?? 0) / Number(dbStats.totalLimitMB || 512)) * 100)}%` }}
+              />
+            </div>
+            <div className="flex justify-between text-[10px] text-stone-400 font-semibold">
+              <span>{((Number(dbStats.storageSizeMB ?? dbStats.dataSizeMB ?? 0) / Number(dbStats.totalLimitMB || 512)) * 100).toFixed(1)}% Used</span>
+              <span>Atlas Primary Cluster</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Executive Operations Command & Analytics Dashboard */}
+      <ExecutiveOperationsDashboard
+        dateRange={dateRange}
+        startDate={startDate}
+        endDate={endDate}
+        onDateRangeChange={(range, start, end) => {
+          setDateRange(range);
+          setStartDate(start || '');
+          setEndDate(end || '');
+        }}
+        totalInquiries={totalInquiries}
+        approvedCount={approvedCount}
+        pendingCount={pendingCount}
+        rejectedCount={rejectedCount}
+        presentCount={presentCount}
+        attendanceRate={attendanceRate}
+        regularTotal={regularTotal}
+        vipTotal={vipTotal}
+        regularApproved={regularApproved}
+        vipApproved={vipApproved}
+        capacity={capacity}
+        availableSlots={availableSlots}
+        isHousefull={isHousefull}
+        eventStatus={eventStatus}
+        selectedEventName={selectedEventName}
+        selectedEvent={selectedEvent}
+        tierStats={tierStats}
+        timeline={timeline}
+        cityStats={cityStats}
+        recentSubmissions={recentSubmissions}
+        photosUploaded={photosUploaded}
+        photosMissing={photosMissing}
+        isSuperAdmin={true}
+      />
     </div>
   );
 };
+

@@ -429,8 +429,9 @@ export const getAdminDashboardSummary = async (req, res) => {
   try {
     const now = Date.now();
     const eventId = req.query.eventId || 'all';
+    const { dateRange, startDate, endDate } = req.query;
     const userRole = req.user?.role || 'ANON';
-    const cacheKey = `${userRole}_${String(eventId)}`;
+    const cacheKey = `${userRole}_${String(eventId)}_${dateRange || 'all'}_${startDate || ''}_${endDate || ''}`;
 
     const cached = dashboardCacheMap.get(cacheKey);
     if (cached && now < cached.expiry) {
@@ -574,7 +575,7 @@ export const getAdminDashboardSummary = async (req, res) => {
     if (eventId && eventId !== 'all') {
       selectedEventObj = await eventService.getEventBySlug(eventId) || await Event.findOne(
         { $or: [{ id: eventId }, { slug: eventId }, { date: eventId }] },
-        'id name slug date time venue city capacity status price isPaymentEnabled earlyRegistrationMode isMegaEvent targetDatabase'
+        'id name slug date time venue city capacity status price isPaymentEnabled earlyRegistrationMode isMegaEvent targetDatabase hasZones zones'
       ).lean();
 
       const matchedIds = [eventId];
@@ -603,6 +604,42 @@ export const getAdminDashboardSummary = async (req, res) => {
           { programId: { $nin: hiddenIds } },
           { programDate: { $nin: hiddenEvents.map((e) => e.date).filter(Boolean) } }
         ];
+      }
+    }
+
+    if (startDate || endDate || (dateRange && dateRange !== 'all')) {
+      let dateCondition = {};
+      if (dateRange === 'today') {
+        const startOfToday = new Date();
+        startOfToday.setHours(0, 0, 0, 0);
+        dateCondition = { $gte: startOfToday };
+      } else if (dateRange === 'yesterday') {
+        const startOfYesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+        startOfYesterday.setHours(0, 0, 0, 0);
+        const endOfYesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+        endOfYesterday.setHours(23, 59, 59, 999);
+        dateCondition = { $gte: startOfYesterday, $lte: endOfYesterday };
+      } else if (dateRange === '7d' || dateRange === 'last_7_days') {
+        const past7 = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+        dateCondition = { $gte: past7 };
+      } else if (dateRange === '30d' || dateRange === 'last_30_days') {
+        const past30 = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+        dateCondition = { $gte: past30 };
+      } else if (dateRange === 'this_month') {
+        const startOfMonth = new Date();
+        startOfMonth.setDate(1);
+        startOfMonth.setHours(0, 0, 0, 0);
+        dateCondition = { $gte: startOfMonth };
+      } else if (startDate || endDate) {
+        if (startDate) dateCondition.$gte = new Date(startDate);
+        if (endDate) {
+          const endD = new Date(endDate);
+          endD.setHours(23, 59, 59, 999);
+          dateCondition.$lte = endD;
+        }
+      }
+      if (Object.keys(dateCondition).length > 0) {
+        matchFilter.createdAt = dateCondition;
       }
     }
 
@@ -661,12 +698,78 @@ export const getAdminDashboardSummary = async (req, res) => {
                 0
               ]
             }
+          },
+          missingPhotos: {
+            $sum: {
+              $cond: [
+                {
+                  $or: [
+                    { $eq: ['$couplePhoto', null] },
+                    { $eq: ['$couplePhoto', ''] },
+                    { $eq: ['$couplePhoto', '/sample_couple.png'] },
+                    { $regexMatch: { input: { $ifNull: ['$couplePhoto', ''] }, regex: 'sample_couple' } }
+                  ]
+                },
+                1,
+                0
+              ]
+            }
           }
         }
       }
     ];
 
+    const tierAggregationPipeline = [
+      { $match: matchFilter },
+      {
+        $group: {
+          _id: { $ifNull: ['$zoneName', 'General'] },
+          zoneId: { $first: '$zoneId' },
+          total: { $sum: 1 },
+          approved: { $sum: { $cond: [{ $eq: ['$status', 'approved'] }, 1, 0] } },
+          pending: { $sum: { $cond: [{ $eq: ['$status', 'pending'] }, 1, 0] } },
+          rejected: { $sum: { $cond: [{ $eq: ['$status', 'rejected'] }, 1, 0] } },
+          present: { $sum: { $cond: [{ $eq: ['$attendance', 'present'] }, 1, 0] } }
+        }
+      },
+      { $sort: { total: -1 } }
+    ];
+
+    const timelineLimit = (dateRange === '30d' || dateRange === 'last_30_days' || dateRange === 'this_month') ? 30 : (dateRange === '7d' || dateRange === 'last_7_days') ? 7 : 14;
+    const timelineAggregationPipeline = [
+      { $match: matchFilter },
+      {
+        $group: {
+          _id: { $dateToString: { format: "%Y-%m-%d", date: { $ifNull: ["$createdAt", new Date()] } } },
+          total: { $sum: 1 },
+          approved: { $sum: { $cond: [{ $eq: ['$status', 'approved'] }, 1, 0] } }
+        }
+      },
+      { $sort: { _id: 1 } },
+      { $limit: timelineLimit }
+    ];
+
+    const cityAggregationPipeline = [
+      {
+        $match: {
+          ...matchFilter,
+          city: { $exists: true, $nin: ['', null, 'undefined', 'null'] }
+        }
+      },
+      {
+        $group: {
+          _id: { $trim: { input: '$city' } },
+          count: { $sum: 1 }
+        }
+      },
+      { $sort: { count: -1 } },
+      { $limit: 6 }
+    ];
+
     let statsList = [];
+    let tierAggList = [];
+    let timelineAggList = [];
+    let cityAggList = [];
     let recentSubmissions = [];
     let activeEvents = [];
 
@@ -706,29 +809,41 @@ export const getAdminDashboardSummary = async (req, res) => {
 
     if (isMega) {
       const TargetReg = resolveModelsForEvent(selectedEventObj || eventId).Registration;
-      const [megaStats, megaRecent, eventsList] = await Promise.all([
+      const [megaStats, megaTierAgg, megaTimeline, megaCity, megaRecent, eventsList] = await Promise.all([
         TargetReg.aggregate(aggregationPipeline),
+        TargetReg.aggregate(tierAggregationPipeline).catch(() => []),
+        TargetReg.aggregate(timelineAggregationPipeline).catch(() => []),
+        TargetReg.aggregate(cityAggregationPipeline).catch(() => []),
         TargetReg.find(matchFilter)
           .sort({ _id: -1 })
-          .limit(5)
-          .select('inquiryId coupleName partner1Name partner2Name husbandName wifeName surname phoneNumber city status paymentStatus attendance createdAt programId isVip')
+          .limit(6)
+          .select('inquiryId coupleName partner1Name partner2Name husbandName wifeName surname phoneNumber city status paymentStatus attendance createdAt programId isVip zoneName')
           .lean(),
         activeEventsPromise
       ]);
       statsList = megaStats;
+      tierAggList = megaTierAgg || [];
+      timelineAggList = megaTimeline || [];
+      cityAggList = megaCity || [];
       recentSubmissions = megaRecent;
       activeEvents = eventsList;
     } else if (eventId && eventId !== 'all') {
-      const [primStats, primRecent, eventsList] = await Promise.all([
+      const [primStats, primTierAgg, primTimeline, primCity, primRecent, eventsList] = await Promise.all([
         Registration.aggregate(aggregationPipeline),
+        Registration.aggregate(tierAggregationPipeline).catch(() => []),
+        Registration.aggregate(timelineAggregationPipeline).catch(() => []),
+        Registration.aggregate(cityAggregationPipeline).catch(() => []),
         Registration.find(matchFilter)
           .sort({ _id: -1 })
-          .limit(5)
-          .select('inquiryId coupleName partner1Name partner2Name husbandName wifeName surname phoneNumber city status paymentStatus attendance createdAt programId isVip')
+          .limit(6)
+          .select('inquiryId coupleName partner1Name partner2Name husbandName wifeName surname phoneNumber city status paymentStatus attendance createdAt programId isVip zoneName')
           .lean(),
         activeEventsPromise
       ]);
       statsList = primStats;
+      tierAggList = primTierAgg || [];
+      timelineAggList = primTimeline || [];
+      cityAggList = primCity || [];
       recentSubmissions = primRecent;
       activeEvents = eventsList;
     } else {
@@ -737,18 +852,24 @@ export const getAdminDashboardSummary = async (req, res) => {
       const shouldQueryMega = userRole !== 'STAFF' || hasStaffMegaEvent;
       const oct25Reg = getOct25Database().Registration;
 
-      const [primStats, octStats, primRecent, octRecent, eventsList] = await Promise.all([
+      const [primStats, octStats, primTierAgg, octTierAgg, primTimeline, octTimeline, primCity, octCity, primRecent, octRecent, eventsList] = await Promise.all([
         shouldQueryPrimary ? Registration.aggregate(aggregationPipeline) : Promise.resolve([]),
         shouldQueryMega ? oct25Reg.aggregate(aggregationPipeline).catch(() => []) : Promise.resolve([]),
+        shouldQueryPrimary ? Registration.aggregate(tierAggregationPipeline).catch(() => []) : Promise.resolve([]),
+        shouldQueryMega ? oct25Reg.aggregate(tierAggregationPipeline).catch(() => []) : Promise.resolve([]),
+        shouldQueryPrimary ? Registration.aggregate(timelineAggregationPipeline).catch(() => []) : Promise.resolve([]),
+        shouldQueryMega ? oct25Reg.aggregate(timelineAggregationPipeline).catch(() => []) : Promise.resolve([]),
+        shouldQueryPrimary ? Registration.aggregate(cityAggregationPipeline).catch(() => []) : Promise.resolve([]),
+        shouldQueryMega ? oct25Reg.aggregate(cityAggregationPipeline).catch(() => []) : Promise.resolve([]),
         shouldQueryPrimary ? Registration.find(matchFilter)
           .sort({ _id: -1 })
-          .limit(5)
-          .select('inquiryId coupleName partner1Name partner2Name husbandName wifeName surname phoneNumber city status paymentStatus attendance createdAt programId isVip')
+          .limit(6)
+          .select('inquiryId coupleName partner1Name partner2Name husbandName wifeName surname phoneNumber city status paymentStatus attendance createdAt programId isVip zoneName')
           .lean() : Promise.resolve([]),
         shouldQueryMega ? oct25Reg.find(matchFilter)
           .sort({ _id: -1 })
-          .limit(5)
-          .select('inquiryId coupleName partner1Name partner2Name husbandName wifeName surname phoneNumber city status paymentStatus attendance createdAt programId isVip')
+          .limit(6)
+          .select('inquiryId coupleName partner1Name partner2Name husbandName wifeName surname phoneNumber city status paymentStatus attendance createdAt programId isVip zoneName')
           .lean().catch(() => []) : Promise.resolve([]),
         activeEventsPromise
       ]);
@@ -765,15 +886,48 @@ export const getAdminDashboardSummary = async (req, res) => {
         vipTotal: (s1.vipTotal || 0) + (s2.vipTotal || 0),
         vipApproved: (s1.vipApproved || 0) + (s2.vipApproved || 0),
         regularTotal: (s1.regularTotal || 0) + (s2.regularTotal || 0),
-        regularApproved: (s1.regularApproved || 0) + (s2.regularApproved || 0)
+        regularApproved: (s1.regularApproved || 0) + (s2.regularApproved || 0),
+        missingPhotos: (s1.missingPhotos || 0) + (s2.missingPhotos || 0)
       }];
 
+      const combinedTierMap = new Map();
+      [...(primTierAgg || []), ...(octTierAgg || [])].forEach((t) => {
+        const key = t._id || 'General';
+        const existing = combinedTierMap.get(key) || { _id: key, zoneId: t.zoneId, total: 0, approved: 0, pending: 0, rejected: 0, present: 0 };
+        existing.total += (t.total || 0);
+        existing.approved += (t.approved || 0);
+        existing.pending += (t.pending || 0);
+        existing.rejected += (t.rejected || 0);
+        existing.present += (t.present || 0);
+        combinedTierMap.set(key, existing);
+      });
+      tierAggList = Array.from(combinedTierMap.values());
+
+      const combinedTimelineMap = new Map();
+      [...(primTimeline || []), ...(octTimeline || [])].forEach((t) => {
+        if (!t._id) return;
+        const existing = combinedTimelineMap.get(t._id) || { _id: t._id, total: 0, approved: 0 };
+        existing.total += (t.total || 0);
+        existing.approved += (t.approved || 0);
+        combinedTimelineMap.set(t._id, existing);
+      });
+      timelineAggList = Array.from(combinedTimelineMap.values()).sort((a, b) => a._id.localeCompare(b._id)).slice(-timelineLimit);
+
+      const combinedCityMap = new Map();
+      [...(primCity || []), ...(octCity || [])].forEach((c) => {
+        if (!c._id) return;
+        const existing = combinedCityMap.get(c._id) || { _id: c._id, count: 0 };
+        existing.count += (c.count || 0);
+        combinedCityMap.set(c._id, existing);
+      });
+      cityAggList = Array.from(combinedCityMap.values()).sort((a, b) => b.count - a.count).slice(0, 6);
+
       const combinedRecent = [...primRecent, ...octRecent].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
-      recentSubmissions = combinedRecent.slice(0, 5);
+      recentSubmissions = combinedRecent.slice(0, 6);
       activeEvents = eventsList;
     }
 
-    const s = statsList[0] || { total: 0, approved: 0, pending: 0, inquiry: 0, rejected: 0, present: 0, vipTotal: 0, vipApproved: 0, regularTotal: 0, regularApproved: 0 };
+    const s = statsList[0] || { total: 0, approved: 0, pending: 0, inquiry: 0, rejected: 0, present: 0, vipTotal: 0, vipApproved: 0, regularTotal: 0, regularApproved: 0, missingPhotos: 0 };
     const eventCapacity = selectedEventObj?.capacity || 1000;
     const isCapacityReached = eventCapacity > 0 && s.approved >= eventCapacity;
     const isHousefull = isCapacityReached;
@@ -787,6 +941,141 @@ export const getAdminDashboardSummary = async (req, res) => {
       eventStatus = (eventCapacity > 0 && (s.approved / eventCapacity >= 0.85)) ? 'few_seats' : 'upcoming';
     }
 
+    // Dynamic Ticket Tier Statistics construction
+    const configuredZones = (selectedEventObj?.zones && Array.isArray(selectedEventObj.zones) && selectedEventObj.zones.length > 0)
+      ? selectedEventObj.zones
+      : null;
+
+    let tierStats = [];
+    if (configuredZones) {
+      const mappedZoneNames = new Set();
+      tierStats = configuredZones.map((z) => {
+        mappedZoneNames.add(z.id);
+        if (z.name) mappedZoneNames.add(z.name);
+
+        const found = (tierAggList || []).find(
+          (t) => (t.zoneId && t.zoneId === z.id) || (t._id && (t._id === z.name || t._id.toLowerCase() === z.name.toLowerCase()))
+        );
+
+        const tot = found ? (found.total || 0) : 0;
+        const app = found ? (found.approved || 0) : 0;
+        const pend = found ? (found.pending || 0) : 0;
+        const rej = found ? (found.rejected || 0) : 0;
+        const pres = found ? (found.present || 0) : 0;
+        const cap = z.capacity || 0;
+        const fillPct = cap > 0 ? Math.min(100, Math.round((app / cap) * 100)) : (tot > 0 ? 100 : 0);
+        const attRate = app > 0 ? parseFloat(((pres / app) * 100).toFixed(1)) : 0;
+
+        return {
+          id: z.id,
+          name: z.name,
+          price: z.price || 0,
+          capacity: cap,
+          total: tot,
+          approved: app,
+          pending: pend,
+          rejected: rej,
+          present: pres,
+          fillPercentage: fillPct,
+          attendanceRate: attRate,
+          isHighestDemand: false
+        };
+      });
+
+      // Include unconfigured registered zones if they exist
+      (tierAggList || []).forEach((t) => {
+        if (!mappedZoneNames.has(t._id) && (!t.zoneId || !mappedZoneNames.has(t.zoneId))) {
+          const tot = t.total || 0;
+          const app = t.approved || 0;
+          const pend = t.pending || 0;
+          const rej = t.rejected || 0;
+          const pres = t.present || 0;
+          tierStats.push({
+            id: t.zoneId || t._id,
+            name: t._id || 'Other',
+            price: 0,
+            capacity: 0,
+            total: tot,
+            approved: app,
+            pending: pend,
+            rejected: rej,
+            present: pres,
+            fillPercentage: tot > 0 ? 100 : 0,
+            attendanceRate: app > 0 ? parseFloat(((pres / app) * 100).toFixed(1)) : 0,
+            isHighestDemand: false
+          });
+        }
+      });
+    } else {
+      if (tierAggList && tierAggList.length > 0) {
+        tierStats = tierAggList.map((t) => {
+          const tot = t.total || 0;
+          const app = t.approved || 0;
+          const pend = t.pending || 0;
+          const rej = t.rejected || 0;
+          const pres = t.present || 0;
+          return {
+            id: t.zoneId || t._id,
+            name: t._id || 'General',
+            price: selectedEventObj?.price || 1500,
+            capacity: eventCapacity,
+            total: tot,
+            approved: app,
+            pending: pend,
+            rejected: rej,
+            present: pres,
+            fillPercentage: eventCapacity > 0 ? Math.min(100, Math.round((app / eventCapacity) * 100)) : (tot > 0 ? 100 : 0),
+            attendanceRate: app > 0 ? parseFloat(((pres / app) * 100).toFixed(1)) : 0,
+            isHighestDemand: false
+          };
+        });
+      } else {
+        tierStats = [{
+          id: 'general',
+          name: 'General',
+          price: selectedEventObj?.price || 1500,
+          capacity: eventCapacity,
+          total: s.total,
+          approved: s.approved,
+          pending: s.pending,
+          rejected: s.rejected,
+          present: s.present,
+          fillPercentage: eventCapacity > 0 ? Math.min(100, Math.round((s.approved / eventCapacity) * 100)) : 0,
+          attendanceRate: s.approved > 0 ? parseFloat(((s.present / s.approved) * 100).toFixed(1)) : 0,
+          isHighestDemand: false
+        }];
+      }
+    }
+
+    // Identify and flag the tier with highest demand
+    let maxDemand = -1;
+    let maxIdx = -1;
+    tierStats.forEach((ts, idx) => {
+      if (ts.total > maxDemand && ts.total > 0) {
+        maxDemand = ts.total;
+        maxIdx = idx;
+      }
+    });
+    if (maxIdx >= 0) {
+      tierStats[maxIdx].isHighestDemand = true;
+    }
+
+    const photosMissing = s.missingPhotos || 0;
+    const photosUploaded = Math.max(0, (s.total || 0) - photosMissing);
+
+    const timeline = (timelineAggList || []).map((t) => ({
+      date: t._id,
+      total: t.total || 0,
+      approved: t.approved || 0
+    }));
+
+    const cityTotal = (cityAggList || []).reduce((acc, c) => acc + (c.count || 0), 0);
+    const cityStats = (cityAggList || []).map((c) => ({
+      city: c._id || 'Surat',
+      count: c.count || 0,
+      percentage: cityTotal > 0 ? Math.round(((c.count || 0) / cityTotal) * 100) : 0
+    }));
+
     const result = {
       stats: {
         total: s.total,
@@ -799,6 +1088,11 @@ export const getAdminDashboardSummary = async (req, res) => {
         vipApproved: s.vipApproved || 0,
         regularTotal: s.regularTotal || 0,
         regularApproved: s.regularApproved || 0,
+        photosUploaded,
+        photosMissing,
+        tierStats,
+        timeline,
+        cityStats,
         capacity: eventCapacity,
         availableSlots,
         isHousefull,
@@ -815,7 +1109,9 @@ export const getAdminDashboardSummary = async (req, res) => {
         capacity: eventCapacity,
         status: eventStatus,
         isHousefull,
-        isClosed
+        isClosed,
+        hasZones: Boolean(selectedEventObj.hasZones),
+        zones: selectedEventObj.zones || []
       } : null,
       recentSubmissions,
       activeEvents

@@ -36,7 +36,9 @@ export const approveRegistration = async (req, res) => {
     if (!sub) {
       try {
         sub = await getOct25Database().Registration.findOne({ inquiryId });
-      } catch {}
+      } catch (err) {
+        console.warn(`[approveRegistration] Oct25 lookup notice for ${inquiryId}:`, err.message);
+      }
     }
     if (!sub) return res.status(404).json({ error: 'Registration not found.' });
 
@@ -100,6 +102,17 @@ export const approveRegistration = async (req, res) => {
     sub.payment.paidAt = sub.payment.paidAt || new Date();
     sub.frameExportStatus = 'NOT_EXPORTED';
     sub.frameExportedAt = null;
+    if (!sub.finalization) {
+      sub.finalization = {
+        state: 'COMPLETE',
+        passIssued: true,
+        completedAt: new Date()
+      };
+    } else {
+      sub.finalization.state = 'COMPLETE';
+      sub.finalization.passIssued = true;
+      sub.finalization.completedAt = sub.finalization.completedAt || new Date();
+    }
     await sub.save();
     clearSubmissionsCache();
 
@@ -225,6 +238,9 @@ export const rejectRegistration = async (req, res) => {
 
     sub.status = 'rejected';
     sub.rejectionReason = reason || 'Declined by administrator';
+    if (sub.finalization) {
+      sub.finalization.state = 'CANCELLED';
+    }
     await sub.save();
     clearSubmissionsCache();
 
@@ -459,14 +475,15 @@ export const adminCreateRegistration = async (req, res) => {
 };
 
 export const getSubmissionsList = async (req, res) => {
-  const { programId, status, attendance, paymentStatus, isVip, search, sortBy = 'createdAt', sortOrder = 'desc', page = 1, limit = 50, frameExportStatus } = req.query;
+  const { programId, status, attendance, paymentStatus, isVip, search, sortBy = 'createdAt', sortOrder = 'desc', page = 1, limit = 50, frameExportStatus, tier, zone, photo, dateRange, startDate, endDate } = req.query;
   const safeLimit = Math.min(Math.max(1, Number(limit) || 50), 10000);
   const safePage = Math.max(1, Number(page) || 1);
+  const tierFilter = tier || zone;
 
   // Fast In-Memory Cache Check (< 1ms) - bypass if cache-buster _t is present
   const isCacheBusted = Boolean(req.query._t);
   const userRole = req.user?.role || 'ANON';
-  const cacheKey = JSON.stringify({ userRole, programId, status, attendance, paymentStatus, isVip, search, sortBy, sortOrder, frameExportStatus, page: safePage, limit: safeLimit });
+  const cacheKey = JSON.stringify({ userRole, programId, status, attendance, paymentStatus, isVip, search, sortBy, sortOrder, frameExportStatus, tier: tierFilter, photo, dateRange, startDate, endDate, page: safePage, limit: safeLimit });
   const now = Date.now();
   const cached = !isCacheBusted ? submissionsQueryCache.get(cacheKey) : null;
   if (cached && now < cached.expiry) {
@@ -695,6 +712,86 @@ export const getSubmissionsList = async (req, res) => {
       });
     } else {
       andConditions.push({ frameExportStatus });
+    }
+  }
+
+  if (tierFilter && tierFilter !== 'all') {
+    if (tierFilter.toLowerCase() === 'general') {
+      andConditions.push({
+        $or: [
+          { zoneName: { $in: ['General', 'general', null] } },
+          { zoneName: { $exists: false } },
+          { zoneId: { $in: ['General', 'general', null] } },
+          { zoneId: { $exists: false } }
+        ]
+      });
+    } else {
+      const escapedTier = tierFilter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      andConditions.push({
+        $or: [
+          { zoneName: tierFilter },
+          { zoneName: { $regex: new RegExp(`^${escapedTier}$`, 'i') } },
+          { zoneId: tierFilter }
+        ]
+      });
+    }
+  }
+
+  if (photo && photo !== 'all') {
+    if (photo === 'missing') {
+      andConditions.push({
+        $or: [
+          { couplePhoto: null },
+          { couplePhoto: '' },
+          { couplePhoto: '/sample_couple.png' },
+          { couplePhoto: { $regex: 'sample_couple', $options: 'i' } }
+        ]
+      });
+    } else if (photo === 'uploaded') {
+      andConditions.push({
+        couplePhoto: {
+          $exists: true,
+          $ne: null,
+          $nin: ['', '/sample_couple.png'],
+          $not: /sample_couple/i
+        }
+      });
+    }
+  }
+
+  if (startDate || endDate || (dateRange && dateRange !== 'all')) {
+    let dateCondition = {};
+    if (dateRange === 'today') {
+      const startOfToday = new Date();
+      startOfToday.setHours(0, 0, 0, 0);
+      dateCondition = { $gte: startOfToday };
+    } else if (dateRange === 'yesterday') {
+      const startOfYesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      startOfYesterday.setHours(0, 0, 0, 0);
+      const endOfYesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      endOfYesterday.setHours(23, 59, 59, 999);
+      dateCondition = { $gte: startOfYesterday, $lte: endOfYesterday };
+    } else if (dateRange === '7d' || dateRange === 'last_7_days') {
+      const past7 = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+      dateCondition = { $gte: past7 };
+    } else if (dateRange === '30d' || dateRange === 'last_30_days') {
+      const past30 = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      dateCondition = { $gte: past30 };
+    } else if (dateRange === 'this_month') {
+      const startOfMonth = new Date();
+      startOfMonth.setDate(1);
+      startOfMonth.setHours(0, 0, 0, 0);
+      dateCondition = { $gte: startOfMonth };
+    } else if (startDate || endDate) {
+      if (startDate) dateCondition.$gte = new Date(startDate);
+      if (endDate) {
+        const endD = new Date(endDate);
+        endD.setHours(23, 59, 59, 999);
+        dateCondition.$lte = endD;
+      }
+    }
+    if (Object.keys(dateCondition).length > 0) {
+      andConditions.push({ createdAt: dateCondition });
     }
   }
 

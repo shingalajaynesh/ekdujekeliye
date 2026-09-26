@@ -13,6 +13,11 @@ export interface GetSubmissionsParams {
   frameExportStatus?: string;
   sortBy?: string;
   sortOrder?: string;
+  tier?: string;
+  photo?: string;
+  dateRange?: string;
+  startDate?: string;
+  endDate?: string;
   _t?: number;
 }
 
@@ -30,6 +35,11 @@ export const registrationsApi = {
     if (params.frameExportStatus && params.frameExportStatus !== 'all') query.append('frameExportStatus', params.frameExportStatus);
     if (params.sortBy) query.append('sortBy', params.sortBy);
     if (params.sortOrder) query.append('sortOrder', params.sortOrder);
+    if (params.tier && params.tier !== 'all') query.append('tier', params.tier);
+    if (params.photo && params.photo !== 'all') query.append('photo', params.photo);
+    if (params.dateRange && params.dateRange !== 'all') query.append('dateRange', params.dateRange);
+    if (params.startDate) query.append('startDate', params.startDate);
+    if (params.endDate) query.append('endDate', params.endDate);
     if (params._t) query.append('_t', String(params._t));
 
     const queryString = query.toString();

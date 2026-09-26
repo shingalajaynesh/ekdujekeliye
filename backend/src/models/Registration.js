@@ -42,7 +42,7 @@ const RegistrationSchema = new mongoose.Schema({
   },
   isVip: { type: Boolean, default: false },
   payment: {
-    provider: { type: String, enum: ['razorpay', 'phonepe', 'legacy_upi', 'cash', 'free', 'manual_invite', 'manual'], default: 'razorpay' },
+    provider: { type: String, enum: ['razorpay', 'phonepe', 'legacy_upi', 'cash', 'free', 'manual_invite', 'manual', 'manual_upi'], default: 'razorpay' },
     status: { type: String, enum: ['created', 'pending', 'captured', 'failed', 'refunded'], default: 'pending' },
     amount: { type: Number, default: 1500 },
     currency: { type: String, default: 'INR' },
@@ -96,7 +96,7 @@ const RegistrationSchema = new mongoose.Schema({
   finalization: {
     state: {
       type: String,
-      enum: ['PENDING', 'PROCESSING', 'PARTIAL', 'COMPLETE'],
+      enum: ['PENDING', 'PROCESSING', 'PARTIAL', 'COMPLETE', 'PENDING_PAYMENT_VERIFICATION', 'FAILED', 'CANCELLED'],
       default: 'PENDING',
       index: true
     },
@@ -209,6 +209,24 @@ RegistrationSchema.index({ 'payment.razorpayPaymentId': 1 });
 RegistrationSchema.index({ 'payment.utr': 1 });
 RegistrationSchema.index({ 'payment.paymentId': 1 });
 
+RegistrationSchema.pre('validate', function() {
+  if (this.finalization && this.finalization.state) {
+    const rawState = String(this.finalization.state).trim().toUpperCase();
+    const validStates = ['PENDING', 'PROCESSING', 'PARTIAL', 'COMPLETE', 'PENDING_PAYMENT_VERIFICATION', 'FAILED', 'CANCELLED'];
+    if (validStates.includes(rawState)) {
+      this.finalization.state = rawState;
+    } else {
+      this.finalization.state = 'PENDING';
+    }
+  }
+  if (this.payment && this.payment.provider) {
+    const rawProvider = String(this.payment.provider).trim().toLowerCase();
+    const validProviders = ['razorpay', 'phonepe', 'legacy_upi', 'cash', 'free', 'manual_invite', 'manual', 'manual_upi'];
+    if (validProviders.includes(rawProvider)) {
+      this.payment.provider = rawProvider;
+    }
+  }
+});
 
 // Consent Evaluation Helpers
 export function hasOperationalWhatsappConsent(registration) {

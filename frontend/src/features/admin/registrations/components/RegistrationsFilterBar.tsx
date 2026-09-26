@@ -3,6 +3,7 @@
 import React from 'react';
 import { SearchIcon, DownloadIcon } from '../../../../components/Icons';
 import { LuxurySelect } from '../../../../components/LuxurySelect';
+import { LuxuryDateRangePicker } from '../../../../components/LuxuryDateRangePicker';
 import { EntryTypeFilter } from '../types';
 
 interface RegistrationsFilterBarProps {
@@ -18,6 +19,17 @@ interface RegistrationsFilterBarProps {
   setPaymentFilter: (val: string) => void;
   attendanceFilter: string;
   setAttendanceFilter: (val: string) => void;
+  tierFilter?: string;
+  setTierFilter?: (val: string) => void;
+  tierOptions?: Array<{ value: string; label: string; badge?: string }>;
+  photoFilter?: string;
+  setPhotoFilter?: (val: string) => void;
+  dateRangeFilter?: string;
+  setDateRangeFilter?: (val: string) => void;
+  startDateFilter?: string;
+  setStartDateFilter?: (val: string) => void;
+  endDateFilter?: string;
+  setEndDateFilter?: (val: string) => void;
   pageSize: number;
   setPageSize: (val: number) => void;
   isStaff?: boolean;
@@ -36,26 +48,63 @@ export const RegistrationsFilterBar: React.FC<RegistrationsFilterBarProps> = ({
   setPaymentFilter,
   attendanceFilter,
   setAttendanceFilter,
+  tierFilter = 'all',
+  setTierFilter,
+  tierOptions = [{ value: 'all', label: 'All Tiers / Zones', badge: 'ALL' }],
+  photoFilter = 'all',
+  setPhotoFilter,
+  dateRangeFilter = 'all',
+  setDateRangeFilter,
+  startDateFilter = '',
+  setStartDateFilter,
+  endDateFilter = '',
+  setEndDateFilter,
   pageSize,
   setPageSize,
   isStaff = false
 }) => {
+  const hasActiveFilters = Boolean(
+    (statusFilter && statusFilter !== 'all') ||
+    (paymentFilter && paymentFilter !== 'all') ||
+    (attendanceFilter && attendanceFilter !== 'all') ||
+    (entryTypeFilter && entryTypeFilter !== 'all') ||
+    (tierFilter && tierFilter !== 'all') ||
+    (photoFilter && photoFilter !== 'all') ||
+    (dateRangeFilter && dateRangeFilter !== 'all') ||
+    startDateFilter ||
+    endDateFilter ||
+    searchQuery
+  );
+
+  const handleClearAllFilters = () => {
+    setSearchQuery('');
+    setStatusFilter('all');
+    setPaymentFilter('all');
+    setAttendanceFilter('all');
+    setEntryTypeFilter('all');
+    if (setTierFilter) setTierFilter('all');
+    if (setPhotoFilter) setPhotoFilter('all');
+    if (setDateRangeFilter) setDateRangeFilter('all');
+    if (setStartDateFilter) setStartDateFilter('');
+    if (setEndDateFilter) setEndDateFilter('');
+  };
+
   return (
-    <div className="bg-white border border-slate-200 shadow-xs rounded-2xl p-3 sm:p-4 md:p-5 space-y-4 w-full min-w-0">
+    <div className="bg-white border border-stone-200/90 shadow-xs rounded-2xl p-3 sm:p-4 md:p-5 space-y-4 w-full min-w-0">
       <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between w-full min-w-0">
-        <div className="relative flex-1 flex items-center bg-slate-50 border border-slate-300 focus-within:bg-white focus-within:border-rose-500 rounded-xl px-3 sm:px-4 py-2.5 transition-all min-w-0">
-          <SearchIcon className="w-4 h-4 text-slate-500 flex-shrink-0 mr-2 sm:mr-3" />
+        <div className="relative flex-1 flex items-center bg-stone-50 border border-stone-200 focus-within:bg-white focus-within:border-[#881337] focus-within:ring-2 focus-within:ring-[#881337]/10 rounded-xl px-3 sm:px-4 py-2.5 transition-all min-w-0">
+          <SearchIcon className="w-4 h-4 text-stone-500 flex-shrink-0 mr-2 sm:mr-3" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by token ID, name, or phone..."
-            className="w-full min-w-0 bg-transparent border-none text-slate-900 placeholder-slate-400 focus:outline-none text-xs sm:text-sm font-medium"
+            className="w-full min-w-0 bg-transparent border-none text-stone-900 placeholder-stone-400 focus:outline-none text-xs sm:text-sm font-medium"
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="text-xs text-slate-400 hover:text-slate-600 font-bold ml-2 p-1 cursor-pointer shrink-0"
+              className="text-xs text-stone-400 hover:text-stone-600 font-bold ml-2 p-1 cursor-pointer shrink-0"
               aria-label="Clear search"
             >
               <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -85,7 +134,7 @@ export const RegistrationsFilterBar: React.FC<RegistrationsFilterBarProps> = ({
             <button
               type="button"
               onClick={onOpenExportModal}
-              className="w-full sm:w-auto px-4 py-2.5 min-h-[42px] bg-rose-700 hover:bg-rose-800 text-white font-extrabold text-xs rounded-xl shadow-xs flex items-center justify-center gap-2 cursor-pointer transition-all whitespace-nowrap active:scale-95"
+              className="w-full sm:w-auto px-4 py-2.5 min-h-[42px] bg-[#881337] hover:bg-[#70102E] text-white font-extrabold text-xs rounded-xl shadow-xs flex items-center justify-center gap-2 cursor-pointer transition-all whitespace-nowrap active:scale-95"
               title="Open Custom Dynamic Export Center"
             >
               <DownloadIcon className="w-4 h-4 flex-shrink-0" />
@@ -95,8 +144,8 @@ export const RegistrationsFilterBar: React.FC<RegistrationsFilterBarProps> = ({
         </div>
       </div>
 
-      {/* Filter Dropdowns with LuxurySelect */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+      {/* Filter Dropdowns & Date Range Picker with Responsive Mobile/Desktop Grid */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-8 gap-2 sm:gap-2.5">
         <LuxurySelect
           label="Entry Type"
           value={entryTypeFilter}
@@ -108,8 +157,17 @@ export const RegistrationsFilterBar: React.FC<RegistrationsFilterBarProps> = ({
           ]}
         />
 
+        {setTierFilter && (
+          <LuxurySelect
+            label="Ticket Tier"
+            value={tierFilter}
+            onChange={(val) => setTierFilter(val)}
+            options={tierOptions}
+          />
+        )}
+
         <LuxurySelect
-          label="Registration Status"
+          label="Status"
           value={statusFilter}
           onChange={(val) => setStatusFilter(val)}
           options={[
@@ -121,7 +179,7 @@ export const RegistrationsFilterBar: React.FC<RegistrationsFilterBarProps> = ({
         />
 
         <LuxurySelect
-          label="Payment Status"
+          label="Payment"
           value={paymentFilter}
           onChange={(val) => setPaymentFilter(val)}
           options={[
@@ -133,7 +191,7 @@ export const RegistrationsFilterBar: React.FC<RegistrationsFilterBarProps> = ({
         />
 
         <LuxurySelect
-          label="Gate Attendance"
+          label="Attendance"
           value={attendanceFilter}
           onChange={(val) => setAttendanceFilter(val)}
           options={[
@@ -144,8 +202,35 @@ export const RegistrationsFilterBar: React.FC<RegistrationsFilterBarProps> = ({
           ]}
         />
 
+        {setPhotoFilter && (
+          <LuxurySelect
+            label="Photo"
+            value={photoFilter}
+            onChange={(val) => setPhotoFilter(val)}
+            options={[
+              { value: 'all', label: 'All Photos' },
+              { value: 'uploaded', label: 'Uploaded Only', badge: 'OK' },
+              { value: 'missing', label: 'Missing Photo', badge: 'ALERT' }
+            ]}
+          />
+        )}
+
+        {setDateRangeFilter && (
+          <LuxuryDateRangePicker
+            label="Date Period"
+            dateRange={dateRangeFilter}
+            startDate={startDateFilter}
+            endDate={endDateFilter}
+            onRangeChange={(range, start, end) => {
+              setDateRangeFilter(range);
+              if (setStartDateFilter) setStartDateFilter(start || '');
+              if (setEndDateFilter) setEndDateFilter(end || '');
+            }}
+          />
+        )}
+
         <LuxurySelect
-          label="Page Size"
+          label="Per Page"
           value={pageSize}
           onChange={(val) => setPageSize(Number(val))}
           options={[
@@ -155,6 +240,62 @@ export const RegistrationsFilterBar: React.FC<RegistrationsFilterBarProps> = ({
           ]}
         />
       </div>
+
+      {/* Active Filter Indicators with 1-Tap Reset */}
+      {hasActiveFilters && (
+        <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-stone-100 text-xs">
+          <span className="text-[11px] font-bold text-stone-500 uppercase tracking-wider mr-1">Active:</span>
+          {statusFilter !== 'all' && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-[11px] font-bold">
+              Status: {statusFilter.toUpperCase()}
+              <button onClick={() => setStatusFilter('all')} className="hover:text-rose-950 font-black cursor-pointer">×</button>
+            </span>
+          )}
+          {attendanceFilter !== 'all' && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-emerald-50 border border-emerald-200 text-[#047857] text-[11px] font-bold">
+              Attendance: {attendanceFilter.toUpperCase()}
+              <button onClick={() => setAttendanceFilter('all')} className="hover:text-emerald-950 font-black cursor-pointer">×</button>
+            </span>
+          )}
+          {tierFilter !== 'all' && setTierFilter && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-stone-100 border border-stone-200 text-stone-800 text-[11px] font-bold">
+              Tier: {tierFilter}
+              <button onClick={() => setTierFilter('all')} className="hover:text-stone-950 font-black cursor-pointer">×</button>
+            </span>
+          )}
+          {photoFilter !== 'all' && setPhotoFilter && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold">
+              Photo: {photoFilter === 'missing' ? 'Missing Photos' : 'Uploaded'}
+              <button onClick={() => setPhotoFilter('all')} className="hover:text-amber-950 font-black cursor-pointer">×</button>
+            </span>
+          )}
+          {(dateRangeFilter !== 'all' || startDateFilter || endDateFilter) && setDateRangeFilter && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-stone-100 border border-stone-200 text-stone-800 text-[11px] font-bold">
+              Date: {dateRangeFilter === 'today' ? 'Today' : dateRangeFilter === 'yesterday' ? 'Yesterday' : dateRangeFilter === '7d' ? 'Last 7 Days' : dateRangeFilter === '30d' ? 'Last 30 Days' : dateRangeFilter === 'this_month' ? 'This Month' : startDateFilter && endDateFilter ? `${startDateFilter} → ${endDateFilter}` : 'Custom'}
+              <button onClick={() => { setDateRangeFilter('all'); if (setStartDateFilter) setStartDateFilter(''); if (setEndDateFilter) setEndDateFilter(''); }} className="hover:text-stone-950 font-black cursor-pointer">×</button>
+            </span>
+          )}
+          {paymentFilter !== 'all' && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-stone-100 border border-stone-200 text-stone-800 text-[11px] font-bold">
+              Payment: {paymentFilter.toUpperCase()}
+              <button onClick={() => setPaymentFilter('all')} className="hover:text-stone-950 font-black cursor-pointer">×</button>
+            </span>
+          )}
+          {entryTypeFilter !== 'all' && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-stone-100 border border-stone-200 text-stone-800 text-[11px] font-bold">
+              Type: {entryTypeFilter.toUpperCase()}
+              <button onClick={() => setEntryTypeFilter('all')} className="hover:text-stone-950 font-black cursor-pointer">×</button>
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={handleClearAllFilters}
+            className="text-[11px] font-extrabold text-[#881337] hover:underline ml-auto cursor-pointer"
+          >
+            Clear All
+          </button>
+        </div>
+      )}
     </div>
   );
 };

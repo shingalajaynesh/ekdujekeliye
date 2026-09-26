@@ -13,7 +13,7 @@ const PaymentSchema = new mongoose.Schema({
     default: 'created'
   },
   method: { type: String, default: 'upi' },
-  provider: { type: String, enum: ['razorpay', 'phonepe', 'manual', 'cash'], default: 'razorpay' },
+  provider: { type: String, enum: ['razorpay', 'phonepe', 'manual', 'cash', 'legacy_upi', 'manual_upi', 'manual_invite', 'free'], default: 'razorpay' },
   rawResponse: { type: Object, default: {} },
   capturedAt: { type: Date },
   testRunId: { type: String, default: null, index: true }

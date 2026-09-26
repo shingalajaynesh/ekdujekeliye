@@ -13,7 +13,14 @@ import {
   INITIAL_ARCHIVED_VIEWER
 } from '../types';
 
-export function useRegistrations() {
+export interface UseRegistrationsOptions {
+  initialStatusFilter?: string;
+  initialAttendanceFilter?: string;
+  initialTierFilter?: string;
+  initialPhotoFilter?: string;
+}
+
+export function useRegistrations(options?: UseRegistrationsOptions) {
   const { selectedProgramId, programs, loadingPrograms, role } = useAdmin();
 
   const [viewMode, setViewMode] = useState<ViewMode>('all');
@@ -22,9 +29,14 @@ export function useRegistrations() {
   const [showExportModal, setShowExportModal] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState(options?.initialStatusFilter || 'all');
   const [paymentFilter, setPaymentFilter] = useState('all');
-  const [attendanceFilter, setAttendanceFilter] = useState('all');
+  const [attendanceFilter, setAttendanceFilter] = useState(options?.initialAttendanceFilter || 'all');
+  const [tierFilter, setTierFilter] = useState(options?.initialTierFilter || 'all');
+  const [photoFilter, setPhotoFilter] = useState(options?.initialPhotoFilter || 'all');
+  const [dateRangeFilter, setDateRangeFilter] = useState('all');
+  const [startDateFilter, setStartDateFilter] = useState('');
+  const [endDateFilter, setEndDateFilter] = useState('');
   const [entryTypeFilter, setEntryTypeFilter] = useState<EntryTypeFilter>('all');
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -116,6 +128,11 @@ export function useRegistrations() {
         paymentStatus: paymentFilter,
         programId: effectiveProgramId,
         attendance: attendanceFilter,
+        tier: tierFilter,
+        photo: photoFilter,
+        dateRange: dateRangeFilter,
+        startDate: startDateFilter,
+        endDate: endDateFilter,
         ...(isVipParam !== undefined ? { isVip: isVipParam } : {}),
         _t: Date.now()
       });
@@ -129,7 +146,7 @@ export function useRegistrations() {
     } finally {
       setLoading(false);
     }
-  }, [pageSize, searchQuery, statusFilter, paymentFilter, selectedProgramId, attendanceFilter, entryTypeFilter, role, hasPrograms, firstProgramId]);
+  }, [pageSize, searchQuery, statusFilter, paymentFilter, selectedProgramId, attendanceFilter, tierFilter, photoFilter, dateRangeFilter, startDateFilter, endDateFilter, entryTypeFilter, role, hasPrograms, firstProgramId]);
 
   // Initial load and filter changes (except searchQuery which is handled by debounced effect)
   useEffect(() => {
@@ -137,7 +154,7 @@ export function useRegistrations() {
     if (viewMode === 'all') {
       fetchList(1);
     }
-  }, [selectedProgramId, statusFilter, paymentFilter, attendanceFilter, entryTypeFilter, viewMode, pageSize, loadingPrograms]);
+  }, [selectedProgramId, statusFilter, paymentFilter, attendanceFilter, tierFilter, photoFilter, dateRangeFilter, startDateFilter, endDateFilter, entryTypeFilter, viewMode, pageSize, loadingPrograms]);
 
   // Debounced search effect
   const isFirstRender = useRef(true);
@@ -172,6 +189,11 @@ export function useRegistrations() {
           paymentStatus: paymentFilter,
           programId: effectiveProgramId,
           attendance: attendanceFilter,
+          tier: tierFilter,
+          photo: photoFilter,
+          dateRange: dateRangeFilter,
+          startDate: startDateFilter,
+          endDate: endDateFilter,
           ...(isVipParam !== undefined ? { isVip: isVipParam } : {}),
           _t: Date.now()
         }).then((res) => {
@@ -184,7 +206,7 @@ export function useRegistrations() {
     }, 6000);
 
     return () => clearInterval(interval);
-  }, [currentPage, selectedProgramId, statusFilter, paymentFilter, attendanceFilter, entryTypeFilter, viewMode, pageSize, searchQuery, role, firstProgramId]);
+  }, [currentPage, selectedProgramId, statusFilter, paymentFilter, attendanceFilter, tierFilter, photoFilter, entryTypeFilter, dateRangeFilter, startDateFilter, endDateFilter, viewMode, pageSize, searchQuery, role, firstProgramId]);
 
   const copyPaymentLink = (inquiryId: string) => {
     const url = `https://www.ekdujekeliye.in/payment/${inquiryId}`;
@@ -303,6 +325,16 @@ export function useRegistrations() {
     setPaymentFilter,
     attendanceFilter,
     setAttendanceFilter,
+    tierFilter,
+    setTierFilter,
+    photoFilter,
+    setPhotoFilter,
+    dateRangeFilter,
+    setDateRangeFilter,
+    startDateFilter,
+    setStartDateFilter,
+    endDateFilter,
+    setEndDateFilter,
     entryTypeFilter,
     setEntryTypeFilter,
     currentPage,

@@ -28,7 +28,7 @@ export default function CouplePhotoUploadPage() {
       try {
         setLoading(true);
         setError(null);
-        const res = await fetch(`${API_BASE_URL}/submissions/status/${encodeURIComponent(inquiryId)}`);
+        const res = await fetch(`${API_BASE_URL}/api/submissions/status/${encodeURIComponent(inquiryId)}`);
         if (!res.ok) {
           throw new Error('રજીસ્ટ્રેશન મળ્યું નથી. કૃપા કરીને Token ID ચકાસો.');
         }
@@ -74,7 +74,7 @@ export default function CouplePhotoUploadPage() {
       const formData = new FormData();
       formData.append('couplePhoto', selectedFile);
 
-      const res = await fetch(`${API_BASE_URL}/submissions/photo/${encodeURIComponent(inquiryId)}`, {
+      const res = await fetch(`${API_BASE_URL}/api/submissions/photo/${encodeURIComponent(inquiryId)}`, {
         method: 'POST',
         body: formData
       });
