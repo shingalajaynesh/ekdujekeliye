@@ -57,6 +57,12 @@ export const SUPER_ADMIN_NAVIGATION: SuperAdminNavItem[] = [
     iconName: 'StarIcon'
   },
   {
+    id: 'activities',
+    label: 'Couple Activities',
+    gujaratiLabel: 'પ્રવૃત્તિઓ',
+    iconName: 'ActivityIcon'
+  },
+  {
     id: 'storage',
     label: 'Storage & Archive',
     iconName: 'ArchiveIcon'

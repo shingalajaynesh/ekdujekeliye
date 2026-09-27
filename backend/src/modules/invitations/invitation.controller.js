@@ -2,13 +2,75 @@ import { invitationCardService } from '../../services/invitationCard.service.js'
 import { Registration } from '../../models/Registration.js';
 import { Event } from '../../models/Event.js';
 import { r2Provider } from '../../integrations/r2/r2.provider.js';
+import { verifySessionToken } from '../auth/auth.service.js';
+import { qrPassService } from '../passes/qrPass.service.js';
+import { env } from '../../config/env.js';
+
+function isInvitationAuthorized(req, cleanInquiryId, reg) {
+  const authHeader = req.headers.authorization;
+  const bearerToken = authHeader ? authHeader.replace(/^Bearer\s+/i, '').trim() : '';
+  let cookieToken = req.cookies?.edkl_session;
+  if (!cookieToken && req.headers?.cookie) {
+    const match = req.headers.cookie.match(/(?:^|;\s*)edkl_session=([^;]*)/);
+    if (match) cookieToken = decodeURIComponent(match[1]);
+  }
+  const sessionCandidate = bearerToken || cookieToken;
+
+  if (sessionCandidate) {
+    if (sessionCandidate === env.ADMIN_PASSWORD || sessionCandidate === env.SUPER_ADMIN_PASSWORD || sessionCandidate === env.STAFF_PASSWORD) {
+      return true;
+    }
+    const decoded = verifySessionToken(sessionCandidate);
+    if (decoded) {
+      if (['SUPER_ADMIN', 'EVENT_ADMIN', 'STAFF'].includes(decoded.role)) return true;
+      if (decoded.role === 'ATTENDEE') {
+        if (decoded.inquiryId && decoded.inquiryId.toUpperCase() === cleanInquiryId) return true;
+        if (reg) {
+          const cleanUserPhone = decoded.phone ? decoded.phone.replace(/\D/g, '').slice(-10) : '';
+          const subPhones = [reg.phoneNumber, reg.husband?.phone, reg.wife?.phone, reg.partner1?.phone, reg.partner2?.phone].filter(Boolean).map(p => String(p).replace(/\D/g, '').slice(-10));
+          if (cleanUserPhone && subPhones.includes(cleanUserPhone)) return true;
+          const cleanUserEmail = decoded.email ? decoded.email.trim().toLowerCase() : '';
+          const subEmails = [reg.email, reg.husband?.email, reg.wife?.email, reg.partner1?.email, reg.partner2?.email].filter(Boolean).map(e => String(e).trim().toLowerCase());
+          if (cleanUserEmail && subEmails.includes(cleanUserEmail)) return true;
+        }
+      }
+    }
+  }
+
+  const tokenQuery = req.query.token || req.headers['x-pass-token'];
+  if (tokenQuery) {
+    if (qrPassService.verifyPassAccessToken(String(tokenQuery), cleanInquiryId)) return true;
+    if (reg && reg.customerToken && reg.customerToken === String(tokenQuery).trim()) return true;
+  }
+
+  const userAgent = String(req.headers['user-agent'] || '').toLowerCase();
+  if (userAgent.includes('facebookexternalhit') || userAgent.includes('meta-') || userAgent.includes('whatsapp')) {
+    return true;
+  }
+
+  return false;
+}
 
 export async function getInvitationCard(req, res) {
   try {
     const { inquiryId } = req.params;
     if (!inquiryId) return res.status(400).json({ error: 'Inquiry ID is required' });
+    const cleanInquiryId = String(inquiryId).trim().toUpperCase();
 
-    const result = await invitationCardService.ensureInvitationCard(inquiryId);
+    let reg = await Registration.findOne({ inquiryId: cleanInquiryId, isDeleted: { $ne: true } });
+    if (!reg) {
+      try {
+        const { getOct25Database } = await import('../../db/megaEventDb.js');
+        reg = await getOct25Database().Registration.findOne({ inquiryId: cleanInquiryId, isDeleted: { $ne: true } });
+      } catch {}
+    }
+    if (!reg) return res.status(404).json({ error: 'Invitation not found' });
+
+    if (!isInvitationAuthorized(req, cleanInquiryId, reg)) {
+      return res.status(401).json({ error: 'Authentication required to view invitation.', requiresAuth: true });
+    }
+
+    const result = await invitationCardService.ensureInvitationCard(cleanInquiryId);
     if (!result) return res.status(404).json({ error: 'Invitation not found' });
 
     res.setHeader('Content-Type', 'image/svg+xml');
@@ -24,12 +86,26 @@ export async function downloadInvitationCard(req, res) {
   try {
     const { inquiryId } = req.params;
     if (!inquiryId) return res.status(400).json({ error: 'Inquiry ID is required' });
+    const cleanInquiryId = String(inquiryId).trim().toUpperCase();
 
-    const result = await invitationCardService.ensureInvitationCard(inquiryId);
+    let reg = await Registration.findOne({ inquiryId: cleanInquiryId, isDeleted: { $ne: true } });
+    if (!reg) {
+      try {
+        const { getOct25Database } = await import('../../db/megaEventDb.js');
+        reg = await getOct25Database().Registration.findOne({ inquiryId: cleanInquiryId, isDeleted: { $ne: true } });
+      } catch {}
+    }
+    if (!reg) return res.status(404).json({ error: 'Invitation not found' });
+
+    if (!isInvitationAuthorized(req, cleanInquiryId, reg)) {
+      return res.status(401).json({ error: 'Authentication required to download invitation.', requiresAuth: true });
+    }
+
+    const result = await invitationCardService.ensureInvitationCard(cleanInquiryId);
     if (!result) return res.status(404).json({ error: 'Invitation not found' });
 
     res.setHeader('Content-Type', 'image/svg+xml');
-    res.setHeader('Content-Disposition', `attachment; filename="EDKL-Invitation-${inquiryId.toUpperCase()}.svg"`);
+    res.setHeader('Content-Disposition', `attachment; filename="EDKL-Invitation-${cleanInquiryId}.svg"`);
     return res.send(result.buffer);
   } catch (err) {
     console.error('[Invitation Controller Error]:', err);
@@ -45,7 +121,7 @@ export async function getInvitationCardJpeg(req, res) {
     const { inquiryId } = req.params;
     if (!inquiryId) return res.status(400).json({ error: 'Inquiry ID is required' });
 
-    const cleanInquiryId = String(inquiryId).replace(/[^a-zA-Z0-9_-]/g, '');
+    const cleanInquiryId = String(inquiryId).replace(/[^a-zA-Z0-9_-]/g, '').toUpperCase();
     let reg = await Registration.findOne({ inquiryId: { $regex: new RegExp(`^${cleanInquiryId}$`, 'i') } });
     if (!reg) {
       try {
@@ -55,7 +131,12 @@ export async function getInvitationCardJpeg(req, res) {
     }
     if (!reg) return res.status(404).json({ error: 'Registration not found' });
 
+    if (!isInvitationAuthorized(req, cleanInquiryId, reg)) {
+      return res.status(401).json({ error: 'Authentication required to access invitation card.', requiresAuth: true });
+    }
+
     // Fetch Event details
+
     let event = await Event.findOne({
       $or: [
         { id: reg.programId },

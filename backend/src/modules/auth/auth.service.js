@@ -98,8 +98,13 @@ export async function sendWhatsappOtpMessage(rawPhone, otp) {
   const cleanPhone = digits.length === 10 ? `91${digits}` : digits;
   const maskedPhone = cleanPhone.replace(/(\d{4})\d{4}(\d{2})/, '$1****$2');
 
-  // 1. Development / Mock Mode
-  if (env.WHATSAPP_MODE === 'mock' || env.APP_ENV !== 'production') {
+  // Allow live dispatch if in production OR if recipient is in WHATSAPP_TEST_RECIPIENTS (excluding automated test runners)
+  const isTestRunner = typeof process !== 'undefined' && Array.isArray(process.argv) && process.argv.some(arg => typeof arg === 'string' && (arg.includes('tests/') || arg.includes('tests\\')));
+  const isTestAllowlisted = !isTestRunner && env.WHATSAPP_TEST_RECIPIENTS && env.WHATSAPP_TEST_RECIPIENTS.includes(cleanPhone);
+  const shouldMock = (env.WHATSAPP_MODE === 'mock' || env.APP_ENV !== 'production') && !isTestAllowlisted;
+
+  // 1. Development / Mock Mode (only for non-whitelisted test numbers)
+  if (shouldMock || !env.WHATSAPP_ACCESS_TOKEN || !env.WHATSAPP_PHONE_NUMBER_ID) {
     console.log(`\n==================================================`);
     console.log(`[WhatsApp Auth OTP MOCK]`);
     console.log(`Recipient: +${cleanPhone} (${maskedPhone})`);
@@ -192,6 +197,7 @@ export async function sendWhatsappOtpMessage(rawPhone, otp) {
 export async function findRegistrationsForUser({ phone = '', email = '' }) {
   const cleanPhone = phone ? phone.replace(/\D/g, '').slice(-10) : '';
   const cleanEmail = email ? email.trim().toLowerCase() : '';
+  const escapedEmail = cleanEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
   if (!cleanPhone && !cleanEmail) return [];
 
@@ -215,13 +221,13 @@ export async function findRegistrationsForUser({ phone = '', email = '' }) {
   }
   if (cleanEmail) {
     orFilter.push(
-      { email: { $regex: new RegExp(`^${cleanEmail}$`, 'i') } },
-      { 'husband.email': { $regex: new RegExp(`^${cleanEmail}$`, 'i') } },
-      { 'wife.email': { $regex: new RegExp(`^${cleanEmail}$`, 'i') } },
-      { 'husband.normalizedEmail': { $regex: new RegExp(`^${cleanEmail}$`, 'i') } },
-      { 'wife.normalizedEmail': { $regex: new RegExp(`^${cleanEmail}$`, 'i') } },
-      { 'partner1.email': { $regex: new RegExp(`^${cleanEmail}$`, 'i') } },
-      { 'partner2.email': { $regex: new RegExp(`^${cleanEmail}$`, 'i') } }
+      { email: { $regex: new RegExp(`^${escapedEmail}$`, 'i') } },
+      { 'husband.email': { $regex: new RegExp(`^${escapedEmail}$`, 'i') } },
+      { 'wife.email': { $regex: new RegExp(`^${escapedEmail}$`, 'i') } },
+      { 'husband.normalizedEmail': { $regex: new RegExp(`^${escapedEmail}$`, 'i') } },
+      { 'wife.normalizedEmail': { $regex: new RegExp(`^${escapedEmail}$`, 'i') } },
+      { 'partner1.email': { $regex: new RegExp(`^${escapedEmail}$`, 'i') } },
+      { 'partner2.email': { $regex: new RegExp(`^${escapedEmail}$`, 'i') } }
     );
   }
 

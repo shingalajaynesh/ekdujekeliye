@@ -6,9 +6,12 @@ import { mediaService } from '../media/media.service.js';
 import { env } from '../../config/env.js';
 import { formatToDDMMYYYY } from '../../utils/dateFormat.js';
 import { getOct25Database } from '../../db/megaEventDb.js';
+import { verifySessionToken, createSessionToken } from '../auth/auth.service.js';
 
 /**
  * Get Digital Pass Details by Inquiry ID
+ * Protected: Requires active session or cryptographically signed WhatsApp access token.
+ * Prevents URL tampering, ID enumeration, and pass scraping.
  */
 export async function getPassDetails(req, res) {
   try {
@@ -21,8 +24,6 @@ export async function getPassDetails(req, res) {
     const publicBaseUrl = env.PUBLIC_APP_URL || 'https://www.ekdujekeliye.in';
 
     // 1. Direct browser address bar navigation guard:
-    // Only redirect if a user is literally visiting the URL directly in a browser tab.
-    // NEVER redirect programmatic fetch / XHR / API calls!
     const isFetchCall =
       req.headers['sec-fetch-dest'] === 'empty' ||
       req.headers['sec-fetch-mode'] === 'cors' ||
@@ -37,11 +38,11 @@ export async function getPassDetails(req, res) {
        (typeof req.headers.accept === 'string' && req.headers.accept.includes('text/html')));
 
     if (isDirectBrowserNavigation) {
-      return res.redirect(302, `${publicBaseUrl}/pass/${encodeURIComponent(cleanInquiryId)}`);
+      const tokenParam = req.query.token ? `?token=${encodeURIComponent(String(req.query.token))}` : '';
+      return res.redirect(302, `${publicBaseUrl}/pass/${encodeURIComponent(cleanInquiryId)}${tokenParam}`);
     }
 
     // 2. Direct platform host access guard:
-    // Disallow public arbitrary scraping or direct calls to raw platform origins (onrender.com, ondigitalocean.app) from unauthorized websites
     const host = String(req.headers.host || '').toLowerCase();
     const origin = String(req.headers.origin || '').toLowerCase();
     const referer = String(req.headers.referer || '').toLowerCase();
@@ -95,6 +96,99 @@ export async function getPassDetails(req, res) {
       return res.status(404).json({ error: 'Pass not found.' });
     }
 
+    // 3. Strict Authorization & Anti-Enumeration Guard:
+    let isAuthorized = false;
+
+    // Check A: Admin / Staff / Attendee session
+    const authHeader = req.headers.authorization;
+    const bearerToken = authHeader ? authHeader.replace(/^Bearer\s+/i, '').trim() : '';
+    let cookieToken = req.cookies?.edkl_session;
+    if (!cookieToken && req.headers?.cookie) {
+      const match = req.headers.cookie.match(/(?:^|;\s*)edkl_session=([^;]*)/);
+      if (match) cookieToken = decodeURIComponent(match[1]);
+    }
+    const sessionCandidate = bearerToken || cookieToken;
+
+    if (sessionCandidate) {
+      if (sessionCandidate === env.ADMIN_PASSWORD || sessionCandidate === env.SUPER_ADMIN_PASSWORD || sessionCandidate === env.STAFF_PASSWORD) {
+        isAuthorized = true;
+      } else {
+        const decoded = verifySessionToken(sessionCandidate);
+        if (decoded) {
+          if (['SUPER_ADMIN', 'EVENT_ADMIN', 'STAFF'].includes(decoded.role)) {
+            isAuthorized = true;
+          } else if (decoded.role === 'ATTENDEE') {
+            if (decoded.inquiryId && decoded.inquiryId.toUpperCase() === cleanInquiryId) {
+              isAuthorized = true;
+            } else if (decoded.phone) {
+              const cleanUserPhone = decoded.phone.replace(/\D/g, '').slice(-10);
+              const subPhones = [
+                submission.phoneNumber,
+                submission.husband?.phone,
+                submission.wife?.phone,
+                submission.partner1?.phone,
+                submission.partner2?.phone
+              ].filter(Boolean).map(p => String(p).replace(/\D/g, '').slice(-10));
+              if (subPhones.includes(cleanUserPhone)) {
+                isAuthorized = true;
+              }
+            } else if (decoded.email) {
+              const cleanUserEmail = decoded.email.trim().toLowerCase();
+              const subEmails = [
+                submission.email,
+                submission.husband?.email,
+                submission.wife?.email,
+                submission.partner1?.email,
+                submission.partner2?.email
+              ].filter(Boolean).map(e => String(e).trim().toLowerCase());
+              if (subEmails.includes(cleanUserEmail)) {
+                isAuthorized = true;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // Check B: Cryptographically Signed Access Token or Customer Token in Query
+    const tokenQuery = req.query.token || req.headers['x-pass-token'];
+    if (!isAuthorized && tokenQuery) {
+      const verifiedPayload = qrPassService.verifyPassAccessToken(String(tokenQuery), cleanInquiryId);
+      if (verifiedPayload) {
+        isAuthorized = true;
+      } else if (submission.customerToken && submission.customerToken === String(tokenQuery).trim()) {
+        isAuthorized = true;
+      }
+
+      // If opening from a verified WhatsApp link, establish a 21-day device session!
+      if (isAuthorized) {
+        try {
+          const session = createSessionToken({
+            role: 'ATTENDEE',
+            identifier: submission.phoneNumber || submission.inquiryId,
+            phone: submission.phoneNumber,
+            email: submission.husband?.email || submission.wife?.email || '',
+            name: `${submission.husbandName || ''} & ${submission.wifeName || ''} ${submission.surname || ''}`.trim(),
+            inquiryId: submission.inquiryId
+          });
+          res.cookie('edkl_session', session.token, {
+            httpOnly: true,
+            secure: env.APP_ENV === 'production',
+            sameSite: 'lax',
+            maxAge: 21 * 24 * 60 * 60 * 1000
+          });
+        } catch {}
+      }
+    }
+
+    if (!isAuthorized) {
+      return res.status(401).json({
+        error: 'Pass requires authentication. Please sign in with your mobile number or open your verified WhatsApp link.',
+        requiresAuth: true,
+        inquiryId: cleanInquiryId
+      });
+    }
+
     // Only approved/paid registrations get an active digital pass
     const isApprovedOrPaid = submission.status === 'approved' || submission.payment?.status === 'captured';
     if (!isApprovedOrPaid) {
@@ -104,6 +198,7 @@ export async function getPassDetails(req, res) {
         inquiryId: submission.inquiryId
       });
     }
+
 
     // Resolve event details
     let event = null;

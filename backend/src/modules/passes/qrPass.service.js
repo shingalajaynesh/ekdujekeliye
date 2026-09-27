@@ -316,6 +316,60 @@ export function exportKeysPem() {
   };
 }
 
+/**
+ * Cryptographically sign a non-guessable pass URL access token.
+ * Prevents URL manipulation and ID enumeration attacks (e.g. changing CPL-001 to CPL-002).
+ */
+export function generatePassAccessToken(inquiryId, phone = '', expiresInDays = 30) {
+  const cleanId = String(inquiryId || '').trim().toUpperCase();
+  const cleanPhone = phone ? String(phone).replace(/\D/g, '').slice(-10) : '';
+  const now = Math.floor(Date.now() / 1000);
+  const exp = now + expiresInDays * 24 * 60 * 60;
+  const payload = {
+    i: cleanId,
+    p: cleanPhone,
+    exp,
+    nonce: crypto.randomBytes(8).toString('hex')
+  };
+  const encoded = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const secret = env.STAFF_SESSION_SECRET || 'edkl_pass_access_security_key_2026';
+  const sig = crypto.createHmac('sha256', secret).update(encoded).digest('base64url');
+  return `${encoded}.${sig}`;
+}
+
+/**
+ * Verify a pass URL access token.
+ * Returns decoded payload if valid and unexpired; returns null otherwise.
+ */
+export function verifyPassAccessToken(token, expectedInquiryId = null) {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.trim().split('.');
+  if (parts.length !== 2) return null;
+  const [encoded, sig] = parts;
+  if (!encoded || !sig) return null;
+
+  const secret = env.STAFF_SESSION_SECRET || 'edkl_pass_access_security_key_2026';
+  const expectedSig = crypto.createHmac('sha256', secret).update(encoded).digest('base64url');
+
+  const bufSig = Buffer.from(sig);
+  const bufExp = Buffer.from(expectedSig);
+  if (bufSig.length !== bufExp.length || !crypto.timingSafeEqual(bufSig, bufExp)) {
+    return null;
+  }
+
+  try {
+    const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+    const now = Math.floor(Date.now() / 1000);
+    if (!payload.exp || payload.exp <= now) return null;
+    if (expectedInquiryId && payload.i?.toUpperCase() !== String(expectedInquiryId).trim().toUpperCase()) {
+      return null;
+    }
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
 export const qrPassService = {
   signPassPayload,
   verifyPassToken,
@@ -325,5 +379,8 @@ export const qrPassService = {
   revokePass,
   reissuePass,
   canonicalStringify,
-  exportKeysPem
+  exportKeysPem,
+  generatePassAccessToken,
+  verifyPassAccessToken
 };
+

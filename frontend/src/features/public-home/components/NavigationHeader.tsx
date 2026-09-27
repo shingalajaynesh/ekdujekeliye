@@ -16,19 +16,19 @@ export function NavigationHeader({
   scrollToEvents
 }: NavigationHeaderProps) {
   return (
-    <nav className="sticky top-0 z-50 bg-white/90 backdrop-blur-xl border-b border-stone-200/80 px-6 lg:px-12 py-4 shadow-xs">
-      <div className="max-w-7xl mx-auto flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-3 group">
+    <nav className="sticky top-0 z-50 bg-white/95 backdrop-blur-xl border-b border-stone-200/80 px-3 sm:px-6 lg:px-12 py-2.5 sm:py-4 shadow-xs transition-all">
+      <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
+        <Link href="/" className="flex items-center gap-2 sm:gap-3 group min-w-0 flex-shrink">
           <img
             src="/logo.png"
             alt="Ek Duje Ke Liye Logo"
-            className="h-10 md:h-12 w-auto object-contain transition-transform group-hover:scale-105"
+            className="h-8 sm:h-10 md:h-12 w-auto object-contain flex-shrink-0 transition-transform group-hover:scale-105"
           />
-          <div>
-            <span className="text-lg md:text-xl font-extrabold tracking-wider text-stone-900 uppercase block leading-tight">
+          <div className="min-w-0">
+            <span className="text-xs sm:text-base md:text-xl font-black tracking-tight sm:tracking-wider text-stone-900 uppercase block leading-tight truncate">
               Ek Duje Ke Liye
             </span>
-            <span className="text-[10px] tracking-widest text-rose-700 font-bold uppercase block">
+            <span className="text-[9px] sm:text-[10px] tracking-wider text-rose-700 font-bold uppercase block leading-none truncate">
               by Mr. Manish Vaghasiya
             </span>
           </div>
@@ -71,7 +71,7 @@ export function NavigationHeader({
         <button
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
           aria-label="Toggle Navigation Menu"
-          className="md:hidden p-2 text-stone-700 hover:text-stone-950"
+          className="md:hidden p-1.5 sm:p-2 text-stone-700 hover:text-stone-950 rounded-xl hover:bg-stone-100 transition-colors flex-shrink-0"
         >
           <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             {mobileMenuOpen ? (

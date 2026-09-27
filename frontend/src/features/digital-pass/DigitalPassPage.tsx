@@ -45,10 +45,16 @@ export function DigitalPassPage() {
           <p className="text-sm text-stone-600 leading-relaxed">
             {error || 'The requested digital pass could not be found or payment verification is still pending.'}
           </p>
-          <div className="pt-2">
+          <div className="pt-2 flex flex-col sm:flex-row gap-2 justify-center">
+            <a
+              href={`/login?redirect=${typeof window !== 'undefined' ? encodeURIComponent(window.location.pathname + window.location.search) : ''}`}
+              className="inline-block px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-rose-600/20"
+            >
+              Sign In with WhatsApp
+            </a>
             <a
               href="/"
-              className="inline-block px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-rose-600/20"
+              className="inline-block px-5 py-2.5 bg-stone-100 hover:bg-stone-200 text-stone-800 rounded-xl text-xs font-bold transition-all"
             >
               Return to Home
             </a>

@@ -8,6 +8,7 @@ import { invalidateLiveAttendanceStatsCache } from '../scanner/scanner.controlle
 import { clearSubmissionsCache } from '../registrations/admin-registration.controller.js';
 import { createStaffSessionToken } from '../../middleware/auth.js';
 import { formatToDDMMYYYY, parseDateToISO } from '../../utils/dateFormat.js';
+import { qrPassService } from '../passes/qrPass.service.js';
 
 function getDateVariants(dateStr) {
   if (!dateStr || dateStr === 'TBD' || dateStr === 'TBA') return [];
@@ -482,7 +483,7 @@ export const getStaffVipGuests = async (req, res) => {
         attendance: g.attendance || 'unmarked',
         attendanceMarkedAt: g.attendanceMarkedAt || null,
         couplePhoto: g.couplePhoto || null,
-        passUrl: `https://www.ekdujekeliye.in/pass/${g.inquiryId}`,
+        passUrl: `https://www.ekdujekeliye.in/pass/${g.inquiryId}?token=${qrPassService.generatePassAccessToken(g.inquiryId, g.phoneNumber || '')}`,
         createdAt: g.createdAt
       }))
     });
@@ -569,7 +570,7 @@ export const staffVipIssue = async (req, res) => {
       success: true,
       message: `VIP Pass issued for ${husbandName} & ${wifeName}!`,
       inquiryId: vipInquiryId,
-      passUrl: `https://www.ekdujekeliye.in/pass/${vipInquiryId}`,
+      passUrl: `https://www.ekdujekeliye.in/pass/${vipInquiryId}?token=${qrPassService.generatePassAccessToken(vipInquiryId, phoneNumber || '')}`,
       guest: newVip
     });
   } catch (err) {

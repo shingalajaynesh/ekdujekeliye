@@ -20,6 +20,7 @@ import { StoragePage } from './storage/StoragePage';
 import { FeedbackDashboardPage } from './feedback/FeedbackDashboardPage';
 import { StaffManagementPage } from './staff/StaffManagementPage';
 import { PromoCodesPage } from './promo-codes/PromoCodesPage';
+import { ActivitiesManagementPage } from './activities/ActivitiesManagementPage';
 import { BatchExportModal } from '../admin/reports/BatchExportModal';
 import { settingsApi } from '../../services/admin/settingsApi';
 import { apiClient } from '../../services/apiClient';
@@ -148,6 +149,7 @@ const SuperAdminAppContent = () => {
       {activeSection === 'finance' && <FinancePage />}
       {activeSection === 'promo_codes' && <PromoCodesPage />}
       {activeSection === 'feedback' && <FeedbackDashboardPage />}
+      {activeSection === 'activities' && <ActivitiesManagementPage />}
       {activeSection === 'storage' && <StoragePage />}
       {activeSection === 'whatsapp' && <WhatsAppPage />}
       {activeSection === 'whatsapp_inbox' && <WhatsAppInboxPage />}

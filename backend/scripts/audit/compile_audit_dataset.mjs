@@ -25,7 +25,7 @@ const mongoUri = process.env.PROD_MONGO_URI || process.env.MONGO_URI;
 const conn = await mongoose.createConnection(mongoUri, { family: 4 }).asPromise();
 const octDb = conn.useDb('ekdujekeliye_oct25');
 
-const submissions = await octDb.collection('submission').find({}).sort({ createdAt: -1 }).toArray();
+const submissions = await octDb.collection('submission').find({ isDeleted: { $ne: true } }).sort({ createdAt: -1 }).toArray();
 const payments = await octDb.collection('payments').find({}).toArray();
 
 // Load bank statements
@@ -58,7 +58,7 @@ console.log(`BOB Credits: ${bobCredits.length}, Equitas Credits: ${equitasCredit
 // Breakdown objects
 const methodSummary = {
   razorpay: { count: 0, amount: 0, label: 'Razorpay Payment Gateway' },
-  phonepe: { count: 0, amount: 0, label: 'PhonePe TrueUPI (prod.trueupi.me / ppp.net.in)' },
+  phonepe: { count: 0, amount: 0, label: 'PhonePe TrueUPI & Merchant QR' },
   bank_of_baroda: { count: 0, amount: 0, label: 'Bank of Baroda Direct UPI / QR (22670200000015)' },
   equitas: { count: 0, amount: 0, label: 'Equitas Bank / PhonePe Merchant (209265378494)' },
   manual_other: { count: 0, amount: 0, label: 'Manual Admin / Offline / Other' }
@@ -69,6 +69,8 @@ let totalApprovedCount = 0;
 let totalApprovedAmount = 0;
 let totalPendingCount = 0;
 let totalPendingAmount = 0;
+let totalRejectedCount = 0;
+let totalRejectedAmount = 0;
 
 const itemizedList = [];
 const usedUtrs = new Set();
@@ -89,6 +91,8 @@ for (const sub of submissions) {
       approvedAmount: 0,
       pendingCount: 0,
       pendingAmount: 0,
+      rejectedCount: 0,
+      rejectedAmount: 0,
       totalCount: 0,
       totalAmount: 0
     };
@@ -129,11 +133,16 @@ for (const sub of submissions) {
     tierSummary[tierName].approvedAmount += effectiveAmount;
     methodSummary[resolvedMethod].count += 1;
     methodSummary[resolvedMethod].amount += effectiveAmount;
-  } else {
+  } else if (status === 'pending') {
     totalPendingCount += 1;
     totalPendingAmount += tierPrice;
     tierSummary[tierName].pendingCount += 1;
     tierSummary[tierName].pendingAmount += tierPrice;
+  } else {
+    totalRejectedCount += 1;
+    totalRejectedAmount += tierPrice;
+    tierSummary[tierName].rejectedCount = (tierSummary[tierName].rejectedCount || 0) + 1;
+    tierSummary[tierName].rejectedAmount = (tierSummary[tierName].rejectedAmount || 0) + tierPrice;
   }
 
   const coupleName = `${sub.husbandName || sub.partner1?.name || ''} & ${sub.wifeName || sub.partner2?.name || ''} ${sub.surname || ''}`.trim();
@@ -217,6 +226,8 @@ const auditOutput = {
     approvedAmount: totalApprovedAmount,
     pendingCount: totalPendingCount,
     pendingAmount: totalPendingAmount,
+    rejectedCount: totalRejectedCount,
+    rejectedAmount: totalRejectedAmount,
     overallPotentialAmount: totalApprovedAmount + totalPendingAmount
   },
   methods: methodSummary,
@@ -225,21 +236,26 @@ const auditOutput = {
   itemized: itemizedList
 };
 
-fs.writeFileSync(
+const outPaths = [
   'C:/Users/jayne/.gemini/antigravity-ide/brain/58d4ac0c-fe72-4e1b-8520-71be6430cf86/scratch/complete_audit_dataset.json',
-  JSON.stringify(auditOutput, null, 2)
-);
+  'C:/Users/jayne/.gemini/antigravity-ide/brain/e850c742-ab64-4c83-be6b-8fe7b85fd32e/scratch/complete_audit_dataset.json'
+];
+for (const p of outPaths) {
+  if (!fs.existsSync(path.dirname(p))) fs.mkdirSync(path.dirname(p), { recursive: true });
+  fs.writeFileSync(p, JSON.stringify(auditOutput, null, 2));
+}
 
 console.log('--- AUDIT TOTALS SUMMARY ---');
 console.log(`Approved: ${totalApprovedCount} (₹${totalApprovedAmount})`);
 console.log(`Pending: ${totalPendingCount} (₹${totalPendingAmount})`);
+console.log(`Rejected: ${totalRejectedCount} (₹${totalRejectedAmount})`);
 console.log('By Method:');
 for (const [k, v] of Object.entries(methodSummary)) {
   console.log(`  ${v.label}: ${v.count} txns, ₹${v.amount}`);
 }
 console.log('By Tier:');
 for (const [k, v] of Object.entries(tierSummary)) {
-  console.log(`  ${k} (₹${v.unitPrice}): Approved ${v.approvedCount} (₹${v.approvedAmount}), Pending ${v.pendingCount} (₹${v.pendingAmount})`);
+  console.log(`  ${k} (₹${v.unitPrice}): Approved ${v.approvedCount} (₹${v.approvedAmount}), Pending ${v.pendingCount} (₹${v.pendingAmount}), Rejected ${v.rejectedCount} (₹${v.rejectedAmount})`);
 }
 
 await conn.close();

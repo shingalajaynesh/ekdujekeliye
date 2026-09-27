@@ -2,6 +2,12 @@ import mongoose from 'mongoose';
 
 const SettingSchema = new mongoose.Schema({
   key: { type: String, required: true, unique: true, default: 'global' },
+  couplePortal: {
+    homeTitle: { type: String, default: '' },
+    homeIntro: { type: String, default: '' },
+    sectionOrder: { type: [String], default: [] },
+    hiddenSections: { type: [String], default: [] }
+  },
   // Payment & UPI Rotation
   upiId: { type: String, default: '' },
   upiIds: { type: [String], default: [] },

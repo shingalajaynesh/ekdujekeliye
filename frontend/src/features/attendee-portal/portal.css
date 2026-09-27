@@ -1,0 +1,21 @@
+/* Portal CSS Helpers (Complementary to Tailwind Design System) */
+
+@media print {
+  body:has(.portal-print-target) * {
+    visibility: hidden;
+  }
+  .portal-print-target, 
+  .portal-print-target * {
+    visibility: visible !important;
+  }
+  .portal-print-target {
+    position: absolute;
+    inset: 0;
+    padding: 24px;
+    background: #fff;
+    border: 0;
+  }
+  .portal-print-target button {
+    display: none;
+  }
+}

@@ -8,6 +8,7 @@ import { whatsappTemplateService } from './whatsappTemplate.service.js';
 import { invitationCardService } from '../../services/invitationCard.service.js';
 import { formatToDDMMYYYY } from '../../utils/dateFormat.js';
 import { resolveModelsForEvent, getOct25Database } from '../../db/megaEventDb.js';
+import { qrPassService } from '../../modules/passes/qrPass.service.js';
 
 // In-Memory cache of Meta template statuses (refreshed every 5 minutes)
 let metaTemplateStatusCache = new Map();
@@ -533,6 +534,16 @@ export async function sendWhatsAppMessage(rawParams = {}) {
         } else if (btnIdx === 1) {
           btnVal = String(variables.feedbackToken || variables.inquiryId || variables.registrationId || '');
         }
+
+        // Security: If this button points to the digital pass (/pass/{{1}}), attach signed cryptographic token
+        if (btn.url && btn.url.includes('/pass/')) {
+          const targetInquiryId = String(variables.inquiryId || variables.registrationId || '').trim();
+          if (targetInquiryId) {
+            const token = qrPassService.generatePassAccessToken(targetInquiryId, normalizedPhone);
+            btnVal = `${targetInquiryId}?token=${token}`;
+          }
+        }
+
         if (btnVal) {
           componentsPayload.push({
             type: 'button',
@@ -549,7 +560,9 @@ export async function sendWhatsAppMessage(rawParams = {}) {
       }
     });
   } else if (buttonComponent && (variables.inquiryId || variables.registrationId)) {
-    const buttonValue = String(variables.inquiryId || variables.registrationId || '');
+    const targetInquiryId = String(variables.inquiryId || variables.registrationId || '').trim();
+    const token = qrPassService.generatePassAccessToken(targetInquiryId, normalizedPhone);
+    const buttonValue = `${targetInquiryId}?token=${token}`;
     componentsPayload.push({
       type: 'button',
       sub_type: 'url',

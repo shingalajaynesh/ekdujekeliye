@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans, Noto_Sans_Gujarati } from "next/font/google";
+import { Plus_Jakarta_Sans, Noto_Sans_Gujarati, Playfair_Display } from "next/font/google";
 import "./globals.css";
 
 export const viewport: Viewport = {
@@ -14,15 +14,25 @@ export const viewport: Viewport = {
 const plusJakartaSans = Plus_Jakarta_Sans({
   variable: "--font-site-sans",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+  weight: ["400", "600", "700", "800"],
   display: "swap",
+  preload: false
 });
 
 const notoSansGujarati = Noto_Sans_Gujarati({
   variable: "--font-site-gujarati",
   subsets: ["gujarati"],
-  weight: ["400", "500", "600", "700", "800"],
+  weight: ["400", "600", "700"],
   display: "swap",
+  preload: false
+});
+
+const playfairDisplay = Playfair_Display({
+  variable: "--font-serif-royal",
+  subsets: ["latin"],
+  weight: ["600", "700"],
+  display: "swap",
+  preload: false
 });
 
 export const metadata: Metadata = {
@@ -50,8 +60,9 @@ export default function RootLayout({
   return (
     <html
       lang="gu"
+      data-scroll-behavior="smooth"
       style={{ colorScheme: 'light' }}
-      className={`${plusJakartaSans.variable} ${notoSansGujarati.variable} h-full antialiased light`}
+      className={`${plusJakartaSans.variable} ${notoSansGujarati.variable} ${playfairDisplay.variable} h-full antialiased light`}
     >
       <body className="min-h-full flex flex-col font-sans bg-[#FAF9F6] text-stone-900 selection:bg-rose-500/20 selection:text-rose-900" style={{ colorScheme: 'light' }}>
         <ToastProvider />

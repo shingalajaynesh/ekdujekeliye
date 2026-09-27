@@ -36,16 +36,24 @@ export function useDigitalPass() {
         setLoading(true);
         setError(null);
 
-        const res = await fetch(`${API_BASE_URL}/api/passes/${encodeURIComponent(inquiryId)}`, {
+        const searchParams = typeof window !== 'undefined' ? window.location.search : '';
+        const res = await fetch(`${API_BASE_URL}/api/passes/${encodeURIComponent(inquiryId)}${searchParams}`, {
           headers: {
             Accept: 'application/json'
-          }
+          },
+          credentials: 'include'
         });
         const data = await res.json();
+
+        if (res.status === 401 && data.requiresAuth) {
+          router.replace(`/login?redirect=${encodeURIComponent(window.location.pathname + searchParams)}`);
+          return;
+        }
 
         if (!res.ok) {
           throw new Error(data.error || 'Unable to load digital entry pass.');
         }
+
 
         setPass(data);
 

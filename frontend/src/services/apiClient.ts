@@ -45,7 +45,9 @@ export async function apiClient<T = any>(endpoint: string, options: RequestOptio
     const isStaffPortal = pathname.startsWith('/staff');
     const isAdminPortal = pathname.startsWith('/admin');
 
-    if (isSuperAdminPortal) {
+    if (pathname === '/dashboard' || pathname.startsWith('/dashboard/')) {
+      activeAuth = safeLocalStorage.getItem('edkl_attendee_token') || '';
+    } else if (isSuperAdminPortal) {
       activeAuth =
         safeSessionStorage.getItem('superAdminPassword') ||
         safeLocalStorage.getItem('superAdminPassword') ||

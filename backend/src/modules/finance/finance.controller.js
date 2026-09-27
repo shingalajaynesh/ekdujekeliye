@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import { financeService } from './finance.service.js';
 
 export const getFinancialSummary = async (req, res) => {
@@ -13,3 +15,22 @@ export const getFinancialSummary = async (req, res) => {
     res.status(500).json({ error: 'Server error retrieving financial overview.' });
   }
 };
+
+export const downloadAuditPdf = async (req, res) => {
+  const candidatePaths = [
+    'C:/Users/jayne/Downloads/EkDujeKeLiye_Oct25_Financial_Audit_Report.pdf',
+    'C:/Users/jayne/.gemini/antigravity-ide/brain/e850c742-ab64-4c83-be6b-8fe7b85fd32e/EkDujeKeLiye_Oct25_Financial_Audit_Report.pdf',
+    'C:/Users/jayne/.gemini/antigravity-ide/brain/58d4ac0c-fe72-4e1b-8520-71be6430cf86/EkDujeKeLiye_Oct25_Financial_Audit_Report.pdf'
+  ];
+
+  for (const p of candidatePaths) {
+    if (fs.existsSync(p)) {
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', 'attachment; filename="EkDujeKeLiye_Oct25_Financial_Audit_Report.pdf"');
+      return fs.createReadStream(p).pipe(res);
+    }
+  }
+
+  return res.status(404).json({ error: 'Audit PDF not found. Please compile the audit report first.' });
+};
+
