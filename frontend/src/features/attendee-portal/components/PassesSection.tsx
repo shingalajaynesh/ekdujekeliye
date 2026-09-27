@@ -138,8 +138,18 @@ export function PassesSection({ tickets }: { tickets: AttendeeTicket[] }) {
                     <span>{t.common.admitCount}</span>
                   </div>
 
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold tracking-wide">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold tracking-wide border ${
+                      tk.isApprovedOrPaid && tk.status === 'ACTIVE'
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        : 'bg-amber-50 border-amber-200 text-amber-800'
+                    }`}
+                  >
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        tk.isApprovedOrPaid && tk.status === 'ACTIVE' ? 'bg-emerald-500' : 'bg-amber-500 animate-pulse'
+                      }`}
+                    />
                     <span>{resolveBadge(tk.status, tk.attendanceStatus)}</span>
                   </span>
                 </div>
@@ -201,12 +211,21 @@ export function PassesSection({ tickets }: { tickets: AttendeeTicket[] }) {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 pt-2">
-                  <Link
-                    href={tk.passUrl}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-extrabold rounded-xl transition-all shadow-md shadow-rose-600/20 text-xs uppercase tracking-wider touch-manipulation active:scale-95"
-                  >
-                    <span>{t.common.downloadPass}</span>
-                  </Link>
+                  {tk.isApprovedOrPaid && tk.status === 'ACTIVE' ? (
+                    <Link
+                      href={tk.passUrl}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-extrabold rounded-xl transition-all shadow-md shadow-rose-600/20 text-xs uppercase tracking-wider touch-manipulation active:scale-95"
+                    >
+                      <span>{t.common.downloadPass}</span>
+                    </Link>
+                  ) : (
+                    <Link
+                      href={`/payment/${encodeURIComponent(tk.inquiryId)}`}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-amber-600 via-rose-600 to-amber-700 hover:from-amber-700 hover:to-rose-700 text-white font-extrabold rounded-xl transition-all shadow-md shadow-amber-600/25 text-xs uppercase tracking-wider touch-manipulation active:scale-95"
+                    >
+                      <span>{language === 'gu' ? 'ચુકવણી પૂર્ણ કરો' : language === 'hi' ? 'भुगतान पूरा करें' : 'Complete Payment'} →</span>
+                    </Link>
+                  )}
 
                   <Link
                     href={`/api/invitations/${encodeURIComponent(tk.inquiryId)}/card`}
@@ -253,14 +272,32 @@ export function PassesSection({ tickets }: { tickets: AttendeeTicket[] }) {
                     </p>
                   </div>
                 ) : (
-                  <div className="p-6 text-center">
-                    <p className="text-xs text-stone-500 leading-relaxed">
-                      {tk.isPast
-                        ? 'Kept for your records.'
-                        : ['CANCELLED', 'REVOKED'].includes(tk.status)
-                        ? 'This pass is not valid for entry.'
-                        : 'Open pass to view entry details.'}
-                    </p>
+                  <div className="p-6 text-center space-y-2">
+                    {!tk.isApprovedOrPaid || tk.status !== 'ACTIVE' ? (
+                      <>
+                        <div className="w-10 h-10 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto">
+                          <TicketIcon className="w-5 h-5" />
+                        </div>
+                        <p className="text-xs font-bold text-amber-900">
+                          {language === 'gu' ? 'ચુકવણી બાકી છે' : language === 'hi' ? 'भुगतान लंबित है' : 'Payment Pending'}
+                        </p>
+                        <p className="text-[11px] text-stone-500 leading-tight">
+                          {language === 'gu'
+                            ? 'પાસ સક્રિય કરવા માટે ચુકવણી પૂર્ણ કરો.'
+                            : language === 'hi'
+                            ? 'पास सक्रिय करने के लिए भुगतान पूरा करें।'
+                            : 'Complete payment to activate your pass and QR code.'}
+                        </p>
+                      </>
+                    ) : (
+                      <p className="text-xs text-stone-500 leading-relaxed">
+                        {tk.isPast
+                          ? 'Kept for your records.'
+                          : ['CANCELLED', 'REVOKED'].includes(tk.status)
+                          ? 'This pass is not valid for entry.'
+                          : 'Open pass to view entry details.'}
+                      </p>
+                    )}
                   </div>
                 )}
 

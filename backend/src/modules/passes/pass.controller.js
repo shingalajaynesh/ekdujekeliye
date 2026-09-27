@@ -194,8 +194,12 @@ export async function getPassDetails(req, res) {
     if (!isApprovedOrPaid) {
       return res.status(403).json({
         error: 'Pass is not active. Payment or registration approval is pending.',
-        status: submission.status,
-        inquiryId: submission.inquiryId
+        requiresPayment: true,
+        status: submission.status || 'pending',
+        inquiryId: submission.inquiryId,
+        paymentUrl: `/payment/${encodeURIComponent(submission.inquiryId)}`,
+        amount: submission.payment?.amount || submission.zonePrice || 999,
+        coupleName: `${submission.husbandName || ''} & ${submission.wifeName || ''} ${submission.surname || ''}`.trim() || 'Attendee Couple'
       });
     }
 

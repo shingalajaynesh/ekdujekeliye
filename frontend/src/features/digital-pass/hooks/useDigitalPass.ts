@@ -50,6 +50,13 @@ export function useDigitalPass() {
           return;
         }
 
+        // If payment is pending, redirect smoothly to payment completion rather than looping or showing an error
+        if (res.status === 403 && (data.requiresPayment || data.status === 'pending' || (data.error && data.error.includes('Payment')))) {
+          const targetPaymentUrl = data.paymentUrl || `/payment/${encodeURIComponent(inquiryId)}`;
+          router.replace(targetPaymentUrl);
+          return;
+        }
+
         if (!res.ok) {
           throw new Error(data.error || 'Unable to load digital entry pass.');
         }
