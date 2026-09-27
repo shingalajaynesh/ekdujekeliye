@@ -144,7 +144,7 @@ export const AdminProvider = ({
   const [selectedProgramId, setSelectedProgramIdState] = useState<string>(() => {
     if (typeof window !== 'undefined') {
       const saved = sessionStorage.getItem('admin_selected_program_id');
-      if (saved && saved !== 'all') return saved;
+      if (saved) return saved;
     }
     return '';
   });
@@ -210,9 +210,19 @@ export const AdminProvider = ({
         }
       } else {
         // Admins and Super Admins
-        if (savedId && savedId !== 'all' && list.some((p) => p.id === savedId || p.slug === savedId)) {
+        if (savedId === 'all') {
+          // Explicitly preserve 'all' scope when chosen by Admin or Super Admin!
+          setSelectedProgramIdState('all');
+        } else if (savedId && list.some((p) => p.id === savedId || p.slug === savedId)) {
           setSelectedProgramIdState(savedId);
-        } else if (defaultEvent) {
+        } else if (!savedId && defaultEvent) {
+          // Only on initial uninitialized launch: default to nearest upcoming event
+          setSelectedProgramIdState(defaultEvent.id);
+          if (typeof window !== 'undefined') {
+            sessionStorage.setItem('admin_selected_program_id', defaultEvent.id);
+          }
+        } else if (savedId && defaultEvent) {
+          // If the previously saved specific event no longer exists in list, fallback to defaultEvent
           setSelectedProgramIdState(defaultEvent.id);
           if (typeof window !== 'undefined') {
             sessionStorage.setItem('admin_selected_program_id', defaultEvent.id);
