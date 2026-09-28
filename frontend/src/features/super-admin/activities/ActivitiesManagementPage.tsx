@@ -44,7 +44,7 @@ export function ActivitiesManagementPage() {
     } catch (err) { setError(err instanceof Error ? err.message : 'Unable to update.'); }
     finally { setBusy(false); }
   };
-  return <div className="couple-portal portal-stack" style={{ padding: 24 }}>
+  return <div className="couple-portal portal-stack p-3.5 sm:p-6 lg:p-8">
     <SectionHeading eyebrow="Super-admin / couple experience" title="Activities & journeys" description="Create useful experiences, assign them to an event, preview and publish. Private notes are not exposed in this report." />
     <PortalSettingsEditor />
     {error && <div role="alert" className="portal-error">{error}</div>}{message && <p role="status">{message}</p>}

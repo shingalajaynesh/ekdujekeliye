@@ -55,7 +55,7 @@ async function runTests() {
   });
 
   const testEventId = `auth-event-${Date.now()}`;
-  const authorizedStaffPhone = '8320594829'; // In default dev staff whitelist
+  const authorizedStaffPhone = '9924904555'; // In default dev staff whitelist (8320594829 is strictly Super Admin)
   const unauthorizedPhone = '9111222333';
   const attendeePhone = '9876543210';
   const attendeeWifePhone = '9876543211';
@@ -65,7 +65,7 @@ async function runTests() {
   try {
     // 0. Clean prior test OTPs
     await OtpVerification.deleteMany({
-      identifier: { $in: [`91${authorizedStaffPhone}`, `91${unauthorizedPhone}`, `91${attendeePhone}`] }
+      identifier: { $in: [`91${authorizedStaffPhone}`, `91${unauthorizedPhone}`, `91${attendeePhone}`, '918320594829'] }
     });
 
     // 1. Seed dual-spouse test registration

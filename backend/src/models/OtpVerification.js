@@ -13,7 +13,7 @@ const OtpVerificationSchema = new mongoose.Schema({
   },
   purpose: {
     type: String,
-    enum: ['ATTENDEE_LOGIN', 'STAFF_LOGIN', 'ADMIN_LOGIN'],
+    enum: ['ATTENDEE_LOGIN', 'STAFF_LOGIN', 'ADMIN_LOGIN', 'SUPER_ADMIN_LOGIN'],
     default: 'ATTENDEE_LOGIN'
   },
   attempts: {

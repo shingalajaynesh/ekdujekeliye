@@ -42,7 +42,7 @@ export const BatchExportModal: React.FC<BatchExportModalProps> = ({
 
   return (
     <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 z-50 overflow-y-auto">
-      <div className="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-5 border border-slate-200 my-auto text-slate-800 animate-in fade-in-50 zoom-in-95">
+      <div className="bg-white rounded-3xl max-w-lg w-full p-4 sm:p-6 shadow-2xl space-y-4 sm:space-y-5 border border-slate-200 my-auto text-slate-800 animate-in fade-in-50 zoom-in-95 max-h-[calc(100dvh-2rem)] overflow-y-auto">
         {/* Header */}
         <div className="flex justify-between items-center border-b border-slate-100 pb-3 sm:pb-4">
           <div className="flex items-center gap-2.5">

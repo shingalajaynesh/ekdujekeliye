@@ -112,8 +112,8 @@ export const ConversationListItem: React.FC<ConversationListItemProps> = ({
           </span>
         </div>
 
-        <div className="flex items-center justify-between gap-1">
-          <p className={`text-[11px] truncate max-w-[190px] sm:max-w-[210px] ${hasUnread ? 'text-slate-900 font-semibold' : 'text-slate-500'}`}>
+        <div className="flex items-center justify-between gap-1 min-w-0">
+          <p className={`text-[11px] truncate min-w-0 flex-1 ${hasUnread ? 'text-slate-900 font-semibold' : 'text-slate-500'}`}>
             {isOutbound && <span className="text-slate-400 font-normal mr-1">You:</span>}
             {conversation.lastMessagePreview || 'No messages yet'}
           </p>

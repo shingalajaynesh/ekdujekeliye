@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import QRCode from 'qrcode';
 import { API_BASE_URL } from '../../../config';
+import { safeLocalStorage, safeSessionStorage } from '../../../utils/safeStorage';
 import { PassData } from '../types';
 import { generatePassCanvas } from '../utils/canvasGenerator';
 
@@ -11,7 +12,8 @@ export function useDigitalPass() {
   const router = useRouter();
   const params = useParams();
   const rawInquiryId = (params?.inquiryId as string) || '';
-  const inquiryId = decodeURIComponent(rawInquiryId).toUpperCase();
+  const decoded = decodeURIComponent(rawInquiryId).trim();
+  const inquiryId = decoded.split('?')[0].split('&')[0].trim().toUpperCase();
 
   const [pass, setPass] = useState<PassData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -28,64 +30,83 @@ export function useDigitalPass() {
     (/iPad|iPhone|iPod/.test(navigator.userAgent || '') ||
       (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 
-  useEffect(() => {
+  const loadPass = useCallback(async () => {
     if (!inquiryId) return;
 
-    async function loadPass() {
-      try {
-        setLoading(true);
-        setError(null);
+    try {
+      setLoading(true);
+      setError(null);
 
-        const searchParams = typeof window !== 'undefined' ? window.location.search : '';
-        const res = await fetch(`${API_BASE_URL}/api/passes/${encodeURIComponent(inquiryId)}${searchParams}`, {
-          headers: {
-            Accept: 'application/json'
-          },
-          credentials: 'include'
-        });
-        const data = await res.json();
+      const searchParams = typeof window !== 'undefined' ? window.location.search : '';
 
-        if (res.status === 401 && data.requiresAuth) {
-          router.replace(`/login?redirect=${encodeURIComponent(window.location.pathname + searchParams)}`);
-          return;
-        }
+      const storedToken =
+        safeLocalStorage.getItem('edkl_attendee_token') ||
+        safeLocalStorage.getItem('edkl_staff_token') ||
+        safeSessionStorage.getItem('edkl_staff_token') ||
+        '';
 
-        // If payment is pending, redirect smoothly to payment completion rather than looping or showing an error
-        if (res.status === 403 && (data.requiresPayment || data.status === 'pending' || (data.error && data.error.includes('Payment')))) {
-          const targetPaymentUrl = data.paymentUrl || `/payment/${encodeURIComponent(inquiryId)}`;
-          router.replace(targetPaymentUrl);
-          return;
-        }
-
-        if (!res.ok) {
-          throw new Error(data.error || 'Unable to load digital entry pass.');
-        }
-
-
-        setPass(data);
-
-        // Generate high-resolution, high-contrast QR Code data URL
-        if (data.qrToken) {
-          const url = await QRCode.toDataURL(data.qrToken, {
-            width: 480,
-            margin: 2,
-            color: {
-              dark: '#000000',
-              light: '#ffffff'
-            },
-            errorCorrectionLevel: 'M'
-          });
-          setQrDataUrl(url);
-        }
-      } catch (err: any) {
-        setError(err.message || 'Failed to load pass.');
-      } finally {
-        setLoading(false);
+      const headers: Record<string, string> = {
+        Accept: 'application/json'
+      };
+      if (storedToken) {
+        headers['Authorization'] = `Bearer ${storedToken}`;
       }
-    }
 
+      const res = await fetch(`${API_BASE_URL}/api/passes/${encodeURIComponent(inquiryId)}${searchParams}`, {
+        headers,
+        credentials: 'include'
+      });
+      const data = await res.json();
+
+      if (res.status === 401 && data.requiresAuth) {
+        if (storedToken) {
+          safeLocalStorage.removeItem('edkl_attendee_token');
+        }
+        router.replace(`/login?redirect=${encodeURIComponent(window.location.pathname + searchParams)}`);
+        return;
+      }
+
+      // If payment is pending, redirect smoothly to payment completion rather than looping or showing an error
+      if (res.status === 403 && (data.requiresPayment || data.status === 'pending' || (data.error && data.error.includes('Payment')))) {
+        const targetPaymentUrl = data.paymentUrl || `/payment/${encodeURIComponent(inquiryId)}`;
+        router.replace(targetPaymentUrl);
+        return;
+      }
+
+      if (!res.ok) {
+        throw new Error(data.error || 'Unable to load digital entry pass.');
+      }
+
+      setPass(data);
+
+      // Save returned session token so invitation card, quizzes, and gallery open seamlessly!
+      if (data.sessionToken) {
+        safeLocalStorage.setItem('edkl_attendee_token', data.sessionToken);
+      }
+
+      // Generate high-resolution, high-contrast QR Code data URL
+      if (data.qrToken) {
+        const url = await QRCode.toDataURL(data.qrToken, {
+          width: 480,
+          margin: 2,
+          color: {
+            dark: '#000000',
+            light: '#ffffff'
+          },
+          errorCorrectionLevel: 'M'
+        });
+        setQrDataUrl(url);
+      }
+    } catch (err: any) {
+      setError(err.message || 'Failed to load pass.');
+    } finally {
+      setLoading(false);
+    }
+  }, [inquiryId, router]);
+
+  useEffect(() => {
     loadPass();
-  }, [inquiryId]);
+  }, [loadPass]);
 
   /**
    * Helper to trigger direct browser file download using Blob URL or string

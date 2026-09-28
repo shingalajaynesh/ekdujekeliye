@@ -280,11 +280,11 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
         {/* Total Inquiries */}
         <div className="col-span-2 sm:col-span-1 lg:col-span-1 bg-white border border-stone-200/90 rounded-2xl p-3.5 sm:p-4 shadow-xs">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#2563eb] whitespace-nowrap">
+          <div className="flex items-center justify-between gap-1 min-w-0">
+            <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#2563eb] truncate min-w-0">
               Total Inquiries
             </span>
-            <span className="text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-[#2563eb] border border-blue-200 whitespace-nowrap">
+            <span className="text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-[#2563eb] border border-blue-200 shrink-0 whitespace-nowrap">
               <span className="hidden sm:inline">{regularTotal} Public • {vipTotal} VIP</span>
               <span className="sm:hidden">{regularTotal} Pub • {vipTotal} VIP</span>
             </span>
@@ -293,9 +293,9 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
             {totalInquiries}
           </div>
           <div className="mt-2.5 pt-2.5 border-t border-stone-100 space-y-1">
-            <div className="flex justify-between text-[11px] font-semibold text-stone-500 whitespace-nowrap">
-              <span>Conversion Rate:</span>
-              <span className="font-bold text-[#2563eb] font-mono">{passConversionRate}%</span>
+            <div className="flex justify-between text-[11px] font-semibold text-stone-500 min-w-0">
+              <span className="truncate">Conversion:</span>
+              <span className="font-bold text-[#2563eb] font-mono shrink-0 ml-1">{passConversionRate}%</span>
             </div>
             <div className="w-full bg-blue-50 rounded-full h-1.5 overflow-hidden">
               <div className="h-full bg-[#2563eb] rounded-full" style={{ width: `${Math.min(100, passConversionRate)}%` }} />
@@ -305,11 +305,11 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
 
         {/* Approved Passes */}
         <div className="bg-white border border-stone-200/90 rounded-2xl p-3.5 sm:p-4 shadow-xs">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#047857] whitespace-nowrap">
+          <div className="flex items-center justify-between gap-1 min-w-0">
+            <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#047857] truncate min-w-0">
               Approved Passes
             </span>
-            <span className="text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-[#047857] border border-emerald-200 whitespace-nowrap">
+            <span className="text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-emerald-50 text-[#047857] border border-emerald-200 shrink-0 whitespace-nowrap">
               Confirmed
             </span>
           </div>
@@ -317,9 +317,9 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
             {approvedCount}
           </div>
           <div className="mt-2.5 pt-2.5 border-t border-stone-100 space-y-1">
-            <div className="flex justify-between text-[11px] font-semibold text-stone-500 whitespace-nowrap">
-              <span>Capacity Share:</span>
-              <span className="font-bold text-[#047857] font-mono">{fillPercentage}%</span>
+            <div className="flex justify-between text-[11px] font-semibold text-stone-500 min-w-0">
+              <span className="truncate">Capacity:</span>
+              <span className="font-bold text-[#047857] font-mono shrink-0 ml-1">{fillPercentage}%</span>
             </div>
             <div className="w-full bg-emerald-50 rounded-full h-1.5 overflow-hidden">
               <div className="h-full bg-[#047857] rounded-full" style={{ width: `${fillPercentage}%` }} />
@@ -329,11 +329,11 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
 
         {/* Gate Admitted */}
         <div className="bg-white border border-stone-200/90 rounded-2xl p-3.5 sm:p-4 shadow-xs">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#15803d] whitespace-nowrap">
+          <div className="flex items-center justify-between gap-1 min-w-0">
+            <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#15803d] truncate min-w-0">
               Gate Admitted
             </span>
-            <span className="flex items-center gap-1 text-[9px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-green-50 text-[#15803d] border border-green-200 whitespace-nowrap">
+            <span className="flex items-center gap-1 text-[9px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-green-50 text-[#15803d] border border-green-200 shrink-0 whitespace-nowrap">
               <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
               Live Sync
             </span>
@@ -342,23 +342,23 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
             {presentCount}
           </div>
           <div className="mt-2.5 pt-2.5 border-t border-stone-100 space-y-1">
-            <div className="flex justify-between text-[11px] font-semibold text-stone-500 whitespace-nowrap">
-              <span>Attendance Rate:</span>
-              <span className="font-bold text-[#15803d] font-mono">{attendanceRate}%</span>
+            <div className="flex justify-between text-[11px] font-semibold text-stone-500 min-w-0">
+              <span className="truncate">Attendance:</span>
+              <span className="font-bold text-[#15803d] font-mono shrink-0 ml-1">{attendanceRate}%</span>
             </div>
-            <div className="text-[10px] text-stone-500 font-medium truncate whitespace-nowrap">
-              {awaitingArrivalCouples} awaiting arrival
+            <div className="text-[10px] text-stone-500 font-medium truncate">
+              {awaitingArrivalCouples} awaiting
             </div>
           </div>
         </div>
 
         {/* Pending Review */}
         <div className="bg-white border border-stone-200/90 rounded-2xl p-3.5 sm:p-4 shadow-xs">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#D97706] whitespace-nowrap">
+          <div className="flex items-center justify-between gap-1 min-w-0">
+            <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#D97706] truncate min-w-0">
               Pending Review
             </span>
-            <span className="text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-[#D97706] border border-amber-200 whitespace-nowrap">
+            <span className="text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-amber-50 text-[#D97706] border border-amber-200 shrink-0 whitespace-nowrap">
               {pendingRate}% Vol
             </span>
           </div>
@@ -366,7 +366,7 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
             {pendingCount}
           </div>
           <div className="mt-2.5 pt-2.5 border-t border-stone-100 space-y-1">
-            <div className="text-[11px] text-stone-500 font-semibold truncate whitespace-nowrap">
+            <div className="text-[11px] text-stone-500 font-semibold truncate">
               Awaiting verification
             </div>
             <div className="w-full bg-amber-50 rounded-full h-1.5 overflow-hidden">
@@ -377,11 +377,11 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
 
         {/* Rejected / Failed */}
         <div className="bg-white border border-stone-200/90 rounded-2xl p-3.5 sm:p-4 shadow-xs">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#9F1239] whitespace-nowrap">
+          <div className="flex items-center justify-between gap-1 min-w-0">
+            <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#9F1239] truncate min-w-0">
               Rejected / Failed
             </span>
-            <span className="text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-[#9F1239] border border-rose-200 whitespace-nowrap">
+            <span className="text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-rose-50 text-[#9F1239] border border-rose-200 shrink-0 whitespace-nowrap">
               {rejectionRate}%
             </span>
           </div>
@@ -389,7 +389,7 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
             {rejectedCount}
           </div>
           <div className="mt-2.5 pt-2.5 border-t border-stone-100 space-y-1">
-            <div className="text-[11px] text-stone-500 font-semibold truncate whitespace-nowrap">
+            <div className="text-[11px] text-stone-500 font-semibold truncate">
               Declined or failed
             </div>
             <div className="w-full bg-rose-50 rounded-full h-1.5 overflow-hidden">

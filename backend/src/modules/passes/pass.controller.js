@@ -20,7 +20,8 @@ export async function getPassDetails(req, res) {
       return res.status(400).json({ error: 'Inquiry ID is required.' });
     }
 
-    const cleanInquiryId = inquiryId.trim().toUpperCase();
+    const rawInquiryId = String(inquiryId || '').trim();
+    const cleanInquiryId = rawInquiryId.split('?')[0].split('&')[0].trim().toUpperCase();
     const publicBaseUrl = env.PUBLIC_APP_URL || 'https://www.ekdujekeliye.in';
 
     // 1. Direct browser address bar navigation guard:
@@ -69,10 +70,10 @@ export async function getPassDetails(req, res) {
     let submission = await Registration.findOne({
       $or: [
         { inquiryId: cleanInquiryId },
-        { inquiryId: inquiryId },
+        { inquiryId: rawInquiryId },
         { inquiryId: { $regex: new RegExp(`^${cleanInquiryId}$`, 'i') } },
         { previousInquiryId: cleanInquiryId },
-        { previousInquiryId: inquiryId }
+        { previousInquiryId: rawInquiryId }
       ],
       isDeleted: { $ne: true }
     });
@@ -82,10 +83,10 @@ export async function getPassDetails(req, res) {
         submission = await getOct25Database().Registration.findOne({
           $or: [
             { inquiryId: cleanInquiryId },
-            { inquiryId: inquiryId },
+            { inquiryId: rawInquiryId },
             { inquiryId: { $regex: new RegExp(`^${cleanInquiryId}$`, 'i') } },
             { previousInquiryId: cleanInquiryId },
-            { previousInquiryId: inquiryId }
+            { previousInquiryId: rawInquiryId }
           ],
           isDeleted: { $ne: true }
         });
@@ -98,6 +99,7 @@ export async function getPassDetails(req, res) {
 
     // 3. Strict Authorization & Anti-Enumeration Guard:
     let isAuthorized = false;
+    let issuedSessionToken = null;
 
     // Check A: Admin / Staff / Attendee session
     const authHeader = req.headers.authorization;
@@ -107,7 +109,7 @@ export async function getPassDetails(req, res) {
       const match = req.headers.cookie.match(/(?:^|;\s*)edkl_session=([^;]*)/);
       if (match) cookieToken = decodeURIComponent(match[1]);
     }
-    const sessionCandidate = bearerToken || cookieToken;
+    const sessionCandidate = bearerToken || cookieToken || (req.query?.auth_token ? String(req.query.auth_token).trim() : '');
 
     if (sessionCandidate) {
       if (sessionCandidate === env.ADMIN_PASSWORD || sessionCandidate === env.SUPER_ADMIN_PASSWORD || sessionCandidate === env.STAFF_PASSWORD) {
@@ -118,18 +120,23 @@ export async function getPassDetails(req, res) {
           if (['SUPER_ADMIN', 'EVENT_ADMIN', 'STAFF'].includes(decoded.role)) {
             isAuthorized = true;
           } else if (decoded.role === 'ATTENDEE') {
-            if (decoded.inquiryId && decoded.inquiryId.toUpperCase() === cleanInquiryId) {
+            if (decoded.inquiryId && (
+              decoded.inquiryId.toUpperCase() === cleanInquiryId ||
+              (submission.previousInquiryId && decoded.inquiryId.toUpperCase() === submission.previousInquiryId.toUpperCase())
+            )) {
               isAuthorized = true;
-            } else if (decoded.phone) {
-              const cleanUserPhone = decoded.phone.replace(/\D/g, '').slice(-10);
+            } else if (decoded.phone || decoded.identifier) {
+              const cleanUserPhone = String(decoded.phone || decoded.identifier || '').replace(/\D/g, '').slice(-10);
               const subPhones = [
                 submission.phoneNumber,
                 submission.husband?.phone,
+                submission.husband?.normalizedPhone,
                 submission.wife?.phone,
+                submission.wife?.normalizedPhone,
                 submission.partner1?.phone,
                 submission.partner2?.phone
               ].filter(Boolean).map(p => String(p).replace(/\D/g, '').slice(-10));
-              if (subPhones.includes(cleanUserPhone)) {
+              if (cleanUserPhone && subPhones.includes(cleanUserPhone)) {
                 isAuthorized = true;
               }
             } else if (decoded.email) {
@@ -148,37 +155,80 @@ export async function getPassDetails(req, res) {
           }
         }
       }
+      if (isAuthorized && typeof sessionCandidate === 'string' && sessionCandidate.startsWith('eyJ')) {
+        issuedSessionToken = sessionCandidate;
+      }
     }
 
-    // Check B: Cryptographically Signed Access Token or Customer Token in Query
-    const tokenQuery = req.query.token || req.headers['x-pass-token'];
+    // Check B: Query Token (Cryptographically Signed Access Token, Session JWT, or Customer Token)
+    let tokenQuery = req.query.token || req.query.auth_token || req.headers['x-pass-token'];
+    if (!tokenQuery && rawInquiryId.includes('token=')) {
+      const match = rawInquiryId.match(/token=([^&]+)/);
+      if (match) tokenQuery = decodeURIComponent(match[1]);
+    }
+
     if (!isAuthorized && tokenQuery) {
-      const verifiedPayload = qrPassService.verifyPassAccessToken(String(tokenQuery), cleanInquiryId);
-      if (verifiedPayload) {
-        isAuthorized = true;
-      } else if (submission.customerToken && submission.customerToken === String(tokenQuery).trim()) {
-        isAuthorized = true;
+      const tokenStr = String(tokenQuery).trim();
+      // 1. Session JWT check
+      const decodedFromQuery = verifySessionToken(tokenStr);
+      if (decodedFromQuery) {
+        if (['SUPER_ADMIN', 'EVENT_ADMIN', 'STAFF'].includes(decodedFromQuery.role)) {
+          isAuthorized = true;
+        } else if (decodedFromQuery.role === 'ATTENDEE') {
+          if (decodedFromQuery.inquiryId && (
+            decodedFromQuery.inquiryId.toUpperCase() === cleanInquiryId ||
+            (submission.previousInquiryId && decodedFromQuery.inquiryId.toUpperCase() === submission.previousInquiryId.toUpperCase())
+          )) {
+            isAuthorized = true;
+          }
+          const cleanUserPhone = String(decodedFromQuery.phone || decodedFromQuery.identifier || '').replace(/\D/g, '').slice(-10);
+          const subPhones = [
+            submission.phoneNumber,
+            submission.husband?.phone,
+            submission.husband?.normalizedPhone,
+            submission.wife?.phone,
+            submission.wife?.normalizedPhone,
+            submission.partner1?.phone,
+            submission.partner2?.phone
+          ].filter(Boolean).map(p => String(p).replace(/\D/g, '').slice(-10));
+          if (cleanUserPhone && subPhones.includes(cleanUserPhone)) {
+            isAuthorized = true;
+          }
+        }
       }
 
-      // If opening from a verified WhatsApp link, establish a 21-day device session!
-      if (isAuthorized) {
-        try {
-          const session = createSessionToken({
-            role: 'ATTENDEE',
-            identifier: submission.phoneNumber || submission.inquiryId,
-            phone: submission.phoneNumber,
-            email: submission.husband?.email || submission.wife?.email || '',
-            name: `${submission.husbandName || ''} & ${submission.wifeName || ''} ${submission.surname || ''}`.trim(),
-            inquiryId: submission.inquiryId
-          });
-          res.cookie('edkl_session', session.token, {
-            httpOnly: true,
-            secure: env.APP_ENV === 'production',
-            sameSite: 'lax',
-            maxAge: 21 * 24 * 60 * 60 * 1000
-          });
-        } catch {}
+      // 2. Cryptographic HMAC pass token
+      if (!isAuthorized) {
+        const verifiedPayload = qrPassService.verifyPassAccessToken(tokenStr, cleanInquiryId);
+        if (verifiedPayload) {
+          isAuthorized = true;
+        } else if (submission.customerToken && submission.customerToken === tokenStr) {
+          isAuthorized = true;
+        }
       }
+    }
+
+    // If opening from a verified WhatsApp link, establish a 21-day device session!
+    if (isAuthorized) {
+      try {
+        const session = createSessionToken({
+          role: 'ATTENDEE',
+          identifier: submission.phoneNumber || submission.inquiryId,
+          phone: submission.phoneNumber,
+          email: submission.husband?.email || submission.wife?.email || '',
+          name: `${submission.husbandName || ''} & ${submission.wifeName || ''} ${submission.surname || ''}`.trim(),
+          inquiryId: submission.inquiryId
+        });
+        res.cookie('edkl_session', session.token, {
+          httpOnly: true,
+          secure: env.APP_ENV === 'production',
+          sameSite: 'lax',
+          maxAge: 21 * 24 * 60 * 60 * 1000
+        });
+        if (!issuedSessionToken) {
+          issuedSessionToken = session.token;
+        }
+      } catch {}
     }
 
     if (!isAuthorized) {
@@ -245,6 +295,7 @@ export async function getPassDetails(req, res) {
     const amenities = zoneObj?.amenities || [];
 
     return res.json({
+      sessionToken: issuedSessionToken || undefined,
       passId: pass.passId,
       qrToken: pass.qrToken,
       inquiryId: submission.inquiryId,

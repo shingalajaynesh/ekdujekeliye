@@ -97,8 +97,8 @@ export function VipGuestsTable({
         </div>
       ) : (
         <div>
-          {/* Desktop Table View (md and above) */}
-          <div className="hidden md:block overflow-x-auto">
+          {/* Desktop Table View (lg and above) */}
+          <div className="hidden lg:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-slate-50/80 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-600">
@@ -374,8 +374,8 @@ export function VipGuestsTable({
             </table>
           </div>
 
-          {/* Mobile Cards View (< md screens) */}
-          <div className="md:hidden p-3 sm:p-4 space-y-3.5">
+          {/* Mobile & Tablet Cards View (< lg screens) */}
+          <div className="lg:hidden p-3 sm:p-4 space-y-3.5">
             {filteredGuests.map((g) => {
               const cleanDigits = g.phoneNumber.replace(/\D/g, '').slice(-10);
 

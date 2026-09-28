@@ -62,7 +62,7 @@ export const ChatThreadHeader: React.FC<ChatThreadHeaderProps> = ({
     null;
 
   return (
-    <div className="bg-[#F5F2EB] border-b border-stone-200 select-none flex-shrink-0 w-full">
+    <div className="bg-[#F5F2EB] border-b border-stone-200 select-none flex-shrink-0 w-full pt-[max(env(safe-area-inset-top),0px)]">
       {/* Primary Header Row */}
       <div className="p-2.5 sm:p-3.5 flex items-center justify-between gap-2">
         {/* Left: Mobile Back Button + DP Photo + Name */}

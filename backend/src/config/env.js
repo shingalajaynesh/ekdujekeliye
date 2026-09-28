@@ -125,6 +125,17 @@ export function isAuthorizedStaffPhone(phone) {
   return list.includes(clean);
 }
 
+export const SUPER_ADMIN_PHONE = '8320594829';
+
+/**
+ * Check if a phone number is the authoritative Super Admin phone
+ */
+export function isSuperAdminPhone(phone) {
+  if (!phone) return false;
+  const clean = String(phone).replace(/\D/g, '').slice(-10);
+  return clean === SUPER_ADMIN_PHONE;
+}
+
 /**
  * Check if a phone number is authorized for Admin OTP login
  */
@@ -132,6 +143,7 @@ export function isAuthorizedAdminPhone(phone) {
   if (!phone) return false;
   const clean = String(phone).replace(/\D/g, '').slice(-10);
   if (!clean || clean.length !== 10) return false;
+  if (clean === SUPER_ADMIN_PHONE) return true;
   const list = env?.ADMIN_PHONE_WHITELIST || [];
   return list.includes(clean);
 }
@@ -186,6 +198,7 @@ export const env = {
   SUPER_ADMIN_PASSWORD,
   STAFF_PASSWORD,
   STAFF_SESSION_SECRET,
+  SUPER_ADMIN_PHONE: '8320594829',
   STAFF_PHONE_WHITELIST: process.env.STAFF_PHONE_WHITELIST
     ? process.env.STAFF_PHONE_WHITELIST.split(',').map(s => s.replace(/\D/g, '').slice(-10)).filter(Boolean)
     : (APP_ENV === 'production' ? [] : ['8320594829', '9924904555']),

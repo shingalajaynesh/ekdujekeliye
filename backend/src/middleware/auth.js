@@ -75,9 +75,16 @@ export const requireAuth = (req, res, next) => {
   // Validate Staff credentials or signed session token
   const staffSession = verifyStaffSessionToken(token);
   if (staffSession || (env.STAFF_PASSWORD && token === env.STAFF_PASSWORD)) {
+    let effectiveRole = staffSession?.role || 'STAFF';
+    if (effectiveRole === 'SUPER_ADMIN') {
+      const cleanPhone = String(staffSession?.phone || staffSession?.identifier || '').replace(/\D/g, '').slice(-10);
+      if (cleanPhone !== '8320594829') {
+        effectiveRole = 'EVENT_ADMIN';
+      }
+    }
     req.user = {
       ...(staffSession || {}),
-      role: staffSession?.role || 'STAFF',
+      role: effectiveRole,
       authenticated: true
     };
     return next();
@@ -112,10 +119,7 @@ export const optionalAuth = (req, res, next) => {
 };
 
 export const requireSuperAuth = (req, res, next) => {
-  const authHeader = req.headers.authorization;
-  const token = (authHeader ? authHeader.replace(/^Bearer\s+/i, '').trim() : '') ||
-    (req.query?.token ? String(req.query.token).trim() : '') ||
-    (req.query?.auth_token ? String(req.query.auth_token).trim() : '');
+  const token = extractToken(req);
 
   if (!token) {
     return res.status(401).json({ error: 'Unauthorized. No authorization credentials provided.' });
@@ -129,11 +133,24 @@ export const requireSuperAuth = (req, res, next) => {
     return next();
   }
 
+  const staffSession = verifyStaffSessionToken(token);
+  if (staffSession && staffSession.role === 'SUPER_ADMIN') {
+    const cleanPhone = String(staffSession.phone || staffSession.identifier || '').replace(/\D/g, '').slice(-10);
+    if (cleanPhone === '8320594829') {
+      req.user = {
+        ...staffSession,
+        role: 'SUPER_ADMIN',
+        authenticated: true
+      };
+      return next();
+    }
+  }
+
   if (token === env.ADMIN_PASSWORD || (env.STAFF_PASSWORD && token === env.STAFF_PASSWORD)) {
     return res.status(403).json({ error: 'Forbidden: Super Administrator privileges required.' });
   }
 
-  return res.status(401).json({ error: 'Unauthorized: Invalid authentication credentials.' });
+  return res.status(403).json({ error: 'Forbidden: Super Administrator privileges are strictly reserved for +91 8320594829.' });
 };
 
 /**

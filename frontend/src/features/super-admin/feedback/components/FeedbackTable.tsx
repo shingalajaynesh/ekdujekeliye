@@ -34,7 +34,8 @@ export function FeedbackTable({
 }: FeedbackTableProps) {
   return (
     <div className="space-y-4">
-      <div className="overflow-x-auto -mx-4 sm:mx-0">
+      {/* Desktop 7-Column Table View (lg+) */}
+      <div className="hidden lg:block overflow-x-auto -mx-4 sm:mx-0">
         <table className="w-full text-left text-xs border-collapse">
           <thead>
             <tr className="bg-slate-50/80 text-slate-500 font-bold uppercase tracking-wider text-[10px] border-y border-slate-200">
@@ -198,6 +199,131 @@ export function FeedbackTable({
             })}
           </tbody>
         </table>
+      </div>
+
+      {/* Mobile & Tablet Card View (< lg screens) */}
+      <div className="lg:hidden space-y-3">
+        {feedbacks.map((fb) => {
+          const conn = CONNECTION_LABELS[fb.connectionRating];
+          return (
+            <div
+              key={fb._id}
+              onClick={() => onSelectFeedback(fb)}
+              className="p-3.5 bg-slate-50/70 border border-slate-200/90 rounded-2xl space-y-3 cursor-pointer hover:border-rose-300 transition-all shadow-2xs"
+            >
+              {/* Couple Header */}
+              <div className="flex items-start justify-between gap-2.5">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  {fb.couplePhoto ? (
+                    <img
+                      src={getOptimizedPhotoUrl(fb.couplePhoto, 'thumbnail')}
+                      alt={fb.coupleName}
+                      className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
+                    />
+                  ) : (
+                    <div className="w-10 h-10 rounded-full bg-rose-100 text-rose-800 font-black text-sm flex items-center justify-center shrink-0">
+                      {fb.coupleName ? fb.coupleName.charAt(0) : '#'}
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <span className="font-extrabold text-slate-900 text-sm block truncate">
+                      {fb.coupleName || 'Respected Couple'}
+                    </span>
+                    <div className="flex items-center gap-1.5 text-[11px] text-slate-500 font-medium">
+                      <span className="font-mono text-purple-700 font-bold">#{fb.inquiryId}</span>
+                      <span>&bull;</span>
+                      <span>{fb.programDate ? formatToDDMMYYYY(fb.programDate) : fb.eventId}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Web Consent Pill */}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleTestimonial(fb);
+                  }}
+                  disabled={togglingId === fb._id}
+                  className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold transition-all cursor-pointer shrink-0 ${
+                    fb.isTestimonialAllowed
+                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-300'
+                      : 'bg-slate-100 text-slate-500 border border-slate-200'
+                  }`}
+                >
+                  {togglingId === fb._id ? '...' : fb.isTestimonialAllowed ? '✓ Allowed' : 'Private'}
+                </button>
+              </div>
+
+              {/* Ratings & Marital Impact Chips */}
+              <div className="flex items-center gap-2 flex-wrap text-xs">
+                {fb.isSubmitted ? (
+                  <>
+                    <span className="px-2 py-0.5 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 font-black flex items-center gap-1">
+                      <span className="text-amber-500">★</span> {fb.overallRating || 5}/5 Overall
+                    </span>
+                    <span className="px-2 py-0.5 rounded-lg bg-rose-50 text-rose-900 border border-rose-200 font-bold flex items-center gap-1">
+                      Venue {fb.venueRating || 5}★
+                    </span>
+                    {conn && (
+                      <span className="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-900 border border-indigo-200 font-bold truncate max-w-[180px]">
+                        {conn.eng}
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <span className="px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-bold text-[10px]">
+                    Link Dispatched • Awaiting Response
+                  </span>
+                )}
+              </div>
+
+              {/* Written Review Snippet */}
+              {fb.feedbackText && (
+                <p className="text-xs text-slate-700 italic font-serif bg-white p-2.5 rounded-xl border border-slate-200/80 line-clamp-2">
+                  "{fb.feedbackText}"
+                </p>
+              )}
+
+              {/* Action Buttons Row */}
+              <div
+                className="pt-2 border-t border-slate-200/70 flex items-center justify-between gap-2"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onCopyFeedbackLink(fb.token, fb.inquiryId)}
+                    className="px-2.5 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 transition-colors flex items-center gap-1 cursor-pointer"
+                  >
+                    <CopyIcon className="w-3 h-3 text-slate-500" />
+                    <span>Copy Link</span>
+                  </button>
+
+                  <a
+                    href={`/feedback/${fb.token || fb.inquiryId}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-2.5 py-1.5 bg-white hover:bg-rose-50 border border-slate-200 rounded-xl text-xs font-bold text-rose-800 transition-colors flex items-center gap-1"
+                  >
+                    <ExternalLinkIcon className="w-3 h-3" />
+                    <span>Open</span>
+                  </a>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onDeleteFeedback(fb._id, fb.coupleName)}
+                  disabled={deletingId === fb._id}
+                  className="p-1.5 hover:bg-rose-50 rounded-xl text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
+                  title="Delete Feedback"
+                >
+                  <TrashIcon className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          );
+        })}
       </div>
 
       {/* Pagination Bar */}

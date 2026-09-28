@@ -58,7 +58,10 @@ const SuperAdminAppContent = () => {
             skipCache: true
           });
           if (res.authenticated && res.user) {
-            const roleStr = res.user.role === 'SUPER_ADMIN' ? 'superadmin' : res.user.role === 'STAFF' ? 'staff' : 'admin';
+            const cleanPhone = String(res.user.phone || res.user.identifier || '').replace(/\D/g, '').slice(-10);
+            const isAuthorizedSuper = (res.user.role === 'SUPER_ADMIN' && cleanPhone === '8320594829') || res.user.identifier === 'admin';
+
+            const roleStr = isAuthorizedSuper ? 'superadmin' : res.user.role === 'STAFF' ? 'staff' : 'admin';
             setRole(roleStr as any);
             setIsAuthenticated(true);
             setLockedUser(res.user);
@@ -183,24 +186,31 @@ const SuperAdminAppContent = () => {
     );
   }
 
-  // Strict Super Admin Access Guard
-  if (role !== 'superadmin') {
+  // Strict Super Admin Access Guard: only 8320594829 or master password can access
+  const isSuperPhone = !lockedUser?.phone || String(lockedUser.phone).replace(/\D/g, '').slice(-10) === '8320594829';
+  if (role !== 'superadmin' || !isSuperPhone) {
     return (
       <div className="min-h-screen bg-[#FAF9F6] flex flex-col items-center justify-center p-6 text-center space-y-4">
-        <div className="p-6 bg-white border border-red-200 text-slate-800 rounded-3xl max-w-md shadow-xl space-y-3">
+        <div className="p-6 bg-white border border-rose-200 text-slate-800 rounded-3xl max-w-md shadow-xl space-y-4">
           <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center mx-auto text-xl font-bold">
             !
           </div>
           <h2 className="text-lg font-extrabold text-slate-900">Access Denied</h2>
           <p className="text-xs text-slate-600 font-medium leading-relaxed">
-            Super Administrator privileges are required to access this portal. Your active account is limited to operational event management.
+            Super Administrator privileges are strictly reserved for <strong>+91 8320594829</strong>. Your account is authorized for event operations.
           </p>
-          <div className="pt-2">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-2 pt-2">
             <a
               href="/1908/admin"
-              className="inline-block px-5 py-2.5 bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white font-bold text-xs rounded-xl shadow-md transition-all"
+              className="w-full sm:w-auto px-4 py-2.5 bg-gradient-to-r from-purple-700 to-indigo-700 hover:from-purple-800 hover:to-indigo-800 text-white font-bold text-xs rounded-xl shadow-md transition-all"
             >
-              Return to Event Operations (/1908/admin)
+              Event Operations (/1908/admin)
+            </a>
+            <a
+              href="/1908/staff"
+              className="w-full sm:w-auto px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-all"
+            >
+              Gate Check-In (/1908/staff)
             </a>
           </div>
         </div>

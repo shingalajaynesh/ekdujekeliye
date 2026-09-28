@@ -1,16 +1,19 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { API_BASE_URL } from '../../../config';
+import { safeLocalStorage, safeSessionStorage } from '@/utils/safeStorage';
 import { SubmissionData } from '../types';
 import { renderInvitationCard } from '../utils/invitationCanvas';
 import { formatToDDMMYYYY } from '@/utils/dateFormat';
 
 export function usePersonalizedInvitation() {
+  const router = useRouter();
   const params = useParams();
   const rawInquiryId = (params?.inquiryId as string) || '';
-  const inquiryId = decodeURIComponent(rawInquiryId).toUpperCase();
+  const decoded = decodeURIComponent(rawInquiryId).trim();
+  const inquiryId = decoded.split('?')[0].split('&')[0].trim().toUpperCase();
 
   const [submission, setSubmission] = useState<SubmissionData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -41,35 +44,58 @@ export function usePersonalizedInvitation() {
     setCanvasElement(node);
   }, []);
 
-  useEffect(() => {
+  const loadData = useCallback(async () => {
     if (!inquiryId) return;
 
-    async function loadData() {
-      try {
-        setLoading(true);
-        setError(null);
+    try {
+      setLoading(true);
+      setError(null);
 
-        const res = await fetch(
-          `${API_BASE_URL}/api/submissions/status/${encodeURIComponent(inquiryId)}`
-        );
-        const data = await res.json();
+      const storedToken =
+        safeLocalStorage.getItem('edkl_attendee_token') ||
+        safeLocalStorage.getItem('edkl_staff_token') ||
+        safeSessionStorage.getItem('edkl_staff_token') ||
+        '';
 
-        if (!res.ok || !data) {
-          throw new Error(data.error || 'Registration not found.');
-        }
-
-        setSubmission(data);
-        if (data.photoZoom) setUserZoom(data.photoZoom);
-        if (data.photoOffsetY !== undefined) setUserOffsetY(data.photoOffsetY);
-      } catch (err: any) {
-        setError(err.message || 'Failed to load invitation card data.');
-      } finally {
-        setLoading(false);
+      const headers: Record<string, string> = {
+        Accept: 'application/json'
+      };
+      if (storedToken) {
+        headers['Authorization'] = `Bearer ${storedToken}`;
       }
-    }
 
+      const res = await fetch(
+        `${API_BASE_URL}/api/submissions/status/${encodeURIComponent(inquiryId)}`,
+        { headers, credentials: 'include' }
+      );
+      const data = await res.json();
+
+      if (res.status === 401 && data.requiresAuth) {
+        if (storedToken) {
+          safeLocalStorage.removeItem('edkl_attendee_token');
+        }
+        const searchParams = typeof window !== 'undefined' ? window.location.search : '';
+        router.replace(`/login?redirect=${encodeURIComponent(window.location.pathname + searchParams)}`);
+        return;
+      }
+
+      if (!res.ok || !data) {
+        throw new Error(data.error || 'Registration not found.');
+      }
+
+      setSubmission(data);
+      if (data.photoZoom) setUserZoom(data.photoZoom);
+      if (data.photoOffsetY !== undefined) setUserOffsetY(data.photoOffsetY);
+    } catch (err: any) {
+      setError(err.message || 'Failed to load invitation card data.');
+    } finally {
+      setLoading(false);
+    }
+  }, [inquiryId, router]);
+
+  useEffect(() => {
     loadData();
-  }, [inquiryId]);
+  }, [loadData]);
 
   const drawCard = useCallback(
     (sub: SubmissionData) => {
@@ -197,7 +223,15 @@ export function usePersonalizedInvitation() {
 
       if (!finalBlob && defaultCardUrl) {
         try {
-          const res = await fetch(defaultCardUrl);
+          const storedToken =
+            safeLocalStorage.getItem('edkl_attendee_token') ||
+            safeLocalStorage.getItem('edkl_staff_token') ||
+            safeSessionStorage.getItem('edkl_staff_token') ||
+            '';
+          const fetchHeaders: Record<string, string> = {};
+          if (storedToken) fetchHeaders['Authorization'] = `Bearer ${storedToken}`;
+
+          const res = await fetch(defaultCardUrl, { headers: fetchHeaders, credentials: 'include' });
           if (res.ok) {
             finalBlob = await res.blob();
             finalDataUrl = defaultCardUrl;

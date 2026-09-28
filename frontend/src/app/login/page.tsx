@@ -235,7 +235,7 @@ function LoginContent() {
 
       {/* Main Login Card */}
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md z-10">
-        <div className="bg-white/90 backdrop-blur-xl py-8 px-6 sm:px-10 shadow-2xl shadow-rose-900/10 rounded-3xl border border-stone-200/80">
+        <div className="bg-white/90 backdrop-blur-xl py-6 sm:py-8 px-4 sm:px-10 shadow-2xl shadow-rose-900/10 rounded-3xl border border-stone-200/80">
           
           {/* Method Tabs */}
           <div className="flex rounded-2xl bg-stone-100/90 p-1 mb-6 border border-stone-200/60">
@@ -368,7 +368,7 @@ function LoginContent() {
                   )}
 
                   {/* 6-Digit OTP Inputs */}
-                  <div className="flex justify-between gap-2 sm:gap-3" onPaste={handlePaste}>
+                  <div className="flex justify-between gap-1.5 sm:gap-3" onPaste={handlePaste}>
                     {otp.map((digit, idx) => (
                       <input
                         key={idx}
@@ -378,7 +378,7 @@ function LoginContent() {
                         value={digit}
                         onChange={(e) => handleOtpChange(idx, e.target.value)}
                         onKeyDown={(e) => handleKeyDown(idx, e)}
-                        className="w-11 h-13 sm:w-12 sm:h-14 text-center text-xl font-bold bg-stone-50 border border-stone-300 rounded-2xl text-stone-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 transition-all"
+                        className="w-9 sm:w-11 md:w-12 h-12 sm:h-14 text-center text-lg sm:text-xl font-bold bg-stone-50 border border-stone-300 rounded-xl sm:rounded-2xl text-stone-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 transition-all"
                       />
                     ))}
                   </div>

@@ -577,7 +577,8 @@ export class RegistrationService {
    */
   async getStatus(inquiryId) {
     if (!inquiryId) return null;
-    const formattedId = String(inquiryId).trim();
+    const rawId = String(inquiryId).trim();
+    const formattedId = rawId.split('?')[0].split('&')[0].trim();
     let submission = await Registration.findOne({
       $or: [
         { inquiryId: formattedId },

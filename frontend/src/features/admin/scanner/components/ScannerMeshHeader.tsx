@@ -94,7 +94,7 @@ export const ScannerMeshHeader: React.FC<ScannerMeshHeaderProps> = ({
       )}
 
       {/* Live Attendance Stats Ribbon (4 Metric Cards) */}
-      <div className="grid grid-cols-4 gap-2 pt-1 text-center">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-center">
         <div className="bg-emerald-50/80 rounded-xl p-2 border border-emerald-200/70">
           <span className="text-[9px] font-extrabold text-emerald-800 uppercase tracking-wider block">Present</span>
           <span className="text-sm sm:text-base font-black text-emerald-700 font-mono">

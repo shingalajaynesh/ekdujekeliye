@@ -35,7 +35,7 @@ export const FrameReviewExportModal: React.FC<FrameReviewExportModalProps> = ({
 
   const modalContent = (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-0 sm:p-4 bg-slate-950/70 backdrop-blur-sm overflow-hidden animate-in fade-in duration-200">
-      <div className="bg-white rounded-none sm:rounded-3xl shadow-2xl border-0 sm:border border-slate-200 w-full max-w-5xl h-full sm:max-h-[92vh] flex flex-col overflow-hidden text-slate-800">
+      <div className="bg-white rounded-none sm:rounded-3xl shadow-2xl border-0 sm:border border-slate-200 w-full max-w-5xl h-[100dvh] sm:h-auto sm:max-h-[92vh] flex flex-col overflow-hidden text-slate-800">
         {/* Modal Header */}
         <div className="p-3.5 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-amber-50/60 via-white to-rose-50/60 shrink-0">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
@@ -237,7 +237,7 @@ export const FrameReviewExportModal: React.FC<FrameReviewExportModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className="p-3 sm:p-4 border-t border-slate-200 bg-white flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
+        <div className="p-3 sm:p-4 border-t border-slate-200 bg-white flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0 pb-[max(env(safe-area-inset-bottom),0.75rem)]">
           <div className="text-xs text-slate-600 font-medium text-center sm:text-left w-full sm:w-auto">
             Ready to export: <strong className="text-slate-900 font-extrabold">{frame.selectedCount}</strong> framed photos
             {frame.paymentFilter !== 'ALL' && (

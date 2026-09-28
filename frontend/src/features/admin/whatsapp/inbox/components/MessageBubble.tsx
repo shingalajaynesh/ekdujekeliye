@@ -95,20 +95,20 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
     return (
       <div className="flex justify-center my-2 select-none w-full">
         <div className="max-w-md w-full bg-white border border-stone-200 rounded-2xl p-3.5 shadow-2xs space-y-2 text-xs">
-          <div className="flex items-center justify-between pb-1.5 border-b border-stone-100">
-            <div className="flex items-center gap-1.5 text-[10px] font-extrabold text-[#881337] uppercase tracking-wider">
-              <BellIcon className="w-3.5 h-3.5 text-[#881337]" />
-              <span>
+          <div className="flex items-center justify-between pb-1.5 border-b border-stone-100 gap-1.5 min-w-0">
+            <div className="flex items-center gap-1.5 text-[10px] font-extrabold text-[#881337] uppercase tracking-wider truncate min-w-0">
+              <BellIcon className="w-3.5 h-3.5 text-[#881337] shrink-0" />
+              <span className="truncate">
                 {message.messageType === 'payment_confirmation'
                   ? 'Confirmed Pass Delivery'
                   : message.messageType === 'reminder'
                   ? 'Seminar Reminder'
                   : message.messageType === 'marketing_broadcast'
                   ? 'Broadcast Invitation'
-                  : 'Official WhatsApp Notification'}
+                  : 'WhatsApp Notification'}
               </span>
             </div>
-            <span className="text-[10px] font-mono text-stone-500 font-bold truncate max-w-[150px]">
+            <span className="text-[10px] font-mono text-stone-500 font-bold truncate shrink-0 max-w-[110px] sm:max-w-[150px]">
               {message.templateName}
             </span>
           </div>
@@ -141,14 +141,14 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   // 3. Inbound Attendee Message (Left Aligned Crisp White Bubble)
   if (isInbound) {
     return (
-      <div className="flex items-start gap-2 max-w-[85%] sm:max-w-[70%] my-1.5 mr-auto">
-        <div className="bg-white p-3 sm:p-3.5 rounded-2xl rounded-tl-xs shadow-2xs border border-stone-200/90 space-y-1">
+      <div className="flex items-start gap-2 max-w-[88%] sm:max-w-[75%] my-1.5 mr-auto min-w-0">
+        <div className="bg-white p-3 sm:p-3.5 rounded-2xl rounded-tl-xs shadow-2xs border border-stone-200/90 space-y-1 min-w-0 max-w-full">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[10px] font-black text-[#881337] block">
               {customerName || 'Attendee'}
             </span>
           </div>
-          <p className="text-xs text-stone-900 whitespace-pre-wrap break-words leading-relaxed font-medium">
+          <p className="text-xs text-stone-900 whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-relaxed font-medium">
             {message.content}
           </p>
           <span className="text-[9px] text-stone-400 block text-right font-mono mt-0.5">
@@ -161,12 +161,12 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
 
   // 4. Outbound Operator Reply (Right Aligned Deep Maroon Bubble)
   return (
-    <div className="flex items-start justify-end gap-2 max-w-[85%] sm:max-w-[70%] my-1.5 ml-auto">
-      <div className="bg-[#881337] text-white p-3 sm:p-3.5 rounded-2xl rounded-tr-xs shadow-xs space-y-1">
+    <div className="flex items-start justify-end gap-2 max-w-[88%] sm:max-w-[75%] my-1.5 ml-auto min-w-0">
+      <div className="bg-[#881337] text-white p-3 sm:p-3.5 rounded-2xl rounded-tr-xs shadow-xs space-y-1 min-w-0 max-w-full">
         <span className="text-[10px] font-extrabold text-rose-200 block">
           {message.sentByAdminName || 'Staff Support'}
         </span>
-        <p className="text-xs whitespace-pre-wrap break-words leading-relaxed text-white font-medium">
+        <p className="text-xs whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-relaxed text-white font-medium">
           {message.content}
         </p>
         <div className="flex items-center justify-end gap-1 text-[9px] text-rose-200/80 font-mono mt-0.5">

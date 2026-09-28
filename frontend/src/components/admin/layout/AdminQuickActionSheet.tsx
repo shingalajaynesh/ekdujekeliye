@@ -140,7 +140,7 @@ export const AdminQuickActionSheet: React.FC<AdminQuickActionSheetProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-stone-900/60 backdrop-blur-xs flex flex-col justify-end md:hidden animate-fade-in"
+      className="fixed inset-0 z-50 bg-stone-900/60 backdrop-blur-xs flex flex-col justify-end lg:hidden animate-fade-in"
       onClick={onClose}
       aria-modal="true"
       role="dialog"

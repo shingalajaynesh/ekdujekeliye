@@ -38,11 +38,8 @@ export function InvitationCardPreview({
         </p>
       </div>
 
-      {/* Canvas / Pre-rendered Image Render Element */}
-      <div
-        className="overflow-hidden rounded-2xl border border-stone-300 shadow-xl max-w-full relative bg-stone-950 flex items-center justify-center"
-        style={{ width: '300px', height: '533px' }}
-      >
+      {/* Canvas / Pre-rendered Image Render Element (Responsive 9:16 Aspect Ratio) */}
+      <div className="overflow-hidden rounded-2xl border border-stone-300 shadow-xl w-full max-w-[320px] aspect-[9/16] relative bg-stone-950 flex items-center justify-center mx-auto">
         {/* Loading Spinner / Skeleton */}
         {!hasAdjusted && !imageLoaded && (
           <div className="absolute inset-0 bg-stone-900 flex flex-col items-center justify-center gap-3 p-4 text-center z-10">
@@ -53,22 +50,17 @@ export function InvitationCardPreview({
 
         <canvas
           ref={setCanvasRef}
-          style={{ width: '300px', height: '533px' }}
-          className={useCanvasDirectly && hasAdjusted ? 'mx-auto block bg-stone-950' : 'hidden'}
+          className={useCanvasDirectly && hasAdjusted ? 'w-full h-full object-contain mx-auto block bg-stone-950' : 'hidden'}
         />
         {hasAdjusted ? (
           canvasDataUrl ? (
             <img
               src={canvasDataUrl}
               alt="Personalized Invitation Card"
-              style={{ width: '300px', height: '533px' }}
-              className="mx-auto block bg-stone-950 object-contain"
+              className="w-full h-full object-contain mx-auto block bg-stone-950"
             />
           ) : (
-            <div
-              style={{ width: '300px', height: '533px' }}
-              className="animate-pulse bg-stone-950 flex items-center justify-center text-xs text-stone-400"
-            >
+            <div className="w-full h-full animate-pulse bg-stone-950 flex items-center justify-center text-xs text-stone-400">
               Updating card preview...
             </div>
           )
@@ -82,8 +74,7 @@ export function InvitationCardPreview({
             alt="Personalized Invitation Card"
             loading="eager"
             onLoad={() => setImageLoaded(true)}
-            style={{ width: '300px', height: '533px' }}
-            className={`mx-auto block bg-stone-950 object-contain transition-opacity duration-300 ${
+            className={`w-full h-full object-contain mx-auto block bg-stone-950 transition-opacity duration-300 ${
               imageLoaded ? 'opacity-100' : 'opacity-0'
             }`}
           />
@@ -92,8 +83,7 @@ export function InvitationCardPreview({
             src={canvasDataUrl}
             alt="Personalized Invitation Card"
             onLoad={() => setImageLoaded(true)}
-            style={{ width: '300px', height: '533px' }}
-            className={`mx-auto block bg-stone-950 object-contain transition-opacity duration-300 ${
+            className={`w-full h-full object-contain mx-auto block bg-stone-950 transition-opacity duration-300 ${
               imageLoaded ? 'opacity-100' : 'opacity-0'
             }`}
           />
@@ -103,8 +93,7 @@ export function InvitationCardPreview({
             alt="Personalized Invitation Card"
             loading="eager"
             onLoad={() => setImageLoaded(true)}
-            style={{ width: '300px', height: '533px' }}
-            className={`mx-auto block bg-stone-950 object-contain transition-opacity duration-300 ${
+            className={`w-full h-full object-contain mx-auto block bg-stone-950 transition-opacity duration-300 ${
               imageLoaded ? 'opacity-100' : 'opacity-0'
             }`}
           />

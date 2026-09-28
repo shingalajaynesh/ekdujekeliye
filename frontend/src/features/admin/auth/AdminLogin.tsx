@@ -125,10 +125,15 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
       return;
     }
 
+    if (isExplicitSuper && cleanPhone !== '8320594829') {
+      setError('Access Denied: Super Administrator access is strictly reserved for +91 8320594829. For Staff and Admin access, please visit /1908/admin or /1908/staff.');
+      return;
+    }
+
     try {
       setLoading(true);
       setError('');
-      const purpose = isExplicitSuper ? 'ADMIN_LOGIN' : 'STAFF_LOGIN';
+      const purpose = isExplicitSuper ? 'SUPER_ADMIN_LOGIN' : (isStaffPortal ? 'STAFF_LOGIN' : 'ADMIN_LOGIN');
       const res = await authApi.sendOtp(cleanPhone, purpose);
 
       if (res.success) {
@@ -176,10 +181,16 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
     try {
       setLoading(true);
       setError('');
-      const purpose = isExplicitSuper ? 'ADMIN_LOGIN' : 'STAFF_LOGIN';
+      const purpose = isExplicitSuper ? 'SUPER_ADMIN_LOGIN' : (isStaffPortal ? 'STAFF_LOGIN' : 'ADMIN_LOGIN');
       const res = await authApi.verifyOtp(cleanPhone, code, purpose);
 
       if (res.success && res.token) {
+        if (isExplicitSuper && res.role !== 'SUPER_ADMIN') {
+          setError('Access Denied: Only the authorized Super Administrator (+91 8320594829) can log in to this portal.');
+          setLoading(false);
+          return;
+        }
+
         if (typeof window !== 'undefined') {
           localStorage.setItem('edkl_staff_token', res.token);
           sessionStorage.setItem('edkl_staff_token', res.token);
@@ -237,7 +248,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
 
       {/* Central Login Card */}
       <main className="max-w-lg w-full my-auto z-10 py-6 space-y-6">
-        <div className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-2xl shadow-slate-900/5 space-y-6">
+        <div className="bg-white border border-slate-200/90 rounded-3xl p-5 sm:p-8 shadow-2xl shadow-slate-900/5 space-y-6">
           {/* Brand & Heading */}
           <div className="text-center space-y-2">
             <div className="inline-flex p-3 rounded-2xl bg-purple-50 border border-purple-200 text-purple-700 shadow-xs mb-1">
@@ -333,12 +344,14 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
                         maxLength={10}
                         value={phone}
                         onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
-                        placeholder="9876543210"
+                        placeholder={isExplicitSuper ? '8320594829' : '9876543210'}
                         className="w-full pl-14 pr-4 py-3 bg-slate-50 border border-slate-300 focus:bg-white focus:border-purple-600 focus:ring-2 focus:ring-purple-600/20 rounded-2xl text-slate-900 font-mono text-base font-bold outline-none transition-all"
                       />
                     </div>
                     <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
-                      Enter your 10-digit registered mobile number. A 6-digit verification code will be sent to your WhatsApp.
+                      {isExplicitSuper
+                        ? 'Super Administrator Command: Access is strictly authorized for +91 8320594829. A 6-digit verification code will be sent to your WhatsApp.'
+                        : 'Enter your 10-digit registered mobile number. A 6-digit verification code will be sent to your WhatsApp.'}
                     </p>
                   </div>
 
@@ -369,7 +382,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
                   </div>
 
                   {/* 6-Digit Code Inputs */}
-                  <div className="flex justify-center gap-2 sm:gap-2.5">
+                  <div className="flex justify-center gap-1.5 sm:gap-2.5">
                     {otpDigits.map((digit, idx) => (
                       <input
                         key={idx}
@@ -384,7 +397,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
                             otpInputRefs.current[idx - 1]?.focus();
                           }
                         }}
-                        className="w-11 h-14 sm:w-12 sm:h-14 text-center text-xl font-mono font-black bg-slate-50 border border-slate-300 focus:bg-white focus:border-purple-600 rounded-xl outline-none transition-all"
+                        className="w-9 sm:w-11 md:w-12 h-12 sm:h-14 text-center text-lg sm:text-xl font-mono font-black bg-slate-50 border border-slate-300 focus:bg-white focus:border-purple-600 rounded-xl outline-none transition-all"
                       />
                     ))}
                   </div>

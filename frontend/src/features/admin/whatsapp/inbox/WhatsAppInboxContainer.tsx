@@ -97,8 +97,8 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
       {/* 1. TOP METRICS STRIP: DESKTOP 5-CARD GRID & MOBILE INTERACTIVE PILL STRIP */}
       {/* ========================================================================= */}
       
-      {/* Mobile Horizontal Pill Ribbon (< md) */}
-      <div className={`md:hidden flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none select-none ${showMobileChat ? 'hidden' : 'flex'}`}>
+      {/* Mobile & Tablet Horizontal Pill Ribbon (< lg) */}
+      <div className={`lg:hidden flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none select-none ${showMobileChat ? 'hidden' : 'flex'}`}>
         <button
           type="button"
           onClick={() => setFilters(prev => ({ ...prev, filter: 'all' }))}
@@ -179,8 +179,8 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
         </button>
       </div>
 
-      {/* Desktop 5 Interactive KPI Cards (>= md) */}
-      <div className="hidden md:grid grid-cols-5 gap-3">
+      {/* Desktop 5 Interactive KPI Cards (>= lg) */}
+      <div className="hidden lg:grid grid-cols-5 gap-3">
         <div
           onClick={() => setFilters(prev => ({ ...prev, filter: 'all' }))}
           className={`p-3.5 rounded-2xl border transition-all shadow-xs cursor-pointer select-none ${

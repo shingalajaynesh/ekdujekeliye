@@ -140,7 +140,7 @@ export const WhatsAppTemplatesTab: React.FC<WhatsAppTemplatesTabProps> = ({
           </span>
 
           {/* Phone Frame */}
-          <div className="w-[280px] sm:w-[300px] bg-[#EFEAE2] border-8 border-slate-800 rounded-[36px] shadow-lg overflow-hidden flex flex-col h-[460px] relative">
+          <div className="w-full max-w-[300px] bg-[#EFEAE2] border-8 border-slate-800 rounded-[36px] shadow-lg overflow-hidden flex flex-col h-[460px] relative">
             {/* Phone Top Notch */}
             <div className="bg-slate-800 h-5 w-full flex items-center justify-center">
               <div className="w-14 h-2 bg-slate-900 rounded-full" />
@@ -160,7 +160,7 @@ export const WhatsAppTemplatesTab: React.FC<WhatsAppTemplatesTabProps> = ({
             {/* Chat Bubble Canvas */}
             <div className="flex-1 p-3 overflow-y-auto space-y-2">
               <div className="bg-white p-3 rounded-2xl rounded-tl-sm shadow-xs text-[11px] leading-relaxed text-slate-800 space-y-2 border border-slate-200">
-                <p className="whitespace-pre-wrap">
+                <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                   {activeTemplateObj?.bodyText?.replace(/\{\{1\}\}/g, customName) || 'Select a template...'}
                 </p>
                 <span className="text-[9px] text-slate-400 block text-right font-mono">
@@ -196,7 +196,7 @@ export const WhatsAppTemplatesTab: React.FC<WhatsAppTemplatesTabProps> = ({
               </span>
             </div>
             <div className="bg-[#EFEAE2]/60 p-3 rounded-2xl border border-[#DDD6C8] text-xs text-slate-800 shadow-inner">
-              <p className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs leading-relaxed whitespace-pre-wrap">
+              <p className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                 {t.bodyText}
               </p>
             </div>

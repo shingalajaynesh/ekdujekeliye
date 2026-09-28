@@ -29,14 +29,24 @@ export const sendOtp = async (req, res) => {
       return res.status(400).json({ error: 'Please enter a valid 10-digit Indian mobile number.' });
     }
 
-    // Strict Authorization: Verify phone number eligibility for privileged roles (Check MongoDB StaffUser + static fallback)
-    if (purpose === 'STAFF_LOGIN' || purpose === 'ADMIN_LOGIN') {
+    // Strict Authorization: Verify phone number eligibility for privileged roles
+    if (purpose === 'SUPER_ADMIN_LOGIN') {
+      if (cleanPhone !== '8320594829') {
+        const errorMsg = 'Access Denied: Super Administrator access is strictly reserved for +91 8320594829. For Staff and Admin access, please visit /1908/admin or /1908/staff.';
+        return res.status(403).json({
+          error: errorMsg,
+          message: errorMsg
+        });
+      }
+    } else if (purpose === 'STAFF_LOGIN' || purpose === 'ADMIN_LOGIN') {
       const dbStaff = await StaffUser.findOne({ phone: cleanPhone, status: 'ACTIVE' });
       const isEnvStaff = isAuthorizedStaffPhone(cleanPhone);
       const isEnvAdmin = isAuthorizedAdminPhone(cleanPhone);
       if (!dbStaff && !isEnvStaff && !isEnvAdmin) {
+        const errorMsg = 'This mobile number is not authorized or registered for Staff or Admin access. Please contact your Administrator to register your account.';
         return res.status(403).json({
-          error: 'This mobile number is not registered for Staff or Admin access. Please contact your Administrator to register your account.'
+          error: errorMsg,
+          message: errorMsg
         });
       }
     }
@@ -121,12 +131,21 @@ export const verifyOtp = async (req, res) => {
     const cleanPhone = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
     const normalizedIdentifier = `91${cleanPhone}`;
 
-    const record = await OtpVerification.findOne({
+    let record = await OtpVerification.findOne({
       identifier: normalizedIdentifier,
       purpose,
       isVerified: false,
       expiresAt: { $gt: new Date() }
     }).sort({ createdAt: -1 });
+
+    // Fallback: search for any unverified, unexpired OTP for this identifier if purpose didn't match strictly
+    if (!record) {
+      record = await OtpVerification.findOne({
+        identifier: normalizedIdentifier,
+        isVerified: false,
+        expiresAt: { $gt: new Date() }
+      }).sort({ createdAt: -1 });
+    }
 
     if (!record) {
       return res.status(400).json({ error: 'Verification code expired or not found. Please request a new code.' });
@@ -147,22 +166,37 @@ export const verifyOtp = async (req, res) => {
       });
     }
 
-    // Mark verified and clean up
+    // Mark verified and clean up all pending OTPs for this phone
     record.isVerified = true;
     await record.save();
-    await OtpVerification.deleteMany({ identifier: normalizedIdentifier, purpose });
+    await OtpVerification.deleteMany({ identifier: normalizedIdentifier });
 
     // Determine user role and enforce authorization checks (Check MongoDB StaffUser + static fallback)
     const dbStaff = await StaffUser.findOne({ phone: cleanPhone, status: 'ACTIVE' });
     const isEnvStaff = isAuthorizedStaffPhone(cleanPhone);
     const isEnvAdmin = isAuthorizedAdminPhone(cleanPhone);
 
+    const effectivePurpose = record.purpose || purpose;
     let role = 'ATTENDEE';
-    if (purpose === 'STAFF_LOGIN' || purpose === 'ADMIN_LOGIN') {
+    if (effectivePurpose === 'SUPER_ADMIN_LOGIN' || purpose === 'SUPER_ADMIN_LOGIN') {
+      if (cleanPhone !== '8320594829') {
+        return res.status(403).json({
+          error: 'Access Denied: Only the authorized Super Administrator (+91 8320594829) can log in as Super Admin.'
+        });
+      }
+      role = 'SUPER_ADMIN';
+    } else if (effectivePurpose === 'STAFF_LOGIN' || effectivePurpose === 'ADMIN_LOGIN' || purpose === 'STAFF_LOGIN' || purpose === 'ADMIN_LOGIN') {
       if (!dbStaff && !isEnvStaff && !isEnvAdmin) {
         return res.status(403).json({ error: 'This mobile number is not authorized for Staff or Admin access.' });
       }
-      role = dbStaff ? dbStaff.role : (purpose === 'ADMIN_LOGIN' ? 'EVENT_ADMIN' : 'STAFF');
+      // Strict Super Admin phone guard: only 8320594829 can ever be SUPER_ADMIN
+      if (cleanPhone === '8320594829') {
+        role = 'SUPER_ADMIN';
+      } else if (dbStaff) {
+        role = dbStaff.role === 'SUPER_ADMIN' ? 'EVENT_ADMIN' : dbStaff.role;
+      } else {
+        role = (effectivePurpose === 'ADMIN_LOGIN' || purpose === 'ADMIN_LOGIN') ? 'EVENT_ADMIN' : 'STAFF';
+      }
     }
 
     // Lookup attendee records across primary and dedicated databases
@@ -339,9 +373,50 @@ export const getMe = async (req, res) => {
       return res.status(401).json({ authenticated: false, error: 'Session expired or invalid.' });
     }
 
+    // Strict Super Admin phone guard: only 8320594829 can hold SUPER_ADMIN session
+    if (decoded.role === 'SUPER_ADMIN') {
+      const cleanPhone = String(decoded.phone || decoded.identifier || '').replace(/\D/g, '').slice(-10);
+      if (cleanPhone !== '8320594829') {
+        decoded.role = 'EVENT_ADMIN';
+      }
+    }
+
+    // Query registrations across both primary DB and old DB (getOct25Database)
+    const cleanPhone = String(decoded.phone || decoded.identifier || '').replace(/\D/g, '').slice(-10);
+    const cleanEmail = decoded.email || (String(decoded.identifier || '').includes('@') ? decoded.identifier : '');
+
+    let userRegistrations = [];
+    if (cleanPhone || cleanEmail) {
+      userRegistrations = await findRegistrationsForUser({ phone: cleanPhone, email: cleanEmail });
+    }
+    const latestReg = userRegistrations[0] || null;
+
+    if (latestReg && !decoded.inquiryId) {
+      decoded.inquiryId = latestReg.inquiryId || '';
+    }
+
     return res.json({
       authenticated: true,
-      user: decoded
+      user: {
+        ...decoded,
+        registrations: userRegistrations.map(r => ({
+          inquiryId: r.inquiryId,
+          programId: r.programId,
+          programName: r.programName || r.event || 'Ek Duje Ke Liye',
+          programDate: r.programDate,
+          status: r.status,
+          paymentStatus: r.paymentStatus,
+          husbandName: r.husbandName || r.husband?.name,
+          wifeName: r.wifeName || r.wife?.name,
+          createdAt: r.createdAt
+        })),
+        activePass: latestReg?.inquiryId ? {
+          inquiryId: latestReg.inquiryId,
+          programId: latestReg.programId,
+          status: latestReg.status
+        } : null,
+        totalEvents: userRegistrations.length
+      }
     });
   } catch (err) {
     return res.status(401).json({ authenticated: false, error: 'Session validation error.' });

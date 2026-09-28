@@ -119,7 +119,7 @@ export const AdminBottomNav: React.FC<AdminBottomNavProps> = ({
 
   return (
     <nav
-      className="fixed bottom-0 left-0 right-0 z-40 bg-white/98 backdrop-blur-lg border-t border-stone-200/90 shadow-[0_-2px_15px_rgba(0,0,0,0.04)] md:hidden pb-[max(env(safe-area-inset-bottom),6px)]"
+      className="fixed bottom-0 left-0 right-0 z-40 bg-white/98 backdrop-blur-lg border-t border-stone-200/90 shadow-[0_-2px_15px_rgba(0,0,0,0.04)] lg:hidden pb-[max(env(safe-area-inset-bottom),6px)]"
       role="navigation"
       aria-label="Mobile Application Navigation"
     >

@@ -58,15 +58,21 @@ export function PersonalizedInvitationPage() {
             <AlertTriangleIcon className="w-7 h-7" />
           </div>
           <h2 className="text-xl font-bold text-stone-900 tracking-tight">
-            Invitation Card Not Found
+            Invitation Card Not Available
           </h2>
           <p className="text-sm text-stone-600 leading-relaxed">
             {error || 'The requested registration or invitation card could not be loaded.'}
           </p>
-          <div className="pt-2">
+          <div className="pt-2 flex flex-col sm:flex-row gap-2 justify-center">
+            <Link
+              href={`/login?redirect=${typeof window !== 'undefined' ? encodeURIComponent(window.location.pathname + window.location.search) : ''}`}
+              className="inline-block px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-rose-600/20"
+            >
+              Sign In with WhatsApp
+            </Link>
             <Link
               href="/"
-              className="inline-block px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-rose-600/20"
+              className="inline-block px-5 py-2.5 bg-stone-100 hover:bg-stone-200 text-stone-800 rounded-xl text-xs font-bold transition-all"
             >
               Return to Home
             </Link>

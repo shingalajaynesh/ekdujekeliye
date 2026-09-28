@@ -477,7 +477,7 @@ export const StaffManagementPage: React.FC = () => {
                   >
                     <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6">
                       {/* Left: User Identity */}
-                      <div className="space-y-3 min-w-[240px]">
+                      <div className="space-y-3 w-full lg:w-auto lg:min-w-[240px]">
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-900 font-extrabold flex items-center justify-center text-sm">
                             {user.name.slice(0, 2).toUpperCase()}
@@ -778,8 +778,8 @@ export const StaffManagementPage: React.FC = () => {
 
       {/* CREATE TEAM MEMBER MODAL */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-xl w-full shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white rounded-3xl p-4 sm:p-8 max-w-xl w-full shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <div>
                 <h3 className="text-lg font-black text-slate-900">Add Team Member</h3>
@@ -862,7 +862,7 @@ export const StaffManagementPage: React.FC = () => {
 
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1.5">Initial Feature Permissions</label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {ALL_FEATURES.map(f => (
                     <label key={f.key} className="flex items-center gap-2 p-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 cursor-pointer">
                       <input

@@ -13,7 +13,7 @@ test.before(async () => {
   if (mongoose.connection.readyState === 0) {
     await mongoose.connect(env.MONGO_URI);
   }
-  await StaffUser.deleteMany({ phone: '9988776655' });
+  await StaffUser.deleteMany({ phone: { $in: ['9988776655', '8877665544'] } });
   await new Promise((resolve) => {
     server = app.listen(0, () => {
       const port = server.address().port;
@@ -25,7 +25,7 @@ test.before(async () => {
 
 test.after(async () => {
   if (server) await new Promise((res) => server.close(res));
-  await StaffUser.deleteMany({ phone: '9988776655' });
+  await StaffUser.deleteMany({ phone: { $in: ['9988776655', '8877665544'] } });
   await mongoose.disconnect();
 });
 
@@ -236,4 +236,66 @@ test('Staff Management & Biometric Session Lifecycle', async (t) => {
     assert.equal(verifyData.role, 'STAFF', 'Role should resolve to their assigned STAFF role');
     assert.equal(verifyData.user.name, 'Kavita Patel');
   });
+
+  await t.test('8. Super Admin access is strictly locked to 8320594829 only', async () => {
+    // 8a. Unauthorized phone fails to request SUPER_ADMIN_LOGIN
+    const rejectRes = await fetch(`${baseUrl}/api/auth/otp/send`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: '9988776655', purpose: 'SUPER_ADMIN_LOGIN' })
+    });
+    assert.equal(rejectRes.status, 403, 'Non-super-admin phone must be rejected for SUPER_ADMIN_LOGIN');
+    const rejectData = await rejectRes.json();
+    assert.match(rejectData.error || rejectData.message, /8320594829/);
+
+    // 8b. Authorized phone 8320594829 succeeds
+    const allowRes = await fetch(`${baseUrl}/api/auth/otp/send`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: '8320594829', purpose: 'SUPER_ADMIN_LOGIN' })
+    });
+    const allowData = await allowRes.json();
+    assert.equal(allowRes.status, 200, `8320594829 should be allowed to send OTP: ${JSON.stringify(allowData)}`);
+    assert.ok(allowData.mockOtp);
+
+    // 8c. Verify OTP grants SUPER_ADMIN role
+    const superVerifyRes = await fetch(`${baseUrl}/api/auth/otp/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: '8320594829', otp: allowData.mockOtp, purpose: 'SUPER_ADMIN_LOGIN' })
+    });
+    const superVerifyData = await superVerifyRes.json();
+    assert.equal(superVerifyRes.status, 200);
+    assert.equal(superVerifyData.role, 'SUPER_ADMIN');
+    assert.ok(superVerifyData.token);
+
+    // 8d. Session token from 8320594829 can access protected Super Admin endpoint
+    const listRes = await fetch(`${baseUrl}/api/admin/staff-users`, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${superVerifyData.token}`
+      }
+    });
+    assert.equal(listRes.status, 200, 'Super Admin token for 8320594829 must be authorized on super admin routes');
+
+    // 8e. Attempting to create a user with SUPER_ADMIN role for any other phone is clamped to EVENT_ADMIN
+    const createSubAdminRes = await fetch(`${baseUrl}/api/admin/staff-users`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${superVerifyData.token}`
+      },
+      body: JSON.stringify({
+        name: 'Attempted Fake Super',
+        phone: '8877665544',
+        role: 'SUPER_ADMIN',
+        assignedEvents: ['bhavnagar-event-01'],
+        features: {}
+      })
+    });
+    const createSubAdminData = await createSubAdminRes.json();
+    assert.equal(createSubAdminRes.status, 201, `Creation should succeed: ${JSON.stringify(createSubAdminData)}`);
+    assert.equal(createSubAdminData.user.role, 'EVENT_ADMIN', 'Role must be downgraded to EVENT_ADMIN if phone is not 8320594829');
+  });
 });
+

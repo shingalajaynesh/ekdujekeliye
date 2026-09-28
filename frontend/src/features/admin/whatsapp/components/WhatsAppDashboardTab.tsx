@@ -526,7 +526,7 @@ export const WhatsAppDashboardTab: React.FC<WhatsAppDashboardTabProps> = ({
               )}
             </div>
 
-            <div className="w-[140px]">
+            <div className="w-full sm:w-[140px]">
               <LuxurySelect
                 value={paymentFilter}
                 onChange={(val) => onPaymentFilterChange(val)}
@@ -541,7 +541,7 @@ export const WhatsAppDashboardTab: React.FC<WhatsAppDashboardTabProps> = ({
               />
             </div>
 
-            <div className="w-[155px]">
+            <div className="w-full sm:w-[155px]">
               <LuxurySelect
                 value={healthFilter}
                 onChange={(val) => onHealthFilterChange(val)}
@@ -559,8 +559,8 @@ export const WhatsAppDashboardTab: React.FC<WhatsAppDashboardTabProps> = ({
           </div>
         </div>
 
-        {/* Table */}
-        <div className="overflow-x-auto touch-scroll">
+        {/* Desktop Table (lg and above) */}
+        <div className="hidden lg:block overflow-x-auto touch-scroll">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="border-b border-slate-200 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider bg-slate-50/70">
@@ -710,6 +710,111 @@ export const WhatsAppDashboardTab: React.FC<WhatsAppDashboardTabProps> = ({
               )}
             </tbody>
           </table>
+        </div>
+
+        {/* Mobile & Tablet Card View (< lg screens) */}
+        <div className="lg:hidden divide-y divide-slate-100">
+          {loadingRegistrations ? (
+            <div className="py-12 text-center text-slate-400 text-xs">
+              <RefreshCwIcon className="w-5 h-5 mx-auto animate-spin mb-2 text-rose-600" />
+              Loading attendee ledger...
+            </div>
+          ) : registrations.length === 0 ? (
+            <div className="py-8 text-center text-slate-400 text-xs">
+              No attendees match current filters.
+            </div>
+          ) : (
+            registrations.map((row) => (
+              <div
+                key={row.inquiryId}
+                onClick={() => onOpenTimeline(row.inquiryId)}
+                className="p-3.5 space-y-2.5 hover:bg-rose-50/30 transition-colors cursor-pointer"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="w-8 h-8 rounded-xl bg-slate-200 text-slate-700 flex items-center justify-center text-[10px] font-black flex-shrink-0">
+                      {(row.coupleName || 'WG').slice(0, 2).toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <span className="font-extrabold text-slate-900 text-xs block leading-tight truncate">
+                        {row.coupleName}
+                      </span>
+                      <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                        <span className="text-[10px] font-mono text-rose-700 font-bold">{row.inquiryId}</span>
+                        <span className="text-[10px] font-mono text-slate-500">{row.maskedPhone}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-shrink-0">
+                    <HealthStatusCell row={row} />
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOpenTimeline(row.inquiryId);
+                      }}
+                      className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                      title="Open Timeline"
+                    >
+                      <EyeIcon className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Badges: Payment & Pass Status */}
+                <div className="flex items-center gap-2 text-[10px] font-bold">
+                  <span
+                    className={`px-2 py-0.5 rounded ${
+                      row.paymentStatus === 'PAID'
+                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                        : 'bg-amber-100 text-amber-800 border border-amber-300'
+                    }`}
+                  >
+                    {row.paymentStatus}
+                  </span>
+                  <span className="text-slate-500 font-mono">
+                    Pass: {row.passStatus}
+                  </span>
+                </div>
+
+                {/* 5 Lifecycle Message Stages Chips Grid */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 pt-1 text-[10px]">
+                  <div className="bg-slate-50 border border-slate-200/80 rounded-lg p-1.5 space-y-0.5">
+                    <span className="text-[9px] font-bold text-slate-400 uppercase block">Payment Reminder</span>
+                    <PaymentReminderCell row={row} />
+                  </div>
+                  <div className="bg-slate-50 border border-slate-200/80 rounded-lg p-1.5 space-y-0.5">
+                    <span className="text-[9px] font-bold text-slate-400 uppercase block">Confirmation</span>
+                    <WhatsAppStatusBadge
+                      status={row.messages?.paymentConfirmed?.status}
+                      reasonIfMissing={row.messages?.paymentConfirmed?.reasonIfMissing}
+                    />
+                  </div>
+                  <div className="bg-slate-50 border border-slate-200/80 rounded-lg p-1.5 space-y-0.5">
+                    <span className="text-[9px] font-bold text-slate-400 uppercase block">48h Reminder</span>
+                    <WhatsAppStatusBadge
+                      status={(row.messages as any)?.passReminder48h?.status || row.messages?.reminder24h?.status}
+                      reasonIfMissing={(row.messages as any)?.passReminder48h?.reasonIfMissing || row.messages?.reminder24h?.reasonIfMissing}
+                    />
+                  </div>
+                  <div className="bg-slate-50 border border-slate-200/80 rounded-lg p-1.5 space-y-0.5">
+                    <span className="text-[9px] font-bold text-slate-400 uppercase block">24h Invitation</span>
+                    <WhatsAppStatusBadge
+                      status={(row.messages as any)?.invitation24h?.status || row.messages?.invitation48h?.status}
+                      reasonIfMissing={(row.messages as any)?.invitation24h?.reasonIfMissing || row.messages?.invitation48h?.reasonIfMissing}
+                    />
+                  </div>
+                  <div className="bg-slate-50 border border-slate-200/80 rounded-lg p-1.5 space-y-0.5 col-span-2 sm:col-span-1">
+                    <span className="text-[9px] font-bold text-slate-400 uppercase block">Post Event</span>
+                    <WhatsAppStatusBadge
+                      status={(row.messages as any)?.postEvent?.status || row.messages?.feedback?.status}
+                      reasonIfMissing={(row.messages as any)?.postEvent?.reasonIfMissing || row.messages?.feedback?.reasonIfMissing}
+                    />
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
         </div>
 
         {/* Pagination */}

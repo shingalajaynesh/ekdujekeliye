@@ -76,13 +76,13 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   return (
     <>
       <aside
-        className={`fixed top-0 left-0 bottom-0 w-[280px] max-w-[85vw] md:w-64 bg-white border-r border-slate-200 flex flex-col justify-between z-50 transition-transform duration-300 ease-in-out shadow-2xl md:shadow-none ${
-          mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
+        className={`fixed top-0 left-0 bottom-0 w-[280px] max-w-[85vw] lg:w-64 bg-white border-r border-slate-200 flex flex-col justify-between z-50 transition-transform duration-300 ease-in-out shadow-2xl lg:shadow-none ${
+          mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
         <div className="p-4 sm:p-5 space-y-5 flex flex-col h-full overflow-hidden">
           {/* Logo Brand & Mobile Close Button */}
-          <div className="flex items-center justify-between pb-1 border-b border-slate-100 md:border-none">
+          <div className="flex items-center justify-between pb-1 border-b border-slate-100 lg:border-none">
             <div className="flex items-center gap-3 min-w-0">
               <Image src="/logo.png" alt="Logo" width={140} height={36} style={{ width: 'auto' }} className="h-8 sm:h-9 w-auto object-contain flex-shrink-0" />
               <div className="min-w-0">
@@ -99,7 +99,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
             <button
               type="button"
               onClick={() => setMobileOpen(false)}
-              className="md:hidden p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors min-w-[40px] min-h-[40px] flex items-center justify-center cursor-pointer"
+              className="lg:hidden p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors min-w-[40px] min-h-[40px] flex items-center justify-center cursor-pointer"
               aria-label="Close Navigation Drawer"
             >
               <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -172,11 +172,11 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         </div>
       </aside>
 
-      {/* Mobile Backdrop Overlay */}
+      {/* Mobile & Tablet Backdrop Overlay */}
       {mobileOpen && (
         <div
           onClick={() => setMobileOpen(false)}
-          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 md:hidden animate-fade-in transition-opacity"
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 lg:hidden animate-fade-in transition-opacity"
           aria-hidden="true"
         />
       )}

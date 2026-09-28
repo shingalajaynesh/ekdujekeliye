@@ -535,7 +535,7 @@ export const EventFormDrawer: React.FC<EventFormDrawerProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-stone-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
-      <div className="bg-white rounded-t-3xl sm:rounded-3xl border border-stone-200 shadow-2xl w-full max-w-5xl overflow-hidden flex flex-col h-[94vh] sm:h-[90vh] max-h-[96vh] animate-in fade-in slide-in-from-bottom-4 sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-150">
+      <div className="bg-white rounded-t-3xl sm:rounded-3xl border border-stone-200 shadow-2xl w-full max-w-5xl overflow-hidden flex flex-col h-[94dvh] sm:h-[90vh] max-h-[calc(100dvh-1rem)] animate-in fade-in slide-in-from-bottom-4 sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-150">
         {/* Modal Header Banner */}
         <div className="p-4 sm:p-5 border-b border-stone-100 flex items-center justify-between bg-stone-50/80 flex-shrink-0">
           <div className="flex items-center gap-3">
@@ -750,7 +750,7 @@ export const EventFormDrawer: React.FC<EventFormDrawerProps> = ({
             </div>
 
             {/* Modal Bottom Actions Bar (Compact & Mobile-Optimized) */}
-            <div className="p-3 sm:p-4 border-t border-stone-200 bg-white/95 sm:bg-stone-50/90 backdrop-blur-sm flex items-center justify-between gap-2.5 flex-shrink-0">
+            <div className="p-3 sm:p-4 border-t border-stone-200 bg-white/95 sm:bg-stone-50/90 backdrop-blur-sm flex items-center justify-between gap-2.5 flex-shrink-0 pb-[max(env(safe-area-inset-bottom),0.75rem)]">
               <div className="hidden sm:block text-xs text-stone-500 font-medium truncate max-w-[280px]">
                 {editingProgram ? (
                   <span title={editingProgram.name}>

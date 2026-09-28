@@ -193,17 +193,17 @@ export function LiveQueueTab({
                 key={job._id}
                 className="p-3.5 bg-slate-50/60 border border-slate-200 rounded-xl space-y-2.5"
               >
-                <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-2">
-                  <div>
+                <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-2 min-w-0">
+                  <div className="flex-1 min-w-0">
                     <span className="font-mono font-bold text-purple-700 text-xs">
                       {job.registrationId || 'N/A'}
                     </span>
-                    <span className="font-semibold text-slate-800 text-xs block truncate max-w-[200px]">
+                    <span className="font-semibold text-slate-800 text-xs block truncate">
                       {job.filename}
                     </span>
                   </div>
                   <span
-                    className={`px-2 py-0.5 text-[9px] font-bold rounded-md uppercase whitespace-nowrap ${
+                    className={`px-2 py-0.5 text-[9px] font-bold rounded-md uppercase whitespace-nowrap shrink-0 ${
                       job.status === 'VERIFIED'
                         ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                         : job.status === 'FAILED'
