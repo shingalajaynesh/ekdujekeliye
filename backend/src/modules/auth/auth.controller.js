@@ -7,6 +7,7 @@ import {
   findRegistrationsForUser
 } from './auth.service.js';
 import { OtpVerification } from '../../models/OtpVerification.js';
+import { StaffUser } from '../../models/StaffUser.js';
 import { env, isAuthorizedStaffPhone, isAuthorizedAdminPhone } from '../../config/env.js';
 
 /**
@@ -28,17 +29,27 @@ export const sendOtp = async (req, res) => {
       return res.status(400).json({ error: 'Please enter a valid 10-digit Indian mobile number.' });
     }
 
-    // Strict Authorization: Verify phone number eligibility for privileged roles
-    if (purpose === 'STAFF_LOGIN' && !isAuthorizedStaffPhone(cleanPhone)) {
-      return res.status(403).json({
-        error: 'This mobile number is not authorized for Event Staff access.'
-      });
+    // Strict Authorization: Verify phone number eligibility for privileged roles (Check MongoDB StaffUser + static fallback)
+    if (purpose === 'STAFF_LOGIN') {
+      const dbStaff = await StaffUser.findOne({ phone: cleanPhone, status: 'ACTIVE' });
+      const isEnvStaff = isAuthorizedStaffPhone(cleanPhone);
+      const isEnvAdmin = isAuthorizedAdminPhone(cleanPhone);
+      if (!dbStaff && !isEnvStaff && !isEnvAdmin) {
+        return res.status(403).json({
+          error: 'This mobile number is not registered for Event Staff access. Please ask the Super Admin to add your mobile number in the Team Portal.'
+        });
+      }
     }
 
-    if (purpose === 'ADMIN_LOGIN' && !isAuthorizedAdminPhone(cleanPhone)) {
-      return res.status(403).json({
-        error: 'This mobile number is not authorized for Event Administrator access.'
-      });
+    if (purpose === 'ADMIN_LOGIN') {
+      const dbStaff = await StaffUser.findOne({ phone: cleanPhone, status: 'ACTIVE' });
+      const isAdminStaff = dbStaff && (dbStaff.role === 'EVENT_ADMIN' || dbStaff.role === 'SUPER_ADMIN');
+      const isEnvAdmin = isAuthorizedAdminPhone(cleanPhone);
+      if (!isAdminStaff && !isEnvAdmin) {
+        return res.status(403).json({
+          error: 'This mobile number is not registered for Event Administrator access. Please contact the Super Admin.'
+        });
+      }
     }
 
     const normalizedIdentifier = `91${cleanPhone}`;
@@ -146,37 +157,58 @@ export const verifyOtp = async (req, res) => {
     await record.save();
     await OtpVerification.deleteMany({ identifier: normalizedIdentifier, purpose });
 
-    // Determine user role and enforce authorization checks
+    // Determine user role and enforce authorization checks (Check MongoDB StaffUser + static fallback)
+    const dbStaff = await StaffUser.findOne({ phone: cleanPhone, status: 'ACTIVE' });
+    const isEnvStaff = isAuthorizedStaffPhone(cleanPhone);
+    const isEnvAdmin = isAuthorizedAdminPhone(cleanPhone);
+
     let role = 'ATTENDEE';
     if (purpose === 'STAFF_LOGIN') {
-      if (!isAuthorizedStaffPhone(cleanPhone)) {
+      if (!dbStaff && !isEnvStaff && !isEnvAdmin) {
         return res.status(403).json({ error: 'This mobile number is not authorized for Event Staff access.' });
       }
-      role = 'STAFF';
+      role = dbStaff ? dbStaff.role : 'STAFF';
     }
     if (purpose === 'ADMIN_LOGIN') {
-      if (!isAuthorizedAdminPhone(cleanPhone)) {
+      const isAdminStaff = dbStaff && (dbStaff.role === 'EVENT_ADMIN' || dbStaff.role === 'SUPER_ADMIN');
+      if (!isAdminStaff && !isEnvAdmin) {
         return res.status(403).json({ error: 'This mobile number is not authorized for Event Administrator access.' });
       }
-      role = 'EVENT_ADMIN';
+      role = dbStaff ? dbStaff.role : 'EVENT_ADMIN';
     }
 
     // Lookup attendee records across primary and dedicated databases
     const userRegs = await findRegistrationsForUser({ phone: cleanPhone });
     const latestReg = userRegs[0] || null;
 
-    const displayName = latestReg
-      ? `${latestReg.husbandName || ''} & ${latestReg.wifeName || ''} ${latestReg.surname || ''}`.trim()
-      : `Attendee (+91 ${cleanPhone.slice(0, 5)} ${cleanPhone.slice(5)})`;
+    let displayName = dbStaff
+      ? dbStaff.name
+      : (latestReg
+          ? `${latestReg.husbandName || ''} & ${latestReg.wifeName || ''} ${latestReg.surname || ''}`.trim()
+          : (purpose === 'STAFF_LOGIN' ? 'Event Staff' : purpose === 'ADMIN_LOGIN' ? 'Event Administrator' : `Attendee (+91 ${cleanPhone.slice(0, 5)} ${cleanPhone.slice(5)})`));
 
-    const session = createSessionToken({
+    const tokenPayload = {
       role,
       identifier: normalizedIdentifier,
       phone: cleanPhone,
-      email: latestReg?.email || latestReg?.partner1?.email || '',
+      email: dbStaff?.email || latestReg?.email || latestReg?.partner1?.email || '',
       name: displayName,
       inquiryId: latestReg?.inquiryId || ''
-    });
+    };
+
+    if (dbStaff) {
+      tokenPayload.userId = String(dbStaff._id);
+      tokenPayload.assignedEvents = dbStaff.assignedEvents || [];
+      tokenPayload.features = dbStaff.features || {};
+      tokenPayload.unlockedUntil = Math.floor(Date.now() / 1000) + (24 * 60 * 60);
+      tokenPayload.sessionExpiresAt = Math.floor(Date.now() / 1000) + (21 * 24 * 60 * 60);
+
+      dbStaff.lastLoginAt = new Date();
+      dbStaff.lastUnlockedAt = new Date();
+      await dbStaff.save();
+    }
+
+    const session = createSessionToken(tokenPayload);
 
     // Set secure HTTP-only session cookie
     res.cookie('edkl_session', session.token, {

@@ -1,5 +1,5 @@
 import { apiClient } from './apiClient';
-import { safeLocalStorage } from '../utils/safeStorage';
+import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 
 export interface SendOtpResponse {
   success: boolean;
@@ -66,8 +66,16 @@ export const authApi = {
     });
 
     if (data.token) {
-      safeLocalStorage.setItem(ATTENDEE_TOKEN_KEY, data.token);
-      safeLocalStorage.setItem(ATTENDEE_USER_KEY, JSON.stringify(data.user));
+      if (['STAFF', 'EVENT_ADMIN', 'SUPER_ADMIN'].includes(data.role)) {
+        safeLocalStorage.setItem('edkl_staff_token', data.token);
+        safeSessionStorage.setItem('edkl_staff_token', data.token);
+        if (data.user?.phone) safeLocalStorage.setItem('edkl_staff_phone', data.user.phone);
+        if (data.user?.name) safeLocalStorage.setItem('edkl_staff_name', data.user.name);
+        safeLocalStorage.setItem('edkl_staff_role', data.role);
+      } else {
+        safeLocalStorage.setItem(ATTENDEE_TOKEN_KEY, data.token);
+        safeLocalStorage.setItem(ATTENDEE_USER_KEY, JSON.stringify(data.user));
+      }
     }
 
     return data;

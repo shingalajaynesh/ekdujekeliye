@@ -1,12 +1,14 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { apiClient } from '../../../services/apiClient';
+import { authApi } from '../../../services/authApi';
 import { useAdmin } from '../context/AdminContext';
 import { ShieldCheckIcon, AlertTriangleIcon } from '../../../components/Icons';
 import { QuickUnlockModal } from './QuickUnlockModal';
+import toast from 'react-hot-toast';
 
 interface AdminLoginProps {
   isStaffPortal?: boolean;
@@ -15,23 +17,53 @@ interface AdminLoginProps {
 
 export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, isSuperAdmin = false }) => {
   const { setPassword, setIsAuthenticated, setRole, refreshPrograms } = useAdmin();
+
+  // Mode: 'otp' (Mobile Number via WhatsApp) vs 'password' (Master / Static Password)
+  const [loginMode, setLoginMode] = useState<'otp' | 'password'>('otp');
+
+  // Master Password State
   const [inputPass, setInputPass] = useState('');
   const [showPass, setShowPass] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+
+  // WhatsApp Mobile OTP State
+  const [phone, setPhone] = useState('');
+  const [otpStep, setOtpStep] = useState(false);
+  const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', '']);
+  const [mockOtp, setMockOtp] = useState<string | null>(null);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const otpInputRefs = useRef<(HTMLInputElement | null)[]>([]);
+
+  // Fast Biometrics & Quick Unlock State
   const [savedPhone, setSavedPhone] = useState('');
   const [showQuickUnlock, setShowQuickUnlock] = useState(false);
 
-  React.useEffect(() => {
+  // Common State
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const isExplicitSuper = isSuperAdmin || (typeof window !== 'undefined' && (window.location.pathname.startsWith('/super-admin') || window.location.pathname.startsWith('/1908/super-admin')));
+
+  useEffect(() => {
     if (typeof window !== 'undefined') {
       const ph = localStorage.getItem('edkl_staff_phone') || '';
-      if (ph) setSavedPhone(ph);
+      if (ph) {
+        setSavedPhone(ph);
+        if (!phone) setPhone(ph);
+      }
     }
   }, []);
 
-  const isExplicitSuper = isSuperAdmin || (typeof window !== 'undefined' && (window.location.pathname.startsWith('/super-admin') || window.location.pathname.startsWith('/1908')));
+  // Resend Countdown Timer
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
 
-  const handleLogin = async (e: React.FormEvent) => {
+  // Handle Master Password Sign-In
+  const handlePasswordLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanPass = inputPass.trim();
     if (!cleanPass) return;
@@ -84,52 +116,137 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
     }
   };
 
+  // Handle WhatsApp Mobile OTP - Send
+  const handleSendOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanPhone = phone.replace(/\D/g, '').slice(-10);
+    if (cleanPhone.length !== 10 || !/^[6-9]\d{9}$/.test(cleanPhone)) {
+      setError('Please enter a valid 10-digit Indian mobile number.');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setError('');
+      const purpose = isExplicitSuper ? 'ADMIN_LOGIN' : isStaffPortal ? 'STAFF_LOGIN' : 'ADMIN_LOGIN';
+      const res = await authApi.sendOtp(cleanPhone, purpose);
+
+      if (res.success) {
+        setOtpStep(true);
+        setResendCooldown(45);
+        if (res.mockOtp) setMockOtp(res.mockOtp);
+        toast.success('6-digit code sent to your WhatsApp!');
+        setTimeout(() => otpInputRefs.current[0]?.focus(), 150);
+      } else {
+        setError(res.error || 'Failed to send WhatsApp verification code.');
+      }
+    } catch (err: any) {
+      setError(err.message || 'Error sending WhatsApp code. Please check your network.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Handle WhatsApp OTP digit changes
+  const handleOtpDigitChange = (index: number, val: string) => {
+    if (!/^\d*$/.test(val)) return;
+    const next = [...otpDigits];
+    next[index] = val.slice(-1);
+    setOtpDigits(next);
+
+    if (val && index < 5) {
+      otpInputRefs.current[index + 1]?.focus();
+    }
+
+    const fullCode = next.join('');
+    if (fullCode.length === 6 && !next.includes('')) {
+      handleVerifyOtp(fullCode);
+    }
+  };
+
+  // Handle WhatsApp Mobile OTP - Verify
+  const handleVerifyOtp = async (codeOverride?: string) => {
+    const code = codeOverride || otpDigits.join('');
+    if (code.length !== 6) {
+      setError('Please enter all 6 digits of the code.');
+      return;
+    }
+
+    const cleanPhone = phone.replace(/\D/g, '').slice(-10);
+    try {
+      setLoading(true);
+      setError('');
+      const purpose = isExplicitSuper ? 'ADMIN_LOGIN' : isStaffPortal ? 'STAFF_LOGIN' : 'ADMIN_LOGIN';
+      const res = await authApi.verifyOtp(cleanPhone, code, purpose);
+
+      if (res.success && res.token) {
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('edkl_staff_token', res.token);
+          sessionStorage.setItem('edkl_staff_token', res.token);
+          localStorage.setItem('edkl_staff_phone', cleanPhone);
+          if (res.user?.name) localStorage.setItem('edkl_staff_name', res.user.name);
+          localStorage.setItem('edkl_staff_role', res.role);
+        }
+
+        const roleStr = res.role === 'SUPER_ADMIN' ? 'superadmin' : res.role === 'STAFF' ? 'staff' : 'admin';
+        const effectiveRole = isStaffPortal ? 'staff' : roleStr;
+        setRole(effectiveRole as any);
+        setIsAuthenticated(true);
+        toast.success(`Welcome, ${res.user.name}!`);
+        refreshPrograms();
+      } else {
+        setError(res.error || 'Incorrect verification code. Please check WhatsApp.');
+      }
+    } catch (err: any) {
+      setError(err.message || 'Verification failed. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#FAF9F6] text-slate-900 flex flex-col justify-between items-center p-4 sm:p-6 relative overflow-hidden">
-      {/* Background Subtle Luxury Glows */}
+      {/* Background Subtle Glows */}
       <div className="absolute top-[-10%] left-1/2 -translate-x-1/2 w-[600px] h-[350px] bg-gradient-to-b from-rose-200/40 via-amber-100/30 to-transparent rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-[-10%] left-1/2 -translate-x-1/2 w-[500px] h-[300px] bg-gradient-to-t from-rose-100/30 via-transparent to-transparent rounded-full blur-2xl pointer-events-none" />
 
       {/* Top Header Branding */}
-      <header className="w-full max-w-md pt-4 sm:pt-6 flex items-center justify-between z-10">
+      <header className="w-full max-w-lg pt-4 sm:pt-6 flex items-center justify-between z-10">
         <Link href="/" className="flex items-center gap-2.5">
           <Image src="/logo.png" alt="Ek Duje Ke Liye Logo" width={36} height={36} className="h-8 sm:h-9 w-auto object-contain" />
           <span className="font-extrabold text-slate-900 text-sm tracking-tight hidden sm:inline">
             Ek Duje Ke Liye
           </span>
         </Link>
-        <span className="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 tracking-wider">
-          {isExplicitSuper ? 'Super Admin Portal' : isStaffPortal ? 'Staff Gate Portal' : 'Management Portal'}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-lg bg-purple-50 border border-purple-200 text-purple-900 tracking-wider">
+            {isExplicitSuper ? 'Super Admin Portal' : isStaffPortal ? 'Staff Gate Portal' : 'Admin Operations'}
+          </span>
+          <span className="text-[10px] font-mono font-bold text-slate-400 bg-slate-100 px-2 py-1 rounded-md">
+            /1908
+          </span>
+        </div>
       </header>
 
       {/* Central Login Card */}
-      <main className="max-w-md w-full my-auto z-10 py-6">
+      <main className="max-w-lg w-full my-auto z-10 py-6 space-y-6">
         <div className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-2xl shadow-slate-900/5 space-y-6">
           {/* Brand & Heading */}
           <div className="text-center space-y-2">
-            <div className="inline-flex p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 shadow-xs mb-1">
+            <div className="inline-flex p-3 rounded-2xl bg-purple-50 border border-purple-200 text-purple-700 shadow-xs mb-1">
               <ShieldCheckIcon className="w-7 h-7" />
             </div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              {isExplicitSuper ? 'Super Admin Command' : isStaffPortal ? 'Staff Desk Operations' : 'EDKL EventOS'}
+              {isExplicitSuper ? 'Super Admin Command' : isStaffPortal ? 'Staff Gate Operations' : 'EDKL EventOS'}
             </h1>
             <p className="text-xs text-slate-500 font-medium">
               {isExplicitSuper
-                ? 'Master Multi-Event System Control & Full Access'
+                ? 'Master Multi-Event System Control & Permission Switchboard'
                 : isStaffPortal
                 ? 'Mega Event Gate Scanner & Attendee Check-In'
-                : 'Event Management & Financial Command Center'}
+                : 'Event Operations, Registrations & Financial Command Center'}
             </p>
           </div>
-
-          {/* Error Message */}
-          {error && (
-            <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold rounded-2xl flex items-center gap-2 animate-in fade-in">
-              <AlertTriangleIcon className="w-4 h-4 text-rose-600 flex-shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
 
           {/* Quick Unlock Option for Returning Staff */}
           {savedPhone && (
@@ -140,100 +257,314 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
                 className="w-full py-3.5 bg-gradient-to-r from-purple-700 via-indigo-700 to-purple-800 hover:from-purple-800 hover:to-indigo-800 text-white font-extrabold text-xs sm:text-sm rounded-2xl shadow-lg shadow-purple-700/20 flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-[0.99]"
               >
                 <span className="text-base">⚡</span>
-                <span>Fast Face ID / Fingerprint / PIN (+91 {savedPhone.slice(-10)})</span>
+                <span>Fast 1-Touch Face ID / PIN (+91 {savedPhone.slice(-10)})</span>
               </button>
 
               <div className="relative flex py-1 items-center">
                 <div className="flex-grow border-t border-slate-200"></div>
                 <span className="flex-shrink mx-3 text-slate-400 text-[10px] font-bold uppercase tracking-wider">
-                  or sign in with password
+                  or sign in below
                 </span>
                 <div className="flex-grow border-t border-slate-200"></div>
               </div>
             </div>
           )}
 
-          {/* Form */}
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div>
-              <div className="flex justify-between items-center mb-1.5">
-                <label className="block text-[11px] font-extrabold text-slate-700 uppercase tracking-wider">
-                  {isExplicitSuper
-                    ? 'Super Admin Password'
-                    : isStaffPortal
-                    ? 'Staff Access Password'
-                    : 'Access Password (Admin / Staff)'}
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setShowPass(!showPass)}
-                  className="text-[11px] font-bold text-rose-700 hover:text-rose-900 cursor-pointer"
-                >
-                  {showPass ? 'Hide' : 'Show'}
-                </button>
-              </div>
-              <div className="relative">
-                <input
-                  type={showPass ? 'text' : 'password'}
-                  required
-                  autoFocus
-                  value={inputPass}
-                  onChange={(e) => setInputPass(e.target.value)}
-                  placeholder={
-                    isExplicitSuper
-                      ? 'Enter super admin password...'
-                      : isStaffPortal
-                      ? 'Enter staff password...'
-                      : 'Enter admin or staff password...'
-                  }
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-2xl text-slate-900 text-base outline-none transition-all"
-                />
-              </div>
-            </div>
-
+          {/* Login Mode Switcher Tabs */}
+          <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-2xl border border-slate-200">
             <button
-              type="submit"
-              disabled={loading || !inputPass.trim()}
-              className="w-full py-3.5 bg-gradient-to-r from-rose-600 via-rose-500 to-amber-600 hover:from-rose-700 hover:to-amber-700 disabled:opacity-50 text-white font-extrabold text-xs sm:text-sm rounded-2xl shadow-lg shadow-rose-600/20 cursor-pointer transition-all active:scale-[0.99] flex items-center justify-center gap-2"
+              type="button"
+              onClick={() => { setLoginMode('otp'); setError(''); }}
+              className={`py-2.5 text-xs font-bold rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                loginMode === 'otp'
+                  ? 'bg-white text-purple-950 shadow-sm border border-slate-200/60'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
             >
-              {loading ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  <span>Authenticating Session...</span>
-                </>
-              ) : (
-                <span>{isExplicitSuper ? 'Sign In to Super Admin' : 'Sign In to Command Center'}</span>
-              )}
+              <span>📱</span>
+              <span>WhatsApp Mobile OTP</span>
             </button>
-          </form>
+            <button
+              type="button"
+              onClick={() => { setLoginMode('password'); setError(''); }}
+              className={`py-2.5 text-xs font-bold rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                loginMode === 'password'
+                  ? 'bg-white text-purple-950 shadow-sm border border-slate-200/60'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <span>🔑</span>
+              <span>Master Password</span>
+            </button>
+          </div>
+
+          {/* Error Message */}
+          {error && (
+            <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold rounded-2xl flex items-center gap-2 animate-in fade-in">
+              <AlertTriangleIcon className="w-4 h-4 text-rose-600 flex-shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {/* TAB 1: WHATSAPP MOBILE OTP SIGN-IN */}
+          {loginMode === 'otp' && (
+            <div>
+              {!otpStep ? (
+                <form onSubmit={handleSendOtp} className="space-y-4">
+                  <div>
+                    <label className="block text-[11px] font-extrabold text-slate-700 uppercase tracking-wider mb-1.5">
+                      Your Registered Mobile Number (10 Digits)
+                    </label>
+                    <div className="relative flex items-center">
+                      <span className="absolute left-4 text-sm font-bold text-slate-400 pointer-events-none">
+                        +91
+                      </span>
+                      <input
+                        type="tel"
+                        required
+                        autoFocus
+                        maxLength={10}
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
+                        placeholder="9876543210"
+                        className="w-full pl-14 pr-4 py-3 bg-slate-50 border border-slate-300 focus:bg-white focus:border-purple-600 focus:ring-2 focus:ring-purple-600/20 rounded-2xl text-slate-900 font-mono text-base font-bold outline-none transition-all"
+                      />
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
+                      Enter the mobile number registered by Super Admin in the Team Accounts dashboard. A 6-digit verification code will be sent to your WhatsApp.
+                    </p>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={loading || phone.replace(/\D/g, '').length !== 10}
+                    className="w-full py-3.5 bg-gradient-to-r from-purple-700 via-indigo-700 to-purple-800 hover:from-purple-800 hover:to-indigo-800 disabled:opacity-50 text-white font-extrabold text-xs sm:text-sm rounded-2xl shadow-lg shadow-purple-700/20 cursor-pointer transition-all active:scale-[0.99] flex items-center justify-center gap-2"
+                  >
+                    {loading ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                        <span>Sending WhatsApp Code...</span>
+                      </>
+                    ) : (
+                      <span>Send Verification Code to WhatsApp →</span>
+                    )}
+                  </button>
+                </form>
+              ) : (
+                <div className="space-y-4">
+                  <div className="text-center space-y-1">
+                    <p className="text-xs font-bold text-slate-800">
+                      Enter the 6-digit code sent to WhatsApp:
+                    </p>
+                    <p className="text-xs font-mono font-black text-purple-700">
+                      +91 {phone.replace(/\D/g, '').slice(-10)}
+                    </p>
+                  </div>
+
+                  {/* 6-Digit Code Inputs */}
+                  <div className="flex justify-center gap-2 sm:gap-2.5">
+                    {otpDigits.map((digit, idx) => (
+                      <input
+                        key={idx}
+                        ref={(el) => { otpInputRefs.current[idx] = el; }}
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={1}
+                        value={digit}
+                        onChange={(e) => handleOtpDigitChange(idx, e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Backspace' && !otpDigits[idx] && idx > 0) {
+                            otpInputRefs.current[idx - 1]?.focus();
+                          }
+                        }}
+                        className="w-11 h-14 sm:w-12 sm:h-14 text-center text-xl font-mono font-black bg-slate-50 border border-slate-300 focus:bg-white focus:border-purple-600 rounded-xl outline-none transition-all"
+                      />
+                    ))}
+                  </div>
+
+                  {/* Test Mode Mock OTP Quick-Fill Badge */}
+                  {mockOtp && (
+                    <div className="text-center">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const digits = mockOtp.split('');
+                          setOtpDigits(digits);
+                          handleVerifyOtp(mockOtp);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 rounded-xl text-xs font-bold cursor-pointer transition-all"
+                      >
+                        <span>🧪 Test Mode Code: {mockOtp} (Click to Auto-Fill)</span>
+                      </button>
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={loading || otpDigits.join('').length !== 6}
+                    onClick={() => handleVerifyOtp()}
+                    className="w-full py-3.5 bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-600 hover:from-emerald-700 hover:to-teal-700 disabled:opacity-50 text-white font-extrabold text-xs sm:text-sm rounded-2xl shadow-lg shadow-emerald-600/20 cursor-pointer transition-all active:scale-[0.99] flex items-center justify-center gap-2"
+                  >
+                    {loading ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                        <span>Verifying Session...</span>
+                      </>
+                    ) : (
+                      <span>Verify & Enter Command Center →</span>
+                    )}
+                  </button>
+
+                  <div className="flex items-center justify-between pt-2 text-xs font-bold">
+                    <button
+                      type="button"
+                      onClick={() => { setOtpStep(false); setOtpDigits(['', '', '', '', '', '']); }}
+                      className="text-slate-500 hover:text-purple-700 transition-colors cursor-pointer"
+                    >
+                      ← Change mobile number
+                    </button>
+                    <button
+                      type="button"
+                      disabled={resendCooldown > 0 || loading}
+                      onClick={handleSendOtp}
+                      className="text-purple-700 hover:text-purple-900 disabled:opacity-40 transition-colors cursor-pointer"
+                    >
+                      {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend Code'}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 2: MASTER PASSWORD SIGN-IN */}
+          {loginMode === 'password' && (
+            <form onSubmit={handlePasswordLogin} className="space-y-4">
+              <div>
+                <div className="flex justify-between items-center mb-1.5">
+                  <label className="block text-[11px] font-extrabold text-slate-700 uppercase tracking-wider">
+                    {isExplicitSuper
+                      ? 'Super Admin Master Password'
+                      : isStaffPortal
+                      ? 'Staff Access Password'
+                      : 'Access Password (Admin / Staff)'}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowPass(!showPass)}
+                    className="text-[11px] font-bold text-purple-700 hover:text-purple-900 cursor-pointer"
+                  >
+                    {showPass ? 'Hide' : 'Show'}
+                  </button>
+                </div>
+                <div className="relative">
+                  <input
+                    type={showPass ? 'text' : 'password'}
+                    required
+                    autoFocus
+                    value={inputPass}
+                    onChange={(e) => setInputPass(e.target.value)}
+                    placeholder={
+                      isExplicitSuper
+                        ? 'Enter super admin password...'
+                        : isStaffPortal
+                        ? 'Enter staff password...'
+                        : 'Enter admin or staff password...'
+                    }
+                    className="w-full px-4 py-3 bg-slate-50 border border-slate-300 focus:bg-white focus:border-purple-600 focus:ring-2 focus:ring-purple-600/20 rounded-2xl text-slate-900 text-base outline-none transition-all"
+                  />
+                </div>
+                <p className="text-[11px] text-slate-500 mt-1.5">
+                  Used for break-glass administrative or offline access.
+                </p>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading || !inputPass.trim()}
+                className="w-full py-3.5 bg-gradient-to-r from-purple-700 via-indigo-700 to-purple-800 hover:from-purple-800 hover:to-indigo-800 disabled:opacity-50 text-white font-extrabold text-xs sm:text-sm rounded-2xl shadow-lg shadow-purple-700/20 cursor-pointer transition-all active:scale-[0.99] flex items-center justify-center gap-2"
+              >
+                {loading ? (
+                  <>
+                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    <span>Authenticating Session...</span>
+                  </>
+                ) : (
+                  <span>Sign In with Master Password</span>
+                )}
+              </button>
+            </form>
+          )}
 
           {/* Security Subtext */}
           <div className="pt-2 border-t border-slate-100 text-center space-y-2">
-            {isStaffPortal && (
-              <div className="pb-1">
-                <Link
-                  href="/login?purpose=STAFF_LOGIN&redirect=/1908/staff"
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 hover:text-emerald-700 transition-colors py-1 px-3 rounded-xl bg-emerald-50/80 border border-emerald-200/60"
-                >
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                  Sign in with WhatsApp OTP instead →
-                </Link>
-              </div>
-            )}
             <div className="flex items-center justify-center gap-1.5 text-[10px] text-slate-400 font-semibold">
               <ShieldCheckIcon className="w-3.5 h-3.5 text-slate-400" />
               <span>Protected internal system &bull; Authorized personnel only</span>
             </div>
             <Link
               href="/"
-              className="inline-block text-xs font-bold text-slate-500 hover:text-rose-700 transition-colors"
+              className="inline-block text-xs font-bold text-slate-500 hover:text-purple-700 transition-colors"
             >
               ← Return to Public Website
             </Link>
           </div>
         </div>
+
+        {/* SYSTEM INFORMATION & HOW USERS ACCESS IN PRODUCTION */}
+        <div className="bg-white/90 backdrop-blur-md border border-slate-200/90 rounded-3xl p-5 sm:p-6 shadow-sm space-y-3.5 text-left">
+          <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+            <span className="text-lg">ℹ️</span>
+            <div>
+              <h3 className="text-xs font-black uppercase tracking-wider text-slate-900">
+                What is this system & How to log in in production?
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                Official guide for Ek Duje Ke Liye Staff & Event Administrators
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-2.5 text-xs text-slate-600 leading-relaxed">
+            <div className="flex items-start gap-2">
+              <span className="font-bold text-purple-700 flex-shrink-0">1.</span>
+              <p>
+                <strong className="text-slate-900">System Purpose:</strong> This is <strong>Ek Duje Ke Liye EventOS</strong>, the secure gate scanner, attendee check-in desk, VIP ticketing, and multi-event operational management portal.
+              </p>
+            </div>
+
+            <div className="flex items-start gap-2">
+              <span className="font-bold text-purple-700 flex-shrink-0">2.</span>
+              <p>
+                <strong className="text-slate-900">Adding User Accounts:</strong> In production, the Super Administrator creates individual accounts in the Super Admin dashboard (<code className="bg-slate-100 px-1 py-0.5 rounded text-purple-700 font-mono text-[11px]">/1908/super-admin</code> &rarr; <em>Team & Permissions</em>) using your 10-digit mobile number, assigning specific events and plug-and-play feature buttons.
+              </p>
+            </div>
+
+            <div className="flex items-start gap-2">
+              <span className="font-bold text-purple-700 flex-shrink-0">3.</span>
+              <p>
+                <strong className="text-slate-900">How You Log In:</strong> Select <strong className="text-purple-800">WhatsApp Mobile OTP</strong> above, enter your 10-digit mobile number, and enter the 6-digit code received on your WhatsApp. No shared passwords needed!
+              </p>
+            </div>
+
+            <div className="flex items-start gap-2">
+              <span className="font-bold text-purple-700 flex-shrink-0">4.</span>
+              <p>
+                <strong className="text-slate-900">Fast 1-Second Biometrics & Quick PIN:</strong> Once you log in for the first time, your session is active for <strong>21 days</strong>. After 24 hours of inactivity, your device unlocks in 1 second using <strong>Face ID, Fingerprint, or your 4-digit PIN</strong> without requesting WhatsApp OTP again.
+              </p>
+            </div>
+
+            <div className="flex items-start gap-2">
+              <span className="font-bold text-purple-700 flex-shrink-0">5.</span>
+              <p>
+                <strong className="text-slate-900">Salted URL Gateway:</strong> To prevent public bots and crawlers, predictable public URLs (<code className="bg-slate-100 px-1 py-0.5 rounded text-rose-700 font-mono text-[11px]">/admin</code>, <code className="bg-slate-100 px-1 py-0.5 rounded text-rose-700 font-mono text-[11px]">/staff</code>) return a 404 error. The system is only accessible via salted links (<code className="bg-slate-100 px-1 py-0.5 rounded text-emerald-800 font-mono text-[11px]">/1908/staff</code> and <code className="bg-slate-100 px-1 py-0.5 rounded text-emerald-800 font-mono text-[11px]">/1908/admin</code>).
+              </p>
+            </div>
+          </div>
+        </div>
       </main>
 
+      {/* Quick 1-Second Biometric & PIN Unlock Modal */}
       {showQuickUnlock && (
         <QuickUnlockModal
           isOpen={true}
@@ -259,7 +590,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
       )}
 
       {/* Footer */}
-      <footer className="w-full max-w-md pb-4 text-center text-[11px] text-slate-400 font-medium z-10">
+      <footer className="w-full max-w-lg pb-4 text-center text-[11px] text-slate-400 font-medium z-10">
         &copy; {new Date().getFullYear()} Ek Duje Ke Liye &bull; Mr. Manish Vaghasiya
       </footer>
     </div>

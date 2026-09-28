@@ -176,4 +176,43 @@ test('Staff Management & Biometric Session Lifecycle', async (t) => {
     assert.ok(bioData.token);
     assert.equal(bioData.user.name, 'Kavita Patel');
   });
+
+  await t.test('6. Added Staff Member logs in via WhatsApp OTP using their registered mobile number', async () => {
+    // 6a. Unregistered phone rejected
+    const unauthRes = await fetch(`${baseUrl}/api/auth/otp/send`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: '9111223344', purpose: 'STAFF_LOGIN' })
+    });
+    assert.equal(unauthRes.status, 403, 'Unregistered phone should be rejected for STAFF_LOGIN');
+
+    // 6b. Registered staff phone sends OTP
+    const otpSendRes = await fetch(`${baseUrl}/api/auth/otp/send`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: '9988776655', purpose: 'STAFF_LOGIN' })
+    });
+    const otpSendData = await otpSendRes.json();
+    assert.equal(otpSendRes.status, 200, `Failed to send OTP: ${JSON.stringify(otpSendData)}`);
+    assert.ok(otpSendData.mockOtp, 'Test mode should return mockOtp');
+
+    // 6c. Verify OTP and check returned session
+    const otpVerifyRes = await fetch(`${baseUrl}/api/auth/otp/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: '9988776655', otp: otpSendData.mockOtp, purpose: 'STAFF_LOGIN' })
+    });
+    const otpVerifyData = await otpVerifyRes.json();
+    assert.equal(otpVerifyRes.status, 200, `Failed to verify OTP: ${JSON.stringify(otpVerifyData)}`);
+    assert.equal(otpVerifyData.role, 'STAFF');
+    assert.equal(otpVerifyData.user.name, 'Kavita Patel');
+    assert.ok(otpVerifyData.token);
+
+    // Verify token has user properties
+    const decoded = verifySessionToken(otpVerifyData.token);
+    assert.equal(decoded.phone, '9988776655');
+    assert.equal(decoded.name, 'Kavita Patel');
+    assert.ok(Array.isArray(decoded.assignedEvents));
+    assert.equal(decoded.assignedEvents[0], 'bhavnagar-event-01');
+  });
 });
