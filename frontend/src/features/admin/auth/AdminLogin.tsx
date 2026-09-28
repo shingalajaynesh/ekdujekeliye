@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { apiClient } from '../../../services/apiClient';
 import { authApi } from '../../../services/authApi';
 import { useAdmin } from '../context/AdminContext';
-import { ShieldCheckIcon, AlertTriangleIcon } from '../../../components/Icons';
+import { ShieldCheckIcon, AlertTriangleIcon, WhatsappIcon, KeyIcon, FingerprintIcon, InfoIcon } from '../../../components/Icons';
 import { QuickUnlockModal } from './QuickUnlockModal';
 import toast from 'react-hot-toast';
 
@@ -78,7 +78,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
 
       if (res.authenticated) {
         if (isExplicitSuper && res.role !== 'superadmin') {
-          setError('Access Denied: This portal requires Super Administrator credentials. Your password does not have super administrative privileges.');
+          setError('Access Denied: This portal requires Administrator privileges.');
           setLoading(false);
           return;
         }
@@ -128,7 +128,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
     try {
       setLoading(true);
       setError('');
-      const purpose = isExplicitSuper ? 'ADMIN_LOGIN' : isStaffPortal ? 'STAFF_LOGIN' : 'ADMIN_LOGIN';
+      const purpose = isExplicitSuper ? 'ADMIN_LOGIN' : 'STAFF_LOGIN';
       const res = await authApi.sendOtp(cleanPhone, purpose);
 
       if (res.success) {
@@ -176,7 +176,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
     try {
       setLoading(true);
       setError('');
-      const purpose = isExplicitSuper ? 'ADMIN_LOGIN' : isStaffPortal ? 'STAFF_LOGIN' : 'ADMIN_LOGIN';
+      const purpose = isExplicitSuper ? 'ADMIN_LOGIN' : 'STAFF_LOGIN';
       const res = await authApi.verifyOtp(cleanPhone, code, purpose);
 
       if (res.success && res.token) {
@@ -193,6 +193,13 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
         setRole(effectiveRole as any);
         setIsAuthenticated(true);
         toast.success(`Welcome, ${res.user.name}!`);
+
+        // If user has STAFF role and logged in from /1908/admin, route to /1908/staff
+        if (res.role === 'STAFF' && !isStaffPortal && typeof window !== 'undefined') {
+          window.location.href = '/1908/staff';
+          return;
+        }
+
         refreshPrograms();
       } else {
         setError(res.error || 'Incorrect verification code. Please check WhatsApp.');
@@ -220,7 +227,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
         </Link>
         <div className="flex items-center gap-2">
           <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-lg bg-purple-50 border border-purple-200 text-purple-900 tracking-wider">
-            {isExplicitSuper ? 'Super Admin Portal' : isStaffPortal ? 'Staff Gate Portal' : 'Admin Operations'}
+            {isExplicitSuper ? 'Administrator Portal' : isStaffPortal ? 'Staff Gate Portal' : 'Admin Operations'}
           </span>
           <span className="text-[10px] font-mono font-bold text-slate-400 bg-slate-100 px-2 py-1 rounded-md">
             /1908
@@ -237,7 +244,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
               <ShieldCheckIcon className="w-7 h-7" />
             </div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              {isExplicitSuper ? 'Super Admin Command' : isStaffPortal ? 'Staff Gate Operations' : 'EDKL EventOS'}
+              {isExplicitSuper ? 'Administrator Command' : isStaffPortal ? 'Staff Gate Operations' : 'EDKL EventOS'}
             </h1>
             <p className="text-xs text-slate-500 font-medium">
               {isExplicitSuper
@@ -256,7 +263,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
                 onClick={() => setShowQuickUnlock(true)}
                 className="w-full py-3.5 bg-gradient-to-r from-purple-700 via-indigo-700 to-purple-800 hover:from-purple-800 hover:to-indigo-800 text-white font-extrabold text-xs sm:text-sm rounded-2xl shadow-lg shadow-purple-700/20 flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-[0.99]"
               >
-                <span className="text-base">⚡</span>
+                <FingerprintIcon className="w-4 h-4 text-white" />
                 <span>Fast 1-Touch Face ID / PIN (+91 {savedPhone.slice(-10)})</span>
               </button>
 
@@ -275,25 +282,25 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
             <button
               type="button"
               onClick={() => { setLoginMode('otp'); setError(''); }}
-              className={`py-2.5 text-xs font-bold rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+              className={`py-2.5 text-xs font-bold rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2 ${
                 loginMode === 'otp'
                   ? 'bg-white text-purple-950 shadow-sm border border-slate-200/60'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <span>📱</span>
+              <WhatsappIcon className="w-4 h-4 text-emerald-600" />
               <span>WhatsApp Mobile OTP</span>
             </button>
             <button
               type="button"
               onClick={() => { setLoginMode('password'); setError(''); }}
-              className={`py-2.5 text-xs font-bold rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+              className={`py-2.5 text-xs font-bold rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2 ${
                 loginMode === 'password'
                   ? 'bg-white text-purple-950 shadow-sm border border-slate-200/60'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <span>🔑</span>
+              <KeyIcon className="w-4 h-4 text-slate-700" />
               <span>Master Password</span>
             </button>
           </div>
@@ -331,7 +338,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
                       />
                     </div>
                     <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
-                      Enter the mobile number registered by Super Admin in the Team Accounts dashboard. A 6-digit verification code will be sent to your WhatsApp.
+                      Enter your 10-digit registered mobile number. A 6-digit verification code will be sent to your WhatsApp.
                     </p>
                   </div>
 
@@ -394,7 +401,8 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
                         }}
                         className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 rounded-xl text-xs font-bold cursor-pointer transition-all"
                       >
-                        <span>🧪 Test Mode Code: {mockOtp} (Click to Auto-Fill)</span>
+                        <ShieldCheckIcon className="w-3.5 h-3.5 text-amber-700" />
+                        <span>Development Code: {mockOtp} (Click to Auto-Fill)</span>
                       </button>
                     </div>
                   )}
@@ -444,7 +452,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
                 <div className="flex justify-between items-center mb-1.5">
                   <label className="block text-[11px] font-extrabold text-slate-700 uppercase tracking-wider">
                     {isExplicitSuper
-                      ? 'Super Admin Master Password'
+                      ? 'Administrator Master Password'
                       : isStaffPortal
                       ? 'Staff Access Password'
                       : 'Access Password (Admin / Staff)'}
@@ -466,7 +474,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
                     onChange={(e) => setInputPass(e.target.value)}
                     placeholder={
                       isExplicitSuper
-                        ? 'Enter super admin password...'
+                        ? 'Enter administrator password...'
                         : isStaffPortal
                         ? 'Enter staff password...'
                         : 'Enter admin or staff password...'
@@ -511,53 +519,65 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
           </div>
         </div>
 
-        {/* SYSTEM INFORMATION & HOW USERS ACCESS IN PRODUCTION */}
-        <div className="bg-white/90 backdrop-blur-md border border-slate-200/90 rounded-3xl p-5 sm:p-6 shadow-sm space-y-3.5 text-left">
-          <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-            <span className="text-lg">ℹ️</span>
+        {/* AUTHORIZED ACCESS GUIDE & SYSTEM OVERVIEW */}
+        <div className="bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4 text-left">
+          <div className="flex items-center gap-3 border-b border-slate-100 pb-3.5">
+            <div className="w-8 h-8 rounded-xl bg-purple-50 border border-purple-200/70 flex items-center justify-center text-purple-700 flex-shrink-0">
+              <InfoIcon className="w-4 h-4" />
+            </div>
             <div>
               <h3 className="text-xs font-black uppercase tracking-wider text-slate-900">
-                What is this system & How to log in in production?
+                System Access &amp; Operational Guide
               </h3>
               <p className="text-[11px] text-slate-500">
-                Official guide for Ek Duje Ke Liye Staff & Event Administrators
+                Production sign-in guide for Event Administrators &amp; Operations Staff
               </p>
             </div>
           </div>
 
-          <div className="space-y-2.5 text-xs text-slate-600 leading-relaxed">
-            <div className="flex items-start gap-2">
-              <span className="font-bold text-purple-700 flex-shrink-0">1.</span>
+          <div className="space-y-3 text-xs text-slate-600 leading-relaxed">
+            <div className="flex items-start gap-2.5">
+              <span className="flex items-center justify-center w-5 h-5 rounded-full bg-purple-100 text-purple-800 text-[10px] font-black flex-shrink-0 mt-0.5">
+                1
+              </span>
               <p>
-                <strong className="text-slate-900">System Purpose:</strong> This is <strong>Ek Duje Ke Liye EventOS</strong>, the secure gate scanner, attendee check-in desk, VIP ticketing, and multi-event operational management portal.
+                <strong className="text-slate-900 font-bold">System Scope:</strong> Ek Duje Ke Liye EventOS is the secure platform for event gate scanning, attendee registration check-in, VIP ticketing, and multi-event operational management.
               </p>
             </div>
 
-            <div className="flex items-start gap-2">
-              <span className="font-bold text-purple-700 flex-shrink-0">2.</span>
+            <div className="flex items-start gap-2.5">
+              <span className="flex items-center justify-center w-5 h-5 rounded-full bg-purple-100 text-purple-800 text-[10px] font-black flex-shrink-0 mt-0.5">
+                2
+              </span>
               <p>
-                <strong className="text-slate-900">Adding User Accounts:</strong> In production, the Super Administrator creates individual accounts in the Super Admin dashboard (<code className="bg-slate-100 px-1 py-0.5 rounded text-purple-700 font-mono text-[11px]">/1908/super-admin</code> &rarr; <em>Team & Permissions</em>) using your 10-digit mobile number, assigning specific events and plug-and-play feature buttons.
+                <strong className="text-slate-900 font-bold">User Provisioning:</strong> In production, an Administrator registers your 10-digit mobile number in the Admin Team management portal, assigning specific events and operational permissions.
               </p>
             </div>
 
-            <div className="flex items-start gap-2">
-              <span className="font-bold text-purple-700 flex-shrink-0">3.</span>
+            <div className="flex items-start gap-2.5">
+              <span className="flex items-center justify-center w-5 h-5 rounded-full bg-purple-100 text-purple-800 text-[10px] font-black flex-shrink-0 mt-0.5">
+                3
+              </span>
               <p>
-                <strong className="text-slate-900">How You Log In:</strong> Select <strong className="text-purple-800">WhatsApp Mobile OTP</strong> above, enter your 10-digit mobile number, and enter the 6-digit code received on your WhatsApp. No shared passwords needed!
+                <strong className="text-slate-900 font-bold">Signing In:</strong> Select <span className="text-purple-800 font-semibold">WhatsApp Mobile OTP</span>, enter your registered 10-digit mobile number, and input the 6-digit verification code delivered to your WhatsApp.
               </p>
             </div>
 
-            <div className="flex items-start gap-2">
-              <span className="font-bold text-purple-700 flex-shrink-0">4.</span>
+            <div className="flex items-start gap-2.5">
+              <span className="flex items-center justify-center w-5 h-5 rounded-full bg-purple-100 text-purple-800 text-[10px] font-black flex-shrink-0 mt-0.5">
+                4
+              </span>
               <p>
-                <strong className="text-slate-900">Fast 1-Second Biometrics & Quick PIN:</strong> Once you log in for the first time, your session is active for <strong>21 days</strong>. After 24 hours of inactivity, your device unlocks in 1 second using <strong>Face ID, Fingerprint, or your 4-digit PIN</strong> without requesting WhatsApp OTP again.
+                <strong className="text-slate-900 font-bold">Biometrics &amp; Quick PIN:</strong> First sign-in maintains an active 21-day session. After periods of inactivity, your device can unlock in 1 second using Face ID, Fingerprint, or your 4-digit PIN.
               </p>
             </div>
 
-            <div className="flex items-start gap-2">
-              <span className="font-bold text-purple-700 flex-shrink-0">5.</span>
+            <div className="flex items-start gap-2.5">
+              <span className="flex items-center justify-center w-5 h-5 rounded-full bg-purple-100 text-purple-800 text-[10px] font-black flex-shrink-0 mt-0.5">
+                5
+              </span>
               <p>
-                <strong className="text-slate-900">Salted URL Gateway:</strong> To prevent public bots and crawlers, predictable public URLs (<code className="bg-slate-100 px-1 py-0.5 rounded text-rose-700 font-mono text-[11px]">/admin</code>, <code className="bg-slate-100 px-1 py-0.5 rounded text-rose-700 font-mono text-[11px]">/staff</code>) return a 404 error. The system is only accessible via salted links (<code className="bg-slate-100 px-1 py-0.5 rounded text-emerald-800 font-mono text-[11px]">/1908/staff</code> and <code className="bg-slate-100 px-1 py-0.5 rounded text-emerald-800 font-mono text-[11px]">/1908/admin</code>).
+                <strong className="text-slate-900 font-bold">Authorized Gateway:</strong> Public paths are restricted to protect operational data. Access is granted exclusively through authorized administrative links.
               </p>
             </div>
           </div>

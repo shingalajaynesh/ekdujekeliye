@@ -9,6 +9,7 @@ import {
   setupQuickPin,
   registerDeviceBiometrics
 } from '../../../utils/passkeyAuth';
+import { LockIcon, FingerprintIcon } from '../../../components/Icons';
 import toast from 'react-hot-toast';
 
 interface QuickUnlockModalProps {
@@ -141,7 +142,7 @@ export const QuickUnlockModal: React.FC<QuickUnlockModalProps> = ({
         {/* Brand & Lock Badge */}
         <div className="flex flex-col items-center gap-2">
           <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-600 text-white flex items-center justify-center shadow-lg shadow-purple-600/30">
-            <span className="text-2xl">🔒</span>
+            <LockIcon className="w-7 h-7 text-white" />
           </div>
           <span className="text-[10px] font-black uppercase tracking-wider text-purple-700 bg-purple-50 px-2.5 py-0.5 rounded-full border border-purple-200">
             24h Lock &bull; 21-Day Active Session
@@ -174,7 +175,7 @@ export const QuickUnlockModal: React.FC<QuickUnlockModalProps> = ({
                 onClick={handleBiometricUnlock}
                 className="w-full py-3.5 bg-gradient-to-r from-purple-700 via-indigo-700 to-purple-800 hover:from-purple-800 hover:to-indigo-800 text-white font-extrabold text-sm rounded-2xl shadow-xl shadow-purple-700/25 flex items-center justify-center gap-2.5 transition-all active:scale-[0.98] cursor-pointer"
               >
-                <span className="text-lg">⚡</span>
+                <FingerprintIcon className="w-5 h-5 text-white" />
                 <span>{loading ? 'Verifying...' : 'Unlock with Face ID / Fingerprint'}</span>
               </button>
             )}

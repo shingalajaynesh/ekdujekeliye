@@ -215,4 +215,25 @@ test('Staff Management & Biometric Session Lifecycle', async (t) => {
     assert.ok(Array.isArray(decoded.assignedEvents));
     assert.equal(decoded.assignedEvents[0], 'bhavnagar-event-01');
   });
+
+  await t.test('7. Staff member entering mobile on Admin Portal (/1908/admin) receives OTP and resolves to STAFF role', async () => {
+    const res = await fetch(`${baseUrl}/api/auth/otp/send`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: '9988776655', purpose: 'ADMIN_LOGIN' })
+    });
+    const data = await res.json();
+    assert.equal(res.status, 200, `Staff should be accepted for OTP: ${JSON.stringify(data)}`);
+    assert.ok(data.mockOtp);
+
+    const verifyRes = await fetch(`${baseUrl}/api/auth/otp/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: '9988776655', otp: data.mockOtp, purpose: 'ADMIN_LOGIN' })
+    });
+    const verifyData = await verifyRes.json();
+    assert.equal(verifyRes.status, 200);
+    assert.equal(verifyData.role, 'STAFF', 'Role should resolve to their assigned STAFF role');
+    assert.equal(verifyData.user.name, 'Kavita Patel');
+  });
 });

@@ -30,24 +30,13 @@ export const sendOtp = async (req, res) => {
     }
 
     // Strict Authorization: Verify phone number eligibility for privileged roles (Check MongoDB StaffUser + static fallback)
-    if (purpose === 'STAFF_LOGIN') {
+    if (purpose === 'STAFF_LOGIN' || purpose === 'ADMIN_LOGIN') {
       const dbStaff = await StaffUser.findOne({ phone: cleanPhone, status: 'ACTIVE' });
       const isEnvStaff = isAuthorizedStaffPhone(cleanPhone);
       const isEnvAdmin = isAuthorizedAdminPhone(cleanPhone);
       if (!dbStaff && !isEnvStaff && !isEnvAdmin) {
         return res.status(403).json({
-          error: 'This mobile number is not registered for Event Staff access. Please ask the Super Admin to add your mobile number in the Team Portal.'
-        });
-      }
-    }
-
-    if (purpose === 'ADMIN_LOGIN') {
-      const dbStaff = await StaffUser.findOne({ phone: cleanPhone, status: 'ACTIVE' });
-      const isAdminStaff = dbStaff && (dbStaff.role === 'EVENT_ADMIN' || dbStaff.role === 'SUPER_ADMIN');
-      const isEnvAdmin = isAuthorizedAdminPhone(cleanPhone);
-      if (!isAdminStaff && !isEnvAdmin) {
-        return res.status(403).json({
-          error: 'This mobile number is not registered for Event Administrator access. Please contact the Super Admin.'
+          error: 'This mobile number is not registered for Staff or Admin access. Please ask the Super Admin to add your mobile number in the Team Portal.'
         });
       }
     }
@@ -163,18 +152,11 @@ export const verifyOtp = async (req, res) => {
     const isEnvAdmin = isAuthorizedAdminPhone(cleanPhone);
 
     let role = 'ATTENDEE';
-    if (purpose === 'STAFF_LOGIN') {
+    if (purpose === 'STAFF_LOGIN' || purpose === 'ADMIN_LOGIN') {
       if (!dbStaff && !isEnvStaff && !isEnvAdmin) {
-        return res.status(403).json({ error: 'This mobile number is not authorized for Event Staff access.' });
+        return res.status(403).json({ error: 'This mobile number is not authorized for Staff or Admin access.' });
       }
-      role = dbStaff ? dbStaff.role : 'STAFF';
-    }
-    if (purpose === 'ADMIN_LOGIN') {
-      const isAdminStaff = dbStaff && (dbStaff.role === 'EVENT_ADMIN' || dbStaff.role === 'SUPER_ADMIN');
-      if (!isAdminStaff && !isEnvAdmin) {
-        return res.status(403).json({ error: 'This mobile number is not authorized for Event Administrator access.' });
-      }
-      role = dbStaff ? dbStaff.role : 'EVENT_ADMIN';
+      role = dbStaff ? dbStaff.role : (purpose === 'ADMIN_LOGIN' ? 'EVENT_ADMIN' : 'STAFF');
     }
 
     // Lookup attendee records across primary and dedicated databases
