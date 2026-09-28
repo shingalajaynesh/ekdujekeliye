@@ -14,6 +14,7 @@ import { VipPassesPage } from './vip-passes/VipPassesPage';
 import { SettingsPage } from './settings/SettingsPage';
 import { BatchExportModal } from './reports/BatchExportModal';
 import { apiClient } from '../../services/apiClient';
+import { QuickUnlockModal } from './auth/QuickUnlockModal';
 import { AdminSection } from '../../types';
 
 interface AdminAppProps {
@@ -28,14 +29,59 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
     setPassword,
     role,
     setRole,
-    activeSection
+    activeSection,
+    logout,
+    refreshPrograms
   } = useAdmin();
 
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [showExportModal, setShowExportModal] = useState(false);
+  const [isLocked, setIsLocked] = useState(false);
+  const [lockedUser, setLockedUser] = useState<any>(null);
 
   useEffect(() => {
     const checkSavedSession = async () => {
+      // 1. Check for modern 21-day JWT session token (edkl_staff_token)
+      const savedToken = typeof window !== 'undefined'
+        ? (localStorage.getItem('edkl_staff_token') || sessionStorage.getItem('edkl_staff_token'))
+        : null;
+
+      if (savedToken) {
+        try {
+          const res = await apiClient<{ authenticated: boolean; user?: any }>('/api/auth/me', {
+            headers: { Authorization: `Bearer ${savedToken}` },
+            skipCache: true
+          });
+          if (res.authenticated && res.user) {
+            const roleStr = res.user.role === 'SUPER_ADMIN' ? 'superadmin' : res.user.role === 'STAFF' ? 'staff' : 'admin';
+            const effectiveRole = isStaffPortal ? 'staff' : roleStr;
+            setRole(effectiveRole as any);
+            setIsAuthenticated(true);
+            setLockedUser(res.user);
+
+            // Check 24-hour fast lock window
+            const nowSeconds = Math.floor(Date.now() / 1000);
+            if (res.user.unlockedUntil && res.user.unlockedUntil < nowSeconds) {
+              setIsLocked(true);
+            } else {
+              setIsLocked(false);
+            }
+
+            if (typeof window !== 'undefined') {
+              if (res.user.phone) localStorage.setItem('edkl_staff_phone', res.user.phone);
+              if (res.user.name) localStorage.setItem('edkl_staff_name', res.user.name);
+              if (res.user.role) localStorage.setItem('edkl_staff_role', res.user.role);
+            }
+
+            setCheckingAuth(false);
+            return;
+          }
+        } catch {
+          // Token invalid/expired - continue to password check
+        }
+      }
+
+      // 2. Legacy / Master password fallback
       const storageKey = isStaffPortal ? 'staffPassword' : 'adminPassword';
       const roleKey = isStaffPortal ? 'staffRole' : 'adminRole';
       const savedPass = typeof window !== 'undefined'
@@ -77,6 +123,20 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
     checkSavedSession();
   }, [setIsAuthenticated, setPassword, setRole, isStaffPortal]);
 
+  const handleFastUnlock = (updatedToken: string, user: any) => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('edkl_staff_token', updatedToken);
+      sessionStorage.setItem('edkl_staff_token', updatedToken);
+      if (user?.phone) localStorage.setItem('edkl_staff_phone', user.phone);
+      if (user?.name) localStorage.setItem('edkl_staff_name', user.name);
+      if (user?.role) localStorage.setItem('edkl_staff_role', user.role);
+    }
+    setIsLocked(false);
+    setLockedUser(user);
+    setIsAuthenticated(true);
+    refreshPrograms();
+  };
+
   if (checkingAuth) {
     return (
       <div className="min-h-screen bg-[#FAF9F6] flex flex-col items-center justify-center gap-3 text-slate-800 text-xs font-bold">
@@ -88,6 +148,19 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
 
   if (!isAuthenticated) {
     return <AdminLogin isStaffPortal={isStaffPortal} />;
+  }
+
+  if (isLocked) {
+    return (
+      <QuickUnlockModal
+        isOpen={true}
+        onUnlocked={handleFastUnlock}
+        onSwitchAccount={logout}
+        staffName={lockedUser?.name}
+        staffPhone={lockedUser?.phone}
+        staffRole={lockedUser?.role}
+      />
+    );
   }
 
   return (

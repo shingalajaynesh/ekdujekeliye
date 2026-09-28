@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { apiClient } from '../../../services/apiClient';
 import { useAdmin } from '../context/AdminContext';
 import { ShieldCheckIcon, AlertTriangleIcon } from '../../../components/Icons';
+import { QuickUnlockModal } from './QuickUnlockModal';
 
 interface AdminLoginProps {
   isStaffPortal?: boolean;
@@ -18,6 +19,15 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [savedPhone, setSavedPhone] = useState('');
+  const [showQuickUnlock, setShowQuickUnlock] = useState(false);
+
+  React.useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const ph = localStorage.getItem('edkl_staff_phone') || '';
+      if (ph) setSavedPhone(ph);
+    }
+  }, []);
 
   const isExplicitSuper = isSuperAdmin || (typeof window !== 'undefined' && (window.location.pathname.startsWith('/super-admin') || window.location.pathname.startsWith('/1908')));
 
@@ -121,6 +131,28 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
             </div>
           )}
 
+          {/* Quick Unlock Option for Returning Staff */}
+          {savedPhone && (
+            <div className="space-y-3">
+              <button
+                type="button"
+                onClick={() => setShowQuickUnlock(true)}
+                className="w-full py-3.5 bg-gradient-to-r from-purple-700 via-indigo-700 to-purple-800 hover:from-purple-800 hover:to-indigo-800 text-white font-extrabold text-xs sm:text-sm rounded-2xl shadow-lg shadow-purple-700/20 flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-[0.99]"
+              >
+                <span className="text-base">⚡</span>
+                <span>Fast Face ID / Fingerprint / PIN (+91 {savedPhone.slice(-10)})</span>
+              </button>
+
+              <div className="relative flex py-1 items-center">
+                <div className="flex-grow border-t border-slate-200"></div>
+                <span className="flex-shrink mx-3 text-slate-400 text-[10px] font-bold uppercase tracking-wider">
+                  or sign in with password
+                </span>
+                <div className="flex-grow border-t border-slate-200"></div>
+              </div>
+            </div>
+          )}
+
           {/* Form */}
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
@@ -180,7 +212,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
             {isStaffPortal && (
               <div className="pb-1">
                 <Link
-                  href="/login?purpose=STAFF_LOGIN&redirect=/staff"
+                  href="/login?purpose=STAFF_LOGIN&redirect=/1908/staff"
                   className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 hover:text-emerald-700 transition-colors py-1 px-3 rounded-xl bg-emerald-50/80 border border-emerald-200/60"
                 >
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -201,6 +233,30 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
           </div>
         </div>
       </main>
+
+      {showQuickUnlock && (
+        <QuickUnlockModal
+          isOpen={true}
+          onUnlocked={(token, user) => {
+            if (typeof window !== 'undefined') {
+              localStorage.setItem('edkl_staff_token', token);
+              sessionStorage.setItem('edkl_staff_token', token);
+              if (user?.phone) localStorage.setItem('edkl_staff_phone', user.phone);
+              if (user?.name) localStorage.setItem('edkl_staff_name', user.name);
+              if (user?.role) localStorage.setItem('edkl_staff_role', user.role);
+            }
+            const effectiveRole = isStaffPortal
+              ? 'staff'
+              : (user?.role === 'SUPER_ADMIN' ? 'superadmin' : user?.role === 'STAFF' ? 'staff' : 'admin');
+            setRole(effectiveRole as any);
+            setIsAuthenticated(true);
+            setShowQuickUnlock(false);
+            refreshPrograms();
+          }}
+          onSwitchAccount={() => setShowQuickUnlock(false)}
+          staffPhone={savedPhone}
+        />
+      )}
 
       {/* Footer */}
       <footer className="w-full max-w-md pb-4 text-center text-[11px] text-slate-400 font-medium z-10">

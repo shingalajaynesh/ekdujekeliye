@@ -681,6 +681,76 @@ Manish Vaghasiya`,
     ]
   },
 
+  // 25. Surat 25 Oct Pro Edition Couples Share Campaign (Video Header, Footer, Action Buttons)
+  edkl_surat_25oct_pro_video_v1: {
+    key: 'edkl_surat_25oct_pro_video_v1',
+    metaName: 'edkl_surat_25oct_pro_video_v1',
+    category: 'MARKETING',
+    section: 'MARKETING',
+    language: 'gu',
+    purpose: 'Marketing broadcast with Full HD video header to invite past attendees to attend and share 25 October Surat Pro Edition Seminar with nears & dears',
+    trigger: 'manual_marketing_broadcast',
+    bodyVariables: [],
+    buttonVariables: [],
+    requiredVariables: [],
+    components: [
+      {
+        type: 'HEADER',
+        format: 'VIDEO'
+      },
+      {
+        type: 'BODY',
+        text: `ચાલો કોઈના સંબંધને સુધારવામાં સહભાગી બનીએ… ❤️
+ચાલો દાંપત્ય જીવનને મઘમઘતું કરીએ… 💫
+
+નમસ્કાર, હું *મનીષ વઘાસિયા*. 🙏🏻
+
+તમે અગાઉ *Ek Duje Ke Liye* માં મારી સાથે જોડાયા હતા, એટલે તમે અમારા પરિવારનો ખાસ હિસ્સો છો. ❤️
+
+હવે ફરી મળીએ —
+
+✨ *EK DUJE KE LIYE – PRO EDITION* ✨
+📅 25 October 2026 | Sunday
+⏰ 1:30 PM
+📍 Indoor Stadium, Surat
+
+આ વખતે 3,400 Couples સાથે વિશાળ Couple Experience અને *Guinness World Records™ Attempt* માટેનો ખાસ પ્રયત્ન છે. 🌍❤️
+
+તમારું એક Sharing કદાચ કોઈ Coupleના સંબંધમાં સુંદર બદલાવ લાવી શકે. ❤️
+તો આજે જ તમારા Nears & Dears ને આજે જ આ લિંક મોકલીને તમે તેના દામપત્ય જીવનને મદદરૂપ બનો.
+
+🔗 Registration:
+https://www.ekdujekeliye.in/event/couple-seminar-25-october-2026
+
+📞 99780 78989 | 92742 36995 | 99049 36995
+
+*25 Octoberએ ફરી મળીએ… ❤️*
+
+પ્રેમ સાથે,
+*મનીષ વઘાસિયા*`
+      },
+      {
+        type: 'FOOTER',
+        text: 'Ek Duje Ke Liye • Surat 2026'
+      },
+      {
+        type: 'BUTTONS',
+        buttons: [
+          {
+            type: 'URL',
+            text: 'Book Couple Pass',
+            url: 'https://www.ekdujekeliye.in/event/couple-seminar-25-october-2026'
+          },
+          {
+            type: 'PHONE_NUMBER',
+            text: 'Call for Booking',
+            phone_number: '+919978078989'
+          }
+        ]
+      }
+    ]
+  },
+
   // 12. Secure Login OTP (Authentication Template)
   edkl_auth_otp: {
     key: 'edkl_auth_otp',

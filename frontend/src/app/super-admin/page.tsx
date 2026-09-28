@@ -1,7 +1,5 @@
-'use client';
-
-import { SuperAdminApp } from '../../features/super-admin/SuperAdminApp';
+import { notFound } from 'next/navigation';
 
 export default function SuperAdminPage() {
-  return <SuperAdminApp />;
+  notFound();
 }

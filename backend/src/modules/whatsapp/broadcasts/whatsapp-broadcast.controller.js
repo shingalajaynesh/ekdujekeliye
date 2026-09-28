@@ -436,10 +436,10 @@ export const getBroadcastOverview = async (req, res) => {
   try {
     const broadcastFilter = {
       $or: [
-        { trigger: { $in: ['marketing_broadcast', 'bhavnagar_marketing_broadcast', 'surat_25oct_marketing_broadcast', 'jamnagar_hall_pass_broadcast', 'jamnagar_hall_pass_broadcast_retry', 'broadcast_13sep_advisory', 'vadodara_gallery_broadcast'] } },
+        { trigger: { $in: ['marketing_broadcast', 'bhavnagar_marketing_broadcast', 'surat_25oct_marketing_broadcast', 'surat_25oct_pro_broadcast', 'jamnagar_hall_pass_broadcast', 'jamnagar_hall_pass_broadcast_retry', 'broadcast_13sep_advisory', 'vadodara_gallery_broadcast'] } },
         { templateCategory: 'MARKETING' },
-        { templateName: { $in: ['edkl_jamnagar_hall_pass_v1', 'edkl_13sep_special_evening_v1', 'edkl_13sep_special_evening_mkt_v1', 'edkl_vadodara_photos_utility_v1', 'edkl_bhavnagar_19sep_invite_v1', 'edkl_surat_25oct_couple_exp_v1'] } },
-        { idempotencyKey: { $regex: '^(MKT_BROADCAST|JAMNAGAR|BROADCAST_13SEP|VADODARA_GALLERY|BHAVNAGAR|SURAT)' } }
+        { templateName: { $in: ['edkl_jamnagar_hall_pass_v1', 'edkl_13sep_special_evening_v1', 'edkl_13sep_special_evening_mkt_v1', 'edkl_vadodara_photos_utility_v1', 'edkl_bhavnagar_19sep_invite_v1', 'edkl_surat_25oct_couple_exp_v1', 'edkl_surat_25oct_pro_video_v1'] } },
+        { idempotencyKey: { $regex: '^(MKT_BROADCAST|JAMNAGAR|BROADCAST_13SEP|VADODARA_GALLERY|BHAVNAGAR|SURAT|broadcast-surat)' } }
       ]
     };
 
@@ -521,6 +521,8 @@ export const getBroadcastOverview = async (req, res) => {
         audience = 'Past Event Attendees (Paid Registrations)';
       } else if (c._id === 'edkl_surat_25oct_couple_exp_v1') {
         audience = 'Surat 25-Oct Couples (EKDK_ALL_NUMBER.pdf)';
+      } else if (c._id === 'edkl_surat_25oct_pro_video_v1') {
+        audience = 'Surat All Past Events Approved Couples (3,839)';
       }
       return {
         id: `camp_${c._id || 'general'}`,
@@ -587,10 +589,10 @@ export const getBroadcastLogs = async (req, res) => {
 
     const filter = {
       $or: [
-        { trigger: { $in: ['marketing_broadcast', 'bhavnagar_marketing_broadcast', 'surat_25oct_marketing_broadcast', 'jamnagar_hall_pass_broadcast', 'jamnagar_hall_pass_broadcast_retry', 'broadcast_13sep_advisory', 'vadodara_gallery_broadcast'] } },
+        { trigger: { $in: ['marketing_broadcast', 'bhavnagar_marketing_broadcast', 'surat_25oct_marketing_broadcast', 'surat_25oct_pro_broadcast', 'jamnagar_hall_pass_broadcast', 'jamnagar_hall_pass_broadcast_retry', 'broadcast_13sep_advisory', 'vadodara_gallery_broadcast'] } },
         { templateCategory: 'MARKETING' },
-        { templateName: { $in: ['edkl_jamnagar_hall_pass_v1', 'edkl_13sep_special_evening_v1', 'edkl_13sep_special_evening_mkt_v1', 'edkl_vadodara_photos_utility_v1', 'edkl_bhavnagar_19sep_invite_v1', 'edkl_surat_25oct_couple_exp_v1'] } },
-        { idempotencyKey: { $regex: '^(MKT_BROADCAST|JAMNAGAR|BROADCAST_13SEP|VADODARA_GALLERY|BHAVNAGAR|SURAT)' } }
+        { templateName: { $in: ['edkl_jamnagar_hall_pass_v1', 'edkl_13sep_special_evening_v1', 'edkl_13sep_special_evening_mkt_v1', 'edkl_vadodara_photos_utility_v1', 'edkl_bhavnagar_19sep_invite_v1', 'edkl_surat_25oct_couple_exp_v1', 'edkl_surat_25oct_pro_video_v1'] } },
+        { idempotencyKey: { $regex: '^(MKT_BROADCAST|JAMNAGAR|BROADCAST_13SEP|VADODARA_GALLERY|BHAVNAGAR|SURAT|broadcast-surat)' } }
       ]
     };
 

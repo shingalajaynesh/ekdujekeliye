@@ -185,9 +185,11 @@ function LoginContent() {
       if (res.success) {
         toast.success(`Welcome back, ${res.user.name}!`);
         if (res.role === 'STAFF' && redirectTarget === '/dashboard') {
-          router.replace('/staff');
-        } else if ((res.role === 'EVENT_ADMIN' || res.role === 'SUPER_ADMIN') && redirectTarget === '/dashboard') {
-          router.replace('/admin');
+          router.replace('/1908/staff');
+        } else if (res.role === 'SUPER_ADMIN' && redirectTarget === '/dashboard') {
+          router.replace('/1908/super-admin');
+        } else if (res.role === 'EVENT_ADMIN' && redirectTarget === '/dashboard') {
+          router.replace('/1908/admin');
         } else {
           router.replace(redirectTarget);
         }
@@ -451,16 +453,6 @@ function LoginContent() {
             <p className="text-[10px] text-stone-400 mt-2">
               Stay logged in on this browser for 21 days for quick gate check-in.
             </p>
-          </div>
-
-          {/* Organizer / Staff Link */}
-          <div className="mt-4 text-center">
-            <Link
-              href="/staff"
-              className="text-xs text-stone-500 hover:text-stone-800 font-medium transition-colors"
-            >
-              Event Staff / Desk Portal →
-            </Link>
           </div>
 
         </div>

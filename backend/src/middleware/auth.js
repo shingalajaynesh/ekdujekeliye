@@ -76,6 +76,7 @@ export const requireAuth = (req, res, next) => {
   const staffSession = verifyStaffSessionToken(token);
   if (staffSession || (env.STAFF_PASSWORD && token === env.STAFF_PASSWORD)) {
     req.user = {
+      ...(staffSession || {}),
       role: staffSession?.role || 'STAFF',
       authenticated: true
     };
@@ -147,7 +148,11 @@ export const requireStaffAuth = (req, res, next) => {
 
   const staffSession = verifyStaffSessionToken(token);
   if (staffSession) {
-    req.user = { role: staffSession.role, authenticated: true };
+    req.user = {
+      ...staffSession,
+      role: staffSession.role,
+      authenticated: true
+    };
     return next();
   }
 
@@ -165,6 +170,44 @@ export const requireStaffAuth = (req, res, next) => {
   }
 
   return res.status(401).json({ error: 'Unauthorized: Invalid staff credentials.' });
+};
+
+/**
+ * Granular Feature Permission Guard (Plug & Play Feature Switch Check)
+ */
+export const requireFeature = (featureName) => (req, res, next) => {
+  if (!req.user || !req.user.authenticated) {
+    return res.status(401).json({ error: 'Authentication required.' });
+  }
+  if (req.user.role === 'SUPER_ADMIN') return next();
+
+  if (req.user.features && req.user.features[featureName] === false) {
+    return res.status(403).json({
+      error: `Access Denied: The "${featureName}" feature is turned off for your account.`
+    });
+  }
+  return next();
+};
+
+/**
+ * Event-level Boundary Authorization Guard
+ */
+export const requireAssignedEvent = (req, res, next) => {
+  if (!req.user || !req.user.authenticated) {
+    return res.status(401).json({ error: 'Authentication required.' });
+  }
+  if (req.user.role === 'SUPER_ADMIN') return next();
+
+  const eventId = req.params?.id || req.params?.eventId || req.query?.eventId || req.body?.eventId || req.body?.programId;
+  if (!eventId) return next();
+
+  const assigned = req.user.assignedEvents;
+  if (Array.isArray(assigned) && assigned.length > 0 && !assigned.includes('all')) {
+    if (!assigned.includes(eventId)) {
+      return res.status(403).json({ error: 'Access Denied: You are not assigned to this event.' });
+    }
+  }
+  return next();
 };
 
 export const requireArchiveWorkerAuth = (req, res, next) => {

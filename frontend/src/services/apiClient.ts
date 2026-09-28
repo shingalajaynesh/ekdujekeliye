@@ -41,28 +41,33 @@ export async function apiClient<T = any>(endpoint: string, options: RequestOptio
   let activeAuth = authPassword || '';
   if (!activeAuth && typeof window !== 'undefined') {
     const pathname = window.location.pathname || '';
-    const isSuperAdminPortal = pathname.startsWith('/super-admin') || pathname.startsWith('/1908');
-    const isStaffPortal = pathname.startsWith('/staff');
-    const isAdminPortal = pathname.startsWith('/admin');
+    const isStaffPortal = pathname.startsWith('/staff') || pathname.startsWith('/1908/staff');
+    const isSuperAdminPortal = pathname.startsWith('/super-admin') || pathname.startsWith('/1908/super-admin');
+    const isAdminPortal = pathname.startsWith('/admin') || pathname.startsWith('/1908/admin') || pathname.startsWith('/1908');
 
     if (pathname === '/dashboard' || pathname.startsWith('/dashboard/')) {
       activeAuth = safeLocalStorage.getItem('edkl_attendee_token') || '';
+    } else if (isStaffPortal) {
+      activeAuth =
+        safeSessionStorage.getItem('edkl_staff_token') ||
+        safeLocalStorage.getItem('edkl_staff_token') ||
+        safeSessionStorage.getItem('staffPassword') ||
+        safeLocalStorage.getItem('staffPassword') ||
+        safeSessionStorage.getItem('adminPassword') ||
+        '';
     } else if (isSuperAdminPortal) {
       activeAuth =
+        safeSessionStorage.getItem('edkl_staff_token') ||
+        safeLocalStorage.getItem('edkl_staff_token') ||
         safeSessionStorage.getItem('superAdminPassword') ||
         safeLocalStorage.getItem('superAdminPassword') ||
         safeSessionStorage.getItem('adminPassword') ||
         safeLocalStorage.getItem('adminPassword') ||
         '';
-    } else if (isStaffPortal) {
-      activeAuth =
-        safeSessionStorage.getItem('staffPassword') ||
-        safeLocalStorage.getItem('staffPassword') ||
-        safeSessionStorage.getItem('edkl_staff_token') ||
-        safeSessionStorage.getItem('adminPassword') ||
-        '';
     } else if (isAdminPortal) {
       activeAuth =
+        safeSessionStorage.getItem('edkl_staff_token') ||
+        safeLocalStorage.getItem('edkl_staff_token') ||
         safeSessionStorage.getItem('adminPassword') ||
         safeLocalStorage.getItem('adminPassword') ||
         safeSessionStorage.getItem('superAdminPassword') ||

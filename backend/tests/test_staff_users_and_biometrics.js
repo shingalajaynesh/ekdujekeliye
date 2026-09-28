@@ -1,0 +1,179 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import mongoose from 'mongoose';
+import { app } from '../src/app.js';
+import { env } from '../src/config/env.js';
+import { StaffUser } from '../src/models/StaffUser.js';
+import { verifySessionToken } from '../src/modules/auth/auth.service.js';
+
+let server;
+let baseUrl;
+
+test.before(async () => {
+  if (mongoose.connection.readyState === 0) {
+    await mongoose.connect(env.MONGO_URI);
+  }
+  await StaffUser.deleteMany({ phone: '9988776655' });
+  await new Promise((resolve) => {
+    server = app.listen(0, () => {
+      const port = server.address().port;
+      baseUrl = `http://127.0.0.1:${port}`;
+      resolve();
+    });
+  });
+});
+
+test.after(async () => {
+  if (server) await new Promise((res) => server.close(res));
+  await StaffUser.deleteMany({ phone: '9988776655' });
+  await mongoose.disconnect();
+});
+
+test('Staff Management & Biometric Session Lifecycle', async (t) => {
+  const superAdminPassword = env.SUPER_ADMIN_PASSWORD || 'test-super-admin-pass';
+
+  await t.test('1. Super Admin creates individual Staff member with scoped events and features', async () => {
+    const createRes = await fetch(`${baseUrl}/api/admin/staff-users`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${superAdminPassword}`
+      },
+      body: JSON.stringify({
+        name: 'Kavita Patel',
+        phone: '9988776655',
+        role: 'STAFF',
+        assignedEvents: ['bhavnagar-event-01'],
+        features: {
+          scanner: true,
+          registrations: true,
+          vip_passes: false,
+          whatsapp: false
+        }
+      })
+    });
+
+    const createData = await createRes.json();
+    assert.equal(createRes.status, 201, `Failed to create user: ${JSON.stringify(createData)}`);
+    assert.equal(createData.user.name, 'Kavita Patel');
+    assert.equal(createData.user.phone, '9988776655');
+    assert.equal(createData.user.role, 'STAFF');
+    assert.equal(createData.user.features.scanner, true);
+    assert.equal(createData.user.features.vip_passes, false);
+  });
+
+  await t.test('2. Super Admin toggles individual plug-and-play feature switch', async () => {
+    const user = await StaffUser.findOne({ phone: '9988776655' });
+    assert.ok(user, 'User should exist');
+
+    const toggleRes = await fetch(`${baseUrl}/api/admin/staff-users/${user._id}/features`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${superAdminPassword}`
+      },
+      body: JSON.stringify({ vip_passes: true, whatsapp: true })
+    });
+
+    const toggleData = await toggleRes.json();
+    assert.equal(toggleRes.status, 200);
+    assert.equal(toggleData.features.vip_passes, true);
+    assert.equal(toggleData.features.whatsapp, true);
+    assert.equal(toggleData.features.scanner, true);
+  });
+
+  await t.test('3. Staff Member sets 4-Digit Quick PIN', async () => {
+    const user = await StaffUser.findOne({ phone: '9988776655' });
+    assert.ok(user);
+
+    // Create session for user
+    const { createSessionToken } = await import('../src/modules/auth/auth.service.js');
+    const userSession = createSessionToken({
+      userId: String(user._id),
+      role: 'STAFF',
+      phone: user.phone,
+      name: user.name
+    });
+
+    const pinRes = await fetch(`${baseUrl}/api/staff/quick-pin/set`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${userSession.token}`
+      },
+      body: JSON.stringify({ pin: '5432' })
+    });
+
+    const pinData = await pinRes.json();
+    assert.equal(pinRes.status, 200);
+    assert.equal(pinData.success, true);
+  });
+
+  await t.test('4. Staff Member unlocks with 4-Digit Quick PIN (refreshes 24h unlock and 21d session)', async () => {
+    const unlockRes = await fetch(`${baseUrl}/api/staff/quick-pin/unlock`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: '9988776655', pin: '5432' })
+    });
+
+    const unlockData = await unlockRes.json();
+    assert.equal(unlockRes.status, 200);
+    assert.ok(unlockData.token, 'Should return refreshed session token');
+    assert.equal(unlockData.user.name, 'Kavita Patel');
+
+    // Verify token payload
+    const decoded = verifySessionToken(unlockData.token);
+    assert.ok(decoded);
+    assert.equal(decoded.phone, '9988776655');
+
+    // 24-hour fast unlock limit verify
+    const now = Math.floor(Date.now() / 1000);
+    assert.ok(decoded.unlockedUntil > now + 86000, 'unlockedUntil should be ~24h ahead');
+  });
+
+  await t.test('5. Register Biometric Device Passkey and Unlock', async () => {
+    const user = await StaffUser.findOne({ phone: '9988776655' });
+    assert.ok(user);
+
+    const { createSessionToken } = await import('../src/modules/auth/auth.service.js');
+    const userSession = createSessionToken({
+      userId: String(user._id),
+      role: 'STAFF',
+      phone: user.phone,
+      name: user.name
+    });
+
+    // Register passkey
+    const regRes = await fetch(`${baseUrl}/api/staff/passkey/register`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${userSession.token}`
+      },
+      body: JSON.stringify({
+        credentialId: 'bio-cred-patel-mobile-001',
+        publicKey: 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA',
+        deviceLabel: 'iPhone Face ID'
+      })
+    });
+
+    const regData = await regRes.json();
+    assert.equal(regRes.status, 200);
+    assert.equal(regData.success, true);
+
+    // Fast Biometric Unlock
+    const bioUnlockRes = await fetch(`${baseUrl}/api/staff/passkey/unlock`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        phone: '9988776655',
+        credentialId: 'bio-cred-patel-mobile-001'
+      })
+    });
+
+    const bioData = await bioUnlockRes.json();
+    assert.equal(bioUnlockRes.status, 200);
+    assert.ok(bioData.token);
+    assert.equal(bioData.user.name, 'Kavita Patel');
+  });
+});

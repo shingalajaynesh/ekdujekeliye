@@ -32,20 +32,27 @@ export function createSessionToken({
   phone = '',
   email = '',
   name = '',
-  inquiryId = ''
+  inquiryId = '',
+  userId = '',
+  assignedEvents = [],
+  features = {},
+  unlockedUntil = null
 }) {
-  let expSeconds = ATTENDEE_SESSION_EXPIRY_SECONDS;
-  if (role === 'STAFF') expSeconds = STAFF_SESSION_EXPIRY_SECONDS;
-  if (role === 'EVENT_ADMIN' || role === 'SUPER_ADMIN') expSeconds = ADMIN_SESSION_EXPIRY_SECONDS;
+  // 21 Days overall session lifetime for all authenticated users including staff
+  const expSeconds = ATTENDEE_SESSION_EXPIRY_SECONDS;
 
   const nowSec = Math.floor(Date.now() / 1000);
   const payload = {
     role,
-    identifier,
+    identifier: identifier || phone,
+    userId: userId || undefined,
     phone,
     email,
     name,
     inquiryId,
+    assignedEvents,
+    features,
+    unlockedUntil: unlockedUntil || (nowSec + (24 * 60 * 60)), // 24h fast unlock limit
     iat: nowSec,
     exp: nowSec + expSeconds,
     nonce: crypto.randomBytes(8).toString('hex')

@@ -19,6 +19,14 @@ import {
   togglePromoCode,
   deletePromoCode
 } from '../payments/promo.controller.js';
+import {
+  getStaffUsers,
+  postStaffUser,
+  putStaffFeatures,
+  putStaffEvents,
+  putStaffStatus,
+  deleteStaff
+} from '../staff/staffUser.controller.js';
 import { requireAuth, requireSuperAuth } from '../../middleware/auth.js';
 
 export const adminRouter = Router();
@@ -33,6 +41,14 @@ adminRouter.post('/promo-codes', requireSuperAuth, createPromoCode);
 adminRouter.put('/promo-codes/:id', requireSuperAuth, updatePromoCode);
 adminRouter.patch('/promo-codes/:id/toggle', requireSuperAuth, togglePromoCode);
 adminRouter.delete('/promo-codes/:id', requireSuperAuth, deletePromoCode);
+
+// Team & Staff Access Management (Super Admin Only)
+adminRouter.get('/staff-users', requireSuperAuth, getStaffUsers);
+adminRouter.post('/staff-users', requireSuperAuth, postStaffUser);
+adminRouter.put('/staff-users/:id/features', requireSuperAuth, putStaffFeatures);
+adminRouter.put('/staff-users/:id/events', requireSuperAuth, putStaffEvents);
+adminRouter.put('/staff-users/:id/status', requireSuperAuth, putStaffStatus);
+adminRouter.delete('/staff-users/:id', requireSuperAuth, deleteStaff);
 
 // System, Resources, Backups & Destructive Actions (Super Admin Only)
 adminRouter.get('/system/resources', requireSuperAuth, getSystemResources);

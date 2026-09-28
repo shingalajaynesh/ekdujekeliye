@@ -9,11 +9,23 @@ import {
   staffVipIssue,
   getStaffWhatsappStatus
 } from './staff.controller.js';
+import {
+  postQuickPin,
+  unlockWithQuickPin,
+  postPasskeyRegister,
+  unlockWithPasskey
+} from './staffUser.controller.js';
 
 export const staffRouter = Router();
 
 // Staff authentication
 staffRouter.post('/login', staffLogin);
+
+// Fast Biometric & Quick PIN Unlock Endpoints
+staffRouter.post('/quick-pin/set', requireStaffAuth, postQuickPin);
+staffRouter.post('/quick-pin/unlock', unlockWithQuickPin);
+staffRouter.post('/passkey/register', requireStaffAuth, postPasskeyRegister);
+staffRouter.post('/passkey/unlock', unlockWithPasskey);
 
 // Protected Staff Endpoints
 staffRouter.get('/events', requireStaffAuth, getStaffEvents);

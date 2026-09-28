@@ -1,7 +1,5 @@
-'use client';
-
-import { AdminApp } from '../../features/admin/AdminApp';
+import { notFound } from 'next/navigation';
 
 export default function StaffPage() {
-  return <AdminApp initialSection="registrations" isStaffPortal={true} />;
+  notFound();
 }

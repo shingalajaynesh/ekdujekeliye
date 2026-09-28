@@ -24,6 +24,7 @@ import { ActivitiesManagementPage } from './activities/ActivitiesManagementPage'
 import { BatchExportModal } from '../admin/reports/BatchExportModal';
 import { settingsApi } from '../../services/admin/settingsApi';
 import { apiClient } from '../../services/apiClient';
+import { QuickUnlockModal } from '../admin/auth/QuickUnlockModal';
 import toast from 'react-hot-toast';
 
 const SuperAdminAppContent = () => {
@@ -34,14 +35,57 @@ const SuperAdminAppContent = () => {
     role,
     setRole,
     activeSection,
+    logout,
     refreshPrograms
   } = useAdmin();
 
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [showExportModal, setShowExportModal] = useState(false);
+  const [isLocked, setIsLocked] = useState(false);
+  const [lockedUser, setLockedUser] = useState<any>(null);
 
   useEffect(() => {
     const checkSavedSession = async () => {
+      // 1. Check for modern 21-day JWT session token (edkl_staff_token)
+      const savedToken = typeof window !== 'undefined'
+        ? (localStorage.getItem('edkl_staff_token') || sessionStorage.getItem('edkl_staff_token'))
+        : null;
+
+      if (savedToken) {
+        try {
+          const res = await apiClient<{ authenticated: boolean; user?: any }>('/api/auth/me', {
+            headers: { Authorization: `Bearer ${savedToken}` },
+            skipCache: true
+          });
+          if (res.authenticated && res.user) {
+            const roleStr = res.user.role === 'SUPER_ADMIN' ? 'superadmin' : res.user.role === 'STAFF' ? 'staff' : 'admin';
+            setRole(roleStr as any);
+            setIsAuthenticated(true);
+            setLockedUser(res.user);
+
+            // Check 24-hour fast lock window
+            const nowSeconds = Math.floor(Date.now() / 1000);
+            if (res.user.unlockedUntil && res.user.unlockedUntil < nowSeconds) {
+              setIsLocked(true);
+            } else {
+              setIsLocked(false);
+            }
+
+            if (typeof window !== 'undefined') {
+              if (res.user.phone) localStorage.setItem('edkl_staff_phone', res.user.phone);
+              if (res.user.name) localStorage.setItem('edkl_staff_name', res.user.name);
+              if (res.user.role) localStorage.setItem('edkl_staff_role', res.user.role);
+            }
+
+            setCheckingAuth(false);
+            return;
+          }
+        } catch {
+          // Token invalid/expired - continue to password check
+        }
+      }
+
+      // 2. Legacy / Master password fallback
       const savedPass = typeof window !== 'undefined'
         ? (sessionStorage.getItem('superAdminPassword') || sessionStorage.getItem('adminPassword') || localStorage.getItem('adminPassword'))
         : null;
@@ -79,7 +123,21 @@ const SuperAdminAppContent = () => {
     };
 
     checkSavedSession();
-  }, []);
+  }, [setIsAuthenticated, setPassword, setRole]);
+
+  const handleFastUnlock = (updatedToken: string, user: any) => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('edkl_staff_token', updatedToken);
+      sessionStorage.setItem('edkl_staff_token', updatedToken);
+      if (user?.phone) localStorage.setItem('edkl_staff_phone', user.phone);
+      if (user?.name) localStorage.setItem('edkl_staff_name', user.name);
+      if (user?.role) localStorage.setItem('edkl_staff_role', user.role);
+    }
+    setIsLocked(false);
+    setLockedUser(user);
+    setIsAuthenticated(true);
+    refreshPrograms();
+  };
 
   const handleClearAllData = async () => {
     if (!confirm('DANGER: Are you sure you want to completely wipe all submissions? This cannot be undone.')) {
@@ -112,6 +170,19 @@ const SuperAdminAppContent = () => {
     return <AdminLogin isSuperAdmin={true} />;
   }
 
+  if (isLocked) {
+    return (
+      <QuickUnlockModal
+        isOpen={true}
+        onUnlocked={handleFastUnlock}
+        onSwitchAccount={logout}
+        staffName={lockedUser?.name}
+        staffPhone={lockedUser?.phone}
+        staffRole={lockedUser?.role}
+      />
+    );
+  }
+
   // Strict Super Admin Access Guard
   if (role !== 'superadmin') {
     return (
@@ -126,10 +197,10 @@ const SuperAdminAppContent = () => {
           </p>
           <div className="pt-2">
             <a
-              href="/admin"
+              href="/1908/admin"
               className="inline-block px-5 py-2.5 bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white font-bold text-xs rounded-xl shadow-md transition-all"
             >
-              Return to Event Operations (/admin)
+              Return to Event Operations (/1908/admin)
             </a>
           </div>
         </div>

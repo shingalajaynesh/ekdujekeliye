@@ -300,6 +300,8 @@ export const AdminProvider = ({
       localStorage.removeItem('staffRole');
       localStorage.removeItem('superAdminPassword');
       localStorage.removeItem('superAdminRole');
+      localStorage.removeItem('edkl_staff_token');
+      sessionStorage.removeItem('edkl_staff_token');
     }
     setPassword('');
     setIsAuthenticated(false);
