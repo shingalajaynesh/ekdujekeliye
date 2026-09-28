@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { env, getMetaGraphApiUrl, normalizePhoneNumber, maskSecret } from '../../config/env.js';
 import { OtpVerification } from '../../models/OtpVerification.js';
 import { Registration } from '../../models/Registration.js';
+import { StaffUser } from '../../models/StaffUser.js';
 import { getOct25Database } from '../../db/megaEventDb.js';
 
 const AUTH_SECRET = env.STAFF_SESSION_SECRET || 'edkl_secure_jwt_session_secret_2026';
@@ -105,9 +106,21 @@ export async function sendWhatsappOtpMessage(rawPhone, otp) {
   const cleanPhone = digits.length === 10 ? `91${digits}` : digits;
   const maskedPhone = cleanPhone.replace(/(\d{4})\d{4}(\d{2})/, '$1****$2');
 
-  // Allow live dispatch if in production OR if recipient is in WHATSAPP_TEST_RECIPIENTS (excluding automated test runners)
+  // Allow live dispatch if in production OR if recipient is in WHATSAPP_TEST_RECIPIENTS or is an active StaffUser (excluding automated test runners)
   const isTestRunner = typeof process !== 'undefined' && Array.isArray(process.argv) && process.argv.some(arg => typeof arg === 'string' && (arg.includes('tests/') || arg.includes('tests\\')));
-  const isTestAllowlisted = !isTestRunner && env.WHATSAPP_TEST_RECIPIENTS && env.WHATSAPP_TEST_RECIPIENTS.includes(cleanPhone);
+
+  let isStaffMember = false;
+  if (!isTestRunner) {
+    try {
+      const raw10 = digits.slice(-10);
+      isStaffMember = Boolean(await StaffUser.exists({ phone: raw10, status: 'ACTIVE' }));
+    } catch (_) {}
+  }
+
+  const isTestAllowlisted = !isTestRunner && (
+    (env.WHATSAPP_TEST_RECIPIENTS && env.WHATSAPP_TEST_RECIPIENTS.includes(cleanPhone)) ||
+    isStaffMember
+  );
   const shouldMock = (env.WHATSAPP_MODE === 'mock' || env.APP_ENV !== 'production') && !isTestAllowlisted;
 
   // 1. Development / Mock Mode (only for non-whitelisted test numbers)

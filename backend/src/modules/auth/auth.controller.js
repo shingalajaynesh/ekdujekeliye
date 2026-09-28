@@ -36,7 +36,7 @@ export const sendOtp = async (req, res) => {
       const isEnvAdmin = isAuthorizedAdminPhone(cleanPhone);
       if (!dbStaff && !isEnvStaff && !isEnvAdmin) {
         return res.status(403).json({
-          error: 'This mobile number is not registered for Staff or Admin access. Please ask the Super Admin to add your mobile number in the Team Portal.'
+          error: 'This mobile number is not registered for Staff or Admin access. Please contact your Administrator to register your account.'
         });
       }
     }
@@ -76,6 +76,12 @@ export const sendOtp = async (req, res) => {
     });
 
     const dispatchResult = await sendWhatsappOtpMessage(normalizedIdentifier, otp);
+
+    if (!dispatchResult.success) {
+      return res.status(502).json({
+        error: dispatchResult.error || 'Failed to dispatch WhatsApp verification code. Please check that WhatsApp is active on this phone number.'
+      });
+    }
 
     const responsePayload = {
       success: true,
