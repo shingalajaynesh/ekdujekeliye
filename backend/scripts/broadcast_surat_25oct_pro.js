@@ -53,7 +53,9 @@ function loadState(templateName) {
 }
 
 function saveState(state) {
-  fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 2), 'utf8');
+  const tmp = STATE_FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(state, null, 2), 'utf8');
+  fs.renameSync(tmp, STATE_FILE);
 }
 
 async function sendTemplateMessageWithRetry(recipientPhone, templateName = TEMPLATE_NAME, maxRetries = 3) {
