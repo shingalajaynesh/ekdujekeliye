@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { API_BASE_URL } from '../../config';
+import { apiClient } from '../../services/apiClient';
 import { DollarSignIcon, DownloadIcon, RefreshCwIcon } from '../Icons';
 import { FinanceOverviewData, VerifiedTransactionItem, PendingTransactionItem, UnmatchedCreditItem } from '../../types/finance';
 import toast from 'react-hot-toast';
@@ -59,15 +60,14 @@ export const FinanceOverview = ({
   const fetchFinance = useCallback(async (showLoading = false) => {
     try {
       if (showLoading) setLoading(true);
-      const url = selectedProgramId && selectedProgramId !== 'all'
-        ? `${API_BASE_URL}/api/finance/overview?programId=${encodeURIComponent(selectedProgramId)}`
-        : `${API_BASE_URL}/api/finance/overview`;
+      const endpoint = selectedProgramId && selectedProgramId !== 'all'
+        ? `/api/finance/overview?programId=${encodeURIComponent(selectedProgramId)}`
+        : '/api/finance/overview';
 
-      const res = await fetch(url, {
-        headers: { Authorization: `Bearer ${authPassword}` }
+      const result = await apiClient<any>(endpoint, {
+        authPassword: authPassword || undefined,
+        skipCache: true
       });
-      if (!res.ok) throw new Error('Failed to load financial records.');
-      const result = await res.json();
       const raw = result.summary || result;
 
       const gross = raw.totalCapturedRevenue ?? raw.grossRevenue ?? 0;
@@ -124,9 +124,10 @@ export const FinanceOverview = ({
   const handleDownloadOfficialAuditPdf = async () => {
     try {
       setDownloadingPdf(true);
-      const url = `${API_BASE_URL}/api/finance/audit-pdf?auth_token=${encodeURIComponent(authPassword)}`;
+      const token = authPassword || (typeof window !== 'undefined' ? (sessionStorage.getItem('superAdminPassword') || localStorage.getItem('edkl_staff_token') || sessionStorage.getItem('edkl_staff_token') || '') : '');
+      const url = `${API_BASE_URL}/api/finance/audit-pdf${token ? `?auth_token=${encodeURIComponent(token)}` : ''}`;
       const res = await fetch(url, {
-        headers: { Authorization: `Bearer ${authPassword}` }
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
       if (!res.ok) throw new Error('Official Audit PDF is not available. Please verify server scripts.');
       const blob = await res.blob();

@@ -144,13 +144,18 @@ export const requireSuperAuth = (req, res, next) => {
       };
       return next();
     }
+    return res.status(403).json({ error: 'Forbidden: Super Administrator privileges are strictly reserved for +91 8320594829.' });
+  }
+
+  if (staffSession) {
+    return res.status(403).json({ error: 'Forbidden: Super Administrator privileges required.' });
   }
 
   if (token === env.ADMIN_PASSWORD || (env.STAFF_PASSWORD && token === env.STAFF_PASSWORD)) {
     return res.status(403).json({ error: 'Forbidden: Super Administrator privileges required.' });
   }
 
-  return res.status(403).json({ error: 'Forbidden: Super Administrator privileges are strictly reserved for authorized administrators (+91 8320594829 / +91 9924904555).' });
+  return res.status(401).json({ error: 'Unauthorized: Invalid or expired authentication credentials.' });
 };
 
 /**

@@ -55,6 +55,7 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
           if (res.authenticated && res.user) {
             const roleStr = res.user.role === 'SUPER_ADMIN' ? 'superadmin' : res.user.role === 'STAFF' ? 'staff' : 'admin';
             const effectiveRole = isStaffPortal ? 'staff' : roleStr;
+            setPassword(savedToken);
             setRole(effectiveRole as any);
             setIsAuthenticated(true);
             setLockedUser(res.user);

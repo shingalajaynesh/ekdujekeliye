@@ -59,9 +59,10 @@ const SuperAdminAppContent = () => {
           });
           if (res.authenticated && res.user) {
             const cleanPhone = String(res.user.phone || res.user.identifier || '').replace(/\D/g, '').slice(-10);
-            const isAuthorizedSuper = (res.user.role === 'SUPER_ADMIN' && ['8320594829', '9924904555'].includes(cleanPhone)) || res.user.identifier === 'admin';
+            const isAuthorizedSuper = (res.user.role === 'SUPER_ADMIN' && cleanPhone === '8320594829') || res.user.identifier === 'admin';
 
             if (isAuthorizedSuper) {
+              setPassword(savedToken);
               setRole('superadmin');
               setIsAuthenticated(true);
               setLockedUser(res.user);
@@ -187,8 +188,8 @@ const SuperAdminAppContent = () => {
     );
   }
 
-  // Strict Super Admin Access Guard: authorized phones or master password can access
-  const isSuperPhone = !lockedUser?.phone || ['8320594829', '9924904555'].includes(String(lockedUser.phone).replace(/\D/g, '').slice(-10));
+  // Strict Super Admin Access Guard: only 8320594829 or master password can access
+  const isSuperPhone = !lockedUser?.phone || String(lockedUser.phone).replace(/\D/g, '').slice(-10) === '8320594829';
   if (role !== 'superadmin' || !isSuperPhone) {
     return (
       <div className="min-h-screen bg-[#FAF9F6] flex flex-col items-center justify-center p-6 text-center space-y-4">
@@ -198,7 +199,7 @@ const SuperAdminAppContent = () => {
           </div>
           <h2 className="text-lg font-extrabold text-slate-900">Access Denied</h2>
           <p className="text-xs text-slate-600 font-medium leading-relaxed">
-            Super Administrator privileges are strictly reserved for authorized administrators. Your account is authorized for event operations.
+            Super Administrator privileges are strictly reserved for <strong>+91 8320594829</strong>. Your account is authorized for event operations.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-2 pt-2">
             <a

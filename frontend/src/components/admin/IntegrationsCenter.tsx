@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { API_BASE_URL } from '../../config';
+import { apiClient } from '../../services/apiClient';
 import { ShieldCheckIcon, RefreshCwIcon } from '../Icons';
 import { formatToDDMMYYYY } from '../../utils/dateFormat';
 
@@ -54,11 +55,10 @@ export const IntegrationsCenter = ({ authPassword }: { authPassword: string }) =
   const fetchIntegrations = useCallback(async (showLoading = false) => {
     try {
       if (showLoading) setLoading(true);
-      const res = await fetch(`${API_BASE_URL}/api/admin/system/integrations`, {
-        headers: { Authorization: `Bearer ${authPassword}` }
+      const result = await apiClient<{ integrations: IntegrationsData }>('/api/admin/system/integrations', {
+        authPassword: authPassword || undefined,
+        skipCache: true
       });
-      if (!res.ok) throw new Error('Failed to retrieve integrations status.');
-      const result = await res.json();
       setData(result.integrations);
       setError(null);
     } catch (err: unknown) {

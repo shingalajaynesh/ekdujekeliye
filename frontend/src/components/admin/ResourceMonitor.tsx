@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { API_BASE_URL } from '../../config';
+import { apiClient } from '../../services/apiClient';
 import { RefreshCwIcon, ActivityIcon, DownloadIcon, ShieldCheckIcon, AlertTriangleIcon } from '../Icons';
 import toast from 'react-hot-toast';
 
@@ -65,11 +66,10 @@ export const ResourceMonitor = ({ authPassword }: { authPassword: string }) => {
   const fetchResources = useCallback(async (showLoading = false) => {
     try {
       if (showLoading) setLoading(true);
-      const res = await fetch(`${API_BASE_URL}/api/admin/system/resources`, {
-        headers: { Authorization: `Bearer ${authPassword}` }
+      const result = await apiClient<ResourceData>('/api/admin/system/resources', {
+        authPassword: authPassword || undefined,
+        skipCache: true
       });
-      if (!res.ok) throw new Error('Failed to fetch system metrics. Ensure Super Admin privileges.');
-      const result = await res.json();
       setData(result);
       setError(null);
     } catch (err: unknown) {
@@ -87,18 +87,13 @@ export const ResourceMonitor = ({ authPassword }: { authPassword: string }) => {
     try {
       setBackingUp(true);
       setBackupResult(null);
-      const res = await fetch(`${API_BASE_URL}/api/admin/system/backup`, {
+      const result = await apiClient<{ manifest?: BackupManifest; [key: string]: any }>('/api/admin/system/backup', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${authPassword}` }
+        authPassword: authPassword || undefined
       });
-      const result = await res.json();
-      if (res.ok) {
-        setBackupResult(result.manifest || result);
-        toast.success('Backup archive created successfully!');
-        fetchResources();
-      } else {
-        toast.error(result.error || 'Backup creation failed.');
-      }
+      setBackupResult(result.manifest || result);
+      toast.success('Backup archive created successfully!');
+      fetchResources();
     } catch (err: unknown) {
       toast.error(err instanceof Error ? `Error running backup: ${err.message}` : 'Error running backup.');
     } finally {

@@ -32,7 +32,7 @@ export const sendOtp = async (req, res) => {
     // Strict Authorization: Verify phone number eligibility for privileged roles
     if (purpose === 'SUPER_ADMIN_LOGIN') {
       if (!isSuperAdminPhone(cleanPhone)) {
-        const errorMsg = 'Access Denied: Super Administrator access is strictly reserved for authorized administrators (+91 8320594829 / +91 9924904555). For Staff and Admin access, please visit /1908/admin or /1908/staff.';
+        const errorMsg = 'Access Denied: Super Administrator access is strictly reserved for +91 8320594829. For Staff and Admin access, please visit /1908/admin or /1908/staff.';
         return res.status(403).json({
           error: errorMsg,
           message: errorMsg
@@ -204,7 +204,7 @@ export const verifyOtp = async (req, res) => {
     if (effectivePurpose === 'SUPER_ADMIN_LOGIN' || purpose === 'SUPER_ADMIN_LOGIN') {
       if (!isSuperAdminPhone(cleanPhone)) {
         return res.status(403).json({
-          error: 'Access Denied: Only authorized Super Administrators (+91 8320594829 / +91 9924904555) can log in as Super Admin.'
+          error: 'Access Denied: Only the authorized Super Administrator (+91 8320594829) can log in as Super Admin.'
         });
       }
       role = 'SUPER_ADMIN';
