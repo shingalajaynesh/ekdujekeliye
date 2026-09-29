@@ -284,11 +284,17 @@ function LoginContent() {
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <label className="block text-xs font-bold uppercase tracking-wider text-stone-700">
-                        Registered Mobile Number
+                        {(redirectTarget.includes('/pass/') || redirectTarget.includes('/invitation/'))
+                          ? 'Mobile Number'
+                          : 'Registered Mobile Number'}
                       </label>
-                      {(redirectTarget.includes('/pass/') || redirectTarget.includes('/invitation/')) && (
-                        <span className="text-[10px] text-rose-600 font-semibold">
-                          Husband or Wife Phone
+                      {(redirectTarget.includes('/pass/') || redirectTarget.includes('/invitation/')) ? (
+                        <span className="text-[10px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md font-semibold">
+                          Any Mobile Number (Couple, Family or Guest)
+                        </span>
+                      ) : (
+                        <span className="text-[10px] text-stone-500 font-semibold">
+                          Husband, Wife or Booking Phone
                         </span>
                       )}
                     </div>

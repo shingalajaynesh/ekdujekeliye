@@ -7,6 +7,7 @@ import { env } from '../../config/env.js';
 import { formatToDDMMYYYY } from '../../utils/dateFormat.js';
 import { getOct25Database } from '../../db/megaEventDb.js';
 import { verifySessionToken, createSessionToken } from '../auth/auth.service.js';
+import { AuditLog } from '../../models/AuditLog.js';
 
 /**
  * Get Digital Pass Details by Inquiry ID
@@ -120,37 +121,60 @@ export async function getPassDetails(req, res) {
           if (['SUPER_ADMIN', 'EVENT_ADMIN', 'STAFF'].includes(decoded.role)) {
             isAuthorized = true;
           } else if (decoded.role === 'ATTENDEE') {
-            if (decoded.inquiryId && (
-              decoded.inquiryId.toUpperCase() === cleanInquiryId ||
-              (submission.previousInquiryId && decoded.inquiryId.toUpperCase() === submission.previousInquiryId.toUpperCase())
-            )) {
-              isAuthorized = true;
-            } else if (decoded.phone || decoded.identifier) {
-              const cleanUserPhone = String(decoded.phone || decoded.identifier || '').replace(/\D/g, '').slice(-10);
-              const subPhones = [
-                submission.phoneNumber,
-                submission.husband?.phone,
-                submission.husband?.normalizedPhone,
-                submission.wife?.phone,
-                submission.wife?.normalizedPhone,
-                submission.partner1?.phone,
-                submission.partner2?.phone
-              ].filter(Boolean).map(p => String(p).replace(/\D/g, '').slice(-10));
-              if (cleanUserPhone && subPhones.includes(cleanUserPhone)) {
-                isAuthorized = true;
-              }
-            } else if (decoded.email) {
-              const cleanUserEmail = decoded.email.trim().toLowerCase();
-              const subEmails = [
-                submission.email,
-                submission.husband?.email,
-                submission.wife?.email,
-                submission.partner1?.email,
-                submission.partner2?.email
-              ].filter(Boolean).map(e => String(e).trim().toLowerCase());
-              if (subEmails.includes(cleanUserEmail)) {
-                isAuthorized = true;
-              }
+            const cleanUserPhone = String(decoded.phone || decoded.identifier || '').replace(/\D/g, '').slice(-10);
+            const cleanUserEmail = decoded.email ? decoded.email.trim().toLowerCase() : '';
+
+            const subPhones = [
+              submission.phoneNumber,
+              submission.husband?.phone,
+              submission.husband?.normalizedPhone,
+              submission.wife?.phone,
+              submission.wife?.normalizedPhone,
+              submission.partner1?.phone,
+              submission.partner2?.phone
+            ].filter(Boolean).map(p => String(p).replace(/\D/g, '').slice(-10));
+
+            const subEmails = [
+              submission.email,
+              submission.husband?.email,
+              submission.wife?.email,
+              submission.partner1?.email,
+              submission.partner2?.email
+            ].filter(Boolean).map(e => String(e).trim().toLowerCase());
+
+            const isMatchedInquiry = Boolean(
+              decoded.inquiryId && (
+                decoded.inquiryId.toUpperCase() === cleanInquiryId ||
+                (submission.previousInquiryId && decoded.inquiryId.toUpperCase() === submission.previousInquiryId.toUpperCase())
+              )
+            );
+            const isMatchedPhone = Boolean(cleanUserPhone && subPhones.includes(cleanUserPhone));
+            const isMatchedEmail = Boolean(cleanUserEmail && subEmails.includes(cleanUserEmail));
+            const isRegisteredCouple = isMatchedInquiry || isMatchedPhone || isMatchedEmail;
+
+            // Direct pass links can be opened by anyone holding the link with any verified phone number
+            isAuthorized = true;
+
+            // Outer Number Telemetry: If an external number views the pass, record in AuditLog for Super Admin
+            if (!isRegisteredCouple && (cleanUserPhone || cleanUserEmail)) {
+              AuditLog.create({
+                userId: cleanUserPhone || 'outer_visitor',
+                role: 'OUTER_VIEWER',
+                eventId: submission.programId || 'unknown',
+                action: 'PASS_VIEW_OUTER_NUMBER',
+                entityType: 'Pass',
+                entityId: cleanInquiryId,
+                metadata: {
+                  viewerPhone: cleanUserPhone || '',
+                  viewerEmail: cleanUserEmail || null,
+                  inquiryId: cleanInquiryId,
+                  coupleName: `${submission.husbandName || ''} & ${submission.wifeName || ''} ${submission.surname || ''}`.trim(),
+                  registeredPhone: submission.phoneNumber || '',
+                  viewedAt: new Date()
+                },
+                ip: req.ip || req.connection?.remoteAddress,
+                userAgent: req.headers['user-agent']
+              }).catch(err => console.warn('[Pass Audit Log Error]:', err.message));
             }
           }
         }
@@ -175,13 +199,9 @@ export async function getPassDetails(req, res) {
         if (['SUPER_ADMIN', 'EVENT_ADMIN', 'STAFF'].includes(decodedFromQuery.role)) {
           isAuthorized = true;
         } else if (decodedFromQuery.role === 'ATTENDEE') {
-          if (decodedFromQuery.inquiryId && (
-            decodedFromQuery.inquiryId.toUpperCase() === cleanInquiryId ||
-            (submission.previousInquiryId && decodedFromQuery.inquiryId.toUpperCase() === submission.previousInquiryId.toUpperCase())
-          )) {
-            isAuthorized = true;
-          }
+          isAuthorized = true;
           const cleanUserPhone = String(decodedFromQuery.phone || decodedFromQuery.identifier || '').replace(/\D/g, '').slice(-10);
+          const cleanUserEmail = String(decodedFromQuery.email || '').trim().toLowerCase();
           const subPhones = [
             submission.phoneNumber,
             submission.husband?.phone,
@@ -191,8 +211,43 @@ export async function getPassDetails(req, res) {
             submission.partner1?.phone,
             submission.partner2?.phone
           ].filter(Boolean).map(p => String(p).replace(/\D/g, '').slice(-10));
-          if (cleanUserPhone && subPhones.includes(cleanUserPhone)) {
-            isAuthorized = true;
+          const subEmails = [
+            submission.email,
+            submission.husband?.email,
+            submission.wife?.email,
+            submission.partner1?.email,
+            submission.partner2?.email
+          ].filter(Boolean).map(e => String(e).trim().toLowerCase());
+
+          const isMatchedInquiry = Boolean(
+            decodedFromQuery.inquiryId && (
+              decodedFromQuery.inquiryId.toUpperCase() === cleanInquiryId ||
+              (submission.previousInquiryId && decodedFromQuery.inquiryId.toUpperCase() === submission.previousInquiryId.toUpperCase())
+            )
+          );
+          const isMatchedPhone = Boolean(cleanUserPhone && subPhones.includes(cleanUserPhone));
+          const isMatchedEmail = Boolean(cleanUserEmail && subEmails.includes(cleanUserEmail));
+          const isRegisteredCouple = isMatchedInquiry || isMatchedPhone || isMatchedEmail;
+
+          if (!isRegisteredCouple && (cleanUserPhone || cleanUserEmail)) {
+            AuditLog.create({
+              userId: cleanUserPhone || 'outer_visitor',
+              role: 'OUTER_VIEWER',
+              eventId: submission.programId || 'unknown',
+              action: 'PASS_VIEW_OUTER_NUMBER',
+              entityType: 'Pass',
+              entityId: cleanInquiryId,
+              metadata: {
+                viewerPhone: cleanUserPhone || '',
+                viewerEmail: cleanUserEmail || null,
+                inquiryId: cleanInquiryId,
+                coupleName: `${submission.husbandName || ''} & ${submission.wifeName || ''} ${submission.surname || ''}`.trim(),
+                registeredPhone: submission.phoneNumber || '',
+                viewedAt: new Date()
+              },
+              ip: req.ip || req.connection?.remoteAddress,
+              userAgent: req.headers['user-agent']
+            }).catch(err => console.warn('[Pass Audit Log Error]:', err.message));
           }
         }
       }
@@ -208,8 +263,8 @@ export async function getPassDetails(req, res) {
       }
     }
 
-    // If opening from a verified WhatsApp link, establish a 21-day device session!
-    if (isAuthorized) {
+    // If opening from a verified WhatsApp link without an existing session, establish 21-day device session
+    if (isAuthorized && !sessionCandidate && tokenQuery) {
       try {
         const session = createSessionToken({
           role: 'ATTENDEE',

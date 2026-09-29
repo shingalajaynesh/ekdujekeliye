@@ -33,8 +33,9 @@ export function GuinnessRecordModal({ isOpen, onClose, event }: GuinnessRecordMo
     };
     window.addEventListener('keydown', handleKeyDown);
 
-    // Prevent body scrolling behind modal & compensate for scrollbar width
-    const originalOverflow = document.body.style.overflow;
+    // Prevent both html and body scrolling behind modal & compensate for scrollbar width
+    const originalBodyOverflow = document.body.style.overflow;
+    const originalHtmlOverflow = document.documentElement.style.overflow;
     const originalPaddingRight = document.body.style.paddingRight;
     const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
 
@@ -42,10 +43,22 @@ export function GuinnessRecordModal({ isOpen, onClose, event }: GuinnessRecordMo
       document.body.style.paddingRight = `${scrollbarWidth}px`;
     }
     document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+
+    // Touch event guard for mobile devices to prevent background page scroll bleed
+    const handleTouchMove = (e: TouchEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target?.closest('.gwr-scroll-body')) {
+        e.preventDefault();
+      }
+    };
+    document.addEventListener('touchmove', handleTouchMove, { passive: false });
 
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = originalOverflow;
+      document.removeEventListener('touchmove', handleTouchMove);
+      document.body.style.overflow = originalBodyOverflow;
+      document.documentElement.style.overflow = originalHtmlOverflow;
       document.body.style.paddingRight = originalPaddingRight;
     };
   }, [isOpen, onClose]);
@@ -63,14 +76,14 @@ export function GuinnessRecordModal({ isOpen, onClose, event }: GuinnessRecordMo
 
   const modalContent = (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto overscroll-contain animate-in fade-in duration-200"
+      className="fixed inset-0 z-[99999] flex items-center justify-center p-2.5 sm:p-4 overflow-hidden select-none animate-in fade-in duration-200"
       role="dialog"
       aria-modal="true"
       aria-labelledby="gwr-modal-title"
     >
       {/* Dimmed Backdrop */}
       <div
-        className="fixed inset-0 bg-stone-950/75 backdrop-blur-sm transition-opacity cursor-pointer touch-none"
+        className="fixed inset-0 bg-stone-950/80 backdrop-blur-md transition-opacity cursor-pointer touch-none"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -121,7 +134,7 @@ export function GuinnessRecordModal({ isOpen, onClose, event }: GuinnessRecordMo
         </div>
 
         {/* Modal Body: Scrollable */}
-        <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-4 sm:space-y-5">
+        <div className="gwr-scroll-body flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-4 sm:space-y-5">
           {/* Official Verification Statement */}
           <div className="p-3 sm:p-4 bg-rose-50/60 border border-rose-200 rounded-xl sm:rounded-2xl space-y-1 sm:space-y-1.5">
             <div className="flex items-center gap-1.5 sm:gap-2">

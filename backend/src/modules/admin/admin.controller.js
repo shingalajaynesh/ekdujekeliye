@@ -11,6 +11,7 @@ import { env } from '../../config/env.js';
 import { runDatabaseBackup } from '../../jobs/backup.job.js';
 import { eventService } from '../events/event.service.js';
 import { resolveModelsForEvent, getOct25Database } from '../../db/megaEventDb.js';
+import { AuditLog } from '../../models/AuditLog.js';
 
 // Cached monitoring stats
 let dbStatsCache = null;
@@ -1246,3 +1247,63 @@ export const getSuperAdminDashboardSummary = async (req, res) => {
     res.status(500).json({ error: 'Server error fetching super admin dashboard summary.' });
   }
 };
+
+/**
+ * Super Admin: Query external/outer number pass access logs
+ * Provides full security telemetry on who viewed passes with non-registered numbers
+ */
+export const getPassViewAuditLogs = async (req, res) => {
+  try {
+    const page = Math.max(1, parseInt(req.query.page) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 50));
+    const skip = (page - 1) * limit;
+
+    const query = { action: 'PASS_VIEW_OUTER_NUMBER' };
+
+    if (req.query.eventId && req.query.eventId !== 'all') {
+      query.eventId = req.query.eventId;
+    }
+
+    if (req.query.search) {
+      const searchRegex = new RegExp(req.query.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      query.$or = [
+        { 'metadata.viewerPhone': searchRegex },
+        { 'metadata.inquiryId': searchRegex },
+        { 'metadata.coupleName': searchRegex },
+        { 'metadata.registeredPhone': searchRegex }
+      ];
+    }
+
+    const [logs, total] = await Promise.all([
+      AuditLog.find(query)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      AuditLog.countDocuments(query)
+    ]);
+
+    res.json({
+      success: true,
+      logs: logs.map(l => ({
+        id: l._id,
+        viewerPhone: l.metadata?.viewerPhone || l.userId || 'Unknown',
+        viewerEmail: l.metadata?.viewerEmail || null,
+        inquiryId: l.entityId || l.metadata?.inquiryId,
+        coupleName: l.metadata?.coupleName || '—',
+        registeredPhone: l.metadata?.registeredPhone || '—',
+        eventId: l.eventId || '—',
+        ip: l.ip || '—',
+        userAgent: l.userAgent || '—',
+        createdAt: l.createdAt
+      })),
+      total,
+      page,
+      pages: Math.ceil(total / limit)
+    });
+  } catch (err) {
+    console.error('Error fetching pass view audit logs:', err);
+    res.status(500).json({ error: 'Server error fetching pass view audit logs.' });
+  }
+};
+

@@ -6,6 +6,7 @@ import { dashboardApi, DashboardSummary, TierStat } from '../../../services/admi
 import { settingsApi } from '../../../services/admin/settingsApi';
 import { DatabaseStats } from '../../../types';
 import { ExecutiveOperationsDashboard } from '../../admin/dashboard/components/ExecutiveOperationsDashboard';
+import { PassViewAuditTelemetry } from './PassViewAuditTelemetry';
 import { formatToDDMMYYYY } from '../../../utils/dateFormat';
 
 export const SuperAdminDashboard = () => {
@@ -166,6 +167,9 @@ export const SuperAdminDashboard = () => {
         photosMissing={photosMissing}
         isSuperAdmin={true}
       />
+
+      {/* External Pass Access Telemetry */}
+      <PassViewAuditTelemetry selectedEventId={selectedProgramId} />
     </div>
   );
 };

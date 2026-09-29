@@ -13,6 +13,8 @@ export function useAttendeeDashboard() {
   const [data, setData] = useState<AttendeeDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [isOuterNumber, setIsOuterNumber] = useState(false);
+  const [outerPhone, setOuterPhone] = useState('');
   const [activeSection, setSection] = useState<DashboardSection>('home');
   const [searchQuery, setSearchQuery] = useState('');
   const requestId = useRef(0);
@@ -53,9 +55,18 @@ export function useAttendeeDashboard() {
             }
           };
         });
-      } catch (err) {
+      } catch (err: any) {
         if (id !== requestId.current) return;
-        if (err instanceof ApiError && err.status === 401) router.replace('/login');
+        if (err instanceof ApiError && err.status === 401) {
+          router.replace('/login');
+          return;
+        }
+        if (err instanceof ApiError && (err.status === 403 || err.data?.isOuterNumber || (err.message && err.message.includes('DASHBOARD_ACCESS_RESTRICTED')))) {
+          setIsOuterNumber(true);
+          setOuterPhone(err.data?.phone || '');
+          setError(err.data?.message || err.message || 'The attendee dashboard is reserved for registered couple accounts.');
+          return;
+        }
         setError(err instanceof Error ? err.message : 'Unable to load your account.');
       } finally {
         if (id === requestId.current) setLoading(false);
@@ -115,6 +126,8 @@ export function useAttendeeDashboard() {
     data,
     loading,
     error,
+    isOuterNumber,
+    outerPhone,
     activeSection,
     setActiveSection,
     searchQuery,

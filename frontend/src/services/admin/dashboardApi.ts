@@ -98,6 +98,27 @@ export interface DashboardFilterParams {
   endDate?: string;
 }
 
+export interface PassViewAuditLog {
+  id: string;
+  viewerPhone: string;
+  viewerEmail: string | null;
+  inquiryId: string;
+  coupleName: string;
+  registeredPhone: string;
+  eventId: string;
+  ip: string;
+  userAgent: string;
+  createdAt: string;
+}
+
+export interface PassViewAuditResponse {
+  success: boolean;
+  logs: PassViewAuditLog[];
+  total: number;
+  page: number;
+  pages: number;
+}
+
 export const dashboardApi = {
   async getAdminDashboard(params?: string | DashboardFilterParams): Promise<DashboardSummary> {
     let query = '';
@@ -119,5 +140,20 @@ export const dashboardApi = {
 
   async getSuperAdminDashboard(): Promise<any> {
     return apiClient<any>('/api/super-admin/dashboard');
+  },
+
+  async getPassViewAuditLogs(params?: {
+    eventId?: string;
+    search?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<PassViewAuditResponse> {
+    const q = new URLSearchParams();
+    if (params?.eventId && params.eventId !== 'all') q.set('eventId', params.eventId);
+    if (params?.search) q.set('search', params.search);
+    if (params?.page) q.set('page', String(params.page));
+    if (params?.limit) q.set('limit', String(params.limit));
+    const str = q.toString();
+    return apiClient<PassViewAuditResponse>(`/api/admin/audit/pass-views${str ? `?${str}` : ''}`);
   }
 };

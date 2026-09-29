@@ -10,7 +10,8 @@ import {
   dismissNotification,
   clearAllData,
   getAdminDashboardSummary,
-  getSuperAdminDashboardSummary
+  getSuperAdminDashboardSummary,
+  getPassViewAuditLogs
 } from './admin.controller.js';
 import {
   listPromoCodes,
@@ -55,6 +56,7 @@ adminRouter.get('/system/resources', requireSuperAuth, getSystemResources);
 adminRouter.post('/system/backup', requireSuperAuth, triggerDatabaseBackup);
 adminRouter.get('/system/integrations', requireSuperAuth, getIntegrationsStatus);
 adminRouter.get('/db-status', requireSuperAuth, getDbStatus);
+adminRouter.get('/audit/pass-views', requireSuperAuth, getPassViewAuditLogs);
 adminRouter.post('/clear-all-data', requireSuperAuth, clearAllData);
 
 // Operational Settings & Notifications

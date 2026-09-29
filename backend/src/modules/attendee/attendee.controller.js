@@ -67,6 +67,19 @@ export async function getAttendeeDashboard(req, res) {
   try {
     const identity = sessionIdentity(req.user);
     const registrations = await findRegistrationsForUser(identity);
+
+    // Strict 4-Way Security Guard: Dashboard is strictly reserved for registered couples (Husband, Wife, Primary Contact, or Registered Email)
+    if (registrations.length === 0) {
+      return res.status(403).json({
+        success: false,
+        isOuterNumber: true,
+        phone: identity.phone,
+        email: identity.email,
+        error: 'DASHBOARD_ACCESS_RESTRICTED',
+        message: 'The attendee dashboard is reserved for registered couple accounts. Please log in with the husband or wife registered mobile number or email.'
+      });
+    }
+
     const page = Math.max(1, Math.min(10000, Math.floor(Number(req.query.page) || 1)));
     const selected = registrations.slice((page - 1) * 30, page * 30);
     const processed = [];
