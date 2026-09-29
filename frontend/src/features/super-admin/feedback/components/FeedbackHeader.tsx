@@ -56,7 +56,7 @@ export function FeedbackHeader({
               aria-label="Filter Feedback by Event Slot"
               className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-extrabold text-slate-900 focus:outline-none focus:ring-1 focus:ring-rose-800 cursor-pointer shadow-2xs"
             >
-              <option value="all">🌐 All Event Slots (તમામ સ્લોટ)</option>
+              <option value="all">All Event Slots (તમામ સ્લોટ)</option>
               {programs.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name || p.id} ({formatToDDMMYYYY(p.date) || 'TBD'})

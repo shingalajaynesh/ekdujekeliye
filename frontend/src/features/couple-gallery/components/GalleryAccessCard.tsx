@@ -2,7 +2,8 @@
 
 import React from 'react';
 import {
-  SparklesIcon,
+  CameraIcon,
+  KeyIcon,
   CheckIcon,
   ExternalLinkIcon,
   Share2Icon
@@ -27,7 +28,7 @@ export function GalleryAccessCard({
     return (
       <div className="p-5 rounded-2xl bg-amber-50 border border-amber-200 text-center space-y-3">
         <div className="w-12 h-12 bg-amber-100 text-amber-700 rounded-full flex items-center justify-center mx-auto">
-          <SparklesIcon className="w-6 h-6" />
+          <CameraIcon className="w-6 h-6" />
         </div>
         <h3 className="text-sm font-black text-amber-950">
           ફોટા તૈયાર થઈ રહ્યા છે (Photos Processing)
@@ -46,7 +47,7 @@ export function GalleryAccessCard({
         <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50/60 border-2 border-amber-300/90 shadow-sm space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-amber-900">
-              <SparklesIcon className="w-4 h-4 text-amber-600" />
+              <KeyIcon className="w-4 h-4 text-amber-600" />
               <span className="text-xs font-black uppercase tracking-wider">
                 Album Access Code (Ucode)
               </span>
@@ -83,7 +84,7 @@ export function GalleryAccessCard({
           </div>
 
           <p className="text-[11px] text-stone-600 leading-relaxed">
-            👉 ફોટા જોવા માટે નીચેના બટન પર ક્લિક કરો. જો સાઇટ પર Ucode માંગે તો આ કોડ પેસ્ટ કરો.
+            ફોટા જોવા માટે નીચેના બટન પર ક્લિક કરો. જો સાઇટ પર Ucode માંગે તો આ કોડ પેસ્ટ કરો.
           </p>
         </div>
       )}
@@ -95,7 +96,8 @@ export function GalleryAccessCard({
         rel="noopener noreferrer"
         className="w-full py-4 px-6 bg-gradient-to-r from-rose-600 via-rose-600 to-rose-700 hover:from-rose-700 hover:to-rose-800 active:scale-[0.98] text-white font-black rounded-2xl shadow-xl shadow-rose-600/30 flex items-center justify-center gap-2.5 text-sm sm:text-base transition-all cursor-pointer"
       >
-        <span>📸 Open Event Photo Album (Full Access)</span>
+        <CameraIcon className="w-5 h-5 flex-shrink-0" />
+        <span>Open Event Photo Album (Full Access)</span>
         <ExternalLinkIcon className="w-4 h-4" />
       </a>
 

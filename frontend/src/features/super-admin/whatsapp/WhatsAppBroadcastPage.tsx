@@ -353,7 +353,7 @@ export const WhatsAppBroadcastPage: React.FC = () => {
                         <span><strong>Target:</strong> {camp.audience}</span>
                         <span>•</span>
                         <span className="text-rose-600 font-semibold underline text-[11px]">
-                          {isSelected ? '✕ Click to show all campaigns' : '🔍 Click card to filter logs'}
+                          {isSelected ? 'Click to show all campaigns' : 'Click card to filter logs'}
                         </span>
                       </div>
                     </div>

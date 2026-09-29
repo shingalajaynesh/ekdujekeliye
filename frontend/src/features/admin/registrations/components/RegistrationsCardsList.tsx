@@ -10,7 +10,9 @@ import {
   PhoneIcon,
   AlertTriangleIcon,
   WhatsappIcon,
-  EditIcon
+  EditIcon,
+  CopyIcon,
+  RefreshCwIcon
 } from '../../../../components/Icons';
 import { resolveDisplayImageUrl } from '../../../../utils/mediaPresets';
 import { formatToDDMMYYYY } from '../../../../utils/dateFormat';
@@ -136,8 +138,9 @@ export const RegistrationsCardsList: React.FC<RegistrationsCardsListProps> = ({
 
                 <div className="flex items-center gap-2 flex-shrink-0 text-slate-400 text-[10px]">
                   {sub.previousInquiryId && sub.updatedAt && sub.updatedAt !== sub.createdAt ? (
-                    <span className="font-medium text-amber-700 whitespace-nowrap" title="Transferred Time">
-                      🔄 {formatSubmissionTime(sub.updatedAt)}
+                    <span className="font-medium text-amber-700 whitespace-nowrap flex items-center gap-1" title="Transferred Time">
+                      <RefreshCwIcon className="w-2.5 h-2.5" />
+                      <span>{formatSubmissionTime(sub.updatedAt)}</span>
                     </span>
                   ) : sub.createdAt ? (
                     <span className="font-medium text-slate-500 whitespace-nowrap">
@@ -231,7 +234,7 @@ export const RegistrationsCardsList: React.FC<RegistrationsCardsListProps> = ({
                         {copiedRefId === sub.inquiryId ? (
                           <span className="text-emerald-600 font-bold">✓</span>
                         ) : (
-                          <span className="text-slate-400 text-[8px]">📋</span>
+                          <CopyIcon className="w-2.5 h-2.5 text-slate-400" />
                         )}
                       </button>
                     )}
@@ -247,7 +250,7 @@ export const RegistrationsCardsList: React.FC<RegistrationsCardsListProps> = ({
                         {copiedRefId === sub.inquiryId ? (
                           <span className="text-emerald-600 font-bold">✓</span>
                         ) : (
-                          <span className="text-slate-400 text-[8px]">📋</span>
+                          <CopyIcon className="w-2.5 h-2.5 text-slate-400" />
                         )}
                       </button>
                     )}
@@ -263,7 +266,7 @@ export const RegistrationsCardsList: React.FC<RegistrationsCardsListProps> = ({
                         {copiedRefId === sub.inquiryId ? (
                           <span className="text-emerald-600 font-bold">✓</span>
                         ) : (
-                          <span className="text-slate-400 text-[8px]">📋</span>
+                          <CopyIcon className="w-2.5 h-2.5 text-slate-400" />
                         )}
                       </button>
                     )}
@@ -367,7 +370,7 @@ export const RegistrationsCardsList: React.FC<RegistrationsCardsListProps> = ({
                       title="Call Husband"
                     >
                       <PhoneIcon className="w-3.5 h-3.5 text-slate-700 flex-shrink-0" />
-                      <span className="truncate font-mono">👨 {husbandPhone}</span>
+                      <span className="truncate font-mono">H: {husbandPhone}</span>
                     </a>
                     <a
                       href={getDirectWhatsAppUrl(husbandPhone)}
@@ -377,7 +380,7 @@ export const RegistrationsCardsList: React.FC<RegistrationsCardsListProps> = ({
                       title="WhatsApp Husband"
                     >
                       <WhatsappIcon className="w-3.5 h-3.5 text-white flex-shrink-0" />
-                      <span>WA 👨 H</span>
+                      <span>WA Husband</span>
                     </a>
                   </div>
 
@@ -388,7 +391,7 @@ export const RegistrationsCardsList: React.FC<RegistrationsCardsListProps> = ({
                       title="Call Wife"
                     >
                       <PhoneIcon className="w-3.5 h-3.5 text-slate-700 flex-shrink-0" />
-                      <span className="truncate font-mono">👩 {wifePhone}</span>
+                      <span className="truncate font-mono">W: {wifePhone}</span>
                     </a>
                     <a
                       href={getDirectWhatsAppUrl(wifePhone)}
@@ -398,7 +401,7 @@ export const RegistrationsCardsList: React.FC<RegistrationsCardsListProps> = ({
                       title="WhatsApp Wife"
                     >
                       <WhatsappIcon className="w-3.5 h-3.5 text-white flex-shrink-0" />
-                      <span>WA 👩 W</span>
+                      <span>WA Wife</span>
                     </a>
                   </div>
                 </div>
@@ -449,7 +452,7 @@ export const RegistrationsCardsList: React.FC<RegistrationsCardsListProps> = ({
                         title={`Send payment reminder to Husband (${husbandPhone})`}
                       >
                         <WhatsappIcon className="w-3 h-3 text-white flex-shrink-0" />
-                        <span>Remind 👨 H</span>
+                        <span>Remind Husband</span>
                       </a>
                       <a
                         href={getWhatsAppMessageUrl(sub, wifePhone)}
@@ -459,7 +462,7 @@ export const RegistrationsCardsList: React.FC<RegistrationsCardsListProps> = ({
                         title={`Send payment reminder to Wife (${wifePhone})`}
                       >
                         <WhatsappIcon className="w-3 h-3 text-white flex-shrink-0" />
-                        <span>Remind 👩 W</span>
+                        <span>Remind Wife</span>
                       </a>
                     </div>
                   ) : (
@@ -542,7 +545,7 @@ export const RegistrationsCardsList: React.FC<RegistrationsCardsListProps> = ({
                             title="Send Pass & Card to Husband on WhatsApp"
                           >
                             <WhatsappIcon className="w-3.5 h-3.5 text-white" />
-                            <span>👨 H</span>
+                            <span>Husband</span>
                           </a>
                           <a
                             href={getWhatsAppMessageUrl(sub, wifePhone)}
@@ -552,7 +555,7 @@ export const RegistrationsCardsList: React.FC<RegistrationsCardsListProps> = ({
                             title="Send Pass & Card to Wife on WhatsApp"
                           >
                             <WhatsappIcon className="w-3.5 h-3.5 text-white" />
-                            <span>👩 W</span>
+                            <span>Wife</span>
                           </a>
                         </>
                       ) : (

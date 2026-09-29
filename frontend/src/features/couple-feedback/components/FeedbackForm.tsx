@@ -4,7 +4,7 @@ import React, { FormEvent } from 'react';
 import { RecommendLevel } from '../types';
 import { TAKEAWAY_OPTIONS, CONNECTION_OPTIONS } from '../constants';
 import { StarRatingPicker } from './StarRatingPicker';
-import { CheckIcon } from '../../../components/Icons';
+import { CheckIcon, ShieldCheckIcon } from '../../../components/Icons';
 
 interface FeedbackFormProps {
   overallRating: number;
@@ -278,8 +278,9 @@ export function FeedbackForm({
           </span>
           <CheckIcon className="w-5 h-5" />
         </button>
-        <p className="text-[10px] text-stone-400 text-center mt-2 font-medium">
-          🔒 Your response is treated with utmost respect and privacy by Ek Duje Ke Liye.
+        <p className="text-[10px] text-stone-400 text-center mt-2 font-medium flex items-center justify-center gap-1">
+          <ShieldCheckIcon className="w-3.5 h-3.5 text-stone-400" />
+          <span>Your response is treated with utmost respect and privacy by Ek Duje Ke Liye.</span>
         </p>
       </div>
     </form>

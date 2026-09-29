@@ -147,16 +147,16 @@ export function VipGuestsTable({
                             <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-amber-50 text-amber-900 border border-amber-300 flex items-center gap-1 shadow-2xs">
                               <span>
                                 {g.vipCategory === 'TITLE_SPONSOR'
-                                  ? '🏆 Title Sponsor'
+                                  ? 'Title Sponsor'
                                   : g.vipCategory === 'POWERED_BY'
-                                  ? '⚡ Powered By'
+                                  ? 'Powered By'
                                   : g.vipCategory === 'CO_POWERED_BY'
-                                  ? '🤝 Co-Powered By'
+                                  ? 'Co-Powered By'
                                   : g.vipCategory === 'SUPPORTED_BY'
-                                  ? '🎖️ Supported By'
+                                  ? 'Supported By'
                                   : g.vipCategory === 'VIP_GUEST'
-                                  ? '🌟 VIP Guest'
-                                  : '🎫 VIP Link'}
+                                  ? 'VIP Guest'
+                                  : 'VIP Link'}
                               </span>
                               {g.vipLinkName && g.vipLinkName !== g.vipCategory && (
                                 <span className="opacity-75 font-bold">({g.vipLinkName})</span>
@@ -437,17 +437,6 @@ export function VipGuestsTable({
                     </span>
                     {(g.vipLinkName || g.vipCategory) && (
                       <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-200 text-amber-950 border border-amber-400 flex items-center gap-1 shadow-2xs">
-                        {g.vipCategory === 'TITLE_SPONSOR'
-                          ? '🏆 '
-                          : g.vipCategory === 'POWERED_BY'
-                          ? '⚡ '
-                          : g.vipCategory === 'CO_POWERED_BY'
-                          ? '🤝 '
-                          : g.vipCategory === 'SUPPORTED_BY'
-                          ? '🎖️ '
-                          : g.vipCategory === 'VIP_GUEST'
-                          ? '🌟 '
-                          : '🎫 '}
                         <span>{g.vipLinkName || g.vipCategory}</span>
                       </span>
                     )}

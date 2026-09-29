@@ -128,11 +128,11 @@ export function VipGuestsFilterBar({
               onChange={(val) => setSponsorFilter(val)}
               options={[
                 { value: 'all', label: 'All VIP Links' },
-                { value: 'TITLE_SPONSOR', label: '🏆 Title Sponsors' },
-                { value: 'POWERED_BY', label: '⚡ Powered By' },
-                { value: 'CO_POWERED_BY', label: '🤝 Co-Powered By' },
-                { value: 'SUPPORTED_BY', label: '🎖️ Supported By' },
-                { value: 'VIP_GUEST', label: '🌟 VIP Guests' },
+                { value: 'TITLE_SPONSOR', label: 'Title Sponsors' },
+                { value: 'POWERED_BY', label: 'Powered By' },
+                { value: 'CO_POWERED_BY', label: 'Co-Powered By' },
+                { value: 'SUPPORTED_BY', label: 'Supported By' },
+                { value: 'VIP_GUEST', label: 'VIP Guests' },
                 ...vipLinks.map((l) => ({
                   value: l.code,
                   label: l.name,

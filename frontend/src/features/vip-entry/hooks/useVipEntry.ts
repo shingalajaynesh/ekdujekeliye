@@ -166,15 +166,15 @@ export function useVipEntry() {
   const getCategoryBadgeLabel = () => {
     switch (linkInfo?.category) {
       case 'TITLE_SPONSOR':
-        return '🏆 Title Sponsor VIP Pass';
+        return 'Title Sponsor VIP Pass';
       case 'POWERED_BY':
-        return '⚡ Powered By Sponsor VIP Pass';
+        return 'Powered By Sponsor VIP Pass';
       case 'CO_POWERED_BY':
-        return '🤝 Co-Powered By Sponsor VIP Pass';
+        return 'Co-Powered By Sponsor VIP Pass';
       case 'SUPPORTED_BY':
-        return '🎖️ Supported By Sponsor VIP Pass';
+        return 'Supported By Sponsor VIP Pass';
       case 'VIP_GUEST':
-        return '🌟 Special VIP Guest Pass';
+        return 'Special VIP Guest Pass';
       default:
         return linkInfo?.name || 'VIP Special Guest Pass';
     }

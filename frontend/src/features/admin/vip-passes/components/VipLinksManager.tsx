@@ -121,7 +121,6 @@ export function VipLinksManager({
                 }`}
                 title={tier.description}
               >
-                <span>{tier.icon}</span>
                 <span>+ {tier.label}</span>
                 {tier.defaultSeats > 0 && (
                   <span className="opacity-80 text-[10px]">({tier.defaultSeats})</span>
@@ -157,14 +156,14 @@ export function VipLinksManager({
                 onClick={() => onOpenPresetModal('TITLE_SPONSOR')}
                 className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-black shadow-xs cursor-pointer"
               >
-                🏆 Create Title Sponsor Link (20 seats)
+                Create Title Sponsor Link (20 seats)
               </button>
               <button
                 type="button"
                 onClick={() => onOpenPresetModal('VIP_GUEST')}
                 className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black shadow-xs cursor-pointer"
               >
-                🌟 Create VIP Guest Link (25 seats)
+                Create VIP Guest Link (25 seats)
               </button>
             </div>
           </div>
@@ -208,7 +207,6 @@ export function VipLinksManager({
                       <span
                         className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border shadow-2xs flex items-center gap-1 ${preset.badgeBg}`}
                       >
-                        <span>{preset.icon}</span>
                         <span>{preset.label}</span>
                       </span>
                       {link.sponsorName && (
@@ -219,14 +217,14 @@ export function VipLinksManager({
                     </div>
 
                     {isClosed ? (
-                      <span className="px-2.5 py-0.5 bg-rose-100 text-rose-800 border border-rose-300 text-[10px] font-black rounded-full uppercase tracking-wider flex items-center gap-1 shadow-2xs whitespace-nowrap">
+                      <span className="px-2.5 py-0.5 bg-rose-100 text-rose-800 border border-rose-300 text-[10px] font-black rounded-full uppercase tracking-wider flex items-center gap-1.5 shadow-2xs whitespace-nowrap">
                         <span className="w-1.5 h-1.5 rounded-full bg-rose-600 animate-pulse" />
-                        🔴 Housefull
+                        <span>Housefull</span>
                       </span>
                     ) : (
-                      <span className="px-2.5 py-0.5 bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black rounded-full uppercase tracking-wider flex items-center gap-1 shadow-2xs whitespace-nowrap">
+                      <span className="px-2.5 py-0.5 bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black rounded-full uppercase tracking-wider flex items-center gap-1.5 shadow-2xs whitespace-nowrap">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
-                        🟢 Active (Open)
+                        <span>Active (Open)</span>
                       </span>
                     )}
                   </div>
@@ -278,7 +276,7 @@ export function VipLinksManager({
                       >
                         {link.maxSeats > 0
                           ? isQuotaFull
-                            ? '🔴 Housefull'
+                            ? 'Housefull'
                             : `${remainingSeats} Left`
                           : 'Unlimited'}
                       </span>
@@ -320,9 +318,9 @@ export function VipLinksManager({
                       {togglingLinkId === link._id ? (
                         <span>...</span>
                       ) : isClosed ? (
-                        <span>🟢 Re-open Link</span>
+                        <span>Re-open Link</span>
                       ) : (
-                        <span>🔴 Declare Housefull</span>
+                        <span>Declare Housefull</span>
                       )}
                     </button>
 

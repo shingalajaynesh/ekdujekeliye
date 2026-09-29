@@ -1,7 +1,7 @@
 'use client';
 
 import React, { Suspense } from 'react';
-import { RefreshCwIcon } from '@/components/Icons';
+import { RefreshCwIcon, CrownIcon } from '@/components/Icons';
 import { useVipEntry } from './hooks/useVipEntry';
 import { VipHeader } from './components/VipHeader';
 import { VipFooter } from './components/VipFooter';
@@ -82,7 +82,9 @@ function VipEntryContent() {
             {/* Sponsor / VIP Category Top Banner */}
             <div className="bg-gradient-to-r from-amber-500/10 via-rose-500/10 to-amber-500/10 border border-amber-300/80 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
               <div className="flex items-center gap-2.5">
-                <span className="text-xl">✨</span>
+                <div className="w-8 h-8 rounded-lg bg-amber-200/80 text-amber-900 flex items-center justify-center flex-shrink-0">
+                  <CrownIcon className="w-4 h-4" />
+                </div>
                 <div>
                   <span className="text-[11px] font-black uppercase tracking-wider text-amber-900 block">
                     {categoryBadgeLabel}

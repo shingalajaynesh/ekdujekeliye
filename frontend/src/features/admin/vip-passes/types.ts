@@ -37,7 +37,7 @@ export const VIP_TIER_PRESETS: {
   {
     id: 'TITLE_SPONSOR',
     label: 'Title Sponsor',
-    icon: '🏆',
+    icon: '',
     defaultSeats: 20,
     badgeBg: 'bg-amber-100 text-amber-900 border-amber-300',
     borderBg:
@@ -48,7 +48,7 @@ export const VIP_TIER_PRESETS: {
   {
     id: 'POWERED_BY',
     label: 'Powered By',
-    icon: '⚡',
+    icon: '',
     defaultSeats: 15,
     badgeBg: 'bg-purple-100 text-purple-900 border-purple-300',
     borderBg:
@@ -59,7 +59,7 @@ export const VIP_TIER_PRESETS: {
   {
     id: 'CO_POWERED_BY',
     label: 'Co-Powered By',
-    icon: '🤝',
+    icon: '',
     defaultSeats: 10,
     badgeBg: 'bg-blue-100 text-blue-900 border-blue-300',
     borderBg:
@@ -70,7 +70,7 @@ export const VIP_TIER_PRESETS: {
   {
     id: 'SUPPORTED_BY',
     label: 'Supported By',
-    icon: '🎖️',
+    icon: '',
     defaultSeats: 10,
     badgeBg: 'bg-emerald-100 text-emerald-900 border-emerald-300',
     borderBg:
@@ -81,7 +81,7 @@ export const VIP_TIER_PRESETS: {
   {
     id: 'VIP_GUEST',
     label: 'VIP Guest Link',
-    icon: '🌟',
+    icon: '',
     defaultSeats: 25,
     badgeBg: 'bg-rose-100 text-rose-900 border-rose-300',
     borderBg:
@@ -92,7 +92,7 @@ export const VIP_TIER_PRESETS: {
   {
     id: 'CUSTOM',
     label: 'Custom VIP Link',
-    icon: '➕',
+    icon: '',
     defaultSeats: 0,
     badgeBg: 'bg-slate-100 text-slate-800 border-slate-300',
     borderBg: 'border-slate-300/80 bg-slate-50',

@@ -429,7 +429,7 @@ export const generatePdfPrintView = (
     </head>
     <body>
       <div class="print-btn-bar">
-        <button class="print-btn" onclick="window.print()">🖨️ Print / Save as PDF (${totalPages} Pages, 50/Page)</button>
+        <button class="print-btn" onclick="window.print()">Print / Save as PDF (${totalPages} Pages, 50/Page)</button>
       </div>
       ${pagesHtml}
     </body>

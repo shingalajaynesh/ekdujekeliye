@@ -8,7 +8,8 @@ import {
   FileTextIcon,
   AlertTriangleIcon,
   UploadIcon,
-  CheckIcon
+  CheckIcon,
+  CameraIcon
 } from '../../../../components/Icons';
 import { SectionId, SECTIONS } from '../types';
 import { EventModePanel } from './EventModePanel';
@@ -303,7 +304,8 @@ export const EventFormDrawer: React.FC<EventFormDrawerProps> = ({
         <div className="sm:col-span-2 p-4 bg-rose-50/70 rounded-2xl border border-rose-200 space-y-2.5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-rose-950 flex items-center gap-1.5">
-              📸 Event Digital Memories / Photo Album Link
+              <CameraIcon className="w-4 h-4 text-rose-700" />
+              <span>Event Digital Memories / Photo Album Link</span>
             </span>
             <span className="text-[10px] font-extrabold text-rose-700 bg-rose-100/90 px-2 py-0.5 rounded-full uppercase tracking-wider">
               Post-Event Link

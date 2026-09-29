@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { VipLinkInfo } from '../types';
-import { LockIcon, AlertTriangleIcon } from '@/components/Icons';
+import { LockIcon, AlertTriangleIcon, MapPinIcon, CalendarIcon } from '@/components/Icons';
 import { formatToDDMMYYYY } from '@/utils/dateFormat';
 
 interface VipClosedCardProps {
@@ -50,10 +50,14 @@ export function VipClosedCard({ linkInfo }: VipClosedCardProps) {
           બેઠક ક્ષમતાના નિયમો મુજબ ફાળવેલી તમામ VIP પાસ બેઠકો ભરાઈ ગઈ હોવાથી નવી અરજી સ્વીકારવામાં આવતી
           નથી.
         </p>
-        <div className="pt-2 border-t border-amber-200/80 flex flex-col sm:flex-row justify-between gap-1 text-[11px] text-stone-600">
-          <span>📍 {linkInfo.venue || linkInfo.city || 'Event Venue'}</span>
-          <span>
-            🗓️ {formatToDDMMYYYY(linkInfo.programDate)} • {linkInfo.programTime}
+        <div className="pt-2 border-t border-amber-200/80 flex flex-col sm:flex-row justify-between gap-2 text-[11px] text-stone-600">
+          <span className="flex items-center gap-1">
+            <MapPinIcon className="w-3.5 h-3.5 text-stone-500" />
+            <span>{linkInfo.venue || linkInfo.city || 'Event Venue'}</span>
+          </span>
+          <span className="flex items-center gap-1">
+            <CalendarIcon className="w-3.5 h-3.5 text-stone-500" />
+            <span>{formatToDDMMYYYY(linkInfo.programDate)} • {linkInfo.programTime}</span>
           </span>
         </div>
       </div>

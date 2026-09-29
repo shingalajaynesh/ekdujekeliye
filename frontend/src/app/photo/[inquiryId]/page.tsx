@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { API_BASE_URL } from '@/config';
-import { CheckCircleIcon, AlertTriangleIcon } from '@/components/Icons';
+import { CheckCircleIcon, AlertTriangleIcon, CameraIcon } from '@/components/Icons';
 import { resolveDisplayImageUrl } from '@/utils/mediaPresets';
 
 export default function CouplePhotoUploadPage() {
@@ -225,8 +225,8 @@ export default function CouplePhotoUploadPage() {
                     </div>
                   ) : (
                     <div className="w-full border-2 border-dashed border-rose-300 bg-rose-50/40 rounded-2xl p-6 text-center space-y-2 mb-3">
-                      <div className="w-12 h-12 rounded-xl bg-rose-100 text-rose-700 text-2xl font-black flex items-center justify-center mx-auto">
-                        📷
+                      <div className="w-12 h-12 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center mx-auto">
+                        <CameraIcon className="w-6 h-6" />
                       </div>
                       <p className="text-xs font-extrabold text-stone-800">
                         કોઈપણ ફોટો અપલોડ થયેલ નથી

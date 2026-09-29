@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { AttendeeDashboardData, AttendeeTicket } from '../types';
 import { SectionHeading } from './PortalShared';
 import { usePortalLanguage } from '../i18n/LanguageContext';
-import { MessageCircleIcon } from '@/components/Icons';
+import { MessageCircleIcon, PhoneIcon, MessageSquareIcon, MapPinIcon } from '@/components/Icons';
 
 export function SupportSection({
   support,
@@ -53,18 +53,20 @@ export function SupportSection({
           {phone && (
             <a
               href={'tel:' + phone}
-              className="px-4 py-3 bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-xs uppercase tracking-wider rounded-xl transition-all"
+              className="px-4 py-3 bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-xs uppercase tracking-wider rounded-xl transition-all flex items-center gap-2"
             >
-              📞 {t.common.callSupport(support.phone)}
+              <PhoneIcon className="w-3.5 h-3.5 text-stone-700" />
+              <span>{t.common.callSupport(support.phone)}</span>
             </a>
           )}
 
           {support.email && (
             <a
               href={'mailto:' + encodeURIComponent(support.email)}
-              className="px-4 py-3 bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-xs uppercase tracking-wider rounded-xl transition-all"
+              className="px-4 py-3 bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-xs uppercase tracking-wider rounded-xl transition-all flex items-center gap-2"
             >
-              ✉️ {t.common.emailSupport}
+              <MessageSquareIcon className="w-3.5 h-3.5 text-stone-700" />
+              <span>{t.common.emailSupport}</span>
             </a>
           )}
 
@@ -95,8 +97,9 @@ export function SupportSection({
                 </span>
               </div>
 
-              <p className="text-sm font-semibold text-stone-700">
-                📍 {tkt.venue || 'Venue to be announced'}
+              <p className="text-sm font-semibold text-stone-700 flex items-center gap-1.5">
+                <MapPinIcon className="w-4 h-4 text-stone-500 flex-shrink-0" />
+                <span>{tkt.venue || 'Venue to be announced'}</span>
               </p>
 
               {tkt.mapsUrl && (

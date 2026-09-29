@@ -15,7 +15,18 @@ import {
   SearchIcon,
   RefreshCwIcon,
   TicketIcon,
-  ClockIcon
+  ClockIcon,
+  CameraIcon,
+  CrownIcon,
+  MessageCircleIcon,
+  MessageSquareIcon,
+  SendIcon,
+  DollarSignIcon,
+  StarIcon,
+  ActivityIcon,
+  SettingsIcon,
+  KeyIcon,
+  FingerprintIcon
 } from '../../../components/Icons';
 import { clearApiClientCache } from '../../../services/apiClient';
 import { safeSessionStorage } from '../../../utils/safeStorage';
@@ -34,17 +45,17 @@ type FeatureKey =
   | 'activities'
   | 'settings';
 
-const ALL_FEATURES: { key: FeatureKey; label: string; icon: string; category: string }[] = [
-  { key: 'scanner', label: 'Gate Scanner', icon: '📷', category: 'Check-in' },
-  { key: 'registrations', label: 'Registration Desk', icon: '👥', category: 'Check-in' },
-  { key: 'vip_passes', label: 'VIP Passes & Entry', icon: '👑', category: 'Check-in' },
-  { key: 'whatsapp', label: 'WhatsApp Status', icon: '💬', category: 'Communications' },
-  { key: 'whatsapp_inbox', label: 'Support Inbox', icon: '📥', category: 'Communications' },
-  { key: 'whatsapp_broadcast', label: 'Broadcast Campaigns', icon: '📢', category: 'Communications' },
-  { key: 'finance', label: 'Finance & Revenue', icon: '💰', category: 'Administration' },
-  { key: 'feedback', label: 'Couples Feedback', icon: '⭐', category: 'Experience' },
-  { key: 'activities', label: 'Couple Activities', icon: '🕊️', category: 'Experience' },
-  { key: 'settings', label: 'System Settings', icon: '⚙️', category: 'Administration' }
+const ALL_FEATURES: { key: FeatureKey; label: string; icon: React.FC<{ className?: string }>; category: string }[] = [
+  { key: 'scanner', label: 'Gate Scanner', icon: CameraIcon, category: 'Check-in' },
+  { key: 'registrations', label: 'Registration Desk', icon: UsersIcon, category: 'Check-in' },
+  { key: 'vip_passes', label: 'VIP Passes & Entry', icon: CrownIcon, category: 'Check-in' },
+  { key: 'whatsapp', label: 'WhatsApp Status', icon: MessageCircleIcon, category: 'Communications' },
+  { key: 'whatsapp_inbox', label: 'Support Inbox', icon: MessageSquareIcon, category: 'Communications' },
+  { key: 'whatsapp_broadcast', label: 'Broadcast Campaigns', icon: SendIcon, category: 'Communications' },
+  { key: 'finance', label: 'Finance & Revenue', icon: DollarSignIcon, category: 'Administration' },
+  { key: 'feedback', label: 'Couples Feedback', icon: StarIcon, category: 'Experience' },
+  { key: 'activities', label: 'Couple Activities', icon: ActivityIcon, category: 'Experience' },
+  { key: 'settings', label: 'System Settings', icon: SettingsIcon, category: 'Administration' }
 ];
 
 export const StaffManagementPage: React.FC = () => {
@@ -376,7 +387,8 @@ export const StaffManagementPage: React.FC = () => {
               : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
           }`}
         >
-          <span>👥 Team Members & Permissions</span>
+          <UsersIcon className="w-4 h-4 flex-shrink-0" />
+          <span>Team Members & Permissions</span>
           <span className={`px-2 py-0.5 rounded-full text-xs ${activeTab === 'team' ? 'bg-purple-800 text-purple-200' : 'bg-slate-100 text-slate-600'}`}>
             {staffUsers.length}
           </span>
@@ -391,7 +403,8 @@ export const StaffManagementPage: React.FC = () => {
               : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
           }`}
         >
-          <span>🎟️ Event Portal Visibility</span>
+          <TicketIcon className="w-4 h-4 flex-shrink-0" />
+          <span>Event Portal Visibility</span>
           <span className={`px-2 py-0.5 rounded-full text-xs ${activeTab === 'events' ? 'bg-purple-800 text-purple-200' : 'bg-slate-100 text-slate-600'}`}>
             {uniquePrograms.length}
           </span>
@@ -445,7 +458,7 @@ export const StaffManagementPage: React.FC = () => {
           ) : filteredStaffUsers.length === 0 ? (
             <div className="bg-white border border-slate-200 rounded-3xl p-12 text-center shadow-xs space-y-3">
               <div className="w-12 h-12 bg-purple-50 text-purple-700 rounded-2xl flex items-center justify-center mx-auto text-xl font-bold">
-                👥
+                <UsersIcon className="w-6 h-6 text-purple-700" />
               </div>
               <h3 className="text-base font-bold text-slate-800">No Team Members Found</h3>
               <p className="text-xs text-slate-500 max-w-md mx-auto">
@@ -505,17 +518,20 @@ export const StaffManagementPage: React.FC = () => {
 
                         {/* Event Scope & Quick PIN badge */}
                         <div className="flex items-center gap-2 flex-wrap text-xs">
-                          <span className="px-2.5 py-1 bg-slate-100 border border-slate-200 rounded-lg text-slate-700 font-bold">
-                            🎟️ {assignedEventCount === 'All Events' ? 'All Events' : `${assignedEventCount} Assigned Events`}
+                          <span className="px-2.5 py-1 bg-slate-100 border border-slate-200 rounded-lg text-slate-700 font-bold flex items-center gap-1.5">
+                            <TicketIcon className="w-3.5 h-3.5 text-slate-500" />
+                            <span>{assignedEventCount === 'All Events' ? 'All Events' : `${assignedEventCount} Assigned Events`}</span>
                           </span>
                           {user.hasQuickPin && (
-                            <span className="px-2.5 py-1 bg-amber-50 border border-amber-200 rounded-lg text-amber-800 font-bold">
-                              🔑 PIN Active
+                            <span className="px-2.5 py-1 bg-amber-50 border border-amber-200 rounded-lg text-amber-800 font-bold flex items-center gap-1.5">
+                              <KeyIcon className="w-3.5 h-3.5 text-amber-600" />
+                              <span>PIN Active</span>
                             </span>
                           )}
                           {user.passkeyCount ? (
-                            <span className="px-2.5 py-1 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-800 font-bold">
-                              👆 Biometrics Enabled
+                            <span className="px-2.5 py-1 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-800 font-bold flex items-center gap-1.5">
+                              <FingerprintIcon className="w-3.5 h-3.5 text-emerald-600" />
+                              <span>Biometrics Enabled</span>
                             </span>
                           ) : null}
                         </div>
@@ -548,6 +564,7 @@ export const StaffManagementPage: React.FC = () => {
                           {ALL_FEATURES.map(feat => {
                             const isEnabled = Boolean(user.features?.[feat.key]);
                             const isLocking = togglingUserFeature === `${user.id}_${feat.key}`;
+                            const IconComponent = feat.icon;
 
                             return (
                               <button
@@ -563,7 +580,7 @@ export const StaffManagementPage: React.FC = () => {
                                 title={`Click to ${isEnabled ? 'turn OFF' : 'turn ON'} ${feat.label}`}
                               >
                                 <div className="flex items-center justify-between w-full">
-                                  <span className="text-base">{feat.icon}</span>
+                                  <IconComponent className={`w-4 h-4 ${isEnabled ? 'text-purple-700' : 'text-slate-400'}`} />
                                   <span
                                     className={`w-2 h-2 rounded-full ${
                                       isEnabled ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300'
@@ -863,17 +880,21 @@ export const StaffManagementPage: React.FC = () => {
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1.5">Initial Feature Permissions</label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {ALL_FEATURES.map(f => (
-                    <label key={f.key} className="flex items-center gap-2 p-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(newUserFeatures[f.key])}
-                        onChange={e => setNewUserFeatures(prev => ({ ...prev, [f.key]: e.target.checked }))}
-                        className="w-3.5 h-3.5 text-purple-600 rounded"
-                      />
-                      <span>{f.icon} {f.label}</span>
-                    </label>
-                  ))}
+                  {ALL_FEATURES.map(f => {
+                    const IconComp = f.icon;
+                    return (
+                      <label key={f.key} className="flex items-center gap-2 p-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(newUserFeatures[f.key])}
+                          onChange={e => setNewUserFeatures(prev => ({ ...prev, [f.key]: e.target.checked }))}
+                          className="w-3.5 h-3.5 text-purple-600 rounded"
+                        />
+                        <IconComp className="w-3.5 h-3.5 text-purple-700 flex-shrink-0" />
+                        <span>{f.label}</span>
+                      </label>
+                    );
+                  })}
                 </div>
               </div>
 

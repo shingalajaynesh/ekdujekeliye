@@ -1,14 +1,16 @@
 'use client';
 
 import React from 'react';
-import { ExternalLinkIcon } from '@/components/Icons';
+import { ExternalLinkIcon, InstagramIcon } from '@/components/Icons';
 
 export function InstagramCelebrationCard() {
   return (
     <div className="p-5 rounded-2xl bg-gradient-to-br from-fuchsia-50/70 via-rose-50/60 to-amber-50/50 border-2 border-rose-200/80 space-y-3.5">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="text-xl">📸</span>
+        <div className="flex items-center gap-2.5">
+          <div className="w-7 h-7 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center flex-shrink-0">
+            <InstagramIcon className="w-4 h-4" />
+          </div>
           <span className="text-xs sm:text-sm font-black text-stone-900 tracking-tight">
             Instagram Story &amp; Reel Tagging
           </span>
@@ -21,7 +23,7 @@ export function InstagramCelebrationCard() {
       {/* Gujarati Instruction for Tagging */}
       <div className="p-3.5 bg-white/95 rounded-xl border border-rose-200/80 text-xs text-stone-800 leading-relaxed font-semibold space-y-2">
         <p>
-          ✨ Instagram Story &amp; Reel માં{' '}
+          Instagram Story &amp; Reel માં{' '}
           <span className="text-rose-600 font-black">@ekdujekeliye01</span>,{' '}
           <span className="text-rose-600 font-black">@manishvaghasiya01</span> અને{' '}
           <span className="text-rose-600 font-black">@sai_photo_surat</span> ને ટેગ કરજો અને{' '}

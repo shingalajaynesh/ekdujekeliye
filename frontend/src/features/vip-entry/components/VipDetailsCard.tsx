@@ -73,7 +73,7 @@ export function VipDetailsCard({ linkInfo }: VipDetailsCardProps) {
       {/* Guidelines Card */}
       <div className="bg-rose-50 border border-rose-200/80 rounded-2xl p-4 text-xs text-rose-900 space-y-2">
         <p className="font-bold flex items-center gap-1.5 text-rose-950">
-          <span>📌</span>
+          <TicketIcon className="w-4 h-4 text-rose-700 flex-shrink-0" />
           <span>મહત્વની સૂચનાઓ (Important Guidelines):</span>
         </p>
         <ul className="list-disc list-inside space-y-1 text-stone-700 font-medium pl-1">

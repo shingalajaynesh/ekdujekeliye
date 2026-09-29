@@ -83,13 +83,14 @@ export function ArchiveCandidatesTab({
                       {cand.city} &bull; {formatToDDMMYYYY(cand.date)}
                     </span>
                     {cand.isProtected && (
-                      <span className="text-[10px] px-2 py-0.5 bg-blue-100 text-blue-800 font-extrabold rounded-md uppercase tracking-wider border border-blue-200">
-                        🛡️ ACTIVE EVENT
+                      <span className="text-[10px] px-2 py-0.5 bg-blue-100 text-blue-800 font-extrabold rounded-md uppercase tracking-wider border border-blue-200 inline-flex items-center gap-1">
+                        <ShieldCheckIcon className="w-3 h-3 text-blue-700" />
+                        <span>ACTIVE EVENT</span>
                       </span>
                     )}
                     {cand.r2ActiveAssets !== undefined && cand.r2ActiveAssets > 0 && (
                       <span className="text-[10px] px-2 py-0.5 bg-amber-100 text-amber-900 font-extrabold rounded-md uppercase tracking-wider border border-amber-300">
-                        ⚡ R2 ACTIVE ({cand.r2ActiveAssets}/{cand.eligibleCouplePhotos})
+                        R2 ACTIVE ({cand.r2ActiveAssets}/{cand.eligibleCouplePhotos})
                       </span>
                     )}
                     {/* Historical Viewer Indicator */}
@@ -131,7 +132,7 @@ export function ArchiveCandidatesTab({
                   <div className="text-xs text-slate-500 flex items-center gap-4 flex-wrap">
                     {cand.r2ActiveAssets !== undefined && cand.r2ActiveAssets > 0 && (
                       <span className="inline-flex items-center gap-1 font-bold text-amber-700">
-                        ⚡ R2 Active: <strong>{cand.r2ActiveAssets} assets</strong>
+                        R2 Active: <strong>{cand.r2ActiveAssets} assets</strong>
                       </span>
                     )}
                     <span className="inline-flex items-center gap-1">
@@ -173,7 +174,7 @@ export function ArchiveCandidatesTab({
                   {cand.isProtected && cand.eligibleCouplePhotos > 0 && (
                     <div className="w-full max-w-md pt-1">
                       <div className="flex justify-between text-[11px] font-bold text-slate-600 mb-1">
-                        <span className="text-amber-800">⚡ R2 Active Migration Progress</span>
+                        <span className="text-amber-800">R2 Active Migration Progress</span>
                         <span className="text-amber-900 font-extrabold">
                           {cand.r2ActiveAssets || 0} / {cand.eligibleCouplePhotos} (
                           {cand.r2ProgressPercent || 0}%)

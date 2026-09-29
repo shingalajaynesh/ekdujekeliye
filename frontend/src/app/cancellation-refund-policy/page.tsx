@@ -99,25 +99,25 @@ export default function CancellationRefundPolicyPage() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
               <div className="p-3.5 bg-white/90 border border-rose-100 rounded-xl shadow-xs">
-                <span className="font-black text-rose-900 block mb-1">❌ 1. No Refund Means No Refund</span>
+                <span className="font-black text-rose-900 block mb-1">1. No Refund Means No Refund</span>
                 <p className="text-stone-700">
                   સેમિનાર ફી 100% નોન-રિફંડેબલ છે. કોઈપણ સંજોગોમાં, ભૂલથી પેમેન્ટ થયું હોય કે ન આવી શકો તો પણ રિફંડ મળશે નહીં.
                 </p>
               </div>
               <div className="p-3.5 bg-white/90 border border-amber-200 rounded-xl shadow-xs">
-                <span className="font-black text-amber-900 block mb-1">🚫 2. No Transfer to Other Events</span>
+                <span className="font-black text-amber-900 block mb-1">2. No Transfer to Other Events</span>
                 <p className="text-stone-700">
                   ઓર્ગેનાઇઝર્સ દ્વારા તમારી ટિકિટ અન્ય તારીખ કે આગામી કોઈ ઇવેન્ટમાં ટ્રાન્સફર કરી શકાશે નહીં.
                 </p>
               </div>
               <div className="p-3.5 bg-white/90 border border-blue-200 rounded-xl shadow-xs">
-                <span className="font-black text-blue-900 block mb-1">🤝 3. You May Pass to Another Couple</span>
+                <span className="font-black text-blue-900 block mb-1">3. You May Pass to Another Couple</span>
                 <p className="text-stone-700">
                   જો તમે ન આવી શકો તો તમે તમારી જાતે (at your own end) અન્ય કપલને પાસ આપી શકો છો. આ કામ તમારે જાતે કરવાનું રહેશે.
                 </p>
               </div>
               <div className="p-3.5 bg-white/90 border border-purple-200 rounded-xl shadow-xs">
-                <span className="font-black text-purple-900 block mb-1">🎁 4. Gifts &amp; Photos Are Fixed</span>
+                <span className="font-black text-purple-900 block mb-1">4. Gifts &amp; Photos Are Fixed</span>
                 <p className="text-stone-700">
                   પર્સનલાઇઝ્ડ ગિફ્ટ અને ફોટો ફ્રેમ મૂળ કપલના નામથી જ રહેશે. નવા કપલને તેમના નામની નવી ગિફ્ટ કે ફોટો મળશે નહીં.
                 </p>

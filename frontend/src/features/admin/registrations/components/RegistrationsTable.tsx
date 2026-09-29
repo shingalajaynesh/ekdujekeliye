@@ -9,7 +9,9 @@ import {
   PhoneIcon,
   AlertTriangleIcon,
   WhatsappIcon,
-  EditIcon
+  EditIcon,
+  CopyIcon,
+  RefreshCwIcon
 } from '../../../../components/Icons';
 import { resolveDisplayImageUrl } from '../../../../utils/mediaPresets';
 import { formatToDDMMYYYY } from '../../../../utils/dateFormat';
@@ -155,8 +157,9 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
                       </div>
                       {sub.previousInquiryId && sub.updatedAt && sub.updatedAt !== sub.createdAt ? (
                         <div className="flex flex-col text-[10px]">
-                          <span className="text-amber-700 font-medium whitespace-nowrap" title="Transferred / Modified Time">
-                            🔄 {formatSubmissionTime(sub.updatedAt)}
+                          <span className="text-amber-700 font-medium whitespace-nowrap flex items-center gap-1" title="Transferred / Modified Time">
+                            <RefreshCwIcon className="w-2.5 h-2.5" />
+                            <span>{formatSubmissionTime(sub.updatedAt)}</span>
                           </span>
                           <span className="text-slate-400 text-[9px] whitespace-nowrap" title="Original Submission Time">
                             orig: {formatSubmissionTime(sub.createdAt)}
@@ -197,7 +200,7 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
                             className="font-mono font-bold text-xs text-slate-900 hover:text-rose-600 flex items-center gap-1 transition-colors"
                             title="Call Husband"
                           >
-                            <span className="text-[10px] text-slate-400 font-semibold">👨 H:</span>
+                            <span className="text-[10px] text-slate-400 font-semibold">H:</span>
                             <PhoneIcon className="w-3 h-3 text-slate-400" />
                             <span>{husbandPhone}</span>
                           </a>
@@ -217,7 +220,7 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
                             className="font-mono font-bold text-xs text-slate-900 hover:text-rose-600 flex items-center gap-1 transition-colors"
                             title="Call Wife"
                           >
-                            <span className="text-[10px] text-slate-400 font-semibold">👩 W:</span>
+                            <span className="text-[10px] text-slate-400 font-semibold">W:</span>
                             <PhoneIcon className="w-3 h-3 text-slate-400" />
                             <span>{wifePhone}</span>
                           </a>
@@ -245,7 +248,7 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
                               className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded text-[9px] font-bold transition-all cursor-pointer"
                               title="Send payment link to Husband"
                             >
-                              <span>Remind 👨</span>
+                              <span>Remind H</span>
                             </a>
                             <a
                               href={getWhatsAppMessageUrl(sub, wifePhone)}
@@ -254,7 +257,7 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
                               className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded text-[9px] font-bold transition-all cursor-pointer"
                               title="Send payment link to Wife"
                             >
-                              <span>Remind 👩</span>
+                              <span>Remind W</span>
                             </a>
                           </div>
                         )}
@@ -350,7 +353,7 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
                                 {copiedRefId === sub.inquiryId ? (
                                   <span className="text-emerald-600 font-bold">✓</span>
                                 ) : (
-                                  <span className="text-slate-400 text-[8px]">📋</span>
+                                  <CopyIcon className="w-2.5 h-2.5 text-slate-400" />
                                 )}
                               </button>
                             )}
@@ -367,7 +370,7 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
                               {copiedRefId === sub.inquiryId ? (
                                 <span className="text-emerald-600 font-bold">✓</span>
                               ) : (
-                                <span className="text-slate-400 text-[8px]">📋</span>
+                                <CopyIcon className="w-2.5 h-2.5 text-slate-400" />
                               )}
                             </button>
                           )}
@@ -383,7 +386,7 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
                               {copiedRefId === sub.inquiryId ? (
                                 <span className="text-emerald-600 font-bold">✓</span>
                               ) : (
-                                <span className="text-slate-400 text-[8px]">📋</span>
+                                <CopyIcon className="w-2.5 h-2.5 text-slate-400" />
                               )}
                             </button>
                           )}
@@ -564,7 +567,7 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
                                 title="Send Pass & Card to Husband on WhatsApp"
                               >
                                 <WhatsappIcon className="w-3.5 h-3.5 text-emerald-600" />
-                                <span className="text-[10px] font-bold">👨</span>
+                                <span className="text-[10px] font-bold">H</span>
                               </a>
                               <a
                                 href={getWhatsAppMessageUrl(sub, wifePhone)}
@@ -574,7 +577,7 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
                                 title="Send Pass & Card to Wife on WhatsApp"
                               >
                                 <WhatsappIcon className="w-3.5 h-3.5 text-emerald-600" />
-                                <span className="text-[10px] font-bold">👩</span>
+                                <span className="text-[10px] font-bold">W</span>
                               </a>
                             </>
                           ) : (

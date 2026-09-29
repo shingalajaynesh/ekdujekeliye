@@ -98,8 +98,7 @@ export function VipLinkModal({
                       : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
                   }`}
                 >
-                  <span className="text-sm">{preset.icon}</span>
-                  <span className="text-[11px] font-extrabold leading-tight">{preset.label}</span>
+                  <span className="text-xs font-extrabold leading-tight">{preset.label}</span>
                   {preset.defaultSeats > 0 && (
                     <span
                       className={`text-[9px] ${

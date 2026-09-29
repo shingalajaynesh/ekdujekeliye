@@ -605,7 +605,7 @@ async function generateClassicPassCanvas(
   ctx.fillStyle = '#44403C';
   ctx.font = '600 15px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
   ctx.fillText(
-    `📅  ${formatToDDMMYYYY(data.programDate)}    •    ⏰  ${data.programTime}`,
+    `${formatToDDMMYYYY(data.programDate)}   •   ${data.programTime}`,
     regX + 22,
     evBoxY + 74
   );
@@ -613,7 +613,7 @@ async function generateClassicPassCanvas(
   ctx.fillStyle = '#57534E';
   ctx.font = '500 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
   const venueText = data.venue.length > 44 ? data.venue.substring(0, 43) + '…' : data.venue;
-  ctx.fillText(`📍  ${venueText}`, regX + 22, evBoxY + 110);
+  ctx.fillText(`${venueText}`, regX + 22, evBoxY + 110);
 
   // 7. QR Code Box
   const qrBoxW = 400;

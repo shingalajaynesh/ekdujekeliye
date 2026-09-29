@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { CameraIcon, XIcon, DownloadIcon } from '../../../../components/Icons';
+import { CameraIcon, XIcon, DownloadIcon, CheckCircleIcon } from '../../../../components/Icons';
 import { FrameReviewExportModalProps } from './types';
 import { useFrameReview } from './hooks/useFrameReview';
 import { FrameExportToolbar } from './components/FrameExportToolbar';
@@ -98,7 +98,9 @@ export const FrameReviewExportModal: React.FC<FrameReviewExportModalProps> = ({
         {frame.readyDownload && (
           <div className="mx-3 sm:mx-5 mt-3 p-3 bg-emerald-50 border border-emerald-300 text-emerald-950 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 shadow-xs animate-in fade-in slide-in-from-top-1">
             <div className="flex items-center gap-2.5 text-xs text-center sm:text-left">
-              <span className="text-xl">🎉</span>
+              <div className="w-8 h-8 rounded-lg bg-emerald-200/80 text-emerald-900 flex items-center justify-center flex-shrink-0">
+                <CheckCircleIcon className="w-5 h-5" />
+              </div>
               <div>
                 <p className="font-extrabold text-emerald-900">
                   ZIP Archive Ready ({frame.readyDownload.count} photos generated)

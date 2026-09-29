@@ -162,7 +162,7 @@ export function PaymentPendingCard({
           <div className="p-5 bg-stone-50 border border-stone-200/90 rounded-3xl text-left space-y-3 shadow-xs">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-stone-200 border border-stone-300 text-stone-800 font-extrabold text-[11px] rounded-lg uppercase tracking-wider">
-                <span>🏁 EVENT COMPLETED • કાર્યક્રમ પૂર્ણ થયેલ છે</span>
+                <span>EVENT COMPLETED • કાર્યક્રમ પૂર્ણ થયેલ છે</span>
               </span>
               {redirectCountdown !== null && redirectCountdown > 0 && (
                 <span className="text-[11px] font-extrabold text-rose-700 bg-rose-50 border border-rose-200 px-3 py-0.5 rounded-full animate-pulse">
@@ -204,16 +204,16 @@ export function PaymentPendingCard({
                 <h4 className="font-extrabold text-stone-900 text-base">
                   {statusData.nextUpcomingEvent.name}
                 </h4>
-                <p className="text-xs text-stone-600 font-medium">
-                  📍 {statusData.nextUpcomingEvent.city} &bull; {formatIndianDate(statusData.nextUpcomingEvent.date)}{' '}
-                  {statusData.nextUpcomingEvent.time ? `(${statusData.nextUpcomingEvent.time})` : ''}
+                <p className="text-xs text-stone-600 font-medium flex items-center gap-1 flex-wrap">
+                  <MapPinIcon className="w-3.5 h-3.5 text-rose-600 flex-shrink-0" />
+                  <span>{statusData.nextUpcomingEvent.city} &bull; {formatIndianDate(statusData.nextUpcomingEvent.date)}{' '}
+                  {statusData.nextUpcomingEvent.time ? `(${statusData.nextUpcomingEvent.time})` : ''}</span>
                 </p>
               </div>
               <Link
                 href={`/event/${statusData.nextUpcomingEvent.slug}`}
                 className="w-full py-3.5 bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white font-extrabold rounded-2xl transition-all shadow-lg shadow-rose-600/25 flex items-center justify-center gap-2 text-xs uppercase tracking-wider cursor-pointer active:scale-[0.99]"
               >
-                <SparklesIcon className="w-4 h-4" />
                 <span>Register for Upcoming Seminar Now →</span>
               </Link>
             </div>
@@ -254,7 +254,6 @@ export function PaymentPendingCard({
             <div className="font-extrabold text-rose-900 text-sm flex items-center gap-1.5">
               <AlertTriangleIcon className="w-5 h-5 text-rose-600 flex-shrink-0" />
               <span>
-                🚨{' '}
                 {statusData.isClosed
                   ? 'REGISTRATION CLOSED • નોંધણી બંધ છે'
                   : 'HOUSEFULL • તમામ બેઠકો પૂર્ણ થયેલ છે'}
