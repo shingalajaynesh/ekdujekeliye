@@ -110,39 +110,51 @@ export const runPaymentReminders = async () => {
 
       // Reminder #1: 10-Minute Reminder (For new registrations >= 10m old and event >= 2h away)
       const tenMinKey = `REMINDER_10M:${event.id}:${reg._id}`;
-      const existing10m = await WhatsappMessage.findOne({ idempotencyKey: tenMinKey }).select('_id status createdAt sentAt').lean();
+      const existing10m = await WhatsappMessage.findOne({ idempotencyKey: tenMinKey }).select('_id messageId status createdAt sentAt lastErrorMessage').lean();
 
-      if (!existing10m && (regCreatedAt >= paymentOpenedAt || !event.paymentOpenedAt)) {
+      // If existing10m was falsely cancelled due to cross-db lookup ('Registration record deleted or missing'), treat as re-eligible
+      const wasFalselyCancelled = existing10m && existing10m.status === 'CANCELLED' && existing10m.lastErrorMessage === 'Registration record deleted or missing.';
+
+      if ((!existing10m || wasFalselyCancelled) && (regCreatedAt >= paymentOpenedAt || !event.paymentOpenedAt)) {
         // Only send 10m reminder if event starts at least 2 hours in the future
         if (!eventStartAt || (eventStartAt.getTime() - now) >= 2 * 60 * 60 * 1000) {
-          await WhatsappMessage.create({
-            messageId: `WA-REM10-${crypto.randomBytes(8).toString('hex')}`,
-            eventId: event.id,
-            registrationId: reg._id,
-            inquiryId,
-            recipientPhone: normalizePhoneNumber(reg.phoneNumber),
-            recipientMasked: maskPhoneNumber(reg.phoneNumber),
-            templateName: 'edkl_polite_payment_pending_v1',
-            templateLanguage: 'en_US',
-            templateCategory: 'UTILITY',
-            messageType: 'payment_pending',
-            trigger: 'payment_reminder_10m',
-            executionSource: 'NORMAL',
-            providerMode: env.WHATSAPP_MODE === 'test' ? 'MOCK' : 'META',
-            idempotencyKey: tenMinKey,
-            status: WHATSAPP_MESSAGE_STATUSES.QUEUED,
-            scheduledFor: new Date(),
-            templateParameters: {
-              customerName,
-              eventName,
-              registrationId: inquiryId,
-              eventDate,
-              eventTime,
-              venue,
-              feeAmount,
-              inquiryId
-            }
-          });
+          await WhatsappMessage.findOneAndUpdate(
+            { idempotencyKey: tenMinKey },
+            {
+              $setOnInsert: {
+                messageId: `WA-REM10-${crypto.randomBytes(8).toString('hex')}`
+              },
+              $set: {
+                eventId: event.id,
+                registrationId: reg._id,
+                inquiryId,
+                recipientPhone: normalizePhoneNumber(reg.phoneNumber),
+                recipientMasked: maskPhoneNumber(reg.phoneNumber),
+                templateName: 'edkl_polite_payment_pending_v1',
+                templateLanguage: 'en_US',
+                templateCategory: 'UTILITY',
+                messageType: 'payment_pending',
+                trigger: 'payment_reminder_10m',
+                executionSource: 'NORMAL',
+                providerMode: env.WHATSAPP_MODE === 'test' ? 'MOCK' : 'META',
+                idempotencyKey: tenMinKey,
+                status: WHATSAPP_MESSAGE_STATUSES.QUEUED,
+                scheduledFor: new Date(),
+                lastErrorMessage: null,
+                templateParameters: {
+                  customerName,
+                  eventName,
+                  registrationId: inquiryId,
+                  eventDate,
+                  eventTime,
+                  venue,
+                  feeAmount,
+                  inquiryId
+                }
+              }
+            },
+            { upsert: true }
+          );
           queuedCount++;
           continue;
         }
@@ -151,7 +163,7 @@ export const runPaymentReminders = async () => {
       // Reminder #2: 24-Hour Reminder (For unpaid registrations >= 24h old, strictly before event starts)
       if (new Date(reg.createdAt) <= twentyFourHoursAgo) {
         // Enforce: If 10m reminder failed (e.g. phone not on WhatsApp) or was cancelled, do not send 24h reminder
-        if (existing10m && (existing10m.status === 'FAILED' || existing10m.status === 'CANCELLED')) {
+        if (existing10m && (existing10m.status === 'FAILED' || (existing10m.status === 'CANCELLED' && existing10m.lastErrorMessage !== 'Registration record deleted or missing.'))) {
           // If a 24h reminder was already queued for this failed phone, cancel it
           const twentyFourHourKey = `REMINDER_24H:${event.id}:${reg._id}`;
           await WhatsappMessage.updateOne(

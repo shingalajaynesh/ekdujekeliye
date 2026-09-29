@@ -520,7 +520,7 @@ export class CommunicationSchedulerService {
             }
           },
           { returnDocument: 'after' }
-        ).populate('registrationId');
+        );
 
         if (!job) {
           // Claimed by another concurrent process
@@ -529,48 +529,92 @@ export class CommunicationSchedulerService {
 
         summary.processed++;
 
-      let registration = job.registrationId;
-      if (!registration || !registration._id) {
-        const { Registration: TargetReg } = resolveModelsForEvent(job.eventId || job.inquiryId);
-        registration = await TargetReg.findOne({
-          $or: [
-            ...(job.registrationId ? [{ _id: job.registrationId }] : []),
-            ...(job.inquiryId ? [{ inquiryId: job.inquiryId }] : [])
-          ]
-        });
-      }
+        const regTargetId = candidate.registrationId || job.registrationId;
+        const targetInquiryId = candidate.inquiryId || job.inquiryId;
 
-      if (!registration || registration.isDeleted) {
-        job.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
-        job.lastErrorMessage = 'Registration record deleted or missing.';
-        await job.save();
-        summary.skippedIneligible++;
-        continue;
-      }
+        let registration = null;
+        try {
+          const { Registration: TargetReg } = resolveModelsForEvent(job.eventId || targetInquiryId);
+          registration = await TargetReg.findOne({
+            $or: [
+              ...(regTargetId ? [{ _id: regTargetId }] : []),
+              ...(targetInquiryId ? [{ inquiryId: targetInquiryId }] : [])
+            ]
+          });
+        } catch (_) {}
 
-      // Revalidate: operational WhatsApp consent
-      if (!hasOperationalWhatsappConsent(registration)) {
-        job.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
-        job.lastErrorMessage = 'Recipient opted out of WhatsApp messages.';
-        await job.save();
-        summary.skippedIneligible++;
-        continue;
-      }
+        if (!registration) {
+          try {
+            registration = await getOct25Database().Registration.findOne({
+              $or: [
+                ...(regTargetId ? [{ _id: regTargetId }] : []),
+                ...(targetInquiryId ? [{ inquiryId: targetInquiryId }] : [])
+              ]
+            });
+          } catch (_) {}
+        }
 
-      // Revalidate: Event status
-      const { Event: TargetEvent } = resolveModelsForEvent(job.eventId || registration.programId);
-      const event = await TargetEvent.findOne({
-        $or: [{ id: job.eventId }, { slug: job.eventId }]
-      });
+        if (!registration) {
+          try {
+            registration = await Registration.findOne({
+              $or: [
+                ...(regTargetId ? [{ _id: regTargetId }] : []),
+                ...(targetInquiryId ? [{ inquiryId: targetInquiryId }] : [])
+              ]
+            });
+          } catch (_) {}
+        }
 
-      const isoEventDate = parseDateToISO(event?.date);
-      if (!event || event.status === 'archived' || event.status === 'cancelled' || event.status === 'completed' || (isoEventDate && isoEventDate < '2026-09-07')) {
-        job.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
-        job.lastErrorMessage = `Event ${job.eventId} is inactive, past, or cancelled.`;
-        await job.save();
-        summary.skippedIneligible++;
-        continue;
-      }
+        if (!registration || registration.isDeleted) {
+          job.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
+          job.lastErrorMessage = 'Registration record deleted or missing.';
+          await job.save();
+          summary.skippedIneligible++;
+          continue;
+        }
+
+        // Revalidate: operational WhatsApp consent
+        if (!hasOperationalWhatsappConsent(registration)) {
+          job.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
+          job.lastErrorMessage = 'Recipient opted out of WhatsApp messages.';
+          await job.save();
+          summary.skippedIneligible++;
+          continue;
+        }
+
+        // Revalidate: Event status
+        let event = null;
+        try {
+          const { Event: TargetEvent } = resolveModelsForEvent(job.eventId || registration.programId);
+          event = await TargetEvent.findOne({
+            $or: [{ id: job.eventId }, { slug: job.eventId }]
+          });
+        } catch (_) {}
+
+        if (!event) {
+          try {
+            event = await getOct25Database().Event.findOne({
+              $or: [{ id: job.eventId }, { slug: job.eventId }]
+            });
+          } catch (_) {}
+        }
+
+        if (!event) {
+          try {
+            event = await Event.findOne({
+              $or: [{ id: job.eventId }, { slug: job.eventId }]
+            });
+          } catch (_) {}
+        }
+
+        const isoEventDate = parseDateToISO(event?.date);
+        if (!event || event.status === 'archived' || event.status === 'cancelled' || event.status === 'completed' || (isoEventDate && isoEventDate < '2026-09-07')) {
+          job.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
+          job.lastErrorMessage = `Event ${job.eventId} is inactive, past, or cancelled.`;
+          await job.save();
+          summary.skippedIneligible++;
+          continue;
+        }
 
       // Revalidate: Legacy inquiry prefix exclusion
       const inqPrefix = (job.inquiryId || '').split('-')[0].toUpperCase();
@@ -584,7 +628,6 @@ export class CommunicationSchedulerService {
 
       // Revalidate: Event Start Cutoff (Do not dispatch reminders, invitations, or payment pending after start)
       const eventStartAt = this.parseEventDateTime(event.date, event.time || '8:30 PM');
-      const currentNow = new Date();
 
       if (eventStartAt && currentNow >= eventStartAt) {
         if (job.messageType === 'payment_pending' || job.messageType === 'reminder' || job.messageType === 'invitation') {
