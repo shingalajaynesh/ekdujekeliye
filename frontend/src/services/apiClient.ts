@@ -57,10 +57,10 @@ export async function apiClient<T = any>(endpoint: string, options: RequestOptio
         '';
     } else if (isSuperAdminPortal) {
       activeAuth =
-        safeSessionStorage.getItem('edkl_staff_token') ||
-        safeLocalStorage.getItem('edkl_staff_token') ||
         safeSessionStorage.getItem('superAdminPassword') ||
         safeLocalStorage.getItem('superAdminPassword') ||
+        safeSessionStorage.getItem('edkl_staff_token') ||
+        safeLocalStorage.getItem('edkl_staff_token') ||
         safeSessionStorage.getItem('adminPassword') ||
         safeLocalStorage.getItem('adminPassword') ||
         '';

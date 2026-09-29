@@ -8,7 +8,7 @@ import {
 } from './auth.service.js';
 import { OtpVerification } from '../../models/OtpVerification.js';
 import { StaffUser } from '../../models/StaffUser.js';
-import { env, isAuthorizedStaffPhone, isAuthorizedAdminPhone } from '../../config/env.js';
+import { env, isAuthorizedStaffPhone, isAuthorizedAdminPhone, isSuperAdminPhone } from '../../config/env.js';
 
 /**
  * POST /api/auth/otp/send
@@ -31,8 +31,8 @@ export const sendOtp = async (req, res) => {
 
     // Strict Authorization: Verify phone number eligibility for privileged roles
     if (purpose === 'SUPER_ADMIN_LOGIN') {
-      if (cleanPhone !== '8320594829') {
-        const errorMsg = 'Access Denied: Super Administrator access is strictly reserved for +91 8320594829. For Staff and Admin access, please visit /1908/admin or /1908/staff.';
+      if (!isSuperAdminPhone(cleanPhone)) {
+        const errorMsg = 'Access Denied: Super Administrator access is strictly reserved for authorized administrators (+91 8320594829 / +91 9924904555). For Staff and Admin access, please visit /1908/admin or /1908/staff.';
         return res.status(403).json({
           error: errorMsg,
           message: errorMsg
@@ -202,9 +202,9 @@ export const verifyOtp = async (req, res) => {
     const effectivePurpose = record.purpose || purpose;
     let role = 'ATTENDEE';
     if (effectivePurpose === 'SUPER_ADMIN_LOGIN' || purpose === 'SUPER_ADMIN_LOGIN') {
-      if (cleanPhone !== '8320594829') {
+      if (!isSuperAdminPhone(cleanPhone)) {
         return res.status(403).json({
-          error: 'Access Denied: Only the authorized Super Administrator (+91 8320594829) can log in as Super Admin.'
+          error: 'Access Denied: Only authorized Super Administrators (+91 8320594829 / +91 9924904555) can log in as Super Admin.'
         });
       }
       role = 'SUPER_ADMIN';
@@ -212,13 +212,14 @@ export const verifyOtp = async (req, res) => {
       if (!dbStaff && !isEnvStaff && !isEnvAdmin) {
         return res.status(403).json({ error: 'This mobile number is not authorized for Staff or Admin access.' });
       }
-      // Strict Super Admin phone guard: only 8320594829 can ever be SUPER_ADMIN
-      if (cleanPhone === '8320594829') {
-        role = 'SUPER_ADMIN';
+      if (effectivePurpose === 'STAFF_LOGIN' || purpose === 'STAFF_LOGIN') {
+        role = dbStaff ? dbStaff.role : 'STAFF';
       } else if (dbStaff) {
-        role = dbStaff.role === 'SUPER_ADMIN' ? 'EVENT_ADMIN' : dbStaff.role;
+        role = (dbStaff.role === 'SUPER_ADMIN' && !isSuperAdminPhone(cleanPhone)) ? 'EVENT_ADMIN' : dbStaff.role;
+      } else if (isSuperAdminPhone(cleanPhone)) {
+        role = 'SUPER_ADMIN';
       } else {
-        role = (effectivePurpose === 'ADMIN_LOGIN' || purpose === 'ADMIN_LOGIN') ? 'EVENT_ADMIN' : 'STAFF';
+        role = 'EVENT_ADMIN';
       }
     }
 
@@ -396,10 +397,10 @@ export const getMe = async (req, res) => {
       return res.status(401).json({ authenticated: false, error: 'Session expired or invalid.' });
     }
 
-    // Strict Super Admin phone guard: only 8320594829 can hold SUPER_ADMIN session
+    // Strict Super Admin phone guard: authoritative phones can hold SUPER_ADMIN session
     if (decoded.role === 'SUPER_ADMIN') {
       const cleanPhone = String(decoded.phone || decoded.identifier || '').replace(/\D/g, '').slice(-10);
-      if (cleanPhone !== '8320594829') {
+      if (!isSuperAdminPhone(cleanPhone)) {
         decoded.role = 'EVENT_ADMIN';
       }
     }

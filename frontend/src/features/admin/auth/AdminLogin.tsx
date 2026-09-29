@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { apiClient } from '../../../services/apiClient';
+import { apiClient, clearApiClientCache } from '../../../services/apiClient';
 import { authApi } from '../../../services/authApi';
 import { useAdmin } from '../context/AdminContext';
 import { ShieldCheckIcon, AlertTriangleIcon, WhatsappIcon, KeyIcon, FingerprintIcon, InfoIcon } from '../../../components/Icons';
@@ -87,6 +87,14 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
         const effectiveRole = isStaffPortal ? 'staff' : res.role;
 
         if (typeof window !== 'undefined') {
+          // Clear any conflicting staff tokens so that apiClient and SuperAdminApp use the freshly authenticated master credentials
+          localStorage.removeItem('edkl_staff_token');
+          sessionStorage.removeItem('edkl_staff_token');
+          localStorage.removeItem('edkl_staff_phone');
+          localStorage.removeItem('edkl_staff_role');
+          localStorage.removeItem('edkl_staff_name');
+          clearApiClientCache();
+
           if (isExplicitSuper || res.role === 'superadmin') {
             sessionStorage.setItem('superAdminPassword', cleanPass);
             sessionStorage.setItem('superAdminRole', 'superadmin');
@@ -126,8 +134,9 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
       return;
     }
 
-    if (isExplicitSuper && cleanPhone !== '8320594829') {
-      setError('Access Denied: Super Administrator access is strictly reserved for +91 8320594829. For Staff and Admin access, please visit /1908/admin or /1908/staff.');
+    const isAllowedSuperPhone = ['8320594829', '9924904555'].includes(cleanPhone);
+    if (isExplicitSuper && !isAllowedSuperPhone) {
+      setError('Access Denied: Super Administrator access is strictly reserved for authorized administrators (+91 8320594829 / +91 9924904555). For Staff and Admin access, please visit /1908/admin or /1908/staff.');
       return;
     }
 
@@ -189,7 +198,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
 
       if (res.success && res.token) {
         if (isExplicitSuper && res.role !== 'SUPER_ADMIN') {
-          setError('Access Denied: Only the authorized Super Administrator (+91 8320594829) can log in to this portal.');
+          setError('Access Denied: Only authorized Super Administrators (+91 8320594829 / +91 9924904555) can log in to this portal.');
           setLoading(false);
           return;
         }
@@ -352,7 +361,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
                     </div>
                     <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
                       {isExplicitSuper
-                        ? 'Super Administrator Command: Access is strictly authorized for +91 8320594829. A 6-digit verification code will be sent to your WhatsApp.'
+                        ? 'Super Administrator Command: Access is strictly authorized for Super Administrators (+91 8320594829 / +91 9924904555). A 6-digit verification code will be sent to your WhatsApp.'
                         : 'Enter your 10-digit registered mobile number. A 6-digit verification code will be sent to your WhatsApp.'}
                     </p>
                   </div>

@@ -38,6 +38,7 @@ export const WhatsAppBroadcastPage: React.FC = () => {
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [selectedCampaignFilter, setSelectedCampaignFilter] = useState('ALL');
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [unmaskedRows, setUnmaskedRows] = useState<Record<string, boolean>>({});
 
@@ -46,8 +47,8 @@ export const WhatsAppBroadcastPage: React.FC = () => {
 
   // New Campaign Modal
   const [showLaunchModal, setShowLaunchModal] = useState(false);
-  const [selectedTemplate, setSelectedTemplate] = useState('edkl_all_couples_invite_v1');
-  const [selectedCohort, setSelectedCohort] = useState('RICH_ROYAL_SALON');
+  const [selectedTemplate, setSelectedTemplate] = useState('edkl_surat_25oct_pro_video_v1');
+  const [selectedCohort, setSelectedCohort] = useState('SURAT_PAST_APPROVED_COUPLES');
   const [testPhoneNumber, setTestPhoneNumber] = useState('918320594829');
   const [sendingTest, setSendingTest] = useState(false);
   const [launchingCampaign, setLaunchingCampaign] = useState(false);
@@ -77,7 +78,8 @@ export const WhatsAppBroadcastPage: React.FC = () => {
         page: currentPage,
         limit: pageSize,
         status: statusFilter,
-        search: searchQuery
+        search: searchQuery,
+        campaign: selectedCampaignFilter !== 'ALL' ? selectedCampaignFilter : undefined
       });
       setLogs(data.logs || []);
       setTotalLogs(data.pagination?.total || 0);
@@ -87,7 +89,7 @@ export const WhatsAppBroadcastPage: React.FC = () => {
     } finally {
       setLoadingLogs(false);
     }
-  }, [currentPage, pageSize, statusFilter, searchQuery]);
+  }, [currentPage, pageSize, statusFilter, searchQuery, selectedCampaignFilter]);
 
   // Initial Load
   useEffect(() => {
@@ -312,10 +314,19 @@ export const WhatsAppBroadcastPage: React.FC = () => {
           <div className="space-y-4">
             {overview.campaigns.map(camp => {
               const isSending = camp.status === 'SENDING';
+              const isSelected = selectedCampaignFilter === camp.templateName;
               return (
                 <div
                   key={camp.id}
-                  className="border border-stone-200 rounded-2xl p-5 bg-stone-50/50 hover:bg-stone-50 transition-all space-y-3"
+                  onClick={() => {
+                    setSelectedCampaignFilter(isSelected ? 'ALL' : camp.templateName);
+                    setCurrentPage(1);
+                  }}
+                  className={`border rounded-2xl p-5 transition-all space-y-3 cursor-pointer ${
+                    isSelected
+                      ? 'border-rose-500 bg-rose-50/40 ring-2 ring-rose-500/20 shadow-sm'
+                      : 'border-stone-200 bg-stone-50/50 hover:bg-stone-100/70'
+                  }`}
                 >
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                     <div className="space-y-1">
@@ -330,11 +341,20 @@ export const WhatsAppBroadcastPage: React.FC = () => {
                         >
                           {isSending ? 'Sending in Progress...' : 'Completed'}
                         </span>
+                        {isSelected && (
+                          <span className="bg-rose-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+                            Active Filter
+                          </span>
+                        )}
                       </div>
                       <div className="text-xs text-stone-500 flex flex-wrap items-center gap-3">
-                        <span><strong>Template:</strong> {camp.templateName}</span>
+                        <span><strong>Template:</strong> <code className="bg-stone-200/60 px-1.5 py-0.5 rounded text-[11px] font-mono text-stone-800">{camp.templateName}</code></span>
                         <span>•</span>
                         <span><strong>Target:</strong> {camp.audience}</span>
+                        <span>•</span>
+                        <span className="text-rose-600 font-semibold underline text-[11px]">
+                          {isSelected ? '✕ Click to show all campaigns' : '🔍 Click card to filter logs'}
+                        </span>
                       </div>
                     </div>
 
@@ -382,9 +402,9 @@ export const WhatsAppBroadcastPage: React.FC = () => {
             <p className="text-xs text-stone-500">Live stream of individual WhatsApp messages dispatched.</p>
           </div>
 
-          {/* Search & Status Filters */}
+          {/* Search, Campaign & Status Filters */}
           <div className="flex flex-wrap items-center gap-3">
-            <div className="relative w-full sm:w-64">
+            <div className="relative w-full sm:w-56">
               <input
                 type="text"
                 placeholder="Search phone or couple..."
@@ -397,6 +417,23 @@ export const WhatsAppBroadcastPage: React.FC = () => {
               />
               <SearchIcon className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-2.5" />
             </div>
+
+            {/* Campaign Filter Dropdown */}
+            <select
+              value={selectedCampaignFilter}
+              onChange={e => {
+                setSelectedCampaignFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="px-3 py-1.5 text-xs bg-stone-50 border border-stone-200 rounded-xl font-medium text-stone-700 focus:outline-none focus:border-rose-500 max-w-[200px] truncate"
+            >
+              <option value="ALL">All Campaigns ({overview?.summary?.totalBroadcastMessages ?? 0})</option>
+              {overview?.campaigns?.map(c => (
+                <option key={c.id} value={c.templateName}>
+                  {c.templateName} ({c.totalRecipients})
+                </option>
+              ))}
+            </select>
 
             <select
               value={statusFilter}
@@ -412,6 +449,19 @@ export const WhatsAppBroadcastPage: React.FC = () => {
               <option value="READ">Read</option>
               <option value="FAILED">Failed</option>
             </select>
+
+            {selectedCampaignFilter !== 'ALL' && (
+              <button
+                onClick={() => {
+                  setSelectedCampaignFilter('ALL');
+                  setCurrentPage(1);
+                }}
+                className="text-[11px] font-bold text-rose-600 hover:text-rose-800 bg-rose-50 border border-rose-200 px-2 py-1 rounded-lg cursor-pointer flex items-center gap-1"
+              >
+                <span>Clear Filter: {selectedCampaignFilter}</span>
+                <XIcon className="w-3 h-3" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -503,12 +553,21 @@ export const WhatsAppBroadcastPage: React.FC = () => {
                         </span>
                       </td>
                       <td className="py-3 px-4">{statusBadge}</td>
-                      <td className="py-3 px-4 text-stone-500 text-[11px]">
-                        {new Date(log.sentAt).toLocaleTimeString('en-US', {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                          second: '2-digit'
-                        })}
+                      <td className="py-3 px-4 text-stone-500 text-[11px] whitespace-nowrap">
+                        <div className="font-semibold text-stone-700">
+                          {new Date(log.sentAt).toLocaleDateString('en-IN', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric'
+                          })}
+                        </div>
+                        <div className="text-[10px] text-stone-400">
+                          {new Date(log.sentAt).toLocaleTimeString('en-IN', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            second: '2-digit'
+                          })}
+                        </div>
                       </td>
                       <td className="py-3 px-4 text-right">
                         <button

@@ -157,6 +157,9 @@ async function syncMessageToAdminDb(db, recipient, messageId, status = 'SENT') {
           },
           sentAt: new Date(),
           updatedAt: new Date()
+        },
+        $setOnInsert: {
+          createdAt: new Date()
         }
       },
       { upsert: true }

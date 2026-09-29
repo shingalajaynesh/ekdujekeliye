@@ -498,8 +498,8 @@ export const getBroadcastOverview = async (req, res) => {
           sendingCount: {
             $sum: { $cond: [{ $eq: ['$status', 'SENDING'] }, 1, 0] }
           },
-          firstSentAt: { $min: '$createdAt' },
-          lastSentAt: { $max: '$createdAt' }
+          firstSentAt: { $min: { $ifNull: ['$sentAt', '$createdAt'] } },
+          lastSentAt: { $max: { $ifNull: ['$sentAt', '$createdAt'] } }
         }
       },
       { $sort: { lastSentAt: -1 } }
@@ -623,7 +623,7 @@ export const getBroadcastLogs = async (req, res) => {
     const [total, logs] = await Promise.all([
       WhatsappMessage.countDocuments(filter),
       WhatsappMessage.find(filter)
-        .sort({ createdAt: -1 })
+        .sort({ sentAt: -1, createdAt: -1 })
         .skip((safePage - 1) * safeLimit)
         .limit(safeLimit)
         .lean()

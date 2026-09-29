@@ -3,6 +3,8 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { AdminRole, AdminSection, Program } from '../../../types';
 import { eventsApi } from '../../../services/admin/eventsApi';
+import { authApi } from '../../../services/authApi';
+import { clearApiClientCache } from '../../../services/apiClient';
 import { parseDateToISO } from '../../../utils/dateFormat';
 
 interface AdminContextType {
@@ -302,6 +304,13 @@ export const AdminProvider = ({
       localStorage.removeItem('superAdminRole');
       localStorage.removeItem('edkl_staff_token');
       sessionStorage.removeItem('edkl_staff_token');
+      localStorage.removeItem('edkl_staff_phone');
+      localStorage.removeItem('edkl_staff_name');
+      localStorage.removeItem('edkl_staff_role');
+      localStorage.removeItem('edkl_attendee_token');
+      sessionStorage.removeItem('edkl_attendee_token');
+      clearApiClientCache();
+      void authApi.logout().catch(() => {});
     }
     setPassword('');
     setIsAuthenticated(false);

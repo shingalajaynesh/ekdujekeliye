@@ -126,14 +126,19 @@ export function isAuthorizedStaffPhone(phone) {
 }
 
 export const SUPER_ADMIN_PHONE = '8320594829';
+export const SUPER_ADMIN_PHONES = ['8320594829', '9924904555'];
 
 /**
- * Check if a phone number is the authoritative Super Admin phone
+ * Check if a phone number is an authoritative Super Admin phone
  */
 export function isSuperAdminPhone(phone) {
   if (!phone) return false;
   const clean = String(phone).replace(/\D/g, '').slice(-10);
-  return clean === SUPER_ADMIN_PHONE;
+  if (SUPER_ADMIN_PHONES.includes(clean)) return true;
+  const extraList = process.env.SUPER_ADMIN_PHONE_WHITELIST
+    ? process.env.SUPER_ADMIN_PHONE_WHITELIST.split(',').map(s => s.replace(/\D/g, '').slice(-10)).filter(Boolean)
+    : [];
+  return extraList.includes(clean);
 }
 
 /**

@@ -1,4 +1,4 @@
-import { env } from '../config/env.js';
+import { env, isSuperAdminPhone } from '../config/env.js';
 import crypto from 'crypto';
 import { verifySessionToken } from '../modules/auth/auth.service.js';
 
@@ -78,7 +78,7 @@ export const requireAuth = (req, res, next) => {
     let effectiveRole = staffSession?.role || 'STAFF';
     if (effectiveRole === 'SUPER_ADMIN') {
       const cleanPhone = String(staffSession?.phone || staffSession?.identifier || '').replace(/\D/g, '').slice(-10);
-      if (cleanPhone !== '8320594829') {
+      if (!isSuperAdminPhone(cleanPhone)) {
         effectiveRole = 'EVENT_ADMIN';
       }
     }
@@ -136,7 +136,7 @@ export const requireSuperAuth = (req, res, next) => {
   const staffSession = verifyStaffSessionToken(token);
   if (staffSession && staffSession.role === 'SUPER_ADMIN') {
     const cleanPhone = String(staffSession.phone || staffSession.identifier || '').replace(/\D/g, '').slice(-10);
-    if (cleanPhone === '8320594829') {
+    if (isSuperAdminPhone(cleanPhone)) {
       req.user = {
         ...staffSession,
         role: 'SUPER_ADMIN',
@@ -150,7 +150,7 @@ export const requireSuperAuth = (req, res, next) => {
     return res.status(403).json({ error: 'Forbidden: Super Administrator privileges required.' });
   }
 
-  return res.status(403).json({ error: 'Forbidden: Super Administrator privileges are strictly reserved for +91 8320594829.' });
+  return res.status(403).json({ error: 'Forbidden: Super Administrator privileges are strictly reserved for authorized administrators (+91 8320594829 / +91 9924904555).' });
 };
 
 /**

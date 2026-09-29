@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { StaffUser } from '../../models/StaffUser.js';
+import { isSuperAdminPhone } from '../../config/env.js';
 
 export function normalizePhone(rawPhone) {
   if (!rawPhone) return '';
@@ -65,7 +66,7 @@ export async function createStaffUser({ name, phone, email = '', role = 'STAFF',
     name: name.trim(),
     phone: cleanPhone,
     email: (email || '').trim().toLowerCase(),
-    role: (role === 'SUPER_ADMIN' && cleanPhone === '8320594829')
+    role: (role === 'SUPER_ADMIN' && isSuperAdminPhone(cleanPhone))
       ? 'SUPER_ADMIN'
       : (role === 'SUPER_ADMIN' ? 'EVENT_ADMIN' : (['STAFF', 'EVENT_ADMIN'].includes(role) ? role : 'STAFF')),
     status: 'ACTIVE',
