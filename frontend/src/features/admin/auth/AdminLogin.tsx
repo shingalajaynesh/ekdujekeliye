@@ -32,6 +32,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
   const [mockOtp, setMockOtp] = useState<string | null>(null);
   const [resendCooldown, setResendCooldown] = useState(0);
   const otpInputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const isVerifyingRef = useRef(false);
 
   // Fast Biometrics & Quick Unlock State
   const [savedPhone, setSavedPhone] = useState('');
@@ -164,13 +165,14 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
     }
 
     const fullCode = next.join('');
-    if (fullCode.length === 6 && !next.includes('')) {
+    if (fullCode.length === 6 && !next.includes('') && !loading && !isVerifyingRef.current) {
       handleVerifyOtp(fullCode);
     }
   };
 
   // Handle WhatsApp Mobile OTP - Verify
   const handleVerifyOtp = async (codeOverride?: string) => {
+    if (loading || isVerifyingRef.current) return;
     const code = codeOverride || otpDigits.join('');
     if (code.length !== 6) {
       setError('Please enter all 6 digits of the code.');
@@ -179,6 +181,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
 
     const cleanPhone = phone.replace(/\D/g, '').slice(-10);
     try {
+      isVerifyingRef.current = true;
       setLoading(true);
       setError('');
       const purpose = isExplicitSuper ? 'SUPER_ADMIN_LOGIN' : (isStaffPortal ? 'STAFF_LOGIN' : 'ADMIN_LOGIN');
@@ -219,6 +222,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
       setError(err.message || 'Verification failed. Please try again.');
     } finally {
       setLoading(false);
+      isVerifyingRef.current = false;
     }
   };
 
@@ -261,8 +265,8 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
               {isExplicitSuper
                 ? 'Master Multi-Event System Control & Permission Switchboard'
                 : isStaffPortal
-                ? 'Mega Event Gate Scanner & Attendee Check-In'
-                : 'Event Operations, Registrations & Financial Command Center'}
+                  ? 'Mega Event Gate Scanner & Attendee Check-In'
+                  : 'Event Operations, Registrations & Financial Command Center'}
             </p>
           </div>
 
@@ -293,11 +297,10 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
             <button
               type="button"
               onClick={() => { setLoginMode('otp'); setError(''); }}
-              className={`py-2.5 text-xs font-bold rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2 ${
-                loginMode === 'otp'
+              className={`py-2.5 text-xs font-bold rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2 ${loginMode === 'otp'
                   ? 'bg-white text-purple-950 shadow-sm border border-slate-200/60'
                   : 'text-slate-600 hover:text-slate-900'
-              }`}
+                }`}
             >
               <WhatsappIcon className="w-4 h-4 text-emerald-600" />
               <span>WhatsApp Mobile OTP</span>
@@ -305,11 +308,10 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
             <button
               type="button"
               onClick={() => { setLoginMode('password'); setError(''); }}
-              className={`py-2.5 text-xs font-bold rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2 ${
-                loginMode === 'password'
+              className={`py-2.5 text-xs font-bold rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2 ${loginMode === 'password'
                   ? 'bg-white text-purple-950 shadow-sm border border-slate-200/60'
                   : 'text-slate-600 hover:text-slate-900'
-              }`}
+                }`}
             >
               <KeyIcon className="w-4 h-4 text-slate-700" />
               <span>Master Password</span>
@@ -467,8 +469,8 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
                     {isExplicitSuper
                       ? 'Administrator Master Password'
                       : isStaffPortal
-                      ? 'Staff Access Password'
-                      : 'Access Password (Admin / Staff)'}
+                        ? 'Staff Access Password'
+                        : 'Access Password (Admin / Staff)'}
                   </label>
                   <button
                     type="button"
@@ -489,8 +491,8 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
                       isExplicitSuper
                         ? 'Enter administrator password...'
                         : isStaffPortal
-                        ? 'Enter staff password...'
-                        : 'Enter admin or staff password...'
+                          ? 'Enter staff password...'
+                          : 'Enter admin or staff password...'
                     }
                     className="w-full px-4 py-3 bg-slate-50 border border-slate-300 focus:bg-white focus:border-purple-600 focus:ring-2 focus:ring-purple-600/20 rounded-2xl text-slate-900 text-base outline-none transition-all"
                   />

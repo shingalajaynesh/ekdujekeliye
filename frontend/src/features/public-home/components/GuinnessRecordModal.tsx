@@ -1,13 +1,11 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import {
   TicketIcon,
   ShieldCheckIcon,
-  CalendarIcon,
-  ClockIcon,
-  MapPinIcon,
   CheckIcon,
   XIcon
 } from '../../../components/Icons';
@@ -20,32 +18,68 @@ interface GuinnessRecordModalProps {
 }
 
 export function GuinnessRecordModal({ isOpen, onClose, event }: GuinnessRecordModalProps) {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    return () => setMounted(false);
+  }, []);
+
   useEffect(() => {
     if (!isOpen) return;
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+
+    // Prevent body scrolling behind modal & compensate for scrollbar width
+    const originalOverflow = document.body.style.overflow;
+    const originalPaddingRight = document.body.style.paddingRight;
+    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+
+    if (scrollbarWidth > 0) {
+      document.body.style.paddingRight = `${scrollbarWidth}px`;
+    }
+    document.body.style.overflow = 'hidden';
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = originalOverflow;
+      document.body.style.paddingRight = originalPaddingRight;
+    };
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+  if (!isOpen || !mounted) return null;
 
   const eventHref = event ? `/event/${event.slug || event.id}` : '/event/couple-seminar-25-october-2026';
   const logoUrl = event?.recordAttemptLogoUrl && !event.recordAttemptLogoUrl.endsWith('.svg')
     ? event.recordAttemptLogoUrl
     : '/images/guinness-world-records-official.png';
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto animate-in fade-in duration-200">
+  const lowestPrice = event?.zones && event.zones.length > 0
+    ? Math.min(...event.zones.map((z) => z.price))
+    : (event?.price || 999);
+
+  const modalContent = (
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto overscroll-contain animate-in fade-in duration-200"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="gwr-modal-title"
+    >
       {/* Dimmed Backdrop */}
       <div
-        className="fixed inset-0 bg-stone-900/60 transition-opacity cursor-pointer"
+        className="fixed inset-0 bg-stone-950/75 backdrop-blur-sm transition-opacity cursor-pointer touch-none"
         onClick={onClose}
+        aria-hidden="true"
       />
 
       {/* Modal Container: Flex column with sticky header & footer on mobile */}
-      <div className="relative w-full max-w-2xl max-h-[92vh] flex flex-col bg-white border-2 border-stone-200 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden z-10 my-auto text-left mx-1 sm:mx-0">
+      <div
+        className="relative w-full max-w-2xl max-h-[90dvh] sm:max-h-[88vh] flex flex-col bg-white border-2 border-stone-200 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden z-10 my-auto text-left mx-1 sm:mx-0 overscroll-contain"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Top Header Strip with GWR Official Solid Navy */}
         <div className="flex-shrink-0 bg-[#00205B] border-b-2 border-amber-400 text-white p-3.5 sm:p-5 relative">
           <button
@@ -73,7 +107,10 @@ export function GuinnessRecordModal({ isOpen, onClose, event }: GuinnessRecordMo
                   Surat 2026
                 </span>
               </div>
-              <h2 className="text-base sm:text-2xl font-black tracking-tight text-white leading-tight">
+              <h2
+                id="gwr-modal-title"
+                className="text-base sm:text-2xl font-black tracking-tight text-white leading-tight"
+              >
                 Guinness World Records™ Attempt
               </h2>
               <p className="text-[11px] sm:text-xs text-stone-200 font-medium line-clamp-1 sm:line-clamp-none">
@@ -84,7 +121,7 @@ export function GuinnessRecordModal({ isOpen, onClose, event }: GuinnessRecordMo
         </div>
 
         {/* Modal Body: Scrollable */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 sm:space-y-5">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-4 sm:space-y-5">
           {/* Official Verification Statement */}
           <div className="p-3 sm:p-4 bg-rose-50/60 border border-rose-200 rounded-xl sm:rounded-2xl space-y-1 sm:space-y-1.5">
             <div className="flex items-center gap-1.5 sm:gap-2">
@@ -116,8 +153,8 @@ export function GuinnessRecordModal({ isOpen, onClose, event }: GuinnessRecordMo
               <span className="text-[9px] sm:text-[10px] text-stone-400 block font-medium truncate">Athwalines, Surat</span>
             </div>
             <div className="p-2 sm:p-3 bg-stone-50 border border-stone-200 rounded-xl text-center space-y-0.5">
-              <span className="text-[9px] sm:text-[10px] font-bold text-stone-500 uppercase tracking-wider block">Pass Passes</span>
-              <span className="text-sm sm:text-lg font-black text-amber-700">From ₹999</span>
+              <span className="text-[9px] sm:text-[10px] font-bold text-stone-500 uppercase tracking-wider block">Pass Price</span>
+              <span className="text-sm sm:text-lg font-black text-amber-700">From ₹{lowestPrice.toLocaleString('en-IN')}</span>
               <span className="text-[9px] sm:text-[10px] text-stone-400 block font-medium">Per Couple</span>
             </div>
           </div>
@@ -195,4 +232,6 @@ export function GuinnessRecordModal({ isOpen, onClose, event }: GuinnessRecordMo
       </div>
     </div>
   );
+
+  return createPortal(modalContent, document.body);
 }

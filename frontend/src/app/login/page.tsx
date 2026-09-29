@@ -22,6 +22,7 @@ function LoginContent() {
   const [mockOtp, setMockOtp] = useState<string | null>(null);
 
   const otpInputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const isVerifyingRef = useRef(false);
 
   // Check if already logged in
   useEffect(() => {
@@ -33,7 +34,7 @@ function LoginContent() {
             router.replace(redirectTarget);
           }
         })
-        .catch(() => {});
+        .catch(() => { });
     }
   }, [router, redirectTarget]);
 
@@ -148,7 +149,7 @@ function LoginContent() {
 
     // Auto-submit when all 6 digits entered
     const fullCode = newOtp.join('');
-    if (fullCode.length === 6 && !newOtp.includes('')) {
+    if (fullCode.length === 6 && !newOtp.includes('') && !isLoading && !isVerifyingRef.current) {
       handleVerifyCode(fullCode);
     }
   };
@@ -161,6 +162,7 @@ function LoginContent() {
 
   const handlePaste = (e: React.ClipboardEvent) => {
     e.preventDefault();
+    if (isLoading || isVerifyingRef.current) return;
     const pasteData = e.clipboardData.getData('text').trim();
     if (/^\d{6}$/.test(pasteData)) {
       const digits = pasteData.split('');
@@ -171,6 +173,7 @@ function LoginContent() {
   };
 
   const handleVerifyCode = async (codeToVerify?: string) => {
+    if (isLoading || isVerifyingRef.current) return;
     const code = codeToVerify || otp.join('');
     if (code.length !== 6) {
       toast.error('Please enter all 6 digits of the verification code.');
@@ -179,6 +182,7 @@ function LoginContent() {
 
     const cleanNumber = cleanIndianPhone(phone);
     try {
+      isVerifyingRef.current = true;
       setIsLoading(true);
       const res = await authApi.verifyOtp(cleanNumber, code, purpose);
 
@@ -200,6 +204,7 @@ function LoginContent() {
       toast.error(err.message || 'Verification failed. Please check the code.');
     } finally {
       setIsLoading(false);
+      isVerifyingRef.current = false;
     }
   };
 
@@ -236,17 +241,16 @@ function LoginContent() {
       {/* Main Login Card */}
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md z-10">
         <div className="bg-white/90 backdrop-blur-xl py-6 sm:py-8 px-4 sm:px-10 shadow-2xl shadow-rose-900/10 rounded-3xl border border-stone-200/80">
-          
+
           {/* Method Tabs */}
           <div className="flex rounded-2xl bg-stone-100/90 p-1 mb-6 border border-stone-200/60">
             <button
               type="button"
               onClick={() => { setLoginMethod('whatsapp'); setOtpStep(false); }}
-              className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
-                loginMethod === 'whatsapp'
+              className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${loginMethod === 'whatsapp'
                   ? 'bg-white text-emerald-700 shadow-sm'
                   : 'text-stone-500 hover:text-stone-900'
-              }`}
+                }`}
             >
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
               <span>WhatsApp OTP</span>
@@ -254,11 +258,10 @@ function LoginContent() {
             <button
               type="button"
               onClick={() => setLoginMethod('google')}
-              className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
-                loginMethod === 'google'
+              className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${loginMethod === 'google'
                   ? 'bg-white text-stone-900 shadow-sm'
                   : 'text-stone-500 hover:text-stone-900'
-              }`}
+                }`}
             >
               <svg className="w-3.5 h-3.5" viewBox="0 0 24 24">
                 <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -279,9 +282,16 @@ function LoginContent() {
                 /* Step 1: Phone Input */
                 <form onSubmit={handleSendOtp} className="space-y-4">
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-stone-700 mb-1.5">
-                      Registered Mobile Number
-                    </label>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="block text-xs font-bold uppercase tracking-wider text-stone-700">
+                        Registered Mobile Number
+                      </label>
+                      {(redirectTarget.includes('/pass/') || redirectTarget.includes('/invitation/')) && (
+                        <span className="text-[10px] text-rose-600 font-semibold">
+                          Husband or Wife Phone
+                        </span>
+                      )}
+                    </div>
                     <div className="relative rounded-2xl shadow-xs">
                       <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                         <span className="text-stone-500 font-bold text-sm bg-stone-100 px-2 py-1 rounded-lg border border-stone-200/80">

@@ -147,29 +147,52 @@ export const verifyOtp = async (req, res) => {
       }).sort({ createdAt: -1 });
     }
 
+    // Idempotent grace window: If this code was already verified within the last 45 seconds (e.g. parallel requests or rapid re-clicks), treat as verified!
+    let isAlreadyVerified = false;
+    if (!record) {
+      const candidateHash = hashOtp(cleanOtp);
+      const recentlyVerified = await OtpVerification.findOne({
+        identifier: normalizedIdentifier,
+        otpHash: candidateHash,
+        isVerified: true,
+        updatedAt: { $gte: new Date(Date.now() - 45 * 1000) }
+      }).sort({ updatedAt: -1 });
+
+      if (recentlyVerified) {
+        record = recentlyVerified;
+        isAlreadyVerified = true;
+      }
+    }
+
     if (!record) {
       return res.status(400).json({ error: 'Verification code expired or not found. Please request a new code.' });
     }
 
-    if (record.attempts >= record.maxAttempts) {
-      await OtpVerification.deleteOne({ _id: record._id });
-      return res.status(400).json({ error: 'Maximum verification attempts exceeded. Please request a new code.' });
-    }
+    if (!isAlreadyVerified) {
+      if (record.attempts >= record.maxAttempts) {
+        await OtpVerification.deleteOne({ _id: record._id });
+        return res.status(400).json({ error: 'Maximum verification attempts exceeded. Please request a new code.' });
+      }
 
-    const candidateHash = hashOtp(cleanOtp);
-    if (candidateHash !== record.otpHash) {
-      record.attempts += 1;
+      const candidateHash = hashOtp(cleanOtp);
+      if (candidateHash !== record.otpHash) {
+        record.attempts += 1;
+        await record.save();
+        const remaining = record.maxAttempts - record.attempts;
+        return res.status(400).json({
+          error: `Incorrect code. ${remaining} ${remaining === 1 ? 'attempt' : 'attempts'} remaining.`
+        });
+      }
+
+      // Mark verified and keep document updated for 45s idempotent duplicate protection
+      record.isVerified = true;
+      record.updatedAt = new Date();
       await record.save();
-      const remaining = record.maxAttempts - record.attempts;
-      return res.status(400).json({
-        error: `Incorrect code. ${remaining} ${remaining === 1 ? 'attempt' : 'attempts'} remaining.`
+      await OtpVerification.deleteMany({
+        identifier: normalizedIdentifier,
+        _id: { $ne: record._id }
       });
     }
-
-    // Mark verified and clean up all pending OTPs for this phone
-    record.isVerified = true;
-    await record.save();
-    await OtpVerification.deleteMany({ identifier: normalizedIdentifier });
 
     // Determine user role and enforce authorization checks (Check MongoDB StaffUser + static fallback)
     const dbStaff = await StaffUser.findOne({ phone: cleanPhone, status: 'ACTIVE' });
