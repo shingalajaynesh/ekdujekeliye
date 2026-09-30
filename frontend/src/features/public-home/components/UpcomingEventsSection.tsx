@@ -21,11 +21,19 @@ export function UpcomingEventsSection({
   setSelectedCity
 }: UpcomingEventsSectionProps) {
   const [showGwrModal, setShowGwrModal] = useState(false);
-  const cities = ['All', ...Array.from(new Set(programs.map(p => p.city).filter((c): c is string => Boolean(c))))];
+  const isReal = (p: Program) => {
+    const isTest = /test|isolation|mega_isolation/i.test(p.name || '') ||
+                   /test|isolation|mega_isolation/i.test(p.slug || '') ||
+                   /test|isolation|mega_isolation/i.test(p.id || '');
+    return !isTest;
+  };
 
-  const megaEvent = programs.find((p) => p.isGuinnessAttempt || p.isMegaEvent || p.slug === 'couple-seminar-25-october-2026');
+  const realPrograms = programs.filter(isReal);
+  const cities = ['All', ...Array.from(new Set(realPrograms.map(p => p.city).filter((c): c is string => Boolean(c))))];
+
+  const megaEvent = realPrograms.find((p) => p.isGuinnessAttempt || p.isMegaEvent || p.slug === 'couple-seminar-25-october-2026');
   const showMegaHighlight = Boolean(megaEvent && (selectedCity === 'All' || selectedCity === megaEvent?.city));
-  const displayedPrograms = (selectedCity === 'All' ? programs : programs.filter(p => p.city === selectedCity))
+  const displayedPrograms = (selectedCity === 'All' ? realPrograms : realPrograms.filter(p => p.city === selectedCity))
     .filter(p => !showMegaHighlight || (p.id !== megaEvent?.id && p.slug !== megaEvent?.slug));
 
   return (

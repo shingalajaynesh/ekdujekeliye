@@ -4,7 +4,9 @@ import React from 'react';
 import { usePublicHome } from './hooks/usePublicHome';
 import { NavigationHeader } from './components/NavigationHeader';
 import { HeroSection } from './components/HeroSection';
+import { GujaratTourMilestoneSection } from './components/GujaratTourMilestoneSection';
 import { UpcomingEventsSection } from './components/UpcomingEventsSection';
+import { CoupleConnectionQuizSection } from './components/CoupleConnectionQuizSection';
 import { TheExperienceSection } from './components/TheExperienceSection';
 import { RegistrationStepsSection } from './components/RegistrationStepsSection';
 import { RealCoupleStoriesSection } from './components/RealCoupleStoriesSection';
@@ -59,6 +61,9 @@ export default function PublicHomePage() {
       {/* 2. Hero Section */}
       <HeroSection scrollToEvents={scrollToEvents} />
 
+      {/* 2.5 Gujarat Tour Milestone Section (23 Housefull Seminars) */}
+      <GujaratTourMilestoneSection />
+
       {/* 3. Upcoming Events Section */}
       <UpcomingEventsSection
         programs={programs}
@@ -66,6 +71,9 @@ export default function PublicHomePage() {
         selectedCity={selectedCity}
         setSelectedCity={setSelectedCity}
       />
+
+      {/* 3.5 Interactive 60-Second Couple Connection Quiz */}
+      <CoupleConnectionQuizSection />
 
       {/* 4. The 4 Pillars Experience */}
       <TheExperienceSection />

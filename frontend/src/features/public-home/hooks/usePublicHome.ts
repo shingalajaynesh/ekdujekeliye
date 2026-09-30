@@ -133,6 +133,11 @@ export function usePublicHome() {
           // Sort: upcoming events first, then TBA, then completed events
           const sorted = [...list].filter(p => {
             if (p.status === 'archived' || p.status === 'cancelled') return false;
+            // Exclude synthetic test runner isolation records from public display
+            const isTest = (p.name && /test|isolation|mega_isolation/i.test(p.name)) ||
+                           (p.slug && /test|isolation|mega_isolation/i.test(p.slug)) ||
+                           (p.id && /test|isolation|mega_isolation/i.test(p.id));
+            if (isTest) return false;
             const isTbd = p.date === 'TBA' || p.date === 'TBD' || p.isDateFinal === false || !p.date || p.status === 'date_tba';
             if (isTbd && (p.status === 'registration_closed' || p.isRegistrationOpen === false || p.isInquiryClosed === true)) {
               return false;
