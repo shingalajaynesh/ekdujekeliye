@@ -84,6 +84,7 @@ export async function registerDeviceBiometrics(phone: string): Promise<{ success
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
+      phone: cleanPhone,
       credentialId: credential.id,
       publicKey: rawIdBase64,
       deviceLabel
@@ -167,10 +168,11 @@ export async function unlockWithPin(phone: string, pin: string): Promise<{
 /**
  * Set or update 4 to 6 digit quick PIN for current logged in user
  */
-export async function setupQuickPin(pin: string): Promise<{ success: boolean; message: string }> {
+export async function setupQuickPin(pin: string, phone?: string): Promise<{ success: boolean; message: string }> {
+  const cleanPhone = phone ? String(phone).replace(/\D/g, '').slice(-10) : '';
   return apiClient<{ success: boolean; message: string }>('/api/staff/quick-pin/set', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ pin: String(pin).trim() })
+    body: JSON.stringify({ pin: String(pin).trim(), phone: cleanPhone })
   });
 }

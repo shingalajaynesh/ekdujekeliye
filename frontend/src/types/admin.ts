@@ -17,7 +17,8 @@ export type AdminSection =
   | 'feedback'
   | 'staff'
   | 'promo_codes'
-  | 'activities';
+  | 'activities'
+  | 'influencers';
 
 export interface DatabaseStats {
   dataSizeMB: number;

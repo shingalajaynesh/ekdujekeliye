@@ -22,6 +22,7 @@ import { staffRouter } from '../modules/staff/staff.routes.js';
 import { authRouter } from '../modules/auth/auth.routes.js';
 import { attendeeRouter } from '../modules/attendee/attendee.routes.js';
 import { activityRouter } from '../modules/activity/activity.routes.js';
+import { influencerRouter } from '../modules/influencer/influencer.routes.js';
 
 // Legacy Routes & Backward-Compatible Aliases
 import { legacyRouter } from './legacy.routes.js';
@@ -99,6 +100,10 @@ rootRouter.use('/api/archive', archiveRouter);
 // Database Backups & Historical Sync
 rootRouter.use('/api/internal/backups', backupRouter);
 rootRouter.use('/api/super-admin/backups', backupRouter);
+
+// Influencer Invitation Videos Management (Strictly Super Admin)
+rootRouter.use('/api/super-admin/influencers', influencerRouter);
+rootRouter.use('/api/admin/influencers', influencerRouter);
 
 // ============================================================================
 // 3. Backward Compatibility & Legacy Aliases

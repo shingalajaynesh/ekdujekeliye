@@ -7,10 +7,12 @@ import {
   deleteStaffUser,
   setQuickPin,
   verifyQuickPin,
-  registerPasskeyCredential
+  registerPasskeyCredential,
+  ensureSuperAdminStaffUser
 } from './staffUser.service.js';
 import { createSessionToken } from '../auth/auth.service.js';
 import { StaffUser } from '../../models/StaffUser.js';
+import { isSuperAdminPhone } from '../../config/env.js';
 
 /**
  * GET /api/admin/staff-users
@@ -109,15 +111,34 @@ export async function deleteStaff(req, res) {
 
 /**
  * POST /api/staff/set-quick-pin
- * Set or update 4-6 digit quick PIN for current logged-in staff
+ * Set or update 4-6 digit quick PIN for current logged-in staff or super admin
  */
 export async function postQuickPin(req, res) {
   try {
-    const userId = req.user?.userId;
+    const { pin, phone } = req.body;
+    let userId = req.user?.userId;
+    const candidatePhone = phone || req.user?.phone;
+
+    if (!userId && candidatePhone) {
+      const cleanPhone = String(candidatePhone).replace(/\D/g, '').slice(-10);
+      let user = await StaffUser.findOne({ phone: cleanPhone });
+      if (!user && isSuperAdminPhone(cleanPhone)) {
+        user = await ensureSuperAdminStaffUser();
+      }
+      if (user) {
+        userId = String(user._id);
+      }
+    }
+
+    if (!userId && (req.user?.role === 'SUPER_ADMIN' || req.user?.identifier === 'admin')) {
+      const superUser = await ensureSuperAdminStaffUser();
+      userId = String(superUser._id);
+    }
+
     if (!userId) {
       return res.status(401).json({ error: 'Authentication required to set PIN.' });
     }
-    const { pin } = req.body;
+
     const result = await setQuickPin(userId, pin);
     return res.json(result);
   } catch (err) {
@@ -137,14 +158,24 @@ export async function unlockWithQuickPin(req, res) {
     }
 
     const cleanPhone = String(phone).replace(/\D/g, '').slice(-10);
-    const user = await StaffUser.findOne({ phone: cleanPhone, status: 'ACTIVE' });
+    let user = await StaffUser.findOne({ phone: cleanPhone, status: 'ACTIVE' });
+    if (!user && isSuperAdminPhone(cleanPhone)) {
+      user = await ensureSuperAdminStaffUser();
+    }
+
     if (!user) {
       return res.status(404).json({ error: 'Staff account not found or suspended.' });
     }
 
+    if (!user.quickPinHash) {
+      return res.status(400).json({
+        error: 'Quick PIN is not set yet. Please click "Set / Change PIN" to create your 4-digit PIN.'
+      });
+    }
+
     const isValid = await verifyQuickPin(user._id, pin);
     if (!isValid) {
-      return res.status(401).json({ error: 'Incorrect PIN.' });
+      return res.status(401).json({ error: 'Incorrect Quick PIN.' });
     }
 
     // Refresh unlock timestamp
@@ -171,7 +202,8 @@ export async function unlockWithQuickPin(req, res) {
         role: user.role,
         phone: user.phone,
         assignedEvents: user.assignedEvents,
-        features: user.features
+        features: user.features,
+        unlockedUntil: Math.floor(Date.now() / 1000) + (24 * 60 * 60)
       },
       message: 'Unlocked successfully.'
     });
@@ -186,11 +218,30 @@ export async function unlockWithQuickPin(req, res) {
  */
 export async function postPasskeyRegister(req, res) {
   try {
-    const userId = req.user?.userId;
+    const { credentialId, publicKey, deviceLabel, phone } = req.body;
+    let userId = req.user?.userId;
+    const candidatePhone = phone || req.user?.phone;
+
+    if (!userId && candidatePhone) {
+      const cleanPhone = String(candidatePhone).replace(/\D/g, '').slice(-10);
+      let user = await StaffUser.findOne({ phone: cleanPhone });
+      if (!user && isSuperAdminPhone(cleanPhone)) {
+        user = await ensureSuperAdminStaffUser();
+      }
+      if (user) {
+        userId = String(user._id);
+      }
+    }
+
+    if (!userId && (req.user?.role === 'SUPER_ADMIN' || req.user?.identifier === 'admin')) {
+      const superUser = await ensureSuperAdminStaffUser();
+      userId = String(superUser._id);
+    }
+
     if (!userId) {
       return res.status(401).json({ error: 'Authentication required to register passkey.' });
     }
-    const { credentialId, publicKey, deviceLabel } = req.body;
+
     const result = await registerPasskeyCredential(userId, { credentialId, publicKey, deviceLabel });
     return res.json(result);
   } catch (err) {
@@ -210,14 +261,24 @@ export async function unlockWithPasskey(req, res) {
     }
 
     const cleanPhone = String(phone).replace(/\D/g, '').slice(-10);
-    const user = await StaffUser.findOne({ phone: cleanPhone, status: 'ACTIVE' });
+    let user = await StaffUser.findOne({ phone: cleanPhone, status: 'ACTIVE' });
+    if (!user && isSuperAdminPhone(cleanPhone)) {
+      user = await ensureSuperAdminStaffUser();
+    }
+
     if (!user) {
       return res.status(404).json({ error: 'Staff account not found or suspended.' });
     }
 
+    if (!user.passkeyCredentials || user.passkeyCredentials.length === 0) {
+      return res.status(400).json({
+        error: 'Biometric passkey not registered yet on this device. Click "Register Face ID" to set it up.'
+      });
+    }
+
     const matchedCredential = (user.passkeyCredentials || []).find(c => c.credentialId === credentialId);
     if (!matchedCredential) {
-      return res.status(401).json({ error: 'Unrecognized biometric credential on this account.' });
+      return res.status(401).json({ error: 'Unrecognized biometric credential on this account. Please register this device first.' });
     }
 
     // Refresh unlock timestamp
@@ -243,9 +304,10 @@ export async function unlockWithPasskey(req, res) {
         role: user.role,
         phone: user.phone,
         assignedEvents: user.assignedEvents,
-        features: user.features
+        features: user.features,
+        unlockedUntil: Math.floor(Date.now() / 1000) + (24 * 60 * 60)
       },
-      message: 'Biometric unlock successful.'
+      message: 'Unlocked with Biometrics successfully.'
     });
   } catch (err) {
     return res.status(500).json({ error: err.message });

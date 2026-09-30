@@ -9,6 +9,7 @@ import {
 import { OtpVerification } from '../../models/OtpVerification.js';
 import { StaffUser } from '../../models/StaffUser.js';
 import { env, isAuthorizedStaffPhone, isAuthorizedAdminPhone, isSuperAdminPhone } from '../../config/env.js';
+import { ensureSuperAdminStaffUser } from '../staff/staffUser.service.js';
 
 /**
  * POST /api/auth/otp/send
@@ -195,13 +196,18 @@ export const verifyOtp = async (req, res) => {
     }
 
     // Determine user role and enforce authorization checks (Check MongoDB StaffUser + static fallback)
-    const dbStaff = await StaffUser.findOne({ phone: cleanPhone, status: 'ACTIVE' });
+    let dbStaff = await StaffUser.findOne({ phone: cleanPhone, status: 'ACTIVE' });
+    if (!dbStaff && isSuperAdminPhone(cleanPhone)) {
+      dbStaff = await ensureSuperAdminStaffUser();
+    }
     const isEnvStaff = isAuthorizedStaffPhone(cleanPhone);
     const isEnvAdmin = isAuthorizedAdminPhone(cleanPhone);
 
     const effectivePurpose = record.purpose || purpose;
     let role = 'ATTENDEE';
-    if (effectivePurpose === 'SUPER_ADMIN_LOGIN' || purpose === 'SUPER_ADMIN_LOGIN') {
+    if (isSuperAdminPhone(cleanPhone)) {
+      role = 'SUPER_ADMIN';
+    } else if (effectivePurpose === 'SUPER_ADMIN_LOGIN' || purpose === 'SUPER_ADMIN_LOGIN') {
       if (!isSuperAdminPhone(cleanPhone)) {
         return res.status(403).json({
           error: 'Access Denied: Only the authorized Super Administrator (+91 8320594829) can log in as Super Admin.'
@@ -227,11 +233,13 @@ export const verifyOtp = async (req, res) => {
     const userRegs = await findRegistrationsForUser({ phone: cleanPhone });
     const latestReg = userRegs[0] || null;
 
-    let displayName = dbStaff
-      ? dbStaff.name
-      : (latestReg
-          ? `${latestReg.husbandName || ''} & ${latestReg.wifeName || ''} ${latestReg.surname || ''}`.trim()
-          : (purpose === 'STAFF_LOGIN' ? 'Event Staff' : purpose === 'ADMIN_LOGIN' ? 'Event Administrator' : `Attendee (+91 ${cleanPhone.slice(0, 5)} ${cleanPhone.slice(5)})`));
+    let displayName = isSuperAdminPhone(cleanPhone)
+      ? (dbStaff?.name || 'Super Administrator')
+      : (dbStaff
+          ? dbStaff.name
+          : (latestReg
+              ? `${latestReg.husbandName || ''} & ${latestReg.wifeName || ''} ${latestReg.surname || ''}`.trim()
+              : (purpose === 'STAFF_LOGIN' ? 'Event Staff' : purpose === 'ADMIN_LOGIN' ? 'Event Administrator' : `Attendee (+91 ${cleanPhone.slice(0, 5)} ${cleanPhone.slice(5)})`)));
 
     const tokenPayload = {
       role,
@@ -397,16 +405,23 @@ export const getMe = async (req, res) => {
       return res.status(401).json({ authenticated: false, error: 'Session expired or invalid.' });
     }
 
+    const cleanPhone = String(decoded.phone || decoded.identifier || '').replace(/\D/g, '').slice(-10);
+
     // Strict Super Admin phone guard: authoritative phones can hold SUPER_ADMIN session
-    if (decoded.role === 'SUPER_ADMIN') {
-      const cleanPhone = String(decoded.phone || decoded.identifier || '').replace(/\D/g, '').slice(-10);
-      if (!isSuperAdminPhone(cleanPhone)) {
-        decoded.role = 'EVENT_ADMIN';
+    if (isSuperAdminPhone(cleanPhone)) {
+      decoded.role = 'SUPER_ADMIN';
+      const superStaff = await ensureSuperAdminStaffUser();
+      if (superStaff) {
+        decoded.userId = String(superStaff._id);
+        if (!decoded.name || decoded.name.startsWith('Attendee (') || decoded.name === 'Staff Member') {
+          decoded.name = superStaff.name || 'Super Administrator';
+        }
       }
+    } else if (decoded.role === 'SUPER_ADMIN') {
+      decoded.role = 'EVENT_ADMIN';
     }
 
     // Query registrations across both primary DB and old DB (getOct25Database)
-    const cleanPhone = String(decoded.phone || decoded.identifier || '').replace(/\D/g, '').slice(-10);
     const cleanEmail = decoded.email || (String(decoded.identifier || '').includes('@') ? decoded.identifier : '');
 
     let userRegistrations = [];

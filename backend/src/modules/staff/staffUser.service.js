@@ -216,3 +216,54 @@ export async function registerPasskeyCredential(userId, { credentialId, publicKe
   await user.save();
   return { success: true, message: 'Biometric passkey registered successfully.' };
 }
+
+/**
+ * Ensures the authoritative Super Administrator (8320594829) has an active StaffUser account
+ */
+export async function ensureSuperAdminStaffUser() {
+  const superPhone = '8320594829';
+  let user = await StaffUser.findOne({ phone: superPhone });
+
+  const allFeatures = {
+    scanner: true,
+    registrations: true,
+    vip_passes: true,
+    whatsapp: true,
+    whatsapp_inbox: true,
+    whatsapp_broadcast: true,
+    finance: true,
+    feedback: true,
+    activities: true,
+    settings: true
+  };
+
+  if (!user) {
+    user = await StaffUser.create({
+      name: 'Super Administrator',
+      phone: superPhone,
+      email: '',
+      role: 'SUPER_ADMIN',
+      status: 'ACTIVE',
+      assignedEvents: [],
+      features: allFeatures,
+      notes: 'Authoritative Super Administrator Account',
+      createdBy: 'SYSTEM_BOOTSTRAP'
+    });
+  } else {
+    let modified = false;
+    if (user.role !== 'SUPER_ADMIN') {
+      user.role = 'SUPER_ADMIN';
+      modified = true;
+    }
+    if (user.status !== 'ACTIVE') {
+      user.status = 'ACTIVE';
+      modified = true;
+    }
+    if (modified) {
+      await user.save();
+    }
+  }
+
+  return user;
+}
+
