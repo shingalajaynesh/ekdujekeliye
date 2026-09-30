@@ -9,6 +9,7 @@ import {
   TicketIcon,
   SparklesIcon
 } from '../../../components/Icons';
+import { IndoorStadiumMap } from './IndoorStadiumMap';
 
 interface RegistrationZone {
   id: string;
@@ -21,10 +22,6 @@ interface RegistrationZone {
   badge?: string;
   gate?: string;
   amenities?: string[];
-}
-
-interface DisplayZone extends RegistrationZone {
-  gateOptions: RegistrationZone[];
 }
 
 interface RegistrationFormProps {
@@ -317,6 +314,15 @@ function MegaEventRegistrationForm({
               </div>
             )}
           </div>
+
+          {/* Interactive Indoor Stadium Map (Pandit Dindayal Upadhyay Indoor Stadium, Surat) */}
+          {hasZones && cleanZones && cleanZones.length > 0 && (
+            <IndoorStadiumMap
+              zones={cleanZones}
+              selectedZoneId={selectedZoneId}
+              onSelectZone={(zoneId) => setSelectedZoneId?.(zoneId)}
+            />
+          )}
 
           {/* Exactly 5 Seating Tiers Grid - All Deliverables Open & Visible */}
           {hasZones && cleanZones && cleanZones.length > 0 && (
