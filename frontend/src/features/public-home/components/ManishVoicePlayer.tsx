@@ -1,55 +1,150 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { PlayIcon, PauseIcon, Volume2Icon } from '../../../components/Icons';
 
 export function ManishVoicePlayer() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [audioError, setAudioError] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const hasAutoPlayedRef = useRef(false);
+  const hasManuallyPausedRef = useRef(false);
+  const isAttemptingPlayRef = useRef(false);
 
   useEffect(() => {
+    // Strictly real voice playback (NO AI / synthetic speech)
+    const audio = audioRef.current || new Audio('/audio/manish_greeting.mp3');
+    audio.preload = 'auto';
+    audioRef.current = audio;
+
+    const handlePlay = () => setIsPlaying(true);
+    const handlePause = () => setIsPlaying(false);
+    const handleEnded = () => {
+      setIsPlaying(false);
+      hasAutoPlayedRef.current = true;
+    };
+    const handleError = () => {
+      setIsPlaying(false);
+      if (audio.error) {
+        setAudioError(true);
+        setTimeout(() => setAudioError(false), 4000);
+      }
+    };
+
+    audio.addEventListener('play', handlePlay);
+    audio.addEventListener('pause', handlePause);
+    audio.addEventListener('ended', handleEnded);
+    audio.addEventListener('error', handleError);
+
+    // Window interaction events to trigger playback on landing page touch or scroll
+    const interactionEvents: (keyof WindowEventMap)[] = [
+      'touchstart',
+      'touchend',
+      'touchmove',
+      'scroll',
+      'wheel',
+      'pointerdown',
+      'click',
+      'keydown'
+    ];
+
+    const removeInteractionListeners = () => {
+      interactionEvents.forEach((evt) => {
+        window.removeEventListener(evt, onFirstInteraction, true);
+      });
+    };
+
+    const tryPlay = () => {
+      if (
+        hasAutoPlayedRef.current ||
+        hasManuallyPausedRef.current ||
+        isAttemptingPlayRef.current
+      ) {
+        return;
+      }
+
+      if (!audio.paused) {
+        hasAutoPlayedRef.current = true;
+        removeInteractionListeners();
+        return;
+      }
+
+      isAttemptingPlayRef.current = true;
+      const playPromise = audio.play();
+
+      if (playPromise !== undefined) {
+        playPromise
+          .then(() => {
+            hasAutoPlayedRef.current = true;
+            isAttemptingPlayRef.current = false;
+            removeInteractionListeners();
+          })
+          .catch(() => {
+            isAttemptingPlayRef.current = false;
+            // Browser autoplay policy prevented playback; will retry on first touch/scroll
+          });
+      }
+    };
+
+    function onFirstInteraction() {
+      if (hasAutoPlayedRef.current || hasManuallyPausedRef.current) {
+        removeInteractionListeners();
+        return;
+      }
+      tryPlay();
+    }
+
+    // Attach listeners with capture & passive to respond instantaneously to touch or scroll
+    interactionEvents.forEach((evt) => {
+      window.addEventListener(evt, onFirstInteraction, { capture: true, passive: true });
+    });
+
+    // Also attempt autoplay immediately upon landing (if browser allows it)
+    tryPlay();
+
     return () => {
-      if (audioRef.current) {
-        audioRef.current.pause();
+      removeInteractionListeners();
+      audio.removeEventListener('play', handlePlay);
+      audio.removeEventListener('pause', handlePause);
+      audio.removeEventListener('ended', handleEnded);
+      audio.removeEventListener('error', handleError);
+      if (!audio.paused) {
+        audio.pause();
       }
     };
   }, []);
 
-  const togglePlayback = () => {
-    if (isPlaying) {
-      if (audioRef.current && !audioRef.current.paused) {
-        audioRef.current.pause();
-      }
-      setIsPlaying(false);
-      return;
+  const togglePlayback = useCallback(() => {
+    let audio = audioRef.current;
+    if (!audio && typeof window !== 'undefined') {
+      audio = new Audio('/audio/manish_greeting.mp3');
+      audio.preload = 'auto';
+      audioRef.current = audio;
     }
+    if (!audio) return;
 
     setAudioError(false);
 
-    // Strictly real voice playback (NO AI / synthetic speech)
-    if (!audioRef.current) {
-      const audio = new Audio('/audio/manish_greeting.mp3');
-      audio.onended = () => setIsPlaying(false);
-      audio.onerror = () => {
-        setIsPlaying(false);
-        setAudioError(true);
-        setTimeout(() => setAudioError(false), 4000);
-      };
-      audioRef.current = audio;
-    }
+    if (isPlaying) {
+      hasManuallyPausedRef.current = true;
+      audio.pause();
+    } else {
+      hasManuallyPausedRef.current = false;
+      hasAutoPlayedRef.current = true;
 
-    audioRef.current
-      .play()
-      .then(() => {
-        setIsPlaying(true);
-      })
-      .catch(() => {
-        setIsPlaying(false);
-        setAudioError(true);
-        setTimeout(() => setAudioError(false), 4000);
-      });
-  };
+      if (audio.ended) {
+        audio.currentTime = 0;
+      }
+
+      audio
+        .play()
+        .catch(() => {
+          setIsPlaying(false);
+          setAudioError(true);
+          setTimeout(() => setAudioError(false), 4000);
+        });
+    }
+  }, [isPlaying]);
 
   return (
     <div className="relative inline-flex flex-col items-center sm:items-start max-w-full">
