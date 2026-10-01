@@ -89,11 +89,11 @@ The platform powers the **Surat 2026 World Record Couple Seminar** (25 October 2
 
 | Tier | Price | Badge | Subtitle | Deliverables & Inclusions |
 |---|---|---|---|---|
-| **Forever Love** | ₹4,999 | VVIP Front Row | *The Ultimate Ek Duje Ke Liye Experience* | **13 Items**: VVIP Front Row Seating, Personal Interaction with Manish Vaghasiya, Exclusive Couple Photo with MV, Ek Duje Ke Liye Book, Personalized Couple Photo Frame, **Love Candle**, Premium Couple Gift, Personalized Couple Planner, Hanuman Chalisa, Premium Pen, Premium Couple Bag, Promise Card, Thank You Card |
-| **Beloved** | ₹3,499 | Prime Executive | *A Premium Couple Experience* | **12 Items**: Prime Front View Seating, Stage Interaction with Manish Vaghasiya, Ek Duje Ke Liye Book, Couple Photo Frame, **Love Candle**, Special Couple Gift, Relationship Workbook, Hanuman Chalisa, Pen, Couple Bag, Promise Card, Thank You Card |
-| **Pure Love** | ₹2,999 | Center Heart | *Closer to the Stage, Closer to the Experience* | **9 Items**: Near-Stage Couple Seating, Ek Duje Ke Liye Book, Golden Rose, **Love Candle**, Relationship Workbook, Pen, Couple Bag, Promise Card, Thank You Card |
-| **Warm Hug** | ₹1,499 | Classic Couple | *A Beautiful Experience for Two* | **8 Items**: Classic Couple Seating, Golden Rose, **Love Candle**, Relationship Workbook, Pen, Couple Bag, Promise Card, Thank You Card |
-| **Heartbeat** | ₹999 | World Record Couple Pass | *Be Part of History Together* | **7 Items**: World Record Couple Seating, Golden Rose, Relationship Workbook, Pen, Couple Bag, Promise Card, Thank You Card *(Notice: MV Signature Love Candle is not included in this tier)* |
+| **Forever Love** | ₹4,999 | VVIP Front Row | *The Ultimate Ek Duje Ke Liye Experience* | **14 Items**: VVIP Front Row Seating, Personal Interaction with Manish Vaghasiya, Exclusive Couple Photo with MV, Ek Duje Ke Liye Book, Personalized Couple Photo Frame, **Golden Rose**, **Love Candle**, Premium Couple Gift, Personalized Couple Planner, **Hanuman Chalisa**, Premium Pen, Premium Couple Bag, Promise Card, Thank You Card |
+| **Beloved** | ₹3,499 | Prime Executive | *A Premium Couple Experience* | **13 Items**: Prime Front View Seating, Stage Interaction with Manish Vaghasiya, Ek Duje Ke Liye Book, Couple Photo Frame, **Golden Rose**, **Love Candle**, Special Couple Gift, Relationship Workbook, **Hanuman Chalisa**, Pen, Couple Bag, Promise Card, Thank You Card |
+| **Pure Love** | ₹2,999 | Center Heart | *Closer to the Stage, Closer to the Experience* | **11 Items**: Near-Stage Couple Seating, Ek Duje Ke Liye Book, **Couple Photo Frame**, **Golden Rose**, **Love Candle**, Relationship Workbook, **Hanuman Chalisa**, Pen, Couple Bag, Promise Card, Thank You Card |
+| **Warm Hug** | ₹1,499 | Classic Couple | *A Beautiful Experience for Two* | **9 Items**: Classic Couple Seating, **Golden Rose**, **Love Candle**, Relationship Workbook, **Hanuman Chalisa**, Pen, Couple Bag, Promise Card, Thank You Card |
+| **Heartbeat** | ₹999 | World Record Couple Pass | *Be Part of History Together* | **8 Items**: World Record Couple Seating, **Golden Rose**, Relationship Workbook, **Hanuman Chalisa**, Pen, Couple Bag, Promise Card, Thank You Card *(Notice: MV Signature Love Candle is not included in this tier)* |
 
 ---
 
