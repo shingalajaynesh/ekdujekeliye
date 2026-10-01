@@ -780,38 +780,48 @@ export function BioLinksManagerPage() {
               <div className="space-y-2 pt-1">
                 {profile.links
                   .filter((l) => l.isActive)
-                  .map((link) => (
-                    <div
-                      key={link.id}
-                      className={`w-full min-h-[46px] bg-white rounded-full shadow-xs px-2 py-1.5 flex items-center justify-between text-center relative border transition-all ${
-                        link.isHighlighted
-                          ? 'border-rose-400 ring-1 ring-rose-300'
-                          : 'border-black/5'
-                      }`}
-                    >
-                      <div className="w-8 h-8 rounded-full bg-[#f5e1e4] flex items-center justify-center overflow-hidden flex-shrink-0 border border-black/5">
-                        {link.thumbnailUrl ? (
-                          <img
-                            src={link.thumbnailUrl}
-                            alt=""
-                            className="w-full h-full object-cover rounded-full"
-                          />
-                        ) : (
-                          <span className="text-[10px] font-bold text-[#362630]">
-                            {link.title.charAt(0)}
-                          </span>
+                  .map((link, idx, arr) => {
+                    const prevLink = idx > 0 ? arr[idx - 1] : null;
+                    const showHeader = link.group && (!prevLink || prevLink.group !== link.group);
+                    return (
+                      <React.Fragment key={link.id}>
+                        {showHeader && (
+                          <div className="text-[10px] font-bold text-[#362630] pt-1 pb-0.5 tracking-tight text-center">
+                            {link.group}
+                          </div>
                         )}
-                      </div>
-                      <div className="flex-1 px-2 text-center">
-                        <span className="text-[11px] font-semibold text-[#362630] line-clamp-1 leading-tight tracking-tight">
-                          {link.title}
-                        </span>
-                      </div>
-                      <div className="w-6 h-6 flex items-center justify-center text-[#362630]/60 flex-shrink-0">
-                        <span className="text-xs">⋮</span>
-                      </div>
-                    </div>
-                  ))}
+                        <div
+                          className={`w-full min-h-[46px] bg-white rounded-full shadow-xs px-2 py-1.5 flex items-center justify-between text-center relative border transition-all ${
+                            link.isHighlighted
+                              ? 'border-rose-400 ring-1 ring-rose-300'
+                              : 'border-black/5'
+                          }`}
+                        >
+                          <div className="w-8 h-8 rounded-full bg-[#f5e1e4] flex items-center justify-center overflow-hidden flex-shrink-0 border border-black/5">
+                            {link.thumbnailUrl ? (
+                              <img
+                                src={link.thumbnailUrl}
+                                alt=""
+                                className="w-full h-full object-cover rounded-full"
+                              />
+                            ) : (
+                              <span className="text-[10px] font-bold text-[#362630]">
+                                {link.title.charAt(0)}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex-1 px-2 text-center">
+                            <span className="text-[11px] font-semibold text-[#362630] line-clamp-1 leading-tight tracking-tight">
+                              {link.title}
+                            </span>
+                          </div>
+                          <div className="w-6 h-6 flex items-center justify-center text-[#362630]/60 flex-shrink-0">
+                            <span className="text-xs">⋮</span>
+                          </div>
+                        </div>
+                      </React.Fragment>
+                    );
+                  })}
               </div>
 
               <div className="pt-3 text-[9px] font-semibold text-[#362630]/60">

@@ -12,6 +12,7 @@ import {
   TwitterXIcon,
   LinkedinIcon
 } from '../../../components/Icons';
+import { InstallAppButton } from '../../../components/pwa/InstallAppButton';
 import { PublicConfig } from '../types';
 
 interface FooterSectionProps {
@@ -86,6 +87,14 @@ export function FooterSection({ publicConfig }: FooterSectionProps) {
             </li>
             <li>
               <Link href="/contact" className="hover:text-rose-600 transition-colors">Contact &amp; Support</Link>
+            </li>
+            <li className="pt-1">
+              <InstallAppButton variant="link" className="text-rose-600 hover:text-rose-700 font-bold transition-colors cursor-pointer text-left inline-flex items-center gap-1.5 bg-rose-50 px-2 py-1 rounded-lg border border-rose-200/60 shadow-2xs hover:bg-rose-100/70">
+                <svg className="w-3.5 h-3.5 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                <span>Install Mobile App</span>
+              </InstallAppButton>
             </li>
           </ul>
         </div>

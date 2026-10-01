@@ -38,6 +38,24 @@ const playfairDisplay = Playfair_Display({
 export const metadata: Metadata = {
   title: "Ek Duje Ke Liye | A Special Program for Couples",
   description: "Official registration and digital pass portal for Ek Duje Ke Liye — a special interactive program created for couples led by Mr. Manish Vaghasiya.",
+  applicationName: "Ek Duje Ke Liye",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Ek Duje Ke Liye",
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512x512.png", sizes: "512x512", type: "image/png" },
+      { url: "/logo.png", sizes: "1024x1024", type: "image/png" },
+    ],
+    apple: [
+      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+      { url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+  },
   keywords: ["Ek Duje Ke Liye", "Couple Seminar", "Couple Program", "Relationship Event", "Couple Experience", "Mr. Manish Vaghasiya"],
   openGraph: {
     title: "Ek Duje Ke Liye | A Special Program for Couples",
@@ -46,11 +64,16 @@ export const metadata: Metadata = {
     locale: "gu_IN",
   },
   other: {
-    "color-scheme": "light"
+    "color-scheme": "light",
+    "mobile-web-app-capable": "yes",
+    "apple-mobile-web-app-capable": "yes",
+    "apple-mobile-web-app-status-bar-style": "default",
+    "apple-mobile-web-app-title": "Ek Duje Ke Liye",
   }
 };
 
 import { ToastProvider } from "@/components/ui/ToastProvider";
+import { PwaManager } from "@/components/pwa/PwaManager";
 
 export default function RootLayout({
   children,
@@ -66,6 +89,7 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col font-sans bg-[#FAF9F6] text-stone-900 selection:bg-rose-500/20 selection:text-rose-900" style={{ colorScheme: 'light' }}>
         <ToastProvider />
+        <PwaManager />
         {children}
       </body>
     </html>

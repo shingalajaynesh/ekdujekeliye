@@ -1,20 +1,29 @@
 /**
- * Service Worker for EDKL Gate Scanner PWA
- * Provides robust offline application shell caching
+ * Service Worker for Ek Duje Ke Liye Progressive Web App (PWA)
+ * Enables offline shell caching, instant loading, and installability on Chrome/Android/Desktop/iOS
  */
 
-const CACHE_NAME = 'edkl-scanner-shell-v1';
-const ASSETS_TO_CACHE = [
-  '/admin/scanner',
+const CACHE_NAME = 'edkl-pwa-v2';
+
+const PRECACHE_ASSETS = [
+  '/',
+  '/manifest.webmanifest',
+  '/manifest.json',
   '/logo.png',
-  '/scanner-manifest.json',
-  '/icon.png'
+  '/apple-touch-icon.png',
+  '/icons/icon-192x192.png',
+  '/icons/icon-512x512.png',
+  '/icons/icon-maskable-192x192.png',
+  '/icons/icon-maskable-512x512.png',
+  '/icons/apple-touch-icon.png'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(ASSETS_TO_CACHE);
+      return Promise.allSettled(
+        PRECACHE_ASSETS.map((asset) => cache.add(asset))
+      );
     }).then(() => self.skipWaiting())
   );
 });
@@ -34,36 +43,85 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
+  const { request } = event;
+  const url = new URL(request.url);
 
-  // Skip API network requests from generic service worker cache (handled explicitly by IndexedDB)
+  // Skip cross-origin or non-GET requests
+  if (request.method !== 'GET') {
+    return;
+  }
+
+  // Bypass API calls (let network and application auth/IndexedDB handle APIs directly)
   if (url.pathname.startsWith('/api/')) {
     return;
   }
 
+  // Navigation requests (HTML pages): Network first, falling back to cache
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const responseClone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone));
+          }
+          return networkResponse;
+        })
+        .catch(async () => {
+          const cachedResponse = await caches.match(request);
+          if (cachedResponse) {
+            return cachedResponse;
+          }
+          const rootCached = await caches.match('/');
+          if (rootCached) {
+            return rootCached;
+          }
+          return new Response(
+            '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Offline - Ek Duje Ke Liye</title><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="font-family:sans-serif;background:#FAF9F6;color:#1c1917;text-align:center;padding:40px 20px;"><h2>You are currently offline</h2><p>Please check your internet connection to continue browsing Ek Duje Ke Liye.</p></body></html>',
+            {
+              status: 503,
+              headers: { 'Content-Type': 'text/html; charset=utf-8' }
+            }
+          );
+        })
+    );
+    return;
+  }
+
+  // Static assets (images, fonts, styles, scripts, manifests): Stale-while-revalidate
+  if (
+    url.pathname.startsWith('/_next/static/') ||
+    url.pathname.startsWith('/icons/') ||
+    url.pathname.endsWith('.png') ||
+    url.pathname.endsWith('.jpg') ||
+    url.pathname.endsWith('.jpeg') ||
+    url.pathname.endsWith('.svg') ||
+    url.pathname.endsWith('.webp') ||
+    url.pathname.endsWith('.css') ||
+    url.pathname.endsWith('.js') ||
+    url.pathname.endsWith('.json') ||
+    url.pathname.endsWith('.webmanifest')
+  ) {
+    event.respondWith(
+      caches.match(request).then((cachedResponse) => {
+        const fetchPromise = fetch(request)
+          .then((networkResponse) => {
+            if (networkResponse && networkResponse.status === 200) {
+              const responseClone = networkResponse.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone));
+            }
+            return networkResponse;
+          })
+          .catch(() => null);
+
+        return cachedResponse || fetchPromise;
+      })
+    );
+    return;
+  }
+
+  // Default network with cache fallback
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) {
-        return cachedResponse;
-      }
-      return fetch(event.request).then((networkResponse) => {
-        if (
-          networkResponse &&
-          networkResponse.status === 200 &&
-          (url.pathname.startsWith('/admin/scanner') || url.pathname.endsWith('.png') || url.pathname.endsWith('.js') || url.pathname.endsWith('.css'))
-        ) {
-          const responseToCache = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseToCache);
-          });
-        }
-        return networkResponse;
-      }).catch(() => {
-        // Offline fallback for scanner page
-        if (event.request.mode === 'navigate') {
-          return caches.match('/admin/scanner');
-        }
-      });
-    })
+    fetch(request).catch(() => caches.match(request))
   );
 });
