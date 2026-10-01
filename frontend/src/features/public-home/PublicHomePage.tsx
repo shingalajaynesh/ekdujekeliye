@@ -64,7 +64,10 @@ export default function PublicHomePage() {
       {/* 2.5 Gujarat Tour Milestone Section (23 Housefull Seminars) */}
       <GujaratTourMilestoneSection />
 
-      {/* 3. Upcoming Events Section */}
+      {/* 3. Interactive 60-Second Couple Connection Quiz */}
+      <CoupleConnectionQuizSection />
+
+      {/* 4. Upcoming Events Section */}
       <UpcomingEventsSection
         programs={programs}
         loadingEvents={loadingEvents}
@@ -72,10 +75,7 @@ export default function PublicHomePage() {
         setSelectedCity={setSelectedCity}
       />
 
-      {/* 3.5 Interactive 60-Second Couple Connection Quiz */}
-      <CoupleConnectionQuizSection />
-
-      {/* 4. The 4 Pillars Experience */}
+      {/* 5. The 4 Pillars Experience */}
       <TheExperienceSection />
 
       {/* 5. 5-Step Registration Process */}
