@@ -69,6 +69,12 @@ export const SUPER_ADMIN_NAVIGATION: SuperAdminNavItem[] = [
     iconName: 'VideoIcon'
   },
   {
+    id: 'bio_links',
+    label: 'Bio Links (Linktree)',
+    gujaratiLabel: 'બાયો લિંક્સ',
+    iconName: 'LinkIcon'
+  },
+  {
     id: 'storage',
     label: 'Storage & Archive',
     iconName: 'ArchiveIcon'

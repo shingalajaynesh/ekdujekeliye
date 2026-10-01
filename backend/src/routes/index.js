@@ -23,6 +23,7 @@ import { authRouter } from '../modules/auth/auth.routes.js';
 import { attendeeRouter } from '../modules/attendee/attendee.routes.js';
 import { activityRouter } from '../modules/activity/activity.routes.js';
 import { influencerRouter } from '../modules/influencer/influencer.routes.js';
+import { bioLinkPublicRouter, bioLinkAdminRouter } from '../modules/bio-link/bioLink.routes.js';
 
 // Legacy Routes & Backward-Compatible Aliases
 import { legacyRouter } from './legacy.routes.js';
@@ -104,6 +105,11 @@ rootRouter.use('/api/super-admin/backups', backupRouter);
 // Influencer Invitation Videos Management (Strictly Super Admin)
 rootRouter.use('/api/super-admin/influencers', influencerRouter);
 rootRouter.use('/api/admin/influencers', influencerRouter);
+
+// Dynamic Bio Links / Link-in-Bio System (Public & Super Admin)
+rootRouter.use('/api/bio-links', bioLinkPublicRouter);
+rootRouter.use('/api/admin/bio-links', bioLinkAdminRouter);
+rootRouter.use('/api/super-admin/bio-links', bioLinkAdminRouter);
 
 // ============================================================================
 // 3. Backward Compatibility & Legacy Aliases

@@ -22,6 +22,7 @@ import { StaffManagementPage } from './staff/StaffManagementPage';
 import { PromoCodesPage } from './promo-codes/PromoCodesPage';
 import { ActivitiesManagementPage } from './activities/ActivitiesManagementPage';
 import { InfluencersPage } from './influencers/InfluencersPage';
+import { BioLinksManagerPage } from './bio-links/BioLinksManagerPage';
 import { BatchExportModal } from '../admin/reports/BatchExportModal';
 import { settingsApi } from '../../services/admin/settingsApi';
 import { apiClient } from '../../services/apiClient';
@@ -235,6 +236,7 @@ const SuperAdminAppContent = () => {
       {activeSection === 'feedback' && <FeedbackDashboardPage />}
       {activeSection === 'activities' && <ActivitiesManagementPage />}
       {activeSection === 'influencers' && <InfluencersPage />}
+      {activeSection === 'bio_links' && <BioLinksManagerPage />}
       {activeSection === 'storage' && <StoragePage />}
       {activeSection === 'whatsapp' && <WhatsAppPage />}
       {activeSection === 'whatsapp_inbox' && <WhatsAppInboxPage />}
