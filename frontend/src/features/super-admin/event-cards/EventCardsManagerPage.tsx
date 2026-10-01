@@ -23,6 +23,7 @@ import { useAdmin } from '../../admin/context/AdminContext';
 import { eventCardAdminApi } from '../../../services/admin/eventCardApi';
 import { eventCardPublicApi } from '../../../services/eventCardPublicApi';
 import { EventCardData, EventCardAnalytics } from '../../../types/eventCard';
+import toast from 'react-hot-toast';
 
 export function EventCardsManagerPage() {
   const { password } = useAdmin();
@@ -74,25 +75,12 @@ export function EventCardsManagerPage() {
           setAnalytics(res.analytics);
         }
       } else {
-        // Fallback to public card discovery if admin query encountered an issue
-        const defaultCard = await eventCardPublicApi.fetchDefaultCard();
-        if (defaultCard) {
-          setCards([defaultCard]);
-        }
+        setCards([]);
       }
     } catch (err: any) {
-      console.error('Failed to load event cards:', err);
-      // Try fallback to public endpoints so admin always sees cards
-      try {
-        const defaultCard = await eventCardPublicApi.fetchDefaultCard();
-        if (defaultCard) {
-          setCards([defaultCard]);
-        } else {
-          setError(err?.message || 'Failed to load event cards from server.');
-        }
-      } catch {
-        setError(err?.message || 'Failed to load event cards from server.');
-      }
+      console.error('Failed to load event cards from database:', err);
+      setError(err?.message || 'Failed to load event cards from server.');
+      setCards([]);
     } finally {
       setLoading(false);
     }
@@ -223,15 +211,19 @@ export function EventCardsManagerPage() {
 
       if (editingCard && editingCard._id) {
         await eventCardAdminApi.updateEventCard(editingCard._id, payload, password);
+        toast.success(`ઇવેન્ટ કાર્ડ "${cleanSlug}" અપડેટ થઈ ગયું! (Updated)`);
       } else {
         await eventCardAdminApi.createEventCard(payload, password);
+        toast.success(`નવું ઇવેન્ટ કાર્ડ "${cleanSlug}" સફળતાપૂર્વક બની ગયું! (Created)`);
       }
 
       setIsModalOpen(false);
       await fetchCards();
     } catch (err: any) {
       console.error('Save card error:', err);
-      setFormError(err?.message || 'Failed to save event card.');
+      const msg = err?.message || 'Failed to save event card.';
+      setFormError(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }
@@ -243,9 +235,10 @@ export function EventCardsManagerPage() {
       await eventCardAdminApi.updateEventCard(card._id, {
         isActive: !card.isActive
       }, password);
+      toast.success(card.isActive ? 'ઇવેન્ટ કાર્ડ થોભાવવામાં આવ્યું (Paused)' : 'ઇવેન્ટ કાર્ડ સક્રિય કરવામાં આવ્યું (Activated)');
       await fetchCards();
     } catch (err: any) {
-      alert(err?.message || 'Failed to toggle card status.');
+      toast.error(err?.message || 'Failed to toggle card status.');
     }
   };
 
@@ -256,24 +249,30 @@ export function EventCardsManagerPage() {
         isDefault: true,
         isActive: true
       }, password);
+      toast.success(`"${card.title}" મુખ્ય લેન્ડિંગ કાર્ડ તરીકે સેટ થયું! (Default)`);
       await fetchCards();
     } catch (err: any) {
-      alert(err?.message || 'Failed to set card as default.');
+      toast.error(err?.message || 'Failed to set card as default.');
     }
   };
 
   const handleDeleteCard = async (card: EventCardData) => {
     if (!card._id) return;
     const confirmed = window.confirm(
-      `Are you sure you want to delete the event card "${card.title}" (${card.slug})? This cannot be undone.`
+      `શું તમે ખરેખર "${card.title}" (${card.slug}) ઇવેન્ટ કાર્ડ ડિલીટ કરવા માંગો છો? આ કાર્ડ ડેટાબેઝમાંથી કાયમ માટે હટી જશે.\n\nAre you sure you want to permanently delete this event card?`
     );
     if (!confirmed) return;
 
     try {
+      // Optimistically remove from state immediately
+      setCards((prev) => prev.filter((c) => String(c._id) !== String(card._id)));
       await eventCardAdminApi.deleteEventCard(card._id, password);
+      toast.success(`કાર્ડ "${card.title}" કાયમ માટે ડિલીટ થઈ ગયું! (Deleted)`);
       await fetchCards();
     } catch (err: any) {
-      alert(err?.message || 'Failed to delete event card.');
+      console.error('Delete error:', err);
+      toast.error(err?.message || 'Failed to delete event card.');
+      await fetchCards();
     }
   };
 
@@ -402,7 +401,7 @@ export function EventCardsManagerPage() {
             </div>
             <p className="text-sm font-bold text-slate-800">No event cards created yet</p>
             <p className="text-xs text-slate-500 max-w-sm mx-auto">
-              Create your first card for 03 Oct, 23 Oct, or 25 Oct so attendees can generate customized photo invitations.
+              Create your first dynamic event card with custom slug, title, date, venue, and frame cutout for couples to personalize.
             </p>
             <button
               type="button"
@@ -573,9 +572,8 @@ export function EventCardsManagerPage() {
                           <button
                             type="button"
                             onClick={() => handleDeleteCard(card)}
-                            disabled={card.isDefault}
-                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer disabled:opacity-30 disabled:pointer-events-none"
-                            title={card.isDefault ? 'Default card cannot be deleted' : 'Delete Card'}
+                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                            title="Delete Card"
                           >
                             <Trash2Icon className="w-4 h-4" />
                           </button>

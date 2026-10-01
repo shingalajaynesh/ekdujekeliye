@@ -479,21 +479,66 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
 
   // Share to WhatsApp (Clean text, zero emojis)
   const handleShareWhatsApp = () => {
-    if (activeCard?.slug) {
+    if (!activeCard) return;
+
+    if (activeCard.slug) {
       eventCardPublicApi.recordShare(activeCard.slug);
     }
 
-    const shareMessage = activeCard?.shareMessage || (
-      `તમારું એક દુજે કે લિયે પર્સનલાઇઝ્ડ ઇન્વિટેશન કાર્ડ તૈયાર છે!\n\n` +
-      `તારીખ: ${activeCard?.eventDate || '03 ઓક્ટોબર 2026'}\n` +
-      `સ્થળ: ${activeCard?.venue || 'અમદાવાદ'}\n` +
-      `ટ્રાન્સફોર્મેશન કોચ: ${activeCard?.coachName || 'મનીષ વઘાસીયા'}\n\n` +
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://www.ekdujekeliye.in';
+    const cardUrl = `${origin}/event-card/${activeCard.slug}`;
+
+    const shareMessage = activeCard.shareMessage || (
+      `તમારું ${activeCard.title} પર્સનલાઇઝ્ડ ઇન્વિટેશન કાર્ડ તૈયાર છે!\n\n` +
+      `તારીખ: ${activeCard.eventDate || 'ઇવેન્ટ તારીખ ટૂંક સમયમાં'}\n` +
+      `સ્થળ: ${activeCard.venue || activeCard.city || ''}\n` +
+      (activeCard.coachName ? `કોચ: ${activeCard.coachName}\n\n` : '\n') +
       `તમે પણ તમારો ફોટો મૂકીને ફ્રી કાર્ડ બનાવો:\n` +
-      `https://www.ekdujekeliye.in/event-card/${activeCard?.slug || '3oct'}`
+      cardUrl
     );
 
     window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(shareMessage)}`, '_blank');
   };
+
+  if (cardLoading) {
+    return (
+      <div className="min-h-screen bg-[#FAF9F6] text-stone-900 flex flex-col items-center justify-center p-6 text-center">
+        <div className="w-10 h-10 border-3 border-rose-600 border-t-transparent rounded-full animate-spin mb-4" />
+        <p className="text-sm font-bold text-stone-700">કાર્ડ લોડ થઈ રહ્યું છે...</p>
+        <p className="text-xs text-stone-400 mt-1">Loading event card details...</p>
+      </div>
+    );
+  }
+
+  if (!activeCard) {
+    return (
+      <div className="min-h-screen bg-[#FAF9F6] text-stone-900 flex flex-col items-center justify-center p-6 text-center">
+        <div className="w-14 h-14 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 flex items-center justify-center mx-auto mb-4">
+          <AlertTriangleIcon className="w-7 h-7" />
+        </div>
+        <h1 className="text-lg font-black text-stone-900 mb-1">
+          ઇવેન્ટ કાર્ડ મળ્યું નથી (Card Not Found)
+        </h1>
+        <p className="text-xs text-stone-500 max-w-sm mx-auto mb-5 font-medium">
+          આ ઇવેન્ટ કાર્ડ ઉપલબ્ધ નથી અથવા સિસ્ટમમાંથી કાઢી નાખવામાં આવ્યું છે.
+        </p>
+        <div className="flex items-center gap-3">
+          <Link
+            href="/"
+            className="px-5 py-2.5 bg-stone-900 hover:bg-stone-800 text-white font-bold text-xs rounded-xl shadow-md transition-colors"
+          >
+            મુખ્ય પેજ પર જાઓ (Return to Home)
+          </Link>
+          <Link
+            href="/event-card"
+            className="px-4 py-2.5 bg-rose-100 hover:bg-rose-200 text-rose-900 font-bold text-xs rounded-xl transition-colors"
+          >
+            સક્રિય ઇવેન્ટ કાર્ડ જુઓ
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#FAF9F6] text-stone-900 flex flex-col items-center justify-start p-3 sm:p-6 select-none print:bg-white print:text-black">
@@ -506,9 +551,11 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
           <span>←</span>
           <span>Home / મુખ્ય પેજ</span>
         </Link>
-        <span className="text-[11px] font-extrabold text-amber-800 bg-amber-50 border border-amber-200/80 px-2.5 py-0.5 rounded-full">
-          {activeCard?.badgeText || 'Ahmedabad Special • 03 Oct'}
-        </span>
+        {activeCard.badgeText && (
+          <span className="text-[11px] font-extrabold text-amber-800 bg-amber-50 border border-amber-200/80 px-2.5 py-0.5 rounded-full">
+            {activeCard.badgeText}
+          </span>
+        )}
       </div>
 
       {/* Main Container */}
@@ -520,11 +567,13 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
             <span>Event Card Maker</span>
           </div>
           <h1 className="text-lg sm:text-xl font-black text-stone-900 tracking-tight">
-            {activeCard?.title || 'તમારો ફોટો સેટ કરો'}
+            {activeCard.title}
           </h1>
-          <p className="text-xs text-stone-500 font-medium">
-            {activeCard?.subtitle || 'ફોટો અપલોડ કરી સાઇઝ ગોઠવો અને કાર્ડ ડાઉનલોડ કરો'}
-          </p>
+          {activeCard.subtitle && (
+            <p className="text-xs text-stone-500 font-medium">
+              {activeCard.subtitle}
+            </p>
+          )}
         </div>
 
         {/* Upload & Progress Section */}

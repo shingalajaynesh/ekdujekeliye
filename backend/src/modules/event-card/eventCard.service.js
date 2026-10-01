@@ -1,132 +1,18 @@
-import { EventCard } from '../../models/EventCard.js';
-
-export const DEFAULT_EVENT_CARDS = [
-  {
-    slug: '3oct',
-    title: 'Ek Dooje Ke Liye - Ahmedabad Mega Seminar',
-    subtitle: 'Live Life-Transforming Couple Seminar by Manish Vaghasiya',
-    eventDate: '03 October 2026',
-    city: 'Ahmedabad',
-    venue: 'Shree Sardar Vallabhbhai Patel Auditorium Hall, Nikol, Ahmedabad',
-    coachName: 'Manish Vaghasiya',
-    badgeText: 'Ahmedabad Special • 03 Oct',
-    frameImageUrl: '/images/ek-dooje-ke-liye-frame-cutout.png',
-    frameWidth: 847,
-    frameHeight: 1505,
-    archGeometry: {
-      centerX: 423.5,
-      centerY: 630,
-      radius: 231.5,
-      leftX: 192,
-      rightX: 655,
-      bottomY: 1000,
-      contentCenterY: 699,
-      width: 463,
-      height: 601.5
-    },
-    shareMessage: 'તમારું એક દુજે કે લિયે પર્સનલાઇઝ્ડ ઇન્વિટેશન કાર્ડ તૈયાર છે!\n\nતારીખ: 03 ઓક્ટોબર, શનિવાર | રાત્રે 8:00 કલાકે\nસ્થળ: શ્રી સરદાર વલ્લભભાઈ પટેલ ઓડિટોરિયમ હોલ, નિકોલ, અમદાવાદ\nટ્રાન્સફોર્મેશન કોચ: મનીષ વઘાસીયા\n\nતમે પણ તમારો ફોટો મૂકીને ફ્રી કાર્ડ બનાવો:\nhttps://www.ekdujekeliye.in/event-card/3oct',
-    isActive: true,
-    isDefault: true,
-    order: 0,
-    viewsCount: 0,
-    downloadsCount: 0,
-    sharesCount: 0
-  },
-  {
-    slug: '23oct',
-    title: 'Ek Duje Ke Liye - Vadodara Seminar',
-    subtitle: 'Exclusive Couples Transformational Seminar by Manish Vaghasiya',
-    eventDate: '23 October 2026',
-    city: 'Vadodara',
-    venue: 'Ekaa Event Center, Vadodara',
-    coachName: 'Manish Vaghasiya',
-    badgeText: 'Vadodara Special • 23 Oct',
-    frameImageUrl: '/images/ek-dooje-ke-liye-frame-cutout.png',
-    frameWidth: 847,
-    frameHeight: 1505,
-    archGeometry: {
-      centerX: 423.5,
-      centerY: 630,
-      radius: 231.5,
-      leftX: 192,
-      rightX: 655,
-      bottomY: 1000,
-      contentCenterY: 699,
-      width: 463,
-      height: 601.5
-    },
-    shareMessage: 'તમારું એક દુજે કે લિયે વડોદરા સેમિનાર પર્સનલાઇઝ્ડ કાર્ડ તૈયાર છે!\n\nતારીખ: 23 ઓક્ટોબર 2026\nસ્થળ: વડોદરા (Ekaa Event)\nટ્રાન્સફોર્મેશન કોચ: મનીષ વઘાસીયા\n\nતમારો ફોટો મૂકીને ફ્રી કાર્ડ બનાવો:\nhttps://www.ekdujekeliye.in/event-card/23oct',
-    isActive: true,
-    isDefault: false,
-    order: 1,
-    viewsCount: 0,
-    downloadsCount: 0,
-    sharesCount: 0
-  },
-  {
-    slug: '25oct',
-    title: 'Ek Duje Ke Liye - Surat Guinness World Record',
-    subtitle: 'Historical World Record Gathering of 3,350+ Couples',
-    eventDate: '25 October 2026',
-    city: 'Surat',
-    venue: 'Surat International Exhibition & Convention Centre (SIECC), Sarsana, Surat',
-    coachName: 'Manish Vaghasiya',
-    badgeText: 'Surat World Record • 25 Oct',
-    frameImageUrl: '/images/ek-dooje-ke-liye-frame-cutout.png',
-    frameWidth: 847,
-    frameHeight: 1505,
-    archGeometry: {
-      centerX: 423.5,
-      centerY: 630,
-      radius: 231.5,
-      leftX: 192,
-      rightX: 655,
-      bottomY: 1000,
-      contentCenterY: 699,
-      width: 463,
-      height: 601.5
-    },
-    shareMessage: 'તમારું એક દુજે કે લિયે સુરત ગિનીસ બુક વર્લ્ડ રેકોર્ડ ઇવેન્ટ પર્સનલાઇઝ્ડ કાર્ડ તૈયાર છે!\n\nતારીખ: 25 ઓક્ટોબર 2026\nસ્થળ: SIECC, સરસાણા, સુરત\nઐતિહાસિક 3,350+ દંપતીઓનો મહાસંગમ!\nટ્રાન્સફોર્મેશન કોચ: મનીષ વઘાસીયા\n\nતમારો ફોટો મૂકીને ફ્રી કાર્ડ બનાવો:\nhttps://www.ekdujekeliye.in/event-card/25oct',
-    isActive: true,
-    isDefault: false,
-    order: 2,
-    viewsCount: 0,
-    downloadsCount: 0,
-    sharesCount: 0
-  }
-];
-
 import fs from 'fs';
 import path from 'path';
+import { EventCard } from '../../models/EventCard.js';
 
-/**
- * Seed default event cards if database collection is empty
- * Deduplicates any duplicate slugs
- */
-export async function seedDefaultCardsIfNeeded() {
-  try {
-    // 1. Ensure all default cards exist
-    for (const def of DEFAULT_EVENT_CARDS) {
-      const existing = await EventCard.findOne({ slug: def.slug });
-      if (!existing) {
-        await EventCard.create(def);
-      }
-    }
-
-    // 2. Remove any duplicate cards with identical slugs
-    const allCards = await EventCard.find().sort({ viewsCount: -1, createdAt: 1 });
-    const seenSlugs = new Set();
-    for (const card of allCards) {
-      if (seenSlugs.has(card.slug)) {
-        await EventCard.findByIdAndDelete(card._id);
-      } else {
-        seenSlugs.add(card.slug);
-      }
-    }
-  } catch (error) {
-    console.error('[EventCard Service] Seed error:', error);
-  }
-}
+export const DEFAULT_ARCH_GEOMETRY = {
+  centerX: 423.5,
+  centerY: 630,
+  radius: 231.5,
+  leftX: 192,
+  rightX: 655,
+  bottomY: 1000,
+  contentCenterY: 699,
+  width: 463,
+  height: 601.5
+};
 
 /**
  * Save an uploaded frame overlay image to uploads/frames and sync to frontend
@@ -156,12 +42,13 @@ export async function saveUploadedFrame(fileBuffer, originalName = 'event-frame.
 }
 
 /**
- * Get public card by slug
- * Atomically increments viewsCount if trackView is true
+ * Get public card by slug strictly from MongoDB.
+ * Atomically increments viewsCount if trackView is true.
+ * Returns null if the card has been deleted or is inactive.
  */
 export async function getCardBySlug(rawSlug, trackView = false) {
-  await seedDefaultCardsIfNeeded();
   const slug = String(rawSlug || '').trim().toLowerCase();
+  if (!slug) return null;
 
   let card = null;
   if (trackView) {
@@ -174,28 +61,19 @@ export async function getCardBySlug(rawSlug, trackView = false) {
     card = await EventCard.findOne({ slug, isActive: true }).lean();
   }
 
-  // If not found in DB, check fallback defaults
-  if (!card) {
-    const fallback = DEFAULT_EVENT_CARDS.find((c) => c.slug === slug);
-    if (fallback) return fallback;
-  }
-
   return card;
 }
 
 /**
- * Get active default card for redirection
+ * Get active default card for redirection strictly from MongoDB.
+ * Returns null if no active cards exist.
  */
 export async function getDefaultCard() {
-  await seedDefaultCardsIfNeeded();
-
   let card = await EventCard.findOne({ isDefault: true, isActive: true }).lean();
   if (!card) {
     card = await EventCard.findOne({ isActive: true }).sort({ order: 1, createdAt: 1 }).lean();
   }
-  if (!card) {
-    return DEFAULT_EVENT_CARDS[0];
-  }
+
   return card;
 }
 
@@ -226,11 +104,9 @@ export async function recordCardShare(rawSlug) {
 }
 
 /**
- * Super Admin: Get all cards + consolidated analytics
+ * Admin: Get all cards from MongoDB + real-time consolidated analytics
  */
 export async function getAllCardsAdmin() {
-  await seedDefaultCardsIfNeeded();
-
   const cards = await EventCard.find().sort({ order: 1, createdAt: -1 }).lean();
 
   const totalCards = cards.length;
@@ -261,7 +137,7 @@ export async function getAllCardsAdmin() {
 }
 
 /**
- * Super Admin: Create new event card
+ * Admin: Create new event card dynamically in MongoDB
  */
 export async function createCard(data) {
   const slug = String(data.slug || '')
@@ -294,7 +170,7 @@ export async function createCard(data) {
     frameImageUrl: String(data.frameImageUrl || '/images/ek-dooje-ke-liye-frame-cutout.png').trim(),
     frameWidth: Number(data.frameWidth) || 847,
     frameHeight: Number(data.frameHeight) || 1505,
-    archGeometry: data.archGeometry || DEFAULT_EVENT_CARDS[0].archGeometry,
+    archGeometry: data.archGeometry || DEFAULT_ARCH_GEOMETRY,
     shareMessage: String(data.shareMessage || '').trim(),
     badgeText: String(data.badgeText || 'Special Event Card').trim(),
     isActive: data.isActive !== false,
@@ -306,7 +182,7 @@ export async function createCard(data) {
 }
 
 /**
- * Super Admin: Update existing event card
+ * Admin: Update existing event card in MongoDB (modify slug, title, image, etc.)
  */
 export async function updateCard(id, data) {
   const existing = await EventCard.findById(id);
@@ -320,7 +196,7 @@ export async function updateCard(id, data) {
       .toLowerCase()
       .replace(/[^a-z0-9_-]/g, '');
     
-    if (slug !== existing.slug) {
+    if (slug && slug !== existing.slug) {
       const duplicate = await EventCard.findOne({ slug, _id: { $ne: id } });
       if (duplicate) {
         throw new Error(`Slug "${slug}" is already in use by another card.`);
@@ -354,7 +230,7 @@ export async function updateCard(id, data) {
 }
 
 /**
- * Super Admin: Delete event card
+ * Admin: Delete any event card permanently from MongoDB
  */
 export async function deleteCard(id) {
   const card = await EventCard.findById(id);
@@ -365,7 +241,7 @@ export async function deleteCard(id) {
   const wasDefault = card.isDefault;
   await EventCard.findByIdAndDelete(id);
 
-  // If deleted card was default, set another card as default
+  // If the deleted card was default, make the next active card default
   if (wasDefault) {
     const nextCard = await EventCard.findOne({ isActive: true }).sort({ order: 1 });
     if (nextCard) {
@@ -374,5 +250,5 @@ export async function deleteCard(id) {
     }
   }
 
-  return { success: true, deletedSlug: card.slug };
+  return { success: true, deletedSlug: card.slug, message: `Card "${card.title}" (${card.slug}) deleted successfully.` };
 }
