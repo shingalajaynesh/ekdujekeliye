@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import {
   SparklesIcon,
   CheckIcon,
@@ -288,13 +289,13 @@ export function CoupleConnectionQuizSection() {
 
             {/* Action Buttons */}
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-              <a
+              <Link
                 href="/event/couple-seminar-25-october-2026"
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 sm:px-8 py-3.5 min-h-[48px] bg-rose-600 hover:bg-rose-700 text-white font-black text-xs sm:text-sm uppercase tracking-wider rounded-2xl shadow-xl shadow-rose-600/20 transform hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer text-center"
               >
                 <TicketIcon className="w-4 h-4 flex-shrink-0" />
                 <span>Book Grand Finale Passes (25 Oct Surat) &rarr;</span>
-              </a>
+              </Link>
 
               <button
                 type="button"

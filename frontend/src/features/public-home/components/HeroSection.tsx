@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import {
   HeartHandshakeIcon,
   TicketIcon,
@@ -8,6 +9,7 @@ import {
   CheckIcon
 } from '../../../components/Icons';
 import { ManishVoicePlayer } from './ManishVoicePlayer';
+import { GuinnessCountdownTimer } from '../../../components/GuinnessCountdownTimer';
 
 interface HeroSectionProps {
   scrollToEvents: (e?: React.MouseEvent) => void;
@@ -58,15 +60,20 @@ export function HeroSection({ scrollToEvents }: HeroSectionProps) {
             <ManishVoicePlayer />
           </div>
 
+          {/* Guinness World Record Live Love Countdown Timer */}
+          <div className="pt-1">
+            <GuinnessCountdownTimer variant="hero" />
+          </div>
+
           {/* Primary Action Buttons */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-3 sm:gap-4 pt-1 w-full sm:w-auto">
-            <a
+            <Link
               href="/event/couple-seminar-25-october-2026"
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 sm:px-8 py-3.5 sm:py-4 min-h-[48px] bg-rose-600 hover:bg-rose-700 text-white font-extrabold rounded-2xl transition-all shadow-xl shadow-rose-600/25 text-xs sm:text-sm uppercase tracking-wider transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer text-center"
             >
               <TicketIcon className="w-4 h-4 flex-shrink-0" />
               <span>Book Grand Finale Passes (25 Oct) &rarr;</span>
-            </a>
+            </Link>
             <button
               onClick={scrollToEvents}
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 sm:px-8 py-3.5 sm:py-4 min-h-[48px] bg-white hover:bg-stone-50 border border-stone-300 text-stone-700 font-bold rounded-2xl transition-all text-xs sm:text-sm shadow-2xs text-center cursor-pointer"

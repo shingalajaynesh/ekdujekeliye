@@ -580,8 +580,39 @@ export const getPrivateCouplePhoto = async (req, res) => {
     // B. Legacy Cloudinary Read Fallback
     const rawPhoto = regData.couplePhoto || '';
     if (rawPhoto && rawPhoto.includes('cloudinary.com')) {
-      const optimized = getOptimizedPhotoUrl(rawPhoto, preset === 'large' ? 'large' : (preset === 'thumb' || preset === 'thumbnail') ? 'thumbnail' : 'normal');
-      return res.redirect(302, optimized);
+      // Check if this photo was archived to Drive and deleted on Cloudinary
+      const archive = await MediaArchive.findOne({
+        $or: [{ inquiryId }, { registrationId: inquiryId }]
+      }).lean();
+
+      if (archive && archive.cloudinaryOriginalStatus === 'DELETED') {
+        // Cloudinary original was purged. Avoid dead 404 redirect.
+        if (archive.operationalThumbnailUrl) {
+          return res.redirect(302, archive.operationalThumbnailUrl);
+        }
+        if (archive.driveFileId) {
+          const driveUrls = [
+            `https://lh3.googleusercontent.com/d/${encodeURIComponent(archive.driveFileId)}`,
+            `https://drive.google.com/uc?export=download&id=${encodeURIComponent(archive.driveFileId)}`
+          ];
+          for (const dUrl of driveUrls) {
+            try {
+              const driveRes = await fetch(dUrl, { signal: AbortSignal.timeout(6000) });
+              const contentType = driveRes.headers.get('content-type') || '';
+              if (driveRes.ok && contentType.startsWith('image/')) {
+                const buffer = Buffer.from(await driveRes.arrayBuffer());
+                res.setHeader('Content-Type', contentType);
+                res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+                res.setHeader('Access-Control-Allow-Origin', '*');
+                return res.send(buffer);
+              }
+            } catch (_) {}
+          }
+        }
+      } else {
+        const optimized = getOptimizedPhotoUrl(rawPhoto, preset === 'large' ? 'large' : (preset === 'thumb' || preset === 'thumbnail') ? 'thumbnail' : 'normal');
+        return res.redirect(302, optimized);
+      }
     }
 
     // C. Public R2 Direct Fallback
@@ -765,20 +796,24 @@ export const getArchivedMediaPreview = async (req, res) => {
     }
 
     if (archive.driveFileId) {
-      try {
-        const driveRes = await fetch(`https://lh3.googleusercontent.com/d/${encodeURIComponent(archive.driveFileId)}`, {
-          signal: AbortSignal.timeout(8000)
-        });
-        const contentType = driveRes.headers.get('content-type') || '';
-        if (driveRes.ok && contentType.startsWith('image/')) {
-          const buffer = Buffer.from(await driveRes.arrayBuffer());
-          res.setHeader('Content-Type', contentType);
-          res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
-          res.setHeader('Access-Control-Allow-Origin', '*');
-          return res.send(buffer);
+      const driveUrls = [
+        `https://lh3.googleusercontent.com/d/${encodeURIComponent(archive.driveFileId)}`,
+        `https://drive.google.com/uc?export=download&id=${encodeURIComponent(archive.driveFileId)}`
+      ];
+      for (const dUrl of driveUrls) {
+        try {
+          const driveRes = await fetch(dUrl, { signal: AbortSignal.timeout(7000) });
+          const contentType = driveRes.headers.get('content-type') || '';
+          if (driveRes.ok && contentType.startsWith('image/')) {
+            const buffer = Buffer.from(await driveRes.arrayBuffer());
+            res.setHeader('Content-Type', contentType);
+            res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+            res.setHeader('Access-Control-Allow-Origin', '*');
+            return res.send(buffer);
+          }
+        } catch (driveErr) {
+          console.warn('[MediaController] Failed to proxy drive image via', dUrl, driveErr.message);
         }
-      } catch (driveErr) {
-        console.warn('[MediaController] Failed to proxy drive image directly:', driveErr.message);
       }
       // If Google Drive requires authentication (private folder) or failed to return an image,
       // never return HTML or redirect to a Google sign-in page. Return the clean fallback couple photo directly.

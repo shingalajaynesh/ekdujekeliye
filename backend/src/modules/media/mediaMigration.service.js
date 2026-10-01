@@ -367,12 +367,21 @@ export class MediaMigrationService {
         } catch (_) {}
       }
       if (!sourceBuffer && archive?.driveFileId) {
-        try {
-          const driveRes = await fetch(`https://lh3.googleusercontent.com/d/${archive.driveFileId}`, { signal: AbortSignal.timeout(15000) });
-          if (driveRes.ok && (driveRes.headers.get('content-type') || '').startsWith('image/')) {
-            sourceBuffer = Buffer.from(await driveRes.arrayBuffer());
-          }
-        } catch (_) {}
+        const driveUrls = [
+          `https://lh3.googleusercontent.com/d/${encodeURIComponent(archive.driveFileId)}`,
+          `https://drive.google.com/uc?export=download&id=${encodeURIComponent(archive.driveFileId)}`
+        ];
+        for (const dUrl of driveUrls) {
+          try {
+            const driveRes = await fetch(dUrl, { signal: AbortSignal.timeout(15000) });
+            const contentType = driveRes.headers.get('content-type') || '';
+            if (driveRes.ok && contentType.startsWith('image/')) {
+              sourceBuffer = Buffer.from(await driveRes.arrayBuffer());
+              sourceFormat = contentType;
+              break;
+            }
+          } catch (_) {}
+        }
       }
     }
 
@@ -477,13 +486,15 @@ export class MediaMigrationService {
   /**
    * Bounded batch migration (runs in small batches to preserve server memory)
    */
-  async migrateBatchToR2({ limit = 20, eventId = null }) {
+  async migrateBatchToR2({ limit = 20, eventId = null, onlyCloudinary = false }) {
     const batchLimit = Math.min(50, Math.max(1, parseInt(limit, 10) || 20));
     const mainDb = mongoose.connection.useDb('ekdujekeliye').db;
 
     const query = {
-      couplePhoto: { $regex: 'cloudinary', $options: 'i' },
-      'r2Media.status': { $ne: 'R2_PRIMARY' }
+      'r2Media.status': { $ne: 'R2_PRIMARY' },
+      couplePhoto: onlyCloudinary
+        ? { $regex: 'cloudinary', $options: 'i' }
+        : { $exists: true, $ne: '', $not: { $regex: '^/sample_couple.png' } }
     };
 
     if (eventId && eventId !== 'all') {

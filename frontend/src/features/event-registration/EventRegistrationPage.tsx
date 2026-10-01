@@ -11,6 +11,8 @@ import { EarlyRegistrationSuccessView } from './components/EarlyRegistrationSucc
 import { PaymentSuccessView } from './components/PaymentSuccessView';
 import { PaymentPendingView } from './components/PaymentPendingView';
 import { PhonePeQrModal } from './components/PhonePeQrModal';
+import { GuinnessCountdownTimer } from '../../components/GuinnessCountdownTimer';
+import { ManishVoicePlayer } from '../public-home/components/ManishVoicePlayer';
 
 export function EventRegistrationPage() {
   const {
@@ -107,6 +109,17 @@ export function EventRegistrationPage() {
       <EventHeader />
 
       <main className={`flex-grow mx-auto px-4 sm:px-6 py-8 sm:py-10 w-full z-10 ${event.isMegaEvent ? 'max-w-7xl' : 'max-w-5xl'}`}>
+        {(event.isGuinnessAttempt || event.slug === 'couple-seminar-25-october-2026' || event.isMegaEvent) &&
+          paymentStatus !== 'success' &&
+          paymentStatus !== 'early_received' && (
+            <div className="mb-6 sm:mb-8 space-y-4">
+              <div className="flex justify-center sm:justify-start">
+                <ManishVoicePlayer />
+              </div>
+              <GuinnessCountdownTimer variant="event-page" />
+            </div>
+          )}
+
         {paymentStatus === 'early_received' && createdInquiryId && (
           <EarlyRegistrationSuccessView
             createdInquiryId={createdInquiryId}

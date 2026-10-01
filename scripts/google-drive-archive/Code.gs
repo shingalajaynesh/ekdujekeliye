@@ -65,6 +65,54 @@ function validateArchiveConfiguration() {
 }
 
 /**
+ * One-Click Utility: Enables "Anyone with the link can view" on all archive folders and files.
+ * Run this function in the Google Apps Script editor once to fix all past archived photos.
+ */
+function makeArchivePubliclyViewable() {
+  Logger.log('====================================================');
+  Logger.log('      ENABLING PUBLIC LINK-VIEWING ON ARCHIVE       ');
+  Logger.log('====================================================');
+  
+  var root = getArchiveRootFolder();
+  try {
+    root.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    Logger.log('✅ Root Archive folder shared with link: ' + root.getName());
+  } catch (err) {
+    Logger.log('⚠️ Notice on root folder sharing: ' + err.toString());
+  }
+  
+  var eventsFolder = getOrCreateFolder(root, 'Events');
+  try {
+    eventsFolder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    Logger.log('✅ Events container folder shared with link: ' + eventsFolder.getName());
+  } catch (err) {}
+  
+  var eventFolders = eventsFolder.getFolders();
+  var totalFolders = 0;
+  while (eventFolders.hasNext()) {
+    var ef = eventFolders.next();
+    try {
+      ef.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      totalFolders++;
+      Logger.log('✅ Shared Event folder: ' + ef.getName());
+      
+      var photoFolders = ef.getFoldersByName('Couple Photos');
+      while (photoFolders.hasNext()) {
+        var pf = photoFolders.next();
+        pf.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+        Logger.log('   ✅ Shared Couple Photos folder in: ' + ef.getName());
+      }
+    } catch (shareErr) {
+      Logger.log('⚠️ Could not share ' + ef.getName() + ': ' + shareErr.toString());
+    }
+  }
+  
+  Logger.log('====================================================');
+  Logger.log('🎉 Successfully configured ' + totalFolders + ' event archive folders for link viewing.');
+  Logger.log('====================================================');
+}
+
+/**
  * Diagnostic Function: Tests root folder access and path resolution safely.
  * Non-mutating (does NOT claim jobs or touch Cloudinary / registrations).
  */
@@ -175,7 +223,11 @@ function getOrCreateFolder(parentFolder, folderName) {
     return folders.next();
   }
   
-  return parentFolder.createFolder(cleanName);
+  var newFolder = parentFolder.createFolder(cleanName);
+  try {
+    newFolder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  } catch (_) {}
+  return newFolder;
 }
 
 /**
@@ -579,6 +631,9 @@ function runAutomaticArchiveWorker() {
             var blob = mediaRes.getBlob();
             blob.setName(job.filename);
             driveFile = targetFolder.createFile(blob);
+            try {
+              driveFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+            } catch (_) {}
           }
           
           var driveFileId = driveFile.getId();
@@ -756,6 +811,9 @@ function runEventArchiveWorker(targetEventId) {
         var blob = mediaRes.getBlob();
         blob.setName(job.filename);
         driveFile = targetFolder.createFile(blob);
+        try {
+          driveFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+        } catch (_) {}
       }
       
       var driveFileId = driveFile.getId();
@@ -907,6 +965,9 @@ function runMediaArchiveWorker() {
       blob.setName(job.filename);
       
       var driveFile = targetFolder.createFile(blob);
+      try {
+        driveFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      } catch (_) {}
       var driveFileId = driveFile.getId();
       var fileSize = driveFile.getSize();
       var mimeType = driveFile.getMimeType();

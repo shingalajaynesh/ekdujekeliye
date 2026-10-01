@@ -10,6 +10,7 @@ import {
   TicketIcon,
   ShieldCheckIcon
 } from '../../../components/Icons';
+import { ManishVoicePlayer } from '../../public-home/components/ManishVoicePlayer';
 
 interface EventDetailsCardProps {
   event: ProgramDetail;
@@ -36,6 +37,12 @@ export function EventDetailsCard({ event, isEarlyReg, price }: EventDetailsCardP
           A Special Program for Couples led by Mr. Manish Vaghasiya
         </p>
       </div>
+
+      {(event.isGuinnessAttempt || event.slug === 'couple-seminar-25-october-2026') && (
+        <div className="pt-1">
+          <ManishVoicePlayer />
+        </div>
+      )}
 
       {/* Official Guinness World Record Attempt Highlight Box */}
       {event.isGuinnessAttempt && (

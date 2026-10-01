@@ -11,6 +11,7 @@ import {
 } from '../../../components/Icons';
 import { formatIndianDate } from '../../../utils/dateFormat';
 import type { Program } from '../types';
+import { GuinnessCountdownTimer } from '../../../components/GuinnessCountdownTimer';
 
 interface GuinnessRecordHighlightCardProps {
   event: Program;
@@ -94,6 +95,11 @@ export function GuinnessRecordHighlightCard({
                 <MapPinIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-600 flex-shrink-0" />
                 <span className="truncate">{event.venue || 'Pandit Dindayal Upadhyay Indoor Stadium, Athwalines, Surat'}</span>
               </span>
+            </div>
+
+            {/* Live Love Countdown Strip */}
+            <div className="pt-2 sm:pt-3">
+              <GuinnessCountdownTimer variant="card" />
             </div>
           </div>
         </div>

@@ -74,6 +74,7 @@ export const metadata: Metadata = {
 
 import { ToastProvider } from "@/components/ui/ToastProvider";
 import { PwaManager } from "@/components/pwa/PwaManager";
+import { ManishVoiceProvider } from "@/context/ManishVoiceContext";
 
 export default function RootLayout({
   children,
@@ -90,7 +91,9 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col font-sans bg-[#FAF9F6] text-stone-900 selection:bg-rose-500/20 selection:text-rose-900" style={{ colorScheme: 'light' }}>
         <ToastProvider />
         <PwaManager />
-        {children}
+        <ManishVoiceProvider>
+          {children}
+        </ManishVoiceProvider>
       </body>
     </html>
   );
