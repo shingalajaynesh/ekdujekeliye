@@ -765,6 +765,21 @@ export const getArchivedMediaPreview = async (req, res) => {
     }
 
     if (archive.driveFileId) {
+      try {
+        const driveRes = await fetch(`https://lh3.googleusercontent.com/d/${encodeURIComponent(archive.driveFileId)}`, {
+          signal: AbortSignal.timeout(10000)
+        });
+        if (driveRes.ok) {
+          const buffer = Buffer.from(await driveRes.arrayBuffer());
+          const contentType = driveRes.headers.get('content-type') || 'image/jpeg';
+          res.setHeader('Content-Type', contentType);
+          res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+          res.setHeader('Access-Control-Allow-Origin', '*');
+          return res.send(buffer);
+        }
+      } catch (driveErr) {
+        console.warn('[MediaController] Failed to proxy drive image directly:', driveErr.message);
+      }
       return res.redirect(302, `https://lh3.googleusercontent.com/d/${encodeURIComponent(archive.driveFileId)}`);
     }
 

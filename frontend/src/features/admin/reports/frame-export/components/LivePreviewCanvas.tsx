@@ -47,33 +47,27 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({ sub, frame
     }
 
     let isCancelled = false;
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
+    loadSafeCanvasImage(fullUrl, 10000).then((safeImg) => {
       if (isCancelled) return;
-      setCachedImage(fullUrl, img);
-      setCoupleImg(img);
-      setLoadingImg(false);
-    };
-    img.onerror = () => {
-      if (isCancelled) return;
-      // Fallback: If CORS request fails (e.g. Google Drive / lh3.googleusercontent.com),
-      // load directly without crossOrigin so it renders on this preview canvas
-      const directImg = new Image();
-      directImg.onload = () => {
-        if (isCancelled) return;
-        setCachedImage(fullUrl, directImg);
-        setCoupleImg(directImg);
+      if (safeImg) {
+        setCoupleImg(safeImg);
         setLoadingImg(false);
-      };
-      directImg.onerror = () => {
-        if (isCancelled) return;
-        setCoupleImg(null);
-        setLoadingImg(false);
-      };
-      directImg.src = fullUrl;
-    };
-    img.src = fullUrl;
+      } else {
+        // Fallback for visual preview only if CORS failed (do NOT pollute safe cache)
+        const directImg = new Image();
+        directImg.onload = () => {
+          if (isCancelled) return;
+          setCoupleImg(directImg);
+          setLoadingImg(false);
+        };
+        directImg.onerror = () => {
+          if (isCancelled) return;
+          setCoupleImg(null);
+          setLoadingImg(false);
+        };
+        directImg.src = fullUrl;
+      }
+    });
 
     return () => {
       isCancelled = true;

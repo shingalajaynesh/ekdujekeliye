@@ -337,14 +337,15 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
 
   // Download single framed photo PNG
   const handleDownloadSingleFrame = async (sub: Submission) => {
-    if (!sub.couplePhoto) {
+    const photoCandidate = sub.largeUrl || sub.downloadUrl || sub.couplePhoto || sub.photoThumbnailUrl || sub.normalUrl || '';
+    if (!photoCandidate) {
       toast.error('No photo available for this registration.');
       return;
     }
 
     try {
       const toastId = toast.loading(`Preparing frame for ${sub.inquiryId}...`);
-      const highResUrl = getOptimizedPhotoUrl(sub.largeUrl || sub.downloadUrl || sub.couplePhoto || sub.photoThumbnailUrl || '', 1200, 1600);
+      const highResUrl = getOptimizedPhotoUrl(photoCandidate, 1200, 1600);
       const coupleImg = await loadSafeCanvasImage(highResUrl);
       const frameImg = globalFrameImg || (await loadSafeCanvasImage('/frame_template.png'));
 
@@ -411,6 +412,13 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
         }
         ctx.drawImage(coupleImg, -drawImgW / 2, -drawImgH / 2, drawImgW, drawImgH);
         ctx.restore();
+      } else {
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(startX, startY, drawWidth, drawHeight);
+        ctx.fillStyle = '#64748b';
+        ctx.font = 'bold 22px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Photo Pending', canvas.width / 2, canvas.height / 2);
       }
 
       // Overlay frame
@@ -480,8 +488,9 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
       await asyncPool(3, listToExport, async (sub) => {
         try {
           let coupleImg: HTMLImageElement | null = null;
-          if (sub.couplePhoto || sub.photoThumbnailUrl) {
-            const highResPhotoUrl = getOptimizedPhotoUrl(sub.largeUrl || sub.downloadUrl || sub.couplePhoto || sub.photoThumbnailUrl || '', 1200, 1600);
+          const photoCandidate = sub.largeUrl || sub.downloadUrl || sub.couplePhoto || sub.photoThumbnailUrl || sub.normalUrl || '';
+          if (photoCandidate) {
+            const highResPhotoUrl = getOptimizedPhotoUrl(photoCandidate, 1200, 1600);
             coupleImg = await loadSafeCanvasImage(highResPhotoUrl, 15000);
           }
 

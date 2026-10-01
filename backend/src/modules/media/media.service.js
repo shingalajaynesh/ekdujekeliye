@@ -292,13 +292,25 @@ export class MediaService {
       const driveUrl = driveFileId ? `https://drive.google.com/open?id=${encodeURIComponent(driveFileId)}` : null;
       const driveDirectUrl = driveFileId ? `https://lh3.googleusercontent.com/d/${encodeURIComponent(driveFileId)}` : null;
 
-      const operationalPhoto = archive.operationalThumbnailUrl || null;
-      const thumbnailUrl = operationalPhoto || driveDirectUrl || `/api/admin/media/${encodeURIComponent(regId)}/preview?preset=thumbnail&exp=${thumbToken.expiresAt}&sig=${thumbToken.sig}`;
-      const normalUrl = operationalPhoto || driveDirectUrl || `/api/admin/media/${encodeURIComponent(regId)}/preview?preset=normal&exp=${normalToken.expiresAt}&sig=${normalToken.sig}`;
-      const largeUrl = operationalPhoto || driveDirectUrl || `/api/admin/media/${encodeURIComponent(regId)}/preview?preset=large&exp=${largeToken.expiresAt}&sig=${largeToken.sig}`;
+      const cloudinaryPhoto = isCloudinaryAvailable ? rawPhoto : null;
+      const operationalPhoto = archive.operationalThumbnailUrl || cloudinaryPhoto || null;
+
+      const previewThumbUrl = `/api/admin/media/${encodeURIComponent(regId)}/preview?preset=thumbnail&exp=${thumbToken.expiresAt}&sig=${thumbToken.sig}`;
+      const previewNormalUrl = `/api/admin/media/${encodeURIComponent(regId)}/preview?preset=normal&exp=${normalToken.expiresAt}&sig=${normalToken.sig}`;
+      const previewLargeUrl = `/api/admin/media/${encodeURIComponent(regId)}/preview?preset=large&exp=${largeToken.expiresAt}&sig=${largeToken.sig}`;
+
+      const thumbnailUrl = operationalPhoto
+        ? getOptimizedPhotoUrl(operationalPhoto, 'thumbnail')
+        : previewThumbUrl;
+      const normalUrl = operationalPhoto
+        ? getOptimizedPhotoUrl(operationalPhoto, 'normal')
+        : previewNormalUrl;
+      const largeUrl = operationalPhoto
+        ? getOptimizedPhotoUrl(operationalPhoto, 'large')
+        : previewLargeUrl;
       const downloadUrl = `/api/admin/media/${encodeURIComponent(regId)}/download?exp=${downloadToken.expiresAt}&sig=${downloadToken.sig}`;
 
-      const photoThumb = operationalPhoto || driveDirectUrl || thumbnailUrl;
+      const photoThumb = thumbnailUrl;
 
       return {
         provider: 'DRIVE_ARCHIVE',

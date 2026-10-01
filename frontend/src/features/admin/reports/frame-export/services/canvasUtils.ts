@@ -106,8 +106,12 @@ export const loadSafeCanvasImage = async (
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
+    const isInternalApi = safeSrc.startsWith('/') || safeSrc.includes('/api/');
     const headers: Record<string, string> = {};
-    if (typeof window !== 'undefined') {
+    let credentialsMode: RequestCredentials = 'omit';
+
+    if (isInternalApi && typeof window !== 'undefined') {
+      credentialsMode = 'include';
       const activeAuth =
         safeSessionStorage.getItem('adminPassword') ||
         safeLocalStorage.getItem('adminPassword') ||
@@ -120,7 +124,7 @@ export const loadSafeCanvasImage = async (
 
     const res = await fetch(safeSrc, {
       mode: 'cors',
-      credentials: 'include',
+      credentials: credentialsMode,
       headers,
       signal: controller.signal
     });
@@ -145,7 +149,7 @@ export const loadSafeCanvasImage = async (
       }
     }
   } catch {
-    // Fall back to direct image
+    // Fall back to Method 2
   }
 
   // Method 2: Direct Image with anonymous crossOrigin
@@ -170,31 +174,7 @@ export const loadSafeCanvasImage = async (
       return loaded;
     }
   } catch {
-    // Fall back to Method 3
-  }
-
-  // Method 3: Direct Image without crossOrigin (for canvas rendering)
-  try {
-    const img = new Image();
-    const loaded = await new Promise<HTMLImageElement | null>((resolve) => {
-      const timer = setTimeout(() => resolve(null), timeoutMs);
-      img.onload = () => {
-        clearTimeout(timer);
-        resolve(img);
-      };
-      img.onerror = () => {
-        clearTimeout(timer);
-        resolve(null);
-      };
-      img.src = safeSrc;
-    });
-
-    if (loaded) {
-      imageMemoryCache.set(src, loaded);
-      return loaded;
-    }
-  } catch {
-    // Return null
+    // Do not load without crossOrigin as it taints export canvases
   }
 
   return null;
