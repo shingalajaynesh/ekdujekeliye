@@ -11,7 +11,11 @@ import { FrameReviewExportModal } from '../FrameReviewExportModal';
 export const BatchExportModal: React.FC<BatchExportModalProps> = ({
   isOpen,
   onClose,
-  defaultProgramId = ''
+  defaultProgramId = '',
+  defaultStatus = 'all',
+  defaultPaymentStatus = 'all',
+  defaultAttendance = 'all',
+  defaultType = 'all'
 }) => {
   const {
     programs,
@@ -36,7 +40,15 @@ export const BatchExportModal: React.FC<BatchExportModalProps> = ({
     showFrameReviewModal,
     setShowFrameReviewModal,
     handleExport
-  } = useBatchExport({ isOpen, defaultProgramId, onClose });
+  } = useBatchExport({
+    isOpen,
+    defaultProgramId,
+    defaultStatus,
+    defaultPaymentStatus,
+    defaultAttendance,
+    defaultType,
+    onClose
+  });
 
   if (!isOpen) return null;
 

@@ -6,6 +6,10 @@ export interface BatchExportModalProps {
   isOpen: boolean;
   onClose: () => void;
   defaultProgramId?: string;
+  defaultStatus?: string;
+  defaultPaymentStatus?: string;
+  defaultAttendance?: string;
+  defaultType?: ExportType;
 }
 
 export interface BatchExportFilters {

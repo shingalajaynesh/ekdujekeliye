@@ -218,6 +218,7 @@ export const VipPassesPage = () => {
         isOpen={showExportModal}
         onClose={() => setShowExportModal(false)}
         defaultProgramId={selectedProgramId !== 'all' ? selectedProgramId : ''}
+        defaultType="vip"
       />
 
       {/* Image Preview Lightbox Modal */}

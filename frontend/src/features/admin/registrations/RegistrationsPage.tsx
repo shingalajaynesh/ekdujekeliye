@@ -403,6 +403,10 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
           isOpen={showExportModal}
           onClose={() => setShowExportModal(false)}
           defaultProgramId={selectedProgramId}
+          defaultStatus={statusFilter}
+          defaultPaymentStatus={paymentFilter}
+          defaultAttendance={attendanceFilter}
+          defaultType={entryTypeFilter as any}
         />
       )}
 

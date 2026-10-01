@@ -15,19 +15,31 @@ import toast from 'react-hot-toast';
 interface UseBatchExportOptions {
   isOpen: boolean;
   defaultProgramId?: string;
+  defaultStatus?: string;
+  defaultPaymentStatus?: string;
+  defaultAttendance?: string;
+  defaultType?: ExportType;
   onClose: () => void;
 }
 
-export const useBatchExport = ({ isOpen, defaultProgramId = '', onClose }: UseBatchExportOptions) => {
+export const useBatchExport = ({
+  isOpen,
+  defaultProgramId = '',
+  defaultStatus = 'all',
+  defaultPaymentStatus = 'all',
+  defaultAttendance = 'all',
+  defaultType = 'all',
+  onClose
+}: UseBatchExportOptions) => {
   const { programs } = useAdmin();
 
   // Filter state
   const [selectedFormat, setSelectedFormat] = useState<ExportFormat>('excel');
   const [exportProgramId, setExportProgramId] = useState(defaultProgramId || '');
-  const [exportStatus, setExportStatus] = useState('all');
-  const [exportPaymentStatus, setExportPaymentStatus] = useState('all');
-  const [exportAttendance, setExportAttendance] = useState('all');
-  const [exportType, setExportType] = useState<ExportType>('all');
+  const [exportStatus, setExportStatus] = useState(defaultStatus || 'all');
+  const [exportPaymentStatus, setExportPaymentStatus] = useState(defaultPaymentStatus || 'all');
+  const [exportAttendance, setExportAttendance] = useState(defaultAttendance || 'all');
+  const [exportType, setExportType] = useState<ExportType>(defaultType || 'all');
   const [searchQuery, setSearchQuery] = useState('');
 
   // Loading & Preview state
@@ -37,7 +49,7 @@ export const useBatchExport = ({ isOpen, defaultProgramId = '', onClose }: UseBa
   const [countingMatches, setCountingMatches] = useState(false);
   const [showFrameReviewModal, setShowFrameReviewModal] = useState(false);
 
-  // Sync defaultProgramId when modal opens
+  // Sync defaults when modal opens
   useEffect(() => {
     if (isOpen) {
       if (defaultProgramId && defaultProgramId !== 'all') {
@@ -45,8 +57,26 @@ export const useBatchExport = ({ isOpen, defaultProgramId = '', onClose }: UseBa
       } else {
         setExportProgramId('');
       }
+      if (defaultStatus && defaultStatus !== 'all') {
+        setExportStatus(defaultStatus);
+      } else {
+        setExportStatus('all');
+      }
+      if (defaultPaymentStatus && defaultPaymentStatus !== 'all') {
+        setExportPaymentStatus(defaultPaymentStatus);
+      } else {
+        setExportPaymentStatus('all');
+      }
+      if (defaultAttendance && defaultAttendance !== 'all') {
+        setExportAttendance(defaultAttendance);
+      } else {
+        setExportAttendance('all');
+      }
+      if (defaultType) {
+        setExportType(defaultType);
+      }
     }
-  }, [isOpen, defaultProgramId]);
+  }, [isOpen, defaultProgramId, defaultStatus, defaultPaymentStatus, defaultAttendance, defaultType]);
 
   // Live Count Preview as user modifies filters
   useEffect(() => {
