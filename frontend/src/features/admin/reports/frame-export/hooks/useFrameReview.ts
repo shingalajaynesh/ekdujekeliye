@@ -344,7 +344,7 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
 
     try {
       const toastId = toast.loading(`Preparing frame for ${sub.inquiryId}...`);
-      const highResUrl = getOptimizedPhotoUrl(sub.largeUrl || sub.downloadUrl || sub.couplePhoto, 1200, 1600);
+      const highResUrl = getOptimizedPhotoUrl(sub.largeUrl || sub.downloadUrl || sub.couplePhoto || sub.photoThumbnailUrl || '', 1200, 1600);
       const coupleImg = await loadSafeCanvasImage(highResUrl);
       const frameImg = globalFrameImg || (await loadSafeCanvasImage('/frame_template.png'));
 
@@ -480,8 +480,8 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
       await asyncPool(3, listToExport, async (sub) => {
         try {
           let coupleImg: HTMLImageElement | null = null;
-          if (sub.couplePhoto) {
-            const highResPhotoUrl = getOptimizedPhotoUrl(sub.largeUrl || sub.downloadUrl || sub.couplePhoto, 1200, 1600);
+          if (sub.couplePhoto || sub.photoThumbnailUrl) {
+            const highResPhotoUrl = getOptimizedPhotoUrl(sub.largeUrl || sub.downloadUrl || sub.couplePhoto || sub.photoThumbnailUrl || '', 1200, 1600);
             coupleImg = await loadSafeCanvasImage(highResPhotoUrl, 15000);
           }
 

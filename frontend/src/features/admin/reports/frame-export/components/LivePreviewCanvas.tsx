@@ -31,7 +31,7 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({ sub, frame
   const activeFrame = frameImg || localFrameImg;
 
   useEffect(() => {
-    const photoSrc = sub.normalUrl || sub.couplePhoto;
+    const photoSrc = sub.photoThumbnailUrl || sub.normalUrl || sub.couplePhoto;
     if (!photoSrc) {
       setCoupleImg(null);
       setLoadingImg(false);
@@ -45,19 +45,40 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({ sub, frame
       setLoadingImg(false);
       return;
     }
+
+    let isCancelled = false;
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
+      if (isCancelled) return;
       setCachedImage(fullUrl, img);
       setCoupleImg(img);
       setLoadingImg(false);
     };
     img.onerror = () => {
-      setCoupleImg(null);
-      setLoadingImg(false);
+      if (isCancelled) return;
+      // Fallback: If CORS request fails (e.g. Google Drive / lh3.googleusercontent.com),
+      // load directly without crossOrigin so it renders on this preview canvas
+      const directImg = new Image();
+      directImg.onload = () => {
+        if (isCancelled) return;
+        setCachedImage(fullUrl, directImg);
+        setCoupleImg(directImg);
+        setLoadingImg(false);
+      };
+      directImg.onerror = () => {
+        if (isCancelled) return;
+        setCoupleImg(null);
+        setLoadingImg(false);
+      };
+      directImg.src = fullUrl;
     };
     img.src = fullUrl;
-  }, [sub.normalUrl, sub.couplePhoto]);
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [sub.photoThumbnailUrl, sub.normalUrl, sub.couplePhoto]);
 
   useEffect(() => {
     const canvas = canvasRef.current;

@@ -292,12 +292,13 @@ export class MediaService {
       const driveUrl = driveFileId ? `https://drive.google.com/open?id=${encodeURIComponent(driveFileId)}` : null;
       const driveDirectUrl = driveFileId ? `https://lh3.googleusercontent.com/d/${encodeURIComponent(driveFileId)}` : null;
 
-      const thumbnailUrl = driveDirectUrl || `/api/admin/media/${encodeURIComponent(regId)}/preview?preset=thumbnail&exp=${thumbToken.expiresAt}&sig=${thumbToken.sig}`;
-      const normalUrl = driveDirectUrl || `/api/admin/media/${encodeURIComponent(regId)}/preview?preset=normal&exp=${normalToken.expiresAt}&sig=${normalToken.sig}`;
-      const largeUrl = driveDirectUrl || `/api/admin/media/${encodeURIComponent(regId)}/preview?preset=large&exp=${largeToken.expiresAt}&sig=${largeToken.sig}`;
+      const operationalPhoto = archive.operationalThumbnailUrl || null;
+      const thumbnailUrl = operationalPhoto || driveDirectUrl || `/api/admin/media/${encodeURIComponent(regId)}/preview?preset=thumbnail&exp=${thumbToken.expiresAt}&sig=${thumbToken.sig}`;
+      const normalUrl = operationalPhoto || driveDirectUrl || `/api/admin/media/${encodeURIComponent(regId)}/preview?preset=normal&exp=${normalToken.expiresAt}&sig=${normalToken.sig}`;
+      const largeUrl = operationalPhoto || driveDirectUrl || `/api/admin/media/${encodeURIComponent(regId)}/preview?preset=large&exp=${largeToken.expiresAt}&sig=${largeToken.sig}`;
       const downloadUrl = `/api/admin/media/${encodeURIComponent(regId)}/download?exp=${downloadToken.expiresAt}&sig=${downloadToken.sig}`;
 
-      const photoThumb = archive.operationalThumbnailUrl || driveDirectUrl || thumbnailUrl;
+      const photoThumb = operationalPhoto || driveDirectUrl || thumbnailUrl;
 
       return {
         provider: 'DRIVE_ARCHIVE',

@@ -170,6 +170,30 @@ export const loadSafeCanvasImage = async (
       return loaded;
     }
   } catch {
+    // Fall back to Method 3
+  }
+
+  // Method 3: Direct Image without crossOrigin (for canvas rendering)
+  try {
+    const img = new Image();
+    const loaded = await new Promise<HTMLImageElement | null>((resolve) => {
+      const timer = setTimeout(() => resolve(null), timeoutMs);
+      img.onload = () => {
+        clearTimeout(timer);
+        resolve(img);
+      };
+      img.onerror = () => {
+        clearTimeout(timer);
+        resolve(null);
+      };
+      img.src = safeSrc;
+    });
+
+    if (loaded) {
+      imageMemoryCache.set(src, loaded);
+      return loaded;
+    }
+  } catch {
     // Return null
   }
 
