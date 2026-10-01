@@ -18,7 +18,7 @@ import {
 export function useStoragePage() {
   const { selectedProgramId } = useAdmin();
 
-  const [tab, setTab] = useState<'candidates' | 'jobs' | 'backups'>('candidates');
+  const [tab, setTab] = useState<'photos' | 'candidates' | 'jobs' | 'backups'>('photos');
 
   // Telemetry
   const [resources, setResources] = useState<any | null>(null);

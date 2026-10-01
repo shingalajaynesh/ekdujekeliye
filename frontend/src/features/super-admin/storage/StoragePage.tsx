@@ -8,6 +8,7 @@ import { StorageMediaEngineMonitor } from './components/StorageMediaEngineMonito
 import { ArchiveCandidatesTab } from './components/ArchiveCandidatesTab';
 import { LiveQueueTab } from './components/LiveQueueTab';
 import { DatabaseBackupsTab } from './components/DatabaseBackupsTab';
+import { CouplePhotosVaultTab } from './components/CouplePhotosVaultTab';
 
 export const StoragePage = () => {
   const {
@@ -61,6 +62,16 @@ export const StoragePage = () => {
       {/* Navigation Tabs */}
       <div className="flex flex-col sm:flex-row bg-slate-200/70 p-1.5 rounded-2xl gap-1.5 shadow-inner">
         <button
+          onClick={() => setTab('photos')}
+          className={`flex-1 py-2 px-3 text-center rounded-xl text-xs font-bold transition-all cursor-pointer truncate ${
+            tab === 'photos'
+              ? 'bg-white text-purple-700 shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          Couple Photos Vault & R2 Migration
+        </button>
+        <button
           onClick={() => setTab('candidates')}
           className={`flex-1 py-2 px-3 text-center rounded-xl text-xs font-bold transition-all cursor-pointer truncate ${
             tab === 'candidates'
@@ -92,8 +103,11 @@ export const StoragePage = () => {
         </button>
       </div>
 
-      {/* Super Admin Media Storage Engine Monitor */}
-      <StorageMediaEngineMonitor mediaSummary={mediaSummary} />
+      {/* Tab 0: Couple Photos Vault */}
+      {tab === 'photos' && <CouplePhotosVaultTab />}
+
+      {/* Super Admin Media Storage Engine Monitor (Shown on other tabs) */}
+      {tab !== 'photos' && <StorageMediaEngineMonitor mediaSummary={mediaSummary} />}
 
       {/* Tab 1: Candidates View */}
       {tab === 'candidates' && (

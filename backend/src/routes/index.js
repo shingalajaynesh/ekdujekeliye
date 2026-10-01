@@ -90,6 +90,7 @@ rootRouter.use('/api/super-admin/finance', financeRouter);
 rootRouter.use('/api/finance', financeRouter);
 
 // Media Uploads, Private Serving & Signed Token Access
+rootRouter.use('/api/super-admin/media', mediaRouter);
 rootRouter.use('/api/admin/media', mediaRouter);
 rootRouter.use('/api/media', mediaRouter);
 
