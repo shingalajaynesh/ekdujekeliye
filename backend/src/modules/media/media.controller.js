@@ -767,11 +767,11 @@ export const getArchivedMediaPreview = async (req, res) => {
     if (archive.driveFileId) {
       try {
         const driveRes = await fetch(`https://lh3.googleusercontent.com/d/${encodeURIComponent(archive.driveFileId)}`, {
-          signal: AbortSignal.timeout(10000)
+          signal: AbortSignal.timeout(8000)
         });
-        if (driveRes.ok) {
+        const contentType = driveRes.headers.get('content-type') || '';
+        if (driveRes.ok && contentType.startsWith('image/')) {
           const buffer = Buffer.from(await driveRes.arrayBuffer());
-          const contentType = driveRes.headers.get('content-type') || 'image/jpeg';
           res.setHeader('Content-Type', contentType);
           res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
           res.setHeader('Access-Control-Allow-Origin', '*');
@@ -780,7 +780,15 @@ export const getArchivedMediaPreview = async (req, res) => {
       } catch (driveErr) {
         console.warn('[MediaController] Failed to proxy drive image directly:', driveErr.message);
       }
-      return res.redirect(302, `https://lh3.googleusercontent.com/d/${encodeURIComponent(archive.driveFileId)}`);
+      // If Google Drive requires authentication (private folder) or failed to return an image,
+      // never return HTML or redirect to a Google sign-in page. Return the clean fallback couple photo directly.
+      if (sampleCoupleBuffer) {
+        res.setHeader('Content-Type', 'image/png');
+        res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        return res.send(sampleCoupleBuffer);
+      }
+      return res.redirect(302, 'https://www.ekdujekeliye.in/sample_couple.png');
     }
 
     // Google Drive direct thumbnails require Google account auth when private.

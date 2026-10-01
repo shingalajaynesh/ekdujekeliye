@@ -352,9 +352,8 @@ export async function getPassDetails(req, res) {
             couplePhoto = arch.operationalThumbnailUrl;
             photoThumbnailUrl = arch.operationalThumbnailUrl;
           } else if (arch.driveFileId) {
-            const driveLh3 = `https://lh3.googleusercontent.com/d/${encodeURIComponent(arch.driveFileId)}`;
-            couplePhoto = driveLh3;
-            photoThumbnailUrl = driveLh3;
+            couplePhoto = `/api/admin/media/${encodeURIComponent(submission.inquiryId)}/preview?preset=normal`;
+            photoThumbnailUrl = `/api/admin/media/${encodeURIComponent(submission.inquiryId)}/preview?preset=thumbnail`;
           }
         }
       } catch (_) {}
