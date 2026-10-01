@@ -45,7 +45,7 @@ const FALLBACK_DATA: BioLinkPublicData = {
       badge: 'Parivarotsav',
       icon: 'Users',
       thumbnailUrl: '/images/linktree/parivarotsav.jpg',
-      group: 'પરિવારોત્સવ',
+      group: 'Family Programs',
       isActive: true,
       isHighlighted: false,
       order: 0
@@ -58,7 +58,7 @@ const FALLBACK_DATA: BioLinkPublicData = {
       badge: 'World Record',
       icon: 'Ticket',
       thumbnailUrl: '/images/linktree/surat.jpg',
-      group: 'SURAT EVENT',
+      group: 'Grand Finale 2026',
       isActive: true,
       isHighlighted: true,
       order: 1
@@ -68,52 +68,78 @@ const FALLBACK_DATA: BioLinkPublicData = {
       title: 'Ek Duje Ke Liye Jamnagar - 2 Oct 2026',
       subtitle: 'Town Hall Jamnagar by Manish Vaghasiya',
       url: 'https://heyjoin.me/e/ek-duje-ke-liye-jamnagar-by-manish-vaghasiya-02-oct-town-hall?source=direct',
-      badge: 'Jamnagar',
+      badge: 'Jamnagar • 2 Oct',
       icon: 'Calendar',
       thumbnailUrl: '/images/linktree/jamnagar.jpg',
-      group: 'JAMNAGAR EVENT',
+      group: 'Gujarat Seminars',
       isActive: true,
       isHighlighted: false,
       order: 2
     },
     {
-      id: 'default_rajkot_event',
-      title: 'Ek Duje Ke Liye ( RAJOKT 6-10-26 ) by 𝐒𝐀𝐏𝐏𝐇𝐈𝐑𝐄 𝐄𝐕𝐄𝐍𝐓𝐒',
-      subtitle: 'Rajkot • 06th October by Sapphire Events',
-      url: 'https://wowsly.com/events/ek-duje-ke-liye---06ᵗʰ-october-rajkot/3399',
-      badge: 'Rajkot',
+      id: 'default_ahmedabad_event',
+      title: 'Ek Dooje Ke Liye - Ahmedabad 03 Oct Seminar',
+      subtitle: 'Sardar Patel Auditorium, Nikol • 03 October',
+      url: 'https://www.ekdujekeliye.in/event-card/3oct',
+      badge: 'Ahmedabad • 3 Oct',
       icon: 'Calendar',
-      thumbnailUrl: '/images/linktree/rajkot.png',
-      group: 'RAJKOT EVENT',
+      thumbnailUrl: '/images/linktree/surat.jpg',
+      group: 'Gujarat Seminars',
       isActive: true,
       isHighlighted: false,
       order: 3
+    },
+    {
+      id: 'default_rajkot_event',
+      title: 'Ek Duje Ke Liye ( RAJKOT 6-10-26 ) by 𝐒𝐀𝐏𝐏𝐇𝐈𝐑𝐄 𝐄𝐕𝐄𝐍𝐓𝐒',
+      subtitle: 'Rajkot • 06th October by Sapphire Events',
+      url: 'https://wowsly.com/events/ek-duje-ke-liye---06ᵗʰ-october-rajkot/3399',
+      badge: 'Rajkot • 6 Oct',
+      icon: 'Calendar',
+      thumbnailUrl: '/images/linktree/rajkot.png',
+      group: 'Gujarat Seminars',
+      isActive: true,
+      isHighlighted: false,
+      order: 4
     },
     {
       id: 'default_bhavnagar_event',
       title: 'Ek Duje Ke Liye | Bhavnagar 8-10-2026',
       subtitle: 'Bhavnagar • 08th October',
       url: 'https://wowsly.com/events/ek-duje-ke-liye/3413',
-      badge: 'Bhavnagar',
+      badge: 'Bhavnagar • 8 Oct',
       icon: 'Calendar',
       thumbnailUrl: '/images/linktree/bhavnagar.png',
-      group: 'BHAVANAGAR EVENT',
+      group: 'Gujarat Seminars',
       isActive: true,
       isHighlighted: false,
-      order: 4
+      order: 5
     },
     {
       id: 'default_vadodara_event',
       title: 'Ek Duje Ke Liye - 23 oct Ekaa Event | Ekaa Events',
       subtitle: 'Vadodara • 23rd October by Ekaa Events',
       url: 'https://ekaaevent.com/events/ek-duje-ke-liye-ekaa-event',
-      badge: 'Vadodara',
+      badge: 'Vadodara • 23 Oct',
       icon: 'Calendar',
       thumbnailUrl: '/images/linktree/vadodara.jpg',
-      group: 'VADODARA EVENT',
+      group: 'Gujarat Seminars',
       isActive: true,
       isHighlighted: false,
-      order: 5
+      order: 6
+    },
+    {
+      id: 'default_event_cards',
+      title: 'Personalized Couple Event Cards',
+      subtitle: 'Generate your free custom couple invitation card',
+      url: 'https://www.ekdujekeliye.in/event-card',
+      badge: 'Free Card',
+      icon: 'Sparkles',
+      thumbnailUrl: '/logo.png',
+      group: 'Special Initiatives',
+      isActive: true,
+      isHighlighted: false,
+      order: 7
     },
     {
       id: 'default_quiz',
@@ -123,10 +149,10 @@ const FALLBACK_DATA: BioLinkPublicData = {
       badge: 'Free Quiz',
       icon: 'Sparkles',
       thumbnailUrl: '/logo.png',
-      group: 'SPECIAL INITIATIVES',
+      group: 'Couple Assessment',
       isActive: true,
       isHighlighted: false,
-      order: 6
+      order: 8
     },
     {
       id: 'default_whatsapp',
@@ -136,10 +162,10 @@ const FALLBACK_DATA: BioLinkPublicData = {
       badge: 'WhatsApp',
       icon: 'MessageCircle',
       thumbnailUrl: '/logo.png',
-      group: 'SUPPORT & CONTACT',
+      group: 'Direct Support',
       isActive: true,
       isHighlighted: false,
-      order: 7
+      order: 9
     },
     {
       id: 'default_website',
@@ -149,10 +175,10 @@ const FALLBACK_DATA: BioLinkPublicData = {
       badge: 'Website',
       icon: 'Globe',
       thumbnailUrl: '/logo.png',
-      group: 'OFFICIAL WEBSITE',
+      group: 'Official',
       isActive: true,
       isHighlighted: false,
-      order: 8
+      order: 10
     }
   ]
 };
