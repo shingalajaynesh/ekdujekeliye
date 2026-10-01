@@ -131,10 +131,10 @@ export const generatePdfPrintView = (
     return;
   }
 
-  const progName =
-    exportProgramId && exportProgramId !== 'all'
-      ? programs.find((p) => p.id === exportProgramId)?.name || exportProgramId
-      : 'All Seminar Batches';
+  const isAllBatches = !exportProgramId || exportProgramId === 'all';
+  const progName = !isAllBatches
+    ? programs.find((p) => p.id === exportProgramId)?.name || exportProgramId
+    : 'All Seminar Batches (Consolidated Master List)';
 
   const progObj = programs.find((p) => p.id === exportProgramId);
   const progDate = progObj?.date ? formatToDDMMYYYY(progObj.date) : '';
@@ -156,11 +156,22 @@ export const generatePdfPrintView = (
       .replace(/'/g, '&#039;');
   };
 
-  const regularList = list.filter((s) => !s.inquiryId?.includes('IP'));
-  const ipList = list.filter((s) => s.inquiryId?.includes('IP'));
+  const sortSubmissions = (arr: Submission[]) => {
+    return [...arr].sort((a, b) => {
+      if (isAllBatches) {
+        const dateA = a.programDate || '';
+        const dateB = b.programDate || '';
+        if (dateA !== dateB) return dateA.localeCompare(dateB);
+        const progA = a.programName || a.programId || '';
+        const progB = b.programName || b.programId || '';
+        if (progA !== progB) return progA.localeCompare(progB);
+      }
+      return extractNumericToken(a.inquiryId) - extractNumericToken(b.inquiryId);
+    });
+  };
 
-  regularList.sort((a, b) => extractNumericToken(a.inquiryId) - extractNumericToken(b.inquiryId));
-  ipList.sort((a, b) => extractNumericToken(a.inquiryId) - extractNumericToken(b.inquiryId));
+  const regularList = sortSubmissions(list.filter((s) => !s.inquiryId?.includes('IP')));
+  const ipList = sortSubmissions(list.filter((s) => s.inquiryId?.includes('IP')));
 
   const PAGE_SIZE = 50;
   const chunk = <T,>(arr: T[], size: number): T[][] => {
@@ -220,10 +231,15 @@ export const generatePdfPrintView = (
         const phone = escapeHtml(item.phoneNumber || '-');
         const token = escapeHtml(item.inquiryId || '-');
         const isIp = token.includes('IP');
+        const eventLabel = item.programName || '';
+        const eventDate = item.programDate ? formatToDDMMYYYY(item.programDate) : '';
 
         pagesHtml += `
           <tr>
-            <td class="col-token ${isIp ? 'token-ip' : 'token-regular'}">${token}</td>
+            <td class="col-token ${isIp ? 'token-ip' : 'token-regular'}">
+              <div style="font-weight:700;">${token}</div>
+              ${isAllBatches && (eventLabel || eventDate) ? `<div style="font-size:7.5px;color:#64748b;font-weight:600;font-family:sans-serif;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(eventLabel)}${eventDate ? ` &bull; ${escapeHtml(eventDate)}` : ''}</div>` : ''}
+            </td>
             <td class="col-husband">${husband}</td>
             <td class="col-wife">${wife}</td>
             <td class="col-surname">${surname}</td>

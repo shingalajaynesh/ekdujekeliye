@@ -864,7 +864,7 @@ export const getSubmissionsList = async (req, res) => {
           .select('-paymentScreenshot')
           .lean();
       } else if (oct25Count > 0 && shouldQueryPrimary) {
-        const fetchLimit = Math.min(skip + safeLimit, 2000);
+        const fetchLimit = skip + safeLimit;
         const [primaryItems, oct25Items] = await Promise.all([
           Registration.find(query)
             .sort({ [sortField]: sortDirection })

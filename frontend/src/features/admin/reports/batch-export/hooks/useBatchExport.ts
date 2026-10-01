@@ -42,6 +42,8 @@ export const useBatchExport = ({ isOpen, defaultProgramId = '', onClose }: UseBa
     if (isOpen) {
       if (defaultProgramId && defaultProgramId !== 'all') {
         setExportProgramId(defaultProgramId);
+      } else {
+        setExportProgramId('');
       }
     }
   }, [isOpen, defaultProgramId]);
@@ -50,34 +52,41 @@ export const useBatchExport = ({ isOpen, defaultProgramId = '', onClose }: UseBa
   useEffect(() => {
     if (!isOpen) return;
 
+    let isMounted = true;
     const updatePreviewCount = async () => {
       try {
         setCountingMatches(true);
+        const isVipParam = exportType === 'vip' ? 'true' : exportType === 'regular' ? 'false' : undefined;
         const res = await registrationsApi.getSubmissions({
-          programId: exportProgramId !== 'all' ? exportProgramId : undefined,
+          programId: exportProgramId && exportProgramId !== 'all' ? exportProgramId : undefined,
           status: exportStatus !== 'all' ? exportStatus : undefined,
           paymentStatus: exportPaymentStatus !== 'all' ? exportPaymentStatus : undefined,
           attendance: exportAttendance !== 'all' ? exportAttendance : undefined,
-          search: searchQuery || undefined,
-          limit: 5000
+          isVip: isVipParam,
+          search: searchQuery.trim() || undefined,
+          limit: 1
         });
 
-        let list: Submission[] = res.submissions || [];
-        if (exportType === 'vip') {
-          list = list.filter((s: Submission) => s.inquiryId?.startsWith('IP') || Boolean((s as any).isVip));
-        } else if (exportType === 'regular') {
-          list = list.filter((s: Submission) => !s.inquiryId?.startsWith('IP') && !Boolean((s as any).isVip));
+        if (isMounted) {
+          const count = res.total ?? res.totalSubmissions ?? (res.submissions?.length || 0);
+          setMatchCount(count);
         }
-        setMatchCount(list.length);
       } catch (_) {
-        setMatchCount(null);
+        if (isMounted) {
+          setMatchCount(null);
+        }
       } finally {
-        setCountingMatches(false);
+        if (isMounted) {
+          setCountingMatches(false);
+        }
       }
     };
 
-    const timer = setTimeout(updatePreviewCount, 300);
-    return () => clearTimeout(timer);
+    const timer = setTimeout(updatePreviewCount, 250);
+    return () => {
+      isMounted = false;
+      clearTimeout(timer);
+    };
   }, [
     isOpen,
     exportProgramId,
@@ -89,21 +98,44 @@ export const useBatchExport = ({ isOpen, defaultProgramId = '', onClose }: UseBa
   ]);
 
   const fetchFilteredRecords = useCallback(async (): Promise<Submission[]> => {
-    const res = await registrationsApi.getSubmissions({
-      programId: exportProgramId !== 'all' ? exportProgramId : undefined,
+    const isVipParam = exportType === 'vip' ? 'true' : exportType === 'regular' ? 'false' : undefined;
+    const baseParams = {
+      programId: exportProgramId && exportProgramId !== 'all' ? exportProgramId : undefined,
       status: exportStatus !== 'all' ? exportStatus : undefined,
       paymentStatus: exportPaymentStatus !== 'all' ? exportPaymentStatus : undefined,
       attendance: exportAttendance !== 'all' ? exportAttendance : undefined,
-      search: searchQuery || undefined,
-      limit: 5000
+      isVip: isVipParam,
+      search: searchQuery.trim() || undefined,
+    };
+
+    const CHUNK_SIZE = 5000;
+    setZipProgress('Fetching registration records...');
+    const firstRes = await registrationsApi.getSubmissions({
+      ...baseParams,
+      page: 1,
+      limit: CHUNK_SIZE
     });
 
-    let list: Submission[] = res.submissions || [];
-    if (exportType === 'vip') {
-      list = list.filter((s: Submission) => s.inquiryId?.startsWith('IP') || Boolean((s as any).isVip));
-    } else if (exportType === 'regular') {
-      list = list.filter((s: Submission) => !s.inquiryId?.startsWith('IP') && !Boolean((s as any).isVip));
+    let list: Submission[] = firstRes.submissions || [];
+    const totalCount = firstRes.total ?? firstRes.totalSubmissions ?? list.length;
+
+    if (totalCount > list.length) {
+      const totalPages = Math.ceil(totalCount / CHUNK_SIZE);
+      for (let p = 2; p <= totalPages; p++) {
+        setZipProgress(`Loading records (${list.length} of ${totalCount})...`);
+        const nextRes = await registrationsApi.getSubmissions({
+          ...baseParams,
+          page: p,
+          limit: CHUNK_SIZE
+        });
+        if (nextRes.submissions && nextRes.submissions.length > 0) {
+          list = list.concat(nextRes.submissions);
+        } else {
+          break;
+        }
+      }
     }
+
     return list;
   }, [exportProgramId, exportStatus, exportPaymentStatus, exportAttendance, exportType, searchQuery]);
 
