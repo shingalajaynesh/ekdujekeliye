@@ -23,6 +23,7 @@ import { PromoCodesPage } from './promo-codes/PromoCodesPage';
 import { ActivitiesManagementPage } from './activities/ActivitiesManagementPage';
 import { InfluencersPage } from './influencers/InfluencersPage';
 import { BioLinksManagerPage } from './bio-links/BioLinksManagerPage';
+import { EventCardsManagerPage } from './event-cards/EventCardsManagerPage';
 import { BatchExportModal } from '../admin/reports/BatchExportModal';
 import { settingsApi } from '../../services/admin/settingsApi';
 import { apiClient } from '../../services/apiClient';
@@ -237,6 +238,7 @@ const SuperAdminAppContent = () => {
       {activeSection === 'activities' && <ActivitiesManagementPage />}
       {activeSection === 'influencers' && <InfluencersPage />}
       {activeSection === 'bio_links' && <BioLinksManagerPage />}
+      {activeSection === 'event_cards' && <EventCardsManagerPage />}
       {activeSection === 'storage' && <StoragePage />}
       {activeSection === 'whatsapp' && <WhatsAppPage />}
       {activeSection === 'whatsapp_inbox' && <WhatsAppInboxPage />}

@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
+import { useParams } from 'next/navigation';
 import {
   UploadIcon,
   CameraIcon,
@@ -21,6 +22,8 @@ import {
   isIosDevice,
   FRAME_WIDTH
 } from './utils/eventCardCanvas';
+import { EventCardData } from '../../types/eventCard';
+import { eventCardPublicApi } from '../../services/eventCardPublicApi';
 
 interface UploadProgressState {
   status: 'idle' | 'reading' | 'processing' | 'ready';
@@ -39,7 +42,19 @@ function formatFileSize(bytes: number): string {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
 }
 
-export function EventCardMakerPage() {
+export interface EventCardMakerPageProps {
+  initialCard?: EventCardData | null;
+  slug?: string;
+}
+
+export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProps = {}) {
+  const routeParams = useParams();
+  const effectiveSlug = slug || (typeof routeParams?.slug === 'string' ? routeParams.slug : undefined);
+
+  const [activeCard, setActiveCard] = useState<EventCardData | null>(initialCard || null);
+  const [cardLoading, setCardLoading] = useState<boolean>(!initialCard);
+  const viewTrackedRef = useRef<boolean>(false);
+
   const [photoUrl, setPhotoUrl] = useState<string>('/sample_couple.png');
   const [photoLoaded, setPhotoLoaded] = useState<boolean>(false);
   const [hasCustomPhoto, setHasCustomPhoto] = useState<boolean>(false);
@@ -93,6 +108,40 @@ export function EventCardMakerPage() {
 
   const isIos = isIosDevice();
 
+  // Load card config dynamically if not provided in props
+  useEffect(() => {
+    if (initialCard) {
+      setActiveCard(initialCard);
+      setCardLoading(false);
+      return;
+    }
+
+    let isMounted = true;
+    const fetchCard = async () => {
+      const shouldTrack = !viewTrackedRef.current;
+      if (shouldTrack) {
+        viewTrackedRef.current = true;
+      }
+
+      const card = effectiveSlug
+        ? await eventCardPublicApi.fetchCardBySlug(effectiveSlug, shouldTrack)
+        : await eventCardPublicApi.fetchDefaultCard();
+
+      if (isMounted) {
+        if (card) {
+          setActiveCard(card);
+        }
+        setCardLoading(false);
+      }
+    };
+
+    fetchCard();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [initialCard, effectiveSlug]);
+
   // Load photo into Image element
   useEffect(() => {
     const img = new Image();
@@ -121,6 +170,10 @@ export function EventCardMakerPage() {
       userZoom,
       userOffsetX,
       userOffsetY,
+      frameImageUrl: activeCard?.frameImageUrl || '/images/ek-dooje-ke-liye-frame-cutout.png',
+      frameWidth: activeCard?.frameWidth,
+      frameHeight: activeCard?.frameHeight,
+      archGeometry: activeCard?.archGeometry,
       onSuccess: ({ dataUrl, blob }) => {
         setCanvasDataUrl(dataUrl);
         setCurrentBlob(blob);
@@ -131,7 +184,7 @@ export function EventCardMakerPage() {
         setIsRendering(false);
       }
     });
-  }, [photoLoaded, photoRevision, userZoom, userOffsetX, userOffsetY]);
+  }, [photoLoaded, photoRevision, userZoom, userOffsetX, userOffsetY, activeCard]);
 
   useEffect(() => {
     handleRender();
@@ -376,13 +429,22 @@ export function EventCardMakerPage() {
     setDownloading(true);
 
     try {
+      const cityClean = (activeCard?.city || 'Event').replace(/\s+/g, '_');
+      const slugClean = activeCard?.slug || 'Card';
+      const fileName = `Ek_Duje_Ke_Liye_${cityClean}_${slugClean}.png`;
+
       const result = await downloadEventCardImage({
         blob: currentBlob,
         dataUrl: canvasDataUrl,
-        fileName: 'Ek_Duje_Ke_Liye_Ahmedabad_Card.png',
-        title: 'Ek Duje Ke Liye Event Card',
-        text: 'Join us at Ek Duje Ke Liye Seminar - Ahmedabad on 03 October 2026!'
+        fileName,
+        title: activeCard?.title || 'Ek Duje Ke Liye Event Card',
+        text: activeCard?.subtitle || 'Join us at Ek Duje Ke Liye Seminar!'
       });
+
+      // Fire analytics record
+      if (activeCard?.slug) {
+        eventCardPublicApi.recordDownload(activeCard.slug);
+      }
 
       if (result.outcome === 'downloaded') {
         setDownloadSuccessToast('Card downloaded directly to your phone!');
@@ -401,10 +463,14 @@ export function EventCardMakerPage() {
   // Direct trigger download helper for the modal
   const handleDirectDownloadAgain = () => {
     if (!currentBlob) return;
+    const cityClean = (activeCard?.city || 'Event').replace(/\s+/g, '_');
+    const slugClean = activeCard?.slug || 'Card';
+    const fileName = `Ek_Duje_Ke_Liye_${cityClean}_${slugClean}.png`;
+
     const objectUrl = URL.createObjectURL(currentBlob);
     const link = document.createElement('a');
     link.href = objectUrl;
-    link.download = 'Ek_Duje_Ke_Liye_Ahmedabad_Card.png';
+    link.download = fileName;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -413,15 +479,20 @@ export function EventCardMakerPage() {
 
   // Share to WhatsApp (Clean text, zero emojis)
   const handleShareWhatsApp = () => {
-    const shareMessage = encodeURIComponent(
+    if (activeCard?.slug) {
+      eventCardPublicApi.recordShare(activeCard.slug);
+    }
+
+    const shareMessage = activeCard?.shareMessage || (
       `તમારું એક દુજે કે લિયે પર્સનલાઇઝ્ડ ઇન્વિટેશન કાર્ડ તૈયાર છે!\n\n` +
-      `તારીખ: 03 ઓક્ટોબર, શનિવાર | રાત્રે 8:00 કલાકે\n` +
-      `સ્થળ: શ્રી સરદાર વલ્લભભાઈ પટેલ ઓડિટોરિયમ હોલ, નિકોલ, અમદાવાદ\n` +
-      `ટ્રાન્સફોર્મેશન કોચ: મનીષ વઘાસીયા\n\n` +
+      `તારીખ: ${activeCard?.eventDate || '03 ઓક્ટોબર 2026'}\n` +
+      `સ્થળ: ${activeCard?.venue || 'અમદાવાદ'}\n` +
+      `ટ્રાન્સફોર્મેશન કોચ: ${activeCard?.coachName || 'મનીષ વઘાસીયા'}\n\n` +
       `તમે પણ તમારો ફોટો મૂકીને ફ્રી કાર્ડ બનાવો:\n` +
-      `https://www.ekdujekeliye.in/event-card`
+      `https://www.ekdujekeliye.in/event-card/${activeCard?.slug || '3oct'}`
     );
-    window.open(`https://api.whatsapp.com/send?text=${shareMessage}`, '_blank');
+
+    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(shareMessage)}`, '_blank');
   };
 
   return (
@@ -436,7 +507,7 @@ export function EventCardMakerPage() {
           <span>Home / મુખ્ય પેજ</span>
         </Link>
         <span className="text-[11px] font-extrabold text-amber-800 bg-amber-50 border border-amber-200/80 px-2.5 py-0.5 rounded-full">
-          Ahmedabad Special &bull; 03 Oct
+          {activeCard?.badgeText || 'Ahmedabad Special • 03 Oct'}
         </span>
       </div>
 
@@ -449,10 +520,10 @@ export function EventCardMakerPage() {
             <span>Event Card Maker</span>
           </div>
           <h1 className="text-lg sm:text-xl font-black text-stone-900 tracking-tight">
-            તમારો ફોટો સેટ કરો
+            {activeCard?.title || 'તમારો ફોટો સેટ કરો'}
           </h1>
           <p className="text-xs text-stone-500 font-medium">
-            ફોટો અપલોડ કરી સાઇઝ ગોઠવો અને કાર્ડ ડાઉનલોડ કરો
+            {activeCard?.subtitle || 'ફોટો અપલોડ કરી સાઇઝ ગોઠવો અને કાર્ડ ડાઉનલોડ કરો'}
           </p>
         </div>
 

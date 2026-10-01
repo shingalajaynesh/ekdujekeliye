@@ -10,6 +10,12 @@ const nextConfig: NextConfig = {
           ? 'http://localhost:5001/api/:path*'
           : `${prodApiBase}/api/:path*`,
       },
+      {
+        source: '/uploads/:path*',
+        destination: process.env.NODE_ENV === 'development'
+          ? 'http://localhost:5001/uploads/:path*'
+          : `${prodApiBase}/uploads/:path*`,
+      },
     ];
   },
   async headers() {

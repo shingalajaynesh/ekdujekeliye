@@ -24,7 +24,8 @@ import {
   SendIcon,
   TagIcon,
   VideoIcon,
-  LinkIcon
+  LinkIcon,
+  ImageIcon
 } from '../../Icons';
 
 interface AdminSidebarProps {
@@ -50,7 +51,8 @@ const iconMap: Record<string, React.FC<{ className?: string }>> = {
   ArchiveIcon,
   ShieldCheckIcon,
   VideoIcon,
-  LinkIcon
+  LinkIcon,
+  ImageIcon
 };
 
 export const AdminSidebar: React.FC<AdminSidebarProps> = ({

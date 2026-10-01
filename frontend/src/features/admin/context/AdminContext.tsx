@@ -139,6 +139,8 @@ export const AdminProvider = ({
       if (secParam === 'scanner') return 'scanner';
       if (secParam === 'whatsapp') return 'whatsapp';
       if (secParam === 'whatsapp_inbox' || secParam === 'inbox') return 'whatsapp_inbox';
+      if (secParam === 'event_cards' || secParam === 'event-cards' || secParam === 'eventcards') return 'event_cards';
+      if (secParam === 'bio_links' || secParam === 'bio-links') return 'bio_links';
       if (secParam === 'settings') return 'settings';
     }
     return 'dashboard';

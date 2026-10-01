@@ -75,6 +75,12 @@ export const SUPER_ADMIN_NAVIGATION: SuperAdminNavItem[] = [
     iconName: 'LinkIcon'
   },
   {
+    id: 'event_cards',
+    label: 'Event Cards (Frames)',
+    gujaratiLabel: 'ઇવેન્ટ કાર્ડ્સ & એનાલિટિક્સ',
+    iconName: 'ImageIcon'
+  },
+  {
     id: 'storage',
     label: 'Storage & Archive',
     iconName: 'ArchiveIcon'

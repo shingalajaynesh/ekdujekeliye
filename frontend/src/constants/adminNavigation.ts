@@ -4,6 +4,7 @@ export type NormalAdminSection =
   | 'programs'
   | 'registrations'
   | 'vip_passes'
+  | 'event_cards'
   | 'whatsapp'
   | 'whatsapp_inbox'
   | 'settings';
@@ -40,6 +41,12 @@ export const NORMAL_ADMIN_NAVIGATION: AdminNavItem[] = [
     id: 'vip_passes',
     label: 'VIP Passes',
     iconName: 'AwardIcon'
+  },
+  {
+    id: 'event_cards',
+    label: 'Event Cards (Frames)',
+    gujaratiLabel: 'ઇવેન્ટ કાર્ડ્સ & એનાલિટિક્સ',
+    iconName: 'ImageIcon'
   },
   {
     id: 'whatsapp',

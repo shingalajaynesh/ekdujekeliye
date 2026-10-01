@@ -25,6 +25,18 @@ export const ARCH_GEOMETRY = {
   height: 601.5
 };
 
+export interface ArchGeometryConfig {
+  centerX: number;
+  centerY: number;
+  radius: number;
+  leftX: number;
+  rightX: number;
+  bottomY: number;
+  contentCenterY: number;
+  width: number;
+  height: number;
+}
+
 export interface EventCardRenderOptions {
   canvas: HTMLCanvasElement;
   photoImage: HTMLImageElement;
@@ -32,36 +44,42 @@ export interface EventCardRenderOptions {
   userOffsetX?: number;
   userOffsetY?: number;
   frameImageUrl?: string;
+  frameWidth?: number;
+  frameHeight?: number;
+  archGeometry?: ArchGeometryConfig;
   onSuccess?: (result: { dataUrl: string; blob: Blob | null }) => void;
   onError?: (err: Error) => void;
 }
 
-let cachedFrameImg: HTMLImageElement | null = null;
-let frameLoadPromise: Promise<HTMLImageElement> | null = null;
+const frameImageCache = new Map<string, HTMLImageElement>();
+const frameLoadPromises = new Map<string, Promise<HTMLImageElement>>();
 
 export function loadFrameImage(url: string = '/images/ek-dooje-ke-liye-frame-cutout.png'): Promise<HTMLImageElement> {
-  if (cachedFrameImg && cachedFrameImg.complete && cachedFrameImg.naturalWidth > 0) {
-    return Promise.resolve(cachedFrameImg);
+  const cached = frameImageCache.get(url);
+  if (cached && cached.complete && cached.naturalWidth > 0) {
+    return Promise.resolve(cached);
   }
-  if (frameLoadPromise) {
-    return frameLoadPromise;
+  const existingPromise = frameLoadPromises.get(url);
+  if (existingPromise) {
+    return existingPromise;
   }
 
-  frameLoadPromise = new Promise((resolve, reject) => {
+  const promise = new Promise<HTMLImageElement>((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
-      cachedFrameImg = img;
+      frameImageCache.set(url, img);
       resolve(img);
     };
     img.onerror = () => {
-      frameLoadPromise = null;
-      reject(new Error('Failed to load invitation frame overlay template.'));
+      frameLoadPromises.delete(url);
+      reject(new Error(`Failed to load invitation frame overlay template: ${url}`));
     };
     img.src = url;
   });
 
-  return frameLoadPromise;
+  frameLoadPromises.set(url, promise);
+  return promise;
 }
 
 /**
@@ -75,6 +93,9 @@ export async function renderEventCard({
   userOffsetX = 0,
   userOffsetY = 0,
   frameImageUrl = '/images/ek-dooje-ke-liye-frame-cutout.png',
+  frameWidth = FRAME_WIDTH,
+  frameHeight = FRAME_HEIGHT,
+  archGeometry = ARCH_GEOMETRY,
   onSuccess,
   onError
 }: EventCardRenderOptions) {
@@ -87,23 +108,27 @@ export async function renderEventCard({
   try {
     const frameImg = await loadFrameImage(frameImageUrl);
 
-    canvas.width = FRAME_WIDTH;
-    canvas.height = FRAME_HEIGHT;
+    const targetWidth = frameWidth || FRAME_WIDTH;
+    const targetHeight = frameHeight || FRAME_HEIGHT;
+    const geo = archGeometry || ARCH_GEOMETRY;
+
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
 
     // 1. Clear canvas and fill arch background with clean white base
-    ctx.clearRect(0, 0, FRAME_WIDTH, FRAME_HEIGHT);
+    ctx.clearRect(0, 0, targetWidth, targetHeight);
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(0, 0, FRAME_WIDTH, FRAME_HEIGHT);
+    ctx.fillRect(0, 0, targetWidth, targetHeight);
 
     // 2. Define clipping path strictly around the arch window
     ctx.save();
     ctx.beginPath();
     // Top semicircle arc
-    ctx.arc(ARCH_GEOMETRY.centerX, ARCH_GEOMETRY.centerY, ARCH_GEOMETRY.radius, Math.PI, 0, false);
+    ctx.arc(geo.centerX, geo.centerY, geo.radius, Math.PI, 0, false);
     // Right straight vertical down to bottom
-    ctx.lineTo(ARCH_GEOMETRY.rightX, ARCH_GEOMETRY.bottomY);
+    ctx.lineTo(geo.rightX, geo.bottomY);
     // Bottom horizontal line
-    ctx.lineTo(ARCH_GEOMETRY.leftX, ARCH_GEOMETRY.bottomY);
+    ctx.lineTo(geo.leftX, geo.bottomY);
     // Left vertical up to start of arc
     ctx.closePath();
     ctx.clip();
@@ -112,25 +137,25 @@ export async function renderEventCard({
     const imgW = photoImage.naturalWidth || photoImage.width || 1;
     const imgH = photoImage.naturalHeight || photoImage.height || 1;
     const imgAspect = imgW / imgH;
-    const archAspect = ARCH_GEOMETRY.width / ARCH_GEOMETRY.height;
+    const archAspect = geo.width / geo.height;
 
     let baseDrawW: number;
     let baseDrawH: number;
 
     if (imgAspect > archAspect) {
-      baseDrawH = ARCH_GEOMETRY.height;
-      baseDrawW = ARCH_GEOMETRY.height * imgAspect;
+      baseDrawH = geo.height;
+      baseDrawW = geo.height * imgAspect;
     } else {
-      baseDrawW = ARCH_GEOMETRY.width;
-      baseDrawH = ARCH_GEOMETRY.width / imgAspect;
+      baseDrawW = geo.width;
+      baseDrawH = geo.width / imgAspect;
     }
 
     const finalDrawW = baseDrawW * userZoom;
     const finalDrawH = baseDrawH * userZoom;
 
     // Center photo at the arch focal center + user pan offsets
-    const finalDrawX = ARCH_GEOMETRY.centerX - finalDrawW / 2 + userOffsetX;
-    const finalDrawY = ARCH_GEOMETRY.contentCenterY - finalDrawH / 2 + userOffsetY;
+    const finalDrawX = geo.centerX - finalDrawW / 2 + userOffsetX;
+    const finalDrawY = geo.contentCenterY - finalDrawH / 2 + userOffsetY;
 
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
@@ -139,7 +164,7 @@ export async function renderEventCard({
     ctx.restore();
 
     // 4. Draw the official transparent cutout frame ON TOP
-    ctx.drawImage(frameImg, 0, 0, FRAME_WIDTH, FRAME_HEIGHT);
+    ctx.drawImage(frameImg, 0, 0, targetWidth, targetHeight);
 
     // 5. Export result
     let dataUrl = '';

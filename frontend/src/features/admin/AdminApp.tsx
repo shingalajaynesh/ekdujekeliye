@@ -12,6 +12,7 @@ import { WhatsAppPage } from './whatsapp/WhatsAppPage';
 import { WhatsAppInboxPage } from './whatsapp/WhatsAppInboxPage';
 import { VipPassesPage } from './vip-passes/VipPassesPage';
 import { SettingsPage } from './settings/SettingsPage';
+import { EventCardsManagerPage } from '../super-admin/event-cards/EventCardsManagerPage';
 import { BatchExportModal } from './reports/BatchExportModal';
 import { apiClient } from '../../services/apiClient';
 import { QuickUnlockModal } from './auth/QuickUnlockModal';
@@ -174,6 +175,7 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
       {activeSection === 'vip_passes' && <VipPassesPage />}
       {activeSection === 'whatsapp' && <WhatsAppPage />}
       {activeSection === 'whatsapp_inbox' && <WhatsAppInboxPage />}
+      {activeSection === 'event_cards' && <EventCardsManagerPage />}
       {activeSection === 'settings' && <SettingsPage />}
 
       {/* Export Modal (Admin/Super Admin only) */}

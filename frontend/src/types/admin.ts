@@ -19,7 +19,8 @@ export type AdminSection =
   | 'promo_codes'
   | 'activities'
   | 'influencers'
-  | 'bio_links';
+  | 'bio_links'
+  | 'event_cards';
 
 export interface DatabaseStats {
   dataSizeMB: number;

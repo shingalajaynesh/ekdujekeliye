@@ -24,6 +24,7 @@ import { attendeeRouter } from '../modules/attendee/attendee.routes.js';
 import { activityRouter } from '../modules/activity/activity.routes.js';
 import { influencerRouter } from '../modules/influencer/influencer.routes.js';
 import { bioLinkPublicRouter, bioLinkAdminRouter } from '../modules/bio-link/bioLink.routes.js';
+import { eventCardPublicRouter, eventCardAdminRouter } from '../modules/event-card/eventCard.routes.js';
 
 // Legacy Routes & Backward-Compatible Aliases
 import { legacyRouter } from './legacy.routes.js';
@@ -110,6 +111,11 @@ rootRouter.use('/api/admin/influencers', influencerRouter);
 rootRouter.use('/api/bio-links', bioLinkPublicRouter);
 rootRouter.use('/api/admin/bio-links', bioLinkAdminRouter);
 rootRouter.use('/api/super-admin/bio-links', bioLinkAdminRouter);
+
+// Dynamic Event Cards / Frame Customization System (Public & Super Admin)
+rootRouter.use('/api/event-cards', eventCardPublicRouter);
+rootRouter.use('/api/admin/event-cards', eventCardAdminRouter);
+rootRouter.use('/api/super-admin/event-cards', eventCardAdminRouter);
 
 // ============================================================================
 // 3. Backward Compatibility & Legacy Aliases
