@@ -764,6 +764,10 @@ export const getArchivedMediaPreview = async (req, res) => {
       return res.redirect(302, optimized);
     }
 
+    if (archive.driveFileId) {
+      return res.redirect(302, `https://lh3.googleusercontent.com/d/${encodeURIComponent(archive.driveFileId)}`);
+    }
+
     // Google Drive direct thumbnails require Google account auth when private.
     // Serving fallback couple photo directly avoids broken image icons and browser ORB blocks.
     if (sampleCoupleBuffer) {

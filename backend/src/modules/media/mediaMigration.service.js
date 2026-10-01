@@ -209,14 +209,20 @@ export class MediaMigrationService {
         .toArray();
     }
 
-    // Preload archive records for driveFileId lookup
+    // Preload archive records for driveFileId lookup (matching either inquiryId or registrationId)
     const inquiryIds = records.map(r => r.inquiryId).filter(Boolean);
     const archives = await mainDb.collection('media_archives')
-      .find({ inquiryId: { $in: inquiryIds } })
+      .find({
+        $or: [
+          { inquiryId: { $in: inquiryIds } },
+          { registrationId: { $in: inquiryIds } }
+        ]
+      })
       .toArray();
     const archiveMap = new Map();
     for (const a of archives) {
-      archiveMap.set(a.inquiryId, a);
+      if (a.inquiryId) archiveMap.set(a.inquiryId, a);
+      if (a.registrationId) archiveMap.set(a.registrationId, a);
     }
 
     const photos = records.map(doc => {
@@ -245,20 +251,17 @@ export class MediaMigrationService {
         const qs = `exp=${token.expiresAt}&sig=${token.sig}`;
         viewUrl = `/api/media/${encodeURIComponent(doc.inquiryId)}/couple-photo?preset=normal&${qs}`;
         thumbUrl = `/api/media/${encodeURIComponent(doc.inquiryId)}/couple-photo?preset=thumb&${qs}`;
+      } else if (archive?.driveFileId && (archive.cloudinaryOriginalStatus === 'DELETED' || !isCloudinary)) {
+        const driveLh3 = `https://lh3.googleusercontent.com/d/${archive.driveFileId}`;
+        viewUrl = archive.operationalThumbnailUrl || driveLh3;
+        thumbUrl = archive.operationalThumbnailUrl || driveLh3;
       } else if (isCloudinary) {
         thumbUrl = rawPhoto.replace('/upload/', '/upload/c_limit,w_240,q_auto,f_auto/');
         viewUrl = rawPhoto.replace('/upload/', '/upload/c_limit,w_800,q_auto,f_auto/');
-      } else if (isDrive && archive?.driveFileId) {
-        const driveToken = mediaService.generateSignedMediaToken({
-          registrationId: doc.inquiryId,
-          archiveId: archive._id ? String(archive._id) : '',
-          purpose: 'preview',
-          preset: 'any',
-          expiresIn: 604800
-        });
-        const qs = `exp=${driveToken.expiresAt}&sig=${driveToken.sig}`;
-        viewUrl = `/api/admin/media/${encodeURIComponent(doc.inquiryId)}/preview?preset=normal&${qs}`;
-        thumbUrl = `/api/admin/media/${encodeURIComponent(doc.inquiryId)}/preview?preset=thumbnail&${qs}`;
+      } else if (archive?.driveFileId) {
+        const driveLh3 = `https://lh3.googleusercontent.com/d/${archive.driveFileId}`;
+        viewUrl = driveLh3;
+        thumbUrl = driveLh3;
       }
 
       const husband = doc.husbandName || doc.husband?.name || '';
@@ -349,12 +352,25 @@ export class MediaMigrationService {
 
     // B. If Cloudinary failed or 404, check MediaArchive for operational thumbnail or Drive
     if (!sourceBuffer) {
-      const archive = await mainDb.collection('media_archives').findOne({ inquiryId });
+      const archive = await mainDb.collection('media_archives').findOne({
+        $or: [
+          { inquiryId },
+          { registrationId: inquiryId }
+        ]
+      });
       if (archive?.operationalThumbnailUrl) {
         try {
           const res = await fetch(archive.operationalThumbnailUrl, { signal: AbortSignal.timeout(15000) });
           if (res.ok) {
             sourceBuffer = Buffer.from(await res.arrayBuffer());
+          }
+        } catch (_) {}
+      }
+      if (!sourceBuffer && archive?.driveFileId) {
+        try {
+          const driveRes = await fetch(`https://lh3.googleusercontent.com/d/${archive.driveFileId}`, { signal: AbortSignal.timeout(15000) });
+          if (driveRes.ok && (driveRes.headers.get('content-type') || '').startsWith('image/')) {
+            sourceBuffer = Buffer.from(await driveRes.arrayBuffer());
           }
         } catch (_) {}
       }

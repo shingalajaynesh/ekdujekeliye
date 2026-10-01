@@ -107,6 +107,34 @@ export const computeDefaultUpcomingEvent = (
   return sortedRecent[0] || null;
 };
 
+function parseSectionFromUrl(): AdminSection | null {
+  if (typeof window === 'undefined') return null;
+  const urlParams = new URLSearchParams(window.location.search);
+  const secParam = (urlParams.get('section') || urlParams.get('tab') || '').toLowerCase().trim();
+  if (!secParam) return null;
+  if (secParam === 'vip' || secParam === 'vip_passes' || secParam === 'vip-passes') return 'vip_passes';
+  if (secParam === 'registrations') return 'registrations';
+  if (secParam === 'programs' || secParam === 'events') return 'programs';
+  if (secParam === 'scanner') return 'scanner';
+  if (secParam === 'whatsapp') return 'whatsapp';
+  if (secParam === 'whatsapp_inbox' || secParam === 'inbox') return 'whatsapp_inbox';
+  if (secParam === 'whatsapp_broadcast' || secParam === 'broadcast') return 'whatsapp_broadcast';
+  if (secParam === 'event_cards' || secParam === 'event-cards' || secParam === 'eventcards') return 'event_cards';
+  if (secParam === 'bio_links' || secParam === 'bio-links') return 'bio_links';
+  if (secParam === 'settings') return 'settings';
+  if (secParam === 'storage' || secParam === 'archive' || secParam === 'vault') return 'storage';
+  if (secParam === 'finance' || secParam === 'revenue') return 'finance';
+  if (secParam === 'staff' || secParam === 'users') return 'staff';
+  if (secParam === 'promo_codes' || secParam === 'promos' || secParam === 'promo-codes') return 'promo_codes';
+  if (secParam === 'feedback' || secParam === 'reviews') return 'feedback';
+  if (secParam === 'activities') return 'activities';
+  if (secParam === 'influencers') return 'influencers';
+  if (secParam === 'resources') return 'resources';
+  if (secParam === 'integrations') return 'integrations';
+  if (secParam === 'dashboard') return 'dashboard';
+  return null;
+}
+
 export const AdminProvider = ({
   children,
   initialSection,
@@ -128,23 +156,31 @@ export const AdminProvider = ({
     }
     return 'admin';
   });
-  const [activeSection, setActiveSection] = useState<AdminSection>(() => {
+  const [activeSection, setActiveSectionState] = useState<AdminSection>(() => {
     if (initialSection) return initialSection;
-    if (typeof window !== 'undefined') {
-      const urlParams = new URLSearchParams(window.location.search);
-      const secParam = urlParams.get('section') || urlParams.get('tab');
-      if (secParam === 'vip' || secParam === 'vip_passes' || secParam === 'vip-passes') return 'vip_passes';
-      if (secParam === 'registrations') return 'registrations';
-      if (secParam === 'programs' || secParam === 'events') return 'programs';
-      if (secParam === 'scanner') return 'scanner';
-      if (secParam === 'whatsapp') return 'whatsapp';
-      if (secParam === 'whatsapp_inbox' || secParam === 'inbox') return 'whatsapp_inbox';
-      if (secParam === 'event_cards' || secParam === 'event-cards' || secParam === 'eventcards') return 'event_cards';
-      if (secParam === 'bio_links' || secParam === 'bio-links') return 'bio_links';
-      if (secParam === 'settings') return 'settings';
-    }
-    return 'dashboard';
+    return parseSectionFromUrl() || 'dashboard';
   });
+
+  const setActiveSection = useCallback((sec: AdminSection) => {
+    setActiveSectionState(sec);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.set('tab', sec);
+      window.history.replaceState({}, '', url.toString());
+    }
+  }, []);
+
+  useEffect(() => {
+    const handleUrlSync = () => {
+      const parsed = parseSectionFromUrl();
+      if (parsed) {
+        setActiveSectionState(parsed);
+      }
+    };
+    handleUrlSync();
+    window.addEventListener('popstate', handleUrlSync);
+    return () => window.removeEventListener('popstate', handleUrlSync);
+  }, []);
   const [selectedProgramId, setSelectedProgramIdState] = useState<string>(() => {
     if (typeof window !== 'undefined') {
       const saved = sessionStorage.getItem('admin_selected_program_id');

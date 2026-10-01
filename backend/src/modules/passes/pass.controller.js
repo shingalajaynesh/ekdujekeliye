@@ -337,6 +337,27 @@ export async function getPassDetails(req, res) {
       });
       couplePhoto = `/api/media/${submission.inquiryId}/couple-photo?preset=normal&exp=${normalToken.expiresAt}&sig=${normalToken.sig}`;
       photoThumbnailUrl = `/api/media/${submission.inquiryId}/couple-photo?preset=thumb&exp=${thumbToken.expiresAt}&sig=${thumbToken.sig}`;
+    } else if (submission.couplePhoto && submission.couplePhoto.includes('cloudinary.com')) {
+      try {
+        const { MediaArchive } = await import('../../models/MediaArchive.js');
+        const arch = await MediaArchive.findOne({
+          $or: [
+            { inquiryId: submission.inquiryId },
+            { registrationId: submission.inquiryId }
+          ]
+        }).select('driveFileId operationalThumbnailUrl cloudinaryOriginalStatus').lean();
+
+        if (arch && arch.cloudinaryOriginalStatus === 'DELETED') {
+          if (arch.operationalThumbnailUrl) {
+            couplePhoto = arch.operationalThumbnailUrl;
+            photoThumbnailUrl = arch.operationalThumbnailUrl;
+          } else if (arch.driveFileId) {
+            const driveLh3 = `https://lh3.googleusercontent.com/d/${encodeURIComponent(arch.driveFileId)}`;
+            couplePhoto = driveLh3;
+            photoThumbnailUrl = driveLh3;
+          }
+        }
+      } catch (_) {}
     }
 
     res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400');

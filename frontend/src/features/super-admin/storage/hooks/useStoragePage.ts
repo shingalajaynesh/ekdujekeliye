@@ -18,7 +18,17 @@ import {
 export function useStoragePage() {
   const { selectedProgramId } = useAdmin();
 
-  const [tab, setTab] = useState<'photos' | 'candidates' | 'jobs' | 'backups'>('photos');
+  const [tab, setTab] = useState<'photos' | 'candidates' | 'jobs' | 'backups'>(() => {
+    if (typeof window !== 'undefined') {
+      const urlParams = new URLSearchParams(window.location.search);
+      const sub = (urlParams.get('subtab') || urlParams.get('subTab') || urlParams.get('storageTab') || '').toLowerCase().trim();
+      if (sub === 'candidates') return 'candidates';
+      if (sub === 'jobs') return 'jobs';
+      if (sub === 'backups') return 'backups';
+      if (sub === 'photos' || sub === 'vault') return 'photos';
+    }
+    return 'photos';
+  });
 
   // Telemetry
   const [resources, setResources] = useState<any | null>(null);

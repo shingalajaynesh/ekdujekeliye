@@ -84,12 +84,36 @@ export class InvitationCardService {
         const contentType = targetKey.endsWith('.webp') ? 'image/webp' : 'image/jpeg';
         couplePhotoDataUri = `data:${contentType};base64,${buf.toString('base64')}`;
       } else if (photoSrc.startsWith('http')) {
-        const photoRes = await fetch(photoSrc);
-        if (photoRes.ok) {
+        let photoRes = null;
+        try {
+          photoRes = await fetch(photoSrc, { signal: AbortSignal.timeout(5000) });
+        } catch (_) {}
+
+        if ((!photoRes || !photoRes.ok) && photoSrc.includes('cloudinary.com')) {
+          try {
+            const { MediaArchive } = await import('../models/MediaArchive.js');
+            const arch = await MediaArchive.findOne({
+              $or: [
+                { inquiryId: registration.inquiryId },
+                { registrationId: registration.inquiryId }
+              ]
+            }).select('driveFileId operationalThumbnailUrl').lean();
+
+            if (arch?.operationalThumbnailUrl) {
+              photoRes = await fetch(arch.operationalThumbnailUrl, { signal: AbortSignal.timeout(5000) });
+            } else if (arch?.driveFileId) {
+              photoRes = await fetch(`https://lh3.googleusercontent.com/d/${encodeURIComponent(arch.driveFileId)}`, { signal: AbortSignal.timeout(5000) });
+            }
+          } catch (_) {}
+        }
+
+        if (photoRes && photoRes.ok) {
           const arrBuf = await photoRes.arrayBuffer();
           const base64 = Buffer.from(arrBuf).toString('base64');
           const contentType = photoRes.headers.get('content-type') || 'image/jpeg';
-          couplePhotoDataUri = `data:${contentType};base64,${base64}`;
+          if (contentType.startsWith('image/')) {
+            couplePhotoDataUri = `data:${contentType};base64,${base64}`;
+          }
         }
       } else if (photoSrc.startsWith('/') || photoSrc.includes('\\')) {
         const localPath = path.resolve(process.cwd(), '..', 'frontend', 'public', photoSrc.replace(/^\//, ''));
