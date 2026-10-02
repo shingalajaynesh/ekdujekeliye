@@ -216,39 +216,6 @@ export function useDirectPayment() {
     await openRazorpayCheckout();
   };
 
-  const handleUnpaidTierChange = async (targetZoneId: string) => {
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/payments/upgrade/update-unpaid-tier`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          inquiryId,
-          targetZoneId
-        })
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Failed to update ticket tier.');
-      }
-      setStatusData((prev) =>
-        prev
-          ? {
-              ...prev,
-              amount: data.amount,
-              price: data.amount,
-              zoneName: data.zoneName,
-              gate: data.gate
-            }
-          : null
-      );
-      toast.success(`Ticket tier updated to ${data.zoneName} (₹${data.amount})!`);
-      return true;
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Could not change ticket tier.';
-      toast.error(msg);
-      return false;
-    }
-  };
 
   const handlePayUpgrade = async () => {
     if (!statusData || !targetTier) return;
@@ -354,7 +321,6 @@ export function useDirectPayment() {
     isPhonePeEvent,
     openRazorpayCheckout,
     handlePayNow,
-    handleUnpaidTierChange,
     isUpgradeFlow,
     targetTier,
     deltaAmount,

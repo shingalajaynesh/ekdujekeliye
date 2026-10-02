@@ -26,7 +26,6 @@ export function DirectPaymentPage() {
     isPhonePeEvent,
     openRazorpayCheckout,
     handlePayNow,
-    handleUnpaidTierChange,
     isUpgradeFlow,
     targetTier,
     deltaAmount,
