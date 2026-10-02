@@ -20,6 +20,7 @@ interface EditRegistrationModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: (updatedSub: Submission) => void;
+  onOpenUpgradeModal?: (sub: Submission) => void;
 }
 
 export const EditRegistrationModal: React.FC<EditRegistrationModalProps> = ({
@@ -27,7 +28,8 @@ export const EditRegistrationModal: React.FC<EditRegistrationModalProps> = ({
   programs,
   isOpen,
   onClose,
-  onSuccess
+  onSuccess,
+  onOpenUpgradeModal
 }) => {
   if (!isOpen || !submission) return null;
 
@@ -395,6 +397,37 @@ https://www.ekdujekeliye.in/invitation/${submission.inquiryId}
                 </option>
               ))}
             </select>
+          </div>
+
+          {/* Current Ticket Tier & Quick Upgrade Trigger */}
+          <div className="bg-stone-50 border border-stone-200 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+            <div>
+              <span className="text-[10px] font-bold text-stone-500 uppercase tracking-wider block">
+                Current Ticket Tier
+              </span>
+              <div className="flex items-center gap-1.5 mt-0.5">
+                <span className="text-xs font-black text-stone-900">{submission.zoneName || 'Standard Tier'}</span>
+                <span className="text-[10px] font-mono font-bold text-stone-600 bg-stone-200/70 px-1.5 py-0.2 rounded">
+                  ₹{submission.zonePrice || submission.payment?.amount || 0}
+                </span>
+                {submission.gate && (
+                  <span className="text-[9px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.2 rounded">
+                    {submission.gate}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {onOpenUpgradeModal && (
+              <button
+                type="button"
+                onClick={() => onOpenUpgradeModal(submission)}
+                className="px-3 py-1.5 bg-gradient-to-r from-amber-600 to-rose-600 hover:from-amber-700 hover:to-rose-700 text-white rounded-xl text-xs font-bold shadow-xs transition-all flex items-center gap-1.5 cursor-pointer flex-shrink-0"
+              >
+                <SparklesIcon className="w-3.5 h-3.5 text-white" />
+                <span>Upgrade Tier</span>
+              </button>
+            )}
           </div>
 
           {/* Status & Payment Controls */}

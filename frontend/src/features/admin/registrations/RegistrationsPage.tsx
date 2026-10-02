@@ -6,6 +6,7 @@ import { TrashSubmissionsView } from './TrashSubmissionsView';
 import { BatchExportModal } from '../reports/BatchExportModal';
 import { EditRegistrationModal } from './EditRegistrationModal';
 import { AddRegistrationModal } from './AddRegistrationModal';
+import { AdminUpgradeTierModal } from './components/AdminUpgradeTierModal';
 import { useRegistrations } from './hooks/useRegistrations';
 import { useRegistrationSelection } from './hooks/useRegistrationSelection';
 import { ViewModeSwitcher } from './components/ViewModeSwitcher';
@@ -108,6 +109,8 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
     clearSelection,
     handleBulkMove
   } = useRegistrationSelection();
+
+  const [upgradingSubmission, setUpgradingSubmission] = React.useState<any>(null);
 
   // Protect staff from viewing trash or duplicates
   React.useEffect(() => {
@@ -352,6 +355,7 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
               onOpenArchivedOriginal={handleOpenArchivedOriginal}
               onSelectImage={(url) => setSelectedImage(url)}
               onEditSubmission={(sub) => setEditingSubmission(sub)}
+              onUpgradeSubmission={(sub) => setUpgradingSubmission(sub)}
             />
 
             {/* Mobile & Tablet Card View */}
@@ -370,6 +374,7 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
               onOpenArchivedOriginal={handleOpenArchivedOriginal}
               onSelectImage={(url) => setSelectedImage(url)}
               onEditSubmission={(sub) => setEditingSubmission(sub)}
+              onUpgradeSubmission={(sub) => setUpgradingSubmission(sub)}
             />
 
             {/* Pagination Controls */}
@@ -430,6 +435,25 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
         programs={programs}
         isOpen={!!editingSubmission}
         onClose={() => setEditingSubmission(null)}
+        onOpenUpgradeModal={(sub) => {
+          setEditingSubmission(null);
+          setUpgradingSubmission(sub);
+        }}
+        onSuccess={(updatedSub) => {
+          setSubmissions((prev) =>
+            prev.map((s) => (s.inquiryId === updatedSub.inquiryId ? updatedSub : s))
+          );
+          fetchList(currentPage);
+          fetchOverviewStats();
+        }}
+      />
+
+      {/* Admin Ticket Tier Upgrade Modal */}
+      <AdminUpgradeTierModal
+        submission={upgradingSubmission}
+        isOpen={!!upgradingSubmission}
+        onClose={() => setUpgradingSubmission(null)}
+        isSuperAdmin={role === 'superadmin'}
         onSuccess={(updatedSub) => {
           setSubmissions((prev) =>
             prev.map((s) => (s.inquiryId === updatedSub.inquiryId ? updatedSub : s))

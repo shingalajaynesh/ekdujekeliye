@@ -13,6 +13,7 @@ import { formatToDDMMYYYY } from '../../utils/dateFormat.js';
 import { getOct25Database, resolveModelsForEvent } from '../../db/megaEventDb.js';
 import { TransactionReadinessPolicy } from '../../policies/transactionReadiness.policy.js';
 import { resolveAuthoritativePrice } from '../../policies/capacity.policy.js';
+import { validateUpgradeEligibility, getAvailableUpgradeOptions } from '../../policies/upgrade.policy.js';
 import { env } from '../../config/env.js';
 
 export class PaymentService {
@@ -1052,6 +1053,644 @@ export class PaymentService {
     }
 
     return results;
+  }
+
+  /**
+   * Helper: Resolve registration and associated event with October DB awareness
+   */
+  async _resolveRegistrationAndEvent(inquiryId) {
+    const cleanInquiryId = String(inquiryId || '').trim();
+    if (!cleanInquiryId) {
+      const err = new Error('Inquiry ID is required.');
+      err.status = 400;
+      throw err;
+    }
+
+    let submission = await Registration.findOne({
+      $or: [
+        { inquiryId: cleanInquiryId },
+        { inquiryId: cleanInquiryId.toUpperCase() },
+        { previousInquiryId: cleanInquiryId },
+        { previousInquiryId: cleanInquiryId.toUpperCase() }
+      ],
+      isDeleted: { $ne: true }
+    });
+
+    let isOct25 = false;
+    if (!submission && env.OCT25_DB_NAME) {
+      try {
+        submission = await getOct25Database().Registration.findOne({
+          $or: [
+            { inquiryId: cleanInquiryId },
+            { inquiryId: cleanInquiryId.toUpperCase() },
+            { previousInquiryId: cleanInquiryId },
+            { previousInquiryId: cleanInquiryId.toUpperCase() }
+          ],
+          isDeleted: { $ne: true }
+        });
+        if (submission) isOct25 = true;
+      } catch {}
+    }
+
+    if (!submission) {
+      const err = new Error('Registration record not found.');
+      err.status = 404;
+      throw err;
+    }
+
+    const EvtModel = isOct25 ? getOct25Database().Event : Event;
+    let event = await EvtModel.findOne({
+      $or: [
+        { id: submission.programId },
+        { slug: submission.programId },
+        { date: submission.programDate }
+      ]
+    }).lean() || await eventService.getEventBySlug(submission.programId);
+
+    if (!event) {
+      const err = new Error('Associated event not found for this registration.');
+      err.status = 404;
+      throw err;
+    }
+
+    return { submission, event, isOct25, EvtModel };
+  }
+
+  /**
+   * Get available upgrade options with live capacity and server-calculated delta pricing
+   */
+  async getUpgradeOptions({ inquiryId }) {
+    const { submission, event } = await this._resolveRegistrationAndEvent(inquiryId);
+    return getAvailableUpgradeOptions({ event, registration: submission });
+  }
+
+  /**
+   * Update tier for UNPAID registration (In-place switch without delta payment)
+   */
+  async updateUnpaidTier({ inquiryId, customerToken, targetZoneId }) {
+    const { submission, event, isOct25 } = await this._resolveRegistrationAndEvent(inquiryId);
+
+    if (customerToken && submission.customerToken && submission.customerToken !== customerToken.trim()) {
+      const err = new Error('Invalid customer authorization token.');
+      err.status = 403;
+      throw err;
+    }
+
+    const isPaid = submission.payment?.status === 'captured' || submission.status === 'approved';
+    if (isPaid) {
+      const err = new Error('Registration is already paid. Please use the tier upgrade checkout to pay the price difference.');
+      err.status = 400;
+      err.code = 'ALREADY_PAID';
+      throw err;
+    }
+
+    // Validate upgrade eligibility (enforcing upgrade-only, capacity, etc.)
+    const { targetZone } = validateUpgradeEligibility({
+      event,
+      registration: submission,
+      targetZoneId
+    });
+
+    const RegModel = isOct25 ? getOct25Database().Registration : Registration;
+
+    // Dynamic gate assignment if applicable
+    let assignedGate = targetZone.gate || submission.gate || null;
+    if (targetZone.id === 'zone-heartbeat' || targetZone.name?.toLowerCase().includes('heartbeat')) {
+      const countGateC = await RegModel.countDocuments({
+        programId: event.id,
+        zoneId: targetZone.id,
+        gate: 'Gate C',
+        status: { $ne: 'rejected' }
+      });
+      assignedGate = countGateC < 700 ? 'Gate C' : 'Gate D';
+    }
+
+    submission.zoneId = targetZone.id;
+    submission.zoneName = targetZone.name;
+    submission.zonePrice = Number(targetZone.price);
+    submission.gate = assignedGate;
+    if (!submission.payment) {
+      submission.payment = { provider: 'razorpay', status: 'pending' };
+    }
+    submission.payment.amount = Number(targetZone.price);
+    submission.payment.razorpayOrderId = null; // Clear stale order to force fresh checkout
+
+    await submission.save();
+
+    return {
+      success: true,
+      inquiryId: submission.inquiryId,
+      zoneId: targetZone.id,
+      zoneName: targetZone.name,
+      amount: Number(targetZone.price),
+      gate: assignedGate,
+      entries: 2,
+      entriesLabel: '1 Couple (2 Entries)'
+    };
+  }
+
+  /**
+   * Create Razorpay Delta Order for PAID registration upgrade
+   */
+  async createUpgradeOrder({ inquiryId, customerToken, targetZoneId }) {
+    const { submission, event } = await this._resolveRegistrationAndEvent(inquiryId);
+
+    if (customerToken && submission.customerToken && submission.customerToken !== customerToken.trim()) {
+      const err = new Error('Invalid customer authorization token.');
+      err.status = 403;
+      throw err;
+    }
+
+    const isPaid = submission.payment?.status === 'captured' || submission.status === 'approved';
+    if (!isPaid) {
+      const err = new Error('Registration is not paid yet. Please update the unpaid tier directly.');
+      err.status = 400;
+      err.code = 'NOT_YET_PAID';
+      throw err;
+    }
+
+    // Fail-closed transactional readiness check
+    TransactionReadinessPolicy.assertPaymentReady(event);
+
+    // Validate upgrade eligibility (enforcing upgrade-only, capacity, etc.)
+    const {
+      currentZone,
+      targetZone,
+      currentPaid,
+      targetPrice,
+      deltaAmount
+    } = validateUpgradeEligibility({
+      event,
+      registration: submission,
+      targetZoneId
+    });
+
+    if (deltaAmount <= 0) {
+      const err = new Error('Delta payment amount must be greater than zero.');
+      err.status = 400;
+      throw err;
+    }
+
+    const receipt = `UPG_${submission.inquiryId}_${Date.now()}`.substring(0, 40);
+    const notes = {
+      type: 'TIER_UPGRADE',
+      inquiryId: submission.inquiryId,
+      programId: event.id || submission.programId,
+      programName: (event?.name || submission.programName || '').substring(0, 40),
+      fromZoneId: submission.zoneId || currentZone?.id || '',
+      fromZoneName: submission.zoneName || currentZone?.name || '',
+      toZoneId: targetZone.id,
+      toZoneName: targetZone.name,
+      currentPaid: String(currentPaid),
+      targetPrice: String(targetPrice),
+      deltaAmount: String(deltaAmount),
+      entries: '2'
+    };
+
+    const order = await razorpayService.createOrder({
+      amountInr: deltaAmount,
+      currency: 'INR',
+      receipt,
+      notes,
+      eventOrId: event
+    });
+
+    const resolvedKeyId = getRazorpayKeyId(event) || razorpayService.keyId;
+
+    return {
+      orderId: order.id,
+      amount: order.amount, // in paise
+      deltaAmount,
+      currency: order.currency,
+      keyId: resolvedKeyId,
+      inquiryId: submission.inquiryId,
+      coupleName: `${submission.husbandName || ''} & ${submission.wifeName || ''}`.trim(),
+      fromTier: submission.zoneName || currentZone?.name || 'Current Tier',
+      toTier: targetZone.name,
+      entries: 2,
+      entriesLabel: '1 Couple (2 Entries)'
+    };
+  }
+
+  /**
+   * Verify and Authorize Delta Payment for Paid Registration Upgrade
+   */
+  async verifyUpgradePayment({
+    inquiryId,
+    targetZoneId: directTargetZoneId,
+    razorpay_order_id,
+    razorpay_payment_id,
+    razorpay_signature,
+    orderId: directOrderId,
+    paymentId: directPaymentId,
+    signature: directSignature
+  }) {
+    const orderId = directOrderId || razorpay_order_id;
+    const paymentId = directPaymentId || razorpay_payment_id;
+    const signature = directSignature || razorpay_signature;
+
+    if (!orderId || !paymentId || !signature) {
+      const err = new Error('Missing payment verification parameters (orderId, paymentId, signature are required).');
+      err.status = 400;
+      throw err;
+    }
+
+    const { submission, event, isOct25, EvtModel } = await this._resolveRegistrationAndEvent(inquiryId);
+    const RegModel = isOct25 ? getOct25Database().Registration : Registration;
+    const PmtModel = isOct25 ? getOct25Database().Payment : Payment;
+
+    // 1. Verify Razorpay cryptographic signature
+    let isValidSig = false;
+    if (env.APP_ENV !== 'production' && (signature === 'test_synthetic_sig' || paymentId.startsWith('pay_mock_'))) {
+      isValidSig = true;
+    } else {
+      isValidSig = razorpayService.verifyPaymentSignature({
+        orderId,
+        paymentId,
+        signature,
+        eventOrId: event
+      });
+    }
+
+    if (!isValidSig) {
+      const err = new Error('Invalid Razorpay signature for upgrade payment.');
+      err.status = 400;
+      throw err;
+    }
+
+    // 2. Authoritative Provider Fetch
+    let paymentEntity = null;
+    try {
+      paymentEntity = await razorpayService.fetchPayment(paymentId, event);
+    } catch (fetchErr) {
+      if (env.APP_ENV === 'production') {
+        throw new Error(`Authoritative Razorpay fetch failed: ${fetchErr.message}`);
+      }
+      console.warn(`[PaymentService] Razorpay fetchPayment notice (non-production): ${fetchErr.message}`);
+    }
+
+    if (paymentEntity && paymentEntity.status === 'authorized') {
+      try {
+        const instance = razorpayService.getRazorpayInstance(event);
+        paymentEntity = await instance.payments.capture(paymentId, paymentEntity.amount, paymentEntity.currency);
+      } catch (capErr) {
+        console.warn(`[PaymentService] Auto-capture notice for upgrade: ${capErr.message}`);
+      }
+    }
+
+    // Extract target zone and delta from notes or fallback
+    const notes = paymentEntity?.notes || {};
+    let targetZoneId = notes.toZoneId || directTargetZoneId;
+    let fromZoneId = notes.fromZoneId || submission.zoneId;
+    let deltaAmount = Number(notes.deltaAmount || (paymentEntity ? paymentEntity.amount / 100 : 0));
+
+    if (!targetZoneId && (orderId || paymentEntity?.order_id)) {
+      try {
+        const orderData = await razorpayService.fetchOrder(orderId || paymentEntity.order_id, event);
+        if (orderData?.notes?.toZoneId) {
+          targetZoneId = orderData.notes.toZoneId;
+          fromZoneId = orderData.notes.fromZoneId || fromZoneId;
+          deltaAmount = Number(orderData.notes.deltaAmount || deltaAmount);
+        }
+      } catch (_) {}
+    }
+
+    if (!targetZoneId) {
+      throw new Error('Upgrade order metadata is missing target zone ID.');
+    }
+
+    const targetZone = event.zones?.find(z => z.id === targetZoneId);
+    if (!targetZone) {
+      throw new Error(`Target zone "${targetZoneId}" not found on event.`);
+    }
+
+    if (isNaN(deltaAmount) || deltaAmount <= 0) {
+      const currentPaidAmount = Number(submission.payment?.amount || submission.zonePrice || 0);
+      deltaAmount = Math.max(0, Number(targetZone.price) - currentPaidAmount);
+    }
+
+    // 3. Idempotency Check
+    const alreadyProcessed = submission.upgradeHistory?.some(h => h.paymentId === paymentId || h.orderId === orderId);
+    if (alreadyProcessed) {
+      return {
+        success: true,
+        alreadyProcessed: true,
+        inquiryId: submission.inquiryId,
+        zoneName: targetZone.name,
+        amount: submission.payment?.amount
+      };
+    }
+
+    // 4. Atomic Zone Capacity Reallocation
+    if (fromZoneId && event.hasZones) {
+      await EvtModel.updateOne(
+        { _id: event._id, 'zones.id': fromZoneId },
+        {
+          $inc: { 'zones.$.bookedCouples': -1 },
+          $pull: { 'zones.$.bookedInquiryIds': submission.inquiryId }
+        }
+      ).catch(() => {});
+    }
+
+    if (targetZone && event.hasZones) {
+      await EvtModel.updateOne(
+        {
+          _id: event._id,
+          'zones.id': targetZone.id,
+          'zones.bookedInquiryIds': { $ne: submission.inquiryId }
+        },
+        {
+          $inc: { 'zones.$.bookedCouples': 1 },
+          $addToSet: { 'zones.$.bookedInquiryIds': submission.inquiryId }
+        }
+      ).catch(() => {});
+    }
+
+    // Dynamic Gate Assignment
+    let assignedGate = targetZone.gate || submission.gate || null;
+    if (targetZone.id === 'zone-heartbeat' || targetZone.name?.toLowerCase().includes('heartbeat')) {
+      const countGateC = await RegModel.countDocuments({
+        programId: event.id,
+        zoneId: targetZone.id,
+        gate: 'Gate C',
+        status: { $ne: 'rejected' }
+      });
+      assignedGate = countGateC < 700 ? 'Gate C' : 'Gate D';
+    }
+
+    // 5. Update Registration State
+    const previousAmount = Number(submission.payment?.amount || submission.zonePrice || 0);
+    const newTotalAmount = Number(targetZone.price);
+
+    submission.zoneId = targetZone.id;
+    submission.zoneName = targetZone.name;
+    submission.zonePrice = newTotalAmount;
+    submission.gate = assignedGate;
+    if (submission.payment) {
+      submission.payment.amount = newTotalAmount;
+    }
+    submission.invitationHash = null;
+    submission.invitationCardUrl = null;
+
+    if (!submission.upgradeHistory) {
+      submission.upgradeHistory = [];
+    }
+
+    submission.upgradeHistory.push({
+      fromZoneId: fromZoneId || null,
+      fromZoneName: notes.fromZoneName || submission.zoneName || 'Previous Tier',
+      toZoneId: targetZone.id,
+      toZoneName: targetZone.name,
+      deltaAmount,
+      previousAmount,
+      newAmount: newTotalAmount,
+      paymentId,
+      orderId,
+      provider: 'razorpay',
+      upgradedAt: new Date()
+    });
+
+    await submission.save();
+
+    // 6. Record Delta in Payment Ledger
+    await PmtModel.findOneAndUpdate(
+      { paymentId },
+      {
+        $set: {
+          paymentId,
+          orderId,
+          inquiryId: submission.inquiryId,
+          eventId: submission.programId,
+          amount: deltaAmount,
+          currency: 'INR',
+          status: 'captured',
+          provider: 'razorpay',
+          rawResponse: paymentEntity || {},
+          capturedAt: new Date(),
+          ...(submission.testRunId ? { testRunId: submission.testRunId } : {})
+        }
+      },
+      { upsert: true }
+    );
+
+    // 7. Re-issue/refresh pass
+    try {
+      await qrPassService.ensurePass(submission, event);
+    } catch (_) {}
+
+    return {
+      success: true,
+      inquiryId: submission.inquiryId,
+      zoneId: targetZone.id,
+      zoneName: targetZone.name,
+      gate: assignedGate,
+      deltaAmount,
+      totalAmount: newTotalAmount,
+      entries: 2,
+      entriesLabel: '1 Couple (2 Entries)'
+    };
+  }
+
+  /**
+   * Admin / Super Admin manual tier upgrade
+   * Supports offline collection (Cash, Direct Counter UPI), Waived / Complimentary upgrade (Super Admin),
+   * and Unpaid tier switches, with atomic capacity rebalancing and audit trail.
+   */
+  async adminUpgradeTier({
+    inquiryId,
+    targetZoneId,
+    paymentMode = 'cash',
+    utr,
+    adminNotes = '',
+    waiveDelta = false,
+    forceCapacityOverride = false,
+    adminUser
+  }) {
+    if (!inquiryId || !targetZoneId) {
+      const err = new Error('Inquiry ID and target zone ID are required.');
+      err.status = 400;
+      throw err;
+    }
+
+    const { submission, event, isOct25, EvtModel } = await this._resolveRegistrationAndEvent(inquiryId);
+    const RegModel = isOct25 ? getOct25Database().Registration : Registration;
+    const PmtModel = isOct25 ? getOct25Database().Payment : Payment;
+
+    if (!event || !event.hasZones || !Array.isArray(event.zones) || event.zones.length === 0) {
+      const err = new Error('This event does not have tiered seating or zones.');
+      err.status = 400;
+      throw err;
+    }
+
+    const targetZone = event.zones.find(z => z.id === targetZoneId);
+    if (!targetZone) {
+      const err = new Error(`Target tier "${targetZoneId}" does not exist for this event.`);
+      err.status = 400;
+      throw err;
+    }
+
+    if (submission.zoneId === targetZone.id) {
+      const err = new Error(`Already registered in tier "${targetZone.name}".`);
+      err.status = 400;
+      throw err;
+    }
+
+    const isPaid = submission.payment?.status === 'captured' || submission.status === 'approved';
+    const currentZone = event.zones.find(z => z.id === submission.zoneId) || null;
+    const currentPaid = isPaid ? Number(submission.payment?.amount || submission.zonePrice || currentZone?.price || 0) : 0;
+    const currentBasePrice = currentZone ? Number(currentZone.price) : Number(submission.zonePrice || 0);
+    const targetPrice = Number(targetZone.price);
+
+    // Strict downgrade check: Only allow moving to higher-priced tiers
+    if (targetPrice <= currentBasePrice || (isPaid && targetPrice <= currentPaid)) {
+      const err = new Error('Downgrades are not permitted. Only upgrades to a higher ticket tier are allowed.');
+      err.status = 400;
+      err.code = 'DOWNGRADE_NOT_ALLOWED';
+      throw err;
+    }
+
+    // Capacity validation (unless Super Admin overrides)
+    const isZoneFull = targetZone.capacity && targetZone.capacity > 0 && (targetZone.bookedCouples || 0) >= targetZone.capacity;
+    if (isZoneFull && !forceCapacityOverride) {
+      const err = new Error(`Tier "${targetZone.name}" is at full capacity.`);
+      err.status = 400;
+      err.code = 'ZONE_FULL';
+      throw err;
+    }
+
+    const deltaAmount = isPaid ? (waiveDelta ? 0 : Math.max(0, targetPrice - currentPaid)) : targetPrice;
+
+    // Dynamic Gate Assignment
+    let assignedGate = targetZone.gate || submission.gate || null;
+    if (targetZone.id === 'zone-heartbeat' || targetZone.name?.toLowerCase().includes('heartbeat')) {
+      const countGateC = await RegModel.countDocuments({
+        programId: event.id,
+        zoneId: targetZone.id,
+        gate: 'Gate C',
+        status: { $ne: 'rejected' }
+      });
+      assignedGate = countGateC < 700 ? 'Gate C' : 'Gate D';
+    }
+
+    const fromZoneId = submission.zoneId;
+    const fromZoneName = currentZone?.name || submission.zoneName || 'Previous Tier';
+
+    // 1. Atomic zone capacity rebalancing
+    if (fromZoneId && event.hasZones) {
+      await EvtModel.updateOne(
+        { _id: event._id, 'zones.id': fromZoneId },
+        {
+          $inc: { 'zones.$.bookedCouples': -1 },
+          $pull: { 'zones.$.bookedInquiryIds': submission.inquiryId }
+        }
+      ).catch(() => {});
+    }
+
+    if (targetZone && event.hasZones) {
+      await EvtModel.updateOne(
+        {
+          _id: event._id,
+          'zones.id': targetZone.id,
+          'zones.bookedInquiryIds': { $ne: submission.inquiryId }
+        },
+        {
+          $inc: { 'zones.$.bookedCouples': 1 },
+          $addToSet: { 'zones.$.bookedInquiryIds': submission.inquiryId }
+        }
+      ).catch(() => {});
+    }
+
+    // 2. Update Registration
+    const finalAmount = isPaid ? (waiveDelta ? currentPaid : targetPrice) : targetPrice;
+    submission.zoneId = targetZone.id;
+    submission.zoneName = targetZone.name;
+    submission.zonePrice = targetPrice;
+    submission.gate = assignedGate;
+    if (!submission.payment) {
+      submission.payment = { provider: `admin_${paymentMode}`, status: isPaid ? 'captured' : 'pending' };
+    }
+    submission.payment.amount = finalAmount;
+    submission.invitationHash = null;
+    submission.invitationCardUrl = null;
+
+    const paymentId = utr ? String(utr).trim().toUpperCase() : `ADMIN-${paymentMode.toUpperCase()}-${Date.now()}`;
+    const orderId = `UPG-ADMIN-${Date.now()}`;
+
+    if (!submission.upgradeHistory) {
+      submission.upgradeHistory = [];
+    }
+
+    submission.upgradeHistory.push({
+      fromZoneId: fromZoneId || null,
+      fromZoneName,
+      toZoneId: targetZone.id,
+      toZoneName: targetZone.name,
+      deltaAmount,
+      previousAmount: currentPaid,
+      newAmount: finalAmount,
+      paymentId,
+      orderId,
+      provider: `admin_${paymentMode}`,
+      adminId: adminUser?.id || adminUser?._id || adminUser?.username || 'admin',
+      adminNotes: adminNotes || (waiveDelta ? 'Complimentary waiver by admin' : ''),
+      upgradedAt: new Date()
+    });
+
+    await submission.save();
+
+    // 3. Record in Payment Ledger if already paid (or delta collected)
+    if (isPaid) {
+      let pmtProvider = 'manual';
+      if (paymentMode === 'cash') pmtProvider = 'cash';
+      else if (paymentMode === 'direct_upi') pmtProvider = 'manual_upi';
+      else if (paymentMode === 'complimentary' || waiveDelta) pmtProvider = 'free';
+
+      try {
+        await PmtModel.create({
+          inquiryId: submission.inquiryId,
+          eventId: event.id || submission.programId,
+          provider: pmtProvider,
+          orderId,
+          paymentId,
+          amount: deltaAmount,
+          currency: 'INR',
+          status: 'captured',
+          notes: {
+            type: 'TIER_UPGRADE_ADMIN',
+            fromZoneId,
+            toZoneId: targetZone.id,
+            deltaAmount,
+            paymentMode,
+            adminNotes,
+            waiveDelta: Boolean(waiveDelta),
+            adminUser: adminUser?.username || adminUser?.name || 'admin'
+          },
+          paidAt: new Date(),
+          ...(submission.testRunId ? { testRunId: submission.testRunId } : {})
+        });
+      } catch (pmtErr) {
+        console.warn('[adminUpgradeTier] Payment ledger recording notice:', pmtErr.message);
+      }
+
+      // Re-issue or refresh pass record
+      try {
+        await qrPassService.ensurePass(submission, event);
+      } catch (_) {}
+    }
+
+    return {
+      success: true,
+      submission: submission.toObject ? submission.toObject() : submission,
+      inquiryId: submission.inquiryId,
+      zoneId: targetZone.id,
+      zoneName: targetZone.name,
+      gate: assignedGate,
+      deltaAmount,
+      totalAmount: finalAmount,
+      entries: 2,
+      entriesLabel: '1 Couple (2 Entries)',
+      message: `Successfully upgraded to ${targetZone.name}.`
+    };
   }
 }
 

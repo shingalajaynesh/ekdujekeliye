@@ -21,3 +21,36 @@ export interface PassData {
   isGuinnessAttempt?: boolean;
   issuedAt?: string;
 }
+
+export interface UpgradeOption {
+  id: string;
+  name: string;
+  price: number;
+  deltaAmount: number;
+  gate?: string;
+  badge?: string;
+  description?: string;
+  subtitle?: string;
+  amenities?: string[];
+  remainingCapacity: number;
+  isSoldOut: boolean;
+  entries: number;
+  entriesLabel: string;
+}
+
+export interface UpgradeOptionsResponse {
+  available: boolean;
+  inquiryId: string;
+  isPaid: boolean;
+  currentTier: {
+    id: string | null;
+    name: string;
+    paidAmount: number;
+    basePrice: number;
+    gate?: string;
+  };
+  entries: number;
+  entriesLabel: string;
+  upgrades: UpgradeOption[];
+}
+

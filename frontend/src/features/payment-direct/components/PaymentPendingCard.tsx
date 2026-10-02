@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { PaymentStatusResponse } from '../types';
 import {
@@ -16,6 +16,16 @@ import {
 } from '../../../components/Icons';
 import { formatIndianDate } from '@/utils/dateFormat';
 
+interface UpgradeOptionItem {
+  id: string;
+  name: string;
+  price: number;
+  deltaAmount: number;
+  gate?: string;
+  badge?: string;
+  isSoldOut: boolean;
+}
+
 interface PaymentPendingCardProps {
   statusData: PaymentStatusResponse;
   coupleDisplayName: string;
@@ -24,6 +34,7 @@ interface PaymentPendingCardProps {
   redirectCountdown: number | null;
   handlePayNow: () => void;
   isPhonePeEvent?: boolean;
+  onTierChange?: (targetZoneId: string) => Promise<boolean>;
 }
 
 export function PaymentPendingCard({
@@ -33,9 +44,29 @@ export function PaymentPendingCard({
   paying,
   redirectCountdown,
   handlePayNow,
-  isPhonePeEvent = false
+  isPhonePeEvent = false,
+  onTierChange
 }: PaymentPendingCardProps) {
   const fee = statusData.price !== undefined ? statusData.price : statusData.amount || 1500;
+  const [upgradeOptions, setUpgradeOptions] = useState<UpgradeOptionItem[]>([]);
+  const [updatingTier, setUpdatingTier] = useState(false);
+
+  useEffect(() => {
+    if (!statusData?.inquiryId) return;
+    let isMounted = true;
+    fetch(`/api/payment/upgrade/options/${encodeURIComponent(statusData.inquiryId)}`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (isMounted && d?.available && Array.isArray(d.upgrades)) {
+          setUpgradeOptions(d.upgrades);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      isMounted = false;
+    };
+  }, [statusData?.inquiryId, fee]);
 
   return (
     <div className="bg-white border border-amber-300 rounded-3xl p-6 sm:p-8 md:p-10 shadow-2xl space-y-5">
@@ -139,10 +170,62 @@ export function PaymentPendingCard({
           </div>
         )}
 
+        {/* Current Tier & Ticket Info */}
+        {statusData.zoneName && (
+          <div className="flex justify-between items-center border-b border-stone-200/60 pb-2">
+            <span className="text-stone-500 font-medium flex items-center gap-1.5">
+              <TicketIcon className="w-3.5 h-3.5 text-stone-400" />
+              <span>Ticket Tier:</span>
+            </span>
+            <span className="font-extrabold text-stone-900 text-right">
+              {statusData.zoneName} {statusData.gate ? `(${statusData.gate})` : ''}
+            </span>
+          </div>
+        )}
+
         <div className="flex justify-between items-center pt-1">
-          <span className="text-stone-500 font-bold uppercase tracking-wider">Couple Seminar Fee:</span>
+          <div>
+            <span className="text-stone-500 font-bold uppercase tracking-wider block">Couple Seminar Fee:</span>
+            <span className="text-[10px] text-stone-400 font-medium">Admit 1 Couple (2 Entries)</span>
+          </div>
           <span className="text-lg font-extrabold text-stone-900">₹{fee}</span>
         </div>
+
+        {/* In-place Tier Upgrade for Unpaid Registrations */}
+        {upgradeOptions.length > 0 && onTierChange && (
+          <div className="pt-2.5 mt-2 border-t border-stone-200/80 space-y-1.5 bg-amber-50/60 -mx-4 -mb-4 sm:-mx-5 sm:-mb-5 p-3.5 sm:p-4 rounded-b-2xl">
+            <div className="flex items-center justify-between">
+              <span className="text-amber-900 font-extrabold text-xs flex items-center gap-1">
+                <SparklesIcon className="w-3.5 h-3.5 text-amber-600" />
+                <span>Upgrade Ticket Tier Before Paying</span>
+              </span>
+              <span className="text-[10px] text-amber-800 font-bold">
+                1 Couple (2 Entries)
+              </span>
+            </div>
+            <select
+              disabled={updatingTier}
+              onChange={async (e) => {
+                const targetId = e.target.value;
+                if (!targetId) return;
+                setUpdatingTier(true);
+                await onTierChange(targetId);
+                setUpdatingTier(false);
+              }}
+              className="w-full bg-white border border-amber-300 rounded-xl px-3 py-2 text-xs font-semibold text-stone-800 focus:outline-none focus:ring-2 focus:ring-rose-500 cursor-pointer disabled:opacity-60 shadow-xs"
+              defaultValue=""
+            >
+              <option value="" disabled>
+                {updatingTier ? 'Updating ticket tier...' : 'Select higher tier (e.g. VIP, Warm Hug)...'}
+              </option>
+              {upgradeOptions.map((opt) => (
+                <option key={opt.id} value={opt.id} disabled={opt.isSoldOut}>
+                  {opt.name} — ₹{opt.price.toLocaleString('en-IN')} Couple {opt.isSoldOut ? '(Sold Out)' : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
       {/* Non-Refundable Policy */}

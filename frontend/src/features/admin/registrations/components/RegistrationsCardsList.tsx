@@ -12,7 +12,8 @@ import {
   WhatsappIcon,
   EditIcon,
   CopyIcon,
-  RefreshCwIcon
+  RefreshCwIcon,
+  SparklesIcon
 } from '../../../../components/Icons';
 import { resolveDisplayImageUrl } from '../../../../utils/mediaPresets';
 import { formatToDDMMYYYY } from '../../../../utils/dateFormat';
@@ -40,6 +41,7 @@ interface RegistrationsCardsListProps {
   onOpenArchivedOriginal: (registrationId: string, directDriveUrl?: string) => void;
   onSelectImage: (url: string) => void;
   onEditSubmission: (sub: Submission) => void;
+  onUpgradeSubmission?: (sub: Submission) => void;
 }
 
 export const RegistrationsCardsList: React.FC<RegistrationsCardsListProps> = ({
@@ -56,7 +58,8 @@ export const RegistrationsCardsList: React.FC<RegistrationsCardsListProps> = ({
   onDelete,
   onOpenArchivedOriginal,
   onSelectImage,
-  onEditSubmission
+  onEditSubmission,
+  onUpgradeSubmission
 }) => {
   const [copiedRefId, setCopiedRefId] = React.useState<string | null>(null);
 
@@ -578,6 +581,17 @@ export const RegistrationsCardsList: React.FC<RegistrationsCardsListProps> = ({
                       className="px-2.5 py-1.5 min-h-[34px] bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border border-slate-200 font-bold text-xs rounded-xl cursor-pointer whitespace-nowrap"
                     >
                       Re-Approve
+                    </button>
+                  )}
+                  {onUpgradeSubmission && (
+                    <button
+                      type="button"
+                      onClick={() => onUpgradeSubmission(sub)}
+                      className="px-2.5 py-1.5 min-h-[34px] bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 font-extrabold text-xs rounded-xl flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                      title="Upgrade ticket tier"
+                    >
+                      <SparklesIcon className="w-3.5 h-3.5 text-amber-700" />
+                      <span>Upgrade</span>
                     </button>
                   )}
                   <button

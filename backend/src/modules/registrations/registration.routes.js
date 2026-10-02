@@ -22,7 +22,9 @@ import {
   restoreSubmission,
   permanentDeleteSubmission,
   softDeleteSubmission,
-  updateSubmission
+  updateSubmission,
+  getAdminUpgradeOptions,
+  adminUpgradeRegistration
 } from './admin-registration.controller.js';
 import {
   bulkUpdateAttendance,
@@ -74,3 +76,5 @@ registrationRouter.post('/:inquiryId/restore', requireAuth, restoreSubmission);
 registrationRouter.delete('/:inquiryId/permanent', requireSuperAuth, permanentDeleteSubmission);
 registrationRouter.delete('/:inquiryId', requireAuth, softDeleteSubmission);
 registrationRouter.put('/:inquiryId', requireAuth, upload.fields([{ name: 'couplePhoto', maxCount: 1 }]), updateSubmission);
+registrationRouter.get('/:inquiryId/upgrade-options', requireAuth, getAdminUpgradeOptions);
+registrationRouter.post('/:inquiryId/upgrade', requireAuth, adminUpgradeRegistration);

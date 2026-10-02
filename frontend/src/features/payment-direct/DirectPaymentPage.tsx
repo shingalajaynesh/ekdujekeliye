@@ -24,7 +24,8 @@ export function DirectPaymentPage() {
     setPhonePeModalOpen,
     isPhonePeEvent,
     openRazorpayCheckout,
-    handlePayNow
+    handlePayNow,
+    handleUnpaidTierChange
   } = useDirectPayment();
 
   if (loading) {
@@ -78,6 +79,7 @@ export function DirectPaymentPage() {
             redirectCountdown={redirectCountdown}
             handlePayNow={handlePayNow}
             isPhonePeEvent={isPhonePeEvent}
+            onTierChange={handleUnpaidTierChange}
           />
         )}
       </main>

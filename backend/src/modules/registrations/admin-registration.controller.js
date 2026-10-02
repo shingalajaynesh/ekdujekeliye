@@ -19,6 +19,7 @@ import { warmRegistrationMediaCache, invalidateRegistrationMediaCache } from '..
 import { resolveModelsForEvent, getOct25Database } from '../../db/megaEventDb.js';
 import { sendUtilityTemplate } from '../../integrations/whatsapp/whatsapp.service.js';
 import { formatToDDMMYYYY } from '../../utils/dateFormat.js';
+import { paymentService } from '../payments/payment.service.js';
 
 // High-speed In-Memory Query Cache for Admin Registrations List (Short 3s TTL to deduplicate concurrent parallel requests without persisting stale data)
 const submissionsQueryCache = new Map();
@@ -1471,5 +1472,47 @@ export const updateSubmission = async (req, res) => {
   } catch (err) {
     console.error('[Registration Controller] Error updating submission:', err);
     res.status(500).json({ error: 'Server error updating submission.' });
+  }
+};
+
+/**
+ * Admin Ticket Tier Upgrade Handlers
+ */
+export const getAdminUpgradeOptions = async (req, res) => {
+  const { inquiryId } = req.params;
+  try {
+    const result = await paymentService.getUpgradeOptions({ inquiryId });
+    return res.json({ success: true, ...result });
+  } catch (err) {
+    console.error('[getAdminUpgradeOptions] Error:', err);
+    return res.status(err.status || 500).json({ error: err.message || 'Failed to fetch upgrade options.' });
+  }
+};
+
+export const adminUpgradeRegistration = async (req, res) => {
+  const { inquiryId } = req.params;
+  const { targetZoneId, paymentMode, utr, adminNotes, waiveDelta, forceCapacityOverride } = req.body || {};
+  try {
+    const result = await paymentService.adminUpgradeTier({
+      inquiryId,
+      targetZoneId,
+      paymentMode,
+      utr,
+      adminNotes,
+      waiveDelta: Boolean(waiveDelta),
+      forceCapacityOverride: Boolean(forceCapacityOverride && req.user?.role === 'SUPER_ADMIN'),
+      adminUser: req.user
+    });
+
+    clearSubmissionsCache();
+    invalidateRegistrationMediaCache(inquiryId);
+
+    return res.json(result);
+  } catch (err) {
+    console.error('[adminUpgradeRegistration] Error:', err);
+    return res.status(err.status || 400).json({
+      error: err.message || 'Failed to upgrade registration tier.',
+      code: err.code
+    });
   }
 };

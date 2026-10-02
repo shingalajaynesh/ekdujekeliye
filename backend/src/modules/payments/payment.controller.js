@@ -271,3 +271,72 @@ export const triggerReconciliation = async (req, res) => {
     return res.status(500).json({ success: false, message: err.message });
   }
 };
+
+export const getUpgradeOptions = async (req, res) => {
+  const { inquiryId } = req.params;
+  if (!inquiryId) return res.status(400).json({ error: 'Inquiry ID is required.' });
+
+  try {
+    const options = await paymentService.getUpgradeOptions({ inquiryId });
+    res.json(options);
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message || 'Server error fetching upgrade options.' });
+  }
+};
+
+export const updateUnpaidTier = async (req, res) => {
+  const { inquiryId, customerToken, targetZoneId } = req.body;
+  if (!inquiryId || !targetZoneId) {
+    return res.status(400).json({ error: 'Inquiry ID and targetZoneId are required.' });
+  }
+
+  try {
+    const result = await paymentService.updateUnpaidTier({ inquiryId, customerToken, targetZoneId });
+    res.json(result);
+  } catch (err) {
+    res.status(err.status || 400).json({ error: err.message || 'Failed to update unpaid tier.' });
+  }
+};
+
+export const createUpgradeOrder = async (req, res) => {
+  const { inquiryId, customerToken, targetZoneId } = req.body;
+  if (!inquiryId || !targetZoneId) {
+    return res.status(400).json({ error: 'Inquiry ID and targetZoneId are required.' });
+  }
+
+  try {
+    const result = await paymentService.createUpgradeOrder({ inquiryId, customerToken, targetZoneId });
+    res.json({
+      success: true,
+      ...result
+    });
+  } catch (err) {
+    res.status(err.status || 400).json({ error: err.message || 'Server error creating upgrade order.' });
+  }
+};
+
+export const verifyUpgradePayment = async (req, res) => {
+  const inquiryId = req.body.inquiryId ? String(req.body.inquiryId).trim() : undefined;
+  const orderId = req.body.razorpay_order_id || req.body.razorpayOrderId || req.body.orderId;
+  const paymentId = req.body.razorpay_payment_id || req.body.razorpayPaymentId || req.body.paymentId;
+  const signature = req.body.razorpay_signature || req.body.razorpaySignature || req.body.signature;
+
+  if (!inquiryId || !orderId || !paymentId || !signature) {
+    return res.status(400).json({ error: 'Missing parameters (inquiryId, orderId, paymentId, signature are required).' });
+  }
+
+  try {
+    const result = await paymentService.verifyUpgradePayment({
+      inquiryId,
+      orderId,
+      paymentId,
+      signature
+    });
+
+    res.json(result);
+  } catch (err) {
+    console.error(`[PaymentController] Upgrade payment verification failed for order ${orderId}:`, err.message);
+    res.status(err.status || 400).json({ error: err.message || 'Upgrade payment verification failed.' });
+  }
+};
+

@@ -167,6 +167,28 @@ export const registrationsApi = {
       method: 'POST',
       body: formData
     });
+  },
+
+  async getUpgradeOptions(inquiryId: string): Promise<any> {
+    return apiClient(`/api/submissions/${inquiryId}/upgrade-options`, { skipCache: true });
+  },
+
+  async adminUpgradeTier(
+    inquiryId: string,
+    data: {
+      targetZoneId: string;
+      paymentMode?: 'cash' | 'direct_upi' | 'complimentary' | 'other';
+      utr?: string;
+      adminNotes?: string;
+      waiveDelta?: boolean;
+      forceCapacityOverride?: boolean;
+    }
+  ): Promise<{ success: boolean; submission: Submission; message: string; deltaAmount: number }> {
+    return apiClient(`/api/submissions/${inquiryId}/upgrade`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
   }
 };
 

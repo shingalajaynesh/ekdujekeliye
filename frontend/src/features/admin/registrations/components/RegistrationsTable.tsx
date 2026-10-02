@@ -11,7 +11,8 @@ import {
   WhatsappIcon,
   EditIcon,
   CopyIcon,
-  RefreshCwIcon
+  RefreshCwIcon,
+  SparklesIcon
 } from '../../../../components/Icons';
 import { resolveDisplayImageUrl } from '../../../../utils/mediaPresets';
 import { formatToDDMMYYYY } from '../../../../utils/dateFormat';
@@ -40,6 +41,7 @@ interface RegistrationsTableProps {
   onOpenArchivedOriginal: (registrationId: string, directDriveUrl?: string) => void;
   onSelectImage: (url: string) => void;
   onEditSubmission: (sub: Submission) => void;
+  onUpgradeSubmission?: (sub: Submission) => void;
 }
 
 export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
@@ -57,7 +59,8 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
   onDelete,
   onOpenArchivedOriginal,
   onSelectImage,
-  onEditSubmission
+  onEditSubmission,
+  onUpgradeSubmission
 }) => {
   const [copiedRefId, setCopiedRefId] = React.useState<string | null>(null);
 
@@ -600,6 +603,17 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
                           title="Re-approve this registration"
                         >
                           Re-Approve
+                        </button>
+                      )}
+                      {onUpgradeSubmission && (
+                        <button
+                          type="button"
+                          onClick={() => onUpgradeSubmission(sub)}
+                          className="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 hover:border-amber-400 rounded-lg cursor-pointer transition-colors shadow-2xs flex items-center gap-1"
+                          title="Upgrade Ticket Tier (Delta Payment / Comp)"
+                        >
+                          <SparklesIcon className="w-3.5 h-3.5 text-amber-600" />
+                          <span className="text-[10px] font-extrabold hidden xl:inline">Upgrade</span>
                         </button>
                       )}
                       <button

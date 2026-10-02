@@ -162,6 +162,21 @@ const RegistrationSchema = new mongoose.Schema({
     transferredAt: { type: Date, default: Date.now },
     reason: { type: String, default: '' }
   }],
+  upgradeHistory: [{
+    fromZoneId: { type: String },
+    fromZoneName: { type: String },
+    toZoneId: { type: String },
+    toZoneName: { type: String },
+    deltaAmount: { type: Number },
+    previousAmount: { type: Number },
+    newAmount: { type: Number },
+    paymentId: { type: String },
+    orderId: { type: String },
+    provider: { type: String },
+    adminId: { type: String, default: null },
+    adminNotes: { type: String, default: '' },
+    upgradedAt: { type: Date, default: Date.now }
+  }],
   mediaProvider: {
     type: String,
     enum: ['CLOUDINARY', 'R2', 'DRIVE_ARCHIVE', 'FALLBACK'],

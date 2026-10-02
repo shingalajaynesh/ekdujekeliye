@@ -4,7 +4,11 @@ import {
   verifyPayment,
   handleRazorpayWebhook,
   getPaymentStatus,
-  triggerReconciliation
+  triggerReconciliation,
+  getUpgradeOptions,
+  updateUnpaidTier,
+  createUpgradeOrder,
+  verifyUpgradePayment
 } from './payment.controller.js';
 import {
   createPhonePeQr,
@@ -32,6 +36,12 @@ paymentRouter.post('/verify', verifyPayment);
 paymentRouter.post('/webhook', handleRazorpayWebhook);
 paymentRouter.get('/status/:inquiryId', getPaymentStatus);
 paymentRouter.post('/reconcile', requireAuth, triggerReconciliation);
+
+// Ticket Tier Upgrade Endpoints (Delta Payments & In-Place Unpaid Switches)
+paymentRouter.get('/upgrade/options/:inquiryId', getUpgradeOptions);
+paymentRouter.post('/upgrade/update-unpaid-tier', updateUnpaidTier);
+paymentRouter.post('/upgrade/create-order', createUpgradeOrder);
+paymentRouter.post('/upgrade/verify', verifyUpgradePayment);
 
 // PhonePe Dynamic UPI QR & TrueUPI Endpoints (25 Oct Mega Event)
 paymentRouter.post('/phonepe/create-qr', createPhonePeQr);

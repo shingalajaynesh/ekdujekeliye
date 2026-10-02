@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { API_BASE_URL } from '../../../config';
 import { openRazorpayModal } from '../../../components/RazorpayModal';
 import { PaymentStatusResponse } from '../types';
+import toast from 'react-hot-toast';
 
 export function useDirectPayment() {
   const params = useParams();
@@ -168,6 +169,40 @@ export function useDirectPayment() {
     await openRazorpayCheckout();
   };
 
+  const handleUnpaidTierChange = async (targetZoneId: string) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/payments/upgrade/update-unpaid-tier`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          inquiryId,
+          targetZoneId
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to update ticket tier.');
+      }
+      setStatusData((prev) =>
+        prev
+          ? {
+              ...prev,
+              amount: data.amount,
+              price: data.amount,
+              zoneName: data.zoneName,
+              gate: data.gate
+            }
+          : null
+      );
+      toast.success(`Ticket tier updated to ${data.zoneName} (₹${data.amount})!`);
+      return true;
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Could not change ticket tier.';
+      toast.error(msg);
+      return false;
+    }
+  };
+
   const coupleDisplayName =
     statusData?.husbandName && statusData?.wifeName
       ? `${statusData.husbandName} & ${statusData.wifeName} ${statusData.surname || ''}`.trim()
@@ -188,6 +223,7 @@ export function useDirectPayment() {
     setPhonePeModalOpen,
     isPhonePeEvent,
     openRazorpayCheckout,
-    handlePayNow
+    handlePayNow,
+    handleUnpaidTierChange
   };
 }
