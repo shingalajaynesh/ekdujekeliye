@@ -414,3 +414,67 @@ export function getPublicKey(req, res) {
     return res.status(500).json({ error: 'Failed to retrieve public verification key.' });
   }
 }
+
+/**
+ * Save attendee photo framing position (zoom, offsetX, offsetY, rotation)
+ */
+export async function adjustPhotoPosition(req, res) {
+  try {
+    const { inquiryId } = req.params;
+    if (!inquiryId) return res.status(400).json({ error: 'Inquiry ID is required' });
+
+    const rawInquiryId = String(inquiryId || '').trim();
+    const cleanInquiryId = rawInquiryId.split('?')[0].split('&')[0].trim().toUpperCase();
+
+    const { photoZoom, photoOffsetX, photoOffsetY, photoRotate } = req.body;
+
+    const updateFields = {
+      ...(photoZoom !== undefined ? { photoZoom: Number(photoZoom) } : {}),
+      ...(photoOffsetX !== undefined ? { photoOffsetX: Number(photoOffsetX) } : {}),
+      ...(photoOffsetY !== undefined ? { photoOffsetY: Number(photoOffsetY) } : {}),
+      ...(photoRotate !== undefined ? { photoRotate: Number(photoRotate) } : {}),
+      frameExportStatus: 'MODIFIED',
+      invitationHash: null // forces regeneration of cached invitation
+    };
+
+    let updated = false;
+
+    // Check primary database
+    const reg = await Registration.findOne({ inquiryId: cleanInquiryId });
+    if (reg) {
+      Object.assign(reg, updateFields);
+      await reg.save();
+      updated = true;
+    }
+
+    // Also check Oct25 database if applicable
+    try {
+      const { getOct25Database } = await import('../../db/megaEventDb.js');
+      const oct25Db = getOct25Database();
+      if (oct25Db?.Registration) {
+        const octReg = await oct25Db.Registration.findOne({ inquiryId: cleanInquiryId });
+        if (octReg) {
+          Object.assign(octReg, updateFields);
+          await octReg.save();
+          updated = true;
+        }
+      }
+    } catch (_) {}
+
+    if (!updated) {
+      return res.status(404).json({ error: 'Registration not found' });
+    }
+
+    return res.json({
+      success: true,
+      message: 'Photo framing position saved successfully!',
+      photoZoom: updateFields.photoZoom,
+      photoOffsetX: updateFields.photoOffsetX,
+      photoOffsetY: updateFields.photoOffsetY
+    });
+  } catch (err) {
+    console.error('[adjustPhotoPosition Error]:', err);
+    return res.status(500).json({ error: 'Failed to save photo position' });
+  }
+}
+

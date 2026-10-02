@@ -12,11 +12,11 @@ import { getOct25Database } from '../../db/megaEventDb.js';
 import { env } from '../../config/env.js';
 
 // --- High Performance In-Memory Caches for Rapid Photo Delivery ---
-// Strictly tuned for 512MB RAM environments (capping memory buffer usage to < 5MB)
-const MAX_BUFFER_CACHE_ITEMS = 60;
+// Strictly tuned for 512MB RAM environments (capping memory buffer usage to < 8MB)
+const MAX_BUFFER_CACHE_ITEMS = 250;
 const MAX_BUFFER_ITEM_SIZE = 80 * 1024; // strictly small thumbnails <= 80KB
-const MAX_REG_CACHE_ITEMS = 300;
-const REG_CACHE_TTL_MS = 3 * 60 * 1000; // 3 minutes
+const MAX_REG_CACHE_ITEMS = 1000;
+const REG_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
 // Cache mapping: `${bucket}:${key}` -> { buffer, contentType, etag, cachedAt }
 const mediaBufferCache = new Map();
@@ -426,6 +426,16 @@ export const getPrivateCouplePhoto = async (req, res) => {
 
     // 1. Resolve registration media from in-memory cache or MongoDB
     let regData = regMediaCache.get(registrationId);
+    if (regData?.notFound) {
+      if (sampleCoupleBuffer) {
+        res.setHeader('Content-Type', 'image/png');
+        res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        return res.send(sampleCoupleBuffer);
+      }
+      return res.redirect(302, 'https://www.ekdujekeliye.in/sample_couple.png');
+    }
+
     if (!regData || Date.now() > regData.expiresAt) {
       const isObjectId = /^[0-9a-fA-F]{24}$/.test(registrationId);
       const query = isObjectId
@@ -444,10 +454,11 @@ export const getPrivateCouplePhoto = async (req, res) => {
         } catch {}
       }
       if (!regDoc) {
-        // Return sample couple buffer directly with image/png instead of 404/ORB
+        // Cache negative lookup so subsequent browser requests don't repeatedly scan MongoDB
+        regMediaCache.set(registrationId, { notFound: true, expiresAt: Date.now() + REG_CACHE_TTL_MS });
         if (sampleCoupleBuffer) {
           res.setHeader('Content-Type', 'image/png');
-          res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
+          res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
           res.setHeader('Access-Control-Allow-Origin', '*');
           return res.send(sampleCoupleBuffer);
         }
@@ -492,7 +503,7 @@ export const getPrivateCouplePhoto = async (req, res) => {
           res.setHeader('ETag', cached.etag);
           const cacheControl = req.query.v
             ? 'public, max-age=31536000, immutable'
-            : 'private, no-cache, must-revalidate';
+            : 'public, max-age=86400, stale-while-revalidate=604800';
           res.setHeader('Cache-Control', cacheControl);
           res.setHeader('Access-Control-Allow-Origin', '*');
           return res.send(cached.buffer);
@@ -545,7 +556,7 @@ export const getPrivateCouplePhoto = async (req, res) => {
           res.setHeader('ETag', etag);
           const cacheControl = req.query.v
             ? 'public, max-age=31536000, immutable'
-            : 'private, no-cache, must-revalidate';
+            : 'public, max-age=86400, stale-while-revalidate=604800';
           res.setHeader('Cache-Control', cacheControl);
           res.setHeader('Access-Control-Allow-Origin', '*');
           return res.send(buffer);

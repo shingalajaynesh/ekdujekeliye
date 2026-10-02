@@ -133,8 +133,7 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
         dateRange: dateRangeFilter,
         startDate: startDateFilter,
         endDate: endDateFilter,
-        ...(isVipParam !== undefined ? { isVip: isVipParam } : {}),
-        _t: Date.now()
+        ...(isVipParam !== undefined ? { isVip: isVipParam } : {})
       });
 
       setSubmissions(res.submissions || []);
@@ -171,39 +170,69 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  // Silent 6-second live polling for gate attendance synchronization across devices
+  // Silent 10-second live polling for gate attendance synchronization across devices
+  const isPollingRef = useRef(false);
+
   useEffect(() => {
     if (viewMode !== 'all') return;
-    const interval = setInterval(() => {
+    const interval = setInterval(async () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible' && !searchQuery) {
+        if (isPollingRef.current) return;
+        isPollingRef.current = true;
+
         const isVipParam = entryTypeFilter === 'vip' ? 'true' : entryTypeFilter === 'regular' ? 'false' : undefined;
         const effectiveProgramId = (role === 'staff' && (!selectedProgramId || selectedProgramId === 'all'))
           ? firstProgramId
           : selectedProgramId;
 
-        registrationsApi.getSubmissions({
-          page: currentPage,
-          limit: pageSize,
-          search: '',
-          status: statusFilter,
-          paymentStatus: paymentFilter,
-          programId: effectiveProgramId,
-          attendance: attendanceFilter,
-          tier: tierFilter,
-          photo: photoFilter,
-          dateRange: dateRangeFilter,
-          startDate: startDateFilter,
-          endDate: endDateFilter,
-          ...(isVipParam !== undefined ? { isVip: isVipParam } : {}),
-          _t: Date.now()
-        }).then((res) => {
+        try {
+          const res = await registrationsApi.getSubmissions({
+            page: currentPage,
+            limit: pageSize,
+            search: '',
+            status: statusFilter,
+            paymentStatus: paymentFilter,
+            programId: effectiveProgramId,
+            attendance: attendanceFilter,
+            tier: tierFilter,
+            photo: photoFilter,
+            dateRange: dateRangeFilter,
+            startDate: startDateFilter,
+            endDate: endDateFilter,
+            ...(isVipParam !== undefined ? { isVip: isVipParam } : {})
+          });
+
           if (res?.submissions) {
-            setSubmissions(res.submissions);
+            setSubmissions(prev => {
+              // Deep compare key attributes to prevent re-rendering when nothing changed
+              if (prev.length !== res.submissions.length) {
+                return res.submissions;
+              }
+              const hasChanged = res.submissions.some((newSub, idx) => {
+                const oldSub = prev[idx];
+                return (
+                  !oldSub ||
+                  oldSub.inquiryId !== newSub.inquiryId ||
+                  oldSub.status !== newSub.status ||
+                  oldSub.attendance !== newSub.attendance ||
+                  oldSub.payment?.status !== newSub.payment?.status ||
+                  oldSub.zoneId !== newSub.zoneId ||
+                  oldSub.zoneName !== newSub.zoneName ||
+                  oldSub.couplePhoto !== newSub.couplePhoto ||
+                  oldSub.photoThumbnailUrl !== newSub.photoThumbnailUrl
+                );
+              });
+              return hasChanged ? res.submissions : prev;
+            });
             setTotalSubmissions(res.totalSubmissions || res.total || 0);
           }
-        }).catch(() => {});
+        } catch {
+          // Silent catch for background polling
+        } finally {
+          isPollingRef.current = false;
+        }
       }
-    }, 6000);
+    }, 10000);
 
     return () => clearInterval(interval);
   }, [currentPage, selectedProgramId, statusFilter, paymentFilter, attendanceFilter, tierFilter, photoFilter, entryTypeFilter, dateRangeFilter, startDateFilter, endDateFilter, viewMode, pageSize, searchQuery, role, firstProgramId]);

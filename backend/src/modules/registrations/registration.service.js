@@ -344,8 +344,6 @@ export class RegistrationService {
         else if (zoneId.includes('beloved')) tierCode = 'BL';
         else if (zoneId.includes('pure-love')) tierCode = 'PL';
         else if (zoneId.includes('warm-hug')) tierCode = 'WH';
-        else if (zoneId.includes('heartbeat-c')) tierCode = 'HC';
-        else if (zoneId.includes('heartbeat-d')) tierCode = 'HD';
         else if (zoneId.includes('heartbeat')) tierCode = 'HB';
         else {
           tierCode = (selectedZone.name || zoneId).replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || 'TR';

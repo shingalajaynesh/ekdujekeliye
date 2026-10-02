@@ -185,13 +185,11 @@ export function getAvailableUpgradeOptions({ event, registration }) {
 }
 
 /**
- * Resolves standard 2-letter uppercase tier code for a zone:
+ * Resolves standard 2-letter uppercase tier code for the 5 canonical database zones:
  * - Forever Love -> FL
  * - Beloved -> BL
  * - Pure Love -> PL
  * - Warm Hug -> WH
- * - Heartbeat C -> HC
- * - Heartbeat D -> HD
  * - Heartbeat -> HB
  */
 export function resolveTierCode(zone) {
@@ -203,8 +201,6 @@ export function resolveTierCode(zone) {
   if (zoneId.includes('beloved') || zoneName.includes('beloved')) return 'BL';
   if (zoneId.includes('pure-love') || zoneName.includes('pure love')) return 'PL';
   if (zoneId.includes('warm-hug') || zoneName.includes('warm hug')) return 'WH';
-  if (zoneId.includes('heartbeat-c') || zoneName.includes('heartbeat c')) return 'HC';
-  if (zoneId.includes('heartbeat-d') || zoneName.includes('heartbeat d')) return 'HD';
   if (zoneId.includes('heartbeat') || zoneName.includes('heartbeat')) return 'HB';
 
   return (zone.name || zone.id || 'GN').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || 'TR';

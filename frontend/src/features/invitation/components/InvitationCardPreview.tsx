@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useRef } from 'react';
 import { SubmissionData } from '../types';
 import { SparklesIcon } from '../../../components/Icons';
 import { API_BASE_URL } from '../../../config';
@@ -12,6 +12,11 @@ interface InvitationCardPreviewProps {
   canvasDataUrl: string;
   submission: SubmissionData;
   coupleDisplayName: string;
+  userOffsetX?: number;
+  setUserOffsetX?: (v: number) => void;
+  userOffsetY?: number;
+  setUserOffsetY?: (v: number) => void;
+  setHasAdjusted?: (v: boolean) => void;
 }
 
 export function InvitationCardPreview({
@@ -20,9 +25,72 @@ export function InvitationCardPreview({
   hasAdjusted,
   canvasDataUrl,
   submission,
-  coupleDisplayName
+  coupleDisplayName,
+  userOffsetX = 0,
+  setUserOffsetX,
+  userOffsetY = 0,
+  setUserOffsetY,
+  setHasAdjusted
 }: InvitationCardPreviewProps) {
   const [imageLoaded, setImageLoaded] = React.useState(false);
+  const isDraggingRef = useRef(false);
+  const dragStartRef = useRef({ x: 0, y: 0, initialX: 0, initialY: 0 });
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    if (!setUserOffsetX || !setUserOffsetY || !setHasAdjusted) return;
+    isDraggingRef.current = true;
+    dragStartRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      initialX: userOffsetX,
+      initialY: userOffsetY
+    };
+    setHasAdjusted(true);
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (!isDraggingRef.current || !setUserOffsetX || !setUserOffsetY) return;
+    const deltaX = e.clientX - dragStartRef.current.x;
+    const deltaY = e.clientY - dragStartRef.current.y;
+    const factor = 1.6;
+    const newX = Math.round(dragStartRef.current.initialX + deltaX * factor);
+    const newY = Math.round(dragStartRef.current.initialY + deltaY * factor);
+    setUserOffsetX(Math.max(-180, Math.min(180, newX)));
+    setUserOffsetY(Math.max(-180, Math.min(180, newY)));
+  };
+
+  const handleMouseUp = () => {
+    isDraggingRef.current = false;
+  };
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (!setUserOffsetX || !setUserOffsetY || !setHasAdjusted) return;
+    if (e.touches.length === 1) {
+      isDraggingRef.current = true;
+      dragStartRef.current = {
+        x: e.touches[0].clientX,
+        y: e.touches[0].clientY,
+        initialX: userOffsetX,
+        initialY: userOffsetY
+      };
+      setHasAdjusted(true);
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (!isDraggingRef.current || !setUserOffsetX || !setUserOffsetY || e.touches.length !== 1) return;
+    const deltaX = e.touches[0].clientX - dragStartRef.current.x;
+    const deltaY = e.touches[0].clientY - dragStartRef.current.y;
+    const factor = 1.6;
+    const newX = Math.round(dragStartRef.current.initialX + deltaX * factor);
+    const newY = Math.round(dragStartRef.current.initialY + deltaY * factor);
+    setUserOffsetX(Math.max(-180, Math.min(180, newX)));
+    setUserOffsetY(Math.max(-180, Math.min(180, newY)));
+  };
+
+  const handleTouchEnd = () => {
+    isDraggingRef.current = false;
+  };
 
   return (
     <>
@@ -38,11 +106,21 @@ export function InvitationCardPreview({
         </p>
       </div>
 
-      {/* Canvas / Pre-rendered Image Render Element (Responsive 9:16 Aspect Ratio) */}
-      <div className="overflow-hidden rounded-2xl border border-stone-300 shadow-xl w-full max-w-[320px] aspect-[9/16] relative bg-stone-950 flex items-center justify-center mx-auto">
+      {/* Canvas / Pre-rendered Image Render Element (Responsive 9:16 Aspect Ratio) with Drag-to-Pan */}
+      <div
+        onMouseDown={handleMouseDown}
+        onMouseMove={handleMouseMove}
+        onMouseUp={handleMouseUp}
+        onMouseLeave={handleMouseUp}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        className="overflow-hidden rounded-2xl border border-stone-300 shadow-xl w-full max-w-[320px] aspect-[9/16] relative bg-stone-950 flex items-center justify-center mx-auto cursor-grab active:cursor-grabbing touch-none select-none"
+        title="Click and drag to position photo inside the cutout"
+      >
         {/* Loading Spinner / Skeleton */}
         {!hasAdjusted && !imageLoaded && (
-          <div className="absolute inset-0 bg-stone-900 flex flex-col items-center justify-center gap-3 p-4 text-center z-10">
+          <div className="absolute inset-0 bg-stone-900 flex flex-col items-center justify-center gap-3 p-4 text-center z-10 pointer-events-none">
             <div className="w-8 h-8 border-2 border-amber-500/30 border-t-amber-400 rounded-full animate-spin" />
             <span className="text-xs font-medium text-amber-200/80">Loading invitation card...</span>
           </div>
@@ -50,17 +128,19 @@ export function InvitationCardPreview({
 
         <canvas
           ref={setCanvasRef}
-          className={useCanvasDirectly && hasAdjusted ? 'w-full h-full object-contain mx-auto block bg-stone-950' : 'hidden'}
+          className={useCanvasDirectly && hasAdjusted ? 'w-full h-full object-contain mx-auto block bg-stone-950 pointer-events-none' : 'hidden'}
         />
+
         {hasAdjusted ? (
           canvasDataUrl ? (
             <img
               src={canvasDataUrl}
               alt="Personalized Invitation Card"
-              className="w-full h-full object-contain mx-auto block bg-stone-950"
+              draggable={false}
+              className="w-full h-full object-contain mx-auto block bg-stone-950 pointer-events-none"
             />
           ) : (
-            <div className="w-full h-full animate-pulse bg-stone-950 flex items-center justify-center text-xs text-stone-400">
+            <div className="w-full h-full animate-pulse bg-stone-950 flex items-center justify-center text-xs text-stone-400 pointer-events-none">
               Updating card preview...
             </div>
           )
@@ -73,8 +153,9 @@ export function InvitationCardPreview({
             }
             alt="Personalized Invitation Card"
             loading="eager"
+            draggable={false}
             onLoad={() => setImageLoaded(true)}
-            className={`w-full h-full object-contain mx-auto block bg-stone-950 transition-opacity duration-300 ${
+            className={`w-full h-full object-contain mx-auto block bg-stone-950 transition-opacity duration-300 pointer-events-none ${
               imageLoaded ? 'opacity-100' : 'opacity-0'
             }`}
           />
@@ -82,8 +163,9 @@ export function InvitationCardPreview({
           <img
             src={canvasDataUrl}
             alt="Personalized Invitation Card"
+            draggable={false}
             onLoad={() => setImageLoaded(true)}
-            className={`w-full h-full object-contain mx-auto block bg-stone-950 transition-opacity duration-300 ${
+            className={`w-full h-full object-contain mx-auto block bg-stone-950 transition-opacity duration-300 pointer-events-none ${
               imageLoaded ? 'opacity-100' : 'opacity-0'
             }`}
           />
@@ -92,8 +174,9 @@ export function InvitationCardPreview({
             src={`${API_BASE_URL}/api/invitations/${encodeURIComponent(submission.inquiryId)}/card.jpg`}
             alt="Personalized Invitation Card"
             loading="eager"
+            draggable={false}
             onLoad={() => setImageLoaded(true)}
-            className={`w-full h-full object-contain mx-auto block bg-stone-950 transition-opacity duration-300 ${
+            className={`w-full h-full object-contain mx-auto block bg-stone-950 transition-opacity duration-300 pointer-events-none ${
               imageLoaded ? 'opacity-100' : 'opacity-0'
             }`}
           />

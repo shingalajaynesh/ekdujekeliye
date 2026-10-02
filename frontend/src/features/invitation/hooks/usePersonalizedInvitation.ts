@@ -25,6 +25,7 @@ export function usePersonalizedInvitation() {
   const [canvasDataUrl, setCanvasDataUrl] = useState<string>('');
   const [useCanvasDirectly, setUseCanvasDirectly] = useState(false);
   const [userZoom, setUserZoom] = useState<number>(1.0);
+  const [userOffsetX, setUserOffsetX] = useState<number>(0);
   const [userOffsetY, setUserOffsetY] = useState<number>(0);
   const [savingAdjustments, setSavingAdjustments] = useState(false);
   const [saveSuccessMessage, setSaveSuccessMessage] = useState('');
@@ -84,7 +85,8 @@ export function usePersonalizedInvitation() {
       }
 
       setSubmission(data);
-      if (data.photoZoom) setUserZoom(data.photoZoom);
+      if (data.photoZoom) setUserZoom(Math.max(0.85, data.photoZoom));
+      if (data.photoOffsetX !== undefined) setUserOffsetX(data.photoOffsetX);
       if (data.photoOffsetY !== undefined) setUserOffsetY(data.photoOffsetY);
     } catch (err: any) {
       setError(err.message || 'Failed to load invitation card data.');
@@ -107,6 +109,7 @@ export function usePersonalizedInvitation() {
         sub,
         userZoom,
         userOffsetY,
+        userOffsetX,
         (dataUrl, useDirect) => {
           if (dataUrl) setCanvasDataUrl(dataUrl);
           if (useDirect) setUseCanvasDirectly(true);
@@ -114,14 +117,14 @@ export function usePersonalizedInvitation() {
         }
       );
     },
-    [userZoom, userOffsetY]
+    [userZoom, userOffsetY, userOffsetX]
   );
 
   useEffect(() => {
     if (submission && canvasElement && (hasAdjusted || !submission.invitationCardUrl)) {
       drawCard(submission);
     }
-  }, [submission, userZoom, userOffsetY, canvasElement, drawCard, hasAdjusted]);
+  }, [submission, userZoom, userOffsetY, userOffsetX, canvasElement, drawCard, hasAdjusted]);
 
   const handleSaveAdjustments = async () => {
     if (!inquiryId) return;
@@ -134,7 +137,11 @@ export function usePersonalizedInvitation() {
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ photoZoom: userZoom, photoOffsetY: userOffsetY })
+          body: JSON.stringify({
+            photoZoom: userZoom,
+            photoOffsetX: userOffsetX,
+            photoOffsetY: userOffsetY
+          })
         }
       );
       if (res.ok) {
@@ -346,6 +353,8 @@ export function usePersonalizedInvitation() {
     useCanvasDirectly,
     userZoom,
     setUserZoom,
+    userOffsetX,
+    setUserOffsetX,
     userOffsetY,
     setUserOffsetY,
     savingAdjustments,

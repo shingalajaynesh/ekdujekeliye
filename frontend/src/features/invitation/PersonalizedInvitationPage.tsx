@@ -23,6 +23,8 @@ export function PersonalizedInvitationPage() {
     useCanvasDirectly,
     userZoom,
     setUserZoom,
+    userOffsetX,
+    setUserOffsetX,
     userOffsetY,
     setUserOffsetY,
     savingAdjustments,
@@ -100,11 +102,18 @@ export function PersonalizedInvitationPage() {
           canvasDataUrl={canvasDataUrl}
           submission={submission}
           coupleDisplayName={coupleDisplayName}
+          userOffsetX={userOffsetX}
+          setUserOffsetX={setUserOffsetX}
+          userOffsetY={userOffsetY}
+          setUserOffsetY={setUserOffsetY}
+          setHasAdjusted={setHasAdjusted}
         />
 
         <PhotoAdjustmentControls
           userZoom={userZoom}
           setUserZoom={setUserZoom}
+          userOffsetX={userOffsetX}
+          setUserOffsetX={setUserOffsetX}
           userOffsetY={userOffsetY}
           setUserOffsetY={setUserOffsetY}
           setHasAdjusted={setHasAdjusted}

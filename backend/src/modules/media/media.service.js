@@ -89,7 +89,11 @@ export class MediaService {
    */
   generateSignedMediaToken({ registrationId, archiveId = '', purpose = 'preview', preset = 'thumbnail', expiresIn = 1800 }) {
     const secret = env.GOOGLE_MEDIA_VIEW_SECRET || 'edkl_default_media_secret_fallback';
-    const expiresAt = Math.floor(Date.now() / 1000) + expiresIn;
+    // Deterministic 1-hour window bucketing so URL doesn't flutter on every poll/render:
+    // Enables browser disk/memory cache to hit seamlessly across polls and eliminates pending image queue storms!
+    const bucketWindow = 3600;
+    const currentBucket = Math.floor(Date.now() / 1000 / bucketWindow) * bucketWindow;
+    const expiresAt = currentBucket + (expiresIn || 1800);
     const message = `${registrationId}:${archiveId}:${purpose}:${preset}:${expiresAt}`;
     const sig = crypto.createHmac('sha256', secret).update(message).digest('hex');
     return { expiresAt, sig };

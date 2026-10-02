@@ -21,8 +21,11 @@ export interface SubmissionData {
   heartWidth?: number;
   heartHeight?: number;
   photoZoom?: number;
+  photoOffsetX?: number;
   photoOffsetY?: number;
   program?: {
+    id?: string;
+    slug?: string;
     name?: string;
     date?: string;
     time?: string;

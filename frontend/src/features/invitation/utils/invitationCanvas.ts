@@ -7,36 +7,39 @@ import { API_BASE_URL } from '../../../config';
  */
 export const drawTextDetails = (ctx: CanvasRenderingContext2D, sub: SubmissionData) => {
   ctx.save();
-  const hX = sub.program?.heartX ?? sub.heartX ?? 157;
+  const hX = sub.program?.heartX ?? sub.heartX ?? 135;
   const hY = sub.program?.heartY ?? sub.heartY ?? 91;
-  const hW = sub.program?.heartWidth ?? sub.heartWidth ?? 260;
+  const hW = sub.program?.heartWidth ?? sub.heartWidth ?? 305;
 
   const textX = hX + hW / 2;
-  const textY = Math.max(32, hY - 18);
+  const textY = Math.max(32, hY - 20);
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  // Dark outline for contrast
+  // Dark outline for crisp contrast
   ctx.strokeStyle = '#000000';
   ctx.lineWidth = 6;
   ctx.lineJoin = 'round';
-  ctx.font = 'bold 30px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+  ctx.font = 'bold 28px "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif';
   ctx.strokeText(sub.inquiryId, textX, textY);
 
-  // Gold text fill
+  // Gold text fill with gradient sheen
   ctx.fillStyle = '#D4AF37';
   ctx.fillText(sub.inquiryId, textX, textY);
   ctx.restore();
 };
 
 /**
- * Render procedural fallback card when no custom template is uploaded
+ * Render procedural fallback card with smooth fit & zoom/pan controls
  */
 export const drawProceduralCard = (
   canvas: HTMLCanvasElement,
   ctx: CanvasRenderingContext2D,
   sub: SubmissionData,
+  userZoom: number = 1.0,
+  userOffsetY: number = 0,
+  userOffsetX: number = 0,
   onComplete: (dataUrl?: string, useDirect?: boolean) => void
 ) => {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -85,7 +88,27 @@ export const drawProceduralCard = (
     ctx.beginPath();
     ctx.arc(cX, cY, radius, 0, Math.PI * 2);
     ctx.clip();
-    ctx.drawImage(coupleImg, cX - radius, cY - radius, radius * 2, radius * 2);
+
+    const imgW = coupleImg.naturalWidth || coupleImg.width || 1;
+    const imgH = coupleImg.naturalHeight || coupleImg.height || 1;
+    const imgAspect = imgW / imgH;
+    const holeSize = radius * 2;
+    let drawW = holeSize;
+    let drawH = holeSize;
+
+    if (imgAspect > 1) {
+      drawW = holeSize * imgAspect;
+    } else {
+      drawH = holeSize / imgAspect;
+    }
+
+    const safeZoom = Math.max(0.85, userZoom || 1.0);
+    const finalW = drawW * safeZoom;
+    const finalH = drawH * safeZoom;
+    const finalX = cX - finalW / 2 + (userOffsetX || 0);
+    const finalY = cY - finalH / 2 + (userOffsetY || 0);
+
+    ctx.drawImage(coupleImg, finalX, finalY, finalW, finalH);
     ctx.restore();
 
     ctx.strokeStyle = '#d4af37';
@@ -116,13 +139,55 @@ export const drawProceduralCard = (
 };
 
 /**
- * Render custom template card with heart cutout and adjusted couple photo
+ * Resolves template image URL reliably (local asset, R2, or remote)
+ */
+export function resolveTemplateUrl(sub: SubmissionData): string {
+  const rawTemplate =
+    sub.program?.cardTemplateUrl ||
+    sub.program?.cardTemplate ||
+    (sub as any)?.cardTemplateUrl ||
+    sub.cardTemplate ||
+    '';
+
+  const is25OctEvent =
+    sub.program?.id === 'prog-25oct-mega-seminar-2026' ||
+    sub.programId === 'prog-25oct-mega-seminar-2026' ||
+    (sub.program?.name && /25 October|World Record/i.test(sub.program.name)) ||
+    sub.inquiryId?.startsWith('EKDL-') ||
+    rawTemplate.includes('25oct');
+
+  if (is25OctEvent) {
+    return '/images/invitation_25oct.png';
+  }
+
+  if (!rawTemplate || rawTemplate.includes('card_template.png')) {
+    return '/images/invitation_25oct.png';
+  }
+
+  if (
+    rawTemplate.startsWith('data:') ||
+    rawTemplate.startsWith('http://') ||
+    rawTemplate.startsWith('https://')
+  ) {
+    return rawTemplate;
+  }
+
+  if (rawTemplate.startsWith('/')) {
+    return rawTemplate;
+  }
+
+  return `${API_BASE_URL}${rawTemplate}`;
+}
+
+/**
+ * Render custom template card with hole cutout and perfectly fitted couple photo
  */
 export const renderInvitationCard = (
   canvas: HTMLCanvasElement,
   sub: SubmissionData,
-  userZoom: number,
-  userOffsetY: number,
+  userZoom: number = 1.0,
+  userOffsetY: number = 0,
+  userOffsetX: number = 0,
   onComplete: (dataUrl?: string, useDirect?: boolean) => void
 ) => {
   const ctx = canvas.getContext('2d');
@@ -131,23 +196,10 @@ export const renderInvitationCard = (
   canvas.width = 576;
   canvas.height = 1024;
 
-  const rawTemplate =
-    sub.program?.cardTemplateUrl ||
-    sub.program?.cardTemplate ||
-    (sub as any)?.cardTemplateUrl ||
-    sub.cardTemplate ||
-    '';
-  const templatePath = rawTemplate.includes('card_template.png') ? '' : rawTemplate;
-  const templateImgSrc = templatePath
-    ? templatePath.startsWith('data:') || templatePath.startsWith('http')
-      ? templatePath
-      : templatePath.startsWith('/')
-        ? templatePath
-        : `${API_BASE_URL}${templatePath}`
-    : '';
+  const templateImgSrc = resolveTemplateUrl(sub);
 
   if (!templateImgSrc) {
-    drawProceduralCard(canvas, ctx, sub, onComplete);
+    drawProceduralCard(canvas, ctx, sub, userZoom, userOffsetY, userOffsetX, onComplete);
     return;
   }
 
@@ -163,43 +215,27 @@ export const renderInvitationCard = (
       templateImg.removeAttribute('crossOrigin');
       templateImg.src =
         templateImgSrc + (templateImgSrc.includes('?') ? '&' : '?') + 'nocache=' + Date.now();
+    } else if (templateImgSrc !== '/images/invitation_25oct.png') {
+      templateImg.src = '/images/invitation_25oct.png';
     } else {
-      drawProceduralCard(canvas, ctx, sub, onComplete);
+      drawProceduralCard(canvas, ctx, sub, userZoom, userOffsetY, userOffsetX, onComplete);
     }
   };
 
   templateImg.onload = () => {
-    const tempCanvas = document.createElement('canvas');
-    tempCanvas.width = canvas.width;
-    tempCanvas.height = canvas.height;
-    const tempCtx = tempCanvas.getContext('2d');
-    if (!tempCtx) return;
+    // Determine hole coordinates:
+    // For 25 Oct Guinness World Record (576x1024), transparent cutout is at [135, 91, 305, 305]
+    const is25Oct =
+      templateImgSrc.includes('25oct') ||
+      sub.program?.id === 'prog-25oct-mega-seminar-2026' ||
+      sub.inquiryId?.startsWith('EKDL-');
 
-    tempCtx.drawImage(templateImg, 0, 0, canvas.width, canvas.height);
+    const hX = is25Oct ? 135 : (sub.program?.heartX ?? sub.heartX ?? 135);
+    const hY = is25Oct ? 91 : (sub.program?.heartY ?? sub.heartY ?? 91);
+    const hW = is25Oct ? 305 : (sub.program?.heartWidth ?? sub.heartWidth ?? 305);
+    const hH = is25Oct ? 305 : (sub.program?.heartHeight ?? sub.heartHeight ?? 305);
 
-    const hX = sub.program?.heartX ?? sub.heartX ?? 157;
-    const hY = sub.program?.heartY ?? sub.heartY ?? 91;
-    const hW = sub.program?.heartWidth ?? sub.heartWidth ?? 260;
-    const hH = sub.program?.heartHeight ?? sub.heartHeight ?? 312;
-
-    try {
-      const imgData = tempCtx.getImageData(hX, hY, hW, hH);
-      const data = imgData.data;
-      for (let i = 0; i < data.length; i += 4) {
-        const r = data[i];
-        const g = data[i + 1];
-        const b = data[i + 2];
-        if (r > 220 && g > 220 && b > 220) {
-          data[i + 3] = 0;
-        }
-      }
-      tempCtx.putImageData(imgData, hX, hY);
-    } catch (e) {
-      console.warn('Transparency fallback:', e);
-    }
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
+    // Prepare couple photo
     const coupleImg = new Image();
     const photoPath = sub.couplePhoto || '/sample_couple.png';
     const coupleImgSrc =
@@ -214,41 +250,62 @@ export const renderInvitationCard = (
     }
 
     const drawFinalCard = () => {
-      const imgW = coupleImg.width || 1;
-      const imgH = coupleImg.height || 1;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const imgW = coupleImg.naturalWidth || coupleImg.width || 1;
+      const imgH = coupleImg.naturalHeight || coupleImg.height || 1;
       const imgAspect = imgW / imgH;
-      const heartAspect = hW / hH;
+      const holeAspect = hW / hH;
+
+      // Base cover scale calculation:
+      // Ensure the photo completely fills the hole in both dimensions with zero gaps
       let drawW = hW;
       let drawH = hH;
-      let offsetX = 0;
-      let offsetY = 0;
 
-      if (imgAspect > heartAspect) {
+      if (imgAspect > holeAspect) {
+        drawH = hH;
         drawW = hH * imgAspect;
-        offsetX = -(drawW - hW) / 2;
       } else {
+        drawW = hW;
         drawH = hW / imgAspect;
-        offsetY = -(drawH - hH) / 2;
       }
 
-      const zoom = userZoom;
-      const finalW = drawW * zoom;
-      const finalH = drawH * zoom;
-      const finalOffsetX = offsetX - (finalW - drawW) / 2;
-      const finalOffsetY = offsetY - (finalH - drawH) / 2 + userOffsetY;
+      // Add a baseline 6% bleed around the hole so rounded corners and soft glows
+      // never expose any white/empty border around the photo
+      const bleedFactor = 1.06;
+      drawW *= bleedFactor;
+      drawH *= bleedFactor;
 
+      // Safe zoom: normal zoom is 1.0 (full cover fit); clamped to at least 0.85
+      const safeZoom = Math.max(0.85, userZoom || 1.0);
+      const finalW = drawW * safeZoom;
+      const finalH = drawH * safeZoom;
+
+      // Center photo inside the hole
+      const holeCenterX = hX + hW / 2;
+      const holeCenterY = hY + hH / 2;
+      const finalX = holeCenterX - finalW / 2 + (userOffsetX || 0);
+      const finalY = holeCenterY - finalH / 2 + (userOffsetY || 0);
+
+      // 1. Draw photo under the hole with a generous bleed clipping box
+      // (Bleed of 40px ensures seamless fit behind feathered edges without spilling into text below)
       ctx.save();
       ctx.beginPath();
-      ctx.rect(hX, hY, hW, hH);
+      ctx.rect(hX - 35, hY - 35, hW + 70, hH + 70);
       ctx.clip();
-      ctx.drawImage(coupleImg, hX + finalOffsetX, hY + finalOffsetY, finalW, finalH);
+      ctx.drawImage(coupleImg, finalX, finalY, finalW, finalH);
       ctx.restore();
 
-      ctx.drawImage(tempCanvas, 0, 0);
+      // 2. Draw template frame overlay on top
+      ctx.drawImage(templateImg, 0, 0, canvas.width, canvas.height);
+
+      // 3. Draw CPL Number / Inquiry ID in gold
       drawTextDetails(ctx, sub);
 
+      // 4. Complete render
       try {
-        onComplete(canvas.toDataURL('image/png'), false);
+        const dataUrl = canvas.toDataURL('image/png', 0.98);
+        onComplete(dataUrl, false);
       } catch {
         onComplete(undefined, true);
       }
@@ -264,15 +321,11 @@ export const renderInvitationCard = (
         coupleImg.src =
           coupleImgSrc + (coupleImgSrc.includes('?') ? '&' : '?') + 'nocache=' + Date.now();
       } else {
-        ctx.drawImage(tempCanvas, 0, 0);
-        drawTextDetails(ctx, sub);
-        try {
-          onComplete(canvas.toDataURL('image/png'), false);
-        } catch {
-          onComplete(undefined, true);
-        }
+        // Fall back to sample couple photo
+        coupleImg.src = '/sample_couple.png';
       }
     };
+
     coupleImg.src = coupleImgSrc;
   };
 

@@ -9,6 +9,21 @@ import { env } from '../config/env.js';
  * Returns isolated Mongoose model instances pointing to the dedicated Cluster0 database.
  * Uses Mongoose connection pooling via useDb with caching.
  */
+const syncedDbs = new Set();
+
+function ensureIndexes(dbName, registrationModel) {
+  if (syncedDbs.has(dbName)) return;
+  syncedDbs.add(dbName);
+  registrationModel.syncIndexes()
+    .catch((err) => {
+      console.warn(`[megaEventDb] Index sync skipped for ${dbName}:`, err.message);
+    });
+}
+
+/**
+ * Returns isolated Mongoose model instances pointing to the dedicated Cluster0 database.
+ * Uses Mongoose connection pooling via useDb with caching.
+ */
 export function getOct25Database(customDbName = null) {
   const fallbackDbName = env.APP_ENV === 'production' ? 'ekdujekeliye_oct25' : 'ekdujekeliye_test_oct25';
   let dbName = customDbName || env.OCT25_DB_NAME || fallbackDbName;
@@ -20,10 +35,13 @@ export function getOct25Database(customDbName = null) {
   }
   const connection = mongoose.connection.useDb(dbName, { useCache: true });
 
+  const registrationModel = connection.models.Submission || connection.model('Submission', RegistrationSchema);
+  ensureIndexes(dbName, registrationModel);
+
   return {
     connection,
     Event: connection.models.Program || connection.model('Program', EventSchema),
-    Registration: connection.models.Submission || connection.model('Submission', RegistrationSchema),
+    Registration: registrationModel,
     Payment: connection.models.Payment || connection.model('Payment', PaymentSchema),
     PromoCode: connection.models.PromoCode || connection.model('PromoCode', PromoCodeSchema)
   };
