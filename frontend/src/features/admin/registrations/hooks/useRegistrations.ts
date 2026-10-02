@@ -21,7 +21,7 @@ export interface UseRegistrationsOptions {
 }
 
 export function useRegistrations(options?: UseRegistrationsOptions) {
-  const { selectedProgramId, programs, loadingPrograms, role } = useAdmin();
+  const { selectedProgramId, programs, loadingPrograms, role, activeSection } = useAdmin();
 
   const [viewMode, setViewMode] = useState<ViewMode>('all');
   const [submissions, setSubmissions] = useState<Submission[]>([]);
@@ -170,13 +170,21 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  // Silent 10-second live polling for gate attendance synchronization across devices
+  // Silent 20-second live polling for gate attendance synchronization across devices
   const isPollingRef = useRef(false);
 
   useEffect(() => {
     if (viewMode !== 'all') return;
     const interval = setInterval(async () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'visible' && !searchQuery) {
+      if (
+        activeSection === 'registrations' &&
+        typeof document !== 'undefined' &&
+        document.visibilityState === 'visible' &&
+        !searchQuery &&
+        !editingSubmission &&
+        !showAddModal &&
+        !showExportModal
+      ) {
         if (isPollingRef.current) return;
         isPollingRef.current = true;
 
@@ -232,10 +240,10 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
           isPollingRef.current = false;
         }
       }
-    }, 10000);
+    }, 20000);
 
     return () => clearInterval(interval);
-  }, [currentPage, selectedProgramId, statusFilter, paymentFilter, attendanceFilter, tierFilter, photoFilter, entryTypeFilter, dateRangeFilter, startDateFilter, endDateFilter, viewMode, pageSize, searchQuery, role, firstProgramId]);
+  }, [activeSection, currentPage, selectedProgramId, statusFilter, paymentFilter, attendanceFilter, tierFilter, photoFilter, entryTypeFilter, dateRangeFilter, startDateFilter, endDateFilter, viewMode, pageSize, searchQuery, role, firstProgramId, editingSubmission, showAddModal, showExportModal]);
 
   const copyPaymentLink = (inquiryId: string) => {
     const url = `https://www.ekdujekeliye.in/payment/${inquiryId}`;

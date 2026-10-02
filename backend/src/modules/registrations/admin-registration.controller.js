@@ -21,9 +21,9 @@ import { sendUtilityTemplate } from '../../integrations/whatsapp/whatsapp.servic
 import { formatToDDMMYYYY } from '../../utils/dateFormat.js';
 import { paymentService } from '../payments/payment.service.js';
 
-// High-speed In-Memory Query Cache for Admin Registrations List (Short 3s TTL to deduplicate concurrent parallel requests without persisting stale data)
+// High-speed In-Memory Query Cache for Admin Registrations List (8s TTL to deduplicate polling without persisting stale data)
 const submissionsQueryCache = new Map();
-const SUBMISSIONS_CACHE_TTL_MS = 3 * 1000; // 3s TTL for deduplication only
+const SUBMISSIONS_CACHE_TTL_MS = 8 * 1000; // 8s TTL for deduplication and background sync
 
 export function clearSubmissionsCache() {
   submissionsQueryCache.clear();
@@ -913,10 +913,10 @@ export const getSubmissionsList = async (req, res) => {
       }).select('id slug status date').lean() : [],
       inquiryIds.length > 0 ? Payment.find({
         inquiryId: { $in: inquiryIds }
-      }).select('inquiryId paymentId orderId amount currency status method provider rawResponse capturedAt').lean().catch(() => []) : [],
+      }).select('inquiryId paymentId orderId amount currency status method provider utr capturedAt').lean().catch(() => []) : [],
       inquiryIds.length > 0 ? getOct25Database().Payment.find({
         inquiryId: { $in: inquiryIds }
-      }).select('inquiryId paymentId orderId amount currency status method provider rawResponse capturedAt').lean().catch(() => []) : []
+      }).select('inquiryId paymentId orderId amount currency status method provider utr capturedAt').lean().catch(() => []) : []
     ]);
 
     const archiveMap = new Map();
@@ -936,18 +936,17 @@ export const getSubmissionsList = async (req, res) => {
       if (e.slug) eventMap.set(e.slug, e);
     });
 
-    for (const pid of programIds) {
-      if (!eventMap.has(pid)) {
-        try {
-          const octEvent = await getOct25Database().Event.findOne({
-            $or: [{ id: pid }, { slug: pid }]
-          }).select('id slug status date').lean();
-          if (octEvent) {
-            if (octEvent.id) eventMap.set(octEvent.id, octEvent);
-            if (octEvent.slug) eventMap.set(octEvent.slug, octEvent);
-          }
-        } catch {}
-      }
+    const missingPids = programIds.filter((pid) => !eventMap.has(pid));
+    if (missingPids.length > 0) {
+      try {
+        const octEvents = await getOct25Database().Event.find({
+          $or: [{ id: { $in: missingPids } }, { slug: { $in: missingPids } }]
+        }).select('id slug status date').lean();
+        octEvents.forEach((e) => {
+          if (e.id) eventMap.set(e.id, e);
+          if (e.slug) eventMap.set(e.slug, e);
+        });
+      } catch {}
     }
 
     const enrichedSubmissions = submissions.map((sub) => {
@@ -968,10 +967,8 @@ export const getSubmissionsList = async (req, res) => {
         if (pmt.provider) {
           resolvedProvider = pmt.provider;
         }
-        resolvedPaymentId = resolvedPaymentId || pmt.paymentId;
-        const acquirerRrn = pmt.rawResponse?.acquirer_data?.rrn || pmt.rawResponse?.acquirer_data?.upi_transaction_id;
-        const phonePeUtr = pmt.rawResponse?.utr || pmt.rawResponse?.transactionId || (pmt.provider === 'phonepe' && /^\d{10,22}$/.test(String(pmt.paymentId || '')) ? pmt.paymentId : null);
-        resolvedUtr = resolvedUtr || acquirerRrn || phonePeUtr;
+        const phonePeUtr = pmt.utr || (pmt.provider === 'phonepe' && /^\d{10,22}$/.test(String(pmt.paymentId || '')) ? pmt.paymentId : null);
+        resolvedUtr = resolvedUtr || pmt.utr || phonePeUtr;
         if (pmt.provider === 'razorpay') {
           resolvedRazorpayPaymentId = resolvedRazorpayPaymentId || pmt.paymentId;
         }

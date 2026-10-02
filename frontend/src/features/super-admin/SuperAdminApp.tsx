@@ -46,6 +46,16 @@ const SuperAdminAppContent = () => {
   const [showExportModal, setShowExportModal] = useState(false);
   const [isLocked, setIsLocked] = useState(false);
   const [lockedUser, setLockedUser] = useState<any>(null);
+  const [visitedSections, setVisitedSections] = useState<Set<string>>(() => new Set([activeSection]));
+
+  useEffect(() => {
+    setVisitedSections((prev) => {
+      if (prev.has(activeSection)) return prev;
+      const next = new Set(prev);
+      next.add(activeSection);
+      return next;
+    });
+  }, [activeSection]);
 
   useEffect(() => {
     const checkSavedSession = async () => {
@@ -225,27 +235,104 @@ const SuperAdminAppContent = () => {
 
   return (
     <AdminLayout isSuperAdmin={true}>
-      {/* Super Admin Privileged Views */}
-      {activeSection === 'dashboard' && <SuperAdminDashboard />}
+      {/* Super Admin Privileged Views - Kept alive once visited for 0ms instant tab switching */}
+      {visitedSections.has('dashboard') && (
+        <div className={activeSection === 'dashboard' ? 'block' : 'hidden'}>
+          <SuperAdminDashboard />
+        </div>
+      )}
+      {/* Scanner accesses device hardware camera; mount strictly when active to release camera stream on tab switch */}
       {activeSection === 'scanner' && <ScannerPage />}
-      {activeSection === 'programs' && <EventsPage />}
-      {activeSection === 'registrations' && <RegistrationsPage />}
-      {activeSection === 'staff' && <StaffManagementPage />}
-      {activeSection === 'vip_passes' && <VipPassesPage />}
-      {activeSection === 'finance' && <FinancePage />}
-      {activeSection === 'promo_codes' && <PromoCodesPage />}
-      {activeSection === 'feedback' && <FeedbackDashboardPage />}
-      {activeSection === 'activities' && <ActivitiesManagementPage />}
-      {activeSection === 'influencers' && <InfluencersPage />}
-      {activeSection === 'bio_links' && <BioLinksManagerPage />}
-      {activeSection === 'event_cards' && <EventCardsManagerPage />}
-      {activeSection === 'storage' && <StoragePage />}
-      {activeSection === 'whatsapp' && <WhatsAppPage />}
-      {activeSection === 'whatsapp_inbox' && <WhatsAppInboxPage />}
-      {activeSection === 'whatsapp_broadcast' && <WhatsAppBroadcastPage />}
-      {activeSection === 'settings' && <SettingsPage />}
-      {activeSection === 'resources' && <ResourcesPage />}
-      {activeSection === 'integrations' && <IntegrationsPage />}
+      {visitedSections.has('programs') && (
+        <div className={activeSection === 'programs' ? 'block' : 'hidden'}>
+          <EventsPage />
+        </div>
+      )}
+      {visitedSections.has('registrations') && (
+        <div className={activeSection === 'registrations' ? 'block' : 'hidden'}>
+          <RegistrationsPage />
+        </div>
+      )}
+      {visitedSections.has('staff') && (
+        <div className={activeSection === 'staff' ? 'block' : 'hidden'}>
+          <StaffManagementPage />
+        </div>
+      )}
+      {visitedSections.has('vip_passes') && (
+        <div className={activeSection === 'vip_passes' ? 'block' : 'hidden'}>
+          <VipPassesPage />
+        </div>
+      )}
+      {visitedSections.has('finance') && (
+        <div className={activeSection === 'finance' ? 'block' : 'hidden'}>
+          <FinancePage />
+        </div>
+      )}
+      {visitedSections.has('promo_codes') && (
+        <div className={activeSection === 'promo_codes' ? 'block' : 'hidden'}>
+          <PromoCodesPage />
+        </div>
+      )}
+      {visitedSections.has('feedback') && (
+        <div className={activeSection === 'feedback' ? 'block' : 'hidden'}>
+          <FeedbackDashboardPage />
+        </div>
+      )}
+      {visitedSections.has('activities') && (
+        <div className={activeSection === 'activities' ? 'block' : 'hidden'}>
+          <ActivitiesManagementPage />
+        </div>
+      )}
+      {visitedSections.has('influencers') && (
+        <div className={activeSection === 'influencers' ? 'block' : 'hidden'}>
+          <InfluencersPage />
+        </div>
+      )}
+      {visitedSections.has('bio_links') && (
+        <div className={activeSection === 'bio_links' ? 'block' : 'hidden'}>
+          <BioLinksManagerPage />
+        </div>
+      )}
+      {visitedSections.has('event_cards') && (
+        <div className={activeSection === 'event_cards' ? 'block' : 'hidden'}>
+          <EventCardsManagerPage />
+        </div>
+      )}
+      {visitedSections.has('storage') && (
+        <div className={activeSection === 'storage' ? 'block' : 'hidden'}>
+          <StoragePage />
+        </div>
+      )}
+      {visitedSections.has('whatsapp') && (
+        <div className={activeSection === 'whatsapp' ? 'block' : 'hidden'}>
+          <WhatsAppPage />
+        </div>
+      )}
+      {visitedSections.has('whatsapp_inbox') && (
+        <div className={activeSection === 'whatsapp_inbox' ? 'block' : 'hidden'}>
+          <WhatsAppInboxPage />
+        </div>
+      )}
+      {visitedSections.has('whatsapp_broadcast') && (
+        <div className={activeSection === 'whatsapp_broadcast' ? 'block' : 'hidden'}>
+          <WhatsAppBroadcastPage />
+        </div>
+      )}
+      {visitedSections.has('settings') && (
+        <div className={activeSection === 'settings' ? 'block' : 'hidden'}>
+          <SettingsPage />
+        </div>
+      )}
+      {visitedSections.has('resources') && (
+        <div className={activeSection === 'resources' ? 'block' : 'hidden'}>
+          <ResourcesPage />
+        </div>
+      )}
+      {visitedSections.has('integrations') && (
+        <div className={activeSection === 'integrations' ? 'block' : 'hidden'}>
+          <IntegrationsPage />
+        </div>
+      )}
 
       {/* Global Batch Export Modal */}
       <BatchExportModal

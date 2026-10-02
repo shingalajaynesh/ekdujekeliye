@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { API_BASE_URL } from '../../../config';
-import { openRazorpayModal } from '../../../components/RazorpayModal';
+import { openRazorpayModal, loadRazorpayScript } from '../../../components/RazorpayModal';
 import { PaymentStatusResponse } from '../types';
 import toast from 'react-hot-toast';
 
@@ -12,8 +12,23 @@ export function useDirectPayment() {
   const router = useRouter();
   const inquiryId = (params?.inquiryId as string) || '';
 
-  const [statusData, setStatusData] = useState<PaymentStatusResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [statusData, setStatusData] = useState<PaymentStatusResponse | null>(() => {
+    if (typeof window !== 'undefined' && inquiryId) {
+      try {
+        const cached = sessionStorage.getItem(`edkl_payment_${inquiryId}`);
+        if (cached) return JSON.parse(cached);
+      } catch (_) {}
+    }
+    return null;
+  });
+  const [loading, setLoading] = useState<boolean>(() => {
+    if (typeof window !== 'undefined' && inquiryId) {
+      try {
+        return !sessionStorage.getItem(`edkl_payment_${inquiryId}`);
+      } catch (_) {}
+    }
+    return true;
+  });
   const [error, setError] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
   const [paySuccess, setPaySuccess] = useState(false);
@@ -25,6 +40,11 @@ export function useDirectPayment() {
   const [targetTier, setTargetTier] = useState<any | null>(null);
   const [deltaAmount, setDeltaAmount] = useState(0);
   const [upgradedInquiryId, setUpgradedInquiryId] = useState<string | null>(null);
+
+  // Preload Razorpay Checkout SDK ahead of time
+  useEffect(() => {
+    loadRazorpayScript().catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -65,7 +85,9 @@ export function useDirectPayment() {
 
   const fetchStatus = async () => {
     try {
-      setLoading(true);
+      if (!statusData) {
+        setLoading(true);
+      }
       setError(null);
       const res = await fetch(
         `${API_BASE_URL}/api/payments/status/${encodeURIComponent(inquiryId)}`
@@ -75,6 +97,11 @@ export function useDirectPayment() {
       }
       const data = await res.json();
       setStatusData(data);
+      if (typeof window !== 'undefined' && inquiryId) {
+        try {
+          sessionStorage.setItem(`edkl_payment_${inquiryId}`, JSON.stringify(data));
+        } catch (_) {}
+      }
 
       // Check if upgrade param is present in URL
       const sp = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;

@@ -191,6 +191,7 @@ export const AdminProvider = ({
   const [programs, setPrograms] = useState<Program[]>([]);
   const [loadingPrograms, setLoadingPrograms] = useState<boolean>(true);
   const isFetchingRef = React.useRef(false);
+  const lastFetchedAtRef = React.useRef(0);
 
   const setSelectedProgramId = (id: string) => {
     setSelectedProgramIdState(id);
@@ -207,6 +208,7 @@ export const AdminProvider = ({
     if (isFetchingRef.current) return;
     try {
       isFetchingRef.current = true;
+      lastFetchedAtRef.current = Date.now();
       setLoadingPrograms(true);
       const data = await eventsApi.getEventsSummary();
       const rawList = data || [];
@@ -304,19 +306,23 @@ export const AdminProvider = ({
 
     const handleSync = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-        refreshPrograms();
+        if (Date.now() - lastFetchedAtRef.current > 10000) {
+          refreshPrograms();
+        }
       }
     };
 
     window.addEventListener('focus', handleSync);
     document.addEventListener('visibilitychange', handleSync);
 
-    // 12-second live sync interval for active staff desk and admin command centers
+    // 30-second live sync interval for active staff desk and admin command centers
     const syncInterval = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-        refreshPrograms();
+        if (Date.now() - lastFetchedAtRef.current > 10000) {
+          refreshPrograms();
+        }
       }
-    }, 12000);
+    }, 30000);
 
     return () => {
       window.removeEventListener('focus', handleSync);

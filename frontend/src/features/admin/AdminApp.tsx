@@ -39,6 +39,16 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
   const [showExportModal, setShowExportModal] = useState(false);
   const [isLocked, setIsLocked] = useState(false);
   const [lockedUser, setLockedUser] = useState<any>(null);
+  const [visitedSections, setVisitedSections] = useState<Set<string>>(() => new Set([activeSection]));
+
+  useEffect(() => {
+    setVisitedSections((prev) => {
+      if (prev.has(activeSection)) return prev;
+      const next = new Set(prev);
+      next.add(activeSection);
+      return next;
+    });
+  }, [activeSection]);
 
   useEffect(() => {
     const checkSavedSession = async () => {
@@ -167,16 +177,49 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
 
   return (
     <AdminLayout isSuperAdmin={false}>
-      {/* Normal Admin Operational Views Only */}
-      {activeSection === 'dashboard' && <DashboardPage />}
+      {/* Normal Admin Operational Views - Kept alive once visited for 0ms instant tab switching */}
+      {visitedSections.has('dashboard') && (
+        <div className={activeSection === 'dashboard' ? 'block' : 'hidden'}>
+          <DashboardPage />
+        </div>
+      )}
+      {/* Scanner accesses device hardware camera; mount strictly when active to release camera stream on tab switch */}
       {activeSection === 'scanner' && <ScannerPage />}
-      {activeSection === 'programs' && <EventsPage />}
-      {activeSection === 'registrations' && <RegistrationsPage />}
-      {activeSection === 'vip_passes' && <VipPassesPage />}
-      {activeSection === 'whatsapp' && <WhatsAppPage />}
-      {activeSection === 'whatsapp_inbox' && <WhatsAppInboxPage />}
-      {activeSection === 'event_cards' && <EventCardsManagerPage />}
-      {activeSection === 'settings' && <SettingsPage />}
+      {visitedSections.has('programs') && (
+        <div className={activeSection === 'programs' ? 'block' : 'hidden'}>
+          <EventsPage />
+        </div>
+      )}
+      {visitedSections.has('registrations') && (
+        <div className={activeSection === 'registrations' ? 'block' : 'hidden'}>
+          <RegistrationsPage />
+        </div>
+      )}
+      {visitedSections.has('vip_passes') && (
+        <div className={activeSection === 'vip_passes' ? 'block' : 'hidden'}>
+          <VipPassesPage />
+        </div>
+      )}
+      {visitedSections.has('whatsapp') && (
+        <div className={activeSection === 'whatsapp' ? 'block' : 'hidden'}>
+          <WhatsAppPage />
+        </div>
+      )}
+      {visitedSections.has('whatsapp_inbox') && (
+        <div className={activeSection === 'whatsapp_inbox' ? 'block' : 'hidden'}>
+          <WhatsAppInboxPage />
+        </div>
+      )}
+      {visitedSections.has('event_cards') && (
+        <div className={activeSection === 'event_cards' ? 'block' : 'hidden'}>
+          <EventCardsManagerPage />
+        </div>
+      )}
+      {visitedSections.has('settings') && (
+        <div className={activeSection === 'settings' ? 'block' : 'hidden'}>
+          <SettingsPage />
+        </div>
+      )}
 
       {/* Export Modal (Admin/Super Admin only) */}
       {role !== 'staff' && (

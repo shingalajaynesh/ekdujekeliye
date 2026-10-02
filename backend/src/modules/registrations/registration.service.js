@@ -435,11 +435,11 @@ export class RegistrationService {
         const normalKey = `${baseKey}/normal.webp`;
         const largeKey = `${baseKey}/large.webp`;
 
-        // Generate WebP variants via Sharp
+        // Generate WebP variants via Sharp with optimized effort for sub-100ms encoding
         const [thumbBuf, normBuf, largeBuf] = await Promise.all([
-          sharp(couplePhotoFile.buffer).rotate().resize(240, null, { withoutEnlargement: true }).webp({ quality: 80, effort: 4 }).toBuffer(),
-          sharp(couplePhotoFile.buffer).rotate().resize(720, null, { withoutEnlargement: true }).webp({ quality: 82, effort: 4 }).toBuffer(),
-          sharp(couplePhotoFile.buffer).rotate().resize(1200, null, { withoutEnlargement: true }).webp({ quality: 85, effort: 4 }).toBuffer()
+          sharp(couplePhotoFile.buffer).rotate().resize(240, null, { withoutEnlargement: true }).webp({ quality: 80, effort: 1 }).toBuffer(),
+          sharp(couplePhotoFile.buffer).rotate().resize(720, null, { withoutEnlargement: true }).webp({ quality: 82, effort: 1 }).toBuffer(),
+          sharp(couplePhotoFile.buffer).rotate().resize(1200, null, { withoutEnlargement: true }).webp({ quality: 85, effort: 1 }).toBuffer()
         ]);
 
         // Upload directly to private R2 bucket

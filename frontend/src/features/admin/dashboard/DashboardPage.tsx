@@ -6,30 +6,33 @@ import { dashboardApi, DashboardSummary, TierStat } from '../../../services/admi
 import { ExecutiveOperationsDashboard } from './components/ExecutiveOperationsDashboard';
 import { formatToDDMMYYYY } from '../../../utils/dateFormat';
 
+const cachedDashboardMap = new Map<string, DashboardSummary>();
+
 export const DashboardPage = () => {
-  const { selectedProgramId, programs, loadingPrograms, role } = useAdmin();
-  const [totalInquiries, setTotalInquiries] = useState<number>(0);
-  const [approvedCount, setApprovedCount] = useState<number>(0);
-  const [pendingCount, setPendingCount] = useState<number>(0);
-  const [rejectedCount, setRejectedCount] = useState<number>(0);
-  const [regularTotal, setRegularTotal] = useState<number>(0);
-  const [vipTotal, setVipTotal] = useState<number>(0);
-  const [regularApproved, setRegularApproved] = useState<number>(0);
-  const [vipApproved, setVipApproved] = useState<number>(0);
-  const [presentCount, setPresentCount] = useState<number>(0);
-  const [attendanceRate, setAttendanceRate] = useState<number>(0);
-  const [capacity, setCapacity] = useState<number>(1184);
-  const [availableSlots, setAvailableSlots] = useState<number>(1184);
-  const [isHousefull, setIsHousefull] = useState<boolean>(false);
-  const [eventStatus, setEventStatus] = useState<string>('upcoming');
-  const [selectedEventName, setSelectedEventName] = useState<string>('');
-  const [selectedEvent, setSelectedEvent] = useState<DashboardSummary['selectedEvent'] | null>(null);
-  const [tierStats, setTierStats] = useState<TierStat[]>([]);
-  const [timeline, setTimeline] = useState<Array<{ date: string; total: number; approved: number }>>([]);
-  const [cityStats, setCityStats] = useState<Array<{ city: string; count: number; percentage: number }>>([]);
-  const [recentSubmissions, setRecentSubmissions] = useState<DashboardSummary['recentSubmissions']>([]);
-  const [photosUploaded, setPhotosUploaded] = useState<number>(0);
-  const [photosMissing, setPhotosMissing] = useState<number>(0);
+  const { selectedProgramId, programs, loadingPrograms, role, activeSection } = useAdmin();
+  const initialCache = cachedDashboardMap.get(selectedProgramId || 'all') || cachedDashboardMap.get('all');
+  const [totalInquiries, setTotalInquiries] = useState<number>(() => initialCache?.stats?.total || 0);
+  const [approvedCount, setApprovedCount] = useState<number>(() => initialCache?.stats?.approved || 0);
+  const [pendingCount, setPendingCount] = useState<number>(() => initialCache?.stats?.pending || 0);
+  const [rejectedCount, setRejectedCount] = useState<number>(() => initialCache?.stats?.rejected || 0);
+  const [regularTotal, setRegularTotal] = useState<number>(() => initialCache?.stats?.regularTotal || 0);
+  const [vipTotal, setVipTotal] = useState<number>(() => initialCache?.stats?.vipTotal || 0);
+  const [regularApproved, setRegularApproved] = useState<number>(() => initialCache?.stats?.regularApproved || 0);
+  const [vipApproved, setVipApproved] = useState<number>(() => initialCache?.stats?.vipApproved || 0);
+  const [presentCount, setPresentCount] = useState<number>(() => initialCache?.stats?.present || 0);
+  const [attendanceRate, setAttendanceRate] = useState<number>(() => initialCache?.stats?.attendanceRate || 0);
+  const [capacity, setCapacity] = useState<number>(() => initialCache?.selectedEvent?.capacity || initialCache?.stats?.capacity || 1184);
+  const [availableSlots, setAvailableSlots] = useState<number>(() => initialCache?.stats?.availableSlots || 1184);
+  const [isHousefull, setIsHousefull] = useState<boolean>(() => Boolean(initialCache?.stats?.isHousefull));
+  const [eventStatus, setEventStatus] = useState<string>(() => initialCache?.selectedEvent?.status || initialCache?.stats?.status || 'upcoming');
+  const [selectedEventName, setSelectedEventName] = useState<string>(() => initialCache?.selectedEvent?.name || '');
+  const [selectedEvent, setSelectedEvent] = useState<DashboardSummary['selectedEvent'] | null>(() => initialCache?.selectedEvent || null);
+  const [tierStats, setTierStats] = useState<TierStat[]>(() => initialCache?.stats?.tierStats || []);
+  const [timeline, setTimeline] = useState<Array<{ date: string; total: number; approved: number }>>(() => initialCache?.stats?.timeline || []);
+  const [cityStats, setCityStats] = useState<Array<{ city: string; count: number; percentage: number }>>(() => initialCache?.stats?.cityStats || []);
+  const [recentSubmissions, setRecentSubmissions] = useState<DashboardSummary['recentSubmissions']>(() => initialCache?.recentSubmissions || []);
+  const [photosUploaded, setPhotosUploaded] = useState<number>(() => initialCache?.stats?.photosUploaded || 0);
+  const [photosMissing, setPhotosMissing] = useState<number>(() => initialCache?.stats?.photosMissing || 0);
   const [dateRange, setDateRange] = useState<string>('all');
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
@@ -125,6 +128,8 @@ export const DashboardPage = () => {
         } else {
           setSelectedEventName('All Events Scope');
         }
+
+        cachedDashboardMap.set(effectiveProgramId || 'all', data);
       }
     } catch (err: unknown) {
       console.error('Failed to load operational stats:', err);
@@ -135,15 +140,15 @@ export const DashboardPage = () => {
     if (loadingPrograms && !selectedProgramId) return;
     fetchStats();
 
-    // Fast 4-second live heartbeat for gate attendance synchronization
+    // 15-second live heartbeat for gate attendance synchronization without database overload
     const interval = setInterval(() => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+      if (activeSection === 'dashboard' && typeof document !== 'undefined' && document.visibilityState === 'visible') {
         fetchStats();
       }
-    }, 4000);
+    }, 15000);
 
     return () => clearInterval(interval);
-  }, [selectedProgramId, loadingPrograms, fetchStats]);
+  }, [selectedProgramId, loadingPrograms, activeSection, fetchStats]);
 
   const isStaffEmpty = role === 'staff' && !loadingPrograms && programs.length === 0;
 

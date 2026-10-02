@@ -111,7 +111,7 @@ export async function apiClient<T = any>(endpoint: string, options: RequestOptio
     responseCache.clear();
   }
 
-  // Real-time operational endpoints must NEVER serve stale in-memory cached responses
+  // Real-time operational endpoints use a short 2s deduplication TTL to prevent render waterfalls while staying real-time
   const isRealTimeEndpoint =
     cleanEndpoint.includes('/submissions') ||
     cleanEndpoint.includes('/events/summary') ||
@@ -120,7 +120,8 @@ export async function apiClient<T = any>(endpoint: string, options: RequestOptio
     cleanEndpoint.includes('/auth/verify') ||
     cleanEndpoint.includes('/visibility');
 
-  const shouldCache = method === 'GET' && !skipCache && !isRealTimeEndpoint;
+  const cacheTtlMs = isRealTimeEndpoint ? 2 * 1000 : 15 * 1000;
+  const shouldCache = method === 'GET' && !skipCache;
 
   // Cache key based on URL, method, and auth
   const cacheKey = `${method}:${url}:${reqHeaders['Authorization'] || 'public'}`;
@@ -131,11 +132,12 @@ export async function apiClient<T = any>(endpoint: string, options: RequestOptio
     if (cached && Date.now() < cached.expiresAt) {
       return cached.data as T;
     }
+  }
 
-    // Check if an identical GET request is currently in-flight
-    if (inFlightRequests.has(cacheKey)) {
-      return inFlightRequests.get(cacheKey) as Promise<T>;
-    }
+  // Universal in-flight request deduplication for all GET requests:
+  // If an identical GET request is already pending, reuse its Promise to prevent network waterfalls
+  if (method === 'GET' && inFlightRequests.has(cacheKey)) {
+    return inFlightRequests.get(cacheKey) as Promise<T>;
   }
 
   const fetchPromise = (async () => {
@@ -162,11 +164,11 @@ export async function apiClient<T = any>(endpoint: string, options: RequestOptio
 
       const data = await response.json();
 
-      // Store in short-term cache for GET
+      // Store in memory cache for GET
       if (shouldCache) {
         responseCache.set(cacheKey, {
           data,
-          expiresAt: Date.now() + 15 * 1000 // 15s TTL
+          expiresAt: Date.now() + cacheTtlMs
         });
       }
 
@@ -181,7 +183,7 @@ export async function apiClient<T = any>(endpoint: string, options: RequestOptio
     }
   })();
 
-  if (shouldCache) {
+  if (method === 'GET') {
     inFlightRequests.set(cacheKey, fetchPromise);
   }
 

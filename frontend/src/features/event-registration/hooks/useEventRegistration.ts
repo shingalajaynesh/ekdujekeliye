@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, ChangeEvent, FormEvent } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { API_BASE_URL } from '../../../config';
-import { openRazorpayModal } from '../../../components/RazorpayModal';
+import { openRazorpayModal, loadRazorpayScript } from '../../../components/RazorpayModal';
 import { safeSessionStorage } from '@/utils/safeStorage';
 import { ProgramDetail, PaymentStatus } from '../types';
 import { FALLBACK_EVENT_CATALOG } from '../constants';
@@ -15,9 +15,28 @@ export function useEventRegistration() {
   const router = useRouter();
   const slug = (params?.slug as string) || '';
 
-  // Hydration-Safe State: Initial state is identical on SSR and initial client pass
-  const [event, setEvent] = useState<ProgramDetail | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  // Instant SWR State: initialize immediately from cache if available to eliminate full-page spinner flashes
+  const [event, setEvent] = useState<ProgramDetail | null>(() => {
+    if (typeof window !== 'undefined' && slug) {
+      const cached = safeSessionStorage.getItem(`edkl_event_${slug.toLowerCase()}`);
+      if (cached) {
+        try {
+          const parsed = JSON.parse(cached);
+          if (parsed) return parsed;
+        } catch (_) {}
+      }
+      const allCached = safeSessionStorage.getItem('edkl_events');
+      if (allCached) {
+        try {
+          const list: ProgramDetail[] = JSON.parse(allCached);
+          const found = list.find((p) => (p.slug && p.slug.toLowerCase() === slug.toLowerCase()) || p.id === slug);
+          if (found) return found;
+        } catch (_) {}
+      }
+    }
+    return null;
+  });
+  const [loading, setLoading] = useState<boolean>(() => !event);
   const [error, setError] = useState<string | null>(null);
 
   // Form State
@@ -85,6 +104,11 @@ export function useEventRegistration() {
   const selectedZone = event?.hasZones && event.zones ? event.zones.find(z => z.id === selectedZoneId) : null;
   const effectivePrice = selectedZone ? selectedZone.price : (event?.price !== undefined ? event.price : 1500);
 
+  // Preload Razorpay Checkout SDK ahead of time so the checkout modal opens with zero delay on submit
+  useEffect(() => {
+    loadRazorpayScript().catch(() => {});
+  }, []);
+
   useEffect(() => {
     if (!slug) return;
 
@@ -125,13 +149,11 @@ export function useEventRegistration() {
       setError(null);
 
       // Try fetching by slug first
-      const res = await fetch(`${API_BASE_URL}/api/programs/slug/${encodeURIComponent(slug)}?t=${Date.now()}`, {
-        cache: 'no-store'
-      });
+      const res = await fetch(`${API_BASE_URL}/api/programs/slug/${encodeURIComponent(slug)}`);
 
       if (!res.ok) {
         // Fallback: search in all programs
-        const allRes = await fetch(`${API_BASE_URL}/api/programs?t=${Date.now()}`, { cache: 'no-store' });
+        const allRes = await fetch(`${API_BASE_URL}/api/programs`);
         if (allRes.ok) {
           const programs: ProgramDetail[] = await allRes.json();
           const match = programs.find((p) => (p.slug && p.slug.toLowerCase() === slug.toLowerCase()) || p.id === slug);

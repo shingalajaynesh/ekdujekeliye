@@ -1122,7 +1122,7 @@ export const getAdminDashboardSummary = async (req, res) => {
     dashboardCacheMap.set(cacheKey, {
       data: result,
       etag,
-      expiry: now + (3 * 1000) // 3s deduplication TTL
+      expiry: now + (8 * 1000) // 8s deduplication TTL
     });
 
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
