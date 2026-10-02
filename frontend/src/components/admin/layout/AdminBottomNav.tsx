@@ -119,11 +119,11 @@ export const AdminBottomNav: React.FC<AdminBottomNavProps> = ({
 
   return (
     <nav
-      className="fixed bottom-0 left-0 right-0 z-40 bg-white/98 backdrop-blur-lg border-t border-stone-200/90 shadow-[0_-2px_15px_rgba(0,0,0,0.04)] lg:hidden pb-[max(env(safe-area-inset-bottom),6px)]"
+      className="fixed bottom-0 left-0 right-0 z-[45] bg-white/95 backdrop-blur-xl border-t border-slate-200/90 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] lg:hidden transform-gpu will-change-transform select-none touch-manipulation pb-[max(env(safe-area-inset-bottom),8px)]"
       role="navigation"
       aria-label="Mobile Application Navigation"
     >
-      <div className="flex items-center justify-around h-[58px] px-1 max-w-lg mx-auto">
+      <div className="flex items-center justify-around h-[58px] px-1 max-w-lg mx-auto w-full">
         {tabs.map((tab) => {
           const isMenu = tab.isMenuTrigger;
           const isActive = !isMenu && activeSection === tab.id;
@@ -156,7 +156,7 @@ export const AdminBottomNav: React.FC<AdminBottomNavProps> = ({
               <Icon className={`w-5 h-5 flex-shrink-0 transition-transform ${isActive ? 'scale-105 stroke-[2.2]' : 'stroke-[1.75]'}`} />
 
               <span
-                className={`text-[10px] tracking-tight mt-1 truncate max-w-full px-0.5 text-center leading-none ${
+                className={`text-[9.5px] sm:text-[10px] tracking-tight mt-1 truncate max-w-full px-0.5 text-center leading-none ${
                   isActive ? 'font-black text-[#881337]' : 'font-medium text-stone-500'
                 }`}
               >

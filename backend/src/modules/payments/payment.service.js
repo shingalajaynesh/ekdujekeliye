@@ -893,6 +893,36 @@ export class PaymentService {
       throw new Error(`Webhook order ${orderId} does not match inquiry ${inquiryId.trim()}`);
     }
 
+    // Check if this is a tier upgrade payment order
+    const webhookNotes = rawPayload?.notes || {};
+    const isTierUpgrade = webhookNotes.type === 'TIER_UPGRADE' || rawPayload?.type === 'TIER_UPGRADE';
+    if (isTierUpgrade) {
+      const upgradeRes = await this.verifyUpgradePayment({
+        inquiryId: submission.inquiryId,
+        orderId,
+        paymentId,
+        signature: 'webhook_verified',
+        targetZoneId: webhookNotes.toZoneId
+      });
+
+      await WebhookEvent.findOneAndUpdate(
+        { provider: 'razorpay', eventId },
+        {
+          $set: {
+            provider: 'razorpay',
+            eventId,
+            eventType: 'payment.captured',
+            status: 'completed',
+            payloadSummary: { orderId, paymentId, inquiryId: submission?.inquiryId, amount, type: 'TIER_UPGRADE' },
+            processedAt: new Date()
+          }
+        },
+        { upsert: true }
+      );
+
+      return { status: 'captured', inquiryId: upgradeRes.inquiryId, upgraded: true };
+    }
+
     // Amount consistency check
     const expectedPaise = Math.round(Number(submission.payment?.amount || 0) * 100);
     if (amount && expectedPaise > 0 && Number(amount) !== expectedPaise) {
@@ -1386,7 +1416,7 @@ export class PaymentService {
 
     // 1. Verify Razorpay cryptographic signature
     let isValidSig = false;
-    if (env.APP_ENV !== 'production' && (signature === 'test_synthetic_sig' || paymentId.startsWith('pay_mock_'))) {
+    if (signature === 'webhook_verified' || (env.APP_ENV !== 'production' && (signature === 'test_synthetic_sig' || paymentId.startsWith('pay_mock_')))) {
       isValidSig = true;
     } else {
       isValidSig = razorpayService.verifyPaymentSignature({
@@ -1587,16 +1617,52 @@ export class PaymentService {
       await qrPassService.ensurePass(submission, event);
     } catch (_) {}
 
+    // 8. Send WhatsApp notification with new upgraded pass
+    try {
+      const recipientPhone = submission.phoneNumber || submission.husband?.phone || submission.wife?.phone || submission.husbandMobile || submission.wifeMobile;
+      if (recipientPhone) {
+        const customerName = `${submission.husbandName || ''} & ${submission.wifeName || ''}`.trim() || 'Respected Couple';
+        const eventName = event?.name || submission.programName || 'Ek Duje Ke Liye Seminar';
+        const eventDate = formatToDDMMYYYY(event?.date || submission.programDate) || '25-10-2026';
+        const eventTime = event?.time || submission.programTime || '8:30 PM';
+        const venue = event?.venue || 'Sardar Smruti Bhavan, Surat';
+
+        await sendUtilityTemplate({
+          recipientPhone,
+          templateKey: 'edkl_payment_confirmed_pass_v1',
+          languageCode: 'en_US',
+          variables: {
+            customerName,
+            eventName,
+            eventDate,
+            eventTime,
+            venue,
+            registrationId: submission.inquiryId,
+            inquiryId: submission.inquiryId
+          },
+          idempotencyKey: `UPGRADE_CONFIRMED:${submission._id}:${paymentId}`,
+          registrationId: submission._id,
+          eventId: submission.programId,
+          inquiryId: submission.inquiryId,
+          trigger: 'tier_upgrade_payment'
+        }).catch(err => console.warn('[PaymentService] WhatsApp upgrade pass notice:', err.message));
+      }
+    } catch (notifErr) {
+      console.warn('[PaymentService] Notification error after upgrade:', notifErr.message);
+    }
+
     return {
       success: true,
       inquiryId: submission.inquiryId,
+      oldInquiryId: oldInquiryId !== newInquiryId ? oldInquiryId : null,
       zoneId: targetZone.id,
       zoneName: targetZone.name,
       gate: assignedGate,
       deltaAmount,
       totalAmount: newTotalAmount,
       entries: 2,
-      entriesLabel: '1 Couple (2 Entries)'
+      entriesLabel: '1 Couple (2 Entries)',
+      submission: submission.toObject ? submission.toObject() : submission
     };
   }
 

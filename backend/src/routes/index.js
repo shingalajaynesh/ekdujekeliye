@@ -62,6 +62,7 @@ rootRouter.use('/api/registrations', registrationRouter);
 
 // Payments & Ledger
 rootRouter.use('/api/payments', paymentRouter);
+rootRouter.use('/api/payment', paymentRouter);
 
 // Passes, Invitations & Attendee Feedback
 rootRouter.use('/api/passes', passRouter);

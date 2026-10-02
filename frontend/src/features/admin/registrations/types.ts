@@ -62,6 +62,36 @@ export interface CoupleContactInfo {
   wifePhone: string;
 }
 
+export const isMissingCouplePhoto = (sub: Partial<Submission>): boolean => {
+  const photo = sub.couplePhoto ? String(sub.couplePhoto).trim() : '';
+  const thumb = sub.photoThumbnailUrl ? String(sub.photoThumbnailUrl).trim() : '';
+
+  if (!photo && !thumb) return true;
+  if (photo.includes('sample_couple') || photo.includes('missing_couple')) return true;
+  if (thumb.includes('sample_couple') || thumb.includes('missing_couple')) return true;
+  if (photo.length < 5 && thumb.length < 5) return true;
+  return false;
+};
+
+export const getBestContactPhone = (sub: Partial<Submission>, preferredPhone?: string): string => {
+  const cleanPref = getCleanDigits(preferredPhone);
+  if (cleanPref && cleanPref.length === 10) return cleanPref;
+
+  const cleanPrimary = getCleanDigits(sub.phoneNumber);
+  if (cleanPrimary && cleanPrimary.length === 10) return cleanPrimary;
+
+  const cleanHusband = getCleanDigits(sub.husband?.phone || sub.husband?.mobile);
+  if (cleanHusband && cleanHusband.length === 10) return cleanHusband;
+
+  const cleanWife = getCleanDigits(sub.wife?.phone || sub.wife?.mobile);
+  if (cleanWife && cleanWife.length === 10) return cleanWife;
+
+  const cleanFallback = getCleanDigits((sub as any)?.phone || (sub as any)?.mobile);
+  if (cleanFallback && cleanFallback.length === 10) return cleanFallback;
+
+  return '';
+};
+
 export const getCoupleContactInfo = (sub: Submission): CoupleContactInfo => {
   const cleanPrimary = getCleanDigits(sub.phoneNumber);
   const cleanHusband = getCleanDigits(sub.husband?.phone || sub.husband?.mobile);
@@ -76,12 +106,12 @@ export const getCoupleContactInfo = (sub: Submission): CoupleContactInfo => {
     (distinctHusband && cleanWife)
   );
 
-  const husbandPhone = cleanHusband || cleanPrimary;
-  const wifePhone = cleanWife || (distinctHusband ? cleanPrimary : '');
+  const husbandPhone = cleanHusband || cleanPrimary || cleanWife;
+  const wifePhone = cleanWife || (distinctHusband ? cleanPrimary : (cleanHusband || cleanPrimary));
 
   return {
     cleanPrimary,
-    hasTwoDistinctNumbers: Boolean(hasTwo && husbandPhone && wifePhone && husbandPhone !== wifePhone),
+    hasTwoDistinctNumbers: Boolean(hasTwo && cleanHusband && cleanWife && cleanHusband !== cleanWife),
     husbandPhone,
     wifePhone
   };
@@ -111,7 +141,7 @@ https://www.ekdujekeliye.in/invitation/${sub.inquiryId}
 
 📲 સ્પેશિયલ વિનંતી:
 તમારું પર્સનલાઇઝ્ડ ઇન્વિટેશન કાર્ડ ડાઉનલોડ કરીને તમારા સોશિયલ મીડિયા (ઇન્સ્ટાગ્રામ) પર સ્ટોરી મૂકવા વિનંતી.
-સાથે @ekdujekeliye01 અને @manaslifecoach ને ટેગ / મેન્શન કરશો જેથી અમે તમને ફરીથી રિમેન્શન કરી શકીએ!
+સાથે @ekdujekeliye01 અને @manaslifecoach ને ટેગ / મેન્શન કરશો જેથી અમે તમને ફરીથી રિમેન્શન કરી શકીએ! 📸✨
 
 — ટીમ એક દુજે કે લિયે`
     : `નમસ્તે ${customerName},
@@ -136,8 +166,8 @@ https://www.ekdujekeliye.in/invitation/${sub.inquiryId}
 };
 
 export const getMissingPhotoWhatsAppUrl = (sub: Submission, targetPhone?: string): string => {
-  const digits = getCleanDigits(targetPhone || sub.phoneNumber);
-  if (!digits) return '#';
+  const digits = getBestContactPhone(sub, targetPhone);
+  if (!digits || digits.length < 10) return '#';
   const customerName = `${sub.husbandName || sub.husband?.name || ''} & ${sub.wifeName || sub.wife?.name || ''}`.trim() || 'કપલ';
 
   const text = `નમસ્તે ${customerName},

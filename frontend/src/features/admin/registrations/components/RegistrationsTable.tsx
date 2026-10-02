@@ -22,8 +22,10 @@ import {
   getWhatsAppMessageUrl,
   getMissingPhotoWhatsAppUrl,
   getCoupleContactInfo,
+  isMissingCouplePhoto,
   formatSubmissionTime
 } from '../types';
+import toast from 'react-hot-toast';
 
 interface RegistrationsTableProps {
   submissions: Submission[];
@@ -63,6 +65,7 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
   onUpgradeSubmission
 }) => {
   const [copiedRefId, setCopiedRefId] = React.useState<string | null>(null);
+  const [brokenPhotoMap, setBrokenPhotoMap] = React.useState<Record<string, boolean>>({});
 
   const handleCopyRef = (text: string, id: string) => {
     if (!text) return;
@@ -460,7 +463,7 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
                   <td className="px-4 py-3.5">
                     <div className="flex flex-col gap-1.5 items-start">
                       <div className="flex items-center gap-1.5">
-                        {sub.couplePhoto && sub.couplePhoto.trim().length > 5 && !sub.couplePhoto.includes('sample_couple') ? (
+                        {!isMissingCouplePhoto(sub) && !brokenPhotoMap[sub.inquiryId] ? (
                           <button
                             type="button"
                             onClick={() => {
@@ -479,21 +482,52 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
                               className="w-full h-full object-cover"
                               loading="lazy"
                               decoding="async"
-                              onError={(e) => {
-                                (e.target as HTMLImageElement).src = '/sample_couple.png';
+                              onError={() => {
+                                setBrokenPhotoMap((prev) => ({ ...prev, [sub.inquiryId]: true }));
                               }}
                             />
                           </button>
                         ) : (
-                          <a
-                            href={getMissingPhotoWhatsAppUrl(sub, husbandPhone)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="w-8 h-8 rounded-md bg-rose-50 hover:bg-rose-100 border-2 border-red-500 flex items-center justify-center text-red-600 shadow-2xs cursor-pointer hover:scale-110 active:scale-95 transition-transform"
-                            title={`Photo Missing: Click to request couple photo on WhatsApp (https://www.ekdujekeliye.in/photo/${sub.inquiryId})`}
-                          >
-                            <span className="text-base font-black leading-none text-red-600 select-none">?</span>
-                          </a>
+                          <div className="flex items-center gap-1">
+                            <a
+                              href={getMissingPhotoWhatsAppUrl(sub, husbandPhone)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => {
+                                const url = getMissingPhotoWhatsAppUrl(sub, husbandPhone);
+                                if (!url || url === '#' || url.includes('wa.me/91?')) {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  toast.error(`No valid mobile number found for ${sub.inquiryId} to request photo.`);
+                                }
+                              }}
+                              className="w-8 h-8 rounded-md bg-rose-50 hover:bg-rose-100 border-2 border-red-500 flex items-center justify-center text-red-600 shadow-2xs cursor-pointer hover:scale-110 active:scale-95 transition-transform"
+                              title={`Photo Missing: Click to request couple photo on WhatsApp from ${sub.husbandName || 'Husband'} (${husbandPhone || 'No Phone'})`}
+                            >
+                              <span className="text-base font-black leading-none text-red-600 select-none">?</span>
+                              {hasTwoDistinctNumbers && <span className="text-[8px] font-black ml-0.5">👨</span>}
+                            </a>
+                            {hasTwoDistinctNumbers && wifePhone && (
+                              <a
+                                href={getMissingPhotoWhatsAppUrl(sub, wifePhone)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => {
+                                  const url = getMissingPhotoWhatsAppUrl(sub, wifePhone);
+                                  if (!url || url === '#' || url.includes('wa.me/91?')) {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    toast.error(`No valid mobile number found for wife of ${sub.inquiryId} to request photo.`);
+                                  }
+                                }}
+                                className="w-8 h-8 rounded-md bg-rose-50 hover:bg-rose-100 border-2 border-red-500 flex items-center justify-center text-red-600 shadow-2xs cursor-pointer hover:scale-110 active:scale-95 transition-transform"
+                                title={`Photo Missing: Click to request couple photo on WhatsApp from ${sub.wifeName || 'Wife'} (${wifePhone})`}
+                              >
+                                <span className="text-base font-black leading-none text-red-600 select-none">?</span>
+                                <span className="text-[8px] font-black ml-0.5">👩</span>
+                              </a>
+                            )}
+                          </div>
                         )}
                         {sub.hasArchivedOriginal && (
                           <a

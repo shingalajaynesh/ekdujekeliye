@@ -22,7 +22,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   const [quickActionsOpen, setQuickActionsOpen] = useState(false);
 
   return (
-    <div className="flex bg-[#F8FAFC] min-h-screen text-slate-800 antialiased overflow-x-hidden w-full relative">
+    <div className="flex bg-[#F8FAFC] min-h-screen text-slate-800 antialiased w-full relative">
       {/* Dynamic Nav Sidebar (Shared between Normal, Staff, and Super Admin) */}
       <AdminSidebar
         mobileOpen={mobileSidebarOpen}
@@ -31,7 +31,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       />
 
       {/* Main Workspace Area */}
-      <div className="flex-grow lg:pl-64 flex flex-col min-h-screen w-full min-w-0">
+      <div className="flex-grow lg:pl-64 flex flex-col min-h-screen w-full min-w-0 overflow-x-hidden">
         {/* Test Environment Safety Banner */}
         {process.env.NODE_ENV !== 'production' && (
           <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-center text-xs font-bold text-amber-900 tracking-wide flex items-center justify-center gap-2 z-20">
@@ -81,7 +81,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
         </header>
 
         {/* Content View Container with Mobile Bottom Bar Clearance */}
-        <main className="p-3 sm:p-5 md:p-6 lg:p-8 space-y-6 flex-grow overflow-y-auto max-w-[1600px] mx-auto w-full min-w-0 pb-24 lg:pb-8">
+        <main className="p-3 sm:p-5 md:p-6 lg:p-8 space-y-6 flex-grow max-w-[1600px] mx-auto w-full min-w-0 pb-28 sm:pb-32 lg:pb-8">
           <AdminTopbar isSuperAdmin={isSuperAdmin} />
           <div className="w-full min-w-0">
             {children}

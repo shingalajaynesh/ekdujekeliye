@@ -6,6 +6,7 @@ import { useDirectPayment } from './hooks/useDirectPayment';
 import { PaymentHeader } from './components/PaymentHeader';
 import { PaymentSuccessCard } from './components/PaymentSuccessCard';
 import { PaymentPendingCard } from './components/PaymentPendingCard';
+import { UpgradePaymentCard } from './components/UpgradePaymentCard';
 import { PaymentFooter } from './components/PaymentFooter';
 import { PhonePeQrModal } from '../event-registration/components/PhonePeQrModal';
 
@@ -25,7 +26,12 @@ export function DirectPaymentPage() {
     isPhonePeEvent,
     openRazorpayCheckout,
     handlePayNow,
-    handleUnpaidTierChange
+    handleUnpaidTierChange,
+    isUpgradeFlow,
+    targetTier,
+    deltaAmount,
+    upgradedInquiryId,
+    handlePayUpgrade
   } = useDirectPayment();
 
   if (loading) {
@@ -67,8 +73,20 @@ export function DirectPaymentPage() {
     <div className="min-h-screen bg-[#FAF9F6] text-stone-900 flex flex-col justify-between font-sans">
       <PaymentHeader />
 
-      <main className="flex-grow max-w-xl mx-auto px-6 py-10 w-full z-10 flex flex-col justify-center">
-        {paySuccess || statusData.passAvailable ? (
+      <main className="flex-grow max-w-xl mx-auto px-4 sm:px-6 py-8 sm:py-10 w-full z-10 flex flex-col justify-center">
+        {isUpgradeFlow ? (
+          <UpgradePaymentCard
+            statusData={statusData}
+            coupleDisplayName={coupleDisplayName}
+            targetTier={targetTier}
+            deltaAmount={deltaAmount}
+            paying={paying}
+            error={error}
+            onPayUpgrade={handlePayUpgrade}
+            paySuccess={paySuccess}
+            upgradedInquiryId={upgradedInquiryId}
+          />
+        ) : paySuccess || statusData.passAvailable ? (
           <PaymentSuccessCard statusData={statusData} coupleDisplayName={coupleDisplayName} />
         ) : (
           <PaymentPendingCard

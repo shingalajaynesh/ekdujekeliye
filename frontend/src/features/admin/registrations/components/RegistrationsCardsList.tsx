@@ -23,8 +23,10 @@ import {
   getWhatsAppMessageUrl,
   getMissingPhotoWhatsAppUrl,
   getCoupleContactInfo,
+  isMissingCouplePhoto,
   formatSubmissionTime
 } from '../types';
+import toast from 'react-hot-toast';
 
 interface RegistrationsCardsListProps {
   submissions: Submission[];
@@ -62,6 +64,7 @@ export const RegistrationsCardsList: React.FC<RegistrationsCardsListProps> = ({
   onUpgradeSubmission
 }) => {
   const [copiedRefId, setCopiedRefId] = React.useState<string | null>(null);
+  const [brokenPhotoMap, setBrokenPhotoMap] = React.useState<Record<string, boolean>>({});
 
   const handleCopyRef = (text: string, id: string) => {
     if (!text) return;
@@ -280,7 +283,7 @@ export const RegistrationsCardsList: React.FC<RegistrationsCardsListProps> = ({
               {/* Row 3: Couple Information + Photo */}
               <div className="flex items-start gap-3 bg-slate-50/70 border border-slate-200/70 rounded-xl p-3">
                 <div className="flex flex-col items-center gap-1 flex-shrink-0">
-                  {sub.couplePhoto && sub.couplePhoto.trim().length > 5 && !sub.couplePhoto.includes('sample_couple') ? (
+                  {!isMissingCouplePhoto(sub) && !brokenPhotoMap[sub.inquiryId] ? (
                     <button
                       type="button"
                       onClick={() => {
@@ -299,22 +302,54 @@ export const RegistrationsCardsList: React.FC<RegistrationsCardsListProps> = ({
                         className="w-full h-full object-cover"
                         loading="lazy"
                         decoding="async"
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).src = '/sample_couple.png';
+                        onError={() => {
+                          setBrokenPhotoMap((prev) => ({ ...prev, [sub.inquiryId]: true }));
                         }}
                       />
                     </button>
                   ) : (
-                    <a
-                      href={getMissingPhotoWhatsAppUrl(sub, husbandPhone)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-14 h-14 rounded-xl bg-rose-50 hover:bg-rose-100 active:scale-95 border-2 border-red-500 flex flex-col items-center justify-center text-red-600 shadow-xs cursor-pointer transition-transform group"
-                      title={`Photo Missing: Click to request couple photo on WhatsApp (https://www.ekdujekeliye.in/photo/${sub.inquiryId})`}
-                    >
-                      <span className="text-2xl font-black leading-none text-red-600 group-hover:scale-110 transition-transform select-none">?</span>
-                      <span className="text-[8px] font-black uppercase tracking-tight text-red-600 mt-0.5 select-none">REQUEST</span>
-                    </a>
+                    <div className="flex flex-col items-center gap-1">
+                      <div className="flex items-center gap-1">
+                        <a
+                          href={getMissingPhotoWhatsAppUrl(sub, husbandPhone)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => {
+                            const url = getMissingPhotoWhatsAppUrl(sub, husbandPhone);
+                            if (!url || url === '#' || url.includes('wa.me/91?')) {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              toast.error(`No valid mobile number found for ${sub.inquiryId} to request photo.`);
+                            }
+                          }}
+                          className={`${hasTwoDistinctNumbers ? 'w-11 h-12' : 'w-14 h-14'} rounded-xl bg-rose-50 hover:bg-rose-100 active:scale-95 border-2 border-red-500 flex flex-col items-center justify-center text-red-600 shadow-xs cursor-pointer transition-transform group`}
+                          title={`Photo Missing: Click to request couple photo on WhatsApp from ${sub.husbandName || 'Husband'} (${husbandPhone || 'No Phone'})`}
+                        >
+                          <span className="text-xl font-black leading-none text-red-600 group-hover:scale-110 transition-transform select-none">?</span>
+                          <span className="text-[7.5px] font-black uppercase tracking-tight text-red-600 mt-0.5 select-none">{hasTwoDistinctNumbers ? 'REQ 👨' : 'REQUEST'}</span>
+                        </a>
+                        {hasTwoDistinctNumbers && wifePhone && (
+                          <a
+                            href={getMissingPhotoWhatsAppUrl(sub, wifePhone)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => {
+                              const url = getMissingPhotoWhatsAppUrl(sub, wifePhone);
+                              if (!url || url === '#' || url.includes('wa.me/91?')) {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                toast.error(`No valid mobile number found for wife of ${sub.inquiryId} to request photo.`);
+                              }
+                            }}
+                            className="w-11 h-12 rounded-xl bg-rose-50 hover:bg-rose-100 active:scale-95 border-2 border-red-500 flex flex-col items-center justify-center text-red-600 shadow-xs cursor-pointer transition-transform group"
+                            title={`Photo Missing: Click to request couple photo on WhatsApp from ${sub.wifeName || 'Wife'} (${wifePhone})`}
+                          >
+                            <span className="text-xl font-black leading-none text-red-600 group-hover:scale-110 transition-transform select-none">?</span>
+                            <span className="text-[7.5px] font-black uppercase tracking-tight text-red-600 mt-0.5 select-none">REQ 👩</span>
+                          </a>
+                        )}
+                      </div>
+                    </div>
                   )}
 
                   {sub.hasArchivedOriginal && (

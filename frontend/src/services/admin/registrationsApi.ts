@@ -204,6 +204,70 @@ export const registrationsApi = {
     return apiClient(`/api/submissions/${inquiryId}/sync-tier-code`, {
       method: 'POST'
     });
+  },
+
+  async createUpgradeOrder(
+    inquiryId: string,
+    targetZoneId: string
+  ): Promise<{
+    success: boolean;
+    orderId: string;
+    amount: number;
+    deltaAmount: number;
+    currency: string;
+    keyId: string;
+    inquiryId: string;
+    coupleName: string;
+    fromTier: string;
+    toTier: string;
+  }> {
+    return apiClient(`/api/payments/upgrade/create-order`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ inquiryId, targetZoneId })
+    });
+  },
+
+  async verifyUpgradePayment(data: {
+    inquiryId: string;
+    razorpay_order_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature: string;
+    targetZoneId?: string;
+  }): Promise<{
+    success: boolean;
+    inquiryId: string;
+    oldInquiryId?: string | null;
+    zoneId: string;
+    zoneName: string;
+    gate?: string;
+    deltaAmount: number;
+    totalAmount: number;
+    submission?: Submission;
+  }> {
+    return apiClient(`/api/payments/upgrade/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+  },
+
+  async updateUnpaidTier(
+    inquiryId: string,
+    targetZoneId: string
+  ): Promise<{
+    success: boolean;
+    inquiryId: string;
+    zoneId: string;
+    zoneName: string;
+    amount: number;
+    gate?: string;
+  }> {
+    return apiClient(`/api/payments/upgrade/update-unpaid-tier`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ inquiryId, targetZoneId })
+    });
   }
 };
 

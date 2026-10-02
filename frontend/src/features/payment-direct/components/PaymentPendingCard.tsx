@@ -54,7 +54,7 @@ export function PaymentPendingCard({
   useEffect(() => {
     if (!statusData?.inquiryId) return;
     let isMounted = true;
-    fetch(`/api/payment/upgrade/options/${encodeURIComponent(statusData.inquiryId)}`)
+    fetch(`/api/payments/upgrade/options/${encodeURIComponent(statusData.inquiryId)}`)
       .then((r) => r.json())
       .then((d) => {
         if (isMounted && d?.available && Array.isArray(d.upgrades)) {

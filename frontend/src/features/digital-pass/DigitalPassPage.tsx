@@ -1,15 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import { useDigitalPass } from './hooks/useDigitalPass';
 import { PassCard } from './components/PassCard';
 import { PassActions } from './components/PassActions';
 import { SaveToGalleryModal } from './components/SaveToGalleryModal';
-import { UpgradeTierModal } from './components/UpgradeTierModal';
 import { AlertTriangleIcon } from '../../components/Icons';
 
 export function DigitalPassPage() {
-  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const {
     inquiryId,
     pass,
@@ -92,8 +90,6 @@ export function DigitalPassPage() {
         downloadSuccess={downloadSuccess}
         onDownloadPass={handleDownloadPass}
         onDownloadInvitation={handleDownloadInvitation}
-        onUpgradeTier={() => setShowUpgradeModal(true)}
-        showUpgradeButton={Boolean(pass.zoneId || pass.isMegaEvent || pass.zoneName)}
       />
 
       {/* Save to Photos & Gallery Modal (Universal for Android & iOS) */}
@@ -104,17 +100,6 @@ export function DigitalPassPage() {
         passImageDataUrl={passImageDataUrl}
         inquiryId={pass.inquiryId}
         onTriggerDownload={triggerDirectDownload}
-      />
-
-      {/* Ticket Tier Upgrade Modal (Delta Difference Checkout) */}
-      <UpgradeTierModal
-        isOpen={showUpgradeModal}
-        onClose={() => setShowUpgradeModal(false)}
-        inquiryId={pass.inquiryId}
-        coupleName={pass.coupleName || 'Respected Couple'}
-        onUpgradeSuccess={() => {
-          window.location.reload();
-        }}
       />
 
       {/* Brand Watermark */}

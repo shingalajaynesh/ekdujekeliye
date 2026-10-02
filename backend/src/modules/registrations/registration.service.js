@@ -312,6 +312,43 @@ export class RegistrationService {
               existingByCouple.zoneId = selectedZone.id;
               existingByCouple.zoneName = selectedZone.name;
               existingByCouple.zonePrice = registrationPrice;
+
+              if (existingByCouple.payment) {
+                existingByCouple.payment.amount = registrationPrice;
+              }
+
+              // Auto-migrate tier prefix if zone changed on a zoned/mega event (e.g., HB -> WH)
+              if (program.isMegaEvent || program.hasZones) {
+                const zoneId = (selectedZone.id || '').toLowerCase();
+                let newTierCode = 'GN';
+                if (zoneId.includes('forever-love')) newTierCode = 'FL';
+                else if (zoneId.includes('beloved')) newTierCode = 'BL';
+                else if (zoneId.includes('pure-love')) newTierCode = 'PL';
+                else if (zoneId.includes('warm-hug')) newTierCode = 'WH';
+                else if (zoneId.includes('heartbeat')) newTierCode = 'HB';
+                else {
+                  newTierCode = (selectedZone.name || zoneId).replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || 'TR';
+                }
+
+                const currentParts = (existingByCouple.inquiryId || '').split('-');
+                const currentTierCode = currentParts.length === 3 && currentParts[0] === 'EKDL' ? currentParts[1] : null;
+
+                if (currentTierCode && currentTierCode !== newTierCode) {
+                  const counterKey = `inquiryNumber_${program.id}_${newTierCode}`;
+                  const padLength = selectedZone.capacity && selectedZone.capacity >= 1000 ? 4 : 3;
+
+                  for (let attempt = 0; attempt < 50; attempt++) {
+                    const counterVal = await getNextSequence(counterKey);
+                    const candidateId = `EKDL-${newTierCode}-${String(counterVal).padStart(padLength, '0')}`;
+                    const exists = await RegModel.findOne({ inquiryId: candidateId }).select('_id').lean();
+                    if (!exists) {
+                      existingByCouple.previousInquiryId = existingByCouple.inquiryId;
+                      existingByCouple.inquiryId = candidateId;
+                      break;
+                    }
+                  }
+                }
+              }
             }
 
             await existingByCouple.save();

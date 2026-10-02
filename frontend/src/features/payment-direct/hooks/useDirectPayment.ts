@@ -20,13 +20,29 @@ export function useDirectPayment() {
   const [redirectCountdown, setRedirectCountdown] = useState<number | null>(null);
   const [phonePeModalOpen, setPhonePeModalOpen] = useState(false);
 
+  // Upgrade Flow states
+  const [upgradeTargetZoneId, setUpgradeTargetZoneId] = useState<string | null>(null);
+  const [targetTier, setTargetTier] = useState<any | null>(null);
+  const [deltaAmount, setDeltaAmount] = useState(0);
+  const [upgradedInquiryId, setUpgradedInquiryId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const sp = new URLSearchParams(window.location.search);
+      const upg = sp.get('upgrade');
+      if (upg) {
+        setUpgradeTargetZoneId(upg);
+      }
+    }
+  }, []);
+
   useEffect(() => {
     if (!inquiryId) return;
     fetchStatus();
   }, [inquiryId]);
 
   useEffect(() => {
-    if (!statusData || paySuccess || statusData.passAvailable) return;
+    if (!statusData || paySuccess || statusData.passAvailable || upgradeTargetZoneId) return;
     if (statusData.isCompleted) {
       setRedirectCountdown(7);
       const timer = setInterval(() => {
@@ -45,7 +61,7 @@ export function useDirectPayment() {
       }, 1000);
       return () => clearInterval(timer);
     }
-  }, [statusData, paySuccess, router]);
+  }, [statusData, paySuccess, router, upgradeTargetZoneId]);
 
   const fetchStatus = async () => {
     try {
@@ -59,8 +75,39 @@ export function useDirectPayment() {
       }
       const data = await res.json();
       setStatusData(data);
-      if (data.passAvailable || data.paymentStatus === 'captured') {
-        setPaySuccess(true);
+
+      // Check if upgrade param is present in URL
+      const sp = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+      const targetZoneParam = sp ? sp.get('upgrade') : null;
+
+      if (targetZoneParam) {
+        setUpgradeTargetZoneId(targetZoneParam);
+        // Fetch upgrade delta details
+        try {
+          const upgRes = await fetch(`${API_BASE_URL}/api/payments/upgrade/options/${encodeURIComponent(inquiryId)}`);
+          if (upgRes.ok) {
+            const upgData = await upgRes.json();
+            if (upgData && Array.isArray(upgData.upgrades) && upgData.upgrades.length > 0) {
+              const matched = upgData.upgrades.find(
+                (u: any) => u.id === targetZoneParam || u.tierCode?.toLowerCase() === targetZoneParam.toLowerCase()
+              ) || upgData.upgrades[0];
+
+              if (matched) {
+                setTargetTier(matched);
+                const currentPaid = Number(data.amount || data.price || 0);
+                const isPaid = data.isPaid || data.passAvailable || data.paymentStatus === 'captured';
+                const delta = isPaid ? Math.max(0, matched.price - currentPaid) : matched.price;
+                setDeltaAmount(delta);
+              }
+            }
+          }
+        } catch (uErr) {
+          console.warn('[useDirectPayment] Could not load upgrade details:', uErr);
+        }
+      } else {
+        if (data.passAvailable || data.paymentStatus === 'captured') {
+          setPaySuccess(true);
+        }
       }
     } catch (err: any) {
       setError(err.message || 'Failed to retrieve payment information.');
@@ -203,10 +250,93 @@ export function useDirectPayment() {
     }
   };
 
+  const handlePayUpgrade = async () => {
+    if (!statusData || !targetTier) return;
+    setPaying(true);
+    setError(null);
+
+    try {
+      const orderRes = await fetch(`${API_BASE_URL}/api/payments/upgrade/create-order`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          inquiryId: statusData.inquiryId,
+          targetZoneId: targetTier.id
+        })
+      });
+
+      const orderData = await orderRes.json();
+      if (!orderRes.ok || !orderData.success) {
+        throw new Error(orderData.error || 'Failed to initialize upgrade checkout order.');
+      }
+
+      const opened = await openRazorpayModal({
+        keyId: orderData.keyId,
+        orderId: orderData.orderId,
+        amount: orderData.amount,
+        currency: orderData.currency || 'INR',
+        name: 'Ek Duje Ke Liye',
+        description: `Upgrade to ${targetTier.name} (Delta Difference)`,
+        prefill: {
+          name: coupleDisplayName,
+          contact: statusData.phoneNumber || ''
+        },
+        notes: {
+          inquiryId: statusData.inquiryId,
+          couple: coupleDisplayName,
+          toZoneId: targetTier.id
+        },
+        onSuccess: async (response) => {
+          try {
+            setPaying(true);
+            const verifyRes = await fetch(`${API_BASE_URL}/api/payments/upgrade/verify`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                inquiryId: statusData.inquiryId,
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+                targetZoneId: targetTier.id
+              })
+            });
+            const verifyData = await verifyRes.json();
+            if (verifyRes.ok && verifyData.success) {
+              setUpgradedInquiryId(verifyData.inquiryId);
+              setPaySuccess(true);
+              toast.success(`Pass successfully upgraded to ${verifyData.zoneName}!`);
+            } else {
+              throw new Error(verifyData.error || 'Upgrade verification failed.');
+            }
+          } catch (vErr: unknown) {
+            const msg = vErr instanceof Error ? vErr.message : 'Failed to finalize upgrade.';
+            setError(msg);
+          } finally {
+            setPaying(false);
+          }
+        },
+        onFailure: (err: any) => {
+          setError(err?.message || 'Upgrade payment was not completed.');
+          setPaying(false);
+        }
+      });
+
+      if (!opened) {
+        setPaying(false);
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error launching upgrade checkout.';
+      setError(msg);
+      setPaying(false);
+    }
+  };
+
   const coupleDisplayName =
     statusData?.husbandName && statusData?.wifeName
       ? `${statusData.husbandName} & ${statusData.wifeName} ${statusData.surname || ''}`.trim()
       : statusData?.coupleName || 'Registered Couple';
+
+  const isUpgradeFlow = Boolean(upgradeTargetZoneId && targetTier);
 
   return {
     inquiryId,
@@ -224,6 +354,11 @@ export function useDirectPayment() {
     isPhonePeEvent,
     openRazorpayCheckout,
     handlePayNow,
-    handleUnpaidTierChange
+    handleUnpaidTierChange,
+    isUpgradeFlow,
+    targetTier,
+    deltaAmount,
+    upgradedInquiryId,
+    handlePayUpgrade
   };
 }
