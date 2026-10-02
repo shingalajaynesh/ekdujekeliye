@@ -19,6 +19,11 @@ export interface CardNamingConfig {
   placeholder?: string;
   x?: number;
   y?: number;
+  boxX?: number;
+  boxY?: number;
+  boxWidth?: number;
+  boxHeight?: number;
+  maxWidth?: number;
   fontSize?: number;
   color?: string;
   align?: 'center' | 'left' | 'right';

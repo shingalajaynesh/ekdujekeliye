@@ -210,7 +210,11 @@ export function EventCardsManagerPage() {
         frameImageUrl: formFrameImageUrl.trim(),
         shareMessage: formShareMessage.trim(),
         isActive: formIsActive,
-        isDefault: formIsDefault
+        isDefault: formIsDefault,
+        ...(editingCard?.archGeometry ? { archGeometry: editingCard.archGeometry } : {}),
+        ...(editingCard?.namingConfig ? { namingConfig: editingCard.namingConfig } : {}),
+        ...(editingCard?.frameWidth ? { frameWidth: editingCard.frameWidth } : {}),
+        ...(editingCard?.frameHeight ? { frameHeight: editingCard.frameHeight } : {})
       };
 
       if (editingCard && editingCard._id) {

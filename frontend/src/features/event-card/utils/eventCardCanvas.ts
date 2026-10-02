@@ -48,6 +48,11 @@ export interface CardNamingConfig {
   placeholder?: string;
   x?: number;
   y?: number;
+  boxX?: number;
+  boxY?: number;
+  boxWidth?: number;
+  boxHeight?: number;
+  maxWidth?: number;
   fontSize?: number;
   color?: string;
   align?: 'center' | 'left' | 'right';
@@ -278,27 +283,49 @@ export async function renderEventCard({
     // 4. Draw frame overlay on top
     ctx.drawImage(frameImg, 0, 0, naturalW, naturalH);
 
-    // 4.5. Draw Couple Name / Inviter Name onto the Ribbon if provided
+    // 4.5. Draw Couple Name / Inviter Name onto the Ribbon inside the imaginary boundary box
     if (coupleName && coupleName.trim()) {
       const cleanName = coupleName.trim();
       const nameCfg = namingConfig || {};
-      const baseNameX = nameCfg.x !== undefined ? nameCfg.x : 880;
-      const baseNameY = nameCfg.y !== undefined ? nameCfg.y : 505;
-      const baseFontSize = nameCfg.fontSize || 34;
+      const baseNameX = nameCfg.x !== undefined ? nameCfg.x : 910;
+      const baseNameY = nameCfg.y !== undefined ? nameCfg.y : 470;
+      const baseBoxX = nameCfg.boxX !== undefined ? nameCfg.boxX : 750;
+      const baseBoxY = nameCfg.boxY !== undefined ? nameCfg.boxY : 452;
+      const baseBoxW = nameCfg.boxWidth !== undefined ? nameCfg.boxWidth : 320;
+      const baseBoxH = nameCfg.boxHeight !== undefined ? nameCfg.boxHeight : 36;
+      const baseMaxW = nameCfg.maxWidth !== undefined ? nameCfg.maxWidth : 310;
+      const baseFontSize = nameCfg.fontSize || 22;
 
       const nameX = baseNameX * scaleX;
       const nameY = baseNameY * scaleY;
-      const fontSize = Math.round(baseFontSize * Math.min(scaleX, scaleY));
+      const boxX = baseBoxX * scaleX;
+      const boxY = baseBoxY * scaleY;
+      const boxW = baseBoxW * scaleX;
+      const boxH = baseBoxH * scaleY;
+      const maxW = baseMaxW * scaleX;
 
       ctx.save();
-      ctx.font = `bold ${fontSize}px "Inter", "Noto Sans Gujarati", system-ui, sans-serif`;
+      // Define imaginary clipping box outline so text NEVER bleeds outside the red ribbon
+      ctx.beginPath();
+      ctx.rect(boxX, boxY, boxW, boxH);
+      ctx.clip();
+
+      // Dynamic font auto-shrink loop so any name fits cleanly inside maxW
+      let fontSize = Math.round(baseFontSize * Math.min(scaleX, scaleY));
+      ctx.font = `bold ${fontSize}px "Inter", "Noto Sans Gujarati", "Segoe UI", sans-serif`;
+
+      while (ctx.measureText(cleanName).width > maxW && fontSize > 12) {
+        fontSize -= 1;
+        ctx.font = `bold ${fontSize}px "Inter", "Noto Sans Gujarati", "Segoe UI", sans-serif`;
+      }
+
       ctx.fillStyle = nameCfg.color || '#FFFFFF';
       ctx.textAlign = (nameCfg.align as CanvasTextAlign) || 'center';
       ctx.textBaseline = 'middle';
 
       // Subtle drop shadow for crisp readability on any ribbon
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
-      ctx.shadowBlur = 6;
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
+      ctx.shadowBlur = 5;
       ctx.shadowOffsetX = 1;
       ctx.shadowOffsetY = 2;
 

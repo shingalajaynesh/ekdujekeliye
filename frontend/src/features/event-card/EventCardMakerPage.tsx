@@ -72,12 +72,41 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
 
   // Adjustment state
   const [coupleName, setCoupleName] = useState<string>('');
+  const [nameWarning, setNameWarning] = useState<string | null>(null);
   const [userZoom, setUserZoom] = useState<number>(1.0);
   const [userOffsetX, setUserOffsetX] = useState<number>(0);
   const [userOffsetY, setUserOffsetY] = useState<number>(0);
   const [userRotation, setUserRotation] = useState<number>(0);
   const [fitMode, setFitMode] = useState<'cover' | 'contain'>('cover');
   const [isAdjusting, setIsAdjusting] = useState<boolean>(false);
+
+  const MAX_COUPLE_WORDS = 4;
+  const MAX_COUPLE_CHARS = 32;
+
+  const handleCoupleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const rawVal = e.target.value;
+    if (!rawVal) {
+      setCoupleName('');
+      setNameWarning(null);
+      return;
+    }
+
+    if (rawVal.length > MAX_COUPLE_CHARS) {
+      setNameWarning(`મહત્તમ ${MAX_COUPLE_CHARS} અક્ષરો (Max ${MAX_COUPLE_CHARS} characters)`);
+      return;
+    }
+
+    const words = rawVal.trim().split(/\s+/).filter(Boolean);
+    if (words.length > MAX_COUPLE_WORDS) {
+      const clamped = words.slice(0, MAX_COUPLE_WORDS).join(' ');
+      setCoupleName(clamped);
+      setNameWarning(`મહત્તમ ${MAX_COUPLE_WORDS} શબ્દોની મર્યાદા છે (Max ${MAX_COUPLE_WORDS} words allowed)`);
+      return;
+    }
+
+    setNameWarning(null);
+    setCoupleName(rawVal);
+  };
 
   // Export / Download state
   const [canvasDataUrl, setCanvasDataUrl] = useState<string>('');
@@ -582,20 +611,38 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
             <label htmlFor="coupleNameInput" className="text-xs font-bold text-stone-800">
               {activeCard.namingConfig?.label || 'કપલનું નામ / તમારું નામ (Couple Name)'}
             </label>
-            <span className="text-[10px] text-stone-400 font-medium">(ઓપ્શનલ / Optional)</span>
+            <div className="flex items-center gap-1.5">
+              <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
+                coupleName.trim().split(/\s+/).filter(Boolean).length >= MAX_COUPLE_WORDS
+                  ? 'bg-amber-100 text-amber-800'
+                  : 'bg-stone-200/60 text-stone-500'
+              }`}>
+                {coupleName.trim() ? coupleName.trim().split(/\s+/).filter(Boolean).length : 0}/{MAX_COUPLE_WORDS} શબ્દો
+              </span>
+              <span className="text-[10px] text-stone-400 font-medium">(ઓપ્શનલ)</span>
+            </div>
           </div>
           <input
             id="coupleNameInput"
             type="text"
             value={coupleName}
-            onChange={(e) => setCoupleName(e.target.value)}
+            onChange={handleCoupleNameChange}
             placeholder={activeCard.namingConfig?.placeholder || 'દા.ત. શૈલેષ & રેશ્મા (Shailesh & Reshma)'}
-            maxLength={45}
-            className="w-full bg-white border border-stone-300 focus:border-rose-600 focus:ring-1 focus:ring-rose-600 rounded-xl px-3 py-2 text-xs font-semibold text-stone-900 placeholder:text-stone-400 outline-none transition-all shadow-2xs"
+            maxLength={MAX_COUPLE_CHARS}
+            className={`w-full bg-white border rounded-xl px-3 py-2 text-xs font-semibold text-stone-900 placeholder:text-stone-400 outline-none transition-all shadow-2xs ${
+              nameWarning ? 'border-amber-400 focus:border-amber-500 focus:ring-1 focus:ring-amber-400' : 'border-stone-300 focus:border-rose-600 focus:ring-1 focus:ring-rose-600'
+            }`}
           />
-          <p className="text-[10px] text-stone-400 font-medium leading-tight">
-            નામ તમારા કાર્ડ પર પ્રિન્ટ થશે. જો કાર્ડ પર નામ ન જોઈતું હોય, તો આ બોક્સ ખાલી રાખી શકો છો.
-          </p>
+          {nameWarning ? (
+            <p className="text-[10px] text-amber-700 font-semibold leading-tight flex items-center gap-1 animate-in fade-in">
+              <span>⚠️</span>
+              <span>{nameWarning}</span>
+            </p>
+          ) : (
+            <p className="text-[10px] text-stone-500 font-medium leading-tight">
+              મહત્તમ 4 શબ્દો. નામ લાલ રિબનની અંદર જ ઓટો-ફિટ થઈને સુંદર રીતે પ્રિન્ટ થશે.
+            </p>
+          )}
         </div>
 
         {/* Upload & Progress Section */}
