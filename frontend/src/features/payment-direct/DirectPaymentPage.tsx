@@ -97,7 +97,6 @@ export function DirectPaymentPage() {
             redirectCountdown={redirectCountdown}
             handlePayNow={handlePayNow}
             isPhonePeEvent={isPhonePeEvent}
-            onTierChange={handleUnpaidTierChange}
           />
         )}
       </main>
