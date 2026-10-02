@@ -1516,3 +1516,20 @@ export const adminUpgradeRegistration = async (req, res) => {
     });
   }
 };
+
+export const syncRegistrationTierCode = async (req, res) => {
+  const { inquiryId } = req.params;
+  try {
+    const result = await paymentService.syncTierInquiryId({ inquiryId, adminUser: req.user });
+    clearSubmissionsCache();
+    invalidateRegistrationMediaCache(inquiryId);
+    if (result.newInquiryId) {
+      invalidateRegistrationMediaCache(result.newInquiryId);
+    }
+    return res.json(result);
+  } catch (err) {
+    console.error('[syncRegistrationTierCode] Error:', err);
+    return res.status(err.status || 500).json({ error: err.message || 'Failed to sync registration tier ID.' });
+  }
+};
+

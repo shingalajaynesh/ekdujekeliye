@@ -144,6 +144,7 @@ export function getAvailableUpgradeOptions({ event, registration }) {
         name: z.name,
         price: zPrice,
         deltaAmount,
+        tierCode: resolveTierCode(z),
         gate: z.gate || '',
         badge: z.badge || '',
         description: z.description || '',
@@ -157,13 +158,22 @@ export function getAvailableUpgradeOptions({ event, registration }) {
     })
     .sort((a, b) => a.price - b.price);
 
+  const currentTierCode = extractTierCodeFromInquiryId(registration.inquiryId);
+  const expectedTierCode = resolveTierCode(currentZone || { id: registration.zoneId, name: registration.zoneName });
+  const hasTierCodeMismatch = Boolean(currentTierCode && expectedTierCode && currentTierCode !== expectedTierCode);
+
   return {
     available: eligibleUpgrades.length > 0,
     inquiryId: registration.inquiryId,
+    previousInquiryId: registration.previousInquiryId || null,
     isPaid,
+    currentTierCode,
+    expectedTierCode,
+    hasTierCodeMismatch,
     currentTier: {
       id: registration.zoneId || currentZone?.id || null,
       name: registration.zoneName || currentZone?.name || 'Standard',
+      tierCode: expectedTierCode,
       paidAmount: currentPaid,
       basePrice: currentBasePrice,
       gate: registration.gate || currentZone?.gate || ''
@@ -172,4 +182,39 @@ export function getAvailableUpgradeOptions({ event, registration }) {
     entriesLabel: '1 Couple (2 Entries)',
     upgrades: eligibleUpgrades
   };
+}
+
+/**
+ * Resolves standard 2-letter uppercase tier code for a zone:
+ * - Forever Love -> FL
+ * - Beloved -> BL
+ * - Pure Love -> PL
+ * - Warm Hug -> WH
+ * - Heartbeat C -> HC
+ * - Heartbeat D -> HD
+ * - Heartbeat -> HB
+ */
+export function resolveTierCode(zone) {
+  if (!zone) return 'GN';
+  const zoneId = (zone.id || '').toLowerCase();
+  const zoneName = (zone.name || '').toLowerCase();
+
+  if (zoneId.includes('forever-love') || zoneName.includes('forever love')) return 'FL';
+  if (zoneId.includes('beloved') || zoneName.includes('beloved')) return 'BL';
+  if (zoneId.includes('pure-love') || zoneName.includes('pure love')) return 'PL';
+  if (zoneId.includes('warm-hug') || zoneName.includes('warm hug')) return 'WH';
+  if (zoneId.includes('heartbeat-c') || zoneName.includes('heartbeat c')) return 'HC';
+  if (zoneId.includes('heartbeat-d') || zoneName.includes('heartbeat d')) return 'HD';
+  if (zoneId.includes('heartbeat') || zoneName.includes('heartbeat')) return 'HB';
+
+  return (zone.name || zone.id || 'GN').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || 'TR';
+}
+
+/**
+ * Extracts current tier code from an existing inquiry ID (e.g. EKDL-HB-0094 -> HB)
+ */
+export function extractTierCodeFromInquiryId(inquiryId) {
+  if (!inquiryId || typeof inquiryId !== 'string') return null;
+  const match = inquiryId.trim().match(/^EKDL-([A-Z0-9]+)-\d+$/i);
+  return match ? match[1].toUpperCase() : null;
 }

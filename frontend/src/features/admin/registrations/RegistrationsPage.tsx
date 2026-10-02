@@ -441,7 +441,13 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
         }}
         onSuccess={(updatedSub) => {
           setSubmissions((prev) =>
-            prev.map((s) => (s.inquiryId === updatedSub.inquiryId ? updatedSub : s))
+            prev.map((s) =>
+              s._id === updatedSub._id ||
+              s.inquiryId === updatedSub.inquiryId ||
+              (updatedSub.previousInquiryId && s.inquiryId === updatedSub.previousInquiryId)
+                ? updatedSub
+                : s
+            )
           );
           fetchList(currentPage);
           fetchOverviewStats();
@@ -456,7 +462,13 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
         isSuperAdmin={role === 'superadmin'}
         onSuccess={(updatedSub) => {
           setSubmissions((prev) =>
-            prev.map((s) => (s.inquiryId === updatedSub.inquiryId ? updatedSub : s))
+            prev.map((s) =>
+              s._id === updatedSub._id ||
+              s.inquiryId === updatedSub.inquiryId ||
+              (updatedSub.previousInquiryId && s.inquiryId === updatedSub.previousInquiryId)
+                ? updatedSub
+                : s
+            )
           );
           fetchList(currentPage);
           fetchOverviewStats();

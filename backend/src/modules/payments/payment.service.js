@@ -11,9 +11,17 @@ import { sendUtilityTemplate } from '../../integrations/whatsapp/whatsapp.servic
 import { communicationSchedulerService } from '../../services/communicationScheduler.service.js';
 import { formatToDDMMYYYY } from '../../utils/dateFormat.js';
 import { getOct25Database, resolveModelsForEvent } from '../../db/megaEventDb.js';
+import { Pass } from '../../models/Pass.js';
+import { getNextSequence } from '../../models/Counter.js';
+import { invalidateRegistrationMediaCache } from '../media/media.controller.js';
 import { TransactionReadinessPolicy } from '../../policies/transactionReadiness.policy.js';
 import { resolveAuthoritativePrice } from '../../policies/capacity.policy.js';
-import { validateUpgradeEligibility, getAvailableUpgradeOptions } from '../../policies/upgrade.policy.js';
+import {
+  validateUpgradeEligibility,
+  getAvailableUpgradeOptions,
+  resolveTierCode,
+  extractTierCodeFromInquiryId
+} from '../../policies/upgrade.policy.js';
 import { env } from '../../config/env.js';
 
 export class PaymentService {
@@ -1125,6 +1133,71 @@ export class PaymentService {
   }
 
   /**
+   * Automatically migrates inquiry ID if target tier code differs from current inquiry ID tier code.
+   * e.g. EKDL-HB-0094 -> EKDL-WH-XXXX when upgrading from Heartbeat to Warm Hug.
+   * Preserves previousInquiryId so all existing links (pass, payment, invite) continue to work flawlessly.
+   */
+  async _maybeMigrateInquiryIdForNewTier({ submission, event, targetZone, RegModel, EvtModel }) {
+    if (!submission || !event || !targetZone) return submission.inquiryId;
+
+    const oldInquiryId = submission.inquiryId;
+    const currentTierCode = extractTierCodeFromInquiryId(oldInquiryId);
+    const targetTierCode = resolveTierCode(targetZone);
+
+    const isZonedInquiry = Boolean(currentTierCode) || Boolean(event.isMegaEvent || event.hasZones);
+    const codeChanged = Boolean(currentTierCode && targetTierCode && currentTierCode !== targetTierCode);
+
+    if (!isZonedInquiry || !codeChanged) {
+      return oldInquiryId;
+    }
+
+    const counterKey = `inquiryNumber_${event.id}_${targetTierCode}`;
+    const padLength = targetZone.capacity && targetZone.capacity >= 1000 ? 4 : 3;
+
+    let newInquiryId = null;
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const counterVal = await getNextSequence(counterKey);
+      const candidateId = `EKDL-${targetTierCode}-${String(counterVal).padStart(padLength, '0')}`;
+      const exists = await RegModel.findOne({ inquiryId: candidateId }).select('_id').lean();
+      if (!exists) {
+        newInquiryId = candidateId;
+        break;
+      }
+    }
+
+    if (!newInquiryId) {
+      console.warn(`[PaymentService] Could not generate unique inquiry ID for tier ${targetTierCode}, retaining ${oldInquiryId}`);
+      return oldInquiryId;
+    }
+
+    // Assign new inquiryId and record previousInquiryId
+    submission.previousInquiryId = oldInquiryId;
+    submission.inquiryId = newInquiryId;
+
+    // Update Pass collection
+    await Pass.updateMany(
+      { inquiryId: oldInquiryId },
+      { $set: { inquiryId: newInquiryId, zoneId: targetZone.id, zoneName: targetZone.name } }
+    ).catch(() => {});
+
+    // Update Payment collection
+    const PmtModel = RegModel.db?.models?.Payment || Payment;
+    await PmtModel.updateMany(
+      { inquiryId: oldInquiryId },
+      { $set: { inquiryId: newInquiryId } }
+    ).catch(() => {});
+
+    // Invalidate media caches for both old and new ID
+    try {
+      invalidateRegistrationMediaCache(oldInquiryId);
+      invalidateRegistrationMediaCache(newInquiryId);
+    } catch (_) {}
+
+    console.log(`[PaymentService] Auto-migrated inquiry ID from ${oldInquiryId} to ${newInquiryId} (${currentTierCode} -> ${targetTierCode})`);
+    return newInquiryId;
+  }
+
+  /**
    * Update tier for UNPAID registration (In-place switch without delta payment)
    */
   async updateUnpaidTier({ inquiryId, customerToken, targetZoneId }) {
@@ -1175,11 +1248,23 @@ export class PaymentService {
     submission.payment.amount = Number(targetZone.price);
     submission.payment.razorpayOrderId = null; // Clear stale order to force fresh checkout
 
+    // Auto-migrate registration ID if tier code changed (e.g. EKDL-HB-0094 -> EKDL-WH-XXXX)
+    const oldInquiryId = submission.inquiryId;
+    const newInquiryId = await this._maybeMigrateInquiryIdForNewTier({
+      submission,
+      event,
+      targetZone,
+      RegModel,
+      EvtModel: isOct25 ? getOct25Database().Event : Event
+    });
+
     await submission.save();
 
     return {
       success: true,
       inquiryId: submission.inquiryId,
+      previousInquiryId: submission.previousInquiryId || undefined,
+      oldInquiryId: oldInquiryId !== newInquiryId ? oldInquiryId : undefined,
       zoneId: targetZone.id,
       zoneName: targetZone.name,
       amount: Number(targetZone.price),
@@ -1432,6 +1517,28 @@ export class PaymentService {
     submission.invitationHash = null;
     submission.invitationCardUrl = null;
 
+    // Auto-migrate registration ID if tier code changed (e.g. EKDL-HB-0094 -> EKDL-WH-XXXX)
+    const oldInquiryId = submission.inquiryId;
+    const newInquiryId = await this._maybeMigrateInquiryIdForNewTier({
+      submission,
+      event,
+      targetZone,
+      RegModel,
+      EvtModel
+    });
+
+    // Update zone bookedInquiryIds with new ID if changed
+    if (oldInquiryId !== newInquiryId && fromZoneId && event.hasZones) {
+      await EvtModel.updateOne(
+        { _id: event._id, 'zones.id': fromZoneId },
+        { $pull: { 'zones.$.bookedInquiryIds': oldInquiryId } }
+      ).catch(() => {});
+      await EvtModel.updateOne(
+        { _id: event._id, 'zones.id': targetZone.id },
+        { $addToSet: { 'zones.$.bookedInquiryIds': newInquiryId } }
+      ).catch(() => {});
+    }
+
     if (!submission.upgradeHistory) {
       submission.upgradeHistory = [];
     }
@@ -1441,6 +1548,8 @@ export class PaymentService {
       fromZoneName: notes.fromZoneName || submission.zoneName || 'Previous Tier',
       toZoneId: targetZone.id,
       toZoneName: targetZone.name,
+      oldInquiryId: oldInquiryId !== newInquiryId ? oldInquiryId : null,
+      newInquiryId,
       deltaAmount,
       previousAmount,
       newAmount: newTotalAmount,
@@ -1613,6 +1722,28 @@ export class PaymentService {
     submission.invitationHash = null;
     submission.invitationCardUrl = null;
 
+    // Auto-migrate registration ID if tier code changed (e.g. EKDL-HB-0094 -> EKDL-WH-XXXX)
+    const oldInquiryId = submission.inquiryId;
+    const newInquiryId = await this._maybeMigrateInquiryIdForNewTier({
+      submission,
+      event,
+      targetZone,
+      RegModel,
+      EvtModel
+    });
+
+    // Update zone bookedInquiryIds with new ID if changed
+    if (oldInquiryId !== newInquiryId && fromZoneId && event.hasZones) {
+      await EvtModel.updateOne(
+        { _id: event._id, 'zones.id': fromZoneId },
+        { $pull: { 'zones.$.bookedInquiryIds': oldInquiryId } }
+      ).catch(() => {});
+      await EvtModel.updateOne(
+        { _id: event._id, 'zones.id': targetZone.id },
+        { $addToSet: { 'zones.$.bookedInquiryIds': newInquiryId } }
+      ).catch(() => {});
+    }
+
     const paymentId = utr ? String(utr).trim().toUpperCase() : `ADMIN-${paymentMode.toUpperCase()}-${Date.now()}`;
     const orderId = `UPG-ADMIN-${Date.now()}`;
 
@@ -1625,6 +1756,8 @@ export class PaymentService {
       fromZoneName,
       toZoneId: targetZone.id,
       toZoneName: targetZone.name,
+      oldInquiryId: oldInquiryId !== newInquiryId ? oldInquiryId : null,
+      newInquiryId,
       deltaAmount,
       previousAmount: currentPaid,
       newAmount: finalAmount,
@@ -1682,6 +1815,8 @@ export class PaymentService {
       success: true,
       submission: submission.toObject ? submission.toObject() : submission,
       inquiryId: submission.inquiryId,
+      previousInquiryId: submission.previousInquiryId,
+      oldInquiryId: oldInquiryId !== newInquiryId ? oldInquiryId : undefined,
       zoneId: targetZone.id,
       zoneName: targetZone.name,
       gate: assignedGate,
@@ -1690,6 +1825,64 @@ export class PaymentService {
       entries: 2,
       entriesLabel: '1 Couple (2 Entries)',
       message: `Successfully upgraded to ${targetZone.name}.`
+    };
+  }
+
+  /**
+   * Reconciles and repairs any registration whose inquiryId prefix does not match its assigned zone
+   * (e.g. EKDL-HB-0094 assigned to Warm Hug -> migrates to EKDL-WH-XXXX and sets previousInquiryId: EKDL-HB-0094)
+   */
+  async syncTierInquiryId({ inquiryId, adminUser }) {
+    if (!inquiryId) {
+      throw new Error('Inquiry ID is required.');
+    }
+
+    const { submission, event, isOct25, EvtModel } = await this._resolveRegistrationAndEvent(inquiryId);
+    const RegModel = isOct25 ? getOct25Database().Registration : Registration;
+
+    if (!submission.zoneId && !submission.zoneName) {
+      return { success: false, message: 'Registration does not have an assigned zone.', submission };
+    }
+
+    const currentZone = event.zones?.find(z => z.id === submission.zoneId || z.name?.toLowerCase() === submission.zoneName?.toLowerCase()) || null;
+    if (!currentZone) {
+      return { success: false, message: 'Matching event zone not found.', submission };
+    }
+
+    const oldInquiryId = submission.inquiryId;
+    const currentTierCode = extractTierCodeFromInquiryId(oldInquiryId);
+    const targetTierCode = resolveTierCode(currentZone);
+
+    if (!currentTierCode || currentTierCode === targetTierCode) {
+      return {
+        success: true,
+        alreadySynced: true,
+        inquiryId: oldInquiryId,
+        tierCode: currentTierCode,
+        message: 'Registration ID prefix already matches assigned zone.'
+      };
+    }
+
+    const newInquiryId = await this._maybeMigrateInquiryIdForNewTier({
+      submission,
+      event,
+      targetZone: currentZone,
+      RegModel,
+      EvtModel
+    });
+
+    await submission.save();
+
+    return {
+      success: true,
+      migrated: true,
+      oldInquiryId,
+      newInquiryId,
+      previousInquiryId: submission.previousInquiryId,
+      zoneName: currentZone.name,
+      tierCode: targetTierCode,
+      submission: submission.toObject ? submission.toObject() : submission,
+      message: `Successfully migrated Registration ID from ${oldInquiryId} to ${newInquiryId} (${currentTierCode} -> ${targetTierCode}).`
     };
   }
 }

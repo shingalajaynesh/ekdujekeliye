@@ -189,6 +189,22 @@ export const registrationsApi = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data)
     });
+  },
+
+  async syncTierCode(
+    inquiryId: string
+  ): Promise<{
+    success: boolean;
+    migrated: boolean;
+    oldInquiryId: string;
+    newInquiryId: string;
+    submission: Submission;
+    message: string;
+  }> {
+    return apiClient(`/api/submissions/${inquiryId}/sync-tier-code`, {
+      method: 'POST'
+    });
   }
 };
+
 

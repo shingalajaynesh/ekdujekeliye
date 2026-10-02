@@ -8,7 +8,8 @@ import {
   SparklesIcon,
   WhatsappIcon,
   CheckIcon,
-  UsersIcon
+  UsersIcon,
+  CopyIcon
 } from '../../../../components/Icons';
 import { formatToDDMMYYYY } from '../../../../utils/dateFormat';
 import toast from 'react-hot-toast';
@@ -30,6 +31,7 @@ export const AdminUpgradeTierModal: React.FC<AdminUpgradeTierModalProps> = ({
 }) => {
   const [loading, setLoading] = useState(false);
   const [upgrading, setUpgrading] = useState(false);
+  const [syncingId, setSyncingId] = useState(false);
   const [optionsData, setOptionsData] = useState<UpgradeOptionsResponse | null>(null);
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null);
 
@@ -39,7 +41,7 @@ export const AdminUpgradeTierModal: React.FC<AdminUpgradeTierModalProps> = ({
   const [adminNotes, setAdminNotes] = useState('');
   const [waiveDelta, setWaiveDelta] = useState(false);
   const [forceCapacityOverride, setForceCapacityOverride] = useState(false);
-  const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedLink, setCopiedLink] = useState<'pass' | 'payment' | false>(false);
 
   const fetchUpgradeOptions = useCallback(async () => {
     if (!submission?.inquiryId) return;
@@ -93,16 +95,41 @@ export const AdminUpgradeTierModal: React.FC<AdminUpgradeTierModalProps> = ({
       : selectedTier.price
     : 0;
 
-  // Direct Attendee Self-Upgrade Payment Link
-  const upgradePassUrl = typeof window !== 'undefined'
-    ? `${window.location.origin}/pass/${submission.inquiryId}`
-    : `https://www.ekdujekeliye.in/pass/${submission.inquiryId}`;
+  // Direct URLs
+  const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://www.ekdujekeliye.in';
+  const upgradePassUrl = `${baseUrl}/pass/${submission.inquiryId}`;
+  const directPaymentUrl = `${baseUrl}/payment/${submission.inquiryId}`;
 
   const getWhatsAppUpgradeMessageUrl = () => {
     if (!cleanPhone) return '#';
-    const tierName = selectedTier?.name || 'Higher Tier';
-    const deltaText = isPaid ? `₹${deltaAmount}` : `₹${selectedTier?.price || 0}`;
-    const text = `નમસ્તે ${coupleName},
+    const tierName = selectedTier?.name || submission.zoneName || 'Warm Hug';
+    const deltaText = isPaid ? `₹${deltaAmount}` : `₹${selectedTier?.price || submission.zonePrice || 0}`;
+
+    let text = '';
+    if (!isPaid) {
+      // Unpaid reminder with direct payment link (matches official WhatsApp template)
+      text = `નમસ્તે ${coupleName},
+
+એક દુજે કે લિયે સેમિનારમાં આપનું હાર્દિક સ્વાગત છે. આપનું Ek Duje Ke Liye - World Record Couple Seminar માટેનું રજીસ્ટ્રેશન સફળતાપૂર્વક સ્વીકારવામાં આવ્યું છે.
+(Welcome to Ek Duje Ke Liye. Your registration for Ek Duje Ke Liye - World Record Couple Seminar has been received.)
+
+📌 રજીસ્ટ્રેશન વિગત (Details):
+• Registration ID: ${submission.inquiryId}
+• Date (તારીખ): ${formatToDDMMYYYY(submission.programDate)}
+• Time (સમય): ${submission.programTime || '1:30 PM'}
+• Venue (સ્થળ): ${(submission as any).venue || 'Surat'}
+• Fee (ફી): ${deltaText} (1 Couple = 2 Entries)
+
+આપનો કપલ પાસ કન્ફર્મ કરવા માટે કૃપા કરીને નીચે આપેલી લિંક પર ક્લિક કરીને પેમેન્ટ પૂર્ણ કરવા નમ્ર વિનંતી છે.
+👉 ${directPaymentUrl}
+(Kindly complete your payment using the link above to confirm your couple pass.)
+
+આભાર (Thank You),
+એક દુજે કે લિયે (Ek Duje Ke Liye)`;
+    } else {
+      // Paid attendee tier upgrade notification
+      text = `નમસ્તે ${coupleName},
+
 એક દુજે કે લિયે સેમિનાર (${submission.inquiryId}) માટે તમારા ટિકિટ ટાયરને "${tierName}" માં અપગ્રેડ કરવાની વિનંતી તૈયાર છે.
 
 ✨ અપગ્રેડ વિગતો (Upgrade Details):
@@ -114,15 +141,40 @@ export const AdminUpgradeTierModal: React.FC<AdminUpgradeTierModalProps> = ({
 
 આભાર,
 ટીમ એક દુજે કે લિયે`;
+    }
     return `https://wa.me/91${cleanPhone}?text=${encodeURIComponent(text)}`;
   };
 
-  const handleCopyLink = () => {
+  const handleCopyLink = (type: 'pass' | 'payment') => {
+    const url = type === 'pass' ? upgradePassUrl : directPaymentUrl;
     if (navigator.clipboard) {
-      navigator.clipboard.writeText(upgradePassUrl);
-      setCopiedLink(true);
-      toast.success('Pass & Upgrade link copied to clipboard!');
+      navigator.clipboard.writeText(url);
+      setCopiedLink(type);
+      toast.success(`${type === 'pass' ? 'Digital Pass' : 'Payment'} link copied to clipboard!`);
       setTimeout(() => setCopiedLink(false), 3000);
+    }
+  };
+
+  const handleSyncRegistrationId = async () => {
+    if (!submission?.inquiryId) return;
+    try {
+      setSyncingId(true);
+      const res = await registrationsApi.syncTierCode(submission.inquiryId);
+      if (res && res.success) {
+        toast.success(res.message || `Updated Registration ID to ${res.newInquiryId}`);
+        if (res.submission) {
+          onSuccess(res.submission);
+        }
+        await fetchUpgradeOptions();
+      } else {
+        toast.error(res?.message || 'Failed to sync tier registration code.');
+      }
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to sync registration tier ID.';
+      console.error('[AdminUpgradeTierModal] Sync tier ID error:', err);
+      toast.error(message);
+    } finally {
+      setSyncingId(false);
     }
   };
 
@@ -180,17 +232,21 @@ export const AdminUpgradeTierModal: React.FC<AdminUpgradeTierModalProps> = ({
         {/* Modal Header */}
         <div className="p-4 sm:p-5 bg-[#FAF9F6] border-b border-stone-200 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <span className="px-2.5 py-1 rounded-xl bg-amber-500 text-stone-950 font-mono font-black text-xs tracking-wider shadow-xs">
-              {submission.inquiryId}
-            </span>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="font-extrabold text-stone-900 text-base leading-tight">Upgrade Ticket Tier</h3>
+                <span className="px-2.5 py-1 rounded-xl bg-amber-500 text-stone-950 font-mono font-black text-xs tracking-wider shadow-xs">
+                  {submission.inquiryId}
+                </span>
+                {submission.previousInquiryId && (
+                  <span className="px-2 py-0.5 rounded-lg bg-stone-200 text-stone-600 font-mono font-bold text-[10px]" title="Previous inquiry ID before upgrade">
+                    ex: {submission.previousInquiryId}
+                  </span>
+                )}
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-100 text-rose-800 border border-rose-200">
                   Admin Control
                 </span>
               </div>
-              <p className="text-[11px] text-stone-500 font-medium">
+              <p className="text-[11px] text-stone-500 font-medium mt-1">
                 {coupleName} • {formatToDDMMYYYY(submission.programDate)}
               </p>
             </div>
@@ -206,7 +262,7 @@ export const AdminUpgradeTierModal: React.FC<AdminUpgradeTierModalProps> = ({
 
         {/* Attendee Status & 2-Entry Couple Badge Ribbon */}
         <div className="bg-gradient-to-r from-amber-50/90 via-stone-50 to-amber-50/90 px-4 sm:px-5 py-3 border-b border-stone-200 flex flex-wrap items-center justify-between gap-2.5 text-xs">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <span className="text-[10px] font-bold text-stone-500 uppercase tracking-wider">Current Tier:</span>
             <span className="px-2 py-0.5 rounded-lg bg-white border border-stone-300 text-stone-900 font-extrabold text-[11px] shadow-2xs">
               {submission.zoneName || 'Standard Tier'} (₹{currentPaid})
@@ -231,6 +287,47 @@ export const AdminUpgradeTierModal: React.FC<AdminUpgradeTierModalProps> = ({
         {/* Modal Body */}
         <form onSubmit={handleConfirmUpgrade} className="p-4 sm:p-6 overflow-y-auto space-y-5 text-xs text-stone-700">
           
+          {/* Tier Code Mismatch Banner (e.g. EKDL-HB-0094 in Warm Hug WH) */}
+          {optionsData?.hasTierCodeMismatch && (
+            <div className="p-4 bg-amber-500/10 border-2 border-amber-500/40 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
+              <div className="flex items-start gap-2.5">
+                <span className="text-xl">⚠️</span>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h4 className="font-black text-amber-950 text-xs">Registration Code Mismatch Detected</h4>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-amber-200 text-amber-900 border border-amber-300">
+                      {optionsData.currentTierCode} ➔ {optionsData.expectedTierCode}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-amber-900/90 mt-0.5">
+                    Attendee is assigned to <strong>{optionsData.currentTier?.name}</strong> (code: <code>{optionsData.expectedTierCode}</code>), but their ID is <strong>{submission.inquiryId}</strong> (code: <code>{optionsData.currentTierCode}</code>).
+                  </p>
+                  <p className="text-[10px] text-stone-500 mt-0.5">
+                    Click below to sync their registration code. All existing WhatsApp pass and payment links will continue to work seamlessly!
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleSyncRegistrationId}
+                disabled={syncingId}
+                className="px-3.5 py-2 bg-gradient-to-r from-amber-600 to-rose-600 hover:from-amber-700 hover:to-rose-700 text-white rounded-xl text-xs font-black shadow-xs transition-all cursor-pointer flex-shrink-0 flex items-center gap-1.5 disabled:opacity-50"
+              >
+                {syncingId ? (
+                  <>
+                    <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    <span>Syncing ID...</span>
+                  </>
+                ) : (
+                  <>
+                    <SparklesIcon className="w-3.5 h-3.5" />
+                    <span>Sync ID to EKDL-{optionsData.expectedTierCode}-...</span>
+                  </>
+                )}
+              </button>
+            </div>
+          )}
+
           {loading ? (
             <div className="py-12 flex flex-col items-center justify-center gap-3">
               <div className="w-7 h-7 border-3 border-rose-600 border-t-transparent rounded-full animate-spin" />
@@ -288,6 +385,11 @@ export const AdminUpgradeTierModal: React.FC<AdminUpgradeTierModalProps> = ({
                             <div>
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 <h4 className="font-extrabold text-stone-900 text-sm">{tier.name}</h4>
+                                {tier.tierCode && (
+                                  <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-stone-100 text-stone-700 border border-stone-300">
+                                    {tier.tierCode}
+                                  </span>
+                                )}
                                 {tier.badge && (
                                   <span className="px-1.5 py-0.2 rounded text-[9px] font-black uppercase bg-amber-100 text-amber-900 border border-amber-200">
                                     {tier.badge}
@@ -375,28 +477,62 @@ export const AdminUpgradeTierModal: React.FC<AdminUpgradeTierModalProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <a
                         href={getWhatsAppUpgradeMessageUrl()}
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer"
-                        title="Send Attendee Self-Upgrade Link on WhatsApp"
+                        title={isPaid ? "Send Attendee Self-Upgrade Delta Link on WhatsApp" : "Send WhatsApp Payment Reminder"}
                       >
                         <WhatsappIcon className="w-3.5 h-3.5 text-white" />
-                        <span>Send on WhatsApp</span>
+                        <span>{isPaid ? 'WhatsApp Upgrade Link' : 'WhatsApp Pay Link'}</span>
                       </a>
+
+                      {!isPaid && (
+                        <button
+                          type="button"
+                          onClick={() => handleCopyLink('payment')}
+                          className="inline-flex items-center gap-1 px-3 py-2 bg-stone-100 hover:bg-stone-200 text-stone-800 rounded-xl text-xs font-bold border border-stone-300 transition-colors cursor-pointer"
+                          title="Copy direct payment checkout link"
+                        >
+                          <CopyIcon className="w-3 h-3 text-stone-600" />
+                          <span>{copiedLink === 'payment' ? '✓ Copied' : 'Copy Pay Link'}</span>
+                        </button>
+                      )}
 
                       <button
                         type="button"
-                        onClick={handleCopyLink}
-                        className="px-3 py-2 bg-stone-100 hover:bg-stone-200 text-stone-800 rounded-xl text-xs font-bold border border-stone-300 transition-colors cursor-pointer"
+                        onClick={() => handleCopyLink('pass')}
+                        className="inline-flex items-center gap-1 px-3 py-2 bg-stone-100 hover:bg-stone-200 text-stone-800 rounded-xl text-xs font-bold border border-stone-300 transition-colors cursor-pointer"
                         title="Copy direct pass & upgrade checkout link"
                       >
-                        {copiedLink ? '✓ Copied' : 'Copy Link'}
+                        <CopyIcon className="w-3 h-3 text-stone-600" />
+                        <span>{copiedLink === 'pass' ? '✓ Copied' : 'Copy Pass Link'}</span>
                       </button>
                     </div>
                   </div>
+
+                  {/* Automatic ID Code Update Preview */}
+                  {selectedTier && selectedTier.tierCode && optionsData?.currentTierCode && selectedTier.tierCode !== optionsData.currentTierCode && (
+                    <div className="p-3 bg-indigo-50/80 border border-indigo-200 rounded-xl flex items-center justify-between gap-3 text-xs">
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-extrabold text-indigo-950 text-[11px]">Automatic Registration ID Code Update:</span>
+                          <span className="px-1.5 py-0.5 rounded font-mono font-bold text-[10px] bg-white border border-indigo-200 text-stone-700">
+                            {submission.inquiryId}
+                          </span>
+                          <span className="text-indigo-400 font-bold">➔</span>
+                          <span className="px-1.5 py-0.5 rounded font-mono font-extrabold text-[10px] bg-indigo-600 text-white shadow-2xs">
+                            EKDL-{selectedTier.tierCode}-XXXX
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-indigo-800">
+                          Old ID is preserved as an alias. All previously sent WhatsApp pass, payment, and QR links will continue to work seamlessly.
+                        </p>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Payment Collection Options (Only for Paid Attendees) */}
                   {isPaid ? (
@@ -497,7 +633,7 @@ export const AdminUpgradeTierModal: React.FC<AdminUpgradeTierModalProps> = ({
                     <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-900 space-y-1">
                       <p className="font-bold">ℹ️ Unpaid Registration Notice:</p>
                       <p className="text-[11px] text-blue-800">
-                        This attendee has not paid yet. Confirming this upgrade will reassign their tier to <strong>{selectedTier.name}</strong> and update their payment link amount to <strong>₹{selectedTier.price}</strong>.
+                        This attendee has not paid yet. Confirming this upgrade will reassign their tier to <strong>{selectedTier.name}</strong>, update their registration ID to the <strong>EKDL-{selectedTier.tierCode || 'XX'}-...</strong> sequence, and update their payment link amount to <strong>₹{selectedTier.price}</strong>.
                       </p>
                     </div>
                   )}

@@ -19,7 +19,12 @@ if (dns.setDefaultResultOrder) {
 
 import assert from 'assert';
 import mongoose from 'mongoose';
-import { validateUpgradeEligibility, getAvailableUpgradeOptions } from '../src/policies/upgrade.policy.js';
+import {
+  validateUpgradeEligibility,
+  getAvailableUpgradeOptions,
+  resolveTierCode,
+  extractTierCodeFromInquiryId
+} from '../src/policies/upgrade.policy.js';
 import { paymentService } from '../src/modules/payments/payment.service.js';
 import { Event } from '../src/models/Event.js';
 import { Registration } from '../src/models/Registration.js';
@@ -134,6 +139,37 @@ async function runTests() {
   check(options.upgrades[0].id === 'zone-warmhug' && options.upgrades[0].deltaAmount === 500, 'Warm Hug delta is ₹500');
   check(options.upgrades[1].isSoldOut === true, 'Pure Love is flagged as isSoldOut: true');
   check(options.entries === 2, 'Options include entries: 2 (1 Couple = 2 Entries)');
+
+  // Test 6: Tier Code Resolution & Inquiry ID Code Extraction
+  check(resolveTierCode({ id: 'zone-warmhug', name: 'Warm Hug' }) === 'WH', 'resolveTierCode returns WH for Warm Hug');
+  check(resolveTierCode({ id: 'zone-heartbeat', name: 'Heartbeat' }) === 'HB', 'resolveTierCode returns HB for Heartbeat');
+  check(resolveTierCode({ id: 'zone-purelove', name: 'Pure Love' }) === 'PL', 'resolveTierCode returns PL for Pure Love');
+  check(resolveTierCode({ id: 'zone-foreverlove', name: 'Forever Love' }) === 'FL', 'resolveTierCode returns FL for Forever Love');
+  check(resolveTierCode({ id: 'zone-beloved', name: 'Beloved' }) === 'BL', 'resolveTierCode returns BL for Beloved');
+
+  check(extractTierCodeFromInquiryId('EKDL-HB-0094') === 'HB', 'extractTierCodeFromInquiryId("EKDL-HB-0094") returns HB');
+  check(extractTierCodeFromInquiryId('EKDL-WH-0012') === 'WH', 'extractTierCodeFromInquiryId("EKDL-WH-0012") returns WH');
+  check(extractTierCodeFromInquiryId('EKDL-FL-0001') === 'FL', 'extractTierCodeFromInquiryId("EKDL-FL-0001") returns FL');
+
+  // Test 7: Mismatch detection on real-world case: EKDL-HB-0094 assigned to Warm Hug
+  const mismatchedAttendee = {
+    inquiryId: 'EKDL-HB-0094',
+    zoneId: 'zone-warmhug',
+    zoneName: 'Warm Hug',
+    zonePrice: 1499,
+    status: 'pending',
+    payment: { status: 'pending', amount: 1499 }
+  };
+  const mismatchOptions = getAvailableUpgradeOptions({
+    event: mockEvent,
+    registration: mismatchedAttendee
+  });
+  check(mismatchOptions.hasTierCodeMismatch === true, 'Accurately detected tier code mismatch (HB inquiry in Warm Hug)');
+  check(mismatchOptions.currentTierCode === 'HB', 'currentTierCode identified as HB');
+  check(mismatchOptions.expectedTierCode === 'WH', 'expectedTierCode identified as WH');
+  check(mismatchOptions.currentTier.tierCode === 'WH', 'currentTier.tierCode is WH');
+  check(mismatchOptions.upgrades[0].tierCode === 'PL', 'First upgrade option has tierCode PL');
+  check(mismatchOptions.upgrades[1].tierCode === 'FL', 'Second upgrade option has tierCode FL');
 
   console.log('\n--- 2. Testing End-to-End Service Workflows with MongoDB Memory/Atlas ---');
 
@@ -379,6 +415,106 @@ async function runTests() {
     } catch (err) {
       check(err.code === 'DOWNGRADE_NOT_ALLOWED', 'adminUpgradeTier strictly rejected downgrade with DOWNGRADE_NOT_ALLOWED');
     }
+
+    console.log('\n--- 4. Testing Auto-Migration of Registration ID and Tier Code Sync ---');
+
+    // 4.1 Create a registration with Heartbeat ID in event with zones
+    const testEventZonedId = `test-evt-zoned-${Date.now()}`;
+    await Event.create({
+      id: testEventZonedId,
+      name: 'Mega World Record Seminar',
+      date: '2026-10-25',
+      time: '1:30 PM',
+      capacity: 1000,
+      price: 999,
+      programDate: new Date('2026-10-25'),
+      isMegaEvent: true,
+      hasZones: true,
+      zones: [
+        { id: 'zone-heartbeat', name: 'Heartbeat', price: 999, capacity: 500, bookedCouples: 1, bookedInquiryIds: [], gate: 'Gate C' },
+        { id: 'zone-warm-hug', name: 'Warm Hug', price: 1499, capacity: 300, bookedCouples: 0, bookedInquiryIds: [], gate: 'Gate B' },
+        { id: 'zone-forever-love', name: 'Forever Love', price: 4999, capacity: 100, bookedCouples: 0, bookedInquiryIds: [], gate: 'VIP Gate' }
+      ],
+      testRunId
+    });
+
+    const initialInquiryId = `EKDL-HB-${Math.floor(1000 + Math.random() * 9000)}`;
+    await Registration.create({
+      inquiryId: initialInquiryId,
+      programId: testEventZonedId,
+      programName: 'Mega World Record Seminar',
+      programDate: new Date('2026-10-25'),
+      husbandName: 'Parth',
+      wifeName: 'Honey',
+      surname: 'Padhiyar',
+      phoneNumber: '9510150735',
+      zoneId: 'zone-heartbeat',
+      zoneName: 'Heartbeat',
+      zonePrice: 999,
+      status: 'pending',
+      payment: { status: 'pending', amount: 999, provider: 'razorpay' },
+      testRunId
+    });
+
+    // 4.2 Upgrade unpaid registration from Heartbeat to Warm Hug -> Should migrate ID to EKDL-WH-XXXX
+    const unpaidUpgradeRes = await paymentService.updateUnpaidTier({
+      inquiryId: initialInquiryId,
+      targetZoneId: 'zone-warm-hug'
+    });
+
+    check(unpaidUpgradeRes.success === true, 'updateUnpaidTier succeeded');
+    check(unpaidUpgradeRes.inquiryId.startsWith('EKDL-WH-'), `Inquiry ID auto-migrated from ${initialInquiryId} to ${unpaidUpgradeRes.inquiryId} with WH prefix`);
+    check(unpaidUpgradeRes.previousInquiryId === initialInquiryId, `previousInquiryId safely stored as ${initialInquiryId}`);
+
+    // Verify lookup by previous inquiry ID still finds the registration
+    const lookupByOldId = await Registration.findOne({
+      $or: [{ inquiryId: initialInquiryId }, { previousInquiryId: initialInquiryId }]
+    });
+    check(lookupByOldId !== null, `Registration successfully resolved using old ID ${initialInquiryId}`);
+    check(lookupByOldId.inquiryId === unpaidUpgradeRes.inquiryId, 'Resolved doc has new inquiryId');
+
+    // 4.3 Mismatched Registration: Simulate EKDL-HB-0094 assigned to Warm Hug (user's real case)
+    const mismatchedInquiry = `EKDL-HB-${Math.floor(1000 + Math.random() * 9000)}`;
+    await Registration.create({
+      inquiryId: mismatchedInquiry,
+      programId: testEventZonedId,
+      programName: 'Mega World Record Seminar',
+      programDate: new Date('2026-10-25'),
+      husbandName: 'Parth',
+      wifeName: 'Honey',
+      surname: 'Padhiyar',
+      phoneNumber: '9510150735',
+      zoneId: 'zone-warm-hug',
+      zoneName: 'Warm Hug',
+      zonePrice: 1499,
+      status: 'pending',
+      payment: { status: 'pending', amount: 1499, provider: 'razorpay' },
+      testRunId
+    });
+
+    // Check upgrade options flags mismatch
+    const optionsWithMismatch = await paymentService.getUpgradeOptions({ inquiryId: mismatchedInquiry });
+    check(optionsWithMismatch.hasTierCodeMismatch === true, 'getUpgradeOptions accurately detected tier code mismatch (HB vs WH)');
+    check(optionsWithMismatch.currentTierCode === 'HB', 'currentTierCode is HB');
+    check(optionsWithMismatch.expectedTierCode === 'WH', 'expectedTierCode is WH');
+
+    // Call syncTierInquiryId to reconcile
+    const syncRes = await paymentService.syncTierInquiryId({
+      inquiryId: mismatchedInquiry,
+      adminUser: { id: 'admin1', username: 'admin' }
+    });
+
+    check(syncRes.success === true, 'syncTierInquiryId succeeded');
+    check(syncRes.migrated === true, 'syncTierInquiryId migrated flag is true');
+    check(syncRes.newInquiryId.startsWith('EKDL-WH-'), `Mismatched ID migrated to ${syncRes.newInquiryId}`);
+    check(syncRes.previousInquiryId === mismatchedInquiry, `previousInquiryId recorded as ${mismatchedInquiry}`);
+
+    // Repeated call should report alreadySynced
+    const secondSyncRes = await paymentService.syncTierInquiryId({
+      inquiryId: syncRes.newInquiryId,
+      adminUser: { id: 'admin1' }
+    });
+    check(secondSyncRes.alreadySynced === true, 'Subsequent sync reports alreadySynced: true');
 
     await Event.deleteMany({ testRunId });
     await Registration.deleteMany({ testRunId });

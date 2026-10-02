@@ -27,6 +27,7 @@ export interface UpgradeOption {
   name: string;
   price: number;
   deltaAmount: number;
+  tierCode?: string;
   gate?: string;
   badge?: string;
   description?: string;
@@ -41,10 +42,15 @@ export interface UpgradeOption {
 export interface UpgradeOptionsResponse {
   available: boolean;
   inquiryId: string;
+  previousInquiryId?: string | null;
+  currentTierCode?: string | null;
+  expectedTierCode?: string | null;
+  hasTierCodeMismatch?: boolean;
   isPaid: boolean;
   currentTier: {
     id: string | null;
     name: string;
+    tierCode?: string;
     paidAmount: number;
     basePrice: number;
     gate?: string;
@@ -53,4 +59,5 @@ export interface UpgradeOptionsResponse {
   entriesLabel: string;
   upgrades: UpgradeOption[];
 }
+
 

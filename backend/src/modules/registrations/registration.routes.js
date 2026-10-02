@@ -24,7 +24,8 @@ import {
   softDeleteSubmission,
   updateSubmission,
   getAdminUpgradeOptions,
-  adminUpgradeRegistration
+  adminUpgradeRegistration,
+  syncRegistrationTierCode
 } from './admin-registration.controller.js';
 import {
   bulkUpdateAttendance,
@@ -78,3 +79,5 @@ registrationRouter.delete('/:inquiryId', requireAuth, softDeleteSubmission);
 registrationRouter.put('/:inquiryId', requireAuth, upload.fields([{ name: 'couplePhoto', maxCount: 1 }]), updateSubmission);
 registrationRouter.get('/:inquiryId/upgrade-options', requireAuth, getAdminUpgradeOptions);
 registrationRouter.post('/:inquiryId/upgrade', requireAuth, adminUpgradeRegistration);
+registrationRouter.post('/:inquiryId/sync-tier-code', requireAuth, syncRegistrationTierCode);
+

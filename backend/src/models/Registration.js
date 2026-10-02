@@ -167,6 +167,8 @@ const RegistrationSchema = new mongoose.Schema({
     fromZoneName: { type: String },
     toZoneId: { type: String },
     toZoneName: { type: String },
+    oldInquiryId: { type: String, default: null },
+    newInquiryId: { type: String, default: null },
     deltaAmount: { type: Number },
     previousAmount: { type: Number },
     newAmount: { type: Number },
