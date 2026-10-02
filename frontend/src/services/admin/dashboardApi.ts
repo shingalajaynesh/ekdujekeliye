@@ -77,6 +77,7 @@ export interface DashboardSummary {
     programId: string;
     isVip?: boolean;
     zoneName?: string;
+    couplePhoto?: string;
   }>;
   activeEvents: Array<{
     id: string;

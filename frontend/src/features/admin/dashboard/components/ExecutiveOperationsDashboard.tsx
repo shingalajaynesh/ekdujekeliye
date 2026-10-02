@@ -5,6 +5,70 @@ import { TierStat, DashboardSummary } from '../../../../services/admin/dashboard
 import { useAdmin } from '../../context/AdminContext';
 import { LuxuryDateRangePicker } from '../../../../components/LuxuryDateRangePicker';
 
+const ChartBarIcon = ({ className = "w-3.5 h-3.5" }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <line x1="12" x2="12" y1="20" y2="10" />
+    <line x1="18" x2="18" y1="20" y2="4" />
+    <line x1="6" x2="6" y1="20" y2="16" />
+  </svg>
+);
+
+const ListRowsIcon = ({ className = "w-3.5 h-3.5" }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <line x1="8" x2="21" y1="6" y2="6" />
+    <line x1="8" x2="21" y1="12" y2="12" />
+    <line x1="8" x2="21" y1="18" y2="18" />
+    <line x1="3" x2="3.01" y1="6" y2="6" />
+    <line x1="3" x2="3.01" y1="12" y2="12" />
+    <line x1="3" x2="3.01" y1="18" y2="18" />
+  </svg>
+);
+
+const TrendArrowIcon = ({ className = "w-3.5 h-3.5" }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
+    <polyline points="17 6 23 6 23 12" />
+  </svg>
+);
+
+const CalendarDaysIcon = ({ className = "w-3.5 h-3.5" }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
+    <line x1="16" x2="16" y1="2" y2="6" />
+    <line x1="8" x2="8" y1="2" y2="6" />
+    <line x1="3" x2="21" y1="10" y2="10" />
+  </svg>
+);
+
+const formatDisplayDate = (dateStr: string) => {
+  if (!dateStr) return '';
+  try {
+    const parts = dateStr.split('-');
+    if (parts.length === 3) {
+      const year = parts[0];
+      const monthIdx = parseInt(parts[1], 10) - 1;
+      const day = parts[2];
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      return `${day} ${months[monthIdx] || parts[1]} ${year}`;
+    }
+  } catch (_) { }
+  return dateStr;
+};
+
+const formatAxisDate = (dateStr: string) => {
+  if (!dateStr) return '';
+  try {
+    const parts = dateStr.split('-');
+    if (parts.length === 3) {
+      const monthIdx = parseInt(parts[1], 10) - 1;
+      const day = parts[2];
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      return `${day} ${months[monthIdx] || parts[1]}`;
+    }
+  } catch (_) { }
+  return dateStr.slice(5);
+};
+
 export interface ExecutiveOperationsDashboardProps {
   dateRange?: string;
   startDate?: string;
@@ -49,6 +113,8 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
   attendanceRate,
   regularTotal,
   vipTotal,
+  regularApproved = 0,
+  vipApproved = 0,
   capacity,
   availableSlots,
   isHousefull,
@@ -97,6 +163,102 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
     return (totalTimelineIntake / timeline.length).toFixed(1);
   }, [timeline, totalTimelineIntake]);
 
+  // Mobile & Desktop interactive day inspection & view mode
+  const [selectedTimelineDate, setSelectedTimelineDate] = React.useState<string | null>(null);
+  const [timelineViewMode, setTimelineViewMode] = React.useState<'chart' | 'table'>('chart');
+
+  // One-click WhatsApp SitRep state
+  const [copiedSitRep, setCopiedSitRep] = React.useState(false);
+
+
+  // Live Intake Feed interactive search & filter
+  const [intakeFilter, setIntakeFilter] = React.useState<'all' | 'missing_photo' | 'pending' | 'approved'>('all');
+  const [intakeSearchQuery, setIntakeSearchQuery] = React.useState('');
+
+  const handleCopySitRep = () => {
+    const sitrep = [
+      `📋 *EK DUJE KE LIYE — OPERATIONAL SITREP*`,
+      `📅 *Event:* ${selectedEventName || 'All Events Scope'}`,
+      `⏰ *Scope:* ${dateRange === '30d' ? 'Past 30 Days' : dateRange === '7d' ? 'Past 7 Days' : dateRange === 'this_month' ? 'This Month' : dateRange === 'today' ? 'Today' : dateRange === 'yesterday' ? 'Yesterday' : 'All Time'}`,
+      ``,
+      `👥 *INTAKE & PASS CONVERSION:*`,
+      `• Total Inquiries: ${totalInquiries}`,
+      `• Approved Passes: ${approvedCount} (${passConversionRate}% conversion)`,
+      `• Pending Verification: ${pendingCount}`,
+      `• Rejected / Declined: ${rejectedCount}`,
+      ``,
+      `🏛️ *HALL OCCUPANCY:*`,
+      `• Booked: ${approvedCount} / ${capacity} couples (${fillPercentage}%)`,
+      `• Remaining Slots: ${availableSlots}`,
+      `• VIP Passes: ${vipApproved} / ${vipTotal} • Regular Passes: ${regularApproved} / ${regularTotal}`,
+      ``,
+      `📸 *PHOTO READINESS:*`,
+      `• Uploaded: ${photosUploaded} (${photoCompletionRate}%)`,
+      `• Missing Photos: ${photosMissing}`,
+      ``,
+      `🚪 *GATE ATTENDANCE:*`,
+      `• Admitted: ${presentCount}`,
+      `• Awaiting Arrival: ${awaitingArrivalCouples}`,
+      ``,
+      `Generated via EDKL EventOS • ${new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`
+    ].join('\n');
+
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(sitrep).then(() => {
+        setCopiedSitRep(true);
+        setTimeout(() => setCopiedSitRep(false), 3000);
+      }).catch(() => { });
+    }
+  };
+
+  const safeRecentSubmissions = React.useMemo(() => {
+    return Array.isArray(recentSubmissions) ? recentSubmissions.filter(Boolean) : [];
+  }, [recentSubmissions]);
+
+  const safeTierStats = React.useMemo(() => {
+    return Array.isArray(tierStats) ? tierStats.filter(Boolean) : [];
+  }, [tierStats]);
+
+  const filteredSubmissions = React.useMemo(() => {
+    if (!safeRecentSubmissions || safeRecentSubmissions.length === 0) return [];
+    return safeRecentSubmissions.filter((sub) => {
+      if (!sub) return false;
+      if (intakeSearchQuery.trim()) {
+        const q = intakeSearchQuery.toLowerCase().trim();
+        const couple = String(sub.coupleName || `${sub.husbandName || ''} ${sub.wifeName || ''} ${sub.partner1Name || ''} ${sub.partner2Name || ''}`).toLowerCase();
+        const token = String(sub.inquiryId || '').toLowerCase();
+        const city = String(sub.city || '').toLowerCase();
+        const phone = String(sub.phoneNumber || '');
+        if (!couple.includes(q) && !token.includes(q) && !city.includes(q) && !phone.includes(q)) {
+          return false;
+        }
+      }
+      const photoStr = typeof sub.couplePhoto === 'string' ? sub.couplePhoto : '';
+      const isPhotoMissing = !photoStr || photoStr === '/sample_couple.png' || photoStr.includes('sample_couple');
+      if (intakeFilter === 'missing_photo') {
+        return isPhotoMissing;
+      }
+      if (intakeFilter === 'pending') {
+        return sub.status === 'pending';
+      }
+      if (intakeFilter === 'approved') {
+        return sub.status === 'approved';
+      }
+      return true;
+    });
+  }, [safeRecentSubmissions, intakeSearchQuery, intakeFilter]);
+
+  // Currently inspected day (defaults to latest entry in timeline)
+  const activeTimelineDay = React.useMemo(() => {
+    if (!timeline || !Array.isArray(timeline) || timeline.length === 0) return null;
+    const valid = timeline.filter(Boolean);
+    if (selectedTimelineDate) {
+      const found = valid.find((t) => t.date === selectedTimelineDate);
+      if (found) return found;
+    }
+    return valid[valid.length - 1];
+  }, [timeline, selectedTimelineDate]);
+
   const dateRangePresets = [
     { id: 'all', label: 'All Time' },
     { id: 'today', label: 'Today' },
@@ -110,11 +272,10 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
     <div className="space-y-6">
       {/* 1. Executive Operations Header Banner (Light Luxury Aesthetic) */}
       <div
-        className={`p-5 sm:p-6 rounded-2xl border transition-all ${
-          isHousefull
+        className={`p-5 sm:p-6 rounded-2xl border transition-all ${isHousefull
             ? 'bg-rose-50/80 border-rose-300'
             : 'bg-white border-stone-200/90 shadow-xs'
-        }`}
+          }`}
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-2">
@@ -123,8 +284,8 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
                 {isStaffEmpty
                   ? 'Staff Event Desk'
                   : isSuperAdmin
-                  ? 'Super Admin Master Operations'
-                  : 'Event Operations Command'}
+                    ? 'Super Admin Master Operations'
+                    : 'Event Operations Command'}
               </span>
 
               {isStaffEmpty ? (
@@ -185,16 +346,41 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setActiveSection('registrations')}
-              className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#881337] hover:bg-[#70102E] text-white font-extrabold text-xs shadow-xs transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap"
-            >
-              <span>Manage Registrations</span>
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-              </svg>
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleCopySitRep}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-extrabold text-xs border border-stone-200 shadow-2xs transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                title="Copy formatted WhatsApp daily operations SitRep to clipboard"
+              >
+                {copiedSitRep ? (
+                  <>
+                    <svg className="w-4 h-4 text-[#047857]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                    </svg>
+                    <span className="text-[#047857]">SitRep Copied!</span>
+                  </>
+                ) : (
+                  <>
+                    <svg className="w-4 h-4 text-stone-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 01-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 011.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 00-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 01-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5a3.375 3.375 0 00-3.375-3.375H9.75" />
+                    </svg>
+                    <span>Copy SitRep</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveSection('registrations')}
+                className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#881337] hover:bg-[#70102E] text-white font-extrabold text-xs shadow-xs transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap"
+              >
+                <span>Manage Registrations</span>
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                </svg>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -206,15 +392,22 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
           </div>
           <div className="w-full bg-stone-100 border border-stone-200 rounded-full h-2.5 overflow-hidden p-0.5">
             <div
-              className={`h-full rounded-full transition-all duration-700 ${
-                isHousefull
+              className={`h-full rounded-full transition-all duration-700 ${isHousefull
                   ? 'bg-[#9F1239]'
                   : fillPercentage >= 85
-                  ? 'bg-[#D97706]'
-                  : 'bg-[#047857]'
-              }`}
+                    ? 'bg-[#D97706]'
+                    : 'bg-[#047857]'
+                }`}
               style={{ width: `${fillPercentage}%` }}
             />
+          </div>
+          <div className="flex flex-wrap items-center justify-between text-[11px] font-bold text-stone-500 mt-2">
+            <span>{availableSlots > 0 ? `${availableSlots} slots available for booking` : 'Venue capacity reached'}</span>
+            <div className="flex items-center gap-3">
+              <span>Regular: <strong className="text-stone-900 font-mono">{regularApproved}</strong> / {regularTotal}</span>
+              <span className="text-stone-300">•</span>
+              <span>VIP: <strong className="text-[#881337] font-mono">{vipApproved}</strong> / {vipTotal}</span>
+            </div>
           </div>
         </div>
       </div>
@@ -230,16 +423,16 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
               {dateRange === 'today'
                 ? 'Today'
                 : dateRange === 'yesterday'
-                ? 'Yesterday'
-                : dateRange === '7d'
-                ? 'Last 7 Days'
-                : dateRange === '30d'
-                ? 'Last 30 Days'
-                : dateRange === 'this_month'
-                ? 'This Month'
-                : (startDate && endDate)
-                ? `${startDate} → ${endDate}`
-                : 'All Time (Full Scope)'}
+                  ? 'Yesterday'
+                  : dateRange === '7d'
+                    ? 'Last 7 Days'
+                    : dateRange === '30d'
+                      ? 'Last 30 Days'
+                      : dateRange === 'this_month'
+                        ? 'This Month'
+                        : (startDate && endDate)
+                          ? `${startDate} → ${endDate}`
+                          : 'All Time (Full Scope)'}
             </span>
           </div>
 
@@ -250,11 +443,10 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
                 key={preset.id}
                 type="button"
                 onClick={() => onDateRangeChange(preset.id, '', '')}
-                className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                  dateRange === preset.id && !startDate && !endDate
+                className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${dateRange === preset.id && !startDate && !endDate
                     ? 'bg-[#881337] text-white shadow-xs'
                     : 'bg-stone-50 hover:bg-stone-100 text-stone-700 border border-stone-200'
-                }`}
+                  }`}
               >
                 {preset.label}
               </button>
@@ -408,7 +600,7 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
                 Tier Intelligence
               </span>
               <span className="text-xs font-semibold text-stone-500">
-                {tierStats.length} {tierStats.length === 1 ? 'Tier Configured' : 'Tiers Configured'}
+                {safeTierStats.length} {safeTierStats.length === 1 ? 'Tier Configured' : 'Tiers Configured'}
               </span>
             </div>
             <h2 className="text-lg font-extrabold text-stone-900 tracking-tight mt-1">
@@ -430,7 +622,7 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
 
         {/* Dynamic Tier Cards Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {tierStats.map((tier) => {
+          {safeTierStats.map((tier, idx) => {
             const tierTot = tier.total || 0;
             const appPct = tierTot > 0 ? ((tier.approved / tierTot) * 100) : 0;
             const pendPct = tierTot > 0 ? ((tier.pending / tierTot) * 100) : 0;
@@ -438,12 +630,11 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
 
             return (
               <div
-                key={tier.id || tier.name}
-                className={`p-4 rounded-xl border transition-all ${
-                  tier.isHighestDemand
+                key={tier.id || tier.name || `tier-card-${idx}`}
+                className={`p-4 rounded-xl border transition-all ${tier.isHighestDemand
                     ? 'bg-amber-50/50 border-amber-300'
                     : 'bg-stone-50/70 border-stone-200 hover:border-stone-300'
-                }`}
+                  }`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -523,7 +714,7 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
           })}
         </div>
 
-        {/* Tier Comparison Summary Table */}
+        {/* Tier Comparison Summary Table (Static Below Cards) */}
         <div className="overflow-x-auto border border-stone-200 rounded-xl">
           <table className="w-full text-left text-xs min-w-[620px]">
             <thead className="bg-stone-100 text-stone-700 font-extrabold uppercase text-[10px] tracking-wider border-b border-stone-200">
@@ -539,8 +730,8 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100 font-medium text-stone-700">
-              {tierStats.map((tier) => (
-                <tr key={tier.id || tier.name} className="hover:bg-stone-50 transition-colors">
+              {safeTierStats.map((tier, idx) => (
+                <tr key={tier.id || tier.name || `tier-tbl-${idx}`} className="hover:bg-stone-50 transition-colors">
                   <td className="py-2.5 px-3.5 font-bold text-stone-900 flex items-center gap-2 whitespace-nowrap">
                     <span>{tier.name}</span>
                     {tier.isHighestDemand && (
@@ -577,9 +768,10 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
         </div>
       </div>
 
-      {/* 5. Intake Velocity Timeline Bar Chart */}
-      <div className="bg-white border border-stone-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-stone-100">
+      {/* 5. Intake Velocity: Mobile-Engineered Dual-Mode Section */}
+      <div className="bg-white border border-stone-200 rounded-2xl p-4 sm:p-6 shadow-xs space-y-4">
+        {/* Header: Title, Scope, Stats & View Switcher */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-stone-100">
           <div>
             <div className="flex items-center gap-2">
               <span className="text-xs font-extrabold uppercase tracking-wider text-[#881337] bg-rose-50 px-2.5 py-0.5 rounded-lg border border-rose-200 whitespace-nowrap">
@@ -594,73 +786,261 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
             </h2>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs font-bold">
-            <span className="flex items-center gap-1.5 text-stone-700 whitespace-nowrap">
-              <span className="w-2.5 h-2.5 rounded-sm bg-[#9F1239]" /> Daily Inquiries
-            </span>
-            <span className="flex items-center gap-1.5 text-stone-700 whitespace-nowrap">
-              <span className="w-2.5 h-2.5 rounded-sm bg-[#047857]" /> Approved Passes
-            </span>
-            <span className="text-stone-300 hidden sm:inline">|</span>
-            <span className="text-stone-600 font-mono whitespace-nowrap">
-              Avg: <span className="font-black text-stone-900">{avgDailyIntake}</span> / day
-            </span>
-            {peakIntakeDay && (
-              <span className="text-stone-600 font-mono whitespace-nowrap">
-                Peak: <span className="font-black text-[#881337]">{peakIntakeDay.total}</span>
-              </span>
-            )}
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            {/* Segmented View Mode Toggle: Chart vs Daily Breakdown */}
+            <div className="flex items-center bg-stone-100 p-0.5 rounded-xl border border-stone-200">
+              <button
+                type="button"
+                onClick={() => setTimelineViewMode('chart')}
+                className={`px-3 py-1.5 text-xs rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${timelineViewMode === 'chart'
+                    ? 'bg-white text-stone-900 shadow-2xs font-extrabold'
+                    : 'text-stone-500 hover:text-stone-900 font-bold'
+                  }`}
+              >
+                <ChartBarIcon className="w-3.5 h-3.5 text-stone-700" />
+                <span>Chart</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTimelineViewMode('table')}
+                className={`px-3 py-1.5 text-xs rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${timelineViewMode === 'table'
+                    ? 'bg-white text-stone-900 shadow-2xs font-extrabold'
+                    : 'text-stone-500 hover:text-stone-900 font-bold'
+                  }`}
+              >
+                <ListRowsIcon className="w-3.5 h-3.5 text-stone-700" />
+                <span>Daily Breakdown</span>
+                <span className="text-[10px] bg-stone-200 px-1.5 py-0.2 rounded font-mono text-stone-800 font-black">
+                  {timeline ? timeline.length : 0}
+                </span>
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Visual Dual-Bar Column Chart (Maroon & Emerald) with Horizontal Scroll on Mobile */}
-        {timeline.length > 0 ? (
-          <div className="pt-4 pb-2 overflow-x-auto -mx-2 px-2">
-            <div className="min-w-[500px] sm:min-w-full">
-              <div className="h-44 flex items-end gap-2 sm:gap-3 px-2 border-b border-stone-200">
-                {timeline.map((item) => {
-                  const totalHeightPct = Math.max(8, Math.min(100, (item.total / maxTimelineVal) * 100));
-                  const approvedHeightPct = Math.max(4, Math.min(100, (item.approved / maxTimelineVal) * 100));
+        {/* Legend & Summary Stats Row (Original Executive Typography) */}
+        <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs font-bold pt-0.5">
+          <span className="flex items-center gap-1.5 text-stone-700 whitespace-nowrap">
+            <span className="w-2.5 h-2.5 rounded-sm bg-[#9F1239]" /> Daily Inquiries
+          </span>
+          <span className="flex items-center gap-1.5 text-stone-700 whitespace-nowrap">
+            <span className="w-2.5 h-2.5 rounded-sm bg-[#047857]" /> Approved Passes
+          </span>
+          <span className="text-stone-300 hidden sm:inline">|</span>
+          <span className="text-stone-600 font-mono whitespace-nowrap">
+            Avg: <span className="font-black text-stone-900">{avgDailyIntake}</span> / day
+          </span>
+          {peakIntakeDay && (
+            <span className="text-stone-600 font-mono whitespace-nowrap">
+              Peak: <span className="font-black text-[#881337]">{peakIntakeDay.total}</span>
+            </span>
+          )}
+          <span className="text-stone-300 hidden sm:inline">|</span>
+          <span className="text-stone-600 font-mono whitespace-nowrap">
+            Total: <span className="font-black text-stone-900">{totalTimelineIntake}</span>
+          </span>
+        </div>
 
-                  return (
-                    <div key={item.date} className="flex-1 flex flex-col items-center h-full justify-end group relative">
-                      {/* Tooltip */}
-                      <div className="absolute -top-10 opacity-0 group-hover:opacity-100 transition-opacity bg-stone-900 text-white text-[10px] font-bold rounded-lg px-2 py-1 shadow-md pointer-events-none whitespace-nowrap z-20">
-                        {item.date}: {item.total} Inquiries • {item.approved} Approved
-                      </div>
+        {/* Selected Day Inspector Strip (Interactive Mobile Tap & Desktop Click) */}
+        {activeTimelineDay && (
+          <div className="bg-stone-50 border border-stone-200/90 rounded-2xl p-3 sm:p-4">
+            <div className="flex items-center justify-between pb-2 border-b border-stone-200/80">
+              <div className="flex items-center gap-2">
+                <CalendarDaysIcon className="w-4 h-4 text-stone-500 flex-shrink-0" />
+                <span className="text-xs sm:text-sm font-extrabold font-mono text-stone-900">
+                  {formatDisplayDate(activeTimelineDay.date)}
+                </span>
+              </div>
+              {peakIntakeDay && activeTimelineDay.date === peakIntakeDay.date ? (
+                <span className="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-lg bg-rose-50 text-[#881337] border border-rose-200">
+                  <TrendArrowIcon className="w-3 h-3 text-[#9F1239]" />
+                  Peak Volume
+                </span>
+              ) : (
+                <span className="text-[11px] font-bold text-stone-500 uppercase tracking-wider">Selected Day</span>
+              )}
+            </div>
 
-                      <div className="w-full max-w-[28px] flex items-end justify-center gap-1 h-full">
-                        {/* Total Inquiries Bar (Maroon #9F1239) */}
-                        <div
-                          className="w-1/2 bg-[#9F1239] hover:bg-[#881337] rounded-t-sm transition-all"
-                          style={{ height: `${totalHeightPct}%` }}
-                          title={`Total Inquiries: ${item.total}`}
-                        />
-                        {/* Approved Passes Bar (Forest Emerald #047857) */}
-                        <div
-                          className="w-1/2 bg-[#047857] hover:bg-[#065F46] rounded-t-sm transition-all"
-                          style={{ height: `${approvedHeightPct}%` }}
-                          title={`Approved Passes: ${item.approved}`}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
+            <div className="grid grid-cols-3 gap-2 pt-2.5">
+              <div className="bg-white rounded-xl p-2.5 sm:p-3 border border-stone-200/90 text-center sm:text-left">
+                <div className="flex items-center justify-center sm:justify-start gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-stone-500">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#9F1239] flex-shrink-0" />
+                  <span>Inquiries</span>
+                </div>
+                <div className="text-base sm:text-lg font-black font-mono text-[#881337] mt-1">
+                  {activeTimelineDay.total}
+                </div>
               </div>
 
-              {/* Date Labels */}
-              <div className="flex justify-between items-center gap-2 sm:gap-3 px-2 mt-2 text-[10px] font-mono text-stone-500 font-bold">
-                {timeline.map((item) => (
-                  <div key={item.date} className="flex-1 text-center truncate">
-                    {item.date ? item.date.slice(5) : ''}
-                  </div>
-                ))}
+              <div className="bg-white rounded-xl p-2.5 sm:p-3 border border-stone-200/90 text-center sm:text-left">
+                <div className="flex items-center justify-center sm:justify-start gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-stone-500">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#047857] flex-shrink-0" />
+                  <span>Approved</span>
+                </div>
+                <div className="text-base sm:text-lg font-black font-mono text-[#047857] mt-1">
+                  {activeTimelineDay.approved}
+                </div>
+              </div>
+
+              <div className="bg-white rounded-xl p-2.5 sm:p-3 border border-stone-200/90 text-center sm:text-left">
+                <div className="flex items-center justify-center sm:justify-start gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-stone-500">
+                  <span>Conversion</span>
+                </div>
+                <div className="text-base sm:text-lg font-black font-mono text-stone-900 mt-1">
+                  {activeTimelineDay.total > 0
+                    ? `${((activeTimelineDay.approved / activeTimelineDay.total) * 100).toFixed(1)}%`
+                    : '0.0%'}
+                </div>
               </div>
             </div>
           </div>
-        ) : (
-          <div className="text-center py-8 text-xs text-stone-400 font-semibold">
-            Intake timeline data aggregating...
+        )}
+
+        {/* View Mode 1: Interactive Touch Column Chart */}
+        {timelineViewMode === 'chart' && (
+          <div className="pt-2">
+            {timeline && timeline.length > 0 ? (
+              <div className="overflow-x-auto -mx-1 px-1 pb-2 scrollbar-thin" style={{ WebkitOverflowScrolling: 'touch' }}>
+                <div className={timeline.length <= 6 ? 'w-full' : 'min-w-[420px] sm:min-w-full'}>
+                  {/* Bars & Columns Container */}
+                  <div
+                    className={`h-48 sm:h-56 flex items-end px-1 border-b border-stone-200 ${timeline.length <= 6
+                        ? 'justify-center gap-3 sm:gap-6'
+                        : 'justify-between gap-1.5 sm:gap-2'
+                      }`}
+                  >
+                    {timeline.map((item) => {
+                      const totalHeightPct = item.total > 0
+                        ? Math.max(14, Math.min(100, Math.round((item.total / maxTimelineVal) * 100)))
+                        : 0;
+                      const approvedHeightPct = item.approved > 0
+                        ? Math.max(12, Math.min(100, Math.round((item.approved / maxTimelineVal) * 100)))
+                        : 0;
+                      const isSelected = activeTimelineDay?.date === item.date;
+
+                      return (
+                        <button
+                          key={item.date}
+                          type="button"
+                          onClick={() => setSelectedTimelineDate(item.date)}
+                          className={`group flex flex-col items-center h-full justify-end transition-all cursor-pointer focus:outline-none rounded-xl px-1 sm:px-2 pb-1.5 ${timeline.length <= 6 ? 'w-20 sm:w-24' : 'flex-1 min-w-[36px] max-w-[56px]'
+                            } ${isSelected
+                              ? 'bg-stone-100 ring-2 ring-stone-800 shadow-xs'
+                              : 'hover:bg-stone-50/80'
+                            }`}
+                          aria-label={`${formatDisplayDate(item.date)}: ${item.total} inquiries, ${item.approved} approved`}
+                        >
+                          {/* Bars Area */}
+                          <div className="w-full flex items-end justify-center gap-1 sm:gap-1.5 flex-1 pb-1">
+                            {/* Total Inquiries Bar (Brand Maroon #9F1239) */}
+                            <div
+                              className="w-3.5 sm:w-4.5 bg-[#9F1239] rounded-t-sm transition-all"
+                              style={{ height: `${totalHeightPct}%` }}
+                              title={`Inquiries: ${item.total}`}
+                            />
+                            {/* Approved Passes Bar (Forest Emerald #047857) */}
+                            <div
+                              className="w-3.5 sm:w-4.5 bg-[#047857] rounded-t-sm transition-all"
+                              style={{ height: `${approvedHeightPct}%` }}
+                              title={`Approved: ${item.approved}`}
+                            />
+                          </div>
+
+                          {/* Date Label under Bar */}
+                          <span
+                            className={`mt-1 font-mono text-center transition-colors whitespace-nowrap block ${isSelected
+                                ? 'text-[10px] sm:text-[11px] font-extrabold text-stone-900 bg-stone-200/90 px-1.5 py-0.5 rounded-md'
+                                : 'text-[10px] sm:text-[11px] font-bold text-stone-500 group-hover:text-stone-800'
+                              }`}
+                          >
+                            {formatAxisDate(item.date)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="text-center py-10 text-xs text-stone-400 font-semibold">
+                No timeline records available for this period.
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* View Mode 2: Clean Professional Table Breakdown */}
+        {timelineViewMode === 'table' && (
+          <div className="pt-1">
+            {timeline && timeline.length > 0 ? (
+              <div className="border border-stone-200 rounded-xl overflow-hidden">
+                <div className="max-h-96 overflow-y-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-stone-50 border-b border-stone-200 text-[10px] font-extrabold uppercase tracking-wider text-stone-500">
+                        <th className="py-2.5 px-3 sm:px-4">Date</th>
+                        <th className="py-2.5 px-2 sm:px-3 text-right">Inquiries</th>
+                        <th className="py-2.5 px-2 sm:px-3 text-right">Approved</th>
+                        <th className="py-2.5 px-2 sm:px-3 text-right">Conversion</th>
+                        <th className="py-2.5 px-3 sm:px-4 text-right hidden sm:table-cell">Distribution</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-stone-100 text-xs">
+                      {[...timeline].reverse().map((item) => {
+                        const isSelected = activeTimelineDay?.date === item.date;
+                        const convRate = item.total > 0 ? ((item.approved / item.total) * 100).toFixed(1) : '0.0';
+                        const isPeak = peakIntakeDay && item.date === peakIntakeDay.date;
+                        const approvedPct = item.total > 0 ? Math.min(100, (item.approved / item.total) * 100) : 0;
+                        const pendingPct = 100 - approvedPct;
+
+                        return (
+                          <tr
+                            key={item.date}
+                            onClick={() => setSelectedTimelineDate(item.date)}
+                            className={`cursor-pointer transition-colors ${isSelected ? 'bg-stone-100/90 font-bold' : 'hover:bg-stone-50/80 font-medium'
+                              }`}
+                          >
+                            <td className="py-2.5 px-3 sm:px-4 font-mono font-bold text-stone-900 whitespace-nowrap">
+                              <div className="flex items-center gap-1.5">
+                                <span>{item.date}</span>
+                                {isPeak && (
+                                  <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.2 rounded-md bg-rose-100 text-[#881337] border border-rose-200">
+                                    Peak
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+
+                            <td className="py-2.5 px-2 sm:px-3 text-right font-mono font-black text-[#881337] whitespace-nowrap">
+                              {item.total}
+                            </td>
+
+                            <td className="py-2.5 px-2 sm:px-3 text-right font-mono font-black text-[#047857] whitespace-nowrap">
+                              {item.approved}
+                            </td>
+
+                            <td className="py-2.5 px-2 sm:px-3 text-right font-mono font-extrabold text-stone-800 whitespace-nowrap">
+                              {convRate}%
+                            </td>
+
+                            <td className="py-2.5 px-3 sm:px-4 text-right hidden sm:table-cell">
+                              <div className="w-28 ml-auto bg-stone-100 rounded-sm h-2 overflow-hidden flex">
+                                <div className="bg-[#047857] h-full" style={{ width: `${approvedPct}%` }} />
+                                <div className="bg-[#9F1239] h-full" style={{ width: `${pendingPct}%` }} />
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ) : (
+              <div className="text-center py-10 text-xs text-stone-400 font-medium">
+                No timeline records available.
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -762,10 +1142,24 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
                 style={{ width: `${Math.min(100, photoCompletionRate)}%` }}
               />
             </div>
-            <div className="flex justify-between text-[11px] font-semibold">
+            <div className="flex justify-between items-center text-[11px] font-semibold">
               <span className="text-[#047857]">{photosUploaded} Photos Uploaded</span>
               {photosMissing > 0 ? (
-                <span className="text-[#9F1239] font-bold">{photosMissing} Missing Photos</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIntakeFilter('missing_photo');
+                    const el = document.getElementById('live-intake-feed');
+                    if (el) el.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                  className="text-[#9F1239] font-bold hover:underline cursor-pointer inline-flex items-center gap-1"
+                  title="Filter live intake feed by missing photos"
+                >
+                  <span>{photosMissing} Missing Photos</span>
+                  <span className="text-[9px] bg-rose-100 text-[#881337] px-1.5 py-0.5 rounded border border-rose-200 uppercase font-black">
+                    Filter Feed ↓
+                  </span>
+                </button>
               ) : (
                 <span className="text-[#047857]">All Photos Uploaded</span>
               )}
@@ -775,53 +1169,155 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
       </div>
 
       {/* 7. Live Recent Registration Intake Stream */}
-      <div className="bg-white border border-stone-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+      <div id="live-intake-feed" className="bg-white border border-stone-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-stone-100">
           <div>
-            <span className="text-xs font-extrabold uppercase tracking-wider text-stone-600 bg-stone-100 px-2.5 py-0.5 rounded-lg border border-stone-200">
-              Live Intake Feed
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-stone-600 bg-stone-100 px-2.5 py-0.5 rounded-lg border border-stone-200">
+                Live Intake Feed
+              </span>
+              <span className="text-xs font-semibold text-stone-500">
+                Showing {filteredSubmissions.length} of {recentSubmissions?.length || 0} recent submissions
+              </span>
+            </div>
             <h3 className="text-base font-extrabold text-stone-900 tracking-tight mt-1">
-              Recent Couple Submissions
+              Recent Couple Submissions & Photo Readiness
             </h3>
           </div>
-          <button
-            type="button"
-            onClick={() => setActiveSection('registrations')}
-            className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#881337] hover:underline cursor-pointer"
-          >
-            <span>View All Registrations</span>
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-            </svg>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveSection('registrations')}
+              className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#881337] hover:underline cursor-pointer whitespace-nowrap"
+            >
+              <span>View All Registrations</span>
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+              </svg>
+            </button>
+          </div>
         </div>
 
-        {recentSubmissions && recentSubmissions.length > 0 ? (
+        {/* Filter Pills & Live Search Toolbar */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
+          {/* Filter Pills */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              { id: 'all', label: 'All Submissions', count: safeRecentSubmissions.length },
+              { id: 'pending', label: 'Pending Review', count: safeRecentSubmissions.filter((s) => s?.status === 'pending').length },
+              { id: 'approved', label: 'Approved Passes', count: safeRecentSubmissions.filter((s) => s?.status === 'approved').length },
+              {
+                id: 'missing_photo',
+                label: 'Missing Photos',
+                count: safeRecentSubmissions.filter((s) => {
+                  const photoStr = typeof s?.couplePhoto === 'string' ? s.couplePhoto : '';
+                  return !photoStr || photoStr === '/sample_couple.png' || photoStr.includes('sample_couple');
+                }).length
+              }
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setIntakeFilter(tab.id as any)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${intakeFilter === tab.id
+                    ? 'bg-[#881337] text-white shadow-2xs font-extrabold'
+                    : 'bg-stone-50 hover:bg-stone-100 text-stone-700 border border-stone-200'
+                  }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-black ${intakeFilter === tab.id
+                      ? 'bg-rose-900 text-rose-100'
+                      : tab.id === 'missing_photo' && tab.count > 0
+                        ? 'bg-rose-100 text-[#881337]'
+                        : 'bg-stone-200 text-stone-700'
+                    }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          {/* Quick Search Box */}
+          <div className="relative min-w-[240px]">
+            <input
+              type="text"
+              value={intakeSearchQuery}
+              onChange={(e) => setIntakeSearchQuery(e.target.value)}
+              placeholder="Search couple, token, city, phone..."
+              className="w-full text-xs font-semibold px-3 py-1.5 pl-8 rounded-xl border border-stone-200 bg-stone-50 text-stone-800 placeholder-stone-400 focus:outline-hidden focus:border-[#881337] focus:bg-white transition-all"
+            />
+            <svg
+              className="w-3.5 h-3.5 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            {intakeSearchQuery && (
+              <button
+                type="button"
+                onClick={() => setIntakeSearchQuery('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 text-xs font-bold"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Submissions Table / Filter Result */}
+        {filteredSubmissions && filteredSubmissions.length > 0 ? (
           <div className="overflow-x-auto border border-stone-200 rounded-xl">
-            <table className="w-full text-left text-xs min-w-[640px]">
+            <table className="w-full text-left text-xs min-w-[700px]">
               <thead className="bg-stone-100 text-stone-700 font-extrabold uppercase text-[10px] tracking-wider border-b border-stone-200">
                 <tr>
                   <th className="py-2.5 px-3.5 whitespace-nowrap">Token ID</th>
-                  <th className="py-2.5 px-3.5 whitespace-nowrap">Couple Name</th>
+                  <th className="py-2.5 px-3.5 whitespace-nowrap">Couple Name & Contact</th>
                   <th className="py-2.5 px-3.5 whitespace-nowrap">City</th>
                   <th className="py-2.5 px-3.5 whitespace-nowrap">Ticket Tier</th>
+                  <th className="py-2.5 px-3.5 whitespace-nowrap">Photo Status</th>
                   <th className="py-2.5 px-3.5 whitespace-nowrap">Payment</th>
                   <th className="py-2.5 px-3.5 whitespace-nowrap">Status</th>
                   <th className="py-2.5 px-3.5 text-right whitespace-nowrap">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100 font-medium text-stone-700">
-                {recentSubmissions.map((sub) => {
-                  const coupleDisplayName = sub.coupleName || (sub.husbandName && sub.wifeName ? `${sub.husbandName} & ${sub.wifeName}` : sub.partner1Name && sub.partner2Name ? `${sub.partner1Name} & ${sub.partner2Name}` : 'Couple');
+                {filteredSubmissions.map((sub, idx) => {
+                  if (!sub) return null;
+                  const coupleDisplayName =
+                    sub.coupleName ||
+                    (sub.husbandName && sub.wifeName
+                      ? `${sub.husbandName} & ${sub.wifeName}`
+                      : sub.partner1Name && sub.partner2Name
+                        ? `${sub.partner1Name} & ${sub.partner2Name}`
+                        : 'Couple');
+
+                  const photoStr = typeof sub.couplePhoto === 'string' ? sub.couplePhoto : '';
+                  const isPhotoMissing = !photoStr || photoStr === '/sample_couple.png' || photoStr.includes('sample_couple');
+
+                  const rawPhone = sub.phoneNumber ? String(sub.phoneNumber) : '';
+                  const cleanPhone = rawPhone ? rawPhone.replace(/\D/g, '').slice(-10) : '';
+
+                  const waPhotoReminderUrl = cleanPhone
+                    ? `https://wa.me/91${cleanPhone}?text=${encodeURIComponent(
+                      `Namaste ${coupleDisplayName},\n\nGreetings from Ek Duje Ke Liye. To finalize and print your official pass for the Mega World Record Seminar, please upload your couple photo here:\nhttps://www.ekdujekeliye.in/pass/${sub.inquiryId || ''}\n\nWarm regards,\nEk Duje Ke Liye Team`
+                    )}`
+                    : null;
 
                   return (
                     <tr key={sub.inquiryId} className="hover:bg-stone-50 transition-colors">
                       <td className="py-2.5 px-3.5 font-mono font-bold text-stone-900 whitespace-nowrap">
                         {sub.inquiryId}
                       </td>
-                      <td className="py-2.5 px-3.5 font-bold text-stone-900 whitespace-nowrap">
-                        {coupleDisplayName}
+                      <td className="py-2.5 px-3.5 whitespace-nowrap">
+                        <div className="font-bold text-stone-900">{coupleDisplayName}</div>
+                        {sub.phoneNumber && (
+                          <div className="text-[11px] font-mono text-stone-500">{sub.phoneNumber}</div>
+                        )}
                       </td>
                       <td className="py-2.5 px-3.5 text-stone-600 whitespace-nowrap">
                         {sub.city || 'Surat'}
@@ -832,33 +1328,64 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
                         </span>
                       </td>
                       <td className="py-2.5 px-3.5 whitespace-nowrap">
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${
-                          sub.paymentStatus === 'captured'
-                            ? 'bg-emerald-50 text-[#047857] border border-emerald-200'
-                            : 'bg-amber-50 text-[#D97706] border border-amber-200'
-                        }`}>
+                        {isPhotoMissing ? (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-rose-50 text-[#9F1239] border border-rose-200 whitespace-nowrap inline-flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#9F1239]" />
+                            Photo Missing
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-[#047857] border border-emerald-200 whitespace-nowrap inline-flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#047857]" />
+                            Photo Ready
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3.5 whitespace-nowrap">
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${sub.paymentStatus === 'captured'
+                              ? 'bg-emerald-50 text-[#047857] border border-emerald-200'
+                              : 'bg-amber-50 text-[#D97706] border border-amber-200'
+                            }`}
+                        >
                           {sub.paymentStatus === 'captured' ? 'Captured' : 'Pending'}
                         </span>
                       </td>
                       <td className="py-2.5 px-3.5 whitespace-nowrap">
-                        <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full whitespace-nowrap ${
-                          sub.status === 'approved'
-                            ? 'bg-emerald-50 text-[#047857] border border-emerald-200'
-                            : sub.status === 'rejected'
-                            ? 'bg-rose-50 text-[#9F1239] border border-rose-200'
-                            : 'bg-amber-50 text-[#D97706] border border-amber-200'
-                        }`}>
+                        <span
+                          className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full whitespace-nowrap ${sub.status === 'approved'
+                              ? 'bg-emerald-50 text-[#047857] border border-emerald-200'
+                              : sub.status === 'rejected'
+                                ? 'bg-rose-50 text-[#9F1239] border border-rose-200'
+                                : 'bg-amber-50 text-[#D97706] border border-amber-200'
+                            }`}
+                        >
                           {sub.status}
                         </span>
                       </td>
                       <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => setActiveSection('registrations')}
-                          className="text-[11px] font-bold text-[#881337] hover:underline cursor-pointer whitespace-nowrap"
-                        >
-                          Inspect →
-                        </button>
+                        <div className="flex items-center justify-end gap-2">
+                          {isPhotoMissing && waPhotoReminderUrl && (
+                            <a
+                              href={waPhotoReminderUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[10px] font-bold text-[#047857] bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-md transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1"
+                              title="Send WhatsApp photo upload reminder to couple"
+                            >
+                              <span>Request Photo</span>
+                              <svg className="w-2.5 h-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 19.5l15-15m0 0H8.25m11.25 0v11.25" />
+                              </svg>
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setActiveSection('registrations')}
+                            className="text-[11px] font-bold text-[#881337] hover:underline cursor-pointer whitespace-nowrap"
+                          >
+                            Inspect →
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -867,8 +1394,20 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
             </table>
           </div>
         ) : (
-          <div className="text-center py-6 text-xs text-stone-400 font-semibold">
-            No submissions recorded yet.
+          <div className="text-center py-8 text-xs text-stone-500 font-medium bg-stone-50 rounded-xl border border-stone-200 space-y-2">
+            <div>No couple registrations match the selected filter criteria.</div>
+            {(intakeFilter !== 'all' || intakeSearchQuery) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIntakeFilter('all');
+                  setIntakeSearchQuery('');
+                }}
+                className="text-xs font-bold text-[#881337] hover:underline cursor-pointer"
+              >
+                Reset Filters
+              </button>
+            )}
           </div>
         )}
       </div>

@@ -119,9 +119,8 @@ export const SuperAdminDashboard = () => {
           <div className="w-full sm:w-64 space-y-1">
             <div className="w-full bg-stone-100 rounded-full h-2 overflow-hidden">
               <div
-                className={`h-2 rounded-full transition-all ${
-                  (Number(dbStats.storageSizeMB ?? dbStats.dataSizeMB ?? 0) / Number(dbStats.totalLimitMB || 512)) > 0.8 ? 'bg-[#9F1239]' : 'bg-[#047857]'
-                }`}
+                className={`h-2 rounded-full transition-all ${(Number(dbStats.storageSizeMB ?? dbStats.dataSizeMB ?? 0) / Number(dbStats.totalLimitMB || 512)) > 0.8 ? 'bg-[#9F1239]' : 'bg-[#047857]'
+                  }`}
                 style={{ width: `${Math.min(100, (Number(dbStats.storageSizeMB ?? dbStats.dataSizeMB ?? 0) / Number(dbStats.totalLimitMB || 512)) * 100)}%` }}
               />
             </div>

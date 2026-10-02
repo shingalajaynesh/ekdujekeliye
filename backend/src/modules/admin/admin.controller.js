@@ -818,7 +818,7 @@ export const getAdminDashboardSummary = async (req, res) => {
         TargetReg.find(matchFilter)
           .sort({ _id: -1 })
           .limit(6)
-          .select('inquiryId coupleName partner1Name partner2Name husbandName wifeName surname phoneNumber city status paymentStatus attendance createdAt programId isVip zoneName')
+          .select('inquiryId coupleName partner1Name partner2Name husbandName wifeName surname phoneNumber city status paymentStatus attendance createdAt programId isVip zoneName couplePhoto')
           .lean(),
         activeEventsPromise
       ]);
@@ -837,7 +837,7 @@ export const getAdminDashboardSummary = async (req, res) => {
         Registration.find(matchFilter)
           .sort({ _id: -1 })
           .limit(6)
-          .select('inquiryId coupleName partner1Name partner2Name husbandName wifeName surname phoneNumber city status paymentStatus attendance createdAt programId isVip zoneName')
+          .select('inquiryId coupleName partner1Name partner2Name husbandName wifeName surname phoneNumber city status paymentStatus attendance createdAt programId isVip zoneName couplePhoto')
           .lean(),
         activeEventsPromise
       ]);
@@ -865,12 +865,12 @@ export const getAdminDashboardSummary = async (req, res) => {
         shouldQueryPrimary ? Registration.find(matchFilter)
           .sort({ _id: -1 })
           .limit(6)
-          .select('inquiryId coupleName partner1Name partner2Name husbandName wifeName surname phoneNumber city status paymentStatus attendance createdAt programId isVip zoneName')
+          .select('inquiryId coupleName partner1Name partner2Name husbandName wifeName surname phoneNumber city status paymentStatus attendance createdAt programId isVip zoneName couplePhoto')
           .lean() : Promise.resolve([]),
         shouldQueryMega ? oct25Reg.find(matchFilter)
           .sort({ _id: -1 })
           .limit(6)
-          .select('inquiryId coupleName partner1Name partner2Name husbandName wifeName surname phoneNumber city status paymentStatus attendance createdAt programId isVip zoneName')
+          .select('inquiryId coupleName partner1Name partner2Name husbandName wifeName surname phoneNumber city status paymentStatus attendance createdAt programId isVip zoneName couplePhoto')
           .lean().catch(() => []) : Promise.resolve([]),
         activeEventsPromise
       ]);

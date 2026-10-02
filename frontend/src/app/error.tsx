@@ -44,6 +44,14 @@ export default function GlobalError({
           <p className="text-xs text-stone-600 leading-relaxed font-medium">
             પેજ લોડ કરવામાં થોડી ક્ષણિક તકલીફ આવી છે. નીચે આપેલા બટન પર ક્લિક કરીને ફરી પ્રયાસ કરો.
           </p>
+          {error && (
+            <div className="mt-3 p-3 bg-rose-50 border border-rose-200 rounded-xl text-left text-xs font-mono text-rose-800 break-all max-h-48 overflow-auto">
+              <div className="font-bold">{error.name}: {error.message}</div>
+              {error.stack && (
+                <div className="mt-1 text-[10px] text-stone-600 whitespace-pre-wrap">{error.stack}</div>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="pt-3 space-y-3">
