@@ -35,6 +35,48 @@ export const DEFAULT_SEEDED_CARD = {
   order: 1
 };
 
+export const DEFAULT_SURAT_CARD = {
+  slug: '25oct',
+  title: 'Ek Duje Ke Liye - Surat Guinness World Record',
+  subtitle: 'Pro Edition • 3500 Couples • 25 October 2026',
+  eventDate: '25 October 2026',
+  city: 'Surat',
+  venue: 'Indoor Stadium, Surat',
+  coachName: 'Manish Vaghasiya',
+  badgeText: 'Surat World Record • 25 Oct',
+  frameImageUrl: '/images/frames/couple_invite_25oct.png',
+  frameWidth: 1200,
+  frameHeight: 1499,
+  archGeometry: {
+    shape: 'ellipse',
+    centerX: 917.5,
+    centerY: 235,
+    radius: 226.5,
+    radiusX: 226.5,
+    radiusY: 197,
+    leftX: 691,
+    rightX: 1144,
+    bottomY: 432,
+    contentCenterY: 235,
+    width: 453,
+    height: 394
+  },
+  namingConfig: {
+    enabled: true,
+    label: 'તમારું / કપલનું નામ (Couple Name)',
+    placeholder: 'દા.ત. શૈલેષ & રેશ્મા (Shailesh & Reshma)',
+    x: 790,
+    y: 475,
+    fontSize: 26,
+    color: '#FFFFFF',
+    align: 'center'
+  },
+  shareMessage: 'અમે એક દૂજે કે લિએ સુરત ગિનીસ વર્લ્ડ રેકોર્ડ સેમિનાર (25 ઓક્ટોબર 2026, ઇન્ડોર સ્ટેડિયમ, સુરત) માં જોડાઈ રહ્યા છીએ! તમે પણ તમારું પર્સનલાઇઝ્ડ કાર્ડ ફ્રીમાં બનાવો:\nhttps://www.ekdujekeliye.in/event-card/25oct',
+  isActive: true,
+  isDefault: false,
+  order: 2
+};
+
 /**
  * Save an uploaded frame overlay image to Cloudflare R2 or local uploads/frames
  */
@@ -108,6 +150,16 @@ export async function getCardBySlug(rawSlug, trackView = false) {
       return created.toObject ? created.toObject() : created;
     } catch (_) {
       return DEFAULT_SEEDED_CARD;
+    }
+  }
+
+  // If slug is '25oct' and not found in database, seed it on-the-fly
+  if (!card && slug === '25oct') {
+    try {
+      const created = await EventCard.create(DEFAULT_SURAT_CARD);
+      return created.toObject ? created.toObject() : created;
+    } catch (_) {
+      return DEFAULT_SURAT_CARD;
     }
   }
 
@@ -199,13 +251,18 @@ export async function getAllCardsAdmin() {
  * Admin: Create new event card dynamically in MongoDB
  */
 export async function createCard(data) {
-  const slug = String(data.slug || '')
+  let slug = String(data.slug || '')
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9_-]/g, '');
 
   if (!slug) {
-    throw new Error('A valid alphanumeric slug is required (e.g. 3oct, 25oct).');
+    const base = String(data.title || data.eventDate || data.city || 'card')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 30);
+    slug = base || `card-${Date.now().toString(36)}`;
   }
 
   const existing = await EventCard.findOne({ slug });
@@ -230,6 +287,7 @@ export async function createCard(data) {
     frameWidth: Number(data.frameWidth) || 847,
     frameHeight: Number(data.frameHeight) || 1505,
     archGeometry: data.archGeometry || DEFAULT_ARCH_GEOMETRY,
+    namingConfig: data.namingConfig || { enabled: false },
     shareMessage: String(data.shareMessage || '').trim(),
     badgeText: String(data.badgeText || 'Special Event Card').trim(),
     isActive: data.isActive !== false,
@@ -278,11 +336,14 @@ export async function updateCard(id, data) {
   if (data.venue !== undefined) existing.venue = String(data.venue).trim();
   if (data.coachName !== undefined) existing.coachName = String(data.coachName).trim();
   if (data.frameImageUrl !== undefined) existing.frameImageUrl = String(data.frameImageUrl).trim();
+  if (data.frameWidth !== undefined) existing.frameWidth = Number(data.frameWidth) || 847;
+  if (data.frameHeight !== undefined) existing.frameHeight = Number(data.frameHeight) || 1505;
   if (data.badgeText !== undefined) existing.badgeText = String(data.badgeText).trim();
   if (data.shareMessage !== undefined) existing.shareMessage = String(data.shareMessage).trim();
   if (data.isActive !== undefined) existing.isActive = !!data.isActive;
   if (data.order !== undefined) existing.order = Number(data.order);
   if (data.archGeometry) existing.archGeometry = { ...existing.archGeometry, ...data.archGeometry };
+  if (data.namingConfig) existing.namingConfig = { ...existing.namingConfig, ...data.namingConfig };
 
   await existing.save();
   return existing;

@@ -181,10 +181,14 @@ export function EventCardsManagerPage() {
     e.preventDefault();
     setFormError(null);
 
-    const cleanSlug = formSlug.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+    let cleanSlug = formSlug.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
     if (!cleanSlug) {
-      setFormError('Slug is required and must only contain lowercase letters, numbers, and dashes (e.g. 3oct, 25oct).');
-      return;
+      const base = (formTitle || formEventDate || formCity || 'card')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 30);
+      cleanSlug = base || `card-${Date.now().toString(36)}`;
     }
 
     if (!formTitle.trim()) {
@@ -631,7 +635,7 @@ export function EventCardsManagerPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="font-extrabold text-slate-700 uppercase tracking-wider text-[10px]">
-                    URL Slug * (e.g. 3oct, 25oct, 23oct)
+                    URL Slug (e.g. 3oct, 25oct &bull; leave blank to auto-generate)
                   </label>
                   <div className="flex items-center rounded-xl border border-slate-300 overflow-hidden focus-within:border-purple-600 focus-within:ring-1 focus-within:ring-purple-600 bg-white">
                     <span className="px-2.5 text-[11px] font-mono text-slate-400 bg-slate-50 border-r border-slate-200 select-none">
@@ -641,8 +645,7 @@ export function EventCardsManagerPage() {
                       type="text"
                       value={formSlug}
                       onChange={(e) => setFormSlug(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ''))}
-                      placeholder="3oct"
-                      required
+                      placeholder="auto-generated"
                       className="w-full px-2.5 py-2 text-xs font-mono font-bold text-slate-900 outline-none"
                     />
                   </div>

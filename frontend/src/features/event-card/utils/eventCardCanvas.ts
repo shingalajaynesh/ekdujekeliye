@@ -28,15 +28,29 @@ export const ARCH_GEOMETRY = {
 };
 
 export interface ArchGeometryConfig {
+  shape?: 'arch' | 'ellipse' | 'circle' | 'rectangle';
   centerX: number;
   centerY: number;
   radius: number;
+  radiusX?: number;
+  radiusY?: number;
   leftX: number;
   rightX: number;
   bottomY: number;
   contentCenterY: number;
   width: number;
   height: number;
+}
+
+export interface CardNamingConfig {
+  enabled?: boolean;
+  label?: string;
+  placeholder?: string;
+  x?: number;
+  y?: number;
+  fontSize?: number;
+  color?: string;
+  align?: 'center' | 'left' | 'right';
 }
 
 export interface EventCardRenderOptions {
@@ -51,6 +65,8 @@ export interface EventCardRenderOptions {
   frameWidth?: number;
   frameHeight?: number;
   archGeometry?: ArchGeometryConfig;
+  namingConfig?: CardNamingConfig;
+  coupleName?: string;
   onSuccess?: (result: { dataUrl: string; blob: Blob | null }) => void;
   onError?: (err: Error) => void;
 }
@@ -132,6 +148,8 @@ export async function renderEventCard({
   frameWidth = FRAME_WIDTH,
   frameHeight = FRAME_HEIGHT,
   archGeometry = ARCH_GEOMETRY,
+  namingConfig,
+  coupleName,
   onSuccess,
   onError
 }: EventCardRenderOptions) {
@@ -157,14 +175,18 @@ export async function renderEventCard({
     const scaleY = naturalH / origBaseH;
 
     const geo = archGeometry || ARCH_GEOMETRY;
+    const isEllipse = geo.shape === 'ellipse' || (!!geo.radiusX && !!geo.radiusY);
     const scaledGeo = {
+      shape: geo.shape || (isEllipse ? 'ellipse' : 'arch'),
       centerX: (geo.centerX || 423.5) * scaleX,
       centerY: (geo.centerY || 630) * scaleY,
       radius: (geo.radius || 231.5) * Math.min(scaleX, scaleY),
+      radiusX: (geo.radiusX || geo.radius || 231.5) * scaleX,
+      radiusY: (geo.radiusY || geo.radius || 231.5) * scaleY,
       leftX: (geo.leftX || 192) * scaleX,
       rightX: (geo.rightX || 655) * scaleX,
       bottomY: (geo.bottomY || 1000) * scaleY,
-      contentCenterY: (geo.contentCenterY || 699) * scaleY,
+      contentCenterY: (geo.contentCenterY || geo.centerY || 699) * scaleY,
       width: (geo.width || 463) * scaleX,
       height: (geo.height || 601.5) * scaleY
     };
@@ -174,12 +196,24 @@ export async function renderEventCard({
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, naturalW, naturalH);
 
-    // 2. Define clipping path strictly around the arch window
+    // 2. Define clipping path strictly around the cutout window (arch or ellipse)
     ctx.save();
     ctx.beginPath();
-    ctx.arc(scaledGeo.centerX, scaledGeo.centerY, scaledGeo.radius, Math.PI, 0, false);
-    ctx.lineTo(scaledGeo.rightX, scaledGeo.bottomY);
-    ctx.lineTo(scaledGeo.leftX, scaledGeo.bottomY);
+    if (scaledGeo.shape === 'ellipse' || isEllipse) {
+      ctx.ellipse(
+        scaledGeo.centerX,
+        scaledGeo.centerY,
+        scaledGeo.radiusX,
+        scaledGeo.radiusY,
+        0,
+        0,
+        Math.PI * 2
+      );
+    } else {
+      ctx.arc(scaledGeo.centerX, scaledGeo.centerY, scaledGeo.radius, Math.PI, 0, false);
+      ctx.lineTo(scaledGeo.rightX, scaledGeo.bottomY);
+      ctx.lineTo(scaledGeo.leftX, scaledGeo.bottomY);
+    }
     ctx.closePath();
     ctx.clip();
 
@@ -243,6 +277,34 @@ export async function renderEventCard({
 
     // 4. Draw frame overlay on top
     ctx.drawImage(frameImg, 0, 0, naturalW, naturalH);
+
+    // 4.5. Draw Couple Name / Inviter Name onto the Ribbon if provided
+    if (coupleName && coupleName.trim()) {
+      const cleanName = coupleName.trim();
+      const nameCfg = namingConfig || {};
+      const baseNameX = nameCfg.x !== undefined ? nameCfg.x : 880;
+      const baseNameY = nameCfg.y !== undefined ? nameCfg.y : 505;
+      const baseFontSize = nameCfg.fontSize || 34;
+
+      const nameX = baseNameX * scaleX;
+      const nameY = baseNameY * scaleY;
+      const fontSize = Math.round(baseFontSize * Math.min(scaleX, scaleY));
+
+      ctx.save();
+      ctx.font = `bold ${fontSize}px "Inter", "Noto Sans Gujarati", system-ui, sans-serif`;
+      ctx.fillStyle = nameCfg.color || '#FFFFFF';
+      ctx.textAlign = (nameCfg.align as CanvasTextAlign) || 'center';
+      ctx.textBaseline = 'middle';
+
+      // Subtle drop shadow for crisp readability on any ribbon
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
+      ctx.shadowBlur = 6;
+      ctx.shadowOffsetX = 1;
+      ctx.shadowOffsetY = 2;
+
+      ctx.fillText(cleanName, nameX, nameY);
+      ctx.restore();
+    }
 
     // 5. High-resolution export
     let dataUrl = '';

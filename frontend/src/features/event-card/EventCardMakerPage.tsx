@@ -71,6 +71,7 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
   });
 
   // Adjustment state
+  const [coupleName, setCoupleName] = useState<string>('');
   const [userZoom, setUserZoom] = useState<number>(1.0);
   const [userOffsetX, setUserOffsetX] = useState<number>(0);
   const [userOffsetY, setUserOffsetY] = useState<number>(0);
@@ -171,7 +172,7 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
     img.src = photoUrl;
   }, [photoUrl]);
 
-  // Re-render canvas whenever photo or adjustments change
+  // Re-render canvas whenever photo, adjustments, or couple name changes
   const handleRender = useCallback(() => {
     if (!canvasRef.current || !photoImageRef.current || !photoLoaded) return;
 
@@ -188,6 +189,8 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
       frameWidth: activeCard?.frameWidth,
       frameHeight: activeCard?.frameHeight,
       archGeometry: activeCard?.archGeometry,
+      namingConfig: activeCard?.namingConfig,
+      coupleName,
       onSuccess: ({ dataUrl, blob }) => {
         setCanvasDataUrl(dataUrl);
         setCurrentBlob(blob);
@@ -198,13 +201,13 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
         setIsRendering(false);
       }
     });
-  }, [photoLoaded, photoRevision, userZoom, userOffsetX, userOffsetY, userRotation, fitMode, activeCard]);
+  }, [photoLoaded, photoRevision, userZoom, userOffsetX, userOffsetY, userRotation, fitMode, activeCard, coupleName]);
 
   useEffect(() => {
     handleRender();
   }, [handleRender]);
 
-  // High-performance instantaneous image loader (<50ms, zero lag, any dimension)
+  // High-performance instantaneous image loader (<50ms, zero lag, client-side only)
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -214,8 +217,8 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
       return;
     }
 
-    if (file.size > 50 * 1024 * 1024) {
-      setUploadError('Image size exceeds 50MB. Please choose a smaller photo.');
+    if (file.size > 25 * 1024 * 1024) {
+      setUploadError('Image size exceeds 25MB. Please choose a photo under 25MB.');
       return;
     }
 
@@ -247,16 +250,54 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
       const origW = img.naturalWidth || 800;
       const origH = img.naturalHeight || 800;
 
-      photoImageRef.current = img;
-      setPhotoUrl(objectUrl);
-      setPhotoLoaded(true);
-      setPhotoRevision((r) => r + 1);
-      setHasCustomPhoto(true);
-      setUserZoom(1.0);
-      setUserOffsetX(0);
-      setUserOffsetY(0);
-      setUserRotation(0);
-      setFitMode('cover');
+      // If mobile camera photo is exceptionally huge (e.g. 48MP / 8000px),
+      // downsample in browser memory to max 2048px so canvas operations run at 60fps
+      if (origW > 2400 || origH > 2400) {
+        const offCanvas = document.createElement('canvas');
+        const maxD = 2048;
+        let dw = origW;
+        let dh = origH;
+        if (origW > origH) {
+          dw = maxD;
+          dh = Math.round((origH * maxD) / origW);
+        } else {
+          dh = maxD;
+          dw = Math.round((origW * maxD) / origH);
+        }
+        offCanvas.width = dw;
+        offCanvas.height = dh;
+        const offCtx = offCanvas.getContext('2d');
+        if (offCtx) {
+          offCtx.imageSmoothingEnabled = true;
+          offCtx.imageSmoothingQuality = 'high';
+          offCtx.drawImage(img, 0, 0, dw, dh);
+          const scaledImg = new Image();
+          scaledImg.onload = () => {
+            photoImageRef.current = scaledImg;
+            setPhotoUrl(objectUrl);
+            setPhotoLoaded(true);
+            setPhotoRevision((r) => r + 1);
+            setHasCustomPhoto(true);
+            setUserZoom(1.0);
+            setUserOffsetX(0);
+            setUserOffsetY(0);
+            setUserRotation(0);
+            setFitMode('cover');
+          };
+          scaledImg.src = offCanvas.toDataURL('image/jpeg', 0.92);
+        }
+      } else {
+        photoImageRef.current = img;
+        setPhotoUrl(objectUrl);
+        setPhotoLoaded(true);
+        setPhotoRevision((r) => r + 1);
+        setHasCustomPhoto(true);
+        setUserZoom(1.0);
+        setUserOffsetX(0);
+        setUserOffsetY(0);
+        setUserRotation(0);
+        setFitMode('cover');
+      }
 
       setUploadState({
         status: 'ready',
@@ -383,11 +424,14 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
       }
 
       if (result.outcome === 'downloaded') {
-        setDownloadSuccessToast('Card downloaded directly to your phone!');
-        setTimeout(() => setDownloadSuccessToast(''), 4000);
+        setDownloadSuccessToast('કાર્ડ તમારા ફોનમાં સેવ થઈ ગયું! (Saved to Downloads/Photos)');
+        setTimeout(() => setDownloadSuccessToast(''), 4500);
+      } else if (result.outcome === 'shared') {
+        setDownloadSuccessToast('કાર્ડ સફળતાપૂર્વક શેર થઈ ગયું! (Shared)');
+        setTimeout(() => setDownloadSuccessToast(''), 4500);
+      } else if (result.outcome === 'modal_required') {
+        setShowSaveModal(true);
       }
-
-      setShowSaveModal(true);
     } catch (err) {
       console.error('Download error:', err);
       setShowSaveModal(true);
@@ -532,6 +576,28 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
           )}
         </div>
 
+        {/* Couple Name / Inviter Name Input */}
+        <div className="w-full bg-stone-50 border border-stone-200/90 rounded-2xl p-3.5 space-y-1.5 shadow-2xs">
+          <div className="flex items-center justify-between">
+            <label htmlFor="coupleNameInput" className="text-xs font-bold text-stone-800">
+              {activeCard.namingConfig?.label || 'કપલનું નામ / તમારું નામ (Couple Name)'}
+            </label>
+            <span className="text-[10px] text-stone-400 font-medium">(ઓપ્શનલ / Optional)</span>
+          </div>
+          <input
+            id="coupleNameInput"
+            type="text"
+            value={coupleName}
+            onChange={(e) => setCoupleName(e.target.value)}
+            placeholder={activeCard.namingConfig?.placeholder || 'દા.ત. શૈલેષ & રેશ્મા (Shailesh & Reshma)'}
+            maxLength={45}
+            className="w-full bg-white border border-stone-300 focus:border-rose-600 focus:ring-1 focus:ring-rose-600 rounded-xl px-3 py-2 text-xs font-semibold text-stone-900 placeholder:text-stone-400 outline-none transition-all shadow-2xs"
+          />
+          <p className="text-[10px] text-stone-400 font-medium leading-tight">
+            નામ તમારા કાર્ડ પર પ્રિન્ટ થશે. જો કાર્ડ પર નામ ન જોઈતું હોય, તો આ બોક્સ ખાલી રાખી શકો છો.
+          </p>
+        </div>
+
         {/* Upload & Progress Section */}
         <div className="w-full space-y-2.5">
           <input
@@ -623,6 +689,11 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
             </button>
           )}
 
+          {/* Privacy Assurance Notice */}
+          <div className="w-full flex items-center justify-center gap-1 text-[10px] text-stone-400 font-medium text-center">
+            <span>🔒 ૧૦૦% પ્રાઇવેટ: તમારો ફોટો તમારા મોબાઇલમાં જ રહે છે અને સર્વર પર સ્ટોર થતો નથી.</span>
+          </div>
+
           {uploadError && (
             <div className="p-2.5 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl text-center flex items-center justify-center gap-1.5">
               <AlertTriangleIcon className="w-3.5 h-3.5 shrink-0" />
@@ -641,7 +712,10 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
             onPointerCancel={handlePointerUp}
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
-            className={`overflow-hidden rounded-2xl border border-stone-300 shadow-xl w-full max-w-[320px] aspect-[847/1505] relative bg-stone-950 flex items-center justify-center mx-auto cursor-grab active:cursor-grabbing touch-none select-none ${
+            style={{
+              aspectRatio: `${activeCard.frameWidth || 847} / ${activeCard.frameHeight || 1505}`
+            }}
+            className={`overflow-hidden rounded-2xl border border-stone-300 shadow-xl w-full max-w-[320px] relative bg-stone-950 flex items-center justify-center mx-auto cursor-grab active:cursor-grabbing touch-none select-none ${
               isAdjusting ? 'ring-2 ring-rose-500' : ''
             }`}
             title="Drag photo to adjust position • Pinch to zoom"

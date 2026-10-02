@@ -1,13 +1,27 @@
 export interface ArchGeometry {
+  shape?: 'arch' | 'ellipse' | 'circle' | 'rectangle';
   centerX: number;
   centerY: number;
   radius: number;
+  radiusX?: number;
+  radiusY?: number;
   leftX: number;
   rightX: number;
   bottomY: number;
   contentCenterY: number;
   width: number;
   height: number;
+}
+
+export interface CardNamingConfig {
+  enabled?: boolean;
+  label?: string;
+  placeholder?: string;
+  x?: number;
+  y?: number;
+  fontSize?: number;
+  color?: string;
+  align?: 'center' | 'left' | 'right';
 }
 
 export interface EventCardData {
@@ -23,6 +37,7 @@ export interface EventCardData {
   frameWidth?: number;
   frameHeight?: number;
   archGeometry?: ArchGeometry;
+  namingConfig?: CardNamingConfig;
   shareMessage?: string;
   badgeText?: string;
   isActive: boolean;
