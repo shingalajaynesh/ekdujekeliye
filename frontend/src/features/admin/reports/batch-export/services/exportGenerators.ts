@@ -5,6 +5,7 @@ import { Submission } from '../../../../../types';
 import { Program } from '../../../../../types/event';
 import { getOptimizedPhotoUrl } from '../../../../../utils/mediaPresets';
 import { formatToDDMMYYYY } from '../../../../../utils/dateFormat';
+import { safeSessionStorage, safeLocalStorage } from '../../../../../utils/safeStorage';
 import toast from 'react-hot-toast';
 
 export const resolvePhotoUrl = (photoPath: string): string => {
@@ -23,19 +24,50 @@ export const resolvePhotoUrl = (photoPath: string): string => {
   return `${API_BASE_URL}${photoPath.startsWith('/') ? photoPath : `/${photoPath}`}`;
 };
 
-export const loadImage = (src: string): Promise<HTMLImageElement | null> => {
+export const loadImage = async (src: string): Promise<HTMLImageElement | null> => {
+  if (!src) return null;
+  // Method 1: Fetch as safe blob to completely avoid canvas tainting
+  try {
+    const isInternal = src.startsWith('/') || src.includes('/api/');
+    const headers: Record<string, string> = {};
+    if (isInternal && typeof window !== 'undefined') {
+      const activeAuth =
+        safeSessionStorage.getItem('superAdminPassword') ||
+        safeLocalStorage.getItem('superAdminPassword') ||
+        safeSessionStorage.getItem('adminPassword') ||
+        safeLocalStorage.getItem('adminPassword') ||
+        safeSessionStorage.getItem('edkl_staff_token') ||
+        safeLocalStorage.getItem('edkl_staff_token') ||
+        '';
+      if (activeAuth) {
+        headers['Authorization'] = activeAuth.startsWith('Bearer ') ? activeAuth : `Bearer ${activeAuth}`;
+      }
+    }
+    const res = await fetch(src, { mode: 'cors', credentials: isInternal ? 'include' : 'omit', headers });
+    if (res.ok) {
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const img = new Image();
+      const loaded = await new Promise<HTMLImageElement | null>((resolve) => {
+        img.onload = () => resolve(img);
+        img.onerror = () => {
+          URL.revokeObjectURL(blobUrl);
+          resolve(null);
+        };
+        img.src = blobUrl;
+      });
+      if (loaded) return loaded;
+    }
+  } catch (_) {}
+
+  // Method 2: Anonymous crossOrigin Image
   return new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
     img.onerror = () => {
-      const fallbackImg = new Image();
-      fallbackImg.onload = () => resolve(fallbackImg);
-      fallbackImg.onerror = () => {
-        console.warn(`[Export Center] Unable to load image at: ${src}`);
-        resolve(null);
-      };
-      fallbackImg.src = src;
+      console.warn(`[Export Center] Unable to load image with CORS at: ${src}`);
+      resolve(null);
     };
     img.src = src;
   });
@@ -556,8 +588,10 @@ export const handleDownloadFramedZip = async (
       ctx.fillText(sub.inquiryId, canvas.width / 2, canvas.height * 0.95);
       ctx.restore();
 
-      const dataUrl = canvas.toDataURL('image/png');
-      const base64Data = dataUrl.split(',')[1];
+      let blob: Blob | null = null;
+      try {
+        blob = await new Promise<Blob | null>((resolve) => canvas.toBlob((b) => resolve(b), 'image/png'));
+      } catch (_) {}
 
       const cleanHusband = (sub.husbandName || '').trim().replace(/\s+/g, '_');
       const cleanWife = (sub.wifeName || '').trim().replace(/\s+/g, '_');
@@ -566,7 +600,14 @@ export const handleDownloadFramedZip = async (
         /[^a-zA-Z0-9_.-]/g,
         '_'
       );
-      zip.file(filename, base64Data, { base64: true });
+
+      if (blob) {
+        zip.file(filename, blob);
+      } else {
+        const dataUrl = canvas.toDataURL('image/png');
+        const base64Data = dataUrl.split(',')[1];
+        zip.file(filename, base64Data, { base64: true });
+      }
     } catch (err: any) {
       console.error('Error drawing framed photo for submission:', sub.inquiryId, err);
     }
@@ -637,7 +678,23 @@ export const handleDownloadRawZip = async (
       const photoPath = sub.couplePhoto!;
       const fullPhotoUrl = getOptimizedPhotoUrl(resolvePhotoUrl(photoPath), 'large');
 
-      const res = await fetch(fullPhotoUrl);
+      const isInternal = fullPhotoUrl.startsWith('/') || fullPhotoUrl.includes('/api/');
+      const headers: Record<string, string> = {};
+      if (isInternal && typeof window !== 'undefined') {
+        const activeAuth =
+          safeSessionStorage.getItem('superAdminPassword') ||
+          safeLocalStorage.getItem('superAdminPassword') ||
+          safeSessionStorage.getItem('adminPassword') ||
+          safeLocalStorage.getItem('adminPassword') ||
+          safeSessionStorage.getItem('edkl_staff_token') ||
+          safeLocalStorage.getItem('edkl_staff_token') ||
+          '';
+        if (activeAuth) {
+          headers['Authorization'] = activeAuth.startsWith('Bearer ') ? activeAuth : `Bearer ${activeAuth}`;
+        }
+      }
+
+      const res = await fetch(fullPhotoUrl, { mode: 'cors', credentials: isInternal ? 'include' : 'omit', headers });
       if (!res.ok) throw new Error('Fetch failed');
       const blob = await res.blob();
 

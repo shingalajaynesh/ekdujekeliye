@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { EventCard } from '../../models/EventCard.js';
+import { r2Provider } from '../../integrations/r2/r2.provider.js';
 
 export const DEFAULT_ARCH_GEOMETRY = {
   centerX: 423.5,
@@ -9,24 +10,63 @@ export const DEFAULT_ARCH_GEOMETRY = {
   leftX: 192,
   rightX: 655,
   bottomY: 1000,
+  topApexY: 398.5,
   contentCenterY: 699,
   width: 463,
   height: 601.5
 };
 
+export const DEFAULT_SEEDED_CARD = {
+  slug: '3oct',
+  title: 'Ek Dooje Ke Liye - Couple Seminar',
+  subtitle: 'અમદાવાદ - ખાસ કપલ્સ માટે લાઈફ ચેન્જિંગ સેમિનાર',
+  eventDate: '03 October 2026',
+  city: 'Ahmedabad',
+  venue: 'Ahmedabad Management Association (AMA), ATIRA Campus, Dr. Vikram Sarabhai Marg, Ahmedabad',
+  coachName: 'Manish Vaghasiya',
+  frameImageUrl: '/images/ek-dooje-ke-liye-frame-cutout.png',
+  frameWidth: 847,
+  frameHeight: 1505,
+  archGeometry: DEFAULT_ARCH_GEOMETRY,
+  shareMessage: 'તમારું Ek Dooje Ke Liye પર્સનલાઇઝ્ડ ઇન્વિટેશન કાર્ડ તૈયાર છે! અમદાવાદ કપલ સેમિનાર - 3 ઓક્ટોબર 2026. તમે પણ તમારો ફોટો મૂકીને ફ્રી કાર્ડ બનાવો: https://www.ekdujekeliye.in/event-card/3oct',
+  badgeText: '03 Oct 2026 • Ahmedabad',
+  isActive: true,
+  isDefault: true,
+  order: 1
+};
+
 /**
- * Save an uploaded frame overlay image to uploads/frames and sync to frontend
+ * Save an uploaded frame overlay image to Cloudflare R2 or local uploads/frames
  */
 export async function saveUploadedFrame(fileBuffer, originalName = 'event-frame.png') {
+  const safeName = String(originalName || 'event-frame.png').replace(/[^a-zA-Z0-9.-]/g, '_');
+  const filename = `frame_${Date.now()}_${safeName}`;
+
+  // Try Cloudflare R2 Public Bucket first if enabled
+  if (r2Provider.enabled) {
+    try {
+      const publicUrl = await r2Provider.upload({
+        data: fileBuffer,
+        folder: 'frames',
+        filename,
+        bucket: r2Provider.publicBucket,
+        contentType: 'image/png'
+      });
+      if (publicUrl) {
+        return publicUrl;
+      }
+    } catch (r2Err) {
+      console.warn('[EventCard] R2 upload failed, falling back to local filesystem:', r2Err.message);
+    }
+  }
+
+  // Local filesystem storage
   const uploadsFramesDir = path.resolve(process.cwd(), 'uploads', 'frames');
   if (!fs.existsSync(uploadsFramesDir)) {
     fs.mkdirSync(uploadsFramesDir, { recursive: true });
   }
 
-  const safeName = String(originalName || 'event-frame.png').replace(/[^a-zA-Z0-9.-]/g, '_');
-  const filename = `frame_${Date.now()}_${safeName}`;
   const targetPath = path.join(uploadsFramesDir, filename);
-
   fs.writeFileSync(targetPath, fileBuffer);
 
   // Sync to frontend/public/images/frames if running in mono-repo
@@ -61,17 +101,36 @@ export async function getCardBySlug(rawSlug, trackView = false) {
     card = await EventCard.findOne({ slug, isActive: true }).lean();
   }
 
+  // If slug is '3oct' and not found in database, seed it on-the-fly
+  if (!card && slug === '3oct') {
+    try {
+      const created = await EventCard.create(DEFAULT_SEEDED_CARD);
+      return created.toObject ? created.toObject() : created;
+    } catch (_) {
+      return DEFAULT_SEEDED_CARD;
+    }
+  }
+
   return card;
 }
 
 /**
  * Get active default card for redirection strictly from MongoDB.
- * Returns null if no active cards exist.
+ * Falls back to seeding 3oct default if no active card exists.
  */
 export async function getDefaultCard() {
   let card = await EventCard.findOne({ isDefault: true, isActive: true }).lean();
   if (!card) {
     card = await EventCard.findOne({ isActive: true }).sort({ order: 1, createdAt: 1 }).lean();
+  }
+
+  if (!card) {
+    try {
+      const created = await EventCard.create(DEFAULT_SEEDED_CARD);
+      return created.toObject ? created.toObject() : created;
+    } catch (_) {
+      return DEFAULT_SEEDED_CARD;
+    }
   }
 
   return card;

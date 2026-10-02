@@ -113,9 +113,12 @@ export const loadSafeCanvasImage = async (
     if (isInternalApi && typeof window !== 'undefined') {
       credentialsMode = 'include';
       const activeAuth =
+        safeSessionStorage.getItem('superAdminPassword') ||
+        safeLocalStorage.getItem('superAdminPassword') ||
         safeSessionStorage.getItem('adminPassword') ||
         safeLocalStorage.getItem('adminPassword') ||
         safeSessionStorage.getItem('edkl_staff_token') ||
+        safeLocalStorage.getItem('edkl_staff_token') ||
         '';
       if (activeAuth) {
         headers['Authorization'] = activeAuth.startsWith('Bearer ') ? activeAuth : `Bearer ${activeAuth}`;

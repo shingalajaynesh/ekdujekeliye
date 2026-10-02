@@ -78,6 +78,12 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
     });
   }, [isOpen]);
 
+  // Maintain a ref for programs to avoid re-triggering fetchSubmissionsForFrames on periodic background syncs
+  const programsRef = useRef(programs);
+  useEffect(() => {
+    programsRef.current = programs;
+  }, [programs]);
+
   // Fetch submissions with couple photos
   const fetchSubmissionsForFrames = useCallback(async () => {
     if (!selectedProgramId) {
@@ -95,7 +101,7 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
         _t: Date.now()
       });
 
-      const selectedProg = programs.find((p) => p.id === selectedProgramId);
+      const selectedProg = programsRef.current.find((p) => p.id === selectedProgramId);
       const rawList: Submission[] = res.submissions || [];
       const list = rawList.filter((s) => {
         if (!s.couplePhoto) return false;
@@ -114,7 +120,7 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
     } finally {
       setLoadingSubmissions(false);
     }
-  }, [selectedProgramId, programs]);
+  }, [selectedProgramId]);
 
   useEffect(() => {
     if (isOpen) {
@@ -692,9 +698,12 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
           const headers: Record<string, string> = {};
           if (typeof window !== 'undefined') {
             const activeAuth =
+              safeSessionStorage.getItem('superAdminPassword') ||
+              safeLocalStorage.getItem('superAdminPassword') ||
               safeSessionStorage.getItem('adminPassword') ||
               safeLocalStorage.getItem('adminPassword') ||
               safeSessionStorage.getItem('edkl_staff_token') ||
+              safeLocalStorage.getItem('edkl_staff_token') ||
               '';
             if (activeAuth) {
               headers['Authorization'] = activeAuth.startsWith('Bearer ') ? activeAuth : `Bearer ${activeAuth}`;

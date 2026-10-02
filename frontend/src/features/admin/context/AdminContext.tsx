@@ -226,7 +226,16 @@ export const AdminProvider = ({
         list = list.filter((p) => p.visibleToAdmin !== false);
       }
 
-      setPrograms(list);
+      setPrograms((prev) => {
+        if (prev.length === list.length) {
+          const isIdentical = prev.every((p, idx) => {
+            const nextP = list[idx];
+            return p.id === nextP?.id && p.updatedAt === nextP?.updatedAt && p.status === nextP?.status && p.name === nextP?.name;
+          });
+          if (isIdentical) return prev;
+        }
+        return list;
+      });
 
       // Automatically default to the nearest upcoming active event
       const defaultEvent = computeDefaultUpcomingEvent(list);

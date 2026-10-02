@@ -1,7 +1,9 @@
+import { API_BASE_URL } from '../../../config';
+
 /**
- * Ek Duje Ke Liye - Ahmedabad 03 October Event Card Canvas Engine
+ * Ek Duje Ke Liye - Dynamic Event Card Canvas Engine
  * 
- * Frame Dimensions: 847 x 1505 px (high resolution 9:16 vertical poster/card)
+ * Base Reference Dimensions: 847 x 1505 px (9:16 vertical poster/card)
  * Arch Cutout Geometry:
  *  - Semicircle Top: Center (423.5, 630), Radius: 231.5 (Arc from PI to 0, apex at Y=398.5)
  *  - Vertical Sides: X = 192 (left) and X = 655 (right), extending down to Y = 1000
@@ -43,6 +45,8 @@ export interface EventCardRenderOptions {
   userZoom?: number;
   userOffsetX?: number;
   userOffsetY?: number;
+  userRotation?: number; // 0, 90, 180, 270
+  fitMode?: 'cover' | 'contain';
   frameImageUrl?: string;
   frameWidth?: number;
   frameHeight?: number;
@@ -54,7 +58,28 @@ export interface EventCardRenderOptions {
 const frameImageCache = new Map<string, HTMLImageElement>();
 const frameLoadPromises = new Map<string, Promise<HTMLImageElement>>();
 
-export function loadFrameImage(url: string = '/images/ek-dooje-ke-liye-frame-cutout.png'): Promise<HTMLImageElement> {
+/**
+ * Resolves frame overlay URL properly (handling backend uploads, absolute URLs, or local assets)
+ */
+export function resolveFrameImageUrl(url?: string): string {
+  if (!url) return '/images/ek-dooje-ke-liye-frame-cutout.png';
+  const trimmed = url.trim();
+  if (
+    trimmed.startsWith('data:') ||
+    trimmed.startsWith('blob:') ||
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('https://')
+  ) {
+    return trimmed;
+  }
+  if (trimmed.startsWith('/uploads/')) {
+    return `${API_BASE_URL}${trimmed}`;
+  }
+  return trimmed;
+}
+
+export function loadFrameImage(rawUrl: string = '/images/ek-dooje-ke-liye-frame-cutout.png'): Promise<HTMLImageElement> {
+  const url = resolveFrameImageUrl(rawUrl);
   const cached = frameImageCache.get(url);
   if (cached && cached.complete && cached.naturalWidth > 0) {
     return Promise.resolve(cached);
@@ -66,14 +91,23 @@ export function loadFrameImage(url: string = '/images/ek-dooje-ke-liye-frame-cut
 
   const promise = new Promise<HTMLImageElement>((resolve, reject) => {
     const img = new Image();
-    img.crossOrigin = 'anonymous';
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      img.crossOrigin = 'anonymous';
+    }
     img.onload = () => {
       frameImageCache.set(url, img);
       resolve(img);
     };
     img.onerror = () => {
       frameLoadPromises.delete(url);
-      reject(new Error(`Failed to load invitation frame overlay template: ${url}`));
+      if (url !== '/images/ek-dooje-ke-liye-frame-cutout.png') {
+        console.warn(`[EventCard] Failed to load frame template from ${url}, falling back to default frame`);
+        loadFrameImage('/images/ek-dooje-ke-liye-frame-cutout.png')
+          .then(resolve)
+          .catch(reject);
+      } else {
+        reject(new Error(`Failed to load default invitation frame overlay template: ${url}`));
+      }
     };
     img.src = url;
   });
@@ -83,8 +117,8 @@ export function loadFrameImage(url: string = '/images/ek-dooje-ke-liye-frame-cut
 }
 
 /**
- * Render attendee photo inside the arch cutout with zoom & pan,
- * then stamp the official Ahmedabad frame overlay on top.
+ * Render attendee photo inside the arch cutout with zoom, pan, rotation, and dynamic aspect scaling,
+ * then stamp the official transparent frame overlay on top.
  */
 export async function renderEventCard({
   canvas,
@@ -92,6 +126,8 @@ export async function renderEventCard({
   userZoom = 1.0,
   userOffsetX = 0,
   userOffsetY = 0,
+  userRotation = 0,
+  fitMode = 'cover',
   frameImageUrl = '/images/ek-dooje-ke-liye-frame-cutout.png',
   frameWidth = FRAME_WIDTH,
   frameHeight = FRAME_HEIGHT,
@@ -108,68 +144,110 @@ export async function renderEventCard({
   try {
     const frameImg = await loadFrameImage(frameImageUrl);
 
-    const targetWidth = frameWidth || FRAME_WIDTH;
-    const targetHeight = frameHeight || FRAME_HEIGHT;
-    const geo = archGeometry || ARCH_GEOMETRY;
+    const naturalW = frameImg.naturalWidth || frameWidth || FRAME_WIDTH;
+    const naturalH = frameImg.naturalHeight || frameHeight || FRAME_HEIGHT;
 
-    canvas.width = targetWidth;
-    canvas.height = targetHeight;
+    canvas.width = naturalW;
+    canvas.height = naturalH;
+
+    // Dynamically scale arch geometry to match the natural frame image resolution
+    const origBaseW = frameWidth || FRAME_WIDTH;
+    const origBaseH = frameHeight || FRAME_HEIGHT;
+    const scaleX = naturalW / origBaseW;
+    const scaleY = naturalH / origBaseH;
+
+    const geo = archGeometry || ARCH_GEOMETRY;
+    const scaledGeo = {
+      centerX: (geo.centerX || 423.5) * scaleX,
+      centerY: (geo.centerY || 630) * scaleY,
+      radius: (geo.radius || 231.5) * Math.min(scaleX, scaleY),
+      leftX: (geo.leftX || 192) * scaleX,
+      rightX: (geo.rightX || 655) * scaleX,
+      bottomY: (geo.bottomY || 1000) * scaleY,
+      contentCenterY: (geo.contentCenterY || 699) * scaleY,
+      width: (geo.width || 463) * scaleX,
+      height: (geo.height || 601.5) * scaleY
+    };
 
     // 1. Clear canvas and fill arch background with clean white base
-    ctx.clearRect(0, 0, targetWidth, targetHeight);
+    ctx.clearRect(0, 0, naturalW, naturalH);
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(0, 0, targetWidth, targetHeight);
+    ctx.fillRect(0, 0, naturalW, naturalH);
 
     // 2. Define clipping path strictly around the arch window
     ctx.save();
     ctx.beginPath();
-    // Top semicircle arc
-    ctx.arc(geo.centerX, geo.centerY, geo.radius, Math.PI, 0, false);
-    // Right straight vertical down to bottom
-    ctx.lineTo(geo.rightX, geo.bottomY);
-    // Bottom horizontal line
-    ctx.lineTo(geo.leftX, geo.bottomY);
-    // Left vertical up to start of arc
+    ctx.arc(scaledGeo.centerX, scaledGeo.centerY, scaledGeo.radius, Math.PI, 0, false);
+    ctx.lineTo(scaledGeo.rightX, scaledGeo.bottomY);
+    ctx.lineTo(scaledGeo.leftX, scaledGeo.bottomY);
     ctx.closePath();
     ctx.clip();
 
-    // 3. Calculate scaled dimensions for user photo (cover arch with zoom)
+    // 3. User photo dimension, fit mode, and rotation
     const imgW = photoImage.naturalWidth || photoImage.width || 1;
     const imgH = photoImage.naturalHeight || photoImage.height || 1;
-    const imgAspect = imgW / imgH;
-    const archAspect = geo.width / geo.height;
+
+    // Support rotation (0, 90, 180, 270)
+    const isQuarterTurn = (userRotation === 90 || userRotation === 270);
+    const effectiveW = isQuarterTurn ? imgH : imgW;
+    const effectiveH = isQuarterTurn ? imgW : imgH;
+    const imgAspect = effectiveW / effectiveH;
+    const archAspect = scaledGeo.width / scaledGeo.height;
 
     let baseDrawW: number;
     let baseDrawH: number;
 
-    if (imgAspect > archAspect) {
-      baseDrawH = geo.height;
-      baseDrawW = geo.height * imgAspect;
+    if (fitMode === 'contain') {
+      // Fit whole photo inside arch window without cropping
+      if (imgAspect > archAspect) {
+        baseDrawW = scaledGeo.width;
+        baseDrawH = scaledGeo.width / imgAspect;
+      } else {
+        baseDrawH = scaledGeo.height;
+        baseDrawW = scaledGeo.height * imgAspect;
+      }
     } else {
-      baseDrawW = geo.width;
-      baseDrawH = geo.width / imgAspect;
+      // Cover (default): completely fill arch window
+      if (imgAspect > archAspect) {
+        baseDrawH = scaledGeo.height;
+        baseDrawW = scaledGeo.height * imgAspect;
+      } else {
+        baseDrawW = scaledGeo.width;
+        baseDrawH = scaledGeo.width / imgAspect;
+      }
     }
 
     const finalDrawW = baseDrawW * userZoom;
     const finalDrawH = baseDrawH * userZoom;
 
-    // Center photo at the arch focal center + user pan offsets
-    const finalDrawX = geo.centerX - finalDrawW / 2 + userOffsetX;
-    const finalDrawY = geo.contentCenterY - finalDrawH / 2 + userOffsetY;
-
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
 
-    ctx.drawImage(photoImage, finalDrawX, finalDrawY, finalDrawW, finalDrawH);
+    // Position, pan offset, and rotation transformation
+    ctx.save();
+    ctx.translate(
+      scaledGeo.centerX + (userOffsetX * scaleX),
+      scaledGeo.contentCenterY + (userOffsetY * scaleY)
+    );
+
+    if (userRotation !== 0) {
+      ctx.rotate((userRotation * Math.PI) / 180);
+    }
+
+    const drawW = isQuarterTurn ? finalDrawH : finalDrawW;
+    const drawH = isQuarterTurn ? finalDrawW : finalDrawH;
+    ctx.drawImage(photoImage, -drawW / 2, -drawH / 2, drawW, drawH);
     ctx.restore();
 
-    // 4. Draw the official transparent cutout frame ON TOP
-    ctx.drawImage(frameImg, 0, 0, targetWidth, targetHeight);
+    ctx.restore(); // Restore clipping path
 
-    // 5. Export result
+    // 4. Draw frame overlay on top
+    ctx.drawImage(frameImg, 0, 0, naturalW, naturalH);
+
+    // 5. High-resolution export
     let dataUrl = '';
     try {
-      dataUrl = canvas.toDataURL('image/png', 0.95);
+      dataUrl = canvas.toDataURL('image/png', 0.98);
     } catch (_) {}
 
     canvas.toBlob(
@@ -177,7 +255,7 @@ export async function renderEventCard({
         onSuccess?.({ dataUrl, blob });
       },
       'image/png',
-      0.95
+      0.98
     );
   } catch (err: any) {
     console.error('Frame rendering error:', err);

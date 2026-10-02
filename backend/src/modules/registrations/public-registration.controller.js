@@ -174,7 +174,7 @@ export const getCouplePhotoRedirect = async (req, res) => {
       return res.redirect(302, `/api/admin/media/${encodeURIComponent(inquiryId)}/preview?preset=normal&exp=${token.expiresAt}&sig=${token.sig}`);
     }
 
-    if (sub.couplePhoto.startsWith('http://') || sub.couplePhoto.startsWith('https://')) {
+    if (sub.couplePhoto.startsWith('/api/media/') || sub.couplePhoto.startsWith('http://') || sub.couplePhoto.startsWith('https://')) {
       return res.redirect(302, sub.couplePhoto);
     }
     return res.redirect(302, '/sample_couple.png');

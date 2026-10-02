@@ -19,6 +19,10 @@ interface EventCardControlsProps {
   setUserOffsetX: (v: number) => void;
   userOffsetY: number;
   setUserOffsetY: (v: number) => void;
+  userRotation: number;
+  setUserRotation: (v: number) => void;
+  fitMode: 'cover' | 'contain';
+  setFitMode: (mode: 'cover' | 'contain') => void;
   onReset: () => void;
 }
 
@@ -29,19 +33,27 @@ export function EventCardControls({
   setUserOffsetX,
   userOffsetY,
   setUserOffsetY,
+  userRotation,
+  setUserRotation,
+  fitMode,
+  setFitMode,
   onReset
 }: EventCardControlsProps) {
   const nudge = (dx: number, dy: number) => {
     if (dx !== 0) {
-      setUserOffsetX(Math.max(-250, Math.min(250, userOffsetX + dx)));
+      setUserOffsetX(Math.max(-450, Math.min(450, userOffsetX + dx)));
     }
     if (dy !== 0) {
-      setUserOffsetY(Math.max(-250, Math.min(250, userOffsetY + dy)));
+      setUserOffsetY(Math.max(-450, Math.min(450, userOffsetY + dy)));
     }
   };
 
   const adjustZoom = (delta: number) => {
-    setUserZoom(Math.max(0.5, Math.min(2.5, Number((userZoom + delta).toFixed(2)))));
+    setUserZoom(Math.max(0.4, Math.min(3.0, Number((userZoom + delta).toFixed(2)))));
+  };
+
+  const handleRotate = () => {
+    setUserRotation((userRotation + 90) % 360);
   };
 
   return (
@@ -58,11 +70,59 @@ export function EventCardControls({
         <button
           type="button"
           onClick={onReset}
-          title="Reset position and zoom"
-          className="text-[10px] font-bold text-stone-600 hover:text-stone-900 bg-white hover:bg-stone-100 px-2 py-1 rounded-lg border border-stone-200 transition-all flex items-center gap-1 cursor-pointer"
+          title="Reset position, zoom and rotation"
+          className="text-[10px] font-bold text-stone-600 hover:text-stone-900 bg-white hover:bg-stone-100 px-2.5 py-1 rounded-lg border border-stone-200 transition-all flex items-center gap-1 cursor-pointer"
         >
           <RefreshCwIcon className="w-3 h-3 text-stone-500" />
-          <span>Reset</span>
+          <span>Reset All</span>
+        </button>
+      </div>
+
+      {/* Mode & Action Presets (Fit, Fill, Rotate, Center) */}
+      <div className="grid grid-cols-4 gap-1.5 bg-stone-200/60 p-1 rounded-xl text-[10px] font-bold">
+        <button
+          type="button"
+          onClick={() => setFitMode('cover')}
+          className={`py-1.5 rounded-lg transition-all text-center cursor-pointer ${
+            fitMode === 'cover'
+              ? 'bg-white text-stone-900 shadow-xs font-black'
+              : 'text-stone-600 hover:text-stone-900'
+          }`}
+          title="Fill Arch Window"
+        >
+          Fill Window
+        </button>
+        <button
+          type="button"
+          onClick={() => setFitMode('contain')}
+          className={`py-1.5 rounded-lg transition-all text-center cursor-pointer ${
+            fitMode === 'contain'
+              ? 'bg-white text-stone-900 shadow-xs font-black'
+              : 'text-stone-600 hover:text-stone-900'
+          }`}
+          title="Fit Whole Photo"
+        >
+          Fit Photo
+        </button>
+        <button
+          type="button"
+          onClick={handleRotate}
+          className="py-1.5 rounded-lg bg-white/70 hover:bg-white text-stone-700 hover:text-stone-900 transition-all text-center cursor-pointer flex items-center justify-center gap-1"
+          title="Rotate 90 degrees"
+        >
+          <RefreshCwIcon className="w-3 h-3 text-rose-600" />
+          <span>{userRotation ? `${userRotation}°` : 'Rotate'}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setUserOffsetX(0);
+            setUserOffsetY(0);
+          }}
+          className="py-1.5 rounded-lg bg-white/70 hover:bg-white text-stone-700 hover:text-stone-900 transition-all text-center cursor-pointer"
+          title="Center photo to middle"
+        >
+          Center (0,0)
         </button>
       </div>
 
@@ -72,8 +132,8 @@ export function EventCardControls({
         <div className="flex flex-col items-center gap-1">
           <button
             type="button"
-            onClick={() => nudge(0, -15)}
-            title="Move Up"
+            onClick={() => nudge(0, -25)}
+            title="Move Up (-25px)"
             className="w-8 h-8 rounded-lg bg-stone-100 hover:bg-stone-200 active:bg-rose-100 text-stone-700 hover:text-stone-900 flex items-center justify-center border border-stone-200 shadow-2xs transition-all cursor-pointer"
           >
             <ArrowUpIcon className="w-3.5 h-3.5" />
@@ -81,8 +141,8 @@ export function EventCardControls({
           <div className="flex items-center gap-1">
             <button
               type="button"
-              onClick={() => nudge(-15, 0)}
-              title="Move Left"
+              onClick={() => nudge(-25, 0)}
+              title="Move Left (-25px)"
               className="w-8 h-8 rounded-lg bg-stone-100 hover:bg-stone-200 active:bg-rose-100 text-stone-700 hover:text-stone-900 flex items-center justify-center border border-stone-200 shadow-2xs transition-all cursor-pointer"
             >
               <ArrowLeftIcon className="w-3.5 h-3.5" />
@@ -92,8 +152,8 @@ export function EventCardControls({
             </div>
             <button
               type="button"
-              onClick={() => nudge(15, 0)}
-              title="Move Right"
+              onClick={() => nudge(25, 0)}
+              title="Move Right (+25px)"
               className="w-8 h-8 rounded-lg bg-stone-100 hover:bg-stone-200 active:bg-rose-100 text-stone-700 hover:text-stone-900 flex items-center justify-center border border-stone-200 shadow-2xs transition-all cursor-pointer"
             >
               <ArrowRightIcon className="w-3.5 h-3.5" />
@@ -101,8 +161,8 @@ export function EventCardControls({
           </div>
           <button
             type="button"
-            onClick={() => nudge(0, 15)}
-            title="Move Down"
+            onClick={() => nudge(0, 25)}
+            title="Move Down (+25px)"
             className="w-8 h-8 rounded-lg bg-stone-100 hover:bg-stone-200 active:bg-rose-100 text-stone-700 hover:text-stone-900 flex items-center justify-center border border-stone-200 shadow-2xs transition-all cursor-pointer"
           >
             <ArrowDownIcon className="w-3.5 h-3.5" />
@@ -110,9 +170,9 @@ export function EventCardControls({
         </div>
 
         {/* Quick Zoom In/Out Buttons */}
-        <div className="flex flex-col gap-2 flex-1 max-w-[130px]">
+        <div className="flex flex-col gap-2 flex-1 max-w-[140px]">
           <span className="text-[10px] font-bold text-stone-500 uppercase tracking-wider text-center">
-            Quick Zoom
+            Zoom Scale
           </span>
           <div className="grid grid-cols-2 gap-1.5">
             <button
@@ -154,8 +214,8 @@ export function EventCardControls({
           </div>
           <input
             type="range"
-            min="0.5"
-            max="2.5"
+            min="0.4"
+            max="3.0"
             step="0.05"
             value={userZoom}
             onChange={(e) => setUserZoom(Number(e.target.value))}
@@ -175,8 +235,8 @@ export function EventCardControls({
           </div>
           <input
             type="range"
-            min="-200"
-            max="200"
+            min="-450"
+            max="450"
             step="5"
             value={userOffsetX}
             onChange={(e) => setUserOffsetX(Number(e.target.value))}
@@ -196,8 +256,8 @@ export function EventCardControls({
           </div>
           <input
             type="range"
-            min="-200"
-            max="200"
+            min="-450"
+            max="450"
             step="5"
             value={userOffsetY}
             onChange={(e) => setUserOffsetY(Number(e.target.value))}

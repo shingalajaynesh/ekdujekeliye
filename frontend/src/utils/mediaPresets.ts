@@ -47,6 +47,16 @@ export function getOptimizedPhotoUrl(url: string | null | undefined, preset: Med
   const trimmed = url.trim();
   if (!trimmed) return '';
 
+  // Internal media endpoints (/api/media/.../couple-photo?preset=...)
+  if (trimmed.includes('/couple-photo') || trimmed.includes('/preview')) {
+    const targetPreset = preset === 'large' ? 'large' : (preset === 'thumbnail' || (preset as string) === 'thumb') ? 'thumb' : 'normal';
+    if (/[?&]preset=[a-zA-Z0-9_-]+/.test(trimmed)) {
+      return trimmed.replace(/([?&]preset=)[a-zA-Z0-9_-]+/, `$1${targetPreset}`);
+    }
+    const sep = trimmed.includes('?') ? '&' : '?';
+    return `${trimmed}${sep}preset=${targetPreset}`;
+  }
+
   // Non-Cloudinary URLs must remain completely untouched
   if (!trimmed.includes('res.cloudinary.com') || !trimmed.includes('/upload/')) {
     return trimmed;
@@ -95,19 +105,23 @@ export function resolveRegistrationPhoto(
     inquiryId?: string;
     hasArchivedOriginal?: boolean;
     provider?: 'CLOUDINARY' | 'DRIVE_ARCHIVE' | 'R2' | 'FALLBACK';
+    mediaProvider?: string;
   },
   event?: { status?: string; date?: string } | null,
   archive?: { status?: string; driveFileId?: string } | null
 ): CanonicalMediaResult {
+  const regId = registration.inquiryId ? encodeURIComponent(registration.inquiryId) : '';
+
   // If backend already resolved canonical provider and URLs:
   if (registration.provider) {
+    const isR2 = registration.provider === 'R2';
     return {
       provider: registration.provider,
-      thumbnailUrl: registration.photoThumbnailUrl || registration.thumbnailUrl || '',
-      normalUrl: registration.couplePhoto || registration.normalUrl || '',
-      largeUrl: registration.largeUrl || registration.couplePhoto || '',
-      downloadUrl: registration.downloadUrl || registration.couplePhoto || '',
-      canDownloadOriginal: Boolean(registration.downloadUrl)
+      thumbnailUrl: registration.photoThumbnailUrl || registration.thumbnailUrl || (isR2 && regId ? `/api/media/${regId}/couple-photo?preset=thumb` : ''),
+      normalUrl: registration.couplePhoto || registration.normalUrl || (isR2 && regId ? `/api/media/${regId}/couple-photo?preset=normal` : ''),
+      largeUrl: registration.largeUrl || registration.couplePhoto || (isR2 && regId ? `/api/media/${regId}/couple-photo?preset=large` : ''),
+      downloadUrl: registration.downloadUrl || registration.couplePhoto || (isR2 && regId ? `/api/media/${regId}/couple-photo?preset=large` : ''),
+      canDownloadOriginal: Boolean(registration.downloadUrl || isR2)
     };
   }
 
@@ -115,7 +129,6 @@ export function resolveRegistrationPhoto(
   const hasArchive = Boolean(registration.hasArchivedOriginal || (archive && (archive.status === 'VERIFIED' || archive.status === 'ARCHIVED') && archive.driveFileId));
 
   if (isCompleted && hasArchive && registration.inquiryId) {
-    const regId = encodeURIComponent(registration.inquiryId);
     return {
       provider: 'DRIVE_ARCHIVE',
       thumbnailUrl: `/api/admin/media/${regId}/preview?preset=thumbnail`,
@@ -128,14 +141,30 @@ export function resolveRegistrationPhoto(
 
   const rawPhoto = registration.couplePhoto || '';
 
-  // Cloudflare R2 direct public CDN URL
-  if (rawPhoto.includes('media.ekdujekeliye.in') || rawPhoto.includes('.r2.cloudflarestorage.com') || rawPhoto.includes('.r2.dev')) {
+  // Cloudflare R2 direct public CDN URL or internal media proxy route
+  if (
+    rawPhoto.includes('/api/media/') ||
+    registration.mediaProvider === 'R2' ||
+    rawPhoto.includes('media.ekdujekeliye.in') ||
+    rawPhoto.includes('.r2.cloudflarestorage.com') ||
+    rawPhoto.includes('.r2.dev')
+  ) {
+    const thumb = rawPhoto.includes('/api/media/') && regId
+      ? `/api/media/${regId}/couple-photo?preset=thumb`
+      : registration.photoThumbnailUrl || registration.thumbnailUrl || rawPhoto;
+    const normal = rawPhoto.includes('/api/media/') && regId
+      ? `/api/media/${regId}/couple-photo?preset=normal`
+      : rawPhoto;
+    const large = rawPhoto.includes('/api/media/') && regId
+      ? `/api/media/${regId}/couple-photo?preset=large`
+      : registration.largeUrl || rawPhoto;
+
     return {
       provider: 'R2',
-      thumbnailUrl: registration.photoThumbnailUrl || registration.thumbnailUrl || rawPhoto,
-      normalUrl: rawPhoto,
-      largeUrl: registration.largeUrl || rawPhoto,
-      downloadUrl: registration.downloadUrl || rawPhoto,
+      thumbnailUrl: thumb,
+      normalUrl: normal,
+      largeUrl: large,
+      downloadUrl: large,
       canDownloadOriginal: true
     };
   }
