@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import Link from 'next/link';
 import { dashboardApi, PassViewAuditLog } from '../../../services/admin/dashboardApi';
 import { EyeIcon, PhoneIcon, SearchIcon, RefreshCwIcon, ExternalLinkIcon, ShieldCheckIcon } from '../../../components/Icons';
 import { formatToDDMMYYYY } from '../../../utils/dateFormat';
@@ -158,7 +157,7 @@ export const PassViewAuditTelemetry: React.FC<{ selectedEventId?: string }> = ({
 
                   {/* Pass / Inquiry ID */}
                   <td className="py-3 px-4 whitespace-nowrap font-mono">
-                    <Link
+                    <a
                       href={`/pass/${log.inquiryId}`}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -166,7 +165,7 @@ export const PassViewAuditTelemetry: React.FC<{ selectedEventId?: string }> = ({
                     >
                       <span>{log.inquiryId}</span>
                       <ExternalLinkIcon className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity text-rose-500" />
-                    </Link>
+                    </a>
                   </td>
 
                   {/* Registered Couple Name */}

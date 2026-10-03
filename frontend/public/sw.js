@@ -51,8 +51,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Bypass API calls (let network and application auth/IndexedDB handle APIs directly)
-  if (url.pathname.startsWith('/api/')) {
+  // Bypass API calls and Next.js RSC prefetch requests (let network handle them directly without SW serialization overhead)
+  if (url.pathname.startsWith('/api/') || url.searchParams.has('_rsc')) {
     return;
   }
 
