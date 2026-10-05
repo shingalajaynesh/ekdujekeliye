@@ -174,9 +174,9 @@ function MegaEventRegistrationForm({
           ...zone,
           id: normalizedId,
           name: normalizedName,
-          capacity: normalizedId === 'zone-heartbeat' ? 1400 : (zone.capacity || 0),
+          capacity: zone.capacity || (normalizedId === 'zone-heartbeat' ? 1400 : 0),
           subtitle: zone.subtitle || fallbackSubtitles[normalizedId] || '',
-          badge: normalizedId === 'zone-heartbeat' ? 'World Record Couple Pass' : (zone.badge || '')
+          badge: zone.badge || (normalizedId === 'zone-heartbeat' ? 'World Record Couple Pass' : '')
         });
       }
     }
