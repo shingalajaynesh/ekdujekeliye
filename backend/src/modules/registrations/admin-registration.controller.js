@@ -694,6 +694,8 @@ export const getSubmissionsList = async (req, res) => {
     andConditions.push({
       $or: [
         { inquiryId: { $regex: search, $options: 'i' } },
+        { previousInquiryId: { $regex: search, $options: 'i' } },
+        { 'upgradeHistory.oldInquiryId': { $regex: search, $options: 'i' } },
         { phoneNumber: { $regex: search, $options: 'i' } },
         { husbandName: { $regex: search, $options: 'i' } },
         { wifeName: { $regex: search, $options: 'i' } },
