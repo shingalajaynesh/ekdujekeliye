@@ -20,6 +20,8 @@ import { resolveModelsForEvent, getOct25Database } from '../../db/megaEventDb.js
 import { sendUtilityTemplate } from '../../integrations/whatsapp/whatsapp.service.js';
 import { formatToDDMMYYYY } from '../../utils/dateFormat.js';
 import { paymentService } from '../payments/payment.service.js';
+import { phonePeService } from '../../integrations/phonepe/phonepe.service.js';
+import { getRazorpayInstance } from '../../integrations/razorpay/razorpay.service.js';
 
 // High-speed In-Memory Query Cache for Admin Registrations List (8s TTL to deduplicate polling without persisting stale data)
 const submissionsQueryCache = new Map();
@@ -43,8 +45,24 @@ export const approveRegistration = async (req, res) => {
     }
     if (!sub) return res.status(404).json({ error: 'Registration not found.' });
 
+    const userRole = req.user?.role || 'STAFF';
+    const isSuperAdmin = userRole === 'SUPER_ADMIN';
+    const isAlreadyPaid = (sub.payment?.status === 'captured' && (sub.payment?.razorpayPaymentId || sub.payment?.utr)) || sub.isVip;
+
+    const { Event: TargetEvtModel, Payment: TargetPmtModel } = resolveModelsForEvent(sub.programId);
+    const event = await TargetEvtModel.findOne({
+      $or: [{ id: sub.programId }, { slug: sub.programId }, { date: sub.programDate }]
+    }) || await eventService.getEventBySlug(sub.programId) || await Event.findOne({
+      $or: [{ id: sub.programId }, { slug: sub.programId }, { date: sub.programDate }]
+    }).lean();
+
+    const finalAmount = sub.isVip ? 0 : (sub.payment?.amount || sub.zonePrice || (event?.price || 1500));
+
     // Validate and check duplicate UTR if provided
     let cleanUtr = utr ? String(utr).trim().toUpperCase() : null;
+    let verifiedGateway = null;
+    let verificationMethod = 'manual';
+
     if (cleanUtr) {
       const isValidUtr = /^[A-Z0-9]{10,22}$/i.test(cleanUtr);
       if (!isValidUtr) {
@@ -54,31 +72,106 @@ export const approveRegistration = async (req, res) => {
         });
       }
 
-      // Replay & double-spending guard across both databases
-      const [priClaimed, octClaimed] = await Promise.all([
+      // Replay & double-spending guard across both databases and central ledger
+      const [priClaimed, octClaimed, pmtClaimed] = await Promise.all([
         Registration.findOne({ 'payment.utr': cleanUtr, inquiryId: { $ne: inquiryId } }).select('inquiryId').lean().catch(() => null),
-        getOct25Database().Registration.findOne({ 'payment.utr': cleanUtr, inquiryId: { $ne: inquiryId } }).select('inquiryId').lean().catch(() => null)
+        getOct25Database().Registration.findOne({ 'payment.utr': cleanUtr, inquiryId: { $ne: inquiryId } }).select('inquiryId').lean().catch(() => null),
+        TargetPmtModel.findOne({
+          $or: [{ paymentId: cleanUtr }, { utr: cleanUtr }, { 'rawResponse.utr': cleanUtr }],
+          inquiryId: { $ne: inquiryId },
+          status: 'captured'
+        }).select('inquiryId').lean().catch(() => null)
       ]);
 
-      if (priClaimed || octClaimed) {
-        const otherId = priClaimed?.inquiryId || octClaimed?.inquiryId;
+      if (priClaimed || octClaimed || pmtClaimed) {
+        const otherId = priClaimed?.inquiryId || octClaimed?.inquiryId || pmtClaimed?.inquiryId;
         return res.status(400).json({
-          error: `This UTR (${cleanUtr}) has already been claimed by registration ${otherId}.`,
+          error: `This UTR (${cleanUtr}) has already been claimed by registration ${otherId}. Duplicate approval is blocked.`,
           code: 'UTR_ALREADY_CLAIMED'
         });
       }
+
+      // Authoritative Verification against Gateways & Bank Records
+      // 1. Check PhonePe / TrueUPI
+      try {
+        const phonePeMatch = await phonePeService.findMatchingTransaction({
+          inquiryId: sub.inquiryId,
+          expectedAmount: finalAmount,
+          utr: cleanUtr
+        });
+        if (phonePeMatch && !phonePeMatch.insufficientAmount) {
+          verifiedGateway = 'phonepe';
+          verificationMethod = 'phonepe_gateway';
+        }
+      } catch (err) {
+        console.warn(`[approveRegistration] PhonePe verification lookup notice for ${cleanUtr}:`, err.message);
+      }
+
+      // 2. Check Razorpay (if pay_ or order payments match)
+      if (!verifiedGateway) {
+        try {
+          const rzp = getRazorpayInstance(event);
+          if (cleanUtr.startsWith('PAY_')) {
+            const p = await rzp.payments.fetch(cleanUtr.toLowerCase()).catch(() => null);
+            if (p && p.status === 'captured') {
+              verifiedGateway = 'razorpay';
+              verificationMethod = 'razorpay_direct';
+            }
+          } else if (sub.payment?.razorpayOrderId) {
+            const orderPayments = await rzp.orders.fetchPayments(sub.payment.razorpayOrderId).catch(() => null);
+            if (orderPayments && Array.isArray(orderPayments.items)) {
+              const matched = orderPayments.items.find(p =>
+                p.status === 'captured' && (
+                  p.id?.toUpperCase() === cleanUtr ||
+                  p.acquirer_data?.rrn?.toUpperCase() === cleanUtr ||
+                  p.acquirer_data?.upi_transaction_id?.toUpperCase() === cleanUtr
+                )
+              );
+              if (matched) {
+                verifiedGateway = 'razorpay';
+                verificationMethod = 'razorpay_order_rrn';
+              }
+            }
+          }
+        } catch (err) {
+          console.warn(`[approveRegistration] Razorpay verification notice for ${cleanUtr}:`, err.message);
+        }
+      }
+
+      // 3. Check existing captured ledger in DB
+      if (!verifiedGateway) {
+        const existingPmt = await TargetPmtModel.findOne({
+          $or: [{ paymentId: cleanUtr }, { utr: cleanUtr }],
+          status: 'captured'
+        }).lean().catch(() => null);
+        if (existingPmt) {
+          verifiedGateway = existingPmt.provider || 'bank_transfer';
+          verificationMethod = 'database_ledger';
+        }
+      }
+
+      // Strict Enforcement: If not verified by any bank or gateway, reject for Staff / Admin
+      if (!verifiedGateway && !isSuperAdmin) {
+        return res.status(400).json({
+          error: `UTR verification failed: Reference number "${cleanUtr}" could not be matched against any bank statement or payment gateway record. Admin and Staff cannot approve unverified UTRs. Please verify with the bank or ask Super Admin to review.`,
+          code: 'UTR_NOT_FOUND_IN_GATEWAY'
+        });
+      }
+    } else {
+      // No UTR was provided
+      if (!isAlreadyPaid && !sub.isVip) {
+        if (!isSuperAdmin) {
+          return res.status(403).json({
+            error: 'Admin and Staff cannot approve unpaid registrations without a valid verified UTR. Only Super Admin has manual override permission.',
+            code: 'UTR_REQUIRED'
+          });
+        }
+        verificationMethod = 'super_admin_manual_override';
+      }
     }
 
-    const { Event: TargetEvtModel, Payment: TargetPmtModel } = resolveModelsForEvent(sub.programId);
-    const event = await TargetEvtModel.findOne({
-      $or: [{ id: sub.programId }, { slug: sub.programId }, { date: sub.programDate }]
-    }) || await eventService.getEventBySlug(sub.programId) || await Event.findOne({
-      $or: [{ id: sub.programId }, { slug: sub.programId }, { date: sub.programDate }]
-    }).lean();
-
     sub.status = 'approved';
-    const finalAmount = sub.isVip ? 0 : (sub.payment?.amount || sub.zonePrice || (event?.price || 1500));
-    const resolvedProvider = cleanUtr ? 'phonepe' : (sub.isVip ? 'manual_invite' : (sub.payment?.provider || 'manual'));
+    const resolvedProvider = verifiedGateway || (cleanUtr ? 'phonepe' : (sub.isVip ? 'manual_invite' : (isSuperAdmin ? 'super_admin_manual' : (sub.payment?.provider || 'manual'))));
 
     if (!sub.payment) {
       sub.payment = {
@@ -146,7 +239,7 @@ export const approveRegistration = async (req, res) => {
     }
 
     // Sync central payment ledger
-    const pmtId = cleanUtr || sub.payment?.razorpayPaymentId || sub.payment?.utr || `MANUAL_APPROVE_${sub.inquiryId}`;
+    const pmtId = cleanUtr || sub.payment?.razorpayPaymentId || sub.payment?.utr || `SUPER_MANUAL_${sub.inquiryId}`;
     await TargetPmtModel.updateOne(
       { paymentId: pmtId },
       {
@@ -161,7 +254,13 @@ export const approveRegistration = async (req, res) => {
           method: sub.payment?.provider === 'phonepe' ? 'upi' : (sub.isVip ? 'vip' : 'manual'),
           provider: sub.payment?.provider || (sub.isVip ? 'manual_invite' : 'manual'),
           capturedAt: sub.payment?.paidAt || new Date(),
-          ...(cleanUtr ? { rawResponse: { utr: cleanUtr, mode: 'admin_utr_verified', verifiedAt: new Date() } } : {})
+          rawResponse: {
+            utr: cleanUtr,
+            mode: verificationMethod,
+            verifiedAt: new Date(),
+            verifiedBy: userRole,
+            superAdminOverride: !verifiedGateway && isSuperAdmin
+          }
         }
       },
       { upsert: true }

@@ -369,9 +369,28 @@ export const staffCheckin = async (req, res) => {
     registration.attendanceMarkedAt = attendance === 'present' ? new Date() : null;
 
     if (req.body.markPaid && registration.payment?.status !== 'captured') {
+      const isSuper = req.user?.role === 'SUPER_ADMIN';
+      const staffUtr = req.body.utr ? String(req.body.utr).trim().toUpperCase() : null;
+      if (!isSuper && !staffUtr) {
+        return res.status(403).json({
+          error: 'Staff cannot approve or mark unpaid registrations as paid without a valid verified UTR. Only Super Admin can perform spot manual overrides.',
+          code: 'STAFF_APPROVE_BLOCKED'
+        });
+      }
+      if (staffUtr) {
+        const isValidUtr = /^[A-Z0-9]{10,22}$/i.test(staffUtr);
+        if (!isValidUtr) {
+          return res.status(400).json({
+            error: 'Invalid UTR format. Please enter a valid 10-22 character UPI reference number.',
+            code: 'INVALID_UTR_FORMAT'
+          });
+        }
+      }
       if (!registration.payment) registration.payment = {};
       registration.payment.status = 'captured';
-      registration.payment.method = 'spot_cash';
+      registration.payment.method = staffUtr ? 'upi' : 'spot_cash';
+      registration.payment.provider = staffUtr ? 'phonepe' : 'super_admin_manual';
+      if (staffUtr) registration.payment.utr = staffUtr;
       registration.status = 'approved';
     }
 

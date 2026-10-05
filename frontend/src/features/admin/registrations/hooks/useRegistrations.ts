@@ -259,18 +259,28 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
     const sub = submissions.find((s) => s.inquiryId === inquiryId);
     const isAlreadyPaid = sub?.payment?.status === 'captured' || sub?.isVip;
     let utr: string | undefined = undefined;
+    const isSuperAdmin = role === 'superadmin';
 
     if (!isAlreadyPaid && (sub?.payment?.amount || sub?.zonePrice || 0) > 0) {
       const priceStr = sub?.zonePrice || sub?.payment?.amount;
       const enteredUtr = prompt(
-        `Registration ${inquiryId} is currently UNPAID (₹${priceStr}).\n\nEnter the 12-digit UPI UTR / Ref Number from the client's payment:`
+        `Registration ${inquiryId} is currently UNPAID (₹${priceStr}).\n\nEnter the 10-22 character UPI UTR / Bank Reference Number from the client's payment:`
       );
       if (enteredUtr === null) return; // Cancelled
-      if (enteredUtr.trim()) {
-        utr = enteredUtr.trim().toUpperCase();
+      const cleanInput = enteredUtr.trim().toUpperCase();
+      if (cleanInput) {
+        if (!/^[A-Z0-9]{10,22}$/i.test(cleanInput)) {
+          toast.error('Invalid UTR format. Please enter a valid 10-22 character UPI reference number.');
+          return;
+        }
+        utr = cleanInput;
       } else {
+        if (!isSuperAdmin) {
+          toast.error('Staff and Admin cannot approve unpaid registrations without a valid verified UTR.');
+          return;
+        }
         const proceedWithout = confirm(
-          `No UTR was entered. Are you sure you want to approve ${inquiryId} as an unverified manual/cash override?`
+          `[Super Admin Manual Override] No UTR was entered. Are you sure you want to approve ${inquiryId} as an unverified manual override?`
         );
         if (!proceedWithout) return;
       }
@@ -287,7 +297,7 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
                 payment: {
                   ...s.payment,
                   status: 'captured',
-                  provider: utr ? 'phonepe' : s.payment?.provider || 'manual',
+                  provider: utr ? 'phonepe' : s.payment?.provider || (isSuperAdmin ? 'super_admin_manual' : 'manual'),
                   utr: utr || s.payment?.utr
                 }
               }
@@ -296,7 +306,7 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
       );
       toast.success(
         utr
-          ? `Registration ${inquiryId} approved with UTR ${utr}!`
+          ? `Registration ${inquiryId} approved with verified UTR ${utr}!`
           : `Registration ${inquiryId} approved!`
       );
     } catch (err: any) {
