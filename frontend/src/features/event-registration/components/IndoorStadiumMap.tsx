@@ -156,19 +156,19 @@ export function IndoorStadiumMap({
 
   // Determine currently active tier key from selectedZoneId
   const activeTierKey = useMemo<CanonicalTier>(() => {
-    if (!selectedZoneId) return 'forever-love';
+    if (!selectedZoneId) return 'heartbeat';
     for (const [key, zone] of Object.entries(tierZoneMap)) {
       if (zone && zone.id === selectedZoneId) {
         return key as CanonicalTier;
       }
     }
     const lowerId = selectedZoneId.toLowerCase();
-    if (lowerId.includes('forever-love')) return 'forever-love';
-    if (lowerId.includes('beloved')) return 'beloved';
-    if (lowerId.includes('pure-love')) return 'pure-love';
-    if (lowerId.includes('warm-hug')) return 'warm-hug';
     if (lowerId.includes('heartbeat')) return 'heartbeat';
-    return 'forever-love';
+    if (lowerId.includes('warm-hug')) return 'warm-hug';
+    if (lowerId.includes('pure-love')) return 'pure-love';
+    if (lowerId.includes('beloved')) return 'beloved';
+    if (lowerId.includes('forever-love')) return 'forever-love';
+    return 'heartbeat';
   }, [selectedZoneId, tierZoneMap]);
 
   // Inspected tier for HUD details

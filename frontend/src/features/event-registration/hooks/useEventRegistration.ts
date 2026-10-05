@@ -67,15 +67,15 @@ export function useEventRegistration() {
 
   useEffect(() => {
     if (event?.hasZones && event.zones && event.zones.length > 0) {
-      const isMega = event.id === 'prog-25oct-mega-seminar-2026' || event.slug === 'couple-seminar-25-october-2026' || event.isMegaEvent;
-      const tier4999 = event.zones.find(z => z.price === 4999 || z.id === 'zone-forever-love');
+      const baseZone = event.zones.find(z => z.id === 'zone-heartbeat' || z.id.includes('heartbeat') || z.price === 999)
+        || event.zones.reduce((min, z) => (z.price < min.price ? z : min), event.zones[0]);
 
       if (!selectedZoneId) {
         if (typeof window !== 'undefined') {
           const urlParams = new URLSearchParams(window.location.search);
           const tierParam = urlParams.get('tier');
           if (tierParam) {
-            const match = event.zones.find(z => z.id === tierParam) ||
+            const match = event.zones.find(z => z.id === tierParam || z.id.replace(/-[cd]$/, '') === tierParam) ||
               (tierParam.toLowerCase().includes('heartbeat') ? event.zones.find(z => z.id.includes('heartbeat')) : null);
             if (match) {
               setSelectedZoneId(match.id);
@@ -83,25 +83,21 @@ export function useEventRegistration() {
             }
           }
         }
-        // For mega event, default to ₹4,999 ticket (Forever Love)
-        const defaultZone = (isMega && tier4999)
-          ? tier4999
-          : (tier4999 || event.zones.find(z => z.id === 'zone-heartbeat' || z.id === 'zone-heartbeat-c') || event.zones[0]);
-        setSelectedZoneId(defaultZone.id);
+        // Default to lowest starting tier (Heartbeat ₹999)
+        setSelectedZoneId(baseZone.id);
       } else {
         // Validate currently selected zone still exists in event.zones
-        const exists = event.zones.some(z => z.id === selectedZoneId);
+        const exists = event.zones.some(z => z.id === selectedZoneId || z.id.replace(/-[cd]$/, '') === selectedZoneId);
         if (!exists) {
-          const fallback = (isMega && tier4999)
-            ? tier4999
-            : (event.zones.find(z => z.id === 'zone-heartbeat' || z.id === 'zone-heartbeat-c') || event.zones[0]);
-          setSelectedZoneId(fallback.id);
+          setSelectedZoneId(baseZone.id);
         }
       }
     }
   }, [event, selectedZoneId]);
 
-  const selectedZone = event?.hasZones && event.zones ? event.zones.find(z => z.id === selectedZoneId) : null;
+  const selectedZone = event?.hasZones && event.zones
+    ? (event.zones.find(z => z.id === selectedZoneId || (selectedZoneId === 'zone-heartbeat' && z.id.includes('heartbeat'))) || null)
+    : null;
   const effectivePrice = selectedZone ? selectedZone.price : (event?.price !== undefined ? event.price : 1500);
 
   // Preload Razorpay Checkout SDK ahead of time so the checkout modal opens with zero delay on submit
@@ -477,7 +473,8 @@ export function useEventRegistration() {
       }));
 
       // Ensure a valid zoneId is provided if the event has zones
-      const zoneToSend = selectedZoneId || (event.zones && event.zones[0]?.id) || '';
+      const baseZone = event.zones?.find(z => z.id === 'zone-heartbeat' || z.id.includes('heartbeat') || z.price === 999) || event.zones?.[0];
+      const zoneToSend = selectedZoneId || baseZone?.id || '';
       if (zoneToSend) {
         formData.append('zoneId', zoneToSend);
       }

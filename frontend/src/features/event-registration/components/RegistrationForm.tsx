@@ -185,20 +185,21 @@ function MegaEventRegistrationForm({
 
   // Determine active zone object and effective pricing
   const selectedZoneObj = useMemo(() => {
-    if (!zones || zones.length === 0) return null;
-    const tier4999 = zones.find((z) => z.price === 4999 || z.id === 'zone-forever-love');
-    const fallback = tier4999 || zones[0] || null;
-    return zones.find((z) => z.id === selectedZoneId) || fallback;
-  }, [zones, selectedZoneId]);
+    if (!cleanZones || cleanZones.length === 0) return null;
+    const baseZone = cleanZones.find((z) => z.id === 'zone-heartbeat' || z.price === 999)
+      || cleanZones.reduce((min, z) => (z.price < min.price ? z : min), cleanZones[0]);
+    return cleanZones.find((z) => z.id === selectedZoneId || (z.id === 'zone-heartbeat' && selectedZoneId?.startsWith('zone-heartbeat'))) || baseZone;
+  }, [cleanZones, selectedZoneId]);
 
   const effectiveTierPrice = selectedZoneObj ? selectedZoneObj.price : price;
   const effectiveTierName = selectedZoneObj ? selectedZoneObj.name.split('—')[0].split('-')[0].trim() : 'Selected Pass';
 
   const goToDetails = () => {
     if (!selectedZoneId && cleanZones.length > 0 && setSelectedZoneId) {
-      const tier4999 = cleanZones.find((z) => (z.price === 4999 || z.id === 'zone-forever-love') && (z.bookedCouples || 0) < z.capacity);
-      const firstAvailable = tier4999 || cleanZones.find((z) => (z.bookedCouples || 0) < z.capacity) || cleanZones[0];
-      if (firstAvailable) setSelectedZoneId(firstAvailable.id);
+      const baseAvailable = cleanZones.find((z) => (z.id === 'zone-heartbeat' || z.price === 999) && (z.bookedCouples || 0) < z.capacity)
+        || cleanZones.find((z) => (z.bookedCouples || 0) < z.capacity)
+        || cleanZones[0];
+      if (baseAvailable) setSelectedZoneId(baseAvailable.id);
     }
     setStep('details');
     if (typeof window !== 'undefined') {
@@ -328,7 +329,7 @@ function MegaEventRegistrationForm({
           {hasZones && cleanZones && cleanZones.length > 0 && (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 items-stretch">
               {cleanZones.map((zone) => {
-                const isSelected = selectedZoneId === zone.id;
+                const isSelected = selectedZoneId === zone.id || (zone.id === 'zone-heartbeat' && selectedZoneId?.startsWith('zone-heartbeat'));
                 const isFull = zone.capacity && (zone.bookedCouples || 0) >= zone.capacity;
 
                 const handleTierClick = () => {
