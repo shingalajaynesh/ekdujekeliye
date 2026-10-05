@@ -10,6 +10,7 @@ import { OtpVerification } from '../../models/OtpVerification.js';
 import { StaffUser } from '../../models/StaffUser.js';
 import { env, isAuthorizedStaffPhone, isAuthorizedAdminPhone, isSuperAdminPhone } from '../../config/env.js';
 import { ensureSuperAdminStaffUser } from '../staff/staffUser.service.js';
+import mongoose from 'mongoose';
 
 /**
  * POST /api/auth/otp/send
@@ -406,6 +407,26 @@ export const getMe = async (req, res) => {
     }
 
     const cleanPhone = String(decoded.phone || decoded.identifier || '').replace(/\D/g, '').slice(-10);
+
+    // Sync latest features, assigned events, and role from StaffUser in database
+    if (cleanPhone && mongoose.connection.readyState === 1) {
+      try {
+        const dbStaff = await StaffUser.findOne({ phone: cleanPhone, status: 'ACTIVE' }).lean();
+        if (dbStaff) {
+          decoded.userId = String(dbStaff._id);
+          decoded.features = dbStaff.features || {};
+          decoded.assignedEvents = dbStaff.assignedEvents || [];
+          if (dbStaff.name) decoded.name = dbStaff.name;
+          if (dbStaff.role) {
+            decoded.role = isSuperAdminPhone(cleanPhone)
+              ? 'SUPER_ADMIN'
+              : (dbStaff.role === 'SUPER_ADMIN' ? 'EVENT_ADMIN' : dbStaff.role);
+          }
+        }
+      } catch (err) {
+        console.error('[getMe Staff Sync Error]:', err);
+      }
+    }
 
     // Strict Super Admin phone guard: authoritative phones can hold SUPER_ADMIN session
     if (isSuperAdminPhone(cleanPhone)) {

@@ -60,12 +60,20 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   setMobileOpen,
   isSuperAdmin = false
 }) => {
-  const { activeSection, setActiveSection, role, logout } = useAdmin();
-  const navigationItems = isSuperAdmin
+  const { activeSection, setActiveSection, role, logout, currentUser } = useAdmin();
+  let navigationItems = isSuperAdmin
     ? SUPER_ADMIN_NAVIGATION
     : role === 'staff'
     ? STAFF_ADMIN_NAVIGATION
     : NORMAL_ADMIN_NAVIGATION;
+
+  // Filter finance for non-superadmin based on feature toggle
+  if (!isSuperAdmin) {
+    const hasFinance = Boolean(currentUser?.features?.finance);
+    if (!hasFinance) {
+      navigationItems = navigationItems.filter((item) => item.id !== 'finance');
+    }
+  }
 
   // Lock body scroll when mobile sidebar drawer is open
   useEffect(() => {

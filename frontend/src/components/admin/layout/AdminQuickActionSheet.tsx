@@ -108,9 +108,11 @@ export const AdminQuickActionSheet: React.FC<AdminQuickActionSheetProps> = ({
     programs,
     refreshPrograms,
     role,
-    logout
+    logout,
+    currentUser
   } = useAdmin();
 
+  const hasFinance = Boolean(isSuperAdmin || currentUser?.features?.finance);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [showEventPicker, setShowEventPicker] = useState(false);
 
@@ -399,56 +401,60 @@ export const AdminQuickActionSheet: React.FC<AdminQuickActionSheetProps> = ({
           </div>
         </div>
 
-        {/* Section: Super Admin Modules (if applicable) */}
-        {isSuperAdmin && (
+        {/* Section: Super Admin / Finance Modules */}
+        {(isSuperAdmin || hasFinance) && (
           <div className="mt-4 pt-3 border-t border-stone-100">
             <span className="text-[10px] font-extrabold uppercase tracking-widest text-stone-400 block mb-2 px-1">
-              Super Admin Management
+              {isSuperAdmin ? 'Super Admin Management' : 'Financial Management'}
             </span>
             <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => handleNavigate('finance')}
-                className={`p-3 rounded-2xl border text-left transition-all active:scale-[0.98] cursor-pointer flex items-start gap-2.5 ${
-                  activeSection === 'finance'
-                    ? 'bg-stone-100 border-stone-800 ring-1 ring-stone-800'
-                    : 'bg-white border-stone-200 hover:border-stone-400 shadow-2xs'
-                }`}
-              >
-                <div className="w-8 h-8 rounded-xl bg-stone-100 border border-stone-200 text-stone-800 flex items-center justify-center flex-shrink-0 mt-0.5">
-                  <FinanceCardIcon className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-extrabold text-stone-900 truncate">
-                    Finance
-                  </p>
-                  <span className="text-[10px] font-medium text-stone-500 block truncate">
-                    Revenue & fees
-                  </span>
-                </div>
-              </button>
+              {hasFinance && (
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('finance')}
+                  className={`p-3 rounded-2xl border text-left transition-all active:scale-[0.98] cursor-pointer flex items-start gap-2.5 ${
+                    activeSection === 'finance'
+                      ? 'bg-stone-100 border-stone-800 ring-1 ring-stone-800'
+                      : 'bg-white border-stone-200 hover:border-stone-400 shadow-2xs'
+                  }`}
+                >
+                  <div className="w-8 h-8 rounded-xl bg-stone-100 border border-stone-200 text-stone-800 flex items-center justify-center flex-shrink-0 mt-0.5">
+                    <FinanceCardIcon className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-extrabold text-stone-900 truncate">
+                      Finance
+                    </p>
+                    <span className="text-[10px] font-medium text-stone-500 block truncate">
+                      Revenue & fees
+                    </span>
+                  </div>
+                </button>
+              )}
 
-              <button
-                type="button"
-                onClick={() => handleNavigate('staff')}
-                className={`p-3 rounded-2xl border text-left transition-all active:scale-[0.98] cursor-pointer flex items-start gap-2.5 ${
-                  activeSection === 'staff'
-                    ? 'bg-stone-100 border-stone-800 ring-1 ring-stone-800'
-                    : 'bg-white border-stone-200 hover:border-stone-400 shadow-2xs'
-                }`}
-              >
-                <div className="w-8 h-8 rounded-xl bg-stone-100 border border-stone-200 text-stone-800 flex items-center justify-center flex-shrink-0 mt-0.5">
-                  <ShieldStaffIcon className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-extrabold text-stone-900 truncate">
-                    Staff Desk
-                  </p>
-                  <span className="text-[10px] font-medium text-stone-500 block truncate">
-                    Manage team logins
-                  </span>
-                </div>
-              </button>
+              {isSuperAdmin && (
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('staff')}
+                  className={`p-3 rounded-2xl border text-left transition-all active:scale-[0.98] cursor-pointer flex items-start gap-2.5 ${
+                    activeSection === 'staff'
+                      ? 'bg-stone-100 border-stone-800 ring-1 ring-stone-800'
+                      : 'bg-white border-stone-200 hover:border-stone-400 shadow-2xs'
+                  }`}
+                >
+                  <div className="w-8 h-8 rounded-xl bg-stone-100 border border-stone-200 text-stone-800 flex items-center justify-center flex-shrink-0 mt-0.5">
+                    <ShieldStaffIcon className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-extrabold text-stone-900 truncate">
+                      Staff Desk
+                    </p>
+                    <span className="text-[10px] font-medium text-stone-500 block truncate">
+                      Manage team logins
+                    </span>
+                  </div>
+                </button>
+              )}
             </div>
           </div>
         )}

@@ -1,6 +1,8 @@
 import { env, isSuperAdminPhone } from '../config/env.js';
 import crypto from 'crypto';
+import mongoose from 'mongoose';
 import { verifySessionToken } from '../modules/auth/auth.service.js';
+import { StaffUser } from '../models/StaffUser.js';
 
 const STAFF_SESSION_TTL_SECONDS = 8 * 60 * 60;
 
@@ -209,6 +211,79 @@ export const requireFeature = (featureName) => (req, res, next) => {
     });
   }
   return next();
+};
+
+/**
+ * Finance Access Authorization Guard
+ * Allows Super Admin or Event Admin users with features.finance === true
+ */
+export const requireFinanceAccess = async (req, res, next) => {
+  const token = extractToken(req);
+
+  if (!token) {
+    return res.status(401).json({ error: 'Unauthorized. Finance credentials required.' });
+  }
+
+  if (token === env.SUPER_ADMIN_PASSWORD) {
+    req.user = {
+      role: 'SUPER_ADMIN',
+      authenticated: true
+    };
+    return next();
+  }
+
+  const staffSession = verifyStaffSessionToken(token);
+  if (staffSession) {
+    let effectiveRole = staffSession.role;
+    const cleanPhone = String(staffSession.phone || staffSession.identifier || '').replace(/\D/g, '').slice(-10);
+
+    if (effectiveRole === 'SUPER_ADMIN') {
+      if (isSuperAdminPhone(cleanPhone)) {
+        req.user = {
+          ...staffSession,
+          role: 'SUPER_ADMIN',
+          authenticated: true
+        };
+        return next();
+      }
+      effectiveRole = 'EVENT_ADMIN';
+    }
+
+    req.user = {
+      ...staffSession,
+      role: effectiveRole,
+      authenticated: true
+    };
+
+    if (req.user.role === 'SUPER_ADMIN') {
+      return next();
+    }
+
+    // Check features.finance
+    let hasFinance = Boolean(req.user.features?.finance);
+
+    // Refresh from database to handle real-time switchboard toggle updates
+    if (!hasFinance && cleanPhone && mongoose.connection.readyState === 1) {
+      try {
+        const dbUser = await StaffUser.findOne({ phone: cleanPhone, status: 'ACTIVE' }).lean();
+        if (dbUser?.features?.finance) {
+          hasFinance = true;
+          req.user.features = dbUser.features;
+          req.user.assignedEvents = dbUser.assignedEvents || [];
+        }
+      } catch (err) {
+        console.error('[requireFinanceAccess DB check error]:', err);
+      }
+    }
+
+    if (hasFinance) {
+      return next();
+    }
+
+    return res.status(403).json({ error: 'Forbidden: The finance feature is not enabled for your account.' });
+  }
+
+  return res.status(403).json({ error: 'Forbidden: Super Administrator or authorized Finance access required.' });
 };
 
 /**

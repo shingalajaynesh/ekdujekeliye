@@ -6,6 +6,7 @@ import { eventsApi } from '../../../services/admin/eventsApi';
 import { authApi } from '../../../services/authApi';
 import { clearApiClientCache } from '../../../services/apiClient';
 import { parseDateToISO } from '../../../utils/dateFormat';
+import { safeLocalStorage, safeSessionStorage } from '../../../utils/safeStorage';
 
 interface AdminContextType {
   isAuthenticated: boolean;
@@ -22,6 +23,8 @@ interface AdminContextType {
   refreshPrograms: () => Promise<void>;
   loadingPrograms: boolean;
   logout: () => void;
+  currentUser?: any;
+  setCurrentUser: (user: any) => void;
 }
 
 const AdminContext = createContext<AdminContextType | null>(null);
@@ -145,6 +148,29 @@ export const AdminProvider = ({
   initialRole?: AdminRole;
 }) => {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [currentUser, setCurrentUserState] = useState<any>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = safeLocalStorage.getItem('edkl_current_user') || safeSessionStorage.getItem('edkl_current_user');
+      if (saved) {
+        try { return JSON.parse(saved); } catch {}
+      }
+    }
+    return null;
+  });
+
+  const setCurrentUser = useCallback((user: any) => {
+    setCurrentUserState(user);
+    if (typeof window !== 'undefined') {
+      if (user) {
+        safeLocalStorage.setItem('edkl_current_user', JSON.stringify(user));
+        safeSessionStorage.setItem('edkl_current_user', JSON.stringify(user));
+      } else {
+        safeLocalStorage.removeItem('edkl_current_user');
+        safeSessionStorage.removeItem('edkl_current_user');
+      }
+    }
+  }, []);
+
   const [password, setPassword] = useState<string>('');
   const [role, setRole] = useState<AdminRole>(() => {
     if (initialRole) return initialRole;
@@ -362,9 +388,12 @@ export const AdminProvider = ({
       localStorage.removeItem('edkl_staff_role');
       localStorage.removeItem('edkl_attendee_token');
       sessionStorage.removeItem('edkl_attendee_token');
+      safeLocalStorage.removeItem('edkl_current_user');
+      safeSessionStorage.removeItem('edkl_current_user');
       clearApiClientCache();
       void authApi.logout().catch(() => {});
     }
+    setCurrentUserState(null);
     setPassword('');
     setIsAuthenticated(false);
     setRole(initialRole || 'admin');
@@ -387,7 +416,9 @@ export const AdminProvider = ({
         programs,
         refreshPrograms,
         loadingPrograms,
-        logout
+        logout,
+        currentUser,
+        setCurrentUser
       }}
     >
       {children}

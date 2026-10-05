@@ -16,6 +16,7 @@ import { EventCardsManagerPage } from '../super-admin/event-cards/EventCardsMana
 import { BatchExportModal } from './reports/BatchExportModal';
 import { apiClient } from '../../services/apiClient';
 import { QuickUnlockModal } from './auth/QuickUnlockModal';
+import { FinancePage } from './finance/FinancePage';
 import { AdminSection } from '../../types';
 
 interface AdminAppProps {
@@ -32,7 +33,8 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
     setRole,
     activeSection,
     logout,
-    refreshPrograms
+    refreshPrograms,
+    setCurrentUser
   } = useAdmin();
 
   const [checkingAuth, setCheckingAuth] = useState(true);
@@ -70,6 +72,7 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
             setRole(effectiveRole as any);
             setIsAuthenticated(true);
             setLockedUser(res.user);
+            setCurrentUser(res.user);
 
             // Check 24-hour fast lock window
             const nowSeconds = Math.floor(Date.now() / 1000);
@@ -145,6 +148,7 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
     }
     setIsLocked(false);
     setLockedUser(user);
+    setCurrentUser(user);
     setIsAuthenticated(true);
     refreshPrograms();
   };
@@ -198,6 +202,11 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
       {visitedSections.has('vip_passes') && (
         <div className={activeSection === 'vip_passes' ? 'block' : 'hidden'}>
           <VipPassesPage />
+        </div>
+      )}
+      {visitedSections.has('finance') && (
+        <div className={activeSection === 'finance' ? 'block' : 'hidden'}>
+          <FinancePage />
         </div>
       )}
       {visitedSections.has('whatsapp') && (

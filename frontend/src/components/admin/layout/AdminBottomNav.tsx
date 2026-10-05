@@ -81,7 +81,7 @@ export const AdminBottomNav: React.FC<AdminBottomNavProps> = ({
   onOpenQuickActions,
   isSuperAdmin = false
 }) => {
-  const { activeSection, setActiveSection, role } = useAdmin();
+  const { activeSection, setActiveSection, role, currentUser } = useAdmin();
 
   // 5 Balanced First-Class Tabs tailored for each role
   const getTabs = (): BottomTabItem[] => {
@@ -106,11 +106,14 @@ export const AdminBottomNav: React.FC<AdminBottomNavProps> = ({
     }
 
     // Default: Event Admin
+    const hasFinance = Boolean(currentUser?.features?.finance);
     return [
       { id: 'dashboard', label: 'Overview', icon: OverviewIcon },
       { id: 'registrations', label: 'Registrations', icon: RegistrationsIcon },
       { id: 'scanner', label: 'Scanner', icon: ScannerIcon },
-      { id: 'vip_passes', label: 'VIP Passes', icon: VipIcon },
+      hasFinance
+        ? { id: 'finance', label: 'Finance', icon: FinanceIcon }
+        : { id: 'vip_passes', label: 'VIP Passes', icon: VipIcon },
       { id: 'menu', label: 'Menu', isMenuTrigger: true, icon: MenuIcon }
     ];
   };

@@ -1,11 +1,11 @@
 import { Router } from 'express';
 import { getFinancialSummary, downloadAuditPdf } from './finance.controller.js';
-import { requireSuperAuth } from '../../middleware/auth.js';
+import { requireFinanceAccess } from '../../middleware/auth.js';
 
 export const financeRouter = Router();
 
-// Financial Overview & Ledger is Strictly Super Admin Only
-financeRouter.get('/overview', requireSuperAuth, getFinancialSummary);
-financeRouter.get('/summary', requireSuperAuth, getFinancialSummary);
-financeRouter.get('/audit-pdf', requireSuperAuth, downloadAuditPdf);
+// Financial Overview & Ledger accessible by Super Admin or Authorized Finance Admins
+financeRouter.get('/overview', requireFinanceAccess, getFinancialSummary);
+financeRouter.get('/summary', requireFinanceAccess, getFinancialSummary);
+financeRouter.get('/audit-pdf', requireFinanceAccess, downloadAuditPdf);
 

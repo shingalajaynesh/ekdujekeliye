@@ -4,8 +4,28 @@ import { financeService } from './finance.service.js';
 
 export const getFinancialSummary = async (req, res) => {
   const { eventId, programId } = req.query;
+  const targetId = eventId || programId;
+
   try {
-    const summary = await financeService.getFinancialOverview(eventId || programId);
+    // If user is Event Admin, enforce event boundary containment
+    if (req.user && req.user.role === 'EVENT_ADMIN') {
+      const assigned = req.user.assignedEvents;
+      if (Array.isArray(assigned) && assigned.length > 0 && !assigned.includes('all')) {
+        if (targetId && targetId !== 'all') {
+          if (!assigned.includes(targetId)) {
+            return res.status(403).json({ error: 'Access Denied: You are not assigned to this event.' });
+          }
+        }
+        const summary = await financeService.getFinancialOverview(targetId, assigned);
+        return res.json({
+          success: true,
+          summary,
+          ...summary
+        });
+      }
+    }
+
+    const summary = await financeService.getFinancialOverview(targetId);
     res.json({
       success: true,
       summary,

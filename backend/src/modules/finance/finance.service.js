@@ -16,12 +16,11 @@ export class FinanceService {
    * 3. Non-speculative accounting: No fuzzy guesswork.
    * 4. Multi-tier pricing: Accurately reflects Heartbeat, Warm Hug, Pure Love, Beloved, Forever Love.
    */
-  async getFinancialOverview(eventId = null) {
+  async getFinancialOverview(eventId = null, allowedEventIds = null) {
     const isSingleEvent = eventId && eventId !== 'all';
-    const isOct25 = !isSingleEvent || 
-      eventId === 'prog-25oct-mega-seminar-2026' || 
-      eventId === 'couple-seminar-25-october-2026' ||
-      eventId === '2026-10-25';
+    const isOct25 = isSingleEvent
+      ? (eventId === 'prog-25oct-mega-seminar-2026' || eventId === 'couple-seminar-25-october-2026' || eventId === '2026-10-25')
+      : (!allowedEventIds || allowedEventIds.includes('all') || allowedEventIds.some(id => id === 'prog-25oct-mega-seminar-2026' || id === 'couple-seminar-25-october-2026' || id === '2026-10-25'));
 
     // 1. Fetch active programs or specific program
     let targetEventIds = [];
@@ -36,9 +35,16 @@ export class FinanceService {
         eventDetailsMap[ev.id] = ev;
       }
     } else {
-      const activeEvents = await Event.find({
+      const query = {
         status: { $nin: ['completed', 'archived'] }
-      }).lean();
+      };
+      if (Array.isArray(allowedEventIds) && allowedEventIds.length > 0 && !allowedEventIds.includes('all')) {
+        query.$or = [
+          { id: { $in: allowedEventIds } },
+          { slug: { $in: allowedEventIds } }
+        ];
+      }
+      const activeEvents = await Event.find(query).lean();
 
       targetEventIds = activeEvents.map(e => e.id);
       activeEvents.forEach(e => {
