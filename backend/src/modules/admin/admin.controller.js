@@ -610,33 +610,39 @@ export const getAdminDashboardSummary = async (req, res) => {
 
     if (startDate || endDate || (dateRange && dateRange !== 'all')) {
       let dateCondition = {};
+      const now = new Date();
+      const istToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
+      const startOfToday = new Date(`${istToday}T00:00:00+05:30`);
+      const endOfToday = new Date(`${istToday}T23:59:59.999+05:30`);
+
       if (dateRange === 'today') {
-        const startOfToday = new Date();
-        startOfToday.setHours(0, 0, 0, 0);
-        dateCondition = { $gte: startOfToday };
+        dateCondition = { $gte: startOfToday, $lte: endOfToday };
       } else if (dateRange === 'yesterday') {
-        const startOfYesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
-        startOfYesterday.setHours(0, 0, 0, 0);
-        const endOfYesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
-        endOfYesterday.setHours(23, 59, 59, 999);
+        const yesterday = new Date(startOfToday.getTime() - 24 * 60 * 60 * 1000);
+        const istYesterday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(yesterday);
+        const startOfYesterday = new Date(`${istYesterday}T00:00:00+05:30`);
+        const endOfYesterday = new Date(`${istYesterday}T23:59:59.999+05:30`);
         dateCondition = { $gte: startOfYesterday, $lte: endOfYesterday };
       } else if (dateRange === '7d' || dateRange === 'last_7_days') {
-        const past7 = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-        dateCondition = { $gte: past7 };
+        const past7 = new Date(startOfToday.getTime() - 6 * 24 * 60 * 60 * 1000);
+        const istPast7 = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(past7);
+        dateCondition = { $gte: new Date(`${istPast7}T00:00:00+05:30`), $lte: endOfToday };
       } else if (dateRange === '30d' || dateRange === 'last_30_days') {
-        const past30 = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-        dateCondition = { $gte: past30 };
+        const past30 = new Date(startOfToday.getTime() - 29 * 24 * 60 * 60 * 1000);
+        const istPast30 = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(past30);
+        dateCondition = { $gte: new Date(`${istPast30}T00:00:00+05:30`), $lte: endOfToday };
       } else if (dateRange === 'this_month') {
-        const startOfMonth = new Date();
-        startOfMonth.setDate(1);
-        startOfMonth.setHours(0, 0, 0, 0);
-        dateCondition = { $gte: startOfMonth };
+        const [year, month] = istToday.split('-');
+        const startOfMonth = new Date(`${year}-${month}-01T00:00:00+05:30`);
+        dateCondition = { $gte: startOfMonth, $lte: endOfToday };
       } else if (startDate || endDate) {
-        if (startDate) dateCondition.$gte = new Date(startDate);
+        if (startDate) {
+          const sDate = String(startDate).split('T')[0];
+          dateCondition.$gte = new Date(`${sDate}T00:00:00+05:30`);
+        }
         if (endDate) {
-          const endD = new Date(endDate);
-          endD.setHours(23, 59, 59, 999);
-          dateCondition.$lte = endD;
+          const eDate = String(endDate).split('T')[0];
+          dateCondition.$lte = new Date(`${eDate}T23:59:59.999+05:30`);
         }
       }
       if (Object.keys(dateCondition).length > 0) {
@@ -741,7 +747,7 @@ export const getAdminDashboardSummary = async (req, res) => {
       { $match: matchFilter },
       {
         $group: {
-          _id: { $dateToString: { format: "%Y-%m-%d", date: { $ifNull: ["$createdAt", new Date()] } } },
+          _id: { $dateToString: { format: "%Y-%m-%d", date: { $ifNull: ["$createdAt", new Date()] }, timezone: "+05:30" } },
           total: { $sum: 1 },
           approved: { $sum: { $cond: [{ $eq: ['$status', 'approved'] }, 1, 0] } }
         }
