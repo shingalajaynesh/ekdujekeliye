@@ -9,6 +9,7 @@ import { ScannerPage } from '../admin/scanner/ScannerPage';
 import { EventsPage } from '../admin/events/EventsPage';
 import { RegistrationsPage } from '../admin/registrations/RegistrationsPage';
 import { VipPassesPage } from '../admin/vip-passes/VipPassesPage';
+import { Team100Page } from '../admin/team100/Team100Page';
 import { FinancePage } from '../admin/finance/FinancePage';
 import { WhatsAppPage } from '../admin/whatsapp/WhatsAppPage';
 import { WhatsAppInboxPage } from '../admin/whatsapp/WhatsAppInboxPage';
@@ -261,6 +262,11 @@ const SuperAdminAppContent = () => {
       {visitedSections.has('vip_passes') && (
         <div className={activeSection === 'vip_passes' ? 'block' : 'hidden'}>
           <VipPassesPage />
+        </div>
+      )}
+      {visitedSections.has('team100') && (
+        <div className={activeSection === 'team100' ? 'block' : 'hidden'}>
+          <Team100Page />
         </div>
       )}
       {visitedSections.has('finance') && (

@@ -80,23 +80,39 @@ function VipEntryContent() {
         ) : (
           <div className="space-y-6">
             {/* Sponsor / VIP Category Top Banner */}
-            <div className="bg-gradient-to-r from-amber-500/10 via-rose-500/10 to-amber-500/10 border border-amber-300/80 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-amber-200/80 text-amber-900 flex items-center justify-center flex-shrink-0">
-                  <CrownIcon className="w-4 h-4" />
+            <div className="bg-gradient-to-r from-amber-500/15 via-rose-500/10 to-amber-500/15 border border-amber-300 rounded-3xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
+              <div className="flex items-center gap-3.5">
+                <div className="w-10 h-10 rounded-2xl bg-amber-200 text-amber-950 flex items-center justify-center flex-shrink-0 shadow-xs border border-amber-300">
+                  <CrownIcon className="w-5 h-5" />
                 </div>
                 <div>
-                  <span className="text-[11px] font-black uppercase tracking-wider text-amber-900 block">
-                    {categoryBadgeLabel}
-                  </span>
-                  <span className="text-xs font-bold text-stone-700">
-                    {linkInfo.sponsorName ? `Reserved for ${linkInfo.sponsorName}` : linkInfo.name}
-                  </span>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-amber-900 bg-amber-200/80 px-2 py-0.5 rounded-full border border-amber-300">
+                      {categoryBadgeLabel}
+                    </span>
+                    {linkInfo.targetZoneName && (
+                      <span className="text-[10px] font-black uppercase tracking-wider text-rose-900 bg-rose-100 px-2 py-0.5 rounded-full border border-rose-300">
+                        {linkInfo.targetZoneName} {linkInfo.zoneGate ? `(${linkInfo.zoneGate})` : ''}
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="text-sm sm:text-base font-extrabold text-stone-900 mt-1">
+                    {linkInfo.inviterName
+                      ? `તમને ${linkInfo.inviterName} તરફથી વિશેષ આમંત્રણ છે`
+                      : linkInfo.sponsorName
+                      ? `Reserved for ${linkInfo.sponsorName}`
+                      : linkInfo.name}
+                  </h3>
+                  {linkInfo.inviterName && linkInfo.sponsorName && (
+                    <span className="text-[11px] text-stone-500 font-semibold block">
+                      {linkInfo.sponsorName}
+                    </span>
+                  )}
                 </div>
               </div>
               {linkInfo.maxSeats && linkInfo.maxSeats > 0 ? (
-                <span className="px-3 py-1 bg-amber-200/90 rounded-lg text-amber-950 font-black text-xs self-end sm:self-center">
-                  {linkInfo.remainingSeats ?? 0} બેઠકો બાકી (Remaining)
+                <span className="px-3.5 py-1.5 bg-amber-200/90 border border-amber-300 rounded-xl text-amber-950 font-black text-xs self-end sm:self-center shadow-2xs whitespace-nowrap">
+                  {linkInfo.remainingSeats ?? 0} બેઠકો ઉપલબ્ધ (Seats Left)
                 </span>
               ) : null}
             </div>

@@ -18,9 +18,11 @@ interface VipGuestsFilterBarProps {
   onSelectProgram: (val: string) => void;
   sponsorFilter: string;
   setSponsorFilter: (val: string) => void;
+  tierFilter: string;
+  setTierFilter: (val: string) => void;
   attendanceFilter: string;
   setAttendanceFilter: (val: string) => void;
-  programs: Array<{ id: string; name?: string; date?: string }>;
+  programs: Array<{ id: string; name?: string; date?: string; zones?: any[] }>;
   vipLinks: VipLinkItem[];
 }
 
@@ -36,6 +38,8 @@ export function VipGuestsFilterBar({
   onSelectProgram,
   sponsorFilter,
   setSponsorFilter,
+  tierFilter,
+  setTierFilter,
   attendanceFilter,
   setAttendanceFilter,
   programs,
@@ -138,6 +142,22 @@ export function VipGuestsFilterBar({
                   label: l.name,
                   sublabel: l.sponsorName || l.category
                 }))
+              ]}
+            />
+          </div>
+
+          <div className="w-full sm:w-44 min-w-0">
+            <LuxurySelect
+              label="Tier / Zone"
+              value={tierFilter}
+              onChange={(val) => setTierFilter(val)}
+              options={[
+                { value: 'all', label: 'All Tiers' },
+                { value: 'zone-forever-love', label: 'Forever Love' },
+                { value: 'zone-beloved', label: 'Beloved' },
+                { value: 'zone-pure-love', label: 'Pure Love' },
+                { value: 'zone-warm-hug', label: 'Warm Hug' },
+                { value: 'zone-heartbeat', label: 'Heartbeat' }
               ]}
             />
           </div>

@@ -4,6 +4,8 @@ import { Registration } from '../../models/Registration.js';
 import { Event } from '../../models/Event.js';
 import { eventService } from '../events/event.service.js';
 import { Counter, getNextSequence } from '../../models/Counter.js';
+import { Team100Member } from '../../models/Team100Member.js';
+import { promoService } from '../payments/promo.service.js';
 import { storageService } from '../../services/storage.service.js';
 import { mediaService } from '../media/media.service.js';
 import { r2Provider } from '../../integrations/r2/r2.provider.js';
@@ -477,7 +479,25 @@ export class RegistrationService {
 
     // 5. Generate secure customer lookup token
     const customerToken = crypto.randomBytes(16).toString('hex');
-    const amount = registrationPrice;
+    let amount = registrationPrice;
+    let promoDetails = null;
+    const incomingPromo = (data?.promoCode || '').toString().trim();
+    if (incomingPromo) {
+      try {
+        const val = await promoService.validatePromoCode({
+          code: incomingPromo,
+          baseAmount: registrationPrice,
+          eventId: program.id,
+          zoneId: selectedZone?.id
+        });
+        if (val && val.valid) {
+          promoDetails = val;
+          amount = val.finalAmount;
+        }
+      } catch (promoErr) {
+        console.warn(`[RegistrationService] Promo code "${incomingPromo}" could not be applied:`, promoErr.message);
+      }
+    }
 
     // Automatic gate assignment: Heartbeat splits 50% between Gate C (first 700) and Gate D (remaining)
     let assignedGate = selectedZone?.gate || null;
@@ -493,6 +513,19 @@ export class RegistrationService {
       } else if (selectedZone.gate) {
         assignedGate = selectedZone.gate;
       }
+    }
+
+    let teamMember = null;
+    const refCode = String(data?.ref || data?.referralCode || incomingPromo || '').trim().toUpperCase();
+    if (refCode) {
+      try {
+        teamMember = await Team100Member.findOne({
+          $or: [
+            { referralCode: refCode },
+            { 'promoCodes.code': refCode }
+          ]
+        }).lean();
+      } catch (_) {}
     }
 
     const newRegistration = new RegModel({
@@ -518,6 +551,18 @@ export class RegistrationService {
       mediaProvider: r2MediaData ? 'R2' : 'CLOUDINARY',
       ...(r2MediaData ? { r2Media: r2MediaData } : {}),
       status: 'pending',
+      team100MemberId: teamMember ? teamMember._id : null,
+      team100MemberName: teamMember ? teamMember.name : null,
+      team100ReferralCode: teamMember ? teamMember.referralCode : (refCode || null),
+      ...(promoDetails ? {
+        promoCode: {
+          code: promoDetails.code,
+          discountType: promoDetails.discountType,
+          discountValue: promoDetails.discountValue,
+          discountAmount: promoDetails.discountAmount,
+          appliedAt: new Date()
+        }
+      } : (incomingPromo ? { promoCode: { code: incomingPromo.toUpperCase(), appliedAt: new Date() } } : {})),
       zoneId: selectedZone ? selectedZone.id : null,
       zoneName: selectedZone ? selectedZone.name : null,
       zonePrice: selectedZone ? amount : null,

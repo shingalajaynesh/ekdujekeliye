@@ -58,6 +58,14 @@ export const VipPassesPage = () => {
     setLinkStatus,
     linkNotes,
     setLinkNotes,
+    linkInviterName,
+    setLinkInviterName,
+    linkInviterPhone,
+    setLinkInviterPhone,
+    linkTargetZoneId,
+    setLinkTargetZoneId,
+    tierFilter,
+    setTierFilter,
     savingLink,
     togglingLinkId,
     deletingLinkId,
@@ -155,6 +163,8 @@ export const VipPassesPage = () => {
         onSelectProgram={handleSelectProgram}
         sponsorFilter={sponsorFilter}
         setSponsorFilter={setSponsorFilter}
+        tierFilter={tierFilter}
+        setTierFilter={setTierFilter}
         attendanceFilter={attendanceFilter}
         setAttendanceFilter={setAttendanceFilter}
         programs={programs}
@@ -268,6 +278,12 @@ export const VipPassesPage = () => {
         setLinkName={setLinkName}
         linkSponsorName={linkSponsorName}
         setLinkSponsorName={setLinkSponsorName}
+        linkInviterName={linkInviterName}
+        setLinkInviterName={setLinkInviterName}
+        linkInviterPhone={linkInviterPhone}
+        setLinkInviterPhone={setLinkInviterPhone}
+        linkTargetZoneId={linkTargetZoneId}
+        setLinkTargetZoneId={setLinkTargetZoneId}
         linkCode={linkCode}
         setLinkCode={setLinkCode}
         linkProgramId={linkProgramId}

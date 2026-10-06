@@ -665,3 +665,17 @@ export async function removePromo(req, res) {
     return res.status(400).json({ error: err.message || 'Error removing promo code.' });
   }
 }
+
+/**
+ * Validates promo code before submission (e.g. directly on registration form)
+ */
+export async function validatePromo(req, res) {
+  try {
+    const { code, baseAmount, eventId, zoneId } = req.body;
+    const result = await promoService.validatePromoCode({ code, baseAmount, eventId, zoneId });
+    return res.json({ success: true, ...result });
+  } catch (err) {
+    return res.status(400).json({ success: false, error: err.message || 'Invalid promo code.' });
+  }
+}
+

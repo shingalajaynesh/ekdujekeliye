@@ -6,6 +6,15 @@ export interface VipLinkInfo {
   name?: string;
   category?: string;
   sponsorName?: string;
+  inviterName?: string;
+  inviterPhone?: string;
+  targetZoneId?: string | null;
+  targetZoneName?: string;
+  zonePrice?: number | null;
+  zoneGate?: string;
+  zoneBadge?: string;
+  zoneSubtitle?: string;
+  zoneAmenities?: string[];
   programId?: string;
   programName?: string;
   programDate?: string;

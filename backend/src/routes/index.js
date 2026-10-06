@@ -25,6 +25,7 @@ import { activityRouter } from '../modules/activity/activity.routes.js';
 import { influencerRouter } from '../modules/influencer/influencer.routes.js';
 import { bioLinkPublicRouter, bioLinkAdminRouter } from '../modules/bio-link/bioLink.routes.js';
 import { eventCardPublicRouter, eventCardAdminRouter } from '../modules/event-card/eventCard.routes.js';
+import { team100PublicRouter, team100AdminRouter } from '../modules/team100/team100.routes.js';
 
 // Legacy Routes & Backward-Compatible Aliases
 import { legacyRouter } from './legacy.routes.js';
@@ -55,6 +56,10 @@ rootRouter.use('/api/admin/events', eventRouter);
 // VIP Invite Links
 rootRouter.use('/api/vip-links', vipLinkPublicRouter);
 rootRouter.use('/api/admin/vip-links', vipLinkAdminRouter);
+
+// TEAM 100 Ambassadors & Race Track
+rootRouter.use('/api/team100', team100PublicRouter);
+rootRouter.use('/api/admin/team100', team100AdminRouter);
 
 // Registrations & Inquiries
 rootRouter.use('/api/submissions', registrationRouter);

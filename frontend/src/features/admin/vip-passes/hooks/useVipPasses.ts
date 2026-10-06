@@ -31,6 +31,7 @@ export function useVipPasses() {
   const [editingGuest, setEditingGuest] = useState<Submission | null>(null);
   const [approvingId, setApprovingId] = useState<string | null>(null);
   const [approvalFilter, setApprovalFilter] = useState<'all' | 'approved' | 'pending'>('all');
+  const [tierFilter, setTierFilter] = useState<string>('all');
 
   // Dynamic VIP Links state
   const [vipLinks, setVipLinks] = useState<VipLinkItem[]>([]);
@@ -45,6 +46,9 @@ export function useVipPasses() {
   const [linkMaxSeats, setLinkMaxSeats] = useState<number>(0);
   const [linkStatus, setLinkStatus] = useState<'ACTIVE' | 'HOUSEFULL' | 'CLOSED'>('ACTIVE');
   const [linkNotes, setLinkNotes] = useState('');
+  const [linkInviterName, setLinkInviterName] = useState('');
+  const [linkInviterPhone, setLinkInviterPhone] = useState('');
+  const [linkTargetZoneId, setLinkTargetZoneId] = useState('');
   const [savingLink, setSavingLink] = useState(false);
   const [togglingLinkId, setTogglingLinkId] = useState<string | null>(null);
   const [deletingLinkId, setDeletingLinkId] = useState<string | null>(null);
@@ -399,6 +403,9 @@ export function useVipPasses() {
     setLinkMaxSeats(0);
     setLinkStatus('ACTIVE');
     setLinkNotes('');
+    setLinkInviterName('');
+    setLinkInviterPhone('');
+    setLinkTargetZoneId('');
     setShowLinkModal(true);
   };
 
@@ -412,6 +419,9 @@ export function useVipPasses() {
     setLinkMaxSeats(link.maxSeats || 0);
     setLinkStatus(link.status || 'ACTIVE');
     setLinkNotes(link.notes || '');
+    setLinkInviterName(link.inviterName || '');
+    setLinkInviterPhone(link.inviterPhone || '');
+    setLinkTargetZoneId(link.targetZoneId || '');
     setShowLinkModal(true);
   };
 
@@ -428,6 +438,9 @@ export function useVipPasses() {
         name: linkName.trim(),
         category: linkCategory,
         sponsorName: linkSponsorName.trim(),
+        inviterName: linkInviterName.trim(),
+        inviterPhone: linkInviterPhone.trim(),
+        targetZoneId: linkTargetZoneId || null,
         code: linkCode
           .trim()
           .toLowerCase()
@@ -514,7 +527,12 @@ export function useVipPasses() {
       g.vipLinkCode === sponsorFilter ||
       g.vipCategory === sponsorFilter;
 
-    return matchSearch && matchAttendance && matchApproval && matchSponsor;
+    const matchTier =
+      tierFilter === 'all' ||
+      g.zoneId === tierFilter ||
+      (g.zoneName && g.zoneName.toLowerCase() === tierFilter.toLowerCase());
+
+    return matchSearch && matchAttendance && matchApproval && matchSponsor && matchTier;
   });
 
   const totalVipCount = vipGuests.length;
@@ -535,6 +553,8 @@ export function useVipPasses() {
       'Surname',
       'Phone Number',
       'Event Slot',
+      'Tier / Zone',
+      'Gate',
       'Category / Sponsor',
       'Link Code',
       'Attendance',
@@ -547,6 +567,8 @@ export function useVipPasses() {
       `"${g.surname}"`,
       `'${g.phoneNumber}`,
       `"${g.programName || ''} (${formatToDDMMYYYY(g.programDate)})"`,
+      `"${g.zoneName || 'VIP General'}"`,
+      `"${g.gate || 'Main VIP'}"`,
       `"${g.vipCategory || g.vipLinkName || 'VIP'}"`,
       `"${g.vipLinkCode || ''}"`,
       g.attendance === 'present' ? 'Present' : 'Pending',
@@ -684,6 +706,14 @@ export function useVipPasses() {
     setLinkStatus,
     linkNotes,
     setLinkNotes,
+    linkInviterName,
+    setLinkInviterName,
+    linkInviterPhone,
+    setLinkInviterPhone,
+    linkTargetZoneId,
+    setLinkTargetZoneId,
+    tierFilter,
+    setTierFilter,
     savingLink,
     togglingLinkId,
     deletingLinkId,

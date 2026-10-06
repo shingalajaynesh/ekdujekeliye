@@ -17,6 +17,25 @@ const VipLinkSchema = new mongoose.Schema({
     default: '',
     trim: true
   },
+  inviterName: {
+    type: String,
+    default: '',
+    trim: true
+  },
+  inviterPhone: {
+    type: String,
+    default: '',
+    trim: true
+  },
+  targetZoneId: {
+    type: String,
+    default: null,
+    index: true
+  },
+  targetZoneName: {
+    type: String,
+    default: ''
+  },
   code: {
     type: String,
     required: true,

@@ -12,9 +12,10 @@ import { invitationCardService } from '../../services/invitationCard.service.js'
 import { sendUtilityTemplate } from '../../integrations/whatsapp/whatsapp.service.js';
 import { communicationSchedulerService } from '../../services/communicationScheduler.service.js';
 import { clearSubmissionsCache } from './registration.controller.js';
+import { resolveModelsForEvent } from '../../db/megaEventDb.js';
 
 export const manualInviteeRegistration = async (req, res) => {
-  const { husbandName, wifeName, surname, phoneNumber, programId } = req.body;
+  const { husbandName, wifeName, surname, phoneNumber, programId, zoneId, targetZoneId } = req.body;
   if (!husbandName || !wifeName || !surname || !phoneNumber || !programId) {
     return res.status(400).json({ error: 'All fields are required.' });
   }
@@ -135,7 +136,15 @@ export const manualInviteeRegistration = async (req, res) => {
       }
     }
 
-    const sub = new Registration({
+    let resolvedZone = null;
+    const requestedZoneId = zoneId || targetZoneId;
+    if (requestedZoneId && program.zones && Array.isArray(program.zones)) {
+      resolvedZone = program.zones.find(z => z.id === requestedZoneId);
+    }
+
+    const { Registration: RegModel } = resolveModelsForEvent(program);
+
+    const sub = new RegModel({
       inquiryId,
       customerToken: crypto.randomBytes(16).toString('hex'),
       husbandName,
@@ -143,6 +152,10 @@ export const manualInviteeRegistration = async (req, res) => {
       surname,
       phoneNumber: cleanPhone,
       isVip: true,
+      zoneId: resolvedZone ? resolvedZone.id : null,
+      zoneName: resolvedZone ? resolvedZone.name : null,
+      zonePrice: resolvedZone ? resolvedZone.price : null,
+      gate: resolvedZone ? resolvedZone.gate : null,
       programId: program.id,
       programName: program.name,
       programDate: program.date,
@@ -161,6 +174,13 @@ export const manualInviteeRegistration = async (req, res) => {
     });
 
     await sub.save();
+    if (RegModel !== Registration) {
+      await Registration.findOneAndUpdate(
+        { inquiryId: sub.inquiryId },
+        { $set: sub.toObject ? sub.toObject() : { ...sub } },
+        { upsert: true, new: true }
+      ).catch(() => {});
+    }
 
     // Authoritative Cryptographic Pass Generation for VIP Guest (Async Non-Blocking)
     qrPassService.ensurePass(sub, program)
@@ -367,8 +387,16 @@ export const submitVipRequest = async (req, res) => {
       }
     }
 
+    // Resolve assigned zone from VIP link if bound to a specific tier
+    let assignedZone = null;
+    if (vipLink.targetZoneId && program?.zones && Array.isArray(program.zones)) {
+      assignedZone = program.zones.find(z => z.id === vipLink.targetZoneId);
+    }
+
+    const { Registration: RegModel } = resolveModelsForEvent(program);
+
     // 6. Create Registration Document with status: 'pending' (Awaiting Admin Approval)
-    const reg = new Registration({
+    const reg = new RegModel({
       inquiryId,
       customerToken: crypto.randomBytes(16).toString('hex'),
       husbandName: husbandName.trim(),
@@ -379,6 +407,10 @@ export const submitVipRequest = async (req, res) => {
       vipLinkCode: vipLink.code,
       vipLinkName: vipLink.name,
       vipCategory: vipLink.category || 'CUSTOM',
+      zoneId: assignedZone ? assignedZone.id : null,
+      zoneName: assignedZone ? assignedZone.name : (vipLink.targetZoneName || null),
+      zonePrice: assignedZone ? assignedZone.price : null,
+      gate: assignedZone ? assignedZone.gate : null,
       programId: program.id,
       programName: program.name,
       programDate: program.date,
@@ -396,6 +428,13 @@ export const submitVipRequest = async (req, res) => {
     });
 
     await reg.save();
+    if (RegModel !== Registration) {
+      await Registration.findOneAndUpdate(
+        { inquiryId: reg.inquiryId },
+        { $set: reg.toObject ? reg.toObject() : { ...reg } },
+        { upsert: true, new: true }
+      ).catch(() => {});
+    }
 
     // Increment used seats on dynamic VIP link and mark Housefull if quota reached
     if (vipLink) {

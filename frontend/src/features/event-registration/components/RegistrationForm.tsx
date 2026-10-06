@@ -64,6 +64,28 @@ interface RegistrationFormProps {
   zones?: RegistrationZone[];
   selectedZoneId?: string;
   setSelectedZoneId?: (id: string) => void;
+  promoCode?: string;
+  setPromoCode?: (v: string) => void;
+  appliedPromo?: {
+    code: string;
+    discountType: string;
+    discountValue: number;
+    discountAmount: number;
+    finalAmount: number;
+    message?: string;
+  } | null;
+  discountAmount?: number;
+  isVerifyingPromo?: boolean;
+  validateAndApply?: (codeToApply?: string, showToast?: boolean) => Promise<boolean>;
+  removePromoCode?: () => void;
+  ambassadorInfo?: {
+    id?: string;
+    name: string;
+    maskedPhone?: string;
+    referralCode: string;
+    promoCodes?: Array<{ tierName: string; code: string; price: number; zoneId?: string }>;
+  } | null;
+  referralCode?: string;
 }
 
 export function RegistrationForm(props: RegistrationFormProps) {
@@ -134,7 +156,16 @@ function MegaEventRegistrationForm({
   zones,
   capacity,
   selectedZoneId,
-  setSelectedZoneId
+  setSelectedZoneId,
+  promoCode,
+  setPromoCode,
+  appliedPromo,
+  discountAmount = 0,
+  isVerifyingPromo,
+  validateAndApply,
+  removePromoCode,
+  ambassadorInfo,
+  referralCode
 }: RegistrationFormProps) {
   // Step State: 'tier' (Step 1) or 'details' (Step 2)
   const [step, setStep] = useState<'tier' | 'details'>(() => {
@@ -191,7 +222,8 @@ function MegaEventRegistrationForm({
     return cleanZones.find((z) => z.id === selectedZoneId || (z.id === 'zone-heartbeat' && selectedZoneId?.startsWith('zone-heartbeat'))) || baseZone;
   }, [cleanZones, selectedZoneId]);
 
-  const effectiveTierPrice = selectedZoneObj ? selectedZoneObj.price : price;
+  const baseTierPrice = selectedZoneObj ? selectedZoneObj.price : price;
+  const effectiveTierPrice = Math.max(0, baseTierPrice - (discountAmount || 0));
   const effectiveTierName = selectedZoneObj ? selectedZoneObj.name.split('—')[0].split('-')[0].trim() : 'Selected Pass';
 
   const goToDetails = () => {
@@ -250,6 +282,33 @@ function MegaEventRegistrationForm({
           3. Instant Pass
         </div>
       </div>
+
+      {/* Team 100 Ambassador Personalized Welcome Banner */}
+      {ambassadorInfo && (
+        <div className="p-4 bg-gradient-to-r from-amber-500/10 via-rose-500/10 to-amber-500/5 border border-amber-300 rounded-2xl flex items-center justify-between gap-3 shadow-xs animate-fadeIn">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-[#D4AF37] text-black font-black flex items-center justify-center text-lg shadow-sm shrink-0">
+              🌟
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-black uppercase tracking-wider text-amber-900 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full inline-block">
+                  Special Ambassador Invitation
+                </span>
+                <span className="text-[10px] font-mono text-amber-800 font-bold bg-white/80 px-1.5 py-0.5 rounded border border-amber-200">
+                  {ambassadorInfo.referralCode}
+                </span>
+              </div>
+              <p className="text-sm font-extrabold text-stone-900 mt-0.5">
+                તમને <span className="text-rose-700 underline font-black">{ambassadorInfo.name}</span> તરફથી વિશેષ આમંત્રણ મળ્યું છે!
+              </p>
+              <p className="text-[11px] text-stone-600 font-medium">
+                અધિકૃત ટીમ 100 એમ્બેસેડર રેફરલ દ્વારા સીધું રજીસ્ટ્રેશન
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {isClosed ? (
         <div className="p-6 bg-stone-50 border border-stone-200 rounded-2xl text-center space-y-3">
@@ -528,8 +587,13 @@ function MegaEventRegistrationForm({
                   <span className="text-base sm:text-xl font-black text-stone-900 uppercase tracking-tight truncate">
                     {effectiveTierName}
                   </span>
-                  <span className="text-sm sm:text-lg font-black text-rose-600">
-                    ₹{effectiveTierPrice.toLocaleString('en-IN')}
+                  <span className="text-sm sm:text-lg font-black text-rose-600 flex items-baseline gap-1.5">
+                    <span>₹{effectiveTierPrice.toLocaleString('en-IN')}</span>
+                    {discountAmount > 0 && (
+                      <span className="text-xs text-stone-400 line-through font-normal">
+                        ₹{baseTierPrice.toLocaleString('en-IN')}
+                      </span>
+                    )}
                   </span>
                 </div>
               </div>
@@ -817,6 +881,79 @@ function MegaEventRegistrationForm({
             </label>
           </div>
 
+          {/* Promo Code & Ambassador Referral Coupon Section */}
+          <div className="p-4 bg-[#FAF9F6] border border-stone-200 rounded-2xl space-y-3 shadow-xs">
+            <div className="flex items-center justify-between pb-2 border-b border-stone-200">
+              <label className="text-xs font-black text-stone-900 uppercase tracking-wider flex items-center gap-1.5">
+                <span className="text-sm">🏷️</span>
+                Promo Code / Ambassador Code (પ્રોમો કોડ)
+              </label>
+              <span className="text-[10px] text-stone-500 font-semibold bg-stone-100 px-2 py-0.5 rounded">
+                Optional
+              </span>
+            </div>
+
+            {appliedPromo ? (
+              <div className="p-3.5 bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50/50 border border-emerald-300 rounded-xl flex items-center justify-between gap-3 shadow-xs">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
+                    ✓
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-black text-sm text-emerald-900">{appliedPromo.code}</span>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-300">
+                        {appliedPromo.discountAmount > 0 ? `₹${appliedPromo.discountAmount} OFF` : 'VERIFIED'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-emerald-700 font-medium mt-0.5">
+                      {appliedPromo.discountAmount > 0
+                        ? `કુલ રકમમાંથી ₹${appliedPromo.discountAmount} ની છૂટ લાગુ થઈ છે.`
+                        : 'એમ્બેસેડર રેફરલ કોડ સફળતાપૂર્વક માન્ય થયો છે.'}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={removePromoCode}
+                  className="text-xs font-bold text-rose-600 hover:text-rose-800 bg-white hover:bg-rose-50 border border-rose-200 px-3 py-1.5 rounded-lg transition cursor-pointer"
+                >
+                  દૂર કરો
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={promoCode || ''}
+                    onChange={(e) => setPromoCode?.(e.target.value.toUpperCase())}
+                    placeholder="e.g. RAHUL9 or PROMO"
+                    className="flex-1 uppercase font-mono tracking-wider bg-white border border-stone-300 focus:border-rose-600 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-stone-900 outline-none transition-all"
+                  />
+                  <button
+                    type="button"
+                    disabled={isVerifyingPromo || !promoCode?.trim()}
+                    onClick={() => validateAndApply?.(promoCode)}
+                    className="px-4 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs transition cursor-pointer flex items-center gap-1.5"
+                  >
+                    {isVerifyingPromo ? (
+                      <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    ) : (
+                      <span>લાગુ કરો</span>
+                    )}
+                  </button>
+                </div>
+                {ambassadorInfo && (
+                  <p className="text-[11px] text-amber-800 font-medium">
+                    💡 એમ્બેસેડર <span className="font-bold">{ambassadorInfo.name}</span> તરફથી માન્ય કોડ આપમેળે લાગુ થયેલ છે.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
           {/* Prominent Error Alert Banner (Bottom - directly above Pay button) */}
           {errorMessage && (
             <div className="p-4 bg-red-50 border-2 border-red-300 text-red-900 text-xs sm:text-sm font-bold rounded-2xl flex items-start gap-3 shadow-xs">
@@ -892,10 +1029,35 @@ function ClassicRegistrationForm({
   couplePhotoPreview,
   handlePhotoChange,
   fileInputRef,
-  handleSubmit
+  handleSubmit,
+  promoCode,
+  setPromoCode,
+  appliedPromo,
+  discountAmount = 0,
+  isVerifyingPromo,
+  validateAndApply,
+  removePromoCode,
+  ambassadorInfo
 }: RegistrationFormProps) {
+  const effectivePrice = Math.max(0, price - (discountAmount || 0));
+
   return (
     <div className="lg:col-span-7 bg-white border border-stone-200/90 rounded-3xl p-6 md:p-8 shadow-xl space-y-6">
+      {ambassadorInfo && (
+        <div className="p-4 bg-gradient-to-r from-amber-500/10 via-rose-500/10 to-amber-500/5 border border-amber-300 rounded-2xl flex items-center gap-3 shadow-xs">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-[#D4AF37] text-black font-black flex items-center justify-center text-lg shadow-sm shrink-0">
+            🌟
+          </div>
+          <div>
+            <span className="text-[10px] font-black uppercase tracking-wider text-amber-900 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full inline-block">
+              Ambassador Invitation
+            </span>
+            <p className="text-sm font-extrabold text-stone-900 mt-0.5">
+              તમને <span className="text-rose-700 underline font-black">{ambassadorInfo.name}</span> તરફથી આમંત્રણ મળ્યું છે!
+            </p>
+          </div>
+        </div>
+      )}
       <div>
         <h2 className="text-xl md:text-2xl font-extrabold text-stone-900">
           {isEarlyReg ? 'Early Registration' : 'Couple Seminar Registration'}
@@ -1067,6 +1229,47 @@ function ClassicRegistrationForm({
             </p>
           </div>
 
+          {/* Promo Code & Coupon Section */}
+          <div className="p-4 bg-stone-50 border border-stone-200 rounded-2xl space-y-2.5">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-bold text-stone-700">Promo / Referral Code</label>
+              <span className="text-[10px] text-stone-500 font-semibold">Optional</span>
+            </div>
+            {appliedPromo ? (
+              <div className="p-3 bg-emerald-50 border border-emerald-300 rounded-xl flex items-center justify-between gap-2 text-xs">
+                <div>
+                  <span className="font-mono font-bold text-emerald-900">{appliedPromo.code}</span>
+                  <span className="text-emerald-700 ml-2">✓ Verified</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={removePromoCode}
+                  className="text-xs font-bold text-rose-600 hover:underline"
+                >
+                  Remove
+                </button>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={promoCode || ''}
+                  onChange={(e) => setPromoCode?.(e.target.value.toUpperCase())}
+                  placeholder="Enter code"
+                  className="flex-1 uppercase font-mono tracking-wider bg-white border border-stone-300 rounded-xl px-3 py-2 text-xs text-stone-900 outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={isVerifyingPromo || !promoCode?.trim()}
+                  onClick={() => validateAndApply?.(promoCode)}
+                  className="px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 disabled:opacity-50 text-white font-bold text-xs"
+                >
+                  {isVerifyingPromo ? '...' : 'Apply'}
+                </button>
+              </div>
+            )}
+          </div>
+
           {/* Submit CTA */}
           <div className="pt-2 space-y-3">
             <button
@@ -1081,7 +1284,7 @@ function ClassicRegistrationForm({
                 </>
               ) : (
                 <>
-                  <span>{isEarlyReg ? 'Complete Registration (હમણાં નોંધણી કરો)' : `Pay ₹${price} & Register for Seminar`}</span>
+                  <span>{isEarlyReg ? 'Complete Registration (હમણાં નોંધણી કરો)' : `Pay ₹${effectivePrice} & Register for Seminar`}</span>
                   <TicketIcon className="w-4 h-4 flex-shrink-0" />
                 </>
               )}

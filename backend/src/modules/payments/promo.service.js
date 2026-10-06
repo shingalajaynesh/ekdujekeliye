@@ -1,5 +1,6 @@
 import { PromoCode } from '../../models/PromoCode.js';
 import { Registration } from '../../models/Registration.js';
+import { Team100Member } from '../../models/Team100Member.js';
 import { getOct25Database, resolveModelsForEvent } from '../../db/megaEventDb.js';
 import { env } from '../../config/env.js';
 
@@ -371,6 +372,21 @@ export class PromoService {
       appliedAt: new Date()
     };
 
+    // Attribute to Team 100 member if code belongs to an ambassador
+    try {
+      const member = await Team100Member.findOne({
+        $or: [
+          { 'promoCodes.code': cleanCode },
+          { referralCode: cleanCode }
+        ]
+      }).lean();
+      if (member) {
+        registration.team100MemberId = member._id;
+        registration.team100MemberName = member.name;
+        registration.team100ReferralCode = member.referralCode;
+      }
+    } catch (_) {}
+
     if (!registration.payment) {
       registration.payment = { provider: 'phonepe', status: 'pending', currency: 'INR' };
     }
@@ -421,6 +437,10 @@ export class PromoService {
       originalAmount: null,
       appliedAt: null
     };
+
+    registration.team100MemberId = null;
+    registration.team100MemberName = null;
+    registration.team100ReferralCode = null;
 
     if (registration.payment) {
       registration.payment.amount = originalAmount;

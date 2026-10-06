@@ -55,6 +55,28 @@ export function useEventRegistration() {
   const [couplePhotoPreview, setCouplePhotoPreview] = useState<string | null>(null);
   const [selectedZoneId, setSelectedZoneId] = useState<string>('');
 
+  // Team 100 Ambassador & Referral State
+  const [referralCode, setReferralCode] = useState<string>('');
+  const [ambassadorInfo, setAmbassadorInfo] = useState<{
+    id?: string;
+    name: string;
+    maskedPhone?: string;
+    referralCode: string;
+    promoCodes?: Array<{ tierName: string; code: string; price: number; zoneId?: string }>;
+  } | null>(null);
+
+  // Promo Code & Coupon State
+  const [promoCode, setPromoCode] = useState<string>('');
+  const [appliedPromo, setAppliedPromo] = useState<{
+    code: string;
+    discountType: string;
+    discountValue: number;
+    discountAmount: number;
+    finalAmount: number;
+    message?: string;
+  } | null>(null);
+  const [isVerifyingPromo, setIsVerifyingPromo] = useState(false);
+
   // Submission & Payment State
   const [submitting, setSubmitting] = useState(false);
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>('idle');
@@ -64,6 +86,29 @@ export function useEventRegistration() {
   const [phonePeModalOpen, setPhonePeModalOpen] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Auto-detect referral code and promo from URL on mount
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const urlParams = new URLSearchParams(window.location.search);
+    const ref = (urlParams.get('ref') || urlParams.get('referrer') || urlParams.get('referral') || '').trim();
+    if (ref) {
+      setReferralCode(ref);
+      fetch(`${API_BASE_URL}/api/team100/ambassador/${encodeURIComponent(ref)}`)
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.success && data.ambassador) {
+            setAmbassadorInfo(data.ambassador);
+          }
+        })
+        .catch(() => {});
+    }
+
+    const promoParam = (urlParams.get('promo') || urlParams.get('code') || '').trim();
+    if (promoParam) {
+      setPromoCode(promoParam.toUpperCase());
+    }
+  }, []);
 
   useEffect(() => {
     if (event?.hasZones && event.zones && event.zones.length > 0) {
@@ -98,7 +143,70 @@ export function useEventRegistration() {
   const selectedZone = event?.hasZones && event.zones
     ? (event.zones.find(z => z.id === selectedZoneId || (selectedZoneId === 'zone-heartbeat' && z.id.includes('heartbeat'))) || null)
     : null;
-  const effectivePrice = selectedZone ? selectedZone.price : (event?.price !== undefined ? event.price : 1500);
+  const basePrice = selectedZone ? selectedZone.price : (event?.price !== undefined ? event.price : 1500);
+  const discountAmount = appliedPromo?.discountAmount || 0;
+  const effectivePrice = Math.max(0, basePrice - discountAmount);
+
+  // Validate and apply promo code
+  const validateAndApply = async (codeToApply?: string, showToast = true): Promise<boolean> => {
+    const code = (codeToApply || promoCode).trim().toUpperCase();
+    if (!code) {
+      if (showToast) toast.error('કૃપા કરીને પ્રોમો કોડ દાખલ કરો');
+      return false;
+    }
+
+    setIsVerifyingPromo(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/payments/promo/validate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code,
+          baseAmount: basePrice,
+          eventId: event?.id,
+          zoneId: selectedZoneId
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        if (showToast) toast.error(data.error || 'અમાન્ય પ્રોમો કોડ');
+        return false;
+      }
+
+      setAppliedPromo(data);
+      setPromoCode(code);
+      if (showToast) {
+        if (data.discountAmount > 0) {
+          toast.success(`કોડ ${code} લાગુ થયો! ₹${data.discountAmount} ડિસ્કાઉન્ટ મળ્યું.`);
+        } else {
+          toast.success(`એમ્બેસેડર કોડ ${code} કન્ફર્મ થયો!`);
+        }
+      }
+      return true;
+    } catch (err: any) {
+      if (showToast) toast.error(err.message || 'પ્રોમો કોડ ચકાસવામાં ભૂલ આવી');
+      return false;
+    } finally {
+      setIsVerifyingPromo(false);
+    }
+  };
+
+  const removePromoCode = () => {
+    setAppliedPromo(null);
+    setPromoCode('');
+    toast.success('પ્રોમો કોડ દૂર કરવામાં આવ્યો છે.');
+  };
+
+  // When ambassador is loaded or selected tier changes, auto-suggest or apply ambassador's tier code
+  useEffect(() => {
+    if (ambassadorInfo && ambassadorInfo.promoCodes && ambassadorInfo.promoCodes.length > 0 && selectedZoneId) {
+      const match = ambassadorInfo.promoCodes.find((p) => p.zoneId === selectedZoneId);
+      if (match && (!appliedPromo || appliedPromo.code !== match.code)) {
+        setPromoCode(match.code);
+        validateAndApply(match.code, false);
+      }
+    }
+  }, [ambassadorInfo, selectedZoneId]);
 
   // Preload Razorpay Checkout SDK ahead of time so the checkout modal opens with zero delay on submit
   useEffect(() => {
@@ -479,6 +587,16 @@ export function useEventRegistration() {
         formData.append('zoneId', zoneToSend);
       }
 
+      if (appliedPromo?.code) {
+        formData.append('promoCode', appliedPromo.code);
+      } else if (promoCode.trim()) {
+        formData.append('promoCode', promoCode.trim().toUpperCase());
+      }
+
+      if (referralCode.trim()) {
+        formData.append('referralCode', referralCode.trim());
+      }
+
       const res = await fetch(`${API_BASE_URL}/api/submit`, {
         method: 'POST',
         body: formData
@@ -550,6 +668,16 @@ export function useEventRegistration() {
     setSelectedZoneId,
     selectedZone,
     effectivePrice,
+    referralCode,
+    setReferralCode,
+    ambassadorInfo,
+    promoCode,
+    setPromoCode,
+    appliedPromo,
+    discountAmount,
+    isVerifyingPromo,
+    validateAndApply,
+    removePromoCode,
     submitting,
     paymentStatus,
     setPaymentStatus,

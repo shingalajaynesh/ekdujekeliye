@@ -40,6 +40,12 @@ export const SUPER_ADMIN_NAVIGATION: SuperAdminNavItem[] = [
     iconName: 'AwardIcon'
   },
   {
+    id: 'team100',
+    label: 'TEAM 100 Race',
+    gujaratiLabel: 'ટીમ 100 સ્કોરબોર્ડ',
+    iconName: 'TrophyIcon'
+  },
+  {
     id: 'finance',
     label: 'Finance & Revenue',
     iconName: 'DollarSignIcon'

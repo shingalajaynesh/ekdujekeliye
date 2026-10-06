@@ -15,6 +15,12 @@ interface VipLinkModalProps {
   setLinkName: (val: string) => void;
   linkSponsorName: string;
   setLinkSponsorName: (val: string) => void;
+  linkInviterName: string;
+  setLinkInviterName: (val: string) => void;
+  linkInviterPhone: string;
+  setLinkInviterPhone: (val: string) => void;
+  linkTargetZoneId: string;
+  setLinkTargetZoneId: (val: string) => void;
   linkCode: string;
   setLinkCode: (val: string) => void;
   linkProgramId: string;
@@ -26,7 +32,7 @@ interface VipLinkModalProps {
   linkNotes: string;
   setLinkNotes: (val: string) => void;
   savingLink: boolean;
-  programs: Array<{ id: string; name?: string; date?: string }>;
+  programs: Array<{ id: string; name?: string; date?: string; hasZones?: boolean; zones?: any[] }>;
   onSave: (e: FormEvent) => void;
 }
 
@@ -40,6 +46,12 @@ export function VipLinkModal({
   setLinkName,
   linkSponsorName,
   setLinkSponsorName,
+  linkInviterName,
+  setLinkInviterName,
+  linkInviterPhone,
+  setLinkInviterPhone,
+  linkTargetZoneId,
+  setLinkTargetZoneId,
   linkCode,
   setLinkCode,
   linkProgramId,
@@ -129,16 +141,45 @@ export function VipLinkModal({
           </div>
 
           {/* Sponsor / Group Name */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[10px] font-extrabold text-slate-700 uppercase tracking-wider mb-1">
+                Sponsor / Group Name
+              </label>
+              <input
+                type="text"
+                value={linkSponsorName}
+                onChange={(e) => setLinkSponsorName(e.target.value)}
+                placeholder="e.g. Shrimad Diamonds"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 focus:bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl text-xs text-slate-900 font-medium outline-none transition-all"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-extrabold text-slate-700 uppercase tracking-wider mb-1">
+                Invited By Person (Host Name)
+              </label>
+              <input
+                type="text"
+                value={linkInviterName}
+                onChange={(e) => setLinkInviterName(e.target.value)}
+                placeholder="e.g. Shri Mukeshbhai Patel / XYZ"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 focus:bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl text-xs text-slate-900 font-medium outline-none transition-all"
+              />
+            </div>
+          </div>
+
           <div>
             <label className="block text-[10px] font-extrabold text-slate-700 uppercase tracking-wider mb-1">
-              Sponsor / Partner Name (Optional)
+              Host / Inviter Mobile Number (Optional)
             </label>
             <input
-              type="text"
-              value={linkSponsorName}
-              onChange={(e) => setLinkSponsorName(e.target.value)}
-              placeholder="e.g. Shrimad Diamonds / Trustee Family"
-              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 focus:bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl text-xs text-slate-900 font-medium outline-none transition-all"
+              type="tel"
+              maxLength={10}
+              value={linkInviterPhone}
+              onChange={(e) => setLinkInviterPhone(e.target.value.replace(/\D/g, ''))}
+              placeholder="e.g. 9876543210 (For personalized greeting & contact)"
+              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 focus:bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl text-xs text-slate-900 font-mono font-medium outline-none transition-all"
             />
           </div>
 
@@ -172,7 +213,10 @@ export function VipLinkModal({
             </label>
             <select
               value={linkProgramId}
-              onChange={(e) => setLinkProgramId(e.target.value)}
+              onChange={(e) => {
+                setLinkProgramId(e.target.value);
+                setLinkTargetZoneId('');
+              }}
               className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 focus:bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl text-xs text-slate-900 font-medium outline-none transition-all"
             >
               <option value="">-- Any / All Event Slots --</option>
@@ -183,6 +227,41 @@ export function VipLinkModal({
               ))}
             </select>
           </div>
+
+          {/* Tier / Zone Selector if event has zones */}
+          {(() => {
+            const selectedProg = programs.find((p) => p.id === linkProgramId);
+            const zones = selectedProg?.zones || [];
+            if (!zones || zones.length === 0) return null;
+
+            return (
+              <div className="p-3 bg-amber-50/70 border border-amber-200/80 rounded-2xl space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="block text-[10px] font-black text-amber-950 uppercase tracking-wider">
+                    Designated Ticket Tier / Seating Zone *
+                  </label>
+                  <span className="text-[9px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">
+                    Multi-Tier Event
+                  </span>
+                </div>
+                <select
+                  value={linkTargetZoneId}
+                  onChange={(e) => setLinkTargetZoneId(e.target.value)}
+                  className="w-full px-3.5 py-2.5 bg-white border border-amber-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl text-xs text-slate-900 font-bold outline-none transition-all"
+                >
+                  <option value="">-- General VIP (No Tier Assigned) --</option>
+                  {zones.map((z: any) => (
+                    <option key={z.id} value={z.id}>
+                      {z.name} (₹{z.price}) — Gate: {z.gate || 'Main'} {z.badge ? `[${z.badge}]` : ''}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[10px] text-amber-800 leading-relaxed">
+                  Guests registering with this link will automatically be allocated to this tier and will receive its designated gate and kit.
+                </p>
+              </div>
+            );
+          })()}
 
           <div className="grid grid-cols-2 gap-3">
             <div>

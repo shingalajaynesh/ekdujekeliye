@@ -142,26 +142,33 @@ export function VipGuestsTable({
                         <span className="text-[11px] text-slate-500 font-semibold">
                           {g.surname}
                         </span>
-                        {(g.vipLinkName || g.vipCategory) && (
+                        {(g.vipLinkName || g.vipCategory || g.zoneName) && (
                           <div className="mt-1 flex items-center gap-1 flex-wrap">
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-amber-50 text-amber-900 border border-amber-300 flex items-center gap-1 shadow-2xs">
-                              <span>
-                                {g.vipCategory === 'TITLE_SPONSOR'
-                                  ? 'Title Sponsor'
-                                  : g.vipCategory === 'POWERED_BY'
-                                  ? 'Powered By'
-                                  : g.vipCategory === 'CO_POWERED_BY'
-                                  ? 'Co-Powered By'
-                                  : g.vipCategory === 'SUPPORTED_BY'
-                                  ? 'Supported By'
-                                  : g.vipCategory === 'VIP_GUEST'
-                                  ? 'VIP Guest'
-                                  : 'VIP Link'}
+                            {g.zoneName && (
+                              <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-rose-50 text-rose-800 border border-rose-200 shadow-2xs">
+                                Tier: {g.zoneName} {g.gate ? `• Gate: ${g.gate}` : ''}
                               </span>
-                              {g.vipLinkName && g.vipLinkName !== g.vipCategory && (
-                                <span className="opacity-75 font-bold">({g.vipLinkName})</span>
-                              )}
-                            </span>
+                            )}
+                            {(g.vipLinkName || g.vipCategory) && (
+                              <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-amber-50 text-amber-900 border border-amber-300 flex items-center gap-1 shadow-2xs">
+                                <span>
+                                  {g.vipCategory === 'TITLE_SPONSOR'
+                                    ? 'Title Sponsor'
+                                    : g.vipCategory === 'POWERED_BY'
+                                    ? 'Powered By'
+                                    : g.vipCategory === 'CO_POWERED_BY'
+                                    ? 'Co-Powered By'
+                                    : g.vipCategory === 'SUPPORTED_BY'
+                                    ? 'Supported By'
+                                    : g.vipCategory === 'VIP_GUEST'
+                                    ? 'VIP Guest'
+                                    : 'VIP Link'}
+                                </span>
+                                {g.vipLinkName && g.vipLinkName !== g.vipCategory && (
+                                  <span className="opacity-75 font-bold">({g.vipLinkName})</span>
+                                )}
+                              </span>
+                            )}
                           </div>
                         )}
                       </td>
@@ -435,6 +442,11 @@ export function VipGuestsTable({
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-amber-100 text-amber-900 border border-amber-200">
                       Honorary VIP
                     </span>
+                    {g.zoneName && (
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-50 text-rose-900 border border-rose-300">
+                        {g.zoneName} {g.gate ? `(${g.gate})` : ''}
+                      </span>
+                    )}
                     {(g.vipLinkName || g.vipCategory) && (
                       <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-200 text-amber-950 border border-amber-400 flex items-center gap-1 shadow-2xs">
                         <span>{g.vipLinkName || g.vipCategory}</span>

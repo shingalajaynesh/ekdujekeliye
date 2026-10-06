@@ -63,12 +63,49 @@ export function VipDetailsCard({ linkInfo }: VipDetailsCardProps) {
           <TicketIcon className="w-5 h-5 text-amber-600 flex-shrink-0" />
           <div>
             <span className="text-xs text-stone-500 block font-medium">પાસ પ્રકાર (Pass Type)</span>
-            <span className="font-extrabold text-amber-700 text-lg">
-              માનવંત અતિથિ પાસ (Complimentary VIP)
+            <span className="font-extrabold text-amber-700 text-lg block">
+              માનવંત અતિથિ પાસ (VIP Entry)
             </span>
+            {linkInfo.targetZoneName && (
+              <span className="inline-flex items-center gap-1 mt-1 px-2.5 py-0.5 rounded-full text-xs font-black bg-rose-100 text-rose-900 border border-rose-300">
+                <span>સીટ ઝોન: {linkInfo.targetZoneName}</span>
+                {linkInfo.zoneGate && <span className="opacity-80">({linkInfo.zoneGate})</span>}
+              </span>
+            )}
           </div>
         </div>
       </div>
+
+      {/* Tier Inclusions / Amenities */}
+      {linkInfo.targetZoneName && (
+        <div className="bg-gradient-to-br from-amber-500/10 via-amber-100/40 to-yellow-500/10 border border-amber-300 rounded-2xl p-4 text-xs space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="font-black text-amber-950 uppercase tracking-wider text-[11px]">
+              {linkInfo.zoneBadge || linkInfo.targetZoneName} વિશેષતાઓ:
+            </span>
+            {linkInfo.zoneGate && (
+              <span className="font-black text-[10px] bg-amber-200 text-amber-950 px-2 py-0.5 rounded-md">
+                {linkInfo.zoneGate}
+              </span>
+            )}
+          </div>
+          {linkInfo.zoneSubtitle && (
+            <p className="text-[11px] text-stone-600 font-medium italic">
+              {linkInfo.zoneSubtitle}
+            </p>
+          )}
+          {linkInfo.zoneAmenities && linkInfo.zoneAmenities.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1 text-[11px] text-stone-800 font-medium">
+              {linkInfo.zoneAmenities.slice(0, 6).map((amenity, idx) => (
+                <div key={idx} className="flex items-center gap-1.5">
+                  <span className="text-amber-600 font-bold">•</span>
+                  <span className="truncate">{amenity}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Guidelines Card */}
       <div className="bg-rose-50 border border-rose-200/80 rounded-2xl p-4 text-xs text-rose-900 space-y-2">

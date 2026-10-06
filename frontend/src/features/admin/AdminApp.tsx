@@ -11,6 +11,7 @@ import { RegistrationsPage } from './registrations/RegistrationsPage';
 import { WhatsAppPage } from './whatsapp/WhatsAppPage';
 import { WhatsAppInboxPage } from './whatsapp/WhatsAppInboxPage';
 import { VipPassesPage } from './vip-passes/VipPassesPage';
+import { Team100Page } from './team100/Team100Page';
 import { SettingsPage } from './settings/SettingsPage';
 import { EventCardsManagerPage } from '../super-admin/event-cards/EventCardsManagerPage';
 import { BatchExportModal } from './reports/BatchExportModal';
@@ -202,6 +203,11 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
       {visitedSections.has('vip_passes') && (
         <div className={activeSection === 'vip_passes' ? 'block' : 'hidden'}>
           <VipPassesPage />
+        </div>
+      )}
+      {visitedSections.has('team100') && (
+        <div className={activeSection === 'team100' ? 'block' : 'hidden'}>
+          <Team100Page />
         </div>
       )}
       {visitedSections.has('finance') && (

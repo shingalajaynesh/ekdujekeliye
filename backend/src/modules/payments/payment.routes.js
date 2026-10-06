@@ -17,7 +17,8 @@ import {
   getPhonePeDiagnostics,
   checkPhonePeStatus,
   applyPromo,
-  removePromo
+  removePromo,
+  validatePromo
 } from './phonepe-payment.controller.js';
 import {
   listPromoCodes,
@@ -51,6 +52,7 @@ paymentRouter.post('/phonepe/status', requireAuth, checkPhonePeStatus);
 paymentRouter.get('/phonepe/diagnostic', requireSuperAuth, getPhonePeDiagnostics);
 paymentRouter.post('/promo/apply', applyPromo);
 paymentRouter.post('/promo/remove', removePromo);
+paymentRouter.post('/promo/validate', validatePromo);
 
 // Super Admin Promo Code Management Endpoints
 paymentRouter.get('/admin/promo-codes', requireSuperAuth, listPromoCodes);

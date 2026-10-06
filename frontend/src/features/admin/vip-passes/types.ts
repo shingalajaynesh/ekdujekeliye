@@ -12,6 +12,12 @@ export interface VipLinkItem {
   code: string;
   category?: VipCategory;
   sponsorName?: string;
+  inviterName?: string;
+  inviterPhone?: string;
+  targetZoneId?: string | null;
+  targetZoneName?: string;
+  zonePrice?: number | null;
+  zoneGate?: string;
   programId?: string;
   programName?: string;
   programDate?: string;

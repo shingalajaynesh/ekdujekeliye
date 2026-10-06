@@ -1,7 +1,7 @@
 import { VipLink } from '../../models/VipLink.js';
 import { Event } from '../../models/Event.js';
 import { Registration } from '../../models/Registration.js';
-import { getOct25Database } from '../../db/megaEventDb.js';
+import { getOct25Database, resolveModelsForEvent } from '../../db/megaEventDb.js';
 
 /**
  * Public endpoint to check VIP link status, housefull state, and remaining seats
@@ -33,25 +33,51 @@ export const checkVipLink = async (req, res) => {
       });
     }
 
-    // Resolve event details for venue and time
-    const event = await Event.findOne({
+    // Resolve event details for venue, time, and zones
+    const { Event: TargetEvent, Registration: TargetReg } = resolveModelsForEvent(link.programId);
+    let event = await TargetEvent.findOne({
       $or: [{ id: link.programId }, { slug: link.programId }]
     }).lean();
 
-    // Live verification of capacity from actual database records
-    const liveCount = await Registration.countDocuments({
+    if (!event) {
+      event = await Event.findOne({
+        $or: [{ id: link.programId }, { slug: link.programId }]
+      }).lean();
+    }
+
+    // Live verification of capacity from actual database records (both isolated & primary fallback)
+    let liveCount = await TargetReg.countDocuments({
       vipLinkCode: link.code,
       programId: link.programId,
       isDeleted: { $ne: true }
     });
+    if (TargetReg !== Registration) {
+      const primCount = await Registration.countDocuments({
+        vipLinkCode: link.code,
+        programId: link.programId,
+        isDeleted: { $ne: true }
+      });
+      liveCount = Math.max(liveCount, primCount);
+    }
 
-    const isCapacityExceeded = link.maxSeats > 0 && liveCount >= link.maxSeats;
+    // Resolve target tier / zone if assigned to this link
+    let assignedZone = null;
+    let isZoneCapacityExceeded = false;
+    if (link.targetZoneId && event?.zones && Array.isArray(event.zones)) {
+      assignedZone = event.zones.find(z => z.id === link.targetZoneId);
+      if (assignedZone && assignedZone.capacity > 0) {
+        const zoneLiveBooked = Number(assignedZone.bookedCouples || 0);
+        isZoneCapacityExceeded = zoneLiveBooked >= assignedZone.capacity;
+      }
+    }
+
+    const isLinkCapacityExceeded = link.maxSeats > 0 && liveCount >= link.maxSeats;
     let effectiveStatus = link.status;
-    if (effectiveStatus === 'ACTIVE' && isCapacityExceeded) {
+    if (effectiveStatus === 'ACTIVE' && (isLinkCapacityExceeded || isZoneCapacityExceeded)) {
       effectiveStatus = 'HOUSEFULL';
     }
 
-    const isOpen = effectiveStatus === 'ACTIVE' && !isCapacityExceeded;
+    const isOpen = effectiveStatus === 'ACTIVE' && !isLinkCapacityExceeded && !isZoneCapacityExceeded;
 
     res.json({
       found: true,
@@ -61,6 +87,15 @@ export const checkVipLink = async (req, res) => {
       name: link.name,
       category: link.category || 'CUSTOM',
       sponsorName: link.sponsorName || '',
+      inviterName: link.inviterName || '',
+      inviterPhone: link.inviterPhone || '',
+      targetZoneId: link.targetZoneId || assignedZone?.id || null,
+      targetZoneName: link.targetZoneName || assignedZone?.name || '',
+      zonePrice: assignedZone?.price || null,
+      zoneGate: assignedZone?.gate || '',
+      zoneBadge: assignedZone?.badge || '',
+      zoneSubtitle: assignedZone?.subtitle || '',
+      zoneAmenities: assignedZone?.amenities || [],
       programId: link.programId,
       programName: event?.name || link.programName || 'Ek Duje Ke Liye',
       programDate: event?.date || link.programDate || '',
@@ -74,7 +109,9 @@ export const checkVipLink = async (req, res) => {
       message: isOpen
         ? 'VIP રજીસ્ટ્રેશન ખુલ્લું છે.'
         : effectiveStatus === 'HOUSEFULL'
-          ? `આ લિંક (${link.name}) પર ઉપલબ્ધ તમામ VIP બેઠકો પૂર્ણ થઈ ગયેલ છે (Housefull).`
+          ? isZoneCapacityExceeded
+            ? `આ ટિકિટ ઝોન (${assignedZone?.name || 'Tier'}) પર ઉપલબ્ધ તમામ બેઠકો પૂર્ણ થઈ ગયેલ છે.`
+            : `આ લિંક (${link.name}) પર ઉપલબ્ધ તમામ VIP બેઠકો પૂર્ણ થઈ ગયેલ છે (Housefull).`
           : 'આ VIP એન્ટ્રી લિંક હાલમાં બંધ છે.'
     });
   } catch (err) {
@@ -183,6 +220,10 @@ export const createVipLink = async (req, res) => {
       programId,
       category = 'CUSTOM',
       sponsorName = '',
+      inviterName = '',
+      inviterPhone = '',
+      targetZoneId = null,
+      targetZoneName = '',
       maxSeats = 0,
       status = 'ACTIVE',
       notes = ''
@@ -208,10 +249,29 @@ export const createVipLink = async (req, res) => {
       return res.status(400).json({ error: `Link code "${cleanCode}" is already in use. Please choose another slug.` });
     }
 
-    // Resolve event details
-    const event = await Event.findOne({
+    // Resolve event details & zones
+    const { Event: TargetEvent } = resolveModelsForEvent(programId);
+    let event = await TargetEvent.findOne({
       $or: [{ id: programId }, { slug: programId }]
     }).lean();
+
+    if (!event) {
+      event = await Event.findOne({
+        $or: [{ id: programId }, { slug: programId }]
+      }).lean();
+    }
+
+    let resolvedZoneId = null;
+    let resolvedZoneName = '';
+    if (targetZoneId && event?.zones && Array.isArray(event.zones)) {
+      const matchZone = event.zones.find(z => z.id === targetZoneId);
+      if (matchZone) {
+        resolvedZoneId = matchZone.id;
+        resolvedZoneName = matchZone.name;
+      }
+    } else if (targetZoneName) {
+      resolvedZoneName = targetZoneName.trim();
+    }
 
     const link = new VipLink({
       name: name.trim(),
@@ -220,6 +280,10 @@ export const createVipLink = async (req, res) => {
         ? category
         : 'CUSTOM',
       sponsorName: sponsorName.trim(),
+      inviterName: inviterName.trim(),
+      inviterPhone: inviterPhone.trim(),
+      targetZoneId: resolvedZoneId,
+      targetZoneName: resolvedZoneName,
       programId: event?.id || programId,
       programName: event?.name || 'Ek Duje Ke Liye',
       programDate: event?.date || '',
@@ -244,7 +308,7 @@ export const createVipLink = async (req, res) => {
 };
 
 /**
- * Admin: Update VIP link (status, seats, name, sponsorName, category, notes)
+ * Admin: Update VIP link (status, seats, name, sponsorName, category, notes, zone, inviter)
  * PATCH /api/admin/vip-links/:id
  */
 export const updateVipLink = async (req, res) => {
@@ -253,7 +317,19 @@ export const updateVipLink = async (req, res) => {
       return res.status(403).json({ error: 'Forbidden: Staff cannot modify VIP links.' });
     }
     const { id } = req.params;
-    const { name, maxSeats, status, notes, programId, category, sponsorName } = req.body;
+    const {
+      name,
+      maxSeats,
+      status,
+      notes,
+      programId,
+      category,
+      sponsorName,
+      inviterName,
+      inviterPhone,
+      targetZoneId,
+      targetZoneName
+    } = req.body;
 
     const link = await VipLink.findById(id);
     if (!link) {
@@ -263,11 +339,36 @@ export const updateVipLink = async (req, res) => {
     if (name !== undefined) link.name = name.trim();
     if (category !== undefined) link.category = category;
     if (sponsorName !== undefined) link.sponsorName = sponsorName.trim();
+    if (inviterName !== undefined) link.inviterName = inviterName.trim();
+    if (inviterPhone !== undefined) link.inviterPhone = inviterPhone.trim();
     if (maxSeats !== undefined) link.maxSeats = Math.max(0, Number(maxSeats) || 0);
     if (status !== undefined && ['ACTIVE', 'HOUSEFULL', 'CLOSED'].includes(status)) {
       link.status = status;
     }
     if (notes !== undefined) link.notes = notes.trim();
+
+    const effectiveProgramId = programId || link.programId;
+    if (targetZoneId !== undefined) {
+      if (!targetZoneId) {
+        link.targetZoneId = null;
+        link.targetZoneName = '';
+      } else {
+        const { Event: TargetEvent } = resolveModelsForEvent(effectiveProgramId);
+        let event = await TargetEvent.findOne({
+          $or: [{ id: effectiveProgramId }, { slug: effectiveProgramId }]
+        }).lean();
+        if (!event) {
+          event = await Event.findOne({
+            $or: [{ id: effectiveProgramId }, { slug: effectiveProgramId }]
+          }).lean();
+        }
+        const matchZone = event?.zones?.find(z => z.id === targetZoneId);
+        link.targetZoneId = targetZoneId;
+        link.targetZoneName = matchZone ? matchZone.name : (targetZoneName || '');
+      }
+    } else if (targetZoneName !== undefined) {
+      link.targetZoneName = targetZoneName.trim();
+    }
 
     if (programId && programId !== link.programId) {
       const event = await Event.findOne({ $or: [{ id: programId }, { slug: programId }] }).lean();

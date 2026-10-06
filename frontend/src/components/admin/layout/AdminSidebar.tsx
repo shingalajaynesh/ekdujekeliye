@@ -25,7 +25,8 @@ import {
   TagIcon,
   VideoIcon,
   LinkIcon,
-  ImageIcon
+  ImageIcon,
+  TrophyIcon
 } from '../../Icons';
 
 interface AdminSidebarProps {
@@ -40,6 +41,7 @@ const iconMap: Record<string, React.FC<{ className?: string }>> = {
   TicketIcon,
   UsersIcon,
   AwardIcon,
+  TrophyIcon,
   StarIcon,
   DollarSignIcon,
   TagIcon,

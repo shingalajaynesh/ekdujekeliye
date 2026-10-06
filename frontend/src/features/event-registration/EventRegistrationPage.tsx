@@ -48,6 +48,15 @@ export function EventRegistrationPage() {
     setSelectedZoneId,
     selectedZone,
     effectivePrice,
+    referralCode,
+    ambassadorInfo,
+    promoCode,
+    setPromoCode,
+    appliedPromo,
+    discountAmount,
+    isVerifyingPromo,
+    validateAndApply,
+    removePromoCode,
     submitting,
     paymentStatus,
     setPaymentStatus,
@@ -205,6 +214,15 @@ export function EventRegistrationPage() {
                 zones={event.zones}
                 selectedZoneId={selectedZoneId}
                 setSelectedZoneId={setSelectedZoneId}
+                promoCode={promoCode}
+                setPromoCode={setPromoCode}
+                appliedPromo={appliedPromo}
+                discountAmount={discountAmount}
+                isVerifyingPromo={isVerifyingPromo}
+                validateAndApply={validateAndApply}
+                removePromoCode={removePromoCode}
+                ambassadorInfo={ambassadorInfo}
+                referralCode={referralCode}
               />
             </div>
           )}
