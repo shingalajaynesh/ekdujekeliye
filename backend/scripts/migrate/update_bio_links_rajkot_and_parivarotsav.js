@@ -1,131 +1,95 @@
-import '../../src/config/env.js';
 import mongoose from 'mongoose';
-import { BioLink } from '../../src/models/BioLink.js';
 
-async function run() {
-  await mongoose.connect(process.env.MONGO_URI);
-  console.log('Connected to MongoDB:', mongoose.connection.name);
+const uris = [
+  'mongodb+srv://programekdujekeliye_db_user:xSBKESML3bxquG7e@cluster0.dsixmq0.mongodb.net/ekdujekeliye?retryWrites=true&w=majority',
+  'mongodb+srv://programekdujekeliye_db_user:xSBKESML3bxquG7e@cluster0.dsixmq0.mongodb.net/ekdujekeliye_test?retryWrites=true&w=majority'
+];
 
-  let doc = await BioLink.findOne({ slug: 'default' });
-  if (!doc) {
-    console.error('No BioLink doc found with slug default');
-    process.exit(1);
-  }
-
-  let links = doc.links || [];
-
-  // 1. Deactivate 6-10-26 Rajkot link
-  for (const l of links) {
-    if ((l.url && (l.url.includes('3399') || l.url.includes('06ᵗʰ-october-rajkot'))) || l.id === 'link_rajkot_event') {
-      l.isActive = false;
-      console.log('Deactivated 6 Oct Rajkot link:', l.id, l.title);
+async function updateBoth() {
+  for (const uri of uris) {
+    const conn = await mongoose.createConnection(uri).asPromise();
+    const dbName = conn.name;
+    const col = conn.collection('bio_links');
+    const doc = await col.findOne({ slug: 'default' });
+    if (!doc) {
+      console.log('No doc in', dbName);
+      await conn.close();
+      continue;
     }
-  }
 
-  // 2. Remove partsavitav linktree link (https://linktr.ee/parivarotsav)
-  const countBefore = links.length;
-  links = links.filter(l => !(l.url && l.url.includes('linktr.ee/parivarotsav')));
-  console.log(`Filtered out linktr.ee/parivarotsav. Total links: ${countBefore} -> ${links.length}`);
+    let links = doc.links || [];
 
-  // 3. Ensure 7 Oct Parivarotsav in Rajkot exists with new poster
-  let pariv = links.find(l => (l.url && l.url.includes('3401')) || l.id === 'link_parivarotsav_7oct' || l.id === 'link_parivarotsav');
-  if (pariv) {
-    pariv.id = 'link_parivarotsav_7oct';
-    pariv.title = 'Parivarotsav Rajkot - 7 Oct 2026';
-    pariv.subtitle = 'Hemugadhvi Hall, Tagore Road, Rajkot • 07 October';
-    pariv.url = 'https://wowsly.com/events/parivarotsav-in-rajkot/3401';
-    pariv.badge = 'Rajkot • 7 Oct';
-    pariv.icon = 'Users';
-    pariv.thumbnailUrl = '/images/linktree/parivarotsav_rajkot.jpeg';
-    pariv.group = 'Family Programs';
-    pariv.city = 'Rajkot';
-    pariv.isActive = true;
-    console.log('Updated Parivarotsav link:', pariv.id, pariv.title);
-  } else {
-    links.push({
-      id: 'link_parivarotsav_7oct',
-      title: 'Parivarotsav Rajkot - 7 Oct 2026',
-      subtitle: 'Hemugadhvi Hall, Tagore Road, Rajkot • 07 October',
-      url: 'https://wowsly.com/events/parivarotsav-in-rajkot/3401',
-      badge: 'Rajkot • 7 Oct',
-      icon: 'Users',
-      thumbnailUrl: '/images/linktree/parivarotsav_rajkot.jpeg',
-      group: 'Family Programs',
-      city: 'Rajkot',
-      isActive: true,
-      isHighlighted: false,
-      order: 1,
-      clickCount: 0
-    });
-    console.log('Added Parivarotsav 7 Oct link');
-  }
-
-  // Deduplicate any other link pointing to 3401
-  let found3401 = false;
-  links = links.filter(l => {
-    if (l.url && l.url.includes('3401')) {
-      if (!found3401) {
-        found3401 = true;
-        return true;
+    // Ensure 6 Oct Rajkot is deactivated
+    for (const l of links) {
+      if ((l.url && (l.url.includes('3399') || l.url.includes('06ᵗʰ-october-rajkot'))) || l.id === 'link_rajkot_event' || l.id === 'link_seminar_rajkot') {
+        l.isActive = false;
       }
-      return false;
     }
-    return true;
-  });
 
-  // 4. Add or update 27 Oct Rajkot event
-  let rk27 = links.find(l => (l.url && l.url.includes('3546')) || l.id === 'link_rajkot_27oct_event');
-  if (rk27) {
-    rk27.id = 'link_rajkot_27oct_event';
-    rk27.title = 'Ek Duje Ke Liye ( RAJKOT 27-10-26 ) by SHREE AKSHAR EVENT';
-    rk27.subtitle = 'Pramukh Swami Auditorium, Raiya Road, Rajkot • 27 October';
-    rk27.url = 'https://wowsly.com/events/ek-duje-ke-liye-manish-vaghasiya/3546';
-    rk27.badge = 'Rajkot • 27 Oct';
-    rk27.icon = 'Calendar';
-    rk27.thumbnailUrl = '/images/linktree/d81b7198c.jpg';
-    rk27.group = 'RAJKOT EVENT';
-    rk27.city = 'Rajkot';
-    rk27.isActive = true;
-    console.log('Updated 27 Oct Rajkot event:', rk27.id, rk27.title);
-  } else {
-    links.push({
-      id: 'link_rajkot_27oct_event',
-      title: 'Ek Duje Ke Liye ( RAJKOT 27-10-26 ) by SHREE AKSHAR EVENT',
-      subtitle: 'Pramukh Swami Auditorium, Raiya Road, Rajkot • 27 October',
-      url: 'https://wowsly.com/events/ek-duje-ke-liye-manish-vaghasiya/3546',
-      badge: 'Rajkot • 27 Oct',
-      icon: 'Calendar',
-      thumbnailUrl: '/images/linktree/d81b7198c.jpg',
-      group: 'RAJKOT EVENT',
-      city: 'Rajkot',
-      isActive: true,
-      isHighlighted: false,
-      order: 3,
-      clickCount: 0
+    // Ensure linktr.ee/parivarotsav is completely removed
+    links = links.filter(l => !(l.url && l.url.includes('linktr.ee/parivarotsav')));
+
+    // Ensure 27 Oct Rajkot is active and in Gujarat Seminars group
+    const rk27 = links.find(l => (l.url && l.url.includes('3546')) || l.id === 'link_rajkot_27oct_event');
+    if (rk27) {
+      rk27.group = 'Gujarat Seminars';
+      rk27.isActive = true;
+      rk27.badge = 'Rajkot • 27 Oct';
+      rk27.thumbnailUrl = '/images/linktree/d81b7198c.jpg';
+    } else {
+      links.push({
+        id: 'link_rajkot_27oct_event',
+        title: 'Ek Duje Ke Liye ( RAJKOT 27-10-26 ) by SHREE AKSHAR EVENT',
+        subtitle: 'Pramukh Swami Auditorium, Raiya Road, Rajkot • 27 October',
+        url: 'https://wowsly.com/events/ek-duje-ke-liye-manish-vaghasiya/3546',
+        badge: 'Rajkot • 27 Oct',
+        icon: 'Calendar',
+        thumbnailUrl: '/images/linktree/d81b7198c.jpg',
+        group: 'Gujarat Seminars',
+        city: 'Rajkot',
+        isActive: true,
+        isHighlighted: false,
+        order: 3,
+        clickCount: 0
+      });
+    }
+
+    // Ensure Parivarotsav 7 Oct has new poster
+    const pariv = links.find(l => (l.url && l.url.includes('3401')) || l.id === 'link_parivarotsav_7oct' || l.id === 'link_parivarotsav');
+    if (pariv) {
+      pariv.title = 'Parivarotsav Rajkot - 7 Oct 2026';
+      pariv.subtitle = 'Hemugadhvi Hall, Tagore Road, Rajkot • 07 October';
+      pariv.thumbnailUrl = '/images/linktree/parivarotsav_rajkot.jpeg';
+      pariv.badge = 'Rajkot • 7 Oct';
+      pariv.group = 'Family Programs';
+      pariv.isActive = true;
+    }
+
+    // Ensure no duplicate 3401 links
+    let found3401 = false;
+    links = links.filter(l => {
+      if (l.url && l.url.includes('3401')) {
+        if (!found3401) {
+          found3401 = true;
+          return true;
+        }
+        return false;
+      }
+      return true;
     });
-    console.log('Added 27 Oct Rajkot event');
+
+    await col.updateOne({ slug: 'default' }, { $set: { links } });
+    console.log(`Updated DB [${dbName}], Total links: ${links.length}`);
+    const refreshed = await col.findOne({ slug: 'default' });
+    console.log(`Active links in [${dbName}]:`);
+    refreshed.links.filter(l => l.isActive).forEach(l => {
+      console.log(`  -> ${l.title} [${l.url}] (${l.group}) thumb: ${l.thumbnailUrl}`);
+    });
+    await conn.close();
   }
-
-  doc.links = links;
-  doc.markModified('links');
-  await doc.save();
-  console.log('Successfully saved BioLink document!');
-
-  const check = await BioLink.findOne({ slug: 'default' });
-  console.log('\n--- ACTIVE BIO LINKS NOW IN DATABASE ---');
-  check.links.filter(l => l.isActive).forEach(l => {
-    console.log(`- [${l.id}] ${l.title} (${l.badge}) -> ${l.url} [thumb: ${l.thumbnailUrl}]`);
-  });
-
-  console.log('\n--- INACTIVE BIO LINKS NOW IN DATABASE ---');
-  check.links.filter(l => !l.isActive).forEach(l => {
-    console.log(`- [${l.id}] ${l.title} (${l.badge}) -> ${l.url}`);
-  });
-
-  await mongoose.disconnect();
 }
 
-run().catch((err) => {
+updateBoth().then(() => process.exit(0)).catch(err => {
   console.error(err);
   process.exit(1);
 });

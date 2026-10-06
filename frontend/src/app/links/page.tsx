@@ -1,5 +1,10 @@
 import type { Metadata } from 'next';
 import { BioLinksPage } from '../../features/bio-link/BioLinksPage';
+import { API_BASE_URL } from '../../config';
+import { BioLinkPublicData } from '../../types/bioLink';
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 export const metadata: Metadata = {
   title: 'Ek Duje Ke Liye Official Links | Mr. Manish Vaghasiya',
@@ -12,6 +17,20 @@ export const metadata: Metadata = {
   }
 };
 
-export default function LinksPage() {
-  return <BioLinksPage />;
+async function getInitialBioLinks(): Promise<BioLinkPublicData | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/bio-links`, {
+      cache: 'no-store'
+    });
+    if (!res.ok) return null;
+    const json = await res.json();
+    return json?.data || null;
+  } catch {
+    return null;
+  }
+}
+
+export default async function LinksPage() {
+  const initialData = await getInitialBioLinks();
+  return <BioLinksPage initialData={initialData || undefined} />;
 }

@@ -25,175 +25,18 @@ import { bioLinkApi } from '../../services/bioLinkApi';
 import { BioLinkItem, BioLinkPublicData } from '../../types/bioLink';
 import toast from 'react-hot-toast';
 
-const FALLBACK_DATA: BioLinkPublicData = {
+const DEFAULT_PROFILE: BioLinkPublicData = {
   profileTitle: 'Ek Duje Ke Liye',
   profileTagline: 'by MANISH VAGHASIYA',
-  profileBio: `एक दूजे के लिए ❤️ by \nMANISH VAGHASIYA\nपति-पत्नी के बीच प्यार, विश्वास और\nमजबूत रिश्ते की गहरी समझ।`,
+  profileBio: `एक दूजे के लिए ❤️ by \nMANISH VAGHASIYA\nપતિ-પત્ની વચ્ચે પ્રેમ, વિશ્વાસ અને\nમજબૂત સંબંધની ઊંડી સમજ.`,
   avatarUrl: '/logo.png',
   socialLinks: {
     instagram: 'https://instagram.com/ekdujekeliye01',
-    whatsapp: '918320594829',
+    whatsapp: '919904936995',
     youtube: '',
     website: 'https://www.ekdujekeliye.in'
   },
-  links: [
-    {
-      id: 'default_parivarotsav',
-      title: 'Parivarotsav Rajkot - 7 Oct 2026',
-      subtitle: 'Hemugadhvi Hall, Tagore Road, Rajkot • 07 October',
-      url: 'https://wowsly.com/events/parivarotsav-in-rajkot/3401',
-      badge: 'Rajkot • 7 Oct',
-      icon: 'Users',
-      thumbnailUrl: '/images/linktree/parivarotsav_rajkot.jpeg',
-      group: 'Family Programs',
-      isActive: true,
-      isHighlighted: false,
-      order: 0
-    },
-    {
-      id: 'default_surat_world_record',
-      title: 'Ek Duje Ke Liye - World Record Couple Seminar',
-      subtitle: 'Surat • 25 October 2026 • 3,350 Couples Grand Finale',
-      url: 'https://www.ekdujekeliye.in/event/couple-seminar-25-october-2026',
-      badge: 'World Record',
-      icon: 'Ticket',
-      thumbnailUrl: '/images/linktree/surat.jpg',
-      group: 'Grand Finale 2026',
-      isActive: true,
-      isHighlighted: true,
-      order: 1
-    },
-    {
-      id: 'default_jamnagar_event',
-      title: 'Ek Duje Ke Liye Jamnagar - 2 Oct 2026',
-      subtitle: 'Town Hall Jamnagar by Manish Vaghasiya',
-      url: 'https://heyjoin.me/e/ek-duje-ke-liye-jamnagar-by-manish-vaghasiya-02-oct-town-hall?source=direct',
-      badge: 'Jamnagar • 2 Oct',
-      icon: 'Calendar',
-      thumbnailUrl: '/images/linktree/surat.jpg',
-      group: 'Gujarat Seminars',
-      isActive: true,
-      isHighlighted: false,
-      order: 2
-    },
-    {
-      id: 'default_ahmedabad_event',
-      title: 'Ek Dooje Ke Liye - Ahmedabad 03 Oct Seminar',
-      subtitle: 'Sardar Patel Auditorium, Nikol • 03 October',
-      url: 'https://www.ekdujekeliye.in/event-card/3oct',
-      badge: 'Ahmedabad • 3 Oct',
-      icon: 'Calendar',
-      thumbnailUrl: '/images/linktree/surat.jpg',
-      group: 'Gujarat Seminars',
-      isActive: true,
-      isHighlighted: false,
-      order: 3
-    },
-    {
-      id: 'default_rajkot_event',
-      title: 'Ek Duje Ke Liye ( RAJKOT 6-10-26 ) by 𝐒𝐀𝐏𝐏𝐇𝐈𝐑𝐄 𝐄𝐕𝐄𝐍𝐓𝐒',
-      subtitle: 'Rajkot • 06th October by Sapphire Events',
-      url: 'https://wowsly.com/events/ek-duje-ke-liye---06ᵗʰ-october-rajkot/3399',
-      badge: 'Rajkot • 6 Oct',
-      icon: 'Calendar',
-      thumbnailUrl: '/images/linktree/rajkot.png',
-      group: 'Gujarat Seminars',
-      isActive: false,
-      isHighlighted: false,
-      order: 4
-    },
-    {
-      id: 'default_rajkot_27oct_event',
-      title: 'Ek Duje Ke Liye ( RAJKOT 27-10-26 ) by SHREE AKSHAR EVENT',
-      subtitle: 'Pramukh Swami Auditorium, Raiya Road, Rajkot • 27 October',
-      url: 'https://wowsly.com/events/ek-duje-ke-liye-manish-vaghasiya/3546',
-      badge: 'Rajkot • 27 Oct',
-      icon: 'Calendar',
-      thumbnailUrl: '/images/linktree/d81b7198c.jpg',
-      group: 'Gujarat Seminars',
-      isActive: true,
-      isHighlighted: false,
-      order: 5
-    },
-    {
-      id: 'default_bhavnagar_event',
-      title: 'Ek Duje Ke Liye | Bhavnagar 8-10-2026',
-      subtitle: 'Bhavnagar • 08th October',
-      url: 'https://wowsly.com/events/ek-duje-ke-liye/3413',
-      badge: 'Bhavnagar • 8 Oct',
-      icon: 'Calendar',
-      thumbnailUrl: '/images/linktree/bhavnagar.png',
-      group: 'Gujarat Seminars',
-      isActive: true,
-      isHighlighted: false,
-      order: 6
-    },
-    {
-      id: 'default_vadodara_event',
-      title: 'Ek Duje Ke Liye - 23 oct Ekaa Event | Ekaa Events',
-      subtitle: 'Vadodara • 23rd October by Ekaa Events',
-      url: 'https://ekaaevent.com/events/ek-duje-ke-liye-ekaa-event',
-      badge: 'Vadodara • 23 Oct',
-      icon: 'Calendar',
-      thumbnailUrl: '/images/linktree/vadodara.jpg',
-      group: 'Gujarat Seminars',
-      isActive: true,
-      isHighlighted: false,
-      order: 7
-    },
-    {
-      id: 'default_event_cards',
-      title: 'Personalized Couple Event Cards',
-      subtitle: 'Generate your free custom couple invitation card',
-      url: 'https://www.ekdujekeliye.in/event-card',
-      badge: 'Free Card',
-      icon: 'Sparkles',
-      thumbnailUrl: '/logo.png',
-      group: 'Special Initiatives',
-      isActive: true,
-      isHighlighted: false,
-      order: 8
-    },
-    {
-      id: 'default_quiz',
-      title: '60-Second Relationship Harmony Quiz',
-      subtitle: 'Discover your couple bond score & guidance from Mr. Manish Vaghasiya',
-      url: '/#quiz',
-      badge: 'Free Quiz',
-      icon: 'Sparkles',
-      thumbnailUrl: '/logo.png',
-      group: 'Couple Assessment',
-      isActive: true,
-      isHighlighted: false,
-      order: 9
-    },
-    {
-      id: 'default_whatsapp',
-      title: 'Official WhatsApp Helpline & Inquiries',
-      subtitle: 'Direct WhatsApp assistance for passes and registrations',
-      url: 'https://wa.me/918320594829?text=Hello%20Ek%20Duje%20Ke%20Liye%20Team',
-      badge: 'WhatsApp',
-      icon: 'MessageCircle',
-      thumbnailUrl: '/logo.png',
-      group: 'Direct Support',
-      isActive: true,
-      isHighlighted: false,
-      order: 10
-    },
-    {
-      id: 'default_website',
-      title: 'Ek Duje Ke Liye Official Website',
-      subtitle: 'Explore full gallery, stories and seminars',
-      url: 'https://www.ekdujekeliye.in',
-      badge: 'Website',
-      icon: 'Globe',
-      thumbnailUrl: '/logo.png',
-      group: 'Official',
-      isActive: true,
-      isHighlighted: false,
-      order: 11
-    }
-  ]
+  links: []
 };
 
 function renderThumbnailIcon(iconType?: string) {
@@ -223,8 +66,13 @@ function renderThumbnailIcon(iconType?: string) {
   }
 }
 
-export function BioLinksPage() {
-  const [data, setData] = useState<BioLinkPublicData>(FALLBACK_DATA);
+export interface BioLinksPageProps {
+  initialData?: BioLinkPublicData;
+}
+
+export function BioLinksPage({ initialData }: BioLinksPageProps = {}) {
+  const [data, setData] = useState<BioLinkPublicData>(initialData || DEFAULT_PROFILE);
+  const [loading, setLoading] = useState<boolean>(!initialData && (!data.links || data.links.length === 0));
   const [copiedLink, setCopiedLink] = useState<string | null>(null);
   const [shareModalItem, setShareModalItem] = useState<{ title: string; url: string } | null>(null);
 
@@ -233,12 +81,16 @@ export function BioLinksPage() {
     bioLinkApi
       .getPublicLinks()
       .then((res) => {
-        if (isMounted && res && res.links && res.links.length > 0) {
+        if (isMounted && res && res.links) {
           setData(res);
+          setLoading(false);
         }
       })
       .catch((err) => {
         console.error('Failed to load bio links:', err);
+        if (isMounted) {
+          setLoading(false);
+        }
       });
 
     return () => {
@@ -425,40 +277,57 @@ export function BioLinksPage() {
           )}
         </div>
 
-        {/* Vertical Stack of Linktree Rounded-Full Pill Buttons */}
-        <div className="w-full space-y-3.5 sm:space-y-4">
-          {hasMultipleMeaningfulGroups ? (
-            groups.map((groupName) => (
-              <div key={groupName} className="space-y-3.5">
-                {groupName !== 'Links' && groupName !== 'Events' && (
-                  <h3 className="text-center font-bold text-[14px] sm:text-[15px] text-[#362630] pt-2 pb-0.5 tracking-tight">
-                    {groupName}
-                  </h3>
-                )}
-
-                <div className="space-y-3.5">
-                  {groupedLinks[groupName].map((link) => (
-                    <LinktreePillButton
-                      key={link.id}
-                      link={link}
-                      onShare={(e) => handleShareClick(e, link.title, link.url)}
-                      onClick={() => handleLinkClick(link)}
-                    />
-                  ))}
+        {/* Vertical Stack of Linktree Rounded-Full Pill Buttons or Skeleton */}
+        {loading && activeLinks.length === 0 ? (
+          <div className="w-full space-y-3.5 sm:space-y-4">
+            {[1, 2, 3, 4, 5].map((i) => (
+              <div
+                key={i}
+                className="w-full min-h-[58px] sm:min-h-[62px] bg-white/70 rounded-full shadow-[0_2px_8px_rgba(0,0,0,0.04)] animate-pulse flex items-center px-2.5 py-2 border border-black/5"
+              >
+                <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#362630]/10 flex-shrink-0" />
+                <div className="flex-1 px-4 flex justify-center">
+                  <div className="h-4 bg-[#362630]/10 rounded-full w-48 sm:w-64" />
                 </div>
+                <div className="w-9 h-9 rounded-full bg-[#362630]/5 flex-shrink-0" />
               </div>
-            ))
-          ) : (
-            activeLinks.map((link) => (
-              <LinktreePillButton
-                key={link.id}
-                link={link}
-                onShare={(e) => handleShareClick(e, link.title, link.url)}
-                onClick={() => handleLinkClick(link)}
-              />
-            ))
-          )}
-        </div>
+            ))}
+          </div>
+        ) : (
+          <div className="w-full space-y-3.5 sm:space-y-4">
+            {hasMultipleMeaningfulGroups ? (
+              groups.map((groupName) => (
+                <div key={groupName} className="space-y-3.5">
+                  {groupName !== 'Links' && groupName !== 'Events' && (
+                    <h3 className="text-center font-bold text-[14px] sm:text-[15px] text-[#362630] pt-2 pb-0.5 tracking-tight">
+                      {groupName}
+                    </h3>
+                  )}
+
+                  <div className="space-y-3.5">
+                    {groupedLinks[groupName].map((link) => (
+                      <LinktreePillButton
+                        key={link.id}
+                        link={link}
+                        onShare={(e) => handleShareClick(e, link.title, link.url)}
+                        onClick={() => handleLinkClick(link)}
+                      />
+                    ))}
+                  </div>
+                </div>
+              ))
+            ) : (
+              activeLinks.map((link) => (
+                <LinktreePillButton
+                  key={link.id}
+                  link={link}
+                  onShare={(e) => handleShareClick(e, link.title, link.url)}
+                  onClick={() => handleLinkClick(link)}
+                />
+              ))
+            )}
+          </div>
+        )}
       </main>
 
       {/* Linktree Clean Footer */}
