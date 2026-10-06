@@ -47,7 +47,7 @@ import {
   syncHistoricalConversations,
   simulateInboundMessage
 } from './conversations/whatsapp-conversation.controller.js';
-import { requireAuth, requireSuperAuth, requireCronAuth } from '../../middleware/auth.js';
+import { requireAuth, requireSuperAuth, requireCronAuth, requireFeature } from '../../middleware/auth.js';
 
 export const whatsappRouter = Router();
 
@@ -55,19 +55,19 @@ export const whatsappRouter = Router();
 whatsappRouter.get('/webhook', handleVerification);
 whatsappRouter.post('/webhook', handleEvents);
 
-// Two-Way WhatsApp Support Inbox
-whatsappRouter.get('/conversations/stats', requireAuth, getConversationStats);
-whatsappRouter.get('/conversations', requireAuth, getConversations);
-whatsappRouter.post('/conversations/check-phone', requireAuth, checkOrCreateConversationByPhone);
-whatsappRouter.post('/conversations/sync', requireAuth, syncHistoricalConversations);
-whatsappRouter.post('/simulate-inbound', requireAuth, simulateInboundMessage);
-whatsappRouter.get('/conversations/:conversationId', requireAuth, getConversationDetails);
-whatsappRouter.post('/conversations/:conversationId/reply', requireAuth, replyConversation);
-whatsappRouter.post('/conversations/:conversationId/template-reply', requireAuth, templateReplyConversation);
-whatsappRouter.post('/conversations/:conversationId/notes', requireAuth, addConversationNote);
-whatsappRouter.post('/conversations/:conversationId/read', requireAuth, markConversationAsRead);
-whatsappRouter.patch('/conversations/:conversationId/assign', requireAuth, assignConversation);
-whatsappRouter.patch('/conversations/:conversationId/status', requireAuth, updateConversationStatus);
+// Two-Way WhatsApp Support Inbox (Requires whatsapp_inbox toggle ON for this number)
+whatsappRouter.get('/conversations/stats', requireFeature('whatsapp_inbox'), getConversationStats);
+whatsappRouter.get('/conversations', requireFeature('whatsapp_inbox'), getConversations);
+whatsappRouter.post('/conversations/check-phone', requireFeature('whatsapp_inbox'), checkOrCreateConversationByPhone);
+whatsappRouter.post('/conversations/sync', requireFeature('whatsapp_inbox'), syncHistoricalConversations);
+whatsappRouter.post('/simulate-inbound', requireFeature('whatsapp_inbox'), simulateInboundMessage);
+whatsappRouter.get('/conversations/:conversationId', requireFeature('whatsapp_inbox'), getConversationDetails);
+whatsappRouter.post('/conversations/:conversationId/reply', requireFeature('whatsapp_inbox'), replyConversation);
+whatsappRouter.post('/conversations/:conversationId/template-reply', requireFeature('whatsapp_inbox'), templateReplyConversation);
+whatsappRouter.post('/conversations/:conversationId/notes', requireFeature('whatsapp_inbox'), addConversationNote);
+whatsappRouter.post('/conversations/:conversationId/read', requireFeature('whatsapp_inbox'), markConversationAsRead);
+whatsappRouter.patch('/conversations/:conversationId/assign', requireFeature('whatsapp_inbox'), assignConversation);
+whatsappRouter.patch('/conversations/:conversationId/status', requireFeature('whatsapp_inbox'), updateConversationStatus);
 
 // Meta Approved Templates & Live Test Tool
 whatsappRouter.get('/meta-templates', requireAuth, getMetaTemplates);
@@ -76,12 +76,12 @@ whatsappRouter.get('/logs', requireAuth, getWhatsappLogs);
 
 // Communication Timeline, Dashboard & Manual Operations
 whatsappRouter.get('/timeline/:inquiryId', requireAuth, getRegistrationTimeline);
-whatsappRouter.get('/dashboard/events/:eventId', requireAuth, getEventCommunicationDashboard);
-whatsappRouter.get('/dashboard/events/:eventId/registrations', requireAuth, getEventRegistrationsCommunication);
-whatsappRouter.post('/broadcasts/preview', requireAuth, previewBroadcastAudience);
-whatsappRouter.post('/broadcasts', requireAuth, createEventBroadcast);
-whatsappRouter.post('/broadcasts/specific-preview', requireAuth, previewSpecificBroadcast);
-whatsappRouter.post('/broadcasts/specific-send', requireAuth, sendSpecificBroadcast);
+whatsappRouter.get('/dashboard/events/:eventId', requireFeature('whatsapp'), getEventCommunicationDashboard);
+whatsappRouter.get('/dashboard/events/:eventId/registrations', requireFeature('whatsapp'), getEventRegistrationsCommunication);
+whatsappRouter.post('/broadcasts/preview', requireFeature('whatsapp_broadcast'), previewBroadcastAudience);
+whatsappRouter.post('/broadcasts', requireFeature('whatsapp_broadcast'), createEventBroadcast);
+whatsappRouter.post('/broadcasts/specific-preview', requireFeature('whatsapp_broadcast'), previewSpecificBroadcast);
+whatsappRouter.post('/broadcasts/specific-send', requireFeature('whatsapp_broadcast'), sendSpecificBroadcast);
 whatsappRouter.get('/events/:eventId/post-event-status', requireAuth, getPostEventStatus);
 whatsappRouter.post('/events/:eventId/post-event-send', requireAuth, triggerPostEventSend);
 whatsappRouter.post('/events/:eventId/gallery-ready', requireAuth, triggerGalleryReady);
@@ -96,7 +96,7 @@ whatsappRouter.get('/templates', requireAuth, getTemplates);
 whatsappRouter.post('/templates', requireAuth, createTemplate);
 whatsappRouter.post('/templates/:id/use', requireAuth, activateTemplate);
 
-// Super Admin Exclusive WhatsApp Marketing Broadcast & Campaign Management
-whatsappRouter.get('/campaigns/overview', requireSuperAuth, getBroadcastOverview);
-whatsappRouter.get('/campaigns/logs', requireSuperAuth, getBroadcastLogs);
-whatsappRouter.post('/campaigns/launch', requireSuperAuth, launchBroadcastCampaign);
+// WhatsApp Marketing Broadcast & Campaign Management (Requires whatsapp_broadcast toggle ON)
+whatsappRouter.get('/campaigns/overview', requireFeature('whatsapp_broadcast'), getBroadcastOverview);
+whatsappRouter.get('/campaigns/logs', requireFeature('whatsapp_broadcast'), getBroadcastLogs);
+whatsappRouter.post('/campaigns/launch', requireFeature('whatsapp_broadcast'), launchBroadcastCampaign);

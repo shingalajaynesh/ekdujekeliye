@@ -391,27 +391,34 @@ export const AdminProvider = ({
 
   // Protect staff and event admin from restricted/toggled-off sections
   useEffect(() => {
+    const features = currentUser?.features || null;
     if (role === 'staff') {
-      const allowedSections: AdminSection[] = ['registrations', 'vip_passes', 'whatsapp', 'scanner', 'dashboard'];
+      const allowedSections: AdminSection[] = ['registrations', 'scanner', 'dashboard'];
+      if (features?.vip_passes === true) allowedSections.push('vip_passes');
+      if (features?.whatsapp === true) allowedSections.push('whatsapp');
+      if (features?.finance === true) allowedSections.push('finance');
+      if (features?.feedback === true) allowedSections.push('feedback');
+      if (features?.activities === true) allowedSections.push('activities');
+      if (features?.whatsapp_broadcast === true) allowedSections.push('whatsapp_broadcast');
+      if (features?.whatsapp_inbox === true) allowedSections.push('whatsapp_inbox');
       if (!allowedSections.includes(activeSection)) {
         setActiveSection('registrations');
       }
-    } else if (role === 'admin' && currentUser?.features) {
-      const features = currentUser.features;
-      const restrictedMap: Record<string, boolean | undefined> = {
-        finance: features.finance,
-        whatsapp_broadcast: features.whatsapp_broadcast,
-        feedback: features.feedback,
-        activities: features.activities,
-        scanner: features.scanner,
-        registrations: features.registrations,
-        vip_passes: features.vip_passes,
-        whatsapp: features.whatsapp,
-        whatsapp_inbox: features.whatsapp_inbox,
-        settings: features.settings
-      };
-      if (restrictedMap[activeSection] === false) {
-        setActiveSection('dashboard');
+    } else if (role === 'admin') {
+      const sensitiveSections: AdminSection[] = [
+        'finance',
+        'whatsapp_broadcast',
+        'feedback',
+        'activities',
+        'settings',
+        'whatsapp_inbox',
+        'whatsapp',
+        'vip_passes'
+      ];
+      if (sensitiveSections.includes(activeSection)) {
+        if (!features || features[activeSection] !== true) {
+          setActiveSection('dashboard');
+        }
       }
     }
   }, [role, activeSection, currentUser, setActiveSection]);

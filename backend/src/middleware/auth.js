@@ -217,21 +217,50 @@ export const requireFeature = (featureName) => async (req, res, next) => {
   if (req.user.role === 'SUPER_ADMIN') return next();
 
   const cleanPhone = String(req.user.phone || req.user.identifier || '').replace(/\D/g, '').slice(-10);
+  if (isSuperAdminPhone(cleanPhone)) return next();
+
+  let userFeatures = null;
   if (cleanPhone && mongoose.connection.readyState === 1) {
     try {
       const dbUser = await StaffUser.findOne({ phone: cleanPhone, status: 'ACTIVE' }).lean();
       if (dbUser) {
         req.user.features = dbUser.features || {};
         req.user.assignedEvents = dbUser.assignedEvents || [];
+        userFeatures = dbUser.features || {};
       }
     } catch {}
+  } else if (req.user.features) {
+    userFeatures = req.user.features;
   }
 
-  if (req.user.features && req.user.features[featureName] === false) {
+  // Base desk: registrations allowed unless explicitly false
+  if (featureName === 'registrations') {
+    if (userFeatures && userFeatures.registrations === false) {
+      return res.status(403).json({
+        error: 'Access Denied: The registration desk is turned off for your account.'
+      });
+    }
+    return next();
+  }
+
+  // Gate scanner: allowed unless explicitly false
+  if (featureName === 'scanner') {
+    if (userFeatures && userFeatures.scanner === false) {
+      return res.status(403).json({
+        error: 'Access Denied: The gate scanner is turned off for your account.'
+      });
+    }
+    return next();
+  }
+
+  // ALL OTHER features (finance, whatsapp_broadcast, feedback, activities, settings, whatsapp_inbox, whatsapp, vip_passes)
+  // strictly REQUIRE explicit true on that particular phone number's switchboard toggle!
+  if (!userFeatures || userFeatures[featureName] !== true) {
     return res.status(403).json({
-      error: `Access Denied: The "${featureName}" feature is turned off for your account.`
+      error: `Access Denied: The "${featureName}" feature is not enabled for your account number. Only authorized phone numbers have access.`
     });
   }
+
   return next();
 };
 
@@ -281,15 +310,15 @@ export const requireFinanceAccess = async (req, res, next) => {
       return next();
     }
 
-    // Always refresh latest features & assignedEvents from database to handle real-time switchboard toggle updates
-    let hasFinance = Boolean(req.user.features?.finance);
+    // Strictly check if this particular phone number has features.finance === true in MongoDB!
+    let hasFinance = false;
     if (cleanPhone && mongoose.connection.readyState === 1) {
       try {
         const dbUser = await StaffUser.findOne({ phone: cleanPhone, status: 'ACTIVE' }).lean();
         if (dbUser) {
           req.user.features = dbUser.features || {};
           req.user.assignedEvents = dbUser.assignedEvents || [];
-          hasFinance = Boolean(dbUser.features?.finance);
+          hasFinance = dbUser.features?.finance === true;
         }
       } catch (err) {
         console.error('[requireFinanceAccess DB check error]:', err);
@@ -300,10 +329,10 @@ export const requireFinanceAccess = async (req, res, next) => {
       return next();
     }
 
-    return res.status(403).json({ error: 'Forbidden: The finance feature is not enabled for your account.' });
+    return res.status(403).json({ error: 'Forbidden: The finance feature is not enabled for your account number. Only authorized phone numbers have access.' });
   }
 
-  return res.status(403).json({ error: 'Forbidden: Super Administrator or authorized Finance access required.' });
+  return res.status(403).json({ error: 'Forbidden: General admin accounts do not have access to finance. Only authorized phone numbers have access.' });
 };
 
 /**

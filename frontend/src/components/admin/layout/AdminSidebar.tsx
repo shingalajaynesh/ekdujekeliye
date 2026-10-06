@@ -89,38 +89,37 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         return true;
       }
 
-      // If user features not loaded yet, hide restricted management by default
-      if (!userFeatures) {
-        if (['finance', 'whatsapp_broadcast', 'feedback', 'activities', 'settings'].includes(item.id)) {
-          return false;
-        }
-        return true;
+      // Base desk: registrations and scanner (same as staff)
+      if (item.id === 'registrations') {
+        return userFeatures ? userFeatures.registrations !== false : true;
+      }
+      if (item.id === 'scanner') {
+        return userFeatures ? userFeatures.scanner !== false : true;
       }
 
-      // Strict Plug & Play Switchboard toggles
+      // ALL other switchboard features require EXPLICIT TRUE on this particular number's toggle!
+      // (finance, whatsapp_broadcast, feedback, activities, settings, whatsapp_inbox, whatsapp, vip_passes)
+      if (!userFeatures) return false;
+
       switch (item.id) {
         case 'finance':
-          return Boolean(userFeatures.finance);
+          return userFeatures.finance === true;
         case 'whatsapp_broadcast':
-          return Boolean(userFeatures.whatsapp_broadcast);
+          return userFeatures.whatsapp_broadcast === true;
         case 'feedback':
-          return Boolean(userFeatures.feedback);
+          return userFeatures.feedback === true;
         case 'activities':
-          return Boolean(userFeatures.activities);
-        case 'scanner':
-          return userFeatures.scanner !== false;
-        case 'registrations':
-          return userFeatures.registrations !== false;
-        case 'vip_passes':
-          return Boolean(userFeatures.vip_passes);
-        case 'whatsapp':
-          return Boolean(userFeatures.whatsapp);
-        case 'whatsapp_inbox':
-          return Boolean(userFeatures.whatsapp_inbox);
+          return userFeatures.activities === true;
         case 'settings':
-          return Boolean(userFeatures.settings);
+          return userFeatures.settings === true;
+        case 'whatsapp_inbox':
+          return userFeatures.whatsapp_inbox === true;
+        case 'whatsapp':
+          return userFeatures.whatsapp === true;
+        case 'vip_passes':
+          return userFeatures.vip_passes === true;
         default:
-          return true;
+          return false;
       }
     });
   }
