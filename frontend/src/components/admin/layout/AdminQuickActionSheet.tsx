@@ -123,6 +123,9 @@ export const AdminQuickActionSheet: React.FC<AdminQuickActionSheetProps> = ({
     return null;
   })();
   const hasFinance = Boolean(isSuperAdmin || userFeatures?.finance);
+  const hasVip = Boolean(isSuperAdmin || userFeatures?.vip_passes === true);
+  const hasWhatsAppInbox = Boolean(isSuperAdmin || userFeatures?.whatsapp_inbox === true);
+  const hasSettings = Boolean(isSuperAdmin || userFeatures?.settings === true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [showEventPicker, setShowEventPicker] = useState(false);
 
@@ -321,50 +324,54 @@ export const AdminQuickActionSheet: React.FC<AdminQuickActionSheetProps> = ({
             </button>
 
             {/* VIP Entry Desk */}
-            <button
-              type="button"
-              onClick={() => handleNavigate('vip_passes')}
-              className={`p-3 rounded-2xl border text-left transition-all active:scale-[0.98] cursor-pointer flex items-start gap-2.5 ${
-                activeSection === 'vip_passes'
-                  ? 'bg-stone-100 border-stone-800 ring-1 ring-stone-800'
-                  : 'bg-white border-stone-200 hover:border-stone-400 shadow-2xs'
-              }`}
-            >
-              <div className="w-8 h-8 rounded-xl bg-stone-100 border border-stone-200 text-stone-800 flex items-center justify-center flex-shrink-0 mt-0.5">
-                <VipRibbonIcon className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-extrabold text-stone-900 truncate">
-                  VIP Passes
-                </p>
-                <span className="text-[10px] font-medium text-stone-500 block truncate">
-                  Priority passes & links
-                </span>
-              </div>
-            </button>
+            {hasVip && (
+              <button
+                type="button"
+                onClick={() => handleNavigate('vip_passes')}
+                className={`p-3 rounded-2xl border text-left transition-all active:scale-[0.98] cursor-pointer flex items-start gap-2.5 ${
+                  activeSection === 'vip_passes'
+                    ? 'bg-stone-100 border-stone-800 ring-1 ring-stone-800'
+                    : 'bg-white border-stone-200 hover:border-stone-400 shadow-2xs'
+                }`}
+              >
+                <div className="w-8 h-8 rounded-xl bg-stone-100 border border-stone-200 text-stone-800 flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <VipRibbonIcon className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-extrabold text-stone-900 truncate">
+                    VIP Passes
+                  </p>
+                  <span className="text-[10px] font-medium text-stone-500 block truncate">
+                    Priority passes & links
+                  </span>
+                </div>
+              </button>
+            )}
 
             {/* WhatsApp Live Inbox */}
-            <button
-              type="button"
-              onClick={() => handleNavigate('whatsapp_inbox')}
-              className={`p-3 rounded-2xl border text-left transition-all active:scale-[0.98] cursor-pointer flex items-start gap-2.5 ${
-                activeSection === 'whatsapp_inbox'
-                  ? 'bg-stone-100 border-stone-800 ring-1 ring-stone-800'
-                  : 'bg-white border-stone-200 hover:border-stone-400 shadow-2xs'
-              }`}
-            >
-              <div className="w-8 h-8 rounded-xl bg-stone-100 border border-stone-200 text-stone-800 flex items-center justify-center flex-shrink-0 mt-0.5">
-                <ChatBubbleIcon className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-extrabold text-stone-900 truncate">
-                  WhatsApp Chat
-                </p>
-                <span className="text-[10px] font-medium text-stone-500 block truncate">
-                  Support & templates
-                </span>
-              </div>
-            </button>
+            {hasWhatsAppInbox && (
+              <button
+                type="button"
+                onClick={() => handleNavigate('whatsapp_inbox')}
+                className={`p-3 rounded-2xl border text-left transition-all active:scale-[0.98] cursor-pointer flex items-start gap-2.5 ${
+                  activeSection === 'whatsapp_inbox'
+                    ? 'bg-stone-100 border-stone-800 ring-1 ring-stone-800'
+                    : 'bg-white border-stone-200 hover:border-stone-400 shadow-2xs'
+                }`}
+              >
+                <div className="w-8 h-8 rounded-xl bg-stone-100 border border-stone-200 text-stone-800 flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <ChatBubbleIcon className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-extrabold text-stone-900 truncate">
+                    WhatsApp Chat
+                  </p>
+                  <span className="text-[10px] font-medium text-stone-500 block truncate">
+                    Support & templates
+                  </span>
+                </div>
+              </button>
+            )}
 
             {/* Live Server Attendance Sync */}
             <button
@@ -387,27 +394,29 @@ export const AdminQuickActionSheet: React.FC<AdminQuickActionSheetProps> = ({
             </button>
 
             {/* System Settings */}
-            <button
-              type="button"
-              onClick={() => handleNavigate('settings')}
-              className={`p-3 rounded-2xl border text-left transition-all active:scale-[0.98] cursor-pointer flex items-start gap-2.5 ${
-                activeSection === 'settings'
-                  ? 'bg-stone-100 border-stone-800 ring-1 ring-stone-800'
-                  : 'bg-white border-stone-200 hover:border-stone-400 shadow-2xs'
-              }`}
-            >
-              <div className="w-8 h-8 rounded-xl bg-stone-100 border border-stone-200 text-stone-800 flex items-center justify-center flex-shrink-0 mt-0.5">
-                <SettingsCogIcon className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-extrabold text-stone-900 truncate">
-                  Settings
-                </p>
-                <span className="text-[10px] font-medium text-stone-500 block truncate">
-                  Venue config & gates
-                </span>
-              </div>
-            </button>
+            {hasSettings && (
+              <button
+                type="button"
+                onClick={() => handleNavigate('settings')}
+                className={`p-3 rounded-2xl border text-left transition-all active:scale-[0.98] cursor-pointer flex items-start gap-2.5 ${
+                  activeSection === 'settings'
+                    ? 'bg-stone-100 border-stone-800 ring-1 ring-stone-800'
+                    : 'bg-white border-stone-200 hover:border-stone-400 shadow-2xs'
+                }`}
+              >
+                <div className="w-8 h-8 rounded-xl bg-stone-100 border border-stone-200 text-stone-800 flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <SettingsCogIcon className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-extrabold text-stone-900 truncate">
+                    Settings
+                  </p>
+                  <span className="text-[10px] font-medium text-stone-500 block truncate">
+                    Venue config & gates
+                  </span>
+                </div>
+              </button>
+            )}
           </div>
         </div>
 

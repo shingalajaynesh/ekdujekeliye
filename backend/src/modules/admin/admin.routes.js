@@ -61,6 +61,6 @@ adminRouter.post('/clear-all-data', requireSuperAuth, clearAllData);
 
 // Operational Settings & Notifications (Requires settings toggle ON for this number)
 adminRouter.get('/settings', requireFeature('settings'), getSettings);
-adminRouter.post('/settings', requireSuperAuth, updateSettings);
+adminRouter.post('/settings', requireFeature('settings'), updateSettings);
 adminRouter.get('/notifications', requireAuth, getNotifications);
 adminRouter.post('/notifications/dismiss', requireAuth, dismissNotification);

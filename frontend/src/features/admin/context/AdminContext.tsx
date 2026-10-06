@@ -405,6 +405,30 @@ export const AdminProvider = ({
         setActiveSection('registrations');
       }
     } else if (role === 'admin') {
+      const superAdminOnlySections: AdminSection[] = [
+        'staff',
+        'promo_codes',
+        'storage',
+        'influencers',
+        'resources',
+        'integrations'
+      ];
+      if (superAdminOnlySections.includes(activeSection)) {
+        setActiveSection('dashboard');
+        return;
+      }
+
+      // Base desk switchboard checks
+      if (activeSection === 'registrations' && features?.registrations === false) {
+        setActiveSection('dashboard');
+        return;
+      }
+      if (activeSection === 'scanner' && features?.scanner === false) {
+        setActiveSection('dashboard');
+        return;
+      }
+
+      // Sensitive switchboard features strictly require features[key] === true
       const sensitiveSections: AdminSection[] = [
         'finance',
         'whatsapp_broadcast',

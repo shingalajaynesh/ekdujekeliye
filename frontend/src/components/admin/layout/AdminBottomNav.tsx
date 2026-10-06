@@ -70,6 +70,15 @@ const FinanceIcon = ({ className = "w-5 h-5" }: { className?: string }) => (
   </svg>
 );
 
+const ProgramsIcon = ({ className = "w-5 h-5" }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+    <path d="M13 5v2" />
+    <path d="M13 17v2" />
+    <path d="M13 11v2" />
+  </svg>
+);
+
 const MenuIcon = ({ className = "w-5 h-5" }: { className?: string }) => (
   <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
     <line x1="4" y1="7" x2="20" y2="7" />
@@ -86,14 +95,30 @@ export const AdminBottomNav: React.FC<AdminBottomNavProps> = ({
 
   // 5 Balanced First-Class Tabs tailored for each role
   const getTabs = (): BottomTabItem[] => {
+    const userFeatures = currentUser?.features || (() => {
+      if (typeof window !== 'undefined') {
+        try {
+          const raw = safeLocalStorage.getItem('edkl_current_user') || safeSessionStorage.getItem('edkl_current_user');
+          if (raw) return JSON.parse(raw).features;
+        } catch {}
+      }
+      return null;
+    })();
+
     if (role === 'staff') {
-      return [
+      const staffTabs: BottomTabItem[] = [
         { id: 'registrations', label: 'Registrations', icon: RegistrationsIcon },
-        { id: 'scanner', label: 'Scanner', icon: ScannerIcon },
-        { id: 'vip_passes', label: 'VIP Desk', icon: VipIcon },
-        { id: 'whatsapp', label: 'WhatsApp', icon: WhatsAppIcon },
-        { id: 'menu', label: 'Menu', isMenuTrigger: true, icon: MenuIcon }
+        { id: 'scanner', label: 'Scanner', icon: ScannerIcon }
       ];
+      if (userFeatures?.vip_passes === true) {
+        staffTabs.push({ id: 'vip_passes', label: 'VIP Desk', icon: VipIcon });
+      }
+      if (userFeatures?.whatsapp === true) {
+        staffTabs.push({ id: 'whatsapp', label: 'WhatsApp', icon: WhatsAppIcon });
+      }
+      staffTabs.push({ id: 'dashboard', label: 'Overview', icon: OverviewIcon });
+      staffTabs.push({ id: 'menu', label: 'Menu', isMenuTrigger: true, icon: MenuIcon });
+      return staffTabs;
     }
 
     if (isSuperAdmin) {
@@ -106,24 +131,22 @@ export const AdminBottomNav: React.FC<AdminBottomNavProps> = ({
       ];
     }
 
-    // Default: Event Admin
-    const userFeatures = currentUser?.features || (() => {
-      if (typeof window !== 'undefined') {
-        try {
-          const raw = safeLocalStorage.getItem('edkl_current_user') || safeSessionStorage.getItem('edkl_current_user');
-          if (raw) return JSON.parse(raw).features;
-        } catch {}
-      }
-      return null;
-    })();
-    const hasFinance = Boolean(userFeatures?.finance);
+    // Default: Event Admin (Only grant finance, VIP, whatsapp if toggled ON for that number!)
+    const hasFinance = userFeatures?.finance === true;
+    const hasVip = userFeatures?.vip_passes === true;
+    const hasWhatsapp = userFeatures?.whatsapp === true;
+
     return [
       { id: 'dashboard', label: 'Overview', icon: OverviewIcon },
       { id: 'registrations', label: 'Registrations', icon: RegistrationsIcon },
       { id: 'scanner', label: 'Scanner', icon: ScannerIcon },
       hasFinance
         ? { id: 'finance', label: 'Finance', icon: FinanceIcon }
-        : { id: 'vip_passes', label: 'VIP Passes', icon: VipIcon },
+        : hasVip
+        ? { id: 'vip_passes', label: 'VIP Passes', icon: VipIcon }
+        : hasWhatsapp
+        ? { id: 'whatsapp', label: 'WhatsApp', icon: WhatsAppIcon }
+        : { id: 'programs', label: 'Slots', icon: ProgramsIcon },
       { id: 'menu', label: 'Menu', isMenuTrigger: true, icon: MenuIcon }
     ];
   };

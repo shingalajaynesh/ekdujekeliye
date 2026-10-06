@@ -70,9 +70,9 @@ whatsappRouter.patch('/conversations/:conversationId/assign', requireFeature('wh
 whatsappRouter.patch('/conversations/:conversationId/status', requireFeature('whatsapp_inbox'), updateConversationStatus);
 
 // Meta Approved Templates & Live Test Tool
-whatsappRouter.get('/meta-templates', requireAuth, getMetaTemplates);
-whatsappRouter.post('/send-test', requireAuth, sendTestMessage);
-whatsappRouter.get('/logs', requireAuth, getWhatsappLogs);
+whatsappRouter.get('/meta-templates', requireFeature('whatsapp'), getMetaTemplates);
+whatsappRouter.post('/send-test', requireFeature('whatsapp'), sendTestMessage);
+whatsappRouter.get('/logs', requireFeature('whatsapp'), getWhatsappLogs);
 
 // Communication Timeline, Dashboard & Manual Operations
 whatsappRouter.get('/timeline/:inquiryId', requireAuth, getRegistrationTimeline);
@@ -82,19 +82,19 @@ whatsappRouter.post('/broadcasts/preview', requireFeature('whatsapp_broadcast'),
 whatsappRouter.post('/broadcasts', requireFeature('whatsapp_broadcast'), createEventBroadcast);
 whatsappRouter.post('/broadcasts/specific-preview', requireFeature('whatsapp_broadcast'), previewSpecificBroadcast);
 whatsappRouter.post('/broadcasts/specific-send', requireFeature('whatsapp_broadcast'), sendSpecificBroadcast);
-whatsappRouter.get('/events/:eventId/post-event-status', requireAuth, getPostEventStatus);
-whatsappRouter.post('/events/:eventId/post-event-send', requireAuth, triggerPostEventSend);
-whatsappRouter.post('/events/:eventId/gallery-ready', requireAuth, triggerGalleryReady);
-whatsappRouter.post('/resend', requireAuth, resendMessage);
-whatsappRouter.post('/events/:eventId/retry-failed', requireAuth, retryEventFailedMessages);
-whatsappRouter.post('/retry-failed', requireAuth, retryEventFailedMessages);
+whatsappRouter.get('/events/:eventId/post-event-status', requireFeature('whatsapp'), getPostEventStatus);
+whatsappRouter.post('/events/:eventId/post-event-send', requireFeature('whatsapp'), triggerPostEventSend);
+whatsappRouter.post('/events/:eventId/gallery-ready', requireFeature('whatsapp'), triggerGalleryReady);
+whatsappRouter.post('/resend', requireFeature('whatsapp'), resendMessage);
+whatsappRouter.post('/events/:eventId/retry-failed', requireFeature('whatsapp'), retryEventFailedMessages);
+whatsappRouter.post('/retry-failed', requireFeature('whatsapp'), retryEventFailedMessages);
 whatsappRouter.post('/run-worker', requireCronAuth, runSchedulerWorker);
-whatsappRouter.post('/run-worker-admin', requireAuth, runSchedulerWorker);
+whatsappRouter.post('/run-worker-admin', requireSuperAuth, runSchedulerWorker);
 
 // Template Management (Custom DB Templates)
-whatsappRouter.get('/templates', requireAuth, getTemplates);
-whatsappRouter.post('/templates', requireAuth, createTemplate);
-whatsappRouter.post('/templates/:id/use', requireAuth, activateTemplate);
+whatsappRouter.get('/templates', requireFeature('whatsapp'), getTemplates);
+whatsappRouter.post('/templates', requireFeature('whatsapp'), createTemplate);
+whatsappRouter.post('/templates/:id/use', requireFeature('whatsapp'), activateTemplate);
 
 // WhatsApp Marketing Broadcast & Campaign Management (Requires whatsapp_broadcast toggle ON)
 whatsappRouter.get('/campaigns/overview', requireFeature('whatsapp_broadcast'), getBroadcastOverview);
