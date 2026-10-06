@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { financeService } from './finance.service.js';
+import { Event } from '../../models/Event.js';
 
 export const getFinancialSummary = async (req, res) => {
   const { eventId, programId } = req.query;
@@ -12,8 +13,13 @@ export const getFinancialSummary = async (req, res) => {
       const assigned = req.user.assignedEvents;
       if (Array.isArray(assigned) && assigned.length > 0 && !assigned.includes('all')) {
         if (targetId && targetId !== 'all') {
-          if (!assigned.includes(targetId)) {
-            return res.status(403).json({ error: 'Access Denied: You are not assigned to this event.' });
+          const isDirectlyAssigned = assigned.includes(targetId) || assigned.some(a => String(a).toLowerCase() === String(targetId).toLowerCase());
+          if (!isDirectlyAssigned) {
+            const ev = await Event.findOne({ $or: [{ id: targetId }, { slug: targetId }] }).lean();
+            const isMatch = ev && (assigned.includes(ev.id) || assigned.includes(ev.slug));
+            if (!isMatch) {
+              return res.status(403).json({ error: 'Access Denied: You are not assigned to this event.' });
+            }
           }
         }
         const summary = await financeService.getFinancialOverview(targetId, assigned);

@@ -3,6 +3,7 @@
 import React from 'react';
 import { useAdmin } from '../../../features/admin/context/AdminContext';
 import { AdminSection } from '../../../types';
+import { safeLocalStorage, safeSessionStorage } from '../../../utils/safeStorage';
 
 interface AdminBottomNavProps {
   onOpenQuickActions: () => void;
@@ -106,7 +107,16 @@ export const AdminBottomNav: React.FC<AdminBottomNavProps> = ({
     }
 
     // Default: Event Admin
-    const hasFinance = Boolean(currentUser?.features?.finance);
+    const userFeatures = currentUser?.features || (() => {
+      if (typeof window !== 'undefined') {
+        try {
+          const raw = safeLocalStorage.getItem('edkl_current_user') || safeSessionStorage.getItem('edkl_current_user');
+          if (raw) return JSON.parse(raw).features;
+        } catch {}
+      }
+      return null;
+    })();
+    const hasFinance = Boolean(userFeatures?.finance);
     return [
       { id: 'dashboard', label: 'Overview', icon: OverviewIcon },
       { id: 'registrations', label: 'Registrations', icon: RegistrationsIcon },

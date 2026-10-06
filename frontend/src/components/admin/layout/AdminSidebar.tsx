@@ -6,6 +6,7 @@ import { useAdmin } from '../../../features/admin/context/AdminContext';
 import { AdminSection } from '../../../types';
 import { NORMAL_ADMIN_NAVIGATION, STAFF_ADMIN_NAVIGATION } from '../../../constants/adminNavigation';
 import { SUPER_ADMIN_NAVIGATION } from '../../../constants/superAdminNavigation';
+import { safeLocalStorage, safeSessionStorage } from '../../../utils/safeStorage';
 import {
   LayoutDashboardIcon,
   TicketIcon,
@@ -63,18 +64,65 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   isSuperAdmin = false
 }) => {
   const { activeSection, setActiveSection, role, logout, currentUser } = useAdmin();
+  // Determine user features (from context or safe storage fallback)
+  const userFeatures = currentUser?.features || (() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = safeLocalStorage.getItem('edkl_current_user') || safeSessionStorage.getItem('edkl_current_user');
+        if (raw) return JSON.parse(raw).features;
+      } catch {}
+    }
+    return null;
+  })();
+
   let navigationItems = isSuperAdmin
     ? SUPER_ADMIN_NAVIGATION
     : role === 'staff'
     ? STAFF_ADMIN_NAVIGATION
     : NORMAL_ADMIN_NAVIGATION;
 
-  // Filter finance for non-superadmin based on feature toggle
+  // Granular Plug & Play Switchboard Filtering for non-superadmin accounts
   if (!isSuperAdmin) {
-    const hasFinance = Boolean(currentUser?.features?.finance);
-    if (!hasFinance) {
-      navigationItems = navigationItems.filter((item) => item.id !== 'finance');
-    }
+    navigationItems = navigationItems.filter((item) => {
+      // Unrestricted general operational items
+      if (['dashboard', 'programs', 'team100', 'event_cards'].includes(item.id)) {
+        return true;
+      }
+
+      // If user features not loaded yet, hide restricted management by default
+      if (!userFeatures) {
+        if (['finance', 'whatsapp_broadcast', 'feedback', 'activities', 'settings'].includes(item.id)) {
+          return false;
+        }
+        return true;
+      }
+
+      // Strict Plug & Play Switchboard toggles
+      switch (item.id) {
+        case 'finance':
+          return Boolean(userFeatures.finance);
+        case 'whatsapp_broadcast':
+          return Boolean(userFeatures.whatsapp_broadcast);
+        case 'feedback':
+          return Boolean(userFeatures.feedback);
+        case 'activities':
+          return Boolean(userFeatures.activities);
+        case 'scanner':
+          return userFeatures.scanner !== false;
+        case 'registrations':
+          return userFeatures.registrations !== false;
+        case 'vip_passes':
+          return Boolean(userFeatures.vip_passes);
+        case 'whatsapp':
+          return Boolean(userFeatures.whatsapp);
+        case 'whatsapp_inbox':
+          return Boolean(userFeatures.whatsapp_inbox);
+        case 'settings':
+          return Boolean(userFeatures.settings);
+        default:
+          return true;
+      }
+    });
   }
 
   // Lock body scroll when mobile sidebar drawer is open

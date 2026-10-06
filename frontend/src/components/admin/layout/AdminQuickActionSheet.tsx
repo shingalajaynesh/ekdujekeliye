@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import toast from 'react-hot-toast';
 import { useAdmin } from '../../../features/admin/context/AdminContext';
 import { AdminSection } from '../../../types';
+import { safeLocalStorage, safeSessionStorage } from '../../../utils/safeStorage';
 
 interface AdminQuickActionSheetProps {
   isOpen: boolean;
@@ -112,7 +113,16 @@ export const AdminQuickActionSheet: React.FC<AdminQuickActionSheetProps> = ({
     currentUser
   } = useAdmin();
 
-  const hasFinance = Boolean(isSuperAdmin || currentUser?.features?.finance);
+  const userFeatures = currentUser?.features || (() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = safeLocalStorage.getItem('edkl_current_user') || safeSessionStorage.getItem('edkl_current_user');
+        if (raw) return JSON.parse(raw).features;
+      } catch {}
+    }
+    return null;
+  })();
+  const hasFinance = Boolean(isSuperAdmin || userFeatures?.finance);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [showEventPicker, setShowEventPicker] = useState(false);
 

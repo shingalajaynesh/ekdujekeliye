@@ -58,7 +58,7 @@ function verifyStaffSessionToken(token) {
 /**
  * Authentication Middleware with RBAC & Legacy Password Support
  */
-export const requireAuth = (req, res, next) => {
+export const requireAuth = async (req, res, next) => {
   const token = extractToken(req);
 
   if (!token) {
@@ -78,8 +78,8 @@ export const requireAuth = (req, res, next) => {
   const staffSession = verifyStaffSessionToken(token);
   if (staffSession || (env.STAFF_PASSWORD && token === env.STAFF_PASSWORD)) {
     let effectiveRole = staffSession?.role || 'STAFF';
+    const cleanPhone = String(staffSession?.phone || staffSession?.identifier || '').replace(/\D/g, '').slice(-10);
     if (effectiveRole === 'SUPER_ADMIN') {
-      const cleanPhone = String(staffSession?.phone || staffSession?.identifier || '').replace(/\D/g, '').slice(-10);
       if (!isSuperAdminPhone(cleanPhone)) {
         effectiveRole = 'EVENT_ADMIN';
       }
@@ -89,6 +89,17 @@ export const requireAuth = (req, res, next) => {
       role: effectiveRole,
       authenticated: true
     };
+
+    if (cleanPhone && mongoose.connection.readyState === 1) {
+      try {
+        const dbUser = await StaffUser.findOne({ phone: cleanPhone, status: 'ACTIVE' }).lean();
+        if (dbUser) {
+          req.user.features = dbUser.features || {};
+          req.user.assignedEvents = dbUser.assignedEvents || [];
+        }
+      } catch {}
+    }
+
     return next();
   }
 
@@ -199,11 +210,22 @@ export const requireStaffAuth = (req, res, next) => {
 /**
  * Granular Feature Permission Guard (Plug & Play Feature Switch Check)
  */
-export const requireFeature = (featureName) => (req, res, next) => {
+export const requireFeature = (featureName) => async (req, res, next) => {
   if (!req.user || !req.user.authenticated) {
     return res.status(401).json({ error: 'Authentication required.' });
   }
   if (req.user.role === 'SUPER_ADMIN') return next();
+
+  const cleanPhone = String(req.user.phone || req.user.identifier || '').replace(/\D/g, '').slice(-10);
+  if (cleanPhone && mongoose.connection.readyState === 1) {
+    try {
+      const dbUser = await StaffUser.findOne({ phone: cleanPhone, status: 'ACTIVE' }).lean();
+      if (dbUser) {
+        req.user.features = dbUser.features || {};
+        req.user.assignedEvents = dbUser.assignedEvents || [];
+      }
+    } catch {}
+  }
 
   if (req.user.features && req.user.features[featureName] === false) {
     return res.status(403).json({
@@ -259,17 +281,15 @@ export const requireFinanceAccess = async (req, res, next) => {
       return next();
     }
 
-    // Check features.finance
+    // Always refresh latest features & assignedEvents from database to handle real-time switchboard toggle updates
     let hasFinance = Boolean(req.user.features?.finance);
-
-    // Refresh from database to handle real-time switchboard toggle updates
-    if (!hasFinance && cleanPhone && mongoose.connection.readyState === 1) {
+    if (cleanPhone && mongoose.connection.readyState === 1) {
       try {
         const dbUser = await StaffUser.findOne({ phone: cleanPhone, status: 'ACTIVE' }).lean();
-        if (dbUser?.features?.finance) {
-          hasFinance = true;
-          req.user.features = dbUser.features;
+        if (dbUser) {
+          req.user.features = dbUser.features || {};
           req.user.assignedEvents = dbUser.assignedEvents || [];
+          hasFinance = Boolean(dbUser.features?.finance);
         }
       } catch (err) {
         console.error('[requireFinanceAccess DB check error]:', err);

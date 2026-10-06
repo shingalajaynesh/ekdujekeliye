@@ -4,7 +4,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { AdminRole, AdminSection, Program } from '../../../types';
 import { eventsApi } from '../../../services/admin/eventsApi';
 import { authApi } from '../../../services/authApi';
-import { clearApiClientCache } from '../../../services/apiClient';
+import { apiClient, clearApiClientCache } from '../../../services/apiClient';
 import { parseDateToISO } from '../../../utils/dateFormat';
 import { safeLocalStorage, safeSessionStorage } from '../../../utils/safeStorage';
 
@@ -319,15 +319,40 @@ export const AdminProvider = ({
     }
   }, [role, isAuthenticated]);
 
+  const lastUserSyncAtRef = React.useRef(0);
+
+  const syncCurrentUser = useCallback(async () => {
+    if (typeof window === 'undefined') return;
+    const token = safeLocalStorage.getItem('edkl_staff_token') || safeSessionStorage.getItem('edkl_staff_token');
+    if (!token) return;
+
+    try {
+      lastUserSyncAtRef.current = Date.now();
+      const res = await apiClient<{ authenticated: boolean; user?: any }>('/api/auth/me', {
+        headers: { Authorization: `Bearer ${token}` },
+        skipCache: true
+      });
+      if (res.authenticated && res.user) {
+        setCurrentUser(res.user);
+        if (res.user.role) {
+          const roleStr = res.user.role === 'SUPER_ADMIN' ? 'superadmin' : res.user.role === 'STAFF' ? 'staff' : 'admin';
+          const effectiveRole = initialRole === 'staff' ? 'staff' : roleStr;
+          setRole(effectiveRole as any);
+        }
+      }
+    } catch {}
+  }, [initialRole, setCurrentUser]);
+
   useEffect(() => {
     if (isAuthenticated) {
       refreshPrograms();
+      syncCurrentUser();
     } else {
       setLoadingPrograms(false);
     }
-  }, [isAuthenticated, refreshPrograms]);
+  }, [isAuthenticated, refreshPrograms, syncCurrentUser]);
 
-  // Real-time synchronization: sync events immediately on window focus or tab visibility, and periodically
+  // Real-time synchronization: sync events and user features immediately on window focus or tab visibility, and periodically
   useEffect(() => {
     if (!isAuthenticated) return;
 
@@ -336,37 +361,60 @@ export const AdminProvider = ({
         if (Date.now() - lastFetchedAtRef.current > 10000) {
           refreshPrograms();
         }
+        if (Date.now() - lastUserSyncAtRef.current > 15000) {
+          syncCurrentUser();
+        }
       }
     };
 
     window.addEventListener('focus', handleSync);
     document.addEventListener('visibilitychange', handleSync);
 
-    // 30-second live sync interval for active staff desk and admin command centers
+    // 25-second live sync interval for active staff desk and admin command centers
     const syncInterval = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
         if (Date.now() - lastFetchedAtRef.current > 10000) {
           refreshPrograms();
         }
+        if (Date.now() - lastUserSyncAtRef.current > 20000) {
+          syncCurrentUser();
+        }
       }
-    }, 30000);
+    }, 25000);
 
     return () => {
       window.removeEventListener('focus', handleSync);
       document.removeEventListener('visibilitychange', handleSync);
       clearInterval(syncInterval);
     };
-  }, [isAuthenticated, refreshPrograms]);
+  }, [isAuthenticated, refreshPrograms, syncCurrentUser]);
 
-  // Protect staff from restricted administrative sections
+  // Protect staff and event admin from restricted/toggled-off sections
   useEffect(() => {
     if (role === 'staff') {
       const allowedSections: AdminSection[] = ['registrations', 'vip_passes', 'whatsapp', 'scanner', 'dashboard'];
       if (!allowedSections.includes(activeSection)) {
         setActiveSection('registrations');
       }
+    } else if (role === 'admin' && currentUser?.features) {
+      const features = currentUser.features;
+      const restrictedMap: Record<string, boolean | undefined> = {
+        finance: features.finance,
+        whatsapp_broadcast: features.whatsapp_broadcast,
+        feedback: features.feedback,
+        activities: features.activities,
+        scanner: features.scanner,
+        registrations: features.registrations,
+        vip_passes: features.vip_passes,
+        whatsapp: features.whatsapp,
+        whatsapp_inbox: features.whatsapp_inbox,
+        settings: features.settings
+      };
+      if (restrictedMap[activeSection] === false) {
+        setActiveSection('dashboard');
+      }
     }
-  }, [role, activeSection]);
+  }, [role, activeSection, currentUser, setActiveSection]);
 
   const logout = () => {
     if (typeof window !== 'undefined') {

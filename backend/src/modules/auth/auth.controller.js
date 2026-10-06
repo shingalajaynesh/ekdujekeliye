@@ -282,7 +282,13 @@ export const verifyOtp = async (req, res) => {
         phone: cleanPhone,
         name: displayName,
         email: session.payload.email,
-        totalEvents: userRegs.length
+        totalEvents: userRegs.length,
+        role,
+        userId: tokenPayload.userId,
+        assignedEvents: tokenPayload.assignedEvents || [],
+        features: tokenPayload.features || {},
+        unlockedUntil: tokenPayload.unlockedUntil,
+        sessionExpiresAt: tokenPayload.sessionExpiresAt
       },
       expiresAt: session.expiresAt
     });

@@ -72,6 +72,10 @@ export const authApi = {
         if (data.user?.phone) safeLocalStorage.setItem('edkl_staff_phone', data.user.phone);
         if (data.user?.name) safeLocalStorage.setItem('edkl_staff_name', data.user.name);
         safeLocalStorage.setItem('edkl_staff_role', data.role);
+        if (data.user) {
+          safeLocalStorage.setItem('edkl_current_user', JSON.stringify(data.user));
+          safeSessionStorage.setItem('edkl_current_user', JSON.stringify(data.user));
+        }
       } else {
         safeLocalStorage.setItem(ATTENDEE_TOKEN_KEY, data.token);
         safeLocalStorage.setItem(ATTENDEE_USER_KEY, JSON.stringify(data.user));

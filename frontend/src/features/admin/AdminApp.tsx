@@ -18,6 +18,9 @@ import { BatchExportModal } from './reports/BatchExportModal';
 import { apiClient } from '../../services/apiClient';
 import { QuickUnlockModal } from './auth/QuickUnlockModal';
 import { FinancePage } from './finance/FinancePage';
+import { FeedbackDashboardPage } from '../super-admin/feedback/FeedbackDashboardPage';
+import { WhatsAppBroadcastPage } from '../super-admin/whatsapp/WhatsAppBroadcastPage';
+import { ActivitiesManagementPage } from '../super-admin/activities/ActivitiesManagementPage';
 import { AdminSection } from '../../types';
 
 interface AdminAppProps {
@@ -223,6 +226,21 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
       {visitedSections.has('whatsapp_inbox') && (
         <div className={activeSection === 'whatsapp_inbox' ? 'block' : 'hidden'}>
           <WhatsAppInboxPage />
+        </div>
+      )}
+      {visitedSections.has('whatsapp_broadcast') && (
+        <div className={activeSection === 'whatsapp_broadcast' ? 'block' : 'hidden'}>
+          <WhatsAppBroadcastPage />
+        </div>
+      )}
+      {visitedSections.has('feedback') && (
+        <div className={activeSection === 'feedback' ? 'block' : 'hidden'}>
+          <FeedbackDashboardPage />
+        </div>
+      )}
+      {visitedSections.has('activities') && (
+        <div className={activeSection === 'activities' ? 'block' : 'hidden'}>
+          <ActivitiesManagementPage />
         </div>
       )}
       {visitedSections.has('event_cards') && (

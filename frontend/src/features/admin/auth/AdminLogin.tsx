@@ -16,7 +16,7 @@ interface AdminLoginProps {
 }
 
 export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, isSuperAdmin = false }) => {
-  const { setPassword, setIsAuthenticated, setRole, refreshPrograms } = useAdmin();
+  const { setPassword, setIsAuthenticated, setRole, refreshPrograms, setCurrentUser } = useAdmin();
 
   // Mode: 'otp' (Mobile Number via WhatsApp) vs 'password' (Master / Static Password)
   const [loginMode, setLoginMode] = useState<'otp' | 'password'>('otp');
@@ -208,12 +208,19 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
           localStorage.setItem('edkl_staff_phone', cleanPhone);
           if (res.user?.name) localStorage.setItem('edkl_staff_name', res.user.name);
           localStorage.setItem('edkl_staff_role', res.role);
+          if (res.user) {
+            localStorage.setItem('edkl_current_user', JSON.stringify(res.user));
+            sessionStorage.setItem('edkl_current_user', JSON.stringify(res.user));
+          }
         }
 
         const roleStr = res.role === 'SUPER_ADMIN' ? 'superadmin' : res.role === 'STAFF' ? 'staff' : 'admin';
         const effectiveRole = isStaffPortal ? 'staff' : roleStr;
         setPassword(res.token);
         setRole(effectiveRole as any);
+        if (res.user) {
+          setCurrentUser(res.user);
+        }
         setIsAuthenticated(true);
         toast.success(`Welcome, ${res.user.name}!`);
 

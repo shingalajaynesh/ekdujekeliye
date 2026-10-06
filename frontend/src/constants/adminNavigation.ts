@@ -9,6 +9,9 @@ export type NormalAdminSection =
   | 'event_cards'
   | 'whatsapp'
   | 'whatsapp_inbox'
+  | 'whatsapp_broadcast'
+  | 'feedback'
+  | 'activities'
   | 'settings';
 
 export interface AdminNavItem {
@@ -56,6 +59,16 @@ export const NORMAL_ADMIN_NAVIGATION: AdminNavItem[] = [
     iconName: 'DollarSignIcon'
   },
   {
+    id: 'feedback',
+    label: 'Couples Feedback',
+    iconName: 'StarIcon'
+  },
+  {
+    id: 'activities',
+    label: 'Couple Activities',
+    iconName: 'ActivityIcon'
+  },
+  {
     id: 'event_cards',
     label: 'Event Cards (Frames)',
     gujaratiLabel: 'ઇવેન્ટ કાર્ડ્સ & એનાલિટિક્સ',
@@ -70,6 +83,11 @@ export const NORMAL_ADMIN_NAVIGATION: AdminNavItem[] = [
     id: 'whatsapp_inbox',
     label: 'Support Inbox',
     iconName: 'MessageSquareIcon'
+  },
+  {
+    id: 'whatsapp_broadcast',
+    label: 'Broadcast Campaigns',
+    iconName: 'SendIcon'
   },
   {
     id: 'settings',
