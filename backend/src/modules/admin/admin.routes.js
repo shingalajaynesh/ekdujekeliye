@@ -28,7 +28,7 @@ import {
   putStaffStatus,
   deleteStaff
 } from '../staff/staffUser.controller.js';
-import { requireAuth, requireSuperAuth } from '../../middleware/auth.js';
+import { requireAuth, requireSuperAuth, requireFeature } from '../../middleware/auth.js';
 
 export const adminRouter = Router();
 
@@ -59,8 +59,8 @@ adminRouter.get('/db-status', requireSuperAuth, getDbStatus);
 adminRouter.get('/audit/pass-views', requireSuperAuth, getPassViewAuditLogs);
 adminRouter.post('/clear-all-data', requireSuperAuth, clearAllData);
 
-// Operational Settings & Notifications
-adminRouter.get('/settings', requireAuth, getSettings);
+// Operational Settings & Notifications (Requires settings toggle ON for this number)
+adminRouter.get('/settings', requireFeature('settings'), getSettings);
 adminRouter.post('/settings', requireSuperAuth, updateSettings);
 adminRouter.get('/notifications', requireAuth, getNotifications);
 adminRouter.post('/notifications/dismiss', requireAuth, dismissNotification);
