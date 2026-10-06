@@ -899,7 +899,7 @@ export const getSubmissionsList = async (req, res) => {
       }
     }
     if (Object.keys(dateCondition).length > 0) {
-      if (paymentStatus === 'paid' || paymentStatus === 'captured') {
+      if (status === 'approved' || paymentStatus === 'paid' || paymentStatus === 'captured') {
         andConditions.push({
           $or: [
             { createdAt: dateCondition },

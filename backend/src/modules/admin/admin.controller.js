@@ -646,7 +646,10 @@ export const getAdminDashboardSummary = async (req, res) => {
         }
       }
       if (Object.keys(dateCondition).length > 0) {
-        matchFilter.createdAt = dateCondition;
+        matchFilter.$or = [
+          { createdAt: dateCondition },
+          { 'payment.paidAt': dateCondition }
+        ];
       }
     }
 

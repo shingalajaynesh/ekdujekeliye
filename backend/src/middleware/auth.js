@@ -212,7 +212,7 @@ export const requireStaffAuth = (req, res, next) => {
  */
 export const requireFeature = (featureName) => async (req, res, next) => {
   if (!req.user || !req.user.authenticated) {
-    return res.status(401).json({ error: 'Authentication required.' });
+    return requireAuth(req, res, () => requireFeature(featureName)(req, res, next));
   }
   if (req.user.role === 'SUPER_ADMIN') return next();
 
@@ -231,6 +231,19 @@ export const requireFeature = (featureName) => async (req, res, next) => {
     } catch {}
   } else if (req.user.features) {
     userFeatures = req.user.features;
+  }
+
+  // Master EVENT_ADMIN credentials fallback
+  if (!userFeatures && req.user.role === 'EVENT_ADMIN') {
+    userFeatures = {
+      scanner: true,
+      registrations: true,
+      vip_passes: true,
+      whatsapp: true,
+      whatsapp_inbox: true,
+      feedback: true,
+      settings: true
+    };
   }
 
   // Base desk: registrations allowed unless explicitly false
@@ -340,7 +353,7 @@ export const requireFinanceAccess = async (req, res, next) => {
  */
 export const requireAssignedEvent = (req, res, next) => {
   if (!req.user || !req.user.authenticated) {
-    return res.status(401).json({ error: 'Authentication required.' });
+    return requireAuth(req, res, () => requireAssignedEvent(req, res, next));
   }
   if (req.user.role === 'SUPER_ADMIN') return next();
 
