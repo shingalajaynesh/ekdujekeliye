@@ -38,7 +38,7 @@ const DEFAULT_LINKS = [
     url: 'https://heyjoin.me/e/ek-duje-ke-liye-jamnagar-by-manish-vaghasiya-02-oct-town-hall?source=direct',
     badge: 'Jamnagar • 2 Oct',
     icon: 'Calendar',
-    thumbnailUrl: '/images/linktree/jamnagar.jpg',
+    thumbnailUrl: '/images/linktree/surat.jpg',
     group: 'Gujarat Seminars',
     isActive: true,
     isHighlighted: false,
@@ -188,7 +188,7 @@ export async function getOrCreateBioLinkDoc() {
           link.url = 'https://heyjoin.me/e/ek-duje-ke-liye-jamnagar-by-manish-vaghasiya-02-oct-town-hall?source=direct';
           link.title = 'Ek Duje Ke Liye Jamnagar - 2 Oct 2026';
           link.badge = 'Jamnagar • 2 Oct';
-          link.thumbnailUrl = '/images/linktree/jamnagar.jpg';
+          link.thumbnailUrl = '/images/linktree/surat.jpg';
           link.subtitle = 'Town Hall Jamnagar by Manish Vaghasiya';
           link.group = 'Gujarat Seminars';
           modified = true;

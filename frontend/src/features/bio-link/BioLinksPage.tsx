@@ -70,7 +70,7 @@ const FALLBACK_DATA: BioLinkPublicData = {
       url: 'https://heyjoin.me/e/ek-duje-ke-liye-jamnagar-by-manish-vaghasiya-02-oct-town-hall?source=direct',
       badge: 'Jamnagar • 2 Oct',
       icon: 'Calendar',
-      thumbnailUrl: '/images/linktree/jamnagar.jpg',
+      thumbnailUrl: '/images/linktree/surat.jpg',
       group: 'Gujarat Seminars',
       isActive: true,
       isHighlighted: false,

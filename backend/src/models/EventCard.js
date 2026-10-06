@@ -48,7 +48,7 @@ export const EventCardSchema = new mongoose.Schema({
   frameImageUrl: {
     type: String,
     required: true,
-    default: '/images/ek-dooje-ke-liye-frame-cutout.png',
+    default: '/frame_template.png',
     trim: true
   },
   frameWidth: {

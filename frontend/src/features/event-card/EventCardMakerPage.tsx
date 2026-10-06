@@ -214,7 +214,7 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
       userOffsetY,
       userRotation,
       fitMode,
-      frameImageUrl: activeCard?.frameImageUrl || '/images/ek-dooje-ke-liye-frame-cutout.png',
+      frameImageUrl: activeCard?.frameImageUrl || '/frame_template.png',
       frameWidth: activeCard?.frameWidth,
       frameHeight: activeCard?.frameHeight,
       archGeometry: activeCard?.archGeometry,

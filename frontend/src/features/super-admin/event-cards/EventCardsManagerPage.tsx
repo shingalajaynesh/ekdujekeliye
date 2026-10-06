@@ -57,7 +57,7 @@ export function EventCardsManagerPage() {
   const [formVenue, setFormVenue] = useState<string>('');
   const [formCoachName, setFormCoachName] = useState<string>('Manish Vaghasiya');
   const [formBadgeText, setFormBadgeText] = useState<string>('Special Event Card');
-  const [formFrameImageUrl, setFormFrameImageUrl] = useState<string>('/images/ek-dooje-ke-liye-frame-cutout.png');
+  const [formFrameImageUrl, setFormFrameImageUrl] = useState<string>('/frame_template.png');
   const [formShareMessage, setFormShareMessage] = useState<string>('');
   const [formIsActive, setFormIsActive] = useState<boolean>(true);
   const [formIsDefault, setFormIsDefault] = useState<boolean>(false);
@@ -108,7 +108,7 @@ export function EventCardsManagerPage() {
     setFormVenue('');
     setFormCoachName('Manish Vaghasiya');
     setFormBadgeText('Special Event Card');
-    setFormFrameImageUrl('/images/ek-dooje-ke-liye-frame-cutout.png');
+    setFormFrameImageUrl('/frame_template.png');
     setFormShareMessage('');
     setFormIsActive(true);
     setFormIsDefault(cards.length === 0);
@@ -127,7 +127,7 @@ export function EventCardsManagerPage() {
     setFormVenue(card.venue || '');
     setFormCoachName(card.coachName || 'Manish Vaghasiya');
     setFormBadgeText(card.badgeText || 'Special Event Card');
-    setFormFrameImageUrl(card.frameImageUrl || '/images/ek-dooje-ke-liye-frame-cutout.png');
+    setFormFrameImageUrl(card.frameImageUrl || '/frame_template.png');
     setFormShareMessage(card.shareMessage || '');
     setFormIsActive(card.isActive);
     setFormIsDefault(card.isDefault);
@@ -451,11 +451,11 @@ export function EventCardsManagerPage() {
                           <div className="w-10 h-16 rounded-lg bg-stone-900 border border-stone-300 overflow-hidden relative shrink-0 shadow-2xs">
                             {/* Frame overlay */}
                             <img
-                              src={card.frameImageUrl || '/images/ek-dooje-ke-liye-frame-cutout.png'}
+                              src={card.frameImageUrl || '/frame_template.png'}
                               alt={card.title}
                               className="w-full h-full object-cover"
                               onError={(e) => {
-                                (e.target as HTMLImageElement).src = '/images/ek-dooje-ke-liye-frame-cutout.png';
+                                (e.target as HTMLImageElement).src = '/frame_template.png';
                               }}
                             />
                           </div>
@@ -760,11 +760,11 @@ export function EventCardsManagerPage() {
                   {/* Thumbnail Preview */}
                   <div className="w-20 h-32 rounded-lg bg-stone-900 border border-stone-300 overflow-hidden relative shrink-0 shadow-sm flex items-center justify-center">
                     <img
-                      src={formFrameImageUrl || '/images/ek-dooje-ke-liye-frame-cutout.png'}
+                      src={formFrameImageUrl || '/frame_template.png'}
                       alt="Frame preview"
                       className="w-full h-full object-contain"
                       onError={(e) => {
-                        (e.target as HTMLImageElement).src = '/images/ek-dooje-ke-liye-frame-cutout.png';
+                        (e.target as HTMLImageElement).src = '/frame_template.png';
                       }}
                     />
                   </div>
@@ -792,7 +792,7 @@ export function EventCardsManagerPage() {
                       {/* Presets */}
                       <button
                         type="button"
-                        onClick={() => setFormFrameImageUrl('/images/ek-dooje-ke-liye-frame-cutout.png')}
+                        onClick={() => setFormFrameImageUrl('/frame_template.png')}
                         className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] rounded-xl transition-colors cursor-pointer"
                         title="Use default Ek Dooje Ke Liye Frame template"
                       >
@@ -806,7 +806,7 @@ export function EventCardsManagerPage() {
                         type="text"
                         value={formFrameImageUrl}
                         onChange={(e) => setFormFrameImageUrl(e.target.value)}
-                        placeholder="/images/ek-dooje-ke-liye-frame-cutout.png"
+                        placeholder="/frame_template.png"
                         className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono text-slate-800 text-[11px] focus:border-purple-600 focus:ring-1 focus:ring-purple-600 outline-none bg-slate-50"
                       />
                       <p className="text-[10px] text-slate-400">

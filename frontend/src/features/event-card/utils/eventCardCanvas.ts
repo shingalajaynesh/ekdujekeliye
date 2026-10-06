@@ -83,7 +83,7 @@ const frameLoadPromises = new Map<string, Promise<HTMLImageElement>>();
  * Resolves frame overlay URL properly (handling backend uploads, absolute URLs, or local assets)
  */
 export function resolveFrameImageUrl(url?: string): string {
-  if (!url) return '/images/ek-dooje-ke-liye-frame-cutout.png';
+  if (!url) return '/frame_template.png';
   const trimmed = url.trim();
   if (
     trimmed.startsWith('data:') ||
@@ -99,7 +99,7 @@ export function resolveFrameImageUrl(url?: string): string {
   return trimmed;
 }
 
-export function loadFrameImage(rawUrl: string = '/images/ek-dooje-ke-liye-frame-cutout.png'): Promise<HTMLImageElement> {
+export function loadFrameImage(rawUrl: string = '/frame_template.png'): Promise<HTMLImageElement> {
   const url = resolveFrameImageUrl(rawUrl);
   const cached = frameImageCache.get(url);
   if (cached && cached.complete && cached.naturalWidth > 0) {
@@ -121,9 +121,9 @@ export function loadFrameImage(rawUrl: string = '/images/ek-dooje-ke-liye-frame-
     };
     img.onerror = () => {
       frameLoadPromises.delete(url);
-      if (url !== '/images/ek-dooje-ke-liye-frame-cutout.png') {
+      if (url !== '/frame_template.png') {
         console.warn(`[EventCard] Failed to load frame template from ${url}, falling back to default frame`);
-        loadFrameImage('/images/ek-dooje-ke-liye-frame-cutout.png')
+        loadFrameImage('/frame_template.png')
           .then(resolve)
           .catch(reject);
       } else {
@@ -149,7 +149,7 @@ export async function renderEventCard({
   userOffsetY = 0,
   userRotation = 0,
   fitMode = 'cover',
-  frameImageUrl = '/images/ek-dooje-ke-liye-frame-cutout.png',
+  frameImageUrl = '/frame_template.png',
   frameWidth = FRAME_WIDTH,
   frameHeight = FRAME_HEIGHT,
   archGeometry = ARCH_GEOMETRY,
