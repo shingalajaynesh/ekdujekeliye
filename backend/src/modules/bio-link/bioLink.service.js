@@ -5,13 +5,14 @@ import crypto from 'crypto';
 const DEFAULT_LINKS = [
   {
     id: 'link_parivarotsav',
-    title: 'પરિવારોત્સવ Events Links',
-    subtitle: 'Special family transformation & parenting sessions',
-    url: 'https://linktr.ee/parivarotsav',
-    badge: 'Parivarotsav',
+    title: 'Parivarotsav Rajkot - 7 Oct 2026',
+    subtitle: 'Hemugadhvi Hall, Tagore Road, Rajkot • 07 October',
+    url: 'https://wowsly.com/events/parivarotsav-in-rajkot/3401',
+    badge: 'Rajkot • 7 Oct',
     icon: 'Users',
-    thumbnailUrl: '/images/linktree/parivarotsav.jpg',
+    thumbnailUrl: '/images/linktree/parivarotsav_rajkot.jpeg',
     group: 'Family Programs',
+    city: 'Rajkot',
     isActive: true,
     isHighlighted: false,
     order: 0,
@@ -26,6 +27,7 @@ const DEFAULT_LINKS = [
     icon: 'Ticket',
     thumbnailUrl: '/images/linktree/surat.jpg',
     group: 'Grand Finale 2026',
+    city: 'Surat',
     isActive: true,
     isHighlighted: true,
     order: 1,
@@ -40,6 +42,7 @@ const DEFAULT_LINKS = [
     icon: 'Calendar',
     thumbnailUrl: '/images/linktree/surat.jpg',
     group: 'Gujarat Seminars',
+    city: 'Jamnagar',
     isActive: true,
     isHighlighted: false,
     order: 2,
@@ -54,6 +57,7 @@ const DEFAULT_LINKS = [
     icon: 'Calendar',
     thumbnailUrl: '/images/linktree/surat.jpg',
     group: 'Gujarat Seminars',
+    city: 'Ahmedabad',
     isActive: true,
     isHighlighted: false,
     order: 3,
@@ -68,9 +72,25 @@ const DEFAULT_LINKS = [
     icon: 'Calendar',
     thumbnailUrl: '/images/linktree/rajkot.png',
     group: 'Gujarat Seminars',
-    isActive: true,
+    city: 'Rajkot',
+    isActive: false,
     isHighlighted: false,
     order: 4,
+    clickCount: 0
+  },
+  {
+    id: 'link_rajkot_27oct_event',
+    title: 'Ek Duje Ke Liye ( RAJKOT 27-10-26 ) by SHREE AKSHAR EVENT',
+    subtitle: 'Pramukh Swami Auditorium, Raiya Road, Rajkot • 27 October',
+    url: 'https://wowsly.com/events/ek-duje-ke-liye-manish-vaghasiya/3546',
+    badge: 'Rajkot • 27 Oct',
+    icon: 'Calendar',
+    thumbnailUrl: '/images/linktree/d81b7198c.jpg',
+    group: 'Gujarat Seminars',
+    city: 'Rajkot',
+    isActive: true,
+    isHighlighted: false,
+    order: 5,
     clickCount: 0
   },
   {
@@ -82,9 +102,10 @@ const DEFAULT_LINKS = [
     icon: 'Calendar',
     thumbnailUrl: '/images/linktree/bhavnagar.png',
     group: 'Gujarat Seminars',
+    city: 'Bhavnagar',
     isActive: true,
     isHighlighted: false,
-    order: 5,
+    order: 6,
     clickCount: 0
   },
   {
@@ -96,9 +117,10 @@ const DEFAULT_LINKS = [
     icon: 'Calendar',
     thumbnailUrl: '/images/linktree/vadodara.jpg',
     group: 'Gujarat Seminars',
+    city: 'Vadodara',
     isActive: true,
     isHighlighted: false,
-    order: 6,
+    order: 7,
     clickCount: 0
   },
   {
@@ -110,9 +132,10 @@ const DEFAULT_LINKS = [
     icon: 'Sparkles',
     thumbnailUrl: '/logo.png',
     group: 'Special Initiatives',
+    city: 'All',
     isActive: true,
     isHighlighted: false,
-    order: 7,
+    order: 8,
     clickCount: 0
   },
   {
@@ -124,9 +147,10 @@ const DEFAULT_LINKS = [
     icon: 'Sparkles',
     thumbnailUrl: '/logo.png',
     group: 'Couple Assessment',
+    city: 'All',
     isActive: true,
     isHighlighted: false,
-    order: 8,
+    order: 9,
     clickCount: 0
   },
   {
@@ -138,9 +162,10 @@ const DEFAULT_LINKS = [
     icon: 'MessageCircle',
     thumbnailUrl: '/logo.png',
     group: 'Direct Support',
+    city: 'All',
     isActive: true,
     isHighlighted: false,
-    order: 9,
+    order: 10,
     clickCount: 0
   },
   {
@@ -152,9 +177,10 @@ const DEFAULT_LINKS = [
     icon: 'Globe',
     thumbnailUrl: '/logo.png',
     group: 'Official',
+    city: 'All',
     isActive: true,
     isHighlighted: false,
-    order: 10,
+    order: 11,
     clickCount: 0
   }
 ];
@@ -166,7 +192,7 @@ export async function getOrCreateBioLinkDoc() {
       slug: 'default',
       profileTitle: 'Ek Duje Ke Liye',
       profileTagline: 'by MANISH VAGHASIYA',
-      profileBio: 'एक दूજે के लिए ❤️ by \nMANISH VAGHASIYA\nપતિ-પત્ની કે બીચ પ્યાર, વિશ્વાસ ઔર\nમજબૂત રિશ્તે કી ગહરી સમજ।',
+      profileBio: 'एक दूજે કે लिए ❤️ by \nMANISH VAGHASIYA\nપતિ-પત્ની કે બીચ પ્યાર, વિશ્વાસ ઔર\nમજબૂત રિશ્તે કી ગહરી સમજ।',
       avatarUrl: '/logo.png',
       socialLinks: {
         instagram: 'https://instagram.com/ekdujekeliye01',
@@ -190,14 +216,6 @@ export async function getOrCreateBioLinkDoc() {
           link.badge = 'Jamnagar • 2 Oct';
           link.thumbnailUrl = '/images/linktree/surat.jpg';
           link.subtitle = 'Town Hall Jamnagar by Manish Vaghasiya';
-          link.group = 'Gujarat Seminars';
-          modified = true;
-        } else if (id.includes('rajkot') || title.includes('rajkot')) {
-          link.url = 'https://wowsly.com/events/ek-duje-ke-liye---06ᵗʰ-october-rajkot/3399';
-          link.title = 'Ek Duje Ke Liye ( RAJKOT 6-10-26 ) by 𝐒𝐀𝐏𝐏𝐇𝐈𝐑𝐄 𝐄𝐕𝐄𝐍𝐓𝐒';
-          link.badge = 'Rajkot • 6 Oct';
-          link.thumbnailUrl = '/images/linktree/rajkot.png';
-          link.subtitle = 'Rajkot • 06th October by Sapphire Events';
           link.group = 'Gujarat Seminars';
           modified = true;
         } else if (id.includes('bhavnagar') || title.includes('bhavnagar')) {
@@ -226,14 +244,93 @@ export async function getOrCreateBioLinkDoc() {
           modified = true;
         }
       }
-      // Upgrade missing thumbnails or outdated labels for core links
-      if (link.id === 'link_parivarotsav' && !link.thumbnailUrl) {
-        link.thumbnailUrl = '/images/linktree/parivarotsav.jpg';
+
+      // Deactivate outdated 6 Oct Rajkot seminar link
+      if ((link.url && (link.url.includes('3399') || link.url.includes('06ᵗʰ-october-rajkot'))) || link.id === 'link_rajkot_event') {
+        if (link.isActive) {
+          link.isActive = false;
+          modified = true;
+        }
+      }
+
+      // Migrate / upgrade Parivarotsav link
+      if (link.url === 'https://linktr.ee/parivarotsav' || link.id === 'link_parivarotsav') {
+        link.url = 'https://wowsly.com/events/parivarotsav-in-rajkot/3401';
+        link.title = 'Parivarotsav Rajkot - 7 Oct 2026';
+        link.subtitle = 'Hemugadhvi Hall, Tagore Road, Rajkot • 07 October';
+        link.badge = 'Rajkot • 7 Oct';
+        link.thumbnailUrl = '/images/linktree/parivarotsav_rajkot.jpeg';
+        link.icon = 'Users';
+        link.group = 'Family Programs';
+        link.city = 'Rajkot';
+        link.isActive = true;
         modified = true;
       }
+      if (link.id === 'link_parivarotsav_7oct' || (link.url && link.url.includes('3401'))) {
+        if (link.thumbnailUrl !== '/images/linktree/parivarotsav_rajkot.jpeg') {
+          link.thumbnailUrl = '/images/linktree/parivarotsav_rajkot.jpeg';
+          modified = true;
+        }
+        if (!link.isActive) {
+          link.isActive = true;
+          modified = true;
+        }
+      }
+
+      // Upgrade missing thumbnails or outdated labels for core links
       if ((link.id === 'link_grand_finale_2026' || link.id === 'link_surat_world_record') && (!link.thumbnailUrl || link.thumbnailUrl === '/logo.png')) {
         link.thumbnailUrl = '/images/linktree/surat.jpg';
         modified = true;
+      }
+    }
+
+    // Deduplicate any redundant 3401 links
+    const parivLinks = (doc.links || []).filter(l => (l.url || '').includes('3401'));
+    if (parivLinks.length > 1) {
+      let keepOne = false;
+      doc.links = doc.links.filter(l => {
+        if ((l.url || '').includes('3401')) {
+          if (!keepOne) {
+            keepOne = true;
+            return true;
+          }
+          return false;
+        }
+        return true;
+      });
+      modified = true;
+    }
+
+    // Ensure 27 Oct Rajkot event is present
+    const hasRajkot27Oct = (doc.links || []).some(l => (l.url || '').includes('3546') || l.id === 'link_rajkot_27oct_event');
+    if (!hasRajkot27Oct) {
+      doc.links.push({
+        id: 'link_rajkot_27oct_event',
+        title: 'Ek Duje Ke Liye ( RAJKOT 27-10-26 ) by SHREE AKSHAR EVENT',
+        subtitle: 'Pramukh Swami Auditorium, Raiya Road, Rajkot • 27 October',
+        url: 'https://wowsly.com/events/ek-duje-ke-liye-manish-vaghasiya/3546',
+        badge: 'Rajkot • 27 Oct',
+        icon: 'Calendar',
+        thumbnailUrl: '/images/linktree/d81b7198c.jpg',
+        group: 'RAJKOT EVENT',
+        city: 'Rajkot',
+        isActive: true,
+        isHighlighted: false,
+        order: 3,
+        clickCount: 0
+      });
+      modified = true;
+    } else {
+      const rk27 = doc.links.find(l => (l.url || '').includes('3546') || l.id === 'link_rajkot_27oct_event');
+      if (rk27) {
+        if (rk27.thumbnailUrl !== '/images/linktree/d81b7198c.jpg') {
+          rk27.thumbnailUrl = '/images/linktree/d81b7198c.jpg';
+          modified = true;
+        }
+        if (!rk27.isActive) {
+          rk27.isActive = true;
+          modified = true;
+        }
       }
     }
 
@@ -258,6 +355,7 @@ export async function getOrCreateBioLinkDoc() {
     }
 
     if (modified) {
+      doc.markModified('links');
       await doc.save();
     }
   }

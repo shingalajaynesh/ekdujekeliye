@@ -39,12 +39,12 @@ const FALLBACK_DATA: BioLinkPublicData = {
   links: [
     {
       id: 'default_parivarotsav',
-      title: 'પરિવારોત્સવ Events Links',
-      subtitle: 'Special family transformation & parenting sessions',
-      url: 'https://linktr.ee/parivarotsav',
-      badge: 'Parivarotsav',
+      title: 'Parivarotsav Rajkot - 7 Oct 2026',
+      subtitle: 'Hemugadhvi Hall, Tagore Road, Rajkot • 07 October',
+      url: 'https://wowsly.com/events/parivarotsav-in-rajkot/3401',
+      badge: 'Rajkot • 7 Oct',
       icon: 'Users',
-      thumbnailUrl: '/images/linktree/parivarotsav.jpg',
+      thumbnailUrl: '/images/linktree/parivarotsav_rajkot.jpeg',
       group: 'Family Programs',
       isActive: true,
       isHighlighted: false,
@@ -98,9 +98,22 @@ const FALLBACK_DATA: BioLinkPublicData = {
       icon: 'Calendar',
       thumbnailUrl: '/images/linktree/rajkot.png',
       group: 'Gujarat Seminars',
-      isActive: true,
+      isActive: false,
       isHighlighted: false,
       order: 4
+    },
+    {
+      id: 'default_rajkot_27oct_event',
+      title: 'Ek Duje Ke Liye ( RAJKOT 27-10-26 ) by SHREE AKSHAR EVENT',
+      subtitle: 'Pramukh Swami Auditorium, Raiya Road, Rajkot • 27 October',
+      url: 'https://wowsly.com/events/ek-duje-ke-liye-manish-vaghasiya/3546',
+      badge: 'Rajkot • 27 Oct',
+      icon: 'Calendar',
+      thumbnailUrl: '/images/linktree/d81b7198c.jpg',
+      group: 'Gujarat Seminars',
+      isActive: true,
+      isHighlighted: false,
+      order: 5
     },
     {
       id: 'default_bhavnagar_event',
@@ -113,7 +126,7 @@ const FALLBACK_DATA: BioLinkPublicData = {
       group: 'Gujarat Seminars',
       isActive: true,
       isHighlighted: false,
-      order: 5
+      order: 6
     },
     {
       id: 'default_vadodara_event',
@@ -126,7 +139,7 @@ const FALLBACK_DATA: BioLinkPublicData = {
       group: 'Gujarat Seminars',
       isActive: true,
       isHighlighted: false,
-      order: 6
+      order: 7
     },
     {
       id: 'default_event_cards',
@@ -139,7 +152,7 @@ const FALLBACK_DATA: BioLinkPublicData = {
       group: 'Special Initiatives',
       isActive: true,
       isHighlighted: false,
-      order: 7
+      order: 8
     },
     {
       id: 'default_quiz',
@@ -152,7 +165,7 @@ const FALLBACK_DATA: BioLinkPublicData = {
       group: 'Couple Assessment',
       isActive: true,
       isHighlighted: false,
-      order: 8
+      order: 9
     },
     {
       id: 'default_whatsapp',
@@ -165,7 +178,7 @@ const FALLBACK_DATA: BioLinkPublicData = {
       group: 'Direct Support',
       isActive: true,
       isHighlighted: false,
-      order: 9
+      order: 10
     },
     {
       id: 'default_website',
@@ -178,7 +191,7 @@ const FALLBACK_DATA: BioLinkPublicData = {
       group: 'Official',
       isActive: true,
       isHighlighted: false,
-      order: 10
+      order: 11
     }
   ]
 };
@@ -278,8 +291,11 @@ export function BioLinksPage() {
     bioLinkApi.recordClick(link.id);
   };
 
-  // Group links by their section group
-  const groupedLinks = data.links.reduce<Record<string, BioLinkItem[]>>((acc, item) => {
+  // Filter active links
+  const activeLinks = (data.links || []).filter((link) => link.isActive !== false);
+
+  // Group active links by their section group
+  const groupedLinks = activeLinks.reduce<Record<string, BioLinkItem[]>>((acc, item) => {
     const groupName = item.group || 'Links';
     if (!acc[groupName]) acc[groupName] = [];
     acc[groupName].push(item);
@@ -433,7 +449,7 @@ export function BioLinksPage() {
               </div>
             ))
           ) : (
-            data.links.map((link) => (
+            activeLinks.map((link) => (
               <LinktreePillButton
                 key={link.id}
                 link={link}
