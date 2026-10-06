@@ -75,6 +75,7 @@ export const metadata: Metadata = {
 import { ToastProvider } from "@/components/ui/ToastProvider";
 import { PwaManager } from "@/components/pwa/PwaManager";
 import { ManishVoiceProvider } from "@/context/ManishVoiceContext";
+import { MetaPixel } from "@/components/analytics/MetaPixel";
 
 export default function RootLayout({
   children,
@@ -89,6 +90,7 @@ export default function RootLayout({
       className={`${plusJakartaSans.variable} ${notoSansGujarati.variable} ${playfairDisplay.variable} h-full antialiased light`}
     >
       <body className="min-h-full flex flex-col font-sans bg-[#FAF9F6] text-stone-900 selection:bg-rose-500/20 selection:text-rose-900" style={{ colorScheme: 'light' }}>
+        <MetaPixel />
         <ToastProvider />
         <PwaManager />
         <ManishVoiceProvider>

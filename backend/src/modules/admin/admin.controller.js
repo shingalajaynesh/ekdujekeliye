@@ -745,7 +745,6 @@ export const getAdminDashboardSummary = async (req, res) => {
       { $sort: { total: -1 } }
     ];
 
-    const timelineLimit = (dateRange === '30d' || dateRange === 'last_30_days' || dateRange === 'this_month') ? 30 : (dateRange === '7d' || dateRange === 'last_7_days') ? 7 : 14;
     const timelineAggregationPipeline = [
       { $match: matchFilter },
       {
@@ -755,8 +754,7 @@ export const getAdminDashboardSummary = async (req, res) => {
           approved: { $sum: { $cond: [{ $eq: ['$status', 'approved'] }, 1, 0] } }
         }
       },
-      { $sort: { _id: 1 } },
-      { $limit: timelineLimit }
+      { $sort: { _id: 1 } }
     ];
 
     const cityAggregationPipeline = [
@@ -921,7 +919,7 @@ export const getAdminDashboardSummary = async (req, res) => {
         existing.approved += (t.approved || 0);
         combinedTimelineMap.set(t._id, existing);
       });
-      timelineAggList = Array.from(combinedTimelineMap.values()).sort((a, b) => a._id.localeCompare(b._id)).slice(-timelineLimit);
+      timelineAggList = Array.from(combinedTimelineMap.values()).sort((a, b) => a._id.localeCompare(b._id));
 
       const combinedCityMap = new Map();
       [...(primCity || []), ...(octCity || [])].forEach((c) => {
@@ -1073,11 +1071,71 @@ export const getAdminDashboardSummary = async (req, res) => {
     const photosMissing = s.missingPhotos || 0;
     const photosUploaded = Math.max(0, (s.total || 0) - photosMissing);
 
-    const timeline = (timelineAggList || []).map((t) => ({
-      date: t._id,
-      total: t.total || 0,
-      approved: t.approved || 0
-    }));
+    const rawTimelineMap = new Map();
+    (timelineAggList || []).forEach((t) => {
+      if (t._id) rawTimelineMap.set(t._id, { total: t.total || 0, approved: t.approved || 0 });
+    });
+
+    const istNow = new Date();
+    const istToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(istNow);
+
+    let timeline = [];
+    if (rawTimelineMap.size > 0 || (dateRange && dateRange !== 'all')) {
+      let endDateStr = istToday;
+      if (rawTimelineMap.size > 0) {
+        const latestDataDate = Array.from(rawTimelineMap.keys()).reduce((max, d) => (d > max ? d : max), istToday);
+        if (latestDataDate > endDateStr) {
+          endDateStr = latestDataDate;
+        }
+      }
+
+      let startDateStr = istToday;
+      if (dateRange === '7d' || dateRange === 'last_7_days') {
+        const d = new Date(new Date(`${istToday}T00:00:00+05:30`).getTime() - 6 * 86400000);
+        startDateStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
+      } else if (dateRange === '30d' || dateRange === 'last_30_days') {
+        const d = new Date(new Date(`${istToday}T00:00:00+05:30`).getTime() - 29 * 86400000);
+        startDateStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
+      } else if (dateRange === 'this_month') {
+        const [yr, mo] = istToday.split('-');
+        startDateStr = `${yr}-${mo}-01`;
+      } else if (dateRange === 'today') {
+        startDateStr = istToday;
+        endDateStr = istToday;
+      } else if (dateRange === 'yesterday') {
+        const d = new Date(new Date(`${istToday}T00:00:00+05:30`).getTime() - 86400000);
+        const yStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
+        startDateStr = yStr;
+        endDateStr = yStr;
+      } else if (startDate || endDate) {
+        if (startDate) startDateStr = String(startDate).split('T')[0];
+        if (endDate) endDateStr = String(endDate).split('T')[0];
+      } else if (rawTimelineMap.size > 0) {
+        const sortedDates = Array.from(rawTimelineMap.keys()).sort();
+        startDateStr = sortedDates[0];
+      }
+
+      const [sY, sM, sD] = startDateStr.split('-').map(Number);
+      const [eY, eM, eD] = endDateStr.split('-').map(Number);
+      const currDate = new Date(Date.UTC(sY, sM - 1, sD));
+      const stopDate = new Date(Date.UTC(eY, eM - 1, eD));
+
+      let safetyCount = 0;
+      while (currDate <= stopDate && safetyCount < 366) {
+        const y = currDate.getUTCFullYear();
+        const m = String(currDate.getUTCMonth() + 1).padStart(2, '0');
+        const d = String(currDate.getUTCDate()).padStart(2, '0');
+        const dStr = `${y}-${m}-${d}`;
+        const item = rawTimelineMap.get(dStr);
+        timeline.push({
+          date: dStr,
+          total: item ? (item.total || 0) : 0,
+          approved: item ? (item.approved || 0) : 0
+        });
+        currDate.setUTCDate(currDate.getUTCDate() + 1);
+        safetyCount++;
+      }
+    }
 
     const cityTotal = (cityAggList || []).reduce((acc, c) => acc + (c.count || 0), 0);
     const cityStats = (cityAggList || []).map((c) => ({
