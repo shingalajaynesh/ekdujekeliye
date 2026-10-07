@@ -1341,14 +1341,23 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
                         )}
                       </td>
                       <td className="py-2.5 px-3.5 whitespace-nowrap">
-                        <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${sub.paymentStatus === 'captured'
-                              ? 'bg-emerald-50 text-[#047857] border border-emerald-200'
-                              : 'bg-amber-50 text-[#D97706] border border-amber-200'
-                            }`}
-                        >
-                          {sub.paymentStatus === 'captured' ? 'Captured' : 'Pending'}
-                        </span>
+                        {(() => {
+                          const isCaptured = sub.paymentStatus === 'captured' || sub.paymentStatus === 'paid' || sub.status === 'approved' || Boolean(sub.isVip);
+                          const isFailed = sub.paymentStatus === 'failed';
+                          return (
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${
+                                isCaptured
+                                  ? 'bg-emerald-50 text-[#047857] border border-emerald-200'
+                                  : isFailed
+                                    ? 'bg-rose-50 text-[#9F1239] border border-rose-200'
+                                    : 'bg-amber-50 text-[#D97706] border border-amber-200'
+                              }`}
+                            >
+                              {isCaptured ? 'Captured' : isFailed ? 'Failed' : 'Pending'}
+                            </span>
+                          );
+                        })()}
                       </td>
                       <td className="py-2.5 px-3.5 whitespace-nowrap">
                         <span

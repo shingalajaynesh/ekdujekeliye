@@ -202,37 +202,110 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           </nav>
         </div>
 
-        {/* Sidebar Footer with Active Role & Log Out */}
-        <div className="p-4 sm:p-5 border-t border-slate-200 space-y-3 bg-slate-50/50">
-          <div className="flex items-center gap-3">
-            <div
-              className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs flex-shrink-0 ${
-                isSuperAdmin
-                  ? 'bg-purple-100 border border-purple-300 text-purple-800'
-                  : role === 'staff'
-                  ? 'bg-emerald-100 border border-emerald-300 text-emerald-800'
-                  : 'bg-rose-100 border border-rose-200 text-rose-700'
-              }`}
-            >
-              {role === 'superadmin' ? 'SA' : role === 'staff' ? 'ST' : 'EA'}
+        {/* Sidebar Footer with Active Role, User Identity & Log Out */}
+        {(() => {
+          const userPhone = currentUser?.phone || (() => {
+            if (typeof window !== 'undefined') {
+              return safeLocalStorage.getItem('edkl_staff_phone') || null;
+            }
+            return null;
+          })();
+
+          const userName = currentUser?.name || (() => {
+            if (typeof window !== 'undefined') {
+              return safeLocalStorage.getItem('edkl_staff_name') || null;
+            }
+            return null;
+          })();
+
+          const isMobileLogin = Boolean(userPhone);
+
+          const formattedPhone = userPhone
+            ? (() => {
+                const digits = String(userPhone).replace(/\D/g, '').slice(-10);
+                return digits.length === 10
+                  ? `+91 ${digits.slice(0, 5)} ${digits.slice(5)}`
+                  : String(userPhone);
+              })()
+            : null;
+
+          const roleTitle = isSuperAdmin || role === 'superadmin'
+            ? 'Super Admin'
+            : role === 'staff'
+            ? 'Staff Desk'
+            : 'Event Admin';
+
+          const avatarInitials = isMobileLogin && userName
+            ? userName
+                .split(' ')
+                .filter(Boolean)
+                .slice(0, 2)
+                .map((w: string) => w[0].toUpperCase())
+                .join('') || (isSuperAdmin ? 'SA' : role === 'staff' ? 'ST' : 'EA')
+            : (isSuperAdmin ? 'SA' : role === 'staff' ? 'ST' : 'EA');
+
+          return (
+            <div className="p-3.5 sm:p-4 border-t border-slate-200 space-y-2.5 bg-slate-50/70">
+              <div className="flex items-start gap-2.5">
+                <div
+                  className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs flex-shrink-0 shadow-2xs mt-0.5 ${
+                    isSuperAdmin
+                      ? 'bg-purple-100 border border-purple-300 text-purple-800'
+                      : role === 'staff'
+                      ? 'bg-emerald-100 border border-emerald-300 text-emerald-800'
+                      : 'bg-rose-100 border border-rose-200 text-rose-700'
+                  }`}
+                >
+                  {avatarInitials}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <p className="text-xs font-extrabold text-slate-800 truncate" title={userName || roleTitle}>
+                      {userName || roleTitle}
+                    </p>
+                    <span
+                      className={`text-[9px] font-black uppercase px-1.5 py-0.2 rounded border ${
+                        isSuperAdmin
+                          ? 'bg-purple-100 border-purple-200 text-purple-700'
+                          : role === 'staff'
+                          ? 'bg-emerald-100 border-emerald-200 text-emerald-700'
+                          : 'bg-rose-100 border-rose-200 text-rose-700'
+                      }`}
+                    >
+                      {isSuperAdmin ? 'Super Admin' : role === 'staff' ? 'Staff' : 'Admin'}
+                    </span>
+                  </div>
+
+                  {isMobileLogin && formattedPhone ? (
+                    <div className="flex flex-col gap-0.5 mt-0.5">
+                      <span className="text-[11px] font-mono font-semibold text-slate-700 block truncate">
+                        {formattedPhone}
+                      </span>
+                      <span className="text-[9.5px] text-emerald-700 font-bold flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block animate-pulse" />
+                        Mobile Login (OTP)
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="mt-0.5">
+                      <span className="text-[10px] text-amber-800 font-bold flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500 inline-block" />
+                        Static Password Login
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+              <button
+                onClick={logout}
+                className="w-full h-9 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 font-bold rounded-xl text-xs transition-all border border-red-200 flex items-center justify-center gap-2 cursor-pointer min-h-[36px]"
+              >
+                <LogOutIcon className="w-3.5 h-3.5 flex-shrink-0" />
+                <span className="whitespace-nowrap">Log Out</span>
+              </button>
             </div>
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-slate-800 capitalize truncate">
-                {role === 'superadmin' ? 'Super Admin' : role === 'staff' ? 'Staff Desk' : 'Event Admin'}
-              </p>
-              <span className="text-[10px] text-slate-500 font-medium block">
-                {role === 'staff' ? 'Gate Operations' : 'Active Session'}
-              </span>
-            </div>
-          </div>
-          <button
-            onClick={logout}
-            className="w-full h-10 py-2 bg-red-50 hover:bg-red-100 text-red-700 font-bold rounded-xl text-xs transition-all border border-red-200 flex items-center justify-center gap-2 cursor-pointer min-h-[40px]"
-          >
-            <LogOutIcon className="w-3.5 h-3.5 flex-shrink-0" />
-            <span className="whitespace-nowrap">Log Out</span>
-          </button>
-        </div>
+          );
+        })()}
       </aside>
 
       {/* Mobile & Tablet Backdrop Overlay */}

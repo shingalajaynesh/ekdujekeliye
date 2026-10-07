@@ -40,7 +40,8 @@ const SuperAdminAppContent = () => {
     setRole,
     activeSection,
     logout,
-    refreshPrograms
+    refreshPrograms,
+    setCurrentUser
   } = useAdmin();
 
   const [checkingAuth, setCheckingAuth] = useState(true);
@@ -80,6 +81,7 @@ const SuperAdminAppContent = () => {
               setRole('superadmin');
               setIsAuthenticated(true);
               setLockedUser(res.user);
+              setCurrentUser(res.user);
 
               // Check 24-hour fast lock window
               const nowSeconds = Math.floor(Date.now() / 1000);
@@ -93,6 +95,8 @@ const SuperAdminAppContent = () => {
                 if (res.user.phone) localStorage.setItem('edkl_staff_phone', res.user.phone);
                 if (res.user.name) localStorage.setItem('edkl_staff_name', res.user.name);
                 if (res.user.role) localStorage.setItem('edkl_staff_role', res.user.role);
+                localStorage.setItem('edkl_current_user', JSON.stringify(res.user));
+                sessionStorage.setItem('edkl_current_user', JSON.stringify(res.user));
               }
 
               setCheckingAuth(false);
@@ -118,6 +122,13 @@ const SuperAdminAppContent = () => {
             setPassword(savedPass);
             setRole('superadmin');
             setIsAuthenticated(true);
+            setCurrentUser(null);
+            if (typeof window !== 'undefined') {
+              localStorage.removeItem('edkl_staff_phone');
+              localStorage.removeItem('edkl_staff_name');
+              localStorage.removeItem('edkl_current_user');
+              sessionStorage.removeItem('edkl_current_user');
+            }
             sessionStorage.setItem('superAdminPassword', savedPass);
             sessionStorage.setItem('superAdminRole', 'superadmin');
             sessionStorage.setItem('adminPassword', savedPass);

@@ -93,6 +93,8 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
           localStorage.removeItem('edkl_staff_phone');
           localStorage.removeItem('edkl_staff_role');
           localStorage.removeItem('edkl_staff_name');
+          localStorage.removeItem('edkl_current_user');
+          sessionStorage.removeItem('edkl_current_user');
           clearApiClientCache();
 
           if (isExplicitSuper || res.role === 'superadmin') {
@@ -109,6 +111,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
           }
         }
 
+        setCurrentUser(null);
         setPassword(cleanPass);
         setRole(effectiveRole);
         setIsAuthenticated(true);

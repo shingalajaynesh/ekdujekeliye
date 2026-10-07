@@ -825,7 +825,7 @@ export const getAdminDashboardSummary = async (req, res) => {
         TargetReg.find(matchFilter)
           .sort({ _id: -1 })
           .limit(6)
-          .select('inquiryId coupleName partner1Name partner2Name husbandName wifeName surname phoneNumber city status paymentStatus attendance createdAt programId isVip zoneName couplePhoto')
+          .select('inquiryId coupleName partner1Name partner2Name husbandName wifeName surname phoneNumber city status payment paymentStatus attendance createdAt programId isVip zoneName couplePhoto')
           .lean(),
         activeEventsPromise
       ]);
@@ -844,7 +844,7 @@ export const getAdminDashboardSummary = async (req, res) => {
         Registration.find(matchFilter)
           .sort({ _id: -1 })
           .limit(6)
-          .select('inquiryId coupleName partner1Name partner2Name husbandName wifeName surname phoneNumber city status paymentStatus attendance createdAt programId isVip zoneName couplePhoto')
+          .select('inquiryId coupleName partner1Name partner2Name husbandName wifeName surname phoneNumber city status payment paymentStatus attendance createdAt programId isVip zoneName couplePhoto')
           .lean(),
         activeEventsPromise
       ]);
@@ -872,12 +872,12 @@ export const getAdminDashboardSummary = async (req, res) => {
         shouldQueryPrimary ? Registration.find(matchFilter)
           .sort({ _id: -1 })
           .limit(6)
-          .select('inquiryId coupleName partner1Name partner2Name husbandName wifeName surname phoneNumber city status paymentStatus attendance createdAt programId isVip zoneName couplePhoto')
+          .select('inquiryId coupleName partner1Name partner2Name husbandName wifeName surname phoneNumber city status payment paymentStatus attendance createdAt programId isVip zoneName couplePhoto')
           .lean() : Promise.resolve([]),
         shouldQueryMega ? oct25Reg.find(matchFilter)
           .sort({ _id: -1 })
           .limit(6)
-          .select('inquiryId coupleName partner1Name partner2Name husbandName wifeName surname phoneNumber city status paymentStatus attendance createdAt programId isVip zoneName couplePhoto')
+          .select('inquiryId coupleName partner1Name partner2Name husbandName wifeName surname phoneNumber city status payment paymentStatus attendance createdAt programId isVip zoneName couplePhoto')
           .lean().catch(() => []) : Promise.resolve([]),
         activeEventsPromise
       ]);
@@ -934,6 +934,16 @@ export const getAdminDashboardSummary = async (req, res) => {
       recentSubmissions = combinedRecent.slice(0, 6);
       activeEvents = eventsList;
     }
+
+    recentSubmissions = (recentSubmissions || []).map((sub) => {
+      if (!sub) return sub;
+      const isPaid = sub.payment?.status === 'captured' || sub.status === 'approved' || Boolean(sub.isVip);
+      const paymentStatus = isPaid ? 'captured' : (sub.payment?.status === 'failed' ? 'failed' : 'pending');
+      return {
+        ...sub,
+        paymentStatus
+      };
+    });
 
     const s = statsList[0] || { total: 0, approved: 0, pending: 0, inquiry: 0, rejected: 0, present: 0, vipTotal: 0, vipApproved: 0, regularTotal: 0, regularApproved: 0, missingPhotos: 0 };
     const eventCapacity = selectedEventObj?.capacity || 1000;

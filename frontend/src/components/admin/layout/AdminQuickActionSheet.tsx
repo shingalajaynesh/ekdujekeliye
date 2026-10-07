@@ -478,8 +478,92 @@ export const AdminQuickActionSheet: React.FC<AdminQuickActionSheetProps> = ({
           </div>
         )}
 
+        {/* Section: User Profile & Session Type */}
+        {(() => {
+          const userPhone = currentUser?.phone || (() => {
+            if (typeof window !== 'undefined') {
+              return safeLocalStorage.getItem('edkl_staff_phone') || null;
+            }
+            return null;
+          })();
+
+          const userName = currentUser?.name || (() => {
+            if (typeof window !== 'undefined') {
+              return safeLocalStorage.getItem('edkl_staff_name') || null;
+            }
+            return null;
+          })();
+
+          const isMobileLogin = Boolean(userPhone);
+
+          const formattedPhone = userPhone
+            ? (() => {
+                const digits = String(userPhone).replace(/\D/g, '').slice(-10);
+                return digits.length === 10
+                  ? `+91 ${digits.slice(0, 5)} ${digits.slice(5)}`
+                  : String(userPhone);
+              })()
+            : null;
+
+          const roleTitle = isSuperAdmin || role === 'superadmin' ? 'Super Admin' : role === 'staff' ? 'Staff Desk' : 'Event Admin';
+
+          const avatarInitials = isMobileLogin && userName
+            ? userName
+                .split(' ')
+                .filter(Boolean)
+                .slice(0, 2)
+                .map((w: string) => w[0].toUpperCase())
+                .join('') || (isSuperAdmin ? 'SA' : role === 'staff' ? 'ST' : 'EA')
+            : (isSuperAdmin ? 'SA' : role === 'staff' ? 'ST' : 'EA');
+
+          return (
+            <div className="mt-3.5 p-2.5 bg-stone-50 border border-stone-200/90 rounded-2xl flex items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div
+                  className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs flex-shrink-0 shadow-2xs ${
+                    isSuperAdmin
+                      ? 'bg-purple-100 border border-purple-300 text-purple-800'
+                      : role === 'staff'
+                      ? 'bg-emerald-100 border border-emerald-300 text-emerald-800'
+                      : 'bg-rose-100 border border-rose-200 text-rose-700'
+                  }`}
+                >
+                  {avatarInitials}
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <p className="text-xs font-bold text-stone-900 truncate">
+                      {userName || roleTitle}
+                    </p>
+                    <span
+                      className={`text-[8.5px] font-black uppercase px-1.5 py-0.2 rounded border ${
+                        isSuperAdmin
+                          ? 'bg-purple-100 border-purple-200 text-purple-700'
+                          : role === 'staff'
+                          ? 'bg-emerald-100 border-emerald-200 text-emerald-700'
+                          : 'bg-rose-100 border-rose-200 text-rose-700'
+                      }`}
+                    >
+                      {isSuperAdmin ? 'SA' : role === 'staff' ? 'Staff' : 'Admin'}
+                    </span>
+                  </div>
+                  {isMobileLogin && formattedPhone ? (
+                    <span className="text-[10px] font-mono text-stone-600 font-semibold block truncate">
+                      {formattedPhone} • Mobile OTP
+                    </span>
+                  ) : (
+                    <span className="text-[10px] text-amber-800 font-medium block">
+                      Static Password Login
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
         {/* Section: Full Navigation Drawer Trigger & Sign Out */}
-        <div className="mt-4 pt-3 border-t border-stone-100 flex items-center gap-2">
+        <div className="mt-3 pt-3 border-t border-stone-100 flex items-center gap-2">
           <button
             type="button"
             onClick={() => {

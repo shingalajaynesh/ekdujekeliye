@@ -118,6 +118,11 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
             setPassword(savedPass);
             setRole(effectiveRole);
             setIsAuthenticated(true);
+            setCurrentUser(null);
+            if (typeof window !== 'undefined') {
+              localStorage.removeItem('edkl_current_user');
+              sessionStorage.removeItem('edkl_current_user');
+            }
             sessionStorage.setItem(storageKey, savedPass);
             sessionStorage.setItem(roleKey, effectiveRole);
           }
