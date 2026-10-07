@@ -594,6 +594,37 @@ export class RegistrationService {
       }
     }
 
+    // Auto-archive any previous rejected registration for this couple or phone on this event
+    // so it doesn't create duplicate entries in the active admin registrations list
+    try {
+      const escapeStr = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      await RegModel.updateMany(
+        {
+          _id: { $ne: newRegistration._id },
+          ...eventFilter,
+          $or: [
+            phoneFilter,
+            ...(hNameTrimmed && wNameTrimmed && sNameTrimmed ? [{
+              husbandName: { $regex: new RegExp(`^${escapeStr(hNameTrimmed)}$`, 'i') },
+              wifeName: { $regex: new RegExp(`^${escapeStr(wNameTrimmed)}$`, 'i') },
+              surname: { $regex: new RegExp(`^${escapeStr(sNameTrimmed)}$`, 'i') }
+            }] : [])
+          ],
+          status: 'rejected',
+          isDeleted: { $ne: true }
+        },
+        {
+          $set: {
+            isDeleted: true,
+            deletedAt: new Date(),
+            rejectionReason: `Superseded by re-registration (${newRegistration.inquiryId})`
+          }
+        }
+      );
+    } catch (archiveErr) {
+      console.warn(`[RegistrationService] Could not auto-archive prior rejected registration:`, archiveErr.message);
+    }
+
     const isEarlyRegistration = Boolean(program.isPaymentEnabled === false || program.earlyRegistrationMode === true || program.communicationsEnabled === false);
 
     const customerName = `${husbandName || ''} & ${wifeName || ''}`.trim() || 'Valued Couple';
