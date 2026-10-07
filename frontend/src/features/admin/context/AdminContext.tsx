@@ -116,7 +116,7 @@ function parseSectionFromUrl(): AdminSection | null {
   const secParam = (urlParams.get('section') || urlParams.get('tab') || '').toLowerCase().trim();
   if (!secParam) return null;
   if (secParam === 'vip' || secParam === 'vip_passes' || secParam === 'vip-passes') return 'vip_passes';
-  if (secParam === 'team100' || secParam === 'team-100' || secParam === 'scoreboard') return 'team100';
+  // if (secParam === 'team100' || secParam === 'team-100' || secParam === 'scoreboard') return 'team100';
   if (secParam === 'registrations') return 'registrations';
   if (secParam === 'programs' || secParam === 'events') return 'programs';
   if (secParam === 'scanner') return 'scanner';
