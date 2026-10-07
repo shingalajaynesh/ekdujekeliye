@@ -1,0 +1,1091 @@
+[
+  {
+    "index": 1,
+    "date": "01-Sep-2026",
+    "txn_amount": 70000.0,
+    "closing_balance": 864877.18,
+    "utr": "624400690224",
+    "raw": "RMB2026090100062368859167 IMP P2A 624400690224 70000.00 864877.18 0449010 - SOHILHARUNBHAIS - IOBA0000449 - HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 2,
+    "date": "01-Sep-2026",
+    "txn_amount": 10000.0,
+    "closing_balance": 874877.18,
+    "utr": "348150240183",
+    "raw": "UPIFIN202609010210468792714091076 UPI REF NO 10000.00 874877.18 348150240183 P2M- ASHISHKUMAR BHARATBH-PAYMENT FROM-BARB0BGGBXX- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 3,
+    "date": "01-Sep-2026",
+    "txn_amount": 14312.63,
+    "closing_balance": 889189.81,
+    "utr": "661020563952",
+    "raw": "UPIFIN202609010213013172714091745 UPI REF NO 14312.63 889189.81 661020563952 P2M- YUVRAJSINH HIMATSINH-UPI- CNRB0000033- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 4,
+    "date": "01-Sep-2026",
+    "txn_amount": 40000.0,
+    "closing_balance": 929189.81,
+    "utr": "661047502950",
+    "raw": "UPIFIN202609011050244652714478343 UPI REF NO 40000.00 929189.81 661047502950 P2M- DODIYA RAVIBHAI KANT-PAID VIA NAV- BARB0BGGBXX- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 5,
+    "date": "01-Sep-2026",
+    "txn_amount": 7912.43,
+    "closing_balance": 937102.24,
+    "utr": "004575825155",
+    "raw": "UPIFIN202609011126525722714543488 UPI REF NO 7912.43 937102.24 004575825155 P2M- RAHIMBHAI AGARIYA- PAID VIA NAV- CNRB0000033- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 6,
+    "date": "01-Sep-2026",
+    "txn_amount": 4000.0,
+    "closing_balance": 941102.24,
+    "utr": "268280103686",
+    "raw": "UPIFIN202609011214442652714628177 UPI REF NO 4000.00 941102.24 268280103686 P2M- MAKWANA ALPABEN VIKR-PAYMENT FROM- BARB0DBPANA- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 7,
+    "date": "01-Sep-2026",
+    "txn_amount": 50000.0,
+    "closing_balance": 991102.24,
+    "utr": "128847012534",
+    "raw": "UPIFIN202609011428202732714886253 UPI REF NO 50000.00 991102.24 128847012534 P2M- PANUBHAI SAKURBHAI S-UPI-BDBL0001862- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 8,
+    "date": "01-Sep-2026",
+    "txn_amount": 45304.0,
+    "closing_balance": 945798.24,
+    "utr": null,
+    "raw": "3c38df43-966a-48b3- BBPS 4FE5E3E9A662 45304.00 945798.24 a943-4fe5e3e9a662 9275193111 SARMALI IMRANBHAI RBLBANKCREDITCARD HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 9,
+    "date": "01-Sep-2026",
+    "txn_amount": 80000.0,
+    "closing_balance": 865798.24,
+    "utr": null,
+    "raw": "f8106c28-2367-4ae2-9289-5dfb4dc97060 BBPS 5DFB4DC97060 80000.00 865798.24 9428661512 AXISBANKCREDITCARD HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 10,
+    "date": "01-Sep-2026",
+    "txn_amount": 68545.0,
+    "closing_balance": 797253.24,
+    "utr": null,
+    "raw": "a0097e6f-f0a0-438b-8933- BBPS B715D2412719 68545.00 797253.24 b715d2412719 9428661512 AXISBANKCREDITCARD HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 11,
+    "date": "01-Sep-2026",
+    "txn_amount": 43539.0,
+    "closing_balance": 753714.24,
+    "utr": null,
+    "raw": "2c5e804c-5685-4301- BBPS 22B3F02E956D 43539.00 753714.24 acb5-22b3f02e956d 9265378494 RBLBANKCREDITCARD HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 12,
+    "date": "02-Sep-2026",
+    "txn_amount": 11000.0,
+    "closing_balance": 764714.24,
+    "utr": "250755219047",
+    "raw": "UPIFIN202609020217342582716054138 UPI REF NO 11000.00 764714.24 250755219047 P2M- ASHISHKUMAR BHARATBH-PAYMENT FROM-BARB0BGGBXX- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 13,
+    "date": "02-Sep-2026",
+    "txn_amount": 17150.0,
+    "closing_balance": 781864.24,
+    "utr": "624567348638",
+    "raw": "UPIFIN202609020220012282716054967 UPI REF NO 17150.00 781864.24 624567348638 P2M-ZALA BHARTIBEN YUVRA- UPI-CNRB0000033- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 14,
+    "date": "02-Sep-2026",
+    "txn_amount": 1740.0,
+    "closing_balance": 783604.24,
+    "utr": "624562850280",
+    "raw": "UPIFIN202609020225532742716057056 UPI REF NO 1740.00 783604.24 624562850280 P2M-ZALA BHARTIBEN YUVRA- UPI-CNRB0000033- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 15,
+    "date": "02-Sep-2026",
+    "txn_amount": 1732.26,
+    "closing_balance": 785336.5,
+    "utr": "661132125488",
+    "raw": "UPIFIN202609020228360052716058045 UPI REF NO 1732.26 785336.50 661132125488 P2M- TAKOLIA BALAKRISHNA-UPI- CNRB0000033- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 16,
+    "date": "02-Sep-2026",
+    "txn_amount": 50000.0,
+    "closing_balance": 735336.5,
+    "utr": null,
+    "raw": "349ed87f-1b72-4ed0-9477-5b4a053837d1 BBPS 5B4A053837D1 50000.00 735336.50 9712721514 MUJAMMIL YESBANKCREDITCARD HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 17,
+    "date": "02-Sep-2026",
+    "txn_amount": 70000.0,
+    "closing_balance": 805336.5,
+    "utr": "746778681823",
+    "raw": "UPIFIN202609021442529452716916643 UPI REF NO 70000.00 805336.50 746778681823 P2M- RAHIMBHAI AGARIYA- PAYMENT FROM- CNRB0000033- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 18,
+    "date": "02-Sep-2026",
+    "txn_amount": 128837.0,
+    "closing_balance": 676499.5,
+    "utr": null,
+    "raw": "515cd9a5- BBPS 3FA0E4107D58 128837.00 676499.50 ec5a-466b-8cdb-3fa0e4107d58 8469580520 RBLBANKCREDITCARD HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 19,
+    "date": "02-Sep-2026",
+    "txn_amount": 23425.0,
+    "closing_balance": 653074.5,
+    "utr": null,
+    "raw": "26ef2d03- BBPS 704C029BE58C 23425.00 653074.50 e821-4247-9c7c-704c029be58c 9737169839 CHUDASAMA DHRUVDIPSI RBLBANKCREDITCARD HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 20,
+    "date": "02-Sep-2026",
+    "txn_amount": 20000.0,
+    "closing_balance": 633074.5,
+    "utr": "624521296483",
+    "raw": "RIB2026090221464008512170 IMP P2A 624521296483 20000.00 633074.50 1101770 - PARMARRESHMABEN JAVED BHAI R - CNRB0017050 - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 21,
+    "date": "03-Sep-2026",
+    "txn_amount": 3780.0,
+    "closing_balance": 636854.5,
+    "utr": "724056162806",
+    "raw": "UPIFIN202609030345419832718079990 UPI REF NO 3780.00 636854.50 724056162806 P2M- ASHISHKUMAR BHARATBH-PAYMENT FROM-BARB0BGGBXX- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 22,
+    "date": "03-Sep-2026",
+    "txn_amount": 13123.54,
+    "closing_balance": 649978.04,
+    "utr": "339448703250",
+    "raw": "UPIFIN202609030350034812718081104 UPI REF NO 13123.54 649978.04 339448703250 P2M- YUVRAJSINH HIMATSINH-PAYMENT FROM-CNRB0000033- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 23,
+    "date": "03-Sep-2026",
+    "txn_amount": 70000.0,
+    "closing_balance": 719978.04,
+    "utr": "004639495480",
+    "raw": "UPIFIN202609031341367962718753477 UPI REF NO 70000.00 719978.04 004639495480 P2M- NAJMABEN WASIMBHAI G-PAID VIA NAV-CNRB0000033- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 24,
+    "date": "03-Sep-2026",
+    "txn_amount": 30000.0,
+    "closing_balance": 689978.04,
+    "utr": "624613460717",
+    "raw": "RMB2026090313480835156895 IMP P2A 624613460717 30000.00 689978.04 1101770 - PARMARRESHMABEN - CNRB0017050 - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 25,
+    "date": "03-Sep-2026",
+    "txn_amount": 90000.0,
+    "closing_balance": 599978.04,
+    "utr": "624619566738",
+    "raw": "RMB2026090319571845910448 IMP P2A 624619566738 90000.00 599978.04 9166010 - SAIYADNAFISABEN - BARB0DBPANA - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 26,
+    "date": "03-Sep-2026",
+    "txn_amount": 46000.0,
+    "closing_balance": 553978.04,
+    "utr": null,
+    "raw": "103ba37f-a7eb-4642-8d02- BBPS B28A0FB2A2B6 46000.00 553978.04 b28a0fb2a2b6 9913181897 DXRXIXAXDXRXIXA IDFCFIRSTBANKCREDI HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 27,
+    "date": "03-Sep-2026",
+    "txn_amount": 74015.0,
+    "closing_balance": 479963.04,
+    "utr": null,
+    "raw": "c817b2a3-9f25-4aad- BBPS 424EE2A13045 74015.00 479963.04 b96f-424ee2a13045 9265328243 SAIYAD AMIN FARUKBHAI AXISBANKCREDITCARD HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 28,
+    "date": "04-Sep-2026",
+    "txn_amount": 8881.75,
+    "closing_balance": 488844.79,
+    "utr": "624726277459",
+    "raw": "UPIFIN202609040059519912719981054 UPI REF NO 8881.75 488844.79 624726277459 P2M- TRUPTIBEN KAMLESHBHA-UPI- CNRB0000033- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 29,
+    "date": "04-Sep-2026",
+    "txn_amount": 3553.0,
+    "closing_balance": 492397.79,
+    "utr": "624709081176",
+    "raw": "UPIFIN202609040101052372719981575 UPI REF NO 3553.00 492397.79 624709081176 P2M- YUVRAJSINH HIMATSINH-UPI- CNRB0000033- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 30,
+    "date": "04-Sep-2026",
+    "txn_amount": 200000.0,
+    "closing_balance": 692397.79,
+    "utr": null,
+    "raw": "2624701141697001 NEFT CR- 200000.00 692397.79 BARB0BGGBXX- ALTAFBHAI SHABBIRBHAI MAHETAR- BARBN52026090453012486",
+    "type": "CREDIT"
+  },
+  {
+    "index": 31,
+    "date": "04-Sep-2026",
+    "txn_amount": 30500.0,
+    "closing_balance": 722897.79,
+    "utr": "004685392300",
+    "raw": "UPIFIN202609042040413552721518799 UPI REF NO 30500.00 722897.79 004685392300 P2M- CHOKIYA AMANBHAI IKB-PAID VIA NAV- SBIN0060397- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 32,
+    "date": "05-Sep-2026",
+    "txn_amount": 24000.0,
+    "closing_balance": 746897.79,
+    "utr": "661477886317",
+    "raw": "UPIFIN202609051122096602722269725 UPI REF NO 24000.00 746897.79 661477886317 P2M- SHARMALI SALIMBHAI G-UPI-BARB0DBPANA- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 33,
+    "date": "05-Sep-2026",
+    "txn_amount": 1.0,
+    "closing_balance": 746898.79,
+    "utr": "624828015122",
+    "raw": "IMPSFIN202609051128551310596033053IMP P2A 624828015122 1.00 746898.79 3222009 - APIBANKING - ACCOUNTVALIDATION - RATN0000001 - HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 34,
+    "date": "05-Sep-2026",
+    "txn_amount": 136982.0,
+    "closing_balance": 609916.79,
+    "utr": null,
+    "raw": "07cde131-e511-4a48-8509- BBPS D823CA088434 136982.00 609916.79 d823ca088434 9162634146 SHYAMKUMAR R MAHTO RBLBANKCREDITCARD HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 35,
+    "date": "05-Sep-2026",
+    "txn_amount": 67500.0,
+    "closing_balance": 677416.79,
+    "utr": "004699522943",
+    "raw": "UPIFIN202609051302470802722441361 UPI REF NO 67500.00 677416.79 004699522943 P2M- CHOKIYA AMANBHAI IKB-PAID VIA NAV- SBIN0060397- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 36,
+    "date": "06-Sep-2026",
+    "txn_amount": 93000.0,
+    "closing_balance": 770416.79,
+    "utr": "624912839598",
+    "raw": "IMPSFIN202609061244128170596295278IMP P2A 624912839598 93000.00 770416.79 4316052 - CHOKIYA AMANBHAI IKBALBHAI - DONATION - SBIN0060397 - HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 37,
+    "date": "06-Sep-2026",
+    "txn_amount": 27849.0,
+    "closing_balance": 798265.79,
+    "utr": "624918563073",
+    "raw": "IMPSFIN202609061849569900596355002IMP P2A 624918563073 27849.00 798265.79 4316052 - CHOKIYA AMANBHAI IKBALBHAI - RENT - SBIN0060397 - HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 38,
+    "date": "07-Sep-2026",
+    "txn_amount": 10.0,
+    "closing_balance": 798255.79,
+    "utr": "625014496738",
+    "raw": "RMB2026090714515428720320 IMP P2A 625014496738 10.00 798255.79 9220300 - MAHETARMUMTAZBE - UTIB0002863 - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 39,
+    "date": "07-Sep-2026",
+    "txn_amount": 11.0,
+    "closing_balance": 798244.79,
+    "utr": "625014497244",
+    "raw": "RMB2026090714533574914383 IMP P2A 625014497244 11.00 798244.79 9220300 - MAHETARMUMTAZBE - UTIB0002863 - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 40,
+    "date": "07-Sep-2026",
+    "txn_amount": 328000.0,
+    "closing_balance": 470244.79,
+    "utr": null,
+    "raw": "RMB2026090716450107913282 RTGS DR-UTIB0002863- 328000.00 470244.79 MAHETAR MUMTAZBEN ALTAFBHAI-HEAD OFFICE- ESFBR62026090704738961- MAHETARMUMTAZBE LOAN",
+    "type": "DEBIT"
+  },
+  {
+    "index": 41,
+    "date": "07-Sep-2026",
+    "txn_amount": 371200.0,
+    "closing_balance": 99044.79,
+    "utr": null,
+    "raw": "RMB2026090716500144576180 RTGS DR-UTIB0002863- 371200.00 99044.79 MAHETAR MUMTAZBEN ALTAFBHAI-HEAD OFFICE- ESFBR62026090704738979- MAHETARMUMTAZBE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 42,
+    "date": "07-Sep-2026",
+    "txn_amount": 20000.0,
+    "closing_balance": 79044.79,
+    "utr": "625018559189",
+    "raw": "RMB2026090718213665335465 IMP P2A 625018559189 20000.00 79044.79 1101770 - PARMARRESHMABEN - CNRB0017050 - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 43,
+    "date": "08-Sep-2026",
+    "txn_amount": 17343.0,
+    "closing_balance": 96387.79,
+    "utr": "401990251460",
+    "raw": "UPIFIN202609080154517132727110703 UPI REF NO 17343.00 96387.79 401990251460 P2M- ASHISHKUMAR BHARATBH-PAYMENT FROM-BARB0BGGBXX- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 44,
+    "date": "08-Sep-2026",
+    "txn_amount": 37579.11,
+    "closing_balance": 133966.9,
+    "utr": "661799908861",
+    "raw": "UPIFIN202609081107336452727532868 UPI REF NO 37579.11 133966.90 661799908861 P2M-ZALA BHARTIBEN YUVRA- UPI-CNRB0000033- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 45,
+    "date": "08-Sep-2026",
+    "txn_amount": 10000.0,
+    "closing_balance": 123966.9,
+    "utr": "625111740352",
+    "raw": "RMB2026090811585423143606 IMP P2A 625111740352 10000.00 123966.90 0449010 - SOHILHARUNBHAIS - IOBA0000449 - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 46,
+    "date": "08-Sep-2026",
+    "txn_amount": 20000.0,
+    "closing_balance": 103966.9,
+    "utr": "625120889435",
+    "raw": "RMB2026090820423957688147 IMP P2A 625120889435 20000.00 103966.90 1101770 - PARMARRESHMABEN - CNRB0017050 - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 47,
+    "date": "08-Sep-2026",
+    "txn_amount": 99949.0,
+    "closing_balance": 4017.9,
+    "utr": null,
+    "raw": "27437609-0f6a-4f43-8277- BBPS A473D6DE51BD 99949.00 4017.90 a473d6de51bd 9924710617 NA HDFCCREDITCARD HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 48,
+    "date": "08-Sep-2026",
+    "txn_amount": 7000.0,
+    "closing_balance": 11017.9,
+    "utr": "625187434329",
+    "raw": "UPIFIN202609082238295922728875469 UPI REF NO 7000.00 11017.90 625187434329 P2M-SIPAI AMINBHAI IBRAH--- CNRB0000033- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 49,
+    "date": "09-Sep-2026",
+    "txn_amount": 2000.0,
+    "closing_balance": 9017.9,
+    "utr": "625215097802",
+    "raw": "RMB2026090915542128177811 IMP P2A 625215097802 2000.00 9017.90 0449010 - SOHILHARUNBHAIS - IOBA0000449 - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 50,
+    "date": "10-Sep-2026",
+    "txn_amount": 9000.0,
+    "closing_balance": 17.9,
+    "utr": "625300220757",
+    "raw": "RMB2026091000040447174074 IMP P2A 625300220757 9000.00 17.90 0449010 - SOHILHARUNBHAIS - IOBA0000449 - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 51,
+    "date": "10-Sep-2026",
+    "txn_amount": 16350.0,
+    "closing_balance": 16367.9,
+    "utr": "004853925279",
+    "raw": "UPIFIN202609101138122742731419210 UPI REF NO 16350.00 16367.90 004853925279 P2M- CHOKIYA AMANBHAI IKB-PAID VIA NAV- SBIN0060397- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 52,
+    "date": "10-Sep-2026",
+    "txn_amount": 121000.0,
+    "closing_balance": 137367.9,
+    "utr": "625312950785",
+    "raw": "IMPSFIN202609101246299980597407765IMP P2A 625312950785 121000.00 137367.90 1024962 - VIABLE DIGISEVA PRIV - NARRATION - IDFB0009751 - HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 53,
+    "date": "10-Sep-2026",
+    "txn_amount": 20000.0,
+    "closing_balance": 157367.9,
+    "utr": "625354763009",
+    "raw": "UPIFIN202609102117367972732593875 UPI REF NO 20000.00 157367.90 625354763009 P2M- SAIYAD AMAN FARUKBHA-PAID VIA NAV-SBIN0060014- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 54,
+    "date": "11-Sep-2026",
+    "txn_amount": 17125.0,
+    "closing_balance": 174492.9,
+    "utr": "625450959199",
+    "raw": "UPIFIN202609111154385742733362405 UPI REF NO 17125.00 174492.90 625450959199 P2M- ASHISHKUMAR BHARATBH-UPI- BARB0BGGBXX- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 55,
+    "date": "11-Sep-2026",
+    "txn_amount": 15000.0,
+    "closing_balance": 189492.9,
+    "utr": "662069806972",
+    "raw": "UPIFIN202609111156166292733365260 UPI REF NO 15000.00 189492.90 662069806972 P2M-ZALA BHARTIBEN YUVRA- UPI-CNRB0000033- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 56,
+    "date": "11-Sep-2026",
+    "txn_amount": 5000.0,
+    "closing_balance": 184492.9,
+    "utr": "625415696238",
+    "raw": "RMB2026091115522681508811 IMP P2A 625415696238 5000.00 184492.90 9166010 - SAIYADNAFISABEN - BARB0DBPANA - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 57,
+    "date": "12-Sep-2026",
+    "txn_amount": 10500.0,
+    "closing_balance": 194992.9,
+    "utr": "662103325542",
+    "raw": "UPIFIN202609120158041232734775276 UPI REF NO 10500.00 194992.90 662103325542 P2M- ASHISHKUMAR BHARATBH-UPI- BARB0BGGBXX- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 58,
+    "date": "13-Sep-2026",
+    "txn_amount": 57000.0,
+    "closing_balance": 137992.9,
+    "utr": "625612141111",
+    "raw": "RMB2026091312273488939341 IMP P2A 625612141111 57000.00 137992.90 9999940 - SHAHMAHMAHZAIDM - HDFC0001689 - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 59,
+    "date": "13-Sep-2026",
+    "txn_amount": 40000.0,
+    "closing_balance": 177992.9,
+    "utr": "625613298267",
+    "raw": "IMPSFIN202609131352222570598206525IMP P2A 625613298267 40000.00 177992.90 5109090 - BRANCHX INDIA LIMITED - VISHWAS TRESFBPOFUK03FB31082220177 - CIUB0000001 - HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 60,
+    "date": "13-Sep-2026",
+    "txn_amount": 1.0,
+    "closing_balance": 177993.9,
+    "utr": "004964511362",
+    "raw": "UPIFIN202609132124070732737952203 UPI REF NO 1.00 177993.90 004964511362 P2M- AMAR GANJA-PAID VIA NAV-BARB0BGGBXX- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 61,
+    "date": "13-Sep-2026",
+    "txn_amount": 100000.0,
+    "closing_balance": 77993.9,
+    "utr": "625621233951",
+    "raw": "RMB2026091321374870789283 IMP P2A 625621233951 100000.00 77993.90 0449010 - SOHILHARUNBHAIS - IOBA0000449 - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 62,
+    "date": "14-Sep-2026",
+    "txn_amount": 49000.0,
+    "closing_balance": 126993.9,
+    "utr": "625715427569",
+    "raw": "IMPSFIN202609141506380350598431621IMP P2A 625715427569 49000.00 126993.90 9230200 - SRBILLPAYMENTSERVICE - IMPS - UTIB0003567 - HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 63,
+    "date": "14-Sep-2026",
+    "txn_amount": 20000.0,
+    "closing_balance": 106993.9,
+    "utr": "625716404479",
+    "raw": "RMB2026091416444434802137 IMP P2A 625716404479 20000.00 106993.90 9999940 - SHAHMAHMAHZAIDM - HDFC0001689 - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 64,
+    "date": "14-Sep-2026",
+    "txn_amount": 10560.0,
+    "closing_balance": 117553.9,
+    "utr": "662320176832",
+    "raw": "UPIFIN202609141650192832739140333 UPI REF NO 10560.00 117553.90 662320176832 P2M-SR BILL PAYMENT SERV- UPI-UTIB0003992- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 65,
+    "date": "14-Sep-2026",
+    "txn_amount": 45000.0,
+    "closing_balance": 162553.9,
+    "utr": "662309032003",
+    "raw": "UPIFIN202609141948019432739473182 UPI REF NO 45000.00 162553.90 662309032003 P2M- AMAN FARUKBHAI SAIYA-PAID VIA NAV- BARB0BGGBXX- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 66,
+    "date": "15-Sep-2026",
+    "txn_amount": 20000.0,
+    "closing_balance": 142553.9,
+    "utr": "625810557553",
+    "raw": "RMB2026091510350506463378 IMP P2A 625810557553 20000.00 142553.90 9166010 - SAIYADNAFISABEN - BARB0DBPANA - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 67,
+    "date": "15-Sep-2026",
+    "txn_amount": 25000.0,
+    "closing_balance": 117553.9,
+    "utr": "625818691867",
+    "raw": "RMB2026091518321582144316 IMP P2A 625818691867 25000.00 117553.90 9999940 - SHAHMAHMAHZAIDM - HDFC0001689 - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 68,
+    "date": "15-Sep-2026",
+    "txn_amount": 5000.0,
+    "closing_balance": 112553.9,
+    "utr": "625823755980",
+    "raw": "RMB2026091523503355757914 IMP P2A 625823755980 5000.00 112553.90 0449010 - SOHILHARUNBHAIS - IOBA0000449 - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 69,
+    "date": "16-Sep-2026",
+    "txn_amount": 50000.0,
+    "closing_balance": 62553.9,
+    "utr": "625911848000",
+    "raw": "RMB2026091611031945658078 IMP P2A 625911848000 50000.00 62553.90 9166010 - SAIYADNAFISABEN - BARB0DBPANA - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 70,
+    "date": "16-Sep-2026",
+    "txn_amount": 1000.0,
+    "closing_balance": 63553.9,
+    "utr": "662530043360",
+    "raw": "UPIFIN202609161317079632742317905 UPI REF NO 1000.00 63553.90 662530043360 P2M- SOHIL HARUNBHAI SOLA-PAID VIA NAV- IOBA0000449- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 71,
+    "date": "16-Sep-2026",
+    "txn_amount": 22000.0,
+    "closing_balance": 85553.9,
+    "utr": "662532176240",
+    "raw": "UPIFIN202609161337527922742358540 UPI REF NO 22000.00 85553.90 662532176240 P2M-ZALA BHARTIBEN YUVRA- UPI-CNRB0000033- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 72,
+    "date": "16-Sep-2026",
+    "txn_amount": 1000.0,
+    "closing_balance": 84553.9,
+    "utr": "625915932057",
+    "raw": "RMB2026091615554059397656 IMP P2A 625915932057 1000.00 84553.90 0449010 - SOHILHARUNBHAIS - IOBA0000449 - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 73,
+    "date": "16-Sep-2026",
+    "txn_amount": 6500.0,
+    "closing_balance": 78053.9,
+    "utr": "625917962099",
+    "raw": "RMB2026091617402222843085 IMP P2A 625917962099 6500.00 78053.90 0449010 - SOHILHARUNBHAIS - IOBA0000449 - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 74,
+    "date": "16-Sep-2026",
+    "txn_amount": 10000.0,
+    "closing_balance": 68053.9,
+    "utr": "625918968611",
+    "raw": "RMB2026091618033665290385 IMP P2A 625918968611 10000.00 68053.90 3308168 - ANISSOLANKIMAHI - SBIN0060397 - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 75,
+    "date": "16-Sep-2026",
+    "txn_amount": 1.0,
+    "closing_balance": 68054.9,
+    "utr": "625918530374",
+    "raw": "IMPSFIN202609161832365250599022709IMP P2A 625918530374 1.00 68054.90 9200200 - PHONEPELIMITED - F13PHONEPEVERIFICATIONTXNT2609161832354285639549 - UTIB0003567 - HEAD OF",
+    "type": "CREDIT"
+  },
+  {
+    "index": 76,
+    "date": "17-Sep-2026",
+    "txn_amount": 33000.0,
+    "closing_balance": 35054.9,
+    "utr": "626018248298",
+    "raw": "RMB2026091718205434437331 IMP P2A 626018248298 33000.00 35054.90 9166010 - SAIYADNAFISABEN - BARB0DBPANA - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 77,
+    "date": "18-Sep-2026",
+    "txn_amount": 99999.0,
+    "closing_balance": 135053.9,
+    "utr": "005094138399",
+    "raw": "UPIFIN202609181307442792745808856 UPI REF NO 99999.00 135053.90 005094138399 P2M- RAHIMBHAI AGARIYA- PAID VIA NAV- CNRB0000033- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 78,
+    "date": "18-Sep-2026",
+    "txn_amount": 35000.0,
+    "closing_balance": 170053.9,
+    "utr": "005098586819",
+    "raw": "UPIFIN202609181558099702746090989 UPI REF NO 35000.00 170053.90 005098586819 P2M- NAJMABEN WASIMBHAI G-PAID VIA NAV-CNRB0000033- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 79,
+    "date": "18-Sep-2026",
+    "txn_amount": 35000.0,
+    "closing_balance": 205053.9,
+    "utr": "005098753944",
+    "raw": "UPIFIN202609181601390382746096164 UPI REF NO 35000.00 205053.90 005098753944 P2M- DODIYA RAVIBHAI KANT-PAID VIA NAV- BARB0BGGBXX- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 80,
+    "date": "18-Sep-2026",
+    "txn_amount": 30000.0,
+    "closing_balance": 235053.9,
+    "utr": "662759861004",
+    "raw": "UPIFIN202609181640057492746155816 UPI REF NO 30000.00 235053.90 662759861004 P2M- GOGADA HASMIN JAHIDB-PAID VIA NAV- BARB0BGGBXX- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 81,
+    "date": "18-Sep-2026",
+    "txn_amount": 20.0,
+    "closing_balance": 235073.9,
+    "utr": "153164385875",
+    "raw": "UPIFIN202609181640217692746156201 UPI REF NO 20.00 235073.90 153164385875 P2M-LAV RAJUBHAI AAL- PAYMENT FROM- BARB0BGGBXX- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 82,
+    "date": "18-Sep-2026",
+    "txn_amount": 30800.0,
+    "closing_balance": 204273.9,
+    "utr": "626120554928",
+    "raw": "RIB2026091820481577550268 IMP P2A 626120554928 30800.00 204273.90 9999940 - SHAHMAHMAHZAIDM SOLAR - HDFC0001689 - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 83,
+    "date": "18-Sep-2026",
+    "txn_amount": 7462.0,
+    "closing_balance": 196811.9,
+    "utr": "626122578521",
+    "raw": "RMB2026091822584029211747 IMP P2A 626122578521 7462.00 196811.90 9200100 - CHAUHANSHAHISTA - UTIB0004514 - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 84,
+    "date": "19-Sep-2026",
+    "txn_amount": 13000.0,
+    "closing_balance": 183811.9,
+    "utr": "626215754791",
+    "raw": "RMB2026091915453198442089 IMP P2A 626215754791 13000.00 183811.90 0449010 - SOHILHARUNBHAIS - IOBA0000449 - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 85,
+    "date": "19-Sep-2026",
+    "txn_amount": 100000.0,
+    "closing_balance": 83811.9,
+    "utr": "626216767939",
+    "raw": "RMB2026091916325611996316 IMP P2A 626216767939 100000.00 83811.90 9166010 - SAIYADNAFISABEN - BARB0DBPANA - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 86,
+    "date": "19-Sep-2026",
+    "txn_amount": 80000.0,
+    "closing_balance": 3811.9,
+    "utr": "626216771937",
+    "raw": "RMB2026091916473556685713 IMP P2A 626216771937 80000.00 3811.90 0449010 - SOHILHARUNBHAIS - IOBA0000449 - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 87,
+    "date": "20-Sep-2026",
+    "txn_amount": 23296.0,
+    "closing_balance": 27107.9,
+    "utr": "662913170889",
+    "raw": "UPIFIN202609201127298712749110369 UPI REF NO 23296.00 27107.90 662913170889 P2M- TRUPTIBEN KAMLESHBHA-UPI- CNRB0000033- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 88,
+    "date": "20-Sep-2026",
+    "txn_amount": 999.0,
+    "closing_balance": 28106.9,
+    "utr": "662918740249",
+    "raw": "UPIFIN202609201755265132749710958 UPI REF NO 999.00 28106.90 662918740249 P2M- HEMALI H GOTAWALA- EKDL-HB-0016- HDFC0003948- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 89,
+    "date": "20-Sep-2026",
+    "txn_amount": 5000.0,
+    "closing_balance": 33106.9,
+    "utr": "626360843837",
+    "raw": "UPIFIN202609202112552102750081981 UPI REF NO 5000.00 33106.90 626360843837 P2M- TRUPTIBEN KAMLESHBHA-UPI- CNRB0000033- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 90,
+    "date": "20-Sep-2026",
+    "txn_amount": 25000.0,
+    "closing_balance": 58106.9,
+    "utr": "148715325116",
+    "raw": "UPIFIN202609202115329232750086053 UPI REF NO 25000.00 58106.90 148715325116 P2M-ZALA BHARTIBEN YUVRA- PAYMENT FROM- CNRB0000033- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 91,
+    "date": "20-Sep-2026",
+    "txn_amount": 999.0,
+    "closing_balance": 59105.9,
+    "utr": "626393859051",
+    "raw": "UPIFIN202609202300451612750237238 UPI REF NO 999.00 59105.90 626393859051 P2M- PARTHIV AMITBHAI KUN-UPI-SUTB0248010- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 92,
+    "date": "20-Sep-2026",
+    "txn_amount": 10000.0,
+    "closing_balance": 69105.9,
+    "utr": "626303545682",
+    "raw": "UPIFIN202609202331172202750262758 UPI REF NO 10000.00 69105.90 626303545682 P2M- MUMTAJBEN RAJAKBHAI -UPI- SBIN0060029- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 93,
+    "date": "21-Sep-2026",
+    "txn_amount": 12000.0,
+    "closing_balance": 57105.9,
+    "utr": "626401090557",
+    "raw": "RMB2026092101234589529136 IMP P2A 626401090557 12000.00 57105.90 0449010 - SOHILHARUNBHAIS - IOBA0000449 - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 94,
+    "date": "21-Sep-2026",
+    "txn_amount": 2999.0,
+    "closing_balance": 60104.9,
+    "utr": "626406583469",
+    "raw": "UPIFIN202609210153045112750324222 UPI REF NO 2999.00 60104.90 626406583469 P2M- BINYA KUSHBHAI PATEL-SENT USING P- SUTB0248016- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 95,
+    "date": "21-Sep-2026",
+    "txn_amount": 1499.0,
+    "closing_balance": 61603.9,
+    "utr": "626437949175",
+    "raw": "UPIFIN202609210818024322750483310 UPI REF NO 1499.00 61603.90 626437949175 P2M- VIRALI CHIRAG VACHHA-VIRALI- AUBL0002488- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 96,
+    "date": "21-Sep-2026",
+    "txn_amount": 4999.0,
+    "closing_balance": 66602.9,
+    "utr": "626417679435",
+    "raw": "UPIFIN202609210952023602750602928 UPI REF NO 4999.00 66602.90 626417679435 P2M- VARIA PRANAV PRAFULL-EKDLFL010- UTIB0001587- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 97,
+    "date": "21-Sep-2026",
+    "txn_amount": 3500.0,
+    "closing_balance": 70102.9,
+    "utr": "663017522944",
+    "raw": "UPIFIN202609211120207932750739466 UPI REF NO 3500.00 70102.90 663017522944 P2M- JOGANI SHILPA-RAJU BHAI-FDRL0001865- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 98,
+    "date": "21-Sep-2026",
+    "txn_amount": 1499.0,
+    "closing_balance": 71601.9,
+    "utr": "129982957402",
+    "raw": "UPIFIN202609211138430862750769225 UPI REF NO 1499.00 71601.90 129982957402 P2M- CHAMPANERIYA ANJALI -UPI- HDFC0001416- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 99,
+    "date": "21-Sep-2026",
+    "txn_amount": 1499.0,
+    "closing_balance": 73100.9,
+    "utr": "129983562797",
+    "raw": "UPIFIN202609211148530112750785557 UPI REF NO 1499.00 73100.90 129983562797 P2M- VAGHAMSHI KULDEEP LA-UPI-HDFC0006868- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 100,
+    "date": "21-Sep-2026",
+    "txn_amount": 3499.0,
+    "closing_balance": 76599.9,
+    "utr": "663049101163",
+    "raw": "UPIFIN202609211149097032750786056 UPI REF NO 3499.00 76599.90 663049101163 P2M- RAGINI RAJPUT-UPI- BARB0BAMSUR- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 101,
+    "date": "21-Sep-2026",
+    "txn_amount": 4999.0,
+    "closing_balance": 81598.9,
+    "utr": "663046716225",
+    "raw": "UPIFIN202609211200255752750804314 UPI REF NO 4999.00 81598.90 663046716225 P2M- MANSUKH BHIMJIBHAI B-UPI-ICIC0001838- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 102,
+    "date": "21-Sep-2026",
+    "txn_amount": 4999.0,
+    "closing_balance": 86597.9,
+    "utr": "663033222366",
+    "raw": "UPIFIN202609211306501492750914410 UPI REF NO 4999.00 86597.90 663033222366 P2M- SAURAV RAMESHBHAI PA-UPI-ICIC0007777- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 103,
+    "date": "21-Sep-2026",
+    "txn_amount": 1499.0,
+    "closing_balance": 88096.9,
+    "utr": "315187334228",
+    "raw": "UPIFIN202609211311502202750923497 UPI REF NO 1499.00 88096.90 315187334228 P2M- KRISHA KOTHI ICECREA-EKDLWH0002- VARA0289005- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 104,
+    "date": "21-Sep-2026",
+    "txn_amount": 2000.0,
+    "closing_balance": 90096.9,
+    "utr": "626409845440",
+    "raw": "UPIFIN202609211355344542751006339 UPI REF NO 2000.00 90096.90 626409845440 P2M- HETAL JIGNESHBHAI MA-SENT USING P- SBIN0011017- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 105,
+    "date": "21-Sep-2026",
+    "txn_amount": 1499.0,
+    "closing_balance": 91595.9,
+    "utr": "626409853873",
+    "raw": "UPIFIN202609211356026622751007250 UPI REF NO 1499.00 91595.90 626409853873 P2M- HETAL JIGNESHBHAI MA-SENT USING P- SBIN0011017- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 106,
+    "date": "21-Sep-2026",
+    "txn_amount": 5000.0,
+    "closing_balance": 96595.9,
+    "utr": "178917070299",
+    "raw": "UPIFIN202609212119337182751889627 UPI REF NO 5000.00 96595.90 178917070299 P2M- DODIYA JAYSRIBEN GAU-PAYMENT FROM- SBIN0060397- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 107,
+    "date": "21-Sep-2026",
+    "txn_amount": 31715.0,
+    "closing_balance": 128310.9,
+    "utr": "005200196914",
+    "raw": "UPIFIN202609212249225942752034792 UPI REF NO 31715.00 128310.90 005200196914 P2M- MAHETAR SOYAB HARUNB-PAID VIA NAV- BARB0BGGBXX- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 108,
+    "date": "22-Sep-2026",
+    "txn_amount": 1499.0,
+    "closing_balance": 129809.9,
+    "utr": "315274770982",
+    "raw": "UPIFIN202609221701105842753137152 UPI REF NO 1499.00 129809.90 315274770982 P2M- SONVANE DHARMENDRA-SENT USING P- BARB0BHULKA- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 109,
+    "date": "22-Sep-2026",
+    "txn_amount": 50000.0,
+    "closing_balance": 179809.9,
+    "utr": "626517248866",
+    "raw": "IMPSFIN202609221702377830600578684IMP P2A 626517248866 50000.00 179809.90 1370210 - SONAROADWAYS - IMPS - UBIN0000001 - HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 110,
+    "date": "22-Sep-2026",
+    "txn_amount": 25000.0,
+    "closing_balance": 154809.9,
+    "utr": "626517546069",
+    "raw": "RMB2026092217181654269827 IMP P2A 626517546069 25000.00 154809.90 1101770 - PARMARRESHMABEN - CNRB0017050 - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 111,
+    "date": "22-Sep-2026",
+    "txn_amount": 27284.0,
+    "closing_balance": 182093.9,
+    "utr": "005228563775",
+    "raw": "UPIFIN202609222219083852753754707 UPI REF NO 27284.00 182093.90 005228563775 P2M- TAKOLIA BALAKRISHNA-PAID VIA NAV-CNRB0000033- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 112,
+    "date": "23-Sep-2026",
+    "txn_amount": 1.0,
+    "closing_balance": 182094.9,
+    "utr": "626649561139",
+    "raw": "IMPSFIN202609231308278470600779995IMP P2A 626649561139 1.00 182094.90 0014814 - PAYTM PAYMENTS SERVICES LIMITED - PENNYDROP - YESB0000001 - HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 113,
+    "date": "23-Sep-2026",
+    "txn_amount": 50000.0,
+    "closing_balance": 132094.9,
+    "utr": "626613752107",
+    "raw": "RMB2026092313370903608659 IMP P2A 626613752107 50000.00 132094.90 9166010 - SAIYADNAFISABEN - BARB0DBPANA - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 114,
+    "date": "23-Sep-2026",
+    "txn_amount": 47786.0,
+    "closing_balance": 179880.9,
+    "utr": "626614407007",
+    "raw": "IMPSFIN202609231414122000600797131IMP P2A 626614407007 47786.00 179880.90 1370210 - SONAROADWAYS - IMPS - UBIN0000001 - HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 115,
+    "date": "23-Sep-2026",
+    "txn_amount": 5000.0,
+    "closing_balance": 174880.9,
+    "utr": "626601825580",
+    "raw": "UPIFIN202609231944152432755214751 UPI REF NO 5000.00 174880.90 626601825580 P2P- SAIYAD AMAN FARUKBHA-ROKDA AMAN-SBIN0060014- HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 116,
+    "date": "23-Sep-2026",
+    "txn_amount": 50000.0,
+    "closing_balance": 124880.9,
+    "utr": "626619845623",
+    "raw": "RMB2026092319525113257293 IMP P2A 626619845623 50000.00 124880.90 4189640 - AMANSAIYAD - SBIN0060014 - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 117,
+    "date": "23-Sep-2026",
+    "txn_amount": 50000.0,
+    "closing_balance": 174880.9,
+    "utr": "626619845623",
+    "raw": "RevRMB2026092319525113257293 REVERSAL IMP REV -50000.00 174880.90 P2A 626619845623 4189640 - AMANSAIYAD - SBIN0060014 - HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 118,
+    "date": "23-Sep-2026",
+    "txn_amount": 100000.0,
+    "closing_balance": 74880.9,
+    "utr": "626619846076",
+    "raw": "RMB2026092319543583704448 IMP P2A 626619846076 100000.00 74880.90 9166010 - SAIYADNAFISABEN - BARB0DBPANA - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 119,
+    "date": "23-Sep-2026",
+    "txn_amount": 70000.0,
+    "closing_balance": 4880.9,
+    "utr": "626620849255",
+    "raw": "RMB2026092320082929162372 IMP P2A 626620849255 70000.00 4880.90 3308168 - ANISSOLANKIMAHI - SBIN0060397 - HEAD OFFICE",
+    "type": "DEBIT"
+  },
+  {
+    "index": 120,
+    "date": "23-Sep-2026",
+    "txn_amount": 28046.1,
+    "closing_balance": 32927.0,
+    "utr": "005256945290",
+    "raw": "UPIFIN202609232229431432755546361 UPI REF NO 28046.10 32927.00 005256945290 P2M- MAHETAR SOYAB HARUNB-PAID VIA NAV- BARB0BGGBXX- HEAD OFFICE",
+    "type": "CREDIT"
+  },
+  {
+    "index": 121,
+    "date": "24-Sep-2026",
+    "txn_amount": 15000.0,
+    "closing_balance": 17927.0,
+    "utr": "626715030638",
+    "raw": "RMB2026092415083239701343 IMP P2A 626715030638 15000.00 17927.00 1101770 - PARMARRESHMABEN - CNRB0017050 - HEAD OFFICE *** End of the Statement ***",
+    "type": "DEBIT"
+  }
+]

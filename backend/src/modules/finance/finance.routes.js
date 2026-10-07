@@ -8,4 +8,6 @@ export const financeRouter = Router();
 financeRouter.get('/overview', requireFinanceAccess, getFinancialSummary);
 financeRouter.get('/summary', requireFinanceAccess, getFinancialSummary);
 financeRouter.get('/audit-pdf', requireFinanceAccess, downloadAuditPdf);
+financeRouter.get('/direct-audit-pdf', requireFinanceAccess, downloadAuditPdf);
+
 

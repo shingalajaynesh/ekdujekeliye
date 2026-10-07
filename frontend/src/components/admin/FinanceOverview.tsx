@@ -121,6 +121,8 @@ export const FinanceOverview = ({
     setTimeout(() => setCopiedKey(null), 2000);
   };
 
+  const [downloadingDirectPdf, setDownloadingDirectPdf] = useState(false);
+
   const handleDownloadOfficialAuditPdf = async () => {
     try {
       setDownloadingPdf(true);
@@ -146,6 +148,33 @@ export const FinanceOverview = ({
       setDownloadingPdf(false);
     }
   };
+
+  const handleDownloadDirectAuditPdf = async () => {
+    try {
+      setDownloadingDirectPdf(true);
+      const token = authPassword || (typeof window !== 'undefined' ? (sessionStorage.getItem('superAdminPassword') || localStorage.getItem('edkl_staff_token') || sessionStorage.getItem('edkl_staff_token') || '') : '');
+      const url = `${API_BASE_URL}/api/finance/audit-pdf?type=direct${token ? `&auth_token=${encodeURIComponent(token)}` : ''}`;
+      const res = await fetch(url, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      if (!res.ok) throw new Error('Direct Collections Audit PDF is not available. Please verify server scripts.');
+      const blob = await res.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = 'EkDujeKeLiye_Direct_Banks_And_PhonePe_Audit_Report.pdf';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(blobUrl);
+      toast.success('Direct Collections Audit PDF (Excl. Razorpay) downloaded successfully!');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Error downloading direct audit PDF.');
+    } finally {
+      setDownloadingDirectPdf(false);
+    }
+  };
+
 
   const handleExportCSV = () => {
     if (!data) return;
@@ -314,10 +343,19 @@ export const FinanceOverview = ({
             onClick={handleDownloadOfficialAuditPdf}
             disabled={downloadingPdf}
             className="flex-1 sm:flex-none px-3.5 py-2.5 min-h-[40px] bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-50 font-bold text-xs rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all whitespace-nowrap"
-            title="Download Authoritative Official Audit Report PDF"
+            title="Download Authoritative Official Audit Report PDF (All Gateways)"
           >
             <DownloadIcon className="w-4 h-4 text-white flex-shrink-0" />
-            <span>{downloadingPdf ? 'Downloading PDF...' : 'Download Official PDF'}</span>
+            <span>{downloadingPdf ? 'Downloading PDF...' : 'Full Audit PDF'}</span>
+          </button>
+          <button
+            onClick={handleDownloadDirectAuditPdf}
+            disabled={downloadingDirectPdf}
+            className="flex-1 sm:flex-none px-3.5 py-2.5 min-h-[40px] bg-purple-600 hover:bg-purple-700 text-white disabled:opacity-50 font-bold text-xs rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all whitespace-nowrap"
+            title="Download Direct Collections Audit PDF (PhonePe + 2 Banks Only, Strictly Excluding Razorpay)"
+          >
+            <DownloadIcon className="w-4 h-4 text-white flex-shrink-0" />
+            <span>{downloadingDirectPdf ? 'Downloading...' : 'Direct (Excl. Razorpay) PDF'}</span>
           </button>
           <button
             onClick={handleExportCSV}

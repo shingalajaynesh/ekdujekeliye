@@ -55,8 +55,10 @@ export class FinanceService {
 
     // Load bank statements cache if available for authoritative matching
     const statementPaths = [
-      'C:/Users/jayne/.gemini/antigravity-ide/brain/58d4ac0c-fe72-4e1b-8520-71be6430cf86/scratch/statements.json',
-      'C:/Users/jayne/.gemini/antigravity-ide/brain/e850c742-ab64-4c83-be6b-8fe7b85fd32e/scratch/statements.json'
+      path.resolve(process.cwd(), 'data', 'statements.json'),
+      path.resolve(process.cwd(), 'backend', 'data', 'statements.json'),
+      'C:/Users/jayne/.gemini/antigravity-ide/brain/e850c742-ab64-4c83-be6b-8fe7b85fd32e/scratch/statements.json',
+      'C:/Users/jayne/.gemini/antigravity-ide/brain/58d4ac0c-fe72-4e1b-8520-71be6430cf86/scratch/statements.json'
     ];
     let bobCredits = [];
     let equitasCredits = [];
@@ -257,8 +259,10 @@ export class FinanceService {
 
     // Unmatched statement credits from Equitas Small Finance Bank
     const eqParsedPaths = [
-      'C:/Users/jayne/.gemini/antigravity-ide/brain/58d4ac0c-fe72-4e1b-8520-71be6430cf86/scratch/equitas_parsed.json',
-      'C:/Users/jayne/.gemini/antigravity-ide/brain/e850c742-ab64-4c83-be6b-8fe7b85fd32e/scratch/equitas_parsed.json'
+      path.resolve(process.cwd(), 'data', 'equitas_parsed.json'),
+      path.resolve(process.cwd(), 'backend', 'data', 'equitas_parsed.json'),
+      'C:/Users/jayne/.gemini/antigravity-ide/brain/e850c742-ab64-4c83-be6b-8fe7b85fd32e/scratch/equitas_parsed.json',
+      'C:/Users/jayne/.gemini/antigravity-ide/brain/58d4ac0c-fe72-4e1b-8520-71be6430cf86/scratch/equitas_parsed.json'
     ];
     for (const eqPath of eqParsedPaths) {
       if (fs.existsSync(eqPath)) {
