@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Gujarati:wght@400;600;700&display=swap');
 @import "tailwindcss";
 
 :root {
@@ -6,6 +7,7 @@
   --brand-rose: #BE123C;
   --brand-gold: #D97706;
   --brand-maroon: #881337;
+  --font-site-gujarati: 'Noto Sans Gujarati', sans-serif;
   color-scheme: light !important;
 }
 
@@ -25,7 +27,9 @@ html {
   --font-mono: var(--font-site-sans), var(--font-site-gujarati), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
-*, ::before, ::after {
+*,
+::before,
+::after {
   font-family: var(--font-site-sans), var(--font-site-gujarati), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
@@ -53,6 +57,7 @@ body {
   body {
     min-height: 100dvh;
   }
+
   .min-h-screen {
     min-height: 100dvh;
   }
@@ -70,6 +75,7 @@ body {
 
 /* Prevent auto-zoom on iOS Safari when focusing form fields */
 @media screen and (max-width: 768px) {
+
   input[type="text"],
   input[type="tel"],
   input[type="email"],
@@ -86,6 +92,7 @@ body {
 .pb-safe {
   padding-bottom: max(env(safe-area-inset-bottom, 0px), 16px);
 }
+
 .pt-safe {
   padding-top: max(env(safe-area-inset-top, 0px), 16px);
 }
@@ -101,14 +108,17 @@ body {
   -webkit-backdrop-filter: blur(24px);
   backdrop-filter: blur(24px);
 }
+
 .backdrop-blur-lg {
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
 }
+
 .backdrop-blur-md {
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
 }
+
 .backdrop-blur-sm {
   -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
@@ -137,7 +147,7 @@ body {
 
 /* Subtle warm ambient light */
 .bg-ambient-light {
-  background-image: 
+  background-image:
     radial-gradient(ellipse 80% 60% at 50% -10%, rgba(254, 205, 211, 0.35), transparent),
     radial-gradient(ellipse 70% 50% at 90% 20%, rgba(254, 243, 199, 0.4), transparent),
     radial-gradient(ellipse 60% 50% at 10% 80%, rgba(254, 215, 170, 0.3), transparent);
@@ -149,12 +159,15 @@ body {
     transform: translateY(0) rotate(0deg) scale(1);
     opacity: 0;
   }
+
   10% {
     opacity: 0.35;
   }
+
   90% {
     opacity: 0.35;
   }
+
   100% {
     transform: translateY(-105vh) rotate(360deg) scale(1.3);
     opacity: 0;
@@ -168,15 +181,20 @@ body {
 }
 
 @keyframes heartbeat {
-  0%, 100% {
+
+  0%,
+  100% {
     transform: scale(1);
   }
+
   25% {
     transform: scale(1.02);
   }
+
   40% {
     transform: scale(1);
   }
+
   55% {
     transform: scale(1.02);
   }
@@ -190,6 +208,7 @@ body {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
 /* Hide scrollbar for IE, Edge and Firefox */
 .no-scrollbar {
   -ms-overflow-style: none;
@@ -197,11 +216,15 @@ body {
 }
 
 /* Universal Layout Safeguards */
-*, ::before, ::after {
+*,
+::before,
+::after {
   box-sizing: border-box;
 }
 
-p, span, label {
+p,
+span,
+label {
   overflow-wrap: break-word;
 }
 
@@ -211,10 +234,12 @@ p, span, label {
     top: 2%;
     opacity: 0.85;
   }
+
   50% {
     top: 94%;
     opacity: 1;
   }
+
   100% {
     top: 2%;
     opacity: 0.85;
@@ -295,10 +320,10 @@ a[role="button"] {
 }
 
 @media screen and (max-width: 640px) {
+
   /* Ensure primary action buttons retain legible touch targets and prevent clipping */
   button:not([class*="p-0"]):not([class*="p-1"]):not([class*="h-"]):not([class*="w-"]),
   a.btn-mobile-full {
     min-height: 42px;
   }
 }
-
