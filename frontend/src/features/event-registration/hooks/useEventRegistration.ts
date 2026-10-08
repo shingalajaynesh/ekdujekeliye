@@ -9,6 +9,13 @@ import { safeSessionStorage } from '@/utils/safeStorage';
 import { ProgramDetail, PaymentStatus } from '../types';
 import { FALLBACK_EVENT_CATALOG } from '../constants';
 import { compressImage } from '../utils/imageCompression';
+import {
+  trackViewEvent,
+  trackBeginRegistration,
+  trackRegistrationComplete,
+  trackBeginCheckout,
+  trackPurchase
+} from '@/utils/analytics';
 
 export function useEventRegistration() {
   const params = useParams();
@@ -86,6 +93,34 @@ export function useEventRegistration() {
   const [phonePeModalOpen, setPhonePeModalOpen] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const trackedEventViewRef = useRef<string | null>(null);
+  const trackedBeginRegRef = useRef(false);
+
+  // Track view_event when event details are loaded
+  useEffect(() => {
+    if (event && event.id && trackedEventViewRef.current !== event.id) {
+      trackedEventViewRef.current = event.id;
+      trackViewEvent({
+        event_id: event.id,
+        event_slug: event.slug,
+        event_name: event.name,
+        event_city: event.city,
+        price: event.price
+      });
+    }
+  }, [event]);
+
+  // Track begin_registration on first user form interaction
+  useEffect(() => {
+    if (event && (husbandName || wifeName || phoneNumber || selectedZoneId) && !trackedBeginRegRef.current) {
+      trackedBeginRegRef.current = true;
+      trackBeginRegistration({
+        event_id: event.id,
+        event_slug: event.slug,
+        ticket_tier: selectedZoneId
+      });
+    }
+  }, [event, husbandName, wifeName, phoneNumber, selectedZoneId]);
 
   // Auto-detect referral code and promo from URL on mount
   useEffect(() => {
@@ -333,6 +368,16 @@ export function useEventRegistration() {
         throw new Error('Payment gateway returned an incomplete checkout order. Please try again.');
       }
 
+      // Track checkout initiation
+      trackBeginCheckout({
+        event_id: event?.id,
+        event_slug: event?.slug,
+        ticket_tier: selectedZone?.name || selectedZoneId,
+        value: Number(orderData.amount) / 100,
+        currency: orderData.currency || 'INR',
+        inquiry_id: inquiryId
+      });
+
       // Open Razorpay checkout modal
       const checkoutOpened = await openRazorpayModal({
         keyId: orderData.keyId,
@@ -369,6 +414,16 @@ export function useEventRegistration() {
             const verifyData = await verifyRes.json();
             if (verifyRes.ok && verifyData.success) {
               setPaymentStatus('success');
+              trackPurchase({
+                transaction_id: String(verifyData.paymentId || response.razorpay_payment_id || response.razorpay_order_id),
+                event_id: event?.id,
+                event_slug: event?.slug,
+                ticket_tier: selectedZone?.name || selectedZoneId,
+                value: (verifyData.amount || Number(orderData.amount) / 100 || effectivePrice),
+                currency: 'INR',
+                payment_method: 'razorpay',
+                inquiry_id: inquiryId
+              });
               toast.success('પેમેન્ટ સફળતાપૂર્વક પૂર્ણ થયું છે! (Payment successful)');
             } else {
               // Check payment status once as fallback in case background webhook beat checkout verification
@@ -378,6 +433,16 @@ export function useEventRegistration() {
                   const statusData = await statusRes.json();
                   if (statusData.isPaid || statusData.status === 'approved' || statusData.paymentStatus === 'captured') {
                     setPaymentStatus('success');
+                    trackPurchase({
+                      transaction_id: String(statusData.paymentId || inquiryId),
+                      event_id: event?.id,
+                      event_slug: event?.slug,
+                      ticket_tier: selectedZone?.name || selectedZoneId,
+                      value: (statusData.amount || Number(orderData.amount) / 100 || effectivePrice),
+                      currency: 'INR',
+                      payment_method: 'razorpay',
+                      inquiry_id: inquiryId
+                    });
                     return;
                   }
                 }
@@ -395,6 +460,16 @@ export function useEventRegistration() {
                 const statusData = await statusRes.json();
                 if (statusData.isPaid || statusData.status === 'approved' || statusData.paymentStatus === 'captured') {
                   setPaymentStatus('success');
+                  trackPurchase({
+                    transaction_id: String(statusData.paymentId || inquiryId),
+                    event_id: event?.id,
+                    event_slug: event?.slug,
+                    ticket_tier: selectedZone?.name || selectedZoneId,
+                    value: (statusData.amount || Number(orderData.amount) / 100 || effectivePrice),
+                    currency: 'INR',
+                    payment_method: 'razorpay',
+                    inquiry_id: inquiryId
+                  });
                   return;
                 }
               }
@@ -613,6 +688,14 @@ export function useEventRegistration() {
 
       setCreatedInquiryId(data.inquiryId);
       setCreatedCustomerToken(data.customerToken);
+
+      trackRegistrationComplete({
+        event_id: event.id,
+        event_slug: event.slug,
+        event_city: event.city,
+        ticket_tier: selectedZone?.name || selectedZoneId,
+        inquiry_id: data.inquiryId
+      });
 
       const isEarlyReg = Boolean(data.earlyRegistration || event.earlyRegistrationMode || event.isPaymentEnabled === false);
 

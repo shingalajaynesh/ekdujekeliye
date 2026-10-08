@@ -6,6 +6,7 @@ import { API_BASE_URL } from '../../../config';
 import { openRazorpayModal, loadRazorpayScript } from '../../../components/RazorpayModal';
 import { PaymentStatusResponse } from '../types';
 import toast from 'react-hot-toast';
+import { trackBeginCheckout, trackPurchase } from '@/utils/analytics';
 
 export function useDirectPayment() {
   const params = useParams();
@@ -182,6 +183,15 @@ export function useDirectPayment() {
         throw new Error('Payment gateway returned an incomplete checkout order.');
       }
 
+      trackBeginCheckout({
+        event_id: statusData.programId,
+        event_slug: statusData.programSlug,
+        ticket_tier: statusData.zoneName || targetTier?.title,
+        value: Number(orderData.amount) / 100,
+        currency: orderData.currency || 'INR',
+        inquiry_id: statusData.inquiryId
+      });
+
       const checkoutOpened = await openRazorpayModal({
         keyId: orderData.keyId,
         orderId: orderData.orderId,
@@ -216,6 +226,16 @@ export function useDirectPayment() {
               setStatusData((prev) =>
                 prev ? { ...prev, passAvailable: true, paymentStatus: 'captured' } : null
               );
+              trackPurchase({
+                transaction_id: String(verifyData.paymentId || response.razorpay_payment_id || response.razorpay_order_id),
+                event_id: statusData.programId,
+                event_slug: statusData.programSlug,
+                ticket_tier: statusData.zoneName || targetTier?.title,
+                value: (verifyData.amount || Number(orderData.amount) / 100 || statusData.amount || 0),
+                currency: 'INR',
+                payment_method: 'razorpay',
+                inquiry_id: statusData.inquiryId
+              });
             }
           } catch (vErr) {
             console.error('Signature verification error:', vErr);

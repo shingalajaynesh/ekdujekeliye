@@ -7,6 +7,7 @@ import { API_BASE_URL } from '../../../config';
 import { safeLocalStorage, safeSessionStorage } from '../../../utils/safeStorage';
 import { PassData } from '../types';
 import { generatePassCanvas } from '../utils/canvasGenerator';
+import { trackViewPass } from '@/utils/analytics';
 
 export function useDigitalPass() {
   const router = useRouter();
@@ -78,6 +79,12 @@ export function useDigitalPass() {
       }
 
       setPass(data);
+      trackViewPass({
+        inquiry_id: data.inquiryId || inquiryId,
+        event_id: data.programId || data.eventId,
+        event_name: data.programName || data.eventName,
+        ticket_tier: data.zoneName || data.tier
+      });
 
       // Save returned session token so invitation card, quizzes, and gallery open seamlessly!
       if (data.sessionToken) {

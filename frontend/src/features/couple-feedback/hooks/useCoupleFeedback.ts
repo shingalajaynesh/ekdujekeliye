@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { API_BASE_URL } from '../../../config';
 import { FeedbackData, RecommendLevel } from '../types';
+import { trackFeedbackComplete } from '@/utils/analytics';
 
 export function useCoupleFeedback() {
   const params = useParams();
@@ -103,6 +104,11 @@ export function useCoupleFeedback() {
       if (!res.ok) throw new Error(result.error || 'Failed to submit feedback');
 
       setSubmitted(true);
+      trackFeedbackComplete({
+        token,
+        overall_rating: overallRating,
+        would_recommend: wouldRecommend
+      });
       toast.success('આપનો પ્રતિભાવ સફળતાપૂર્વક સ્વીકારવામાં આવ્યો છે!');
     } catch (err: any) {
       toast.error(err.message || 'Error submitting feedback.');

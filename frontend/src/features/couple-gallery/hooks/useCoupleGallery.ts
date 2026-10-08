@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import { API_BASE_URL } from '@/config';
+import { trackViewGallery } from '@/utils/analytics';
 
 export function useCoupleGallery() {
   const params = useParams();
@@ -39,6 +40,11 @@ export function useCoupleGallery() {
 
         if (res.ok) {
           const data = await res.json();
+          trackViewGallery({
+            inquiry_id: inquiryId,
+            event_id: data.program?.id || data.programId,
+            event_name: data.program?.name || data.programName
+          });
           const photoUrl =
             data.program?.photoLink ||
             data.photoLink ||

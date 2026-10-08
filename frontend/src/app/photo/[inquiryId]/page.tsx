@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { API_BASE_URL } from '@/config';
 import { CheckCircleIcon, AlertTriangleIcon, CameraIcon } from '@/components/Icons';
 import { resolveDisplayImageUrl } from '@/utils/mediaPresets';
+import { trackPhotoUploadComplete } from '@/utils/analytics';
 
 export default function CouplePhotoUploadPage() {
   const params = useParams();
@@ -85,6 +86,10 @@ export default function CouplePhotoUploadPage() {
       }
 
       setUploadSuccess(true);
+      trackPhotoUploadComplete({
+        inquiry_id: inquiryId,
+        event_id: submission?.programId || submission?.eventId
+      });
       if (result.couplePhoto) {
         setSubmission((prev: any) => ({ ...prev, couplePhoto: result.couplePhoto }));
       }
