@@ -69,6 +69,7 @@ import { PwaManager } from "@/components/pwa/PwaManager";
 import { ManishVoiceProvider } from "@/context/ManishVoiceContext";
 import { MetaPixel } from "@/components/analytics/MetaPixel";
 import { GoogleTagManager } from "@/components/analytics/GoogleTagManager";
+import { GoogleAnalytics } from "@/components/analytics/GoogleAnalytics";
 import { MicrosoftClarity } from "@/components/analytics/MicrosoftClarity";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
@@ -91,6 +92,7 @@ export default function RootLayout({
       </head>
       <body className="min-h-full flex flex-col font-sans bg-[#FAF9F6] text-stone-900 selection:bg-rose-500/20 selection:text-rose-900" style={{ colorScheme: 'light' }}>
         <GoogleTagManager />
+        <GoogleAnalytics />
         <MetaPixel />
         <MicrosoftClarity />
         <ToastProvider />
