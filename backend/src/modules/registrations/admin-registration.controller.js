@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import mongoose from 'mongoose';
 import sharp from 'sharp';
 import { Registration } from '../../models/Registration.js';
 import { Event } from '../../models/Event.js';
@@ -575,15 +576,17 @@ export const adminCreateRegistration = async (req, res) => {
 };
 
 export const getSubmissionsList = async (req, res) => {
-  const { programId, status, attendance, paymentStatus, isVip, search, sortBy = 'createdAt', sortOrder = 'desc', page = 1, limit = 50, frameExportStatus, tier, zone, photo, dateRange, startDate, endDate } = req.query;
-  const safeLimit = Math.min(Math.max(1, Number(limit) || 50), 10000);
-  const safePage = Math.max(1, Number(page) || 1);
-  const tierFilter = tier || zone;
+  try {
+    const userRole = req.user?.role || 'ANON';
+    const { programId, status, attendance, paymentStatus, isVip, search, sortBy = 'createdAt', sortOrder = 'desc', page = 1, limit = 50, frameExportStatus, tier, zone, photo, dateRange, startDate, endDate } = req.query;
+    const safeLimit = Math.min(Math.max(1, Number(limit) || 50), 10000);
+    const safePage = Math.max(1, Number(page) || 1);
+    const tierFilter = tier || zone;
 
-  // Fast In-Memory Cache Check (< 1ms) - bypass if cache-buster _t is present
-  const isCacheBusted = Boolean(req.query._t);
-  const ambassador = req.query.ambassador;
-  const cacheKey = JSON.stringify({ userRole, programId, status, attendance, paymentStatus, isVip, ambassador, search, sortBy, sortOrder, frameExportStatus, tier: tierFilter, photo, dateRange, startDate, endDate, page: safePage, limit: safeLimit });
+    // Fast In-Memory Cache Check (< 1ms) - bypass if cache-buster _t is present
+    const isCacheBusted = Boolean(req.query._t);
+    const ambassador = req.query.ambassador;
+    const cacheKey = JSON.stringify({ userRole, programId, status, attendance, paymentStatus, isVip, ambassador, search, sortBy, sortOrder, frameExportStatus, tier: tierFilter, photo, dateRange, startDate, endDate, page: safePage, limit: safeLimit });
   const now = Date.now();
   const cached = !isCacheBusted ? submissionsQueryCache.get(cacheKey) : null;
   if (cached && now < cached.expiry) {
@@ -737,14 +740,15 @@ export const getSubmissionsList = async (req, res) => {
 
   if (ambassador) {
     const amb = String(ambassador).trim();
-    andConditions.push({
-      $or: [
-        { team100MemberId: amb },
-        { team100MemberName: { $regex: amb, $options: 'i' } },
-        { team100ReferralCode: { $regex: amb, $options: 'i' } },
-        { 'promoCode.code': { $regex: amb, $options: 'i' } }
-      ]
-    });
+    const ambOr = [
+      { team100MemberName: { $regex: amb, $options: 'i' } },
+      { team100ReferralCode: { $regex: amb, $options: 'i' } },
+      { 'promoCode.code': { $regex: amb, $options: 'i' } }
+    ];
+    if (mongoose.Types.ObjectId.isValid(amb)) {
+      ambOr.unshift({ team100MemberId: amb });
+    }
+    andConditions.push({ $or: ambOr });
   }
 
   let eventObj = null;
@@ -940,8 +944,7 @@ export const getSubmissionsList = async (req, res) => {
 
   const query = andConditions.length === 1 ? andConditions[0] : { $and: andConditions };
 
-  try {
-    const skip = (safePage - 1) * safeLimit;
+  const skip = (safePage - 1) * safeLimit;
     const sortField = sortBy === 'inquiryId' ? 'inquiryId' : 'createdAt';
     const sortDirection = sortOrder === 'asc' ? 1 : -1;
 
@@ -1200,6 +1203,7 @@ export const getSubmissionsList = async (req, res) => {
     res.json(responsePayload);
 
   } catch (err) {
+    console.error('[getSubmissionsList Error]:', err);
     res.status(500).json({ error: 'Server error fetching submissions.' });
   }
 };
