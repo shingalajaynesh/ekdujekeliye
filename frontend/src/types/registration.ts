@@ -53,6 +53,16 @@ export interface Submission {
   vipLinkCode?: string;
   vipLinkName?: string;
   vipCategory?: string;
+  team100MemberId?: string;
+  team100MemberName?: string;
+  team100ReferralCode?: string;
+  promoCode?: {
+    code?: string;
+    discountType?: string;
+    discountValue?: number;
+    discountAmount?: number;
+    finalPrice?: number;
+  };
   isDeleted?: boolean;
   frameExportStatus?: 'NOT_EXPORTED' | 'EXPORTED' | 'MODIFIED';
   frameExportedAt?: string;

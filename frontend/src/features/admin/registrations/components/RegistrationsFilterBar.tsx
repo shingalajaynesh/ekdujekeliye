@@ -151,9 +151,10 @@ export const RegistrationsFilterBar: React.FC<RegistrationsFilterBarProps> = ({
           value={entryTypeFilter}
           onChange={(val) => setEntryTypeFilter(val as any)}
           options={[
-            { value: 'all', label: 'All Entries (Public + VIP)', badge: 'ALL' },
+            { value: 'all', label: 'All Entries (Public + VIP + Team 100)', badge: 'ALL' },
             { value: 'regular', label: 'Public Registrations', badge: 'PUBLIC' },
-            { value: 'vip', label: 'VIP Guest Passes', badge: 'VIP' }
+            { value: 'vip', label: 'VIP Guest Passes', badge: 'VIP' },
+            { value: 'team100', label: '🌟 Team 100 Ambassador', badge: 'TEAM 100' }
           ]}
         />
 
@@ -283,7 +284,7 @@ export const RegistrationsFilterBar: React.FC<RegistrationsFilterBarProps> = ({
           )}
           {entryTypeFilter !== 'all' && (
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-stone-100 border border-stone-200 text-stone-800 text-[11px] font-bold">
-              Type: {entryTypeFilter.toUpperCase()}
+              Type: {entryTypeFilter === 'team100' ? 'TEAM 100' : entryTypeFilter.toUpperCase()}
               <button onClick={() => setEntryTypeFilter('all')} className="hover:text-stone-950 font-black cursor-pointer">×</button>
             </span>
           )}

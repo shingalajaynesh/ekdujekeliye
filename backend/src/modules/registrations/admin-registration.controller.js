@@ -582,8 +582,8 @@ export const getSubmissionsList = async (req, res) => {
 
   // Fast In-Memory Cache Check (< 1ms) - bypass if cache-buster _t is present
   const isCacheBusted = Boolean(req.query._t);
-  const userRole = req.user?.role || 'ANON';
-  const cacheKey = JSON.stringify({ userRole, programId, status, attendance, paymentStatus, isVip, search, sortBy, sortOrder, frameExportStatus, tier: tierFilter, photo, dateRange, startDate, endDate, page: safePage, limit: safeLimit });
+  const ambassador = req.query.ambassador;
+  const cacheKey = JSON.stringify({ userRole, programId, status, attendance, paymentStatus, isVip, ambassador, search, sortBy, sortOrder, frameExportStatus, tier: tierFilter, photo, dateRange, startDate, endDate, page: safePage, limit: safeLimit });
   const now = Date.now();
   const cached = !isCacheBusted ? submissionsQueryCache.get(cacheKey) : null;
   if (cached && now < cached.expiry) {
@@ -720,7 +720,30 @@ export const getSubmissionsList = async (req, res) => {
     andConditions.push({
       isVip: { $ne: true },
       inquiryId: { $not: /IP-/i },
-      'payment.provider': { $ne: 'manual_invite' }
+      'payment.provider': { $ne: 'manual_invite' },
+      team100MemberId: { $in: [null, undefined] },
+      team100ReferralCode: { $in: [null, undefined] }
+    });
+  } else if (isVip === 'team100') {
+    andConditions.push({
+      $or: [
+        { team100MemberId: { $exists: true, $ne: null } },
+        { team100ReferralCode: { $exists: true, $ne: null } },
+        { team100MemberName: { $exists: true, $ne: null } },
+        { 'payment.provider': 'manual' }
+      ]
+    });
+  }
+
+  if (ambassador) {
+    const amb = String(ambassador).trim();
+    andConditions.push({
+      $or: [
+        { team100MemberId: amb },
+        { team100MemberName: { $regex: amb, $options: 'i' } },
+        { team100ReferralCode: { $regex: amb, $options: 'i' } },
+        { 'promoCode.code': { $regex: amb, $options: 'i' } }
+      ]
     });
   }
 
@@ -798,7 +821,10 @@ export const getSubmissionsList = async (req, res) => {
         { phoneNumber: { $regex: search, $options: 'i' } },
         { husbandName: { $regex: search, $options: 'i' } },
         { wifeName: { $regex: search, $options: 'i' } },
-        { surname: { $regex: search, $options: 'i' } }
+        { surname: { $regex: search, $options: 'i' } },
+        { team100MemberName: { $regex: search, $options: 'i' } },
+        { team100ReferralCode: { $regex: search, $options: 'i' } },
+        { 'promoCode.code': { $regex: search, $options: 'i' } }
       ]
     });
   }

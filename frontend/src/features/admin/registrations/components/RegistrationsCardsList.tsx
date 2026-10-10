@@ -225,7 +225,9 @@ export const RegistrationsCardsList: React.FC<RegistrationsCardsListProps> = ({
                       {sub.payment?.provider
                         ? sub.payment.provider === 'manual_invite'
                           ? 'VIP'
-                          : sub.payment.provider.toUpperCase()
+                          : sub.payment.provider === 'manual' && sub.team100MemberName
+                            ? 'CASH (TEAM 100)'
+                            : sub.payment.provider.toUpperCase()
                         : 'CONFIRMED'}
                     </span>
 
@@ -395,6 +397,27 @@ export const RegistrationsCardsList: React.FC<RegistrationsCardsListProps> = ({
                     <MapPinIcon className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
                     <span className="truncate">{sub.programName || 'Seminar Slot'}</span>
                   </div>
+
+                  {/* Team 100 Ambassador Attribution */}
+                  {sub.team100MemberName && (
+                    <div className="flex items-center gap-1 pt-1">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
+                        <span>🌟 Team 100:</span>
+                        <span className="font-extrabold">{sub.team100MemberName}</span>
+                        {sub.team100ReferralCode && (
+                          <span className="font-mono text-[9px] opacity-75">({sub.team100ReferralCode})</span>
+                        )}
+                      </span>
+                    </div>
+                  )}
+                  {sub.promoCode?.code && !sub.team100MemberName && (
+                    <div className="flex items-center gap-1 pt-1">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-violet-50 text-violet-700 border border-violet-200">
+                        <span>Promo:</span>
+                        <span>{sub.promoCode.code}</span>
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
 

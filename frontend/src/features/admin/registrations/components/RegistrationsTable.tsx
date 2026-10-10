@@ -196,6 +196,26 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
                         </span>
                       )}
                     </div>
+                    {/* Ambassador Attribution */}
+                    {sub.team100MemberName && (
+                      <div className="flex items-center gap-1 mt-1">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200" title={`Registered via Team 100 Ambassador ${sub.team100MemberName}`}>
+                          <span className="text-[9px]">🌟 Team 100:</span>
+                          <span className="font-extrabold">{sub.team100MemberName}</span>
+                          {sub.team100ReferralCode && (
+                            <span className="font-mono text-[9px] opacity-75">({sub.team100ReferralCode})</span>
+                          )}
+                        </span>
+                      </div>
+                    )}
+                    {sub.promoCode?.code && !sub.team100MemberName && (
+                      <div className="flex items-center gap-1 mt-1">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-violet-50 text-violet-700 border border-violet-200">
+                          <span>Promo:</span>
+                          <span>{sub.promoCode.code}</span>
+                        </span>
+                      </div>
+                    )}
                   </td>
                   <td className="px-4 py-3.5">
                     {hasTwoDistinctNumbers ? (
@@ -344,7 +364,9 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
                               {sub.payment?.provider
                                 ? sub.payment.provider === 'manual_invite'
                                   ? 'VIP'
-                                  : sub.payment.provider.toUpperCase()
+                                  : sub.payment.provider === 'manual' && sub.team100MemberName
+                                    ? 'CASH (TEAM 100)'
+                                    : sub.payment.provider.toUpperCase()
                                 : 'CONFIRMED'}
                             </span>
 

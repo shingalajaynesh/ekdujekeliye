@@ -1,5 +1,11 @@
 import { apiClient } from '../apiClient';
-import { Team100Member, Team100Stats, PublicScoreboardResponse, Team100PromoCode } from '../../types/team100';
+import {
+  Team100Member,
+  Team100Stats,
+  PublicScoreboardResponse,
+  Team100PromoCode,
+  Team100MemberRegistrationsResponse
+} from '../../types/team100';
 
 export interface Team100ApiResponse {
   success: boolean;
@@ -20,6 +26,15 @@ export const team100Api = {
   async getMembers(programId?: string): Promise<Team100ApiResponse> {
     const query = programId && programId !== 'all' ? `?programId=${encodeURIComponent(programId)}` : '';
     return apiClient<Team100ApiResponse>(`/api/admin/team100/members${query}`, {
+      skipCache: true
+    });
+  },
+
+  /**
+   * Fetches all registered couples & revenue for a specific Team 100 member
+   */
+  async getMemberRegistrations(id: string): Promise<Team100MemberRegistrationsResponse> {
+    return apiClient<Team100MemberRegistrationsResponse>(`/api/admin/team100/members/${id}/registrations`, {
       skipCache: true
     });
   },

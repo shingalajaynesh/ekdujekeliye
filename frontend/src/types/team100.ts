@@ -36,7 +36,46 @@ export interface Team100Stats {
   totalMembers: number;
   activeMembers: number;
   totalCouples: number;
+  totalRevenue?: number;
   topPerformer?: Team100Member | null;
+}
+
+export interface Team100CoupleRegistration {
+  _id: string;
+  inquiryId: string;
+  husbandName: string;
+  wifeName: string;
+  surname: string;
+  phoneNumber: string;
+  husbandPhone?: string;
+  wifePhone?: string;
+  zoneName: string;
+  zonePrice: number;
+  amount: number;
+  status: 'pending' | 'approved' | 'rejected';
+  paymentStatus: string;
+  paymentProvider: string;
+  team100ReferralCode: string;
+  promoCode?: string;
+  createdAt?: string;
+}
+
+export interface Team100MemberRegistrationsResponse {
+  success: boolean;
+  member: {
+    _id: string;
+    name: string;
+    phone: string;
+    referralCode: string;
+    allocatedSeats: number;
+  };
+  summary: {
+    totalCouples: number;
+    confirmedCouples: number;
+    pendingCouples: number;
+    totalRevenue: number;
+  };
+  registrations: Team100CoupleRegistration[];
 }
 
 export interface PublicScoreboardResponse {

@@ -28,7 +28,16 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
   const [loading, setLoading] = useState(false);
   const [showExportModal, setShowExportModal] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const s = sessionStorage.getItem('edkl_admin_reg_search');
+      if (s) {
+        sessionStorage.removeItem('edkl_admin_reg_search');
+        return s;
+      }
+    }
+    return '';
+  });
   const [statusFilter, setStatusFilter] = useState(options?.initialStatusFilter || 'all');
   const [paymentFilter, setPaymentFilter] = useState('all');
   const [attendanceFilter, setAttendanceFilter] = useState(options?.initialAttendanceFilter || 'all');
@@ -37,7 +46,32 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
   const [dateRangeFilter, setDateRangeFilter] = useState('all');
   const [startDateFilter, setStartDateFilter] = useState('');
   const [endDateFilter, setEndDateFilter] = useState('');
-  const [entryTypeFilter, setEntryTypeFilter] = useState<EntryTypeFilter>('all');
+  const [entryTypeFilter, setEntryTypeFilter] = useState<EntryTypeFilter>(() => {
+    if (typeof window !== 'undefined') {
+      const t = sessionStorage.getItem('edkl_admin_reg_entry_type');
+      if (t) {
+        sessionStorage.removeItem('edkl_admin_reg_entry_type');
+        return t as EntryTypeFilter;
+      }
+    }
+    return 'all';
+  });
+
+  // Cross-section navigation listener (e.g. from Team 100 tab)
+  useEffect(() => {
+    if (activeSection === 'registrations' && typeof window !== 'undefined') {
+      const s = sessionStorage.getItem('edkl_admin_reg_search');
+      const t = sessionStorage.getItem('edkl_admin_reg_entry_type');
+      if (s) {
+        sessionStorage.removeItem('edkl_admin_reg_search');
+        setSearchQuery(s);
+      }
+      if (t) {
+        sessionStorage.removeItem('edkl_admin_reg_entry_type');
+        setEntryTypeFilter(t as EntryTypeFilter);
+      }
+    }
+  }, [activeSection]);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalSubmissions, setTotalSubmissions] = useState(0);
@@ -119,7 +153,7 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
 
     try {
       setLoading(true);
-      const isVipParam = entryTypeFilter === 'vip' ? 'true' : entryTypeFilter === 'regular' ? 'false' : undefined;
+      const isVipParam = entryTypeFilter === 'vip' ? 'true' : entryTypeFilter === 'regular' ? 'false' : entryTypeFilter === 'team100' ? 'team100' : undefined;
       const res = await registrationsApi.getSubmissions({
         page,
         limit: pageSize,
@@ -188,7 +222,7 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
         if (isPollingRef.current) return;
         isPollingRef.current = true;
 
-        const isVipParam = entryTypeFilter === 'vip' ? 'true' : entryTypeFilter === 'regular' ? 'false' : undefined;
+        const isVipParam = entryTypeFilter === 'vip' ? 'true' : entryTypeFilter === 'regular' ? 'false' : entryTypeFilter === 'team100' ? 'team100' : undefined;
         const effectiveProgramId = (role === 'staff' && (!selectedProgramId || selectedProgramId === 'all'))
           ? firstProgramId
           : selectedProgramId;

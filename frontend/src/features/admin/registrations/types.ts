@@ -3,7 +3,7 @@ import { formatToDDMMYYYY } from '../../../utils/dateFormat';
 
 export type ViewMode = 'all' | 'duplicates' | 'trash';
 
-export type EntryTypeFilter = 'all' | 'regular' | 'vip';
+export type EntryTypeFilter = 'all' | 'regular' | 'vip' | 'team100';
 
 export interface ArchivedViewerState {
   isOpen: boolean;

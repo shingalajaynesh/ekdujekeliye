@@ -3,7 +3,13 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useAdmin } from '../context/AdminContext';
 import { team100Api } from '../../../services/admin/team100Api';
-import { Team100Member, Team100Stats, Team100PromoCode } from '../../../types/team100';
+import {
+  Team100Member,
+  Team100Stats,
+  Team100PromoCode,
+  Team100CoupleRegistration,
+  Team100MemberRegistrationsResponse
+} from '../../../types/team100';
 import {
   UsersIcon,
   AwardIcon,
@@ -31,14 +37,39 @@ export const CANONICAL_5_TIERS = [
   { tierId: 'zone-forever-love', tierName: 'Forever Love', tierPrice: 4999, prefix: '49', defaultActive: false, gate: 'Gate A VIP' }
 ];
 
+const formatSubmissionTime = (dateStr?: string): string => {
+  if (!dateStr) return 'N/A';
+  try {
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return 'N/A';
+    return d.toLocaleString('en-IN', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true
+    });
+  } catch {
+    return 'N/A';
+  }
+};
+
+const getDirectWhatsAppUrl = (phone?: string): string => {
+  const digits = String(phone || '').replace(/\D/g, '').slice(-10);
+  if (!digits) return '#';
+  return `https://wa.me/91${digits}`;
+};
+
 export const Team100Page: React.FC = () => {
-  const { programs, selectedProgramId: globalProgramId } = useAdmin();
+  const { programs, selectedProgramId: globalProgramId, setActiveSection } = useAdmin();
 
   const [members, setMembers] = useState<Team100Member[]>([]);
   const [stats, setStats] = useState<Team100Stats>({
     totalMembers: 0,
     activeMembers: 0,
     totalCouples: 0,
+    totalRevenue: 0,
     topPerformer: null
   });
   const [loading, setLoading] = useState(true);
@@ -58,6 +89,12 @@ export const Team100Page: React.FC = () => {
   // Drawer / Modal for Tier Links Sharing
   const [selectedMemberForLinks, setSelectedMemberForLinks] = useState<Team100Member | null>(null);
   const [togglingTierId, setTogglingTierId] = useState<string | null>(null);
+
+  // Ambassador Registered Couples Roster Modal State
+  const [selectedMemberForCouples, setSelectedMemberForCouples] = useState<Team100Member | null>(null);
+  const [couplesLoading, setCouplesLoading] = useState(false);
+  const [memberCouplesData, setMemberCouplesData] = useState<Team100MemberRegistrationsResponse | null>(null);
+  const [couplesSearchQuery, setCouplesSearchQuery] = useState('');
 
   // Form State
   const [formName, setFormName] = useState('');
@@ -294,6 +331,57 @@ export const Team100Page: React.FC = () => {
     return members.reduce((sum, m) => sum + (m.allocatedSeats || m.targetCount || 50), 0);
   }, [members]);
 
+  // Overall Total Revenue Sum
+  const totalRevenueSum = useMemo(() => {
+    if (stats.totalRevenue !== undefined && stats.totalRevenue > 0) return stats.totalRevenue;
+    return members.reduce((sum, m) => sum + (m.totalRevenue || 0), 0);
+  }, [stats.totalRevenue, members]);
+
+  // Open Registered Couples Roster Modal
+  const handleOpenCouplesModal = async (member: Team100Member) => {
+    setSelectedMemberForCouples(member);
+    setCouplesLoading(true);
+    setMemberCouplesData(null);
+    setCouplesSearchQuery('');
+    try {
+      const res = await team100Api.getMemberRegistrations(member._id);
+      if (res.success) {
+        setMemberCouplesData(res);
+      } else {
+        toast.error('Failed to load registered couples.');
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to load registered couples.');
+    } finally {
+      setCouplesLoading(false);
+    }
+  };
+
+  // Jump to Registrations Page pre-filtered for this Ambassador
+  const handleOpenInRegistrations = (member: Team100Member) => {
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem('edkl_admin_reg_search', member.referralCode);
+      sessionStorage.setItem('edkl_admin_reg_entry_type', 'team100');
+    }
+    setActiveSection('registrations');
+    setSelectedMemberForCouples(null);
+  };
+
+  // Filtered couples in modal
+  const filteredModalCouples = useMemo(() => {
+    if (!memberCouplesData?.registrations) return [];
+    if (!couplesSearchQuery.trim()) return memberCouplesData.registrations;
+    const q = couplesSearchQuery.toLowerCase().trim();
+    return memberCouplesData.registrations.filter(c =>
+      c.husbandName.toLowerCase().includes(q) ||
+      c.wifeName.toLowerCase().includes(q) ||
+      c.surname.toLowerCase().includes(q) ||
+      c.phoneNumber.includes(q) ||
+      c.inquiryId.toLowerCase().includes(q) ||
+      c.zoneName.toLowerCase().includes(q)
+    );
+  }, [memberCouplesData, couplesSearchQuery]);
+
   return (
     <div className="space-y-6 pb-12 w-full min-w-0">
       {/* Top Header Card - Clean Brand Design System */}
@@ -350,9 +438,9 @@ export const Team100Page: React.FC = () => {
       </div>
 
       {/* KPI Stats Overview Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5">
         {/* Total Ambassadors */}
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs relative overflow-hidden">
+        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-xs relative overflow-hidden">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
               Total Ambassadors
@@ -365,11 +453,11 @@ export const Team100Page: React.FC = () => {
             <span className="text-2xl font-black text-slate-900">{stats.totalMembers}</span>
             <span className="text-[11px] font-semibold text-slate-500">/ 100 Goal</span>
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">Appointed campaign ambassadors</p>
+          <p className="text-[10px] text-slate-400 mt-1">Appointed ambassadors</p>
         </div>
 
         {/* Active Members */}
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs relative overflow-hidden">
+        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-xs relative overflow-hidden">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">
               Active Ambassadors
@@ -386,27 +474,45 @@ export const Team100Page: React.FC = () => {
         </div>
 
         {/* Confirmed Couples */}
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs relative overflow-hidden">
+        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-xs relative overflow-hidden">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-rose-700 uppercase tracking-wider">
               Confirmed Couples
             </span>
             <div className="w-8 h-8 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-700">
-              <TrendingUpIcon className="w-4 h-4" />
+              <UsersIcon className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-2xl font-black text-rose-700">{stats.totalCouples}</span>
             <span className="text-[11px] font-semibold text-rose-600">યુગલો નોંધાયા</span>
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">Cash &amp; approved registrations</p>
+          <p className="text-[10px] text-slate-400 mt-1">Cash &amp; confirmed</p>
+        </div>
+
+        {/* Total Revenue Generated */}
+        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-xs relative overflow-hidden">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">
+              Total Revenue (કુલ આવક)
+            </span>
+            <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700">
+              <TrendingUpIcon className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="mt-2 flex items-baseline gap-1.5 flex-wrap">
+            <span className="text-xl sm:text-2xl font-black text-emerald-800">
+              ₹{totalRevenueSum.toLocaleString('en-IN')}
+            </span>
+          </div>
+          <p className="text-[10px] text-slate-400 mt-1">Ambassador cash &amp; passes</p>
         </div>
 
         {/* Total Allocated Seats Quota */}
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs relative overflow-hidden">
+        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-xs relative overflow-hidden col-span-2 md:col-span-1">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-amber-800 uppercase tracking-wider">
-              Total Seat Quota (Allocated)
+              Seat Quota (Allocated)
             </span>
             <div className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700">
               <AwardIcon className="w-4 h-4" />
@@ -582,11 +688,19 @@ export const Team100Page: React.FC = () => {
                         </div>
                       </td>
 
-                      {/* Goal Quota Progress (Option C) */}
+                      {/* Goal Quota Progress (Option C) & Revenue */}
                       <td className="py-3.5 px-4">
-                        <div className="space-y-1 min-w-[140px]">
+                        <div className="space-y-1.5 min-w-[150px]">
                           <div className="flex items-center justify-between text-xs">
-                            <span className="font-extrabold text-slate-900">{m.registeredCount} Confirmed</span>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenCouplesModal(m)}
+                              className="font-extrabold text-rose-700 hover:text-rose-900 underline flex items-center gap-1 cursor-pointer transition-colors"
+                              title="Click to view all registered couples & names"
+                            >
+                              <span>{m.registeredCount} Confirmed</span>
+                              <ExternalLinkIcon className="w-2.5 h-2.5 opacity-70" />
+                            </button>
                             <span className="text-[10px] font-bold text-slate-500">/ {quota} Quota</span>
                           </div>
                           <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
@@ -595,10 +709,23 @@ export const Team100Page: React.FC = () => {
                               style={{ width: `${m.progressPercent || 0}%` }}
                             />
                           </div>
-                          <div className="flex items-center justify-between text-[10px] text-slate-500">
-                            <span>Remaining: <strong className="text-slate-800">{remaining}</strong></span>
-                            <span>{m.inquiriesCount} inquiries</span>
+                          <div className="flex items-center justify-between text-[10px]">
+                            <span className="font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200" title="Total Revenue collected via this Ambassador">
+                              ₹{(m.totalRevenue || 0).toLocaleString('en-IN')}
+                            </span>
+                            <span className="text-slate-500">
+                              Rem: <strong className="text-slate-800">{remaining}</strong>
+                            </span>
                           </div>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenCouplesModal(m)}
+                            className="w-full py-1 px-2 text-[10px] font-black uppercase tracking-wider rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                            title="Open registered couples roster"
+                          >
+                            <UsersIcon className="w-3 h-3 text-rose-600" />
+                            <span>View Couples ({m.registeredCount})</span>
+                          </button>
                         </div>
                       </td>
 
@@ -1082,6 +1209,229 @@ export const Team100Page: React.FC = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Registered Couples Roster Modal */}
+      {selectedMemberForCouples && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-fade-in overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-3xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 relative my-auto max-h-[90vh] flex flex-col">
+            {/* Modal Header */}
+            <div className="flex items-start justify-between pb-4 border-b border-slate-200 flex-shrink-0">
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-50 border border-rose-200 text-rose-800">
+                    Ambassador Registrations Roster
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                    Ref: {selectedMemberForCouples.referralCode}
+                  </span>
+                </div>
+                <h3 className="text-lg font-black text-slate-900 mt-1 flex items-center gap-2">
+                  <span>{selectedMemberForCouples.name}</span>
+                  <a
+                    href={`tel:+91${selectedMemberForCouples.phone}`}
+                    className="text-xs font-mono font-bold text-slate-500 hover:text-rose-600 inline-flex items-center gap-0.5"
+                    title="Call Ambassador"
+                  >
+                    <PhoneIcon className="w-3 h-3 text-slate-400" />
+                    <span>{selectedMemberForCouples.phone}</span>
+                  </a>
+                  <a
+                    href={getDirectWhatsAppUrl(selectedMemberForCouples.phone)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-emerald-600 hover:text-emerald-700"
+                    title="WhatsApp Ambassador"
+                  >
+                    <WhatsappIcon className="w-3.5 h-3.5" />
+                  </a>
+                </h3>
+                <p className="text-xs text-slate-500 font-medium mt-0.5">
+                  All couples registered through this ambassador&apos;s direct tier links and referral code.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedMemberForCouples(null)}
+                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 font-bold transition-colors cursor-pointer text-sm"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Quick Metrics Bar & Direct Navigation */}
+            <div className="py-3 border-b border-slate-100 flex-shrink-0 flex flex-wrap items-center justify-between gap-3 bg-slate-50/60 -mx-5 sm:-mx-6 px-5 sm:px-6">
+              <div className="flex items-center gap-4 flex-wrap text-xs">
+                <div>
+                  <span className="text-[10px] font-bold text-slate-400 block uppercase">Total Couples</span>
+                  <strong className="text-slate-900 text-sm font-black">
+                    {memberCouplesData ? memberCouplesData.summary.totalCouples : selectedMemberForCouples.registeredCount}
+                  </strong>
+                </div>
+                <div className="h-6 w-px bg-slate-200" />
+                <div>
+                  <span className="text-[10px] font-bold text-emerald-600 block uppercase">Confirmed (Paid)</span>
+                  <strong className="text-emerald-700 text-sm font-black">
+                    {memberCouplesData ? memberCouplesData.summary.confirmedCouples : selectedMemberForCouples.registeredCount}
+                  </strong>
+                </div>
+                <div className="h-6 w-px bg-slate-200" />
+                <div>
+                  <span className="text-[10px] font-bold text-amber-600 block uppercase">Pending Cash</span>
+                  <strong className="text-amber-700 text-sm font-black">
+                    {memberCouplesData ? memberCouplesData.summary.pendingCouples : 0}
+                  </strong>
+                </div>
+                <div className="h-6 w-px bg-slate-200" />
+                <div>
+                  <span className="text-[10px] font-bold text-emerald-800 block uppercase">Total Revenue (આવક)</span>
+                  <strong className="text-emerald-800 text-sm font-black bg-emerald-100/80 px-2 py-0.5 rounded border border-emerald-200">
+                    ₹{(memberCouplesData ? memberCouplesData.summary.totalRevenue : (selectedMemberForCouples.totalRevenue || 0)).toLocaleString('en-IN')}
+                  </strong>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => handleOpenInRegistrations(selectedMemberForCouples)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer ml-auto"
+                title="Filter and manage these couples directly in the Registrations tab"
+              >
+                <span>Open in Registrations Tab</span>
+                <ExternalLinkIcon className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {/* In-Modal Search Toolbar */}
+            <div className="pt-3 pb-2 flex-shrink-0">
+              <div className="relative">
+                <SearchIcon className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Search couple by husband name, wife name, phone, or token ID..."
+                  value={couplesSearchQuery}
+                  onChange={(e) => setCouplesSearchQuery(e.target.value)}
+                  className="w-full pl-9 pr-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all"
+                />
+              </div>
+            </div>
+
+            {/* Couples List Container */}
+            <div className="flex-1 overflow-y-auto min-h-[220px] max-h-[50vh] pr-1 divide-y divide-slate-100">
+              {couplesLoading ? (
+                <div className="py-16 text-center space-y-2">
+                  <div className="w-7 h-7 border-3 border-rose-600 border-t-transparent rounded-full animate-spin mx-auto" />
+                  <p className="text-xs font-bold text-slate-500">Loading couples roster for {selectedMemberForCouples.name}...</p>
+                </div>
+              ) : filteredModalCouples.length === 0 ? (
+                <div className="py-16 text-center space-y-2">
+                  <div className="w-10 h-10 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto text-slate-400">
+                    <UsersIcon className="w-5 h-5" />
+                  </div>
+                  <h4 className="text-sm font-bold text-slate-800">
+                    {couplesSearchQuery ? 'No matching couples found' : 'No Registrations Yet'}
+                  </h4>
+                  <p className="text-xs text-slate-400 max-w-sm mx-auto">
+                    {couplesSearchQuery
+                      ? 'Try searching with a different name or phone number.'
+                      : `When couples register via ${selectedMemberForCouples.name}'s referral links, their full details and payment status will appear here.`}
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2 pt-1">
+                  {filteredModalCouples.map((c) => {
+                    const isPaid = c.paymentStatus === 'captured' || c.status === 'approved';
+                    const cleanPhone = String(c.phoneNumber || c.husbandPhone || '').replace(/\D/g, '').slice(-10);
+                    return (
+                      <div
+                        key={c.inquiryId}
+                        className="p-3 rounded-xl border border-slate-200/80 bg-white hover:bg-slate-50/70 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        {/* Token ID & Couple Name */}
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-mono font-extrabold text-xs px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200">
+                              {c.inquiryId}
+                            </span>
+                            <span className="text-[10px] font-bold bg-amber-50 text-amber-900 border border-amber-200 px-1.5 py-0.5 rounded">
+                              {c.zoneName || 'Heartbeat'}
+                            </span>
+                            {c.promoCode && (
+                              <span className="text-[9px] font-mono font-semibold px-1 py-0.5 bg-slate-100 text-slate-600 rounded border border-slate-200">
+                                {c.promoCode}
+                              </span>
+                            )}
+                          </div>
+                          <h4 className="font-extrabold text-slate-900 text-sm">
+                            {c.husbandName} &amp; {c.wifeName} {c.surname ? `(${c.surname})` : ''}
+                          </h4>
+                          <span className="text-[10px] text-slate-400 block font-medium">
+                            Registered: {formatSubmissionTime(c.createdAt)}
+                          </span>
+                        </div>
+
+                        {/* Contact & Payment Status */}
+                        <div className="flex items-center gap-3 sm:text-right flex-wrap sm:flex-nowrap">
+                          {/* Phone & WhatsApp */}
+                          <div className="space-y-1">
+                            <a
+                              href={`tel:+91${cleanPhone}`}
+                              className="font-mono font-bold text-xs text-slate-900 hover:text-rose-600 flex items-center sm:justify-end gap-1 transition-colors"
+                            >
+                              <PhoneIcon className="w-3 h-3 text-slate-400" />
+                              <span>{cleanPhone || c.phoneNumber}</span>
+                            </a>
+                            <a
+                              href={getDirectWhatsAppUrl(cleanPhone)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded border border-emerald-200 transition-colors"
+                              title="Chat on WhatsApp"
+                            >
+                              <WhatsappIcon className="w-3 h-3 text-emerald-600" />
+                              <span>WhatsApp</span>
+                            </a>
+                          </div>
+
+                          {/* Payment & Amount Pill */}
+                          <div className="space-y-1 sm:min-w-[110px] text-left sm:text-right">
+                            <span
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase whitespace-nowrap ${
+                                isPaid
+                                  ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                  : 'bg-amber-50 text-amber-800 border border-amber-300'
+                              }`}
+                            >
+                              {isPaid ? <CheckCircleIcon className="w-3 h-3 text-emerald-600" /> : <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />}
+                              <span>₹{c.amount.toLocaleString('en-IN')} {isPaid ? 'PAID' : 'PENDING'}</span>
+                            </span>
+                            <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.2 rounded border bg-slate-50 border-slate-200 text-slate-600 block">
+                              {c.paymentProvider === 'manual' ? 'CASH (TEAM 100)' : c.paymentProvider.toUpperCase()}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="pt-3 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500 flex-shrink-0">
+              <span>
+                Showing {filteredModalCouples.length} of {memberCouplesData?.registrations.length || 0} couples
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedMemberForCouples(null)}
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}

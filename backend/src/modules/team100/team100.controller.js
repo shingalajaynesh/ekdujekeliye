@@ -278,19 +278,22 @@ export const getTeam100Members = async (req, res) => {
         ...(codeList.length > 0 ? [{ 'promoCode.code': { $in: codeList } }] : [])
       ];
 
-      const [paidCount, inquiriesCount] = await Promise.all([
-        TargetReg.countDocuments({
+      const [paidRegs, inquiriesCount] = await Promise.all([
+        TargetReg.find({
           isDeleted: { $ne: true },
           $and: [
             { $or: memberOr },
             { $or: [{ status: 'approved' }, { 'payment.status': 'captured' }] }
           ]
-        }),
+        }).select('payment zonePrice').lean(),
         TargetReg.countDocuments({
           isDeleted: { $ne: true },
           $or: memberOr
         })
       ]);
+
+      const paidCount = paidRegs.length;
+      const totalRevenue = paidRegs.reduce((sum, r) => sum + (r.payment?.amount !== undefined ? r.payment.amount : (r.zonePrice || 0)), 0);
 
       const effectiveAllocated = m.allocatedSeats || m.targetCount || 50;
       const isHousefull = effectiveAllocated > 0 && paidCount >= effectiveAllocated;
@@ -303,6 +306,7 @@ export const getTeam100Members = async (req, res) => {
         remainingSeats: Math.max(0, effectiveAllocated - paidCount),
         registeredCount: paidCount,
         inquiriesCount,
+        totalRevenue,
         progressPercent: effectiveAllocated > 0
           ? Math.min(100, Math.round((paidCount / effectiveAllocated) * 100))
           : 0
@@ -318,6 +322,7 @@ export const getTeam100Members = async (req, res) => {
     }));
 
     const totalCouples = ranked.reduce((sum, item) => sum + item.registeredCount, 0);
+    const totalRevenue = ranked.reduce((sum, item) => sum + (item.totalRevenue || 0), 0);
     const activeCount = ranked.filter(m => m.status === 'ACTIVE').length;
 
     res.json({
@@ -327,12 +332,121 @@ export const getTeam100Members = async (req, res) => {
         totalMembers: ranked.length,
         activeMembers: activeCount,
         totalCouples,
+        totalRevenue,
         topPerformer: ranked[0] || null
       }
     });
   } catch (err) {
     console.error('[getTeam100Members] Error:', err);
     res.status(500).json({ error: 'Failed to fetch Team 100 members.', details: err.message });
+  }
+};
+
+/**
+ * Admin: Get All Registrations & Revenue for a Specific Team 100 Member
+ * GET /api/team100/members/:id/registrations
+ */
+export const getTeam100MemberRegistrations = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const member = await Team100Member.findById(id).lean();
+    if (!member) {
+      return res.status(404).json({ error: 'Team 100 Ambassador not found.' });
+    }
+
+    const { Registration: TargetReg } = resolveModelsForEvent(member.programId);
+    const codeList = (member.promoCodes || []).map(p => p.code).filter(Boolean);
+
+    const memberOr = [
+      { team100MemberId: member._id },
+      { team100ReferralCode: member.referralCode },
+      ...(codeList.length > 0 ? [{ 'promoCode.code': { $in: codeList } }] : [])
+    ];
+
+    let registrations = await TargetReg.find({
+      isDeleted: { $ne: true },
+      $or: memberOr
+    })
+      .sort({ createdAt: -1 })
+      .select('-paymentScreenshot')
+      .lean();
+
+    if (TargetReg !== Registration) {
+      const primaryRegs = await Registration.find({
+        isDeleted: { $ne: true },
+        $or: memberOr
+      })
+        .sort({ createdAt: -1 })
+        .select('-paymentScreenshot')
+        .lean().catch(() => []);
+
+      if (primaryRegs.length > 0) {
+        const seen = new Set(registrations.map(r => r.inquiryId));
+        for (const p of primaryRegs) {
+          if (!seen.has(p.inquiryId)) {
+            registrations.push(p);
+            seen.add(p.inquiryId);
+          }
+        }
+        registrations.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+      }
+    }
+
+    let totalRevenue = 0;
+    let confirmedCount = 0;
+    let pendingCount = 0;
+
+    const couples = registrations.map(reg => {
+      const isPaid = reg.payment?.status === 'captured' || reg.status === 'approved';
+      const amount = reg.payment?.amount !== undefined ? reg.payment.amount : (reg.zonePrice || 0);
+      if (isPaid) {
+        totalRevenue += amount;
+        confirmedCount++;
+      } else {
+        pendingCount++;
+      }
+
+      return {
+        _id: reg._id,
+        inquiryId: reg.inquiryId,
+        husbandName: reg.husband?.name || reg.husbandName || '',
+        wifeName: reg.wife?.name || reg.wifeName || '',
+        surname: reg.surname || '',
+        phoneNumber: reg.phoneNumber || reg.husband?.mobile || reg.wife?.mobile || '',
+        husbandPhone: reg.husband?.mobile || reg.phoneNumber || '',
+        wifePhone: reg.wife?.mobile || '',
+        zoneName: reg.zoneName || 'Standard',
+        zonePrice: reg.zonePrice || 0,
+        amount,
+        status: reg.status || 'pending',
+        paymentStatus: reg.payment?.status || (isPaid ? 'captured' : 'pending'),
+        paymentProvider: reg.payment?.provider || 'manual',
+        team100ReferralCode: reg.team100ReferralCode || member.referralCode,
+        promoCode: reg.promoCode?.code || '',
+        createdAt: reg.createdAt
+      };
+    });
+
+    res.json({
+      success: true,
+      member: {
+        _id: member._id,
+        name: member.name,
+        phone: member.phone,
+        referralCode: member.referralCode,
+        allocatedSeats: member.allocatedSeats || member.targetCount || 50
+      },
+      summary: {
+        totalCouples: registrations.length,
+        confirmedCouples: confirmedCount,
+        pendingCouples: pendingCount,
+        totalRevenue
+      },
+      registrations: couples
+    });
+  } catch (err) {
+    console.error('[getTeam100MemberRegistrations] Error:', err);
+    res.status(500).json({ error: 'Failed to fetch ambassador registrations.', details: err.message });
   }
 };
 
