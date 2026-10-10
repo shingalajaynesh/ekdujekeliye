@@ -54,7 +54,7 @@ export const FinanceOverview = ({
 
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeTab, setActiveTab] = useState<'all' | 'razorpay' | 'phonepe' | 'bank_of_baroda' | 'equitas' | 'pending' | 'unmatched' | 'rejected'>('all');
+  const [activeTab, setActiveTab] = useState<'all' | 'razorpay' | 'phonepe' | 'bank_of_baroda' | 'equitas' | 'cash' | 'pending' | 'unmatched' | 'rejected'>('all');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const fetchFinance = useCallback(async (showLoading = false) => {
@@ -201,6 +201,12 @@ export const FinanceOverview = ({
       rows.push(['\n--- ITEMIZED APPROVED REGISTRATIONS (100% RECONCILED) ---', '']);
       rows.push(['Inquiry ID', 'Couple Names', 'Phone Number', 'Ticket Tier', 'Gate', 'Amount (INR)', 'Channel', 'UTR / Payment ID', 'Paid Date']);
       for (const item of data.verifiedTransactions) {
+        const displayChannel = item.methodKey === 'cash'
+          ? (item.collectorName ? `Cash (Team 100: ${item.collectorName})` : 'Cash & Team 100')
+          : item.method;
+        const displayRef = item.methodKey === 'cash'
+          ? (item.collectorName ? `Cash Handover (${item.collectorName})` : 'CASH HANDOVER')
+          : (item.utr || item.paymentId || '');
         rows.push([
           item.inquiryId,
           `"${item.coupleName}"`,
@@ -208,8 +214,8 @@ export const FinanceOverview = ({
           item.tier,
           item.gate || 'N/A',
           String(item.amount),
-          item.method,
-          `'${item.utr || item.paymentId || ''}'`,
+          displayChannel,
+          `'${displayRef}'`,
           item.paidAt ? new Date(item.paidAt).toLocaleString('en-IN') : ''
         ]);
       }
@@ -258,6 +264,7 @@ export const FinanceOverview = ({
     else if (activeTab === 'phonepe') list = list.filter(i => i.methodKey === 'phonepe');
     else if (activeTab === 'bank_of_baroda') list = list.filter(i => i.methodKey === 'bank_of_baroda');
     else if (activeTab === 'equitas') list = list.filter(i => i.methodKey === 'equitas');
+    else if (activeTab === 'cash') list = list.filter(i => i.methodKey === 'cash');
 
     if (!searchQuery.trim()) return list;
     const q = searchQuery.toLowerCase().trim();
@@ -267,7 +274,9 @@ export const FinanceOverview = ({
       i.phone?.includes(q) ||
       i.utr?.toLowerCase().includes(q) ||
       i.paymentId?.toLowerCase().includes(q) ||
-      i.tier?.toLowerCase().includes(q)
+      i.tier?.toLowerCase().includes(q) ||
+      i.method?.toLowerCase().includes(q) ||
+      i.collectorName?.toLowerCase().includes(q)
     );
   }, [data?.verifiedTransactions, activeTab, searchQuery]);
 
@@ -334,7 +343,7 @@ export const FinanceOverview = ({
             <span>Financial Ledger &amp; Live Revenue Hub</span>
           </h2>
           <p className="text-[11px] sm:text-xs text-slate-500 mt-1 font-medium leading-normal break-words">
-            Multi-way settlement verification across Razorpay, PhonePe TrueUPI, Bank of Baroda (<code className="font-mono text-[10px] text-amber-700 font-bold">22670200000015</code>), and Equitas Bank (<code className="font-mono text-[10px] text-teal-700 font-bold">209265378494</code>).
+            Multi-way settlement verification across Razorpay, PhonePe TrueUPI, Bank of Baroda (<code className="font-mono text-[10px] text-amber-700 font-bold">22670200000015</code>), Equitas Bank (<code className="font-mono text-[10px] text-teal-700 font-bold">209265378494</code>), and Team 100 Cash Handover.
           </p>
         </div>
 
@@ -387,8 +396,8 @@ export const FinanceOverview = ({
         </div>
       ) : data ? (
         <>
-          {/* Top 4 KPI Summary Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5 lg:gap-6">
+          {/* Top 5 KPI Summary Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 sm:gap-4 lg:gap-5">
             <div className="p-4 sm:p-5 lg:p-6 bg-emerald-50/60 border border-emerald-200 rounded-2xl space-y-1 shadow-xs">
               <span className="text-[11px] sm:text-xs font-bold text-emerald-700 uppercase tracking-wider block">Gross Verified Revenue</span>
               <span className="text-2xl sm:text-3xl font-extrabold text-emerald-800 block truncate">₹{data.grossRevenue.toLocaleString('en-IN')}</span>
@@ -418,6 +427,16 @@ export const FinanceOverview = ({
               </span>
               <span className="text-[10px] sm:text-[11px] text-purple-600 font-semibold block truncate">
                 {(data.methods?.phonepe?.count || 0) + (data.methods?.bank_of_baroda?.count || 0) + (data.methods?.equitas?.count || 0)} direct verified credits
+              </span>
+            </div>
+
+            <div className="p-4 sm:p-5 lg:p-6 bg-amber-50/80 border border-amber-300 rounded-2xl space-y-1 shadow-xs">
+              <span className="text-[11px] sm:text-xs font-bold text-amber-800 uppercase tracking-wider block">Cash &amp; Team 100</span>
+              <span className="text-2xl sm:text-3xl font-extrabold text-amber-900 block truncate">
+                ₹{(data.methods?.cash?.amount || 0).toLocaleString('en-IN')}
+              </span>
+              <span className="text-[10px] sm:text-[11px] text-amber-700 font-semibold block truncate">
+                {data.methods?.cash?.count || 0} cash credits ({data.methods?.cash?.share || 0}% share)
               </span>
             </div>
           </div>
@@ -511,6 +530,16 @@ export const FinanceOverview = ({
                 Equitas Bank ({data.methods?.equitas?.count || 0})
               </button>
               <button
+                onClick={() => setActiveTab('cash')}
+                className={`px-3 py-1.5 rounded-lg whitespace-nowrap transition-all cursor-pointer ${
+                  activeTab === 'cash'
+                    ? 'bg-amber-600 text-white font-bold'
+                    : 'bg-amber-50 text-amber-800 hover:bg-amber-100'
+                }`}
+              >
+                💵 Cash &amp; Team 100 ({data.methods?.cash?.count || 0})
+              </button>
+              <button
                 onClick={() => setActiveTab('pending')}
                 className={`px-3 py-1.5 rounded-lg whitespace-nowrap transition-all cursor-pointer ${
                   activeTab === 'pending'
@@ -545,7 +574,7 @@ export const FinanceOverview = ({
             </div>
 
             {/* TAB CONTENT: Verified / Approved Transactions */}
-            {['all', 'razorpay', 'phonepe', 'bank_of_baroda', 'equitas'].includes(activeTab) && (
+            {['all', 'razorpay', 'phonepe', 'bank_of_baroda', 'equitas', 'cash'].includes(activeTab) && (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
@@ -575,6 +604,7 @@ export const FinanceOverview = ({
                         const isEq = item.methodKey === 'equitas';
                         const isRzp = item.methodKey === 'razorpay';
                         const isPhonePe = item.methodKey === 'phonepe';
+                        const isCash = item.methodKey === 'cash';
 
                         return (
                           <tr key={idx} className="hover:bg-slate-50/80 transition-colors">
@@ -633,33 +663,53 @@ export const FinanceOverview = ({
                               ₹{item.amount.toLocaleString('en-IN')}
                             </td>
                             <td className="py-2 px-3">
-                              <span
-                                className={`inline-flex px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
-                                  isRzp ? 'bg-blue-100 text-blue-900' :
-                                  isPhonePe ? 'bg-purple-100 text-purple-900' :
-                                  isBob ? 'bg-amber-100 text-amber-900' :
-                                  isEq ? 'bg-teal-100 text-teal-900' :
-                                  'bg-slate-100 text-slate-700'
-                                }`}
-                              >
-                                {isBob ? 'BOB Direct UPI' : isEq ? 'Equitas Bank' : isPhonePe ? 'PhonePe UPI' : isRzp ? 'Razorpay' : item.method}
-                              </span>
+                              {isCash ? (
+                                <span
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-amber-50 border border-amber-300 text-amber-950 shadow-2xs whitespace-nowrap"
+                                  title={item.collectorName ? `Cash collected by ${item.collectorName}` : 'Cash Payment'}
+                                >
+                                  <span className="text-amber-700">💵 CASH</span>
+                                  {item.collectorName && (
+                                    <span className="truncate max-w-[120px] font-black text-amber-900">: {item.collectorName.toUpperCase()}</span>
+                                  )}
+                                </span>
+                              ) : (
+                                <span
+                                  className={`inline-flex px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
+                                    isRzp ? 'bg-blue-100 text-blue-900' :
+                                    isPhonePe ? 'bg-purple-100 text-purple-900' :
+                                    isBob ? 'bg-amber-100 text-amber-900' :
+                                    isEq ? 'bg-teal-100 text-teal-900' :
+                                    'bg-slate-100 text-slate-700'
+                                  }`}
+                                >
+                                  {isBob ? 'BOB Direct UPI' : isEq ? 'Equitas Bank' : isPhonePe ? 'PhonePe UPI' : isRzp ? 'Razorpay' : item.method}
+                                </span>
+                              )}
                             </td>
                             <td className="py-2 px-3 font-mono text-[11px]">
-                              <div className="flex items-center gap-1">
-                                <span className="truncate max-w-[130px] font-semibold text-slate-800" title={item.utr || item.paymentId}>
-                                  {item.utr || item.paymentId || 'VERIFIED'}
-                                </span>
-                                {(item.utr || item.paymentId) && (
-                                  <button
-                                    onClick={() => handleCopy(item.utr || item.paymentId || '', 'Bank UTR', `utr_${idx}`)}
-                                    className="text-slate-300 hover:text-slate-600 transition-colors"
-                                    title="Copy Bank UTR"
-                                  >
-                                    {copiedKey === `utr_${idx}` ? <CheckIcon className="w-3 h-3 text-emerald-600" /> : <CopyIcon className="w-3 h-3" />}
-                                  </button>
-                                )}
-                              </div>
+                              {isCash ? (
+                                <div className="flex items-center gap-1">
+                                  <span className="font-semibold text-amber-900 text-[10px] uppercase bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+                                    {item.collectorName ? `HANDOVER: ${item.collectorName}` : 'CASH HANDOVER'}
+                                  </span>
+                                </div>
+                              ) : (
+                                <div className="flex items-center gap-1">
+                                  <span className="truncate max-w-[130px] font-semibold text-slate-800" title={item.utr || item.paymentId}>
+                                    {item.utr || item.paymentId || 'VERIFIED'}
+                                  </span>
+                                  {(item.utr || item.paymentId) && (
+                                    <button
+                                      onClick={() => handleCopy(item.utr || item.paymentId || '', 'Bank UTR', `utr_${idx}`)}
+                                      className="text-slate-300 hover:text-slate-600 transition-colors"
+                                      title="Copy Bank UTR"
+                                    >
+                                      {copiedKey === `utr_${idx}` ? <CheckIcon className="w-3 h-3 text-emerald-600" /> : <CopyIcon className="w-3 h-3" />}
+                                    </button>
+                                  )}
+                                </div>
+                              )}
                             </td>
                             <td className="py-2 px-3 text-right">
                               <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">
@@ -932,9 +982,21 @@ export const FinanceOverview = ({
                         <td className="py-2.5 px-3 text-right font-medium text-slate-500">{data.methods.equitas.share}%</td>
                       </tr>
                     )}
+                    {data.methods.cash && (
+                      <tr className="hover:bg-amber-50/40">
+                        <td className="py-2.5 px-3 font-bold text-amber-800 flex items-center gap-1.5">
+                          <span>💵</span>
+                          <span>Team 100 Ambassador Cash</span>
+                        </td>
+                        <td className="py-2.5 px-3 text-slate-500">Physical Cash Handover &amp; Ambassador Roster Verified</td>
+                        <td className="py-2.5 px-3 text-right font-semibold">{data.methods.cash.count}</td>
+                        <td className="py-2.5 px-3 text-right font-bold text-amber-900">₹{data.methods.cash.amount.toLocaleString('en-IN')}</td>
+                        <td className="py-2.5 px-3 text-right font-medium text-amber-700">{data.methods.cash.share}%</td>
+                      </tr>
+                    )}
                     <tr className="bg-slate-50/80 font-extrabold text-slate-900 border-t-2 border-slate-300">
                       <td className="py-3 px-3">TOTAL VERIFIED SETTLEMENTS</td>
-                      <td className="py-3 px-3 text-slate-500 font-bold">ALL 4 RECEIVING CHANNELS</td>
+                      <td className="py-3 px-3 text-slate-500 font-bold">ALL 5 RECEIVING CHANNELS</td>
                       <td className="py-3 px-3 text-right text-emerald-700">{data.totalTransactions}</td>
                       <td className="py-3 px-3 text-right text-emerald-700 text-sm">₹{data.grossRevenue.toLocaleString('en-IN')}</td>
                       <td className="py-3 px-3 text-right">100.0%</td>

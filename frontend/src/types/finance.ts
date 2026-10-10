@@ -39,6 +39,7 @@ export interface VerifiedTransactionItem {
   utr: string;
   paymentId?: string;
   paidAt: string;
+  collectorName?: string;
 }
 
 export interface PendingTransactionItem {
@@ -82,6 +83,7 @@ export interface FinanceOverviewData {
     phonepe?: PaymentMethodItem;
     bank_of_baroda?: PaymentMethodItem;
     equitas?: PaymentMethodItem;
+    cash?: PaymentMethodItem;
     manual_other?: PaymentMethodItem;
   };
   tiers?: TicketTierItem[];

@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import { Payment } from '../../models/Payment.js';
 import { Registration } from '../../models/Registration.js';
 import { Event } from '../../models/Event.js';
+import { Team100Member } from '../../models/Team100Member.js';
 import { resolveModelsForEvent } from '../../db/megaEventDb.js';
 
 export class FinanceService {
@@ -85,6 +86,7 @@ export class FinanceService {
       phonepe: { count: 0, amount: 0, label: 'PhonePe TrueUPI (prod.trueupi.me / ppp.net.in)' },
       bank_of_baroda: { count: 0, amount: 0, label: 'Bank of Baroda Direct UPI / QR (22670200000015)' },
       equitas: { count: 0, amount: 0, label: 'Equitas Small Finance Bank (209265378494)' },
+      cash: { count: 0, amount: 0, label: 'Team 100 Cash / Ambassador Collected' },
       manual_other: { count: 0, amount: 0, label: 'Manual Admin / Offline / Other' }
     };
 
@@ -99,6 +101,14 @@ export class FinanceService {
     const verifiedTransactions = [];
     const pendingTransactions = [];
     const rejectedTransactions = [];
+
+    // Pre-load Team 100 ambassadors for instant cash collector lookup
+    const team100Members = await Team100Member.find({}).lean().catch(() => []);
+    const team100Map = new Map();
+    team100Members.forEach(m => {
+      if (m._id) team100Map.set(String(m._id), m);
+      if (m.referralCode) team100Map.set(String(m.referralCode).toUpperCase(), m);
+    });
 
     // If Oct 25 is requested or part of active overview
     if (isOct25) {
@@ -153,19 +163,33 @@ export class FinanceService {
         let paymentId = pSub.paymentId || pLedger?.paymentId || '';
         let rawProvider = (pSub.provider || pLedger?.provider || '').toLowerCase();
 
+        // Identify Team 100 Ambassador attribution
+        const memberByRef = sub.team100ReferralCode ? team100Map.get(String(sub.team100ReferralCode).toUpperCase()) : null;
+        const memberById = sub.team100MemberId ? team100Map.get(String(sub.team100MemberId)) : null;
+        const collectorName = sub.team100MemberName || memberByRef?.name || memberById?.name || null;
+        const isTeam100 = Boolean(sub.team100MemberId || sub.team100MemberName || sub.team100ReferralCode || collectorName);
+
+        const hasOnlineGatewayId = Boolean(
+          (paymentId && String(paymentId).startsWith('pay_')) ||
+          (resolvedUtr && String(resolvedUtr).startsWith('pay_')) ||
+          (pSub.razorpayPaymentId && String(pSub.razorpayPaymentId).startsWith('pay_'))
+        );
+
         if (resolvedUtr && bobUtrMap.has(resolvedUtr)) {
           resolvedMethod = 'bank_of_baroda';
           usedUtrs.add(resolvedUtr);
         } else if (resolvedUtr && equitasUtrMap.has(resolvedUtr)) {
           resolvedMethod = 'equitas';
           usedUtrs.add(resolvedUtr);
-        } else if (rawProvider.includes('razor') || (paymentId && paymentId.startsWith('pay_')) || (resolvedUtr && resolvedUtr.startsWith('pay_'))) {
+        } else if (hasOnlineGatewayId || (rawProvider.includes('razor') && !isTeam100)) {
           resolvedMethod = 'razorpay';
         } else if (rawProvider.includes('phone') || rawProvider.includes('trueupi') || rawProvider.includes('ppp')) {
           resolvedMethod = 'phonepe';
         } else if (pLedger?.source === 'BOB_22670200000015_STATEMENT') {
           resolvedMethod = 'bank_of_baroda';
           if (resolvedUtr) usedUtrs.add(resolvedUtr);
+        } else if (rawProvider.includes('cash') || isTeam100) {
+          resolvedMethod = 'cash';
         } else {
           resolvedMethod = 'manual_other';
         }
@@ -182,6 +206,11 @@ export class FinanceService {
           methodSummary[resolvedMethod].count += 1;
           methodSummary[resolvedMethod].amount += effectiveAmount;
 
+          let displayMethod = methodSummary[resolvedMethod]?.label || resolvedMethod;
+          if (resolvedMethod === 'cash') {
+            displayMethod = collectorName ? `Cash (Team 100: ${collectorName})` : 'Team 100 Cash';
+          }
+
           verifiedTransactions.push({
             inquiryId: sub.inquiryId,
             customerToken: sub.customerToken,
@@ -191,9 +220,10 @@ export class FinanceService {
             tier: tierName,
             gate: sub.gate || 'N/A',
             amount: effectiveAmount,
-            method: methodSummary[resolvedMethod].label,
+            method: displayMethod,
             methodKey: resolvedMethod,
-            utr: resolvedUtr,
+            collectorName,
+            utr: resolvedMethod === 'cash' ? (collectorName ? `Cash: ${collectorName}` : 'CASH') : (resolvedUtr || 'VERIFIED'),
             paymentId,
             paidAt: pSub.paidAt || sub.createdAt
           });
@@ -341,7 +371,7 @@ export class FinanceService {
       rejectedTransactions,
       recentVerifiedTransactions: verifiedTransactions.slice(0, 10),
       reconciliationRules: [
-        'Multi-way settlement verification across Razorpay, PhonePe TrueUPI, BOB 22670200000015, and Equitas 209265378494',
+        'Multi-way settlement verification across Razorpay, PhonePe TrueUPI, BOB 22670200000015, Equitas 209265378494, and Team 100 Cash collections',
         'Strict UTR idempotency: each settlement credit matches at most one registered couple',
         'Zero speculative revenue: unverified pending inquiries remain unbooked until confirmed settlement'
       ],
