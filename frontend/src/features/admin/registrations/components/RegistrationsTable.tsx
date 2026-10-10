@@ -351,24 +351,34 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
                         </span>
                         <div className="flex flex-col gap-0.5">
                           <div className="flex items-center gap-1 flex-wrap">
-                            <span
-                              className={`px-1.5 py-0.2 rounded text-[9px] font-extrabold uppercase border ${sub.payment?.provider === 'razorpay'
-                                  ? 'bg-blue-50 border-blue-200 text-blue-800'
-                                  : sub.payment?.provider === 'phonepe'
-                                    ? 'bg-purple-50 border-purple-200 text-purple-800'
-                                    : sub.payment?.provider === 'manual' || sub.payment?.provider === 'manual_invite'
-                                      ? 'bg-amber-50 border-amber-300 text-amber-900'
-                                      : 'bg-slate-100 border-slate-200 text-slate-700'
-                                }`}
-                            >
-                              {sub.payment?.provider
-                                ? sub.payment.provider === 'manual_invite'
-                                  ? 'VIP'
-                                  : sub.payment.provider === 'manual' && sub.team100MemberName
-                                    ? 'CASH (TEAM 100)'
-                                    : sub.payment.provider.toUpperCase()
-                                : 'CONFIRMED'}
-                            </span>
+                            {sub.team100MemberName ? (
+                              <span
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[9px] font-black uppercase border bg-amber-50 border-amber-300 text-amber-950 shadow-2xs whitespace-nowrap"
+                                title={`Cash / Amount received & collected by Team 100 Ambassador: ${sub.team100MemberName}`}
+                              >
+                                <span className="text-amber-700 font-black">💵 CASH:</span>
+                                <span className="truncate max-w-[150px] font-black">{sub.team100MemberName.toUpperCase()}</span>
+                              </span>
+                            ) : (
+                              <span
+                                className={`px-1.5 py-0.2 rounded text-[9px] font-extrabold uppercase border ${sub.payment?.provider === 'razorpay'
+                                    ? 'bg-blue-50 border-blue-200 text-blue-800'
+                                    : sub.payment?.provider === 'phonepe'
+                                      ? 'bg-purple-50 border-purple-200 text-purple-800'
+                                      : sub.payment?.provider === 'manual' || sub.payment?.provider === 'manual_invite' || sub.payment?.provider === 'cash'
+                                        ? 'bg-amber-50 border-amber-300 text-amber-900'
+                                        : 'bg-slate-100 border-slate-200 text-slate-700'
+                                  }`}
+                              >
+                                {sub.payment?.provider
+                                  ? sub.payment.provider === 'manual_invite'
+                                    ? 'VIP'
+                                    : sub.payment.provider === 'cash'
+                                      ? 'CASH'
+                                      : sub.payment.provider.toUpperCase()
+                                  : 'CONFIRMED'}
+                              </span>
+                            )}
 
                             {sub.payment?.utr && (
                               <button

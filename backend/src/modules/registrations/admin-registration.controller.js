@@ -1048,19 +1048,34 @@ export const getSubmissionsList = async (req, res) => {
     const inquiryIds = submissions.map((s) => s.inquiryId);
     const programIds = Array.from(new Set(submissions.map((s) => s.programId).filter(Boolean)));
 
+    const eventMap = new Map();
+    if (eventObj) {
+      if (eventObj.id) eventMap.set(eventObj.id, eventObj);
+      if (eventObj.slug) eventMap.set(eventObj.slug, eventObj);
+    }
+    const missingPids = programIds.filter((pid) => !eventMap.has(pid));
+
+    // Only query external payments for submissions missing payment info
+    const neededPaymentInquiryIds = submissions
+      .filter((s) => !s.payment?.utr && !s.payment?.paymentId)
+      .map((s) => s.inquiryId);
+
     const [archives, events, primaryPayments, oct25Payments] = await Promise.all([
       inquiryIds.length > 0 ? MediaArchive.find({
         registrationId: { $in: inquiryIds },
         status: { $in: ['VERIFIED', 'ARCHIVED', 'QUEUED', 'COPYING'] }
-      }).select('registrationId status driveFileId filename operationalThumbnailUrl operationalThumbnailPublicId cloudinaryOriginalStatus').lean() : [],
-      programIds.length > 0 ? Event.find({
-        $or: [{ id: { $in: programIds } }, { slug: { $in: programIds } }]
-      }).select('id slug status date').lean() : [],
-      inquiryIds.length > 0 ? Payment.find({
-        inquiryId: { $in: inquiryIds }
+      }).select('registrationId status driveFileId filename operationalThumbnailUrl operationalThumbnailPublicId cloudinaryOriginalStatus').lean().catch(() => []) : [],
+
+      missingPids.length > 0 ? Event.find({
+        $or: [{ id: { $in: missingPids } }, { slug: { $in: missingPids } }]
+      }).select('id slug status date').lean().catch(() => []) : [],
+
+      (!isMega && neededPaymentInquiryIds.length > 0) ? Payment.find({
+        inquiryId: { $in: neededPaymentInquiryIds }
       }).select('inquiryId paymentId orderId amount currency status method provider utr capturedAt').lean().catch(() => []) : [],
-      inquiryIds.length > 0 ? getOct25Database().Payment.find({
-        inquiryId: { $in: inquiryIds }
+
+      ((isMega || !programId || programId === 'all') && neededPaymentInquiryIds.length > 0) ? getOct25Database().Payment.find({
+        inquiryId: { $in: neededPaymentInquiryIds }
       }).select('inquiryId paymentId orderId amount currency status method provider utr capturedAt').lean().catch(() => []) : []
     ]);
 
@@ -1075,17 +1090,16 @@ export const getSubmissionsList = async (req, res) => {
       if (p.inquiryId) paymentMap.set(p.inquiryId, p);
     });
 
-    const eventMap = new Map();
     events.forEach((e) => {
       if (e.id) eventMap.set(e.id, e);
       if (e.slug) eventMap.set(e.slug, e);
     });
 
-    const missingPids = programIds.filter((pid) => !eventMap.has(pid));
-    if (missingPids.length > 0) {
+    const stillMissingPids = programIds.filter((pid) => !eventMap.has(pid));
+    if (stillMissingPids.length > 0 && (isMega || !programId || programId === 'all')) {
       try {
         const octEvents = await getOct25Database().Event.find({
-          $or: [{ id: { $in: missingPids } }, { slug: { $in: missingPids } }]
+          $or: [{ id: { $in: stillMissingPids } }, { slug: { $in: stillMissingPids } }]
         }).select('id slug status date').lean();
         octEvents.forEach((e) => {
           if (e.id) eventMap.set(e.id, e);
@@ -1130,9 +1144,21 @@ export const getSubmissionsList = async (req, res) => {
         resolvedUtr = String(resolvedPaymentId).trim();
       }
 
+      // Team 100 Cash check: registrations via Team 100 link without online gateway ID are cash collected by the ambassador
+      const isTeam100 = Boolean(sub.team100MemberId || sub.team100MemberName || sub.team100ReferralCode);
+      const hasOnlineGatewayId = Boolean(
+        (resolvedRazorpayPaymentId && String(resolvedRazorpayPaymentId).startsWith('pay_')) ||
+        (resolvedPaymentId && String(resolvedPaymentId).startsWith('pay_')) ||
+        resolvedUtr
+      );
+
+      if (isTeam100 && !hasOnlineGatewayId) {
+        resolvedProvider = 'cash';
+      }
+
       // Default provider fallback
       if (!resolvedProvider) {
-        resolvedProvider = (sub.status === 'approved' || sub.payment?.status === 'captured') ? 'phonepe' : 'legacy_upi';
+        resolvedProvider = isTeam100 ? 'cash' : ((sub.status === 'approved' || sub.payment?.status === 'captured') ? 'phonepe' : 'legacy_upi');
       }
 
       const paymentObj = sub.payment ? {

@@ -12,7 +12,7 @@ import { env } from '../config/env.js';
 const syncedDbs = new Set();
 
 function ensureIndexes(dbName, registrationModel) {
-  if (syncedDbs.has(dbName)) return;
+  if (syncedDbs.has(dbName) || env.APP_ENV === 'production') return;
   syncedDbs.add(dbName);
   registrationModel.syncIndexes()
     .catch((err) => {

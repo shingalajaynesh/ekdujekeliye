@@ -420,7 +420,12 @@ export const getTeam100MemberRegistrations = async (req, res) => {
         amount,
         status: reg.status || 'pending',
         paymentStatus: reg.payment?.status || (isPaid ? 'captured' : 'pending'),
-        paymentProvider: reg.payment?.provider || 'manual',
+        paymentProvider: Boolean(
+          (reg.payment?.razorpayPaymentId && String(reg.payment.razorpayPaymentId).startsWith('pay_')) ||
+          (reg.payment?.paymentId && String(reg.payment.paymentId).startsWith('pay_')) ||
+          reg.payment?.utr
+        ) ? (reg.payment?.provider || 'razorpay') : 'cash',
+        collectorName: member.name,
         team100ReferralCode: reg.team100ReferralCode || member.referralCode,
         promoCode: reg.promoCode?.code || '',
         createdAt: reg.createdAt
