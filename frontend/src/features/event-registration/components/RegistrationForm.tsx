@@ -1,6 +1,6 @@
 'use client';
 
-import React, { ChangeEvent, FormEvent, RefObject, useState, useMemo } from 'react';
+import React, { ChangeEvent, FormEvent, RefObject, useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import {
   CameraIcon,
@@ -83,7 +83,7 @@ interface RegistrationFormProps {
     name: string;
     maskedPhone?: string;
     referralCode: string;
-    promoCodes?: Array<{ tierName: string; code: string; price: number; zoneId?: string }>;
+    promoCodes?: Array<{ tierId?: string; tierName: string; code: string; price?: number; tierPrice?: number; zoneId?: string; isActive?: boolean }>;
   } | null;
   referralCode?: string;
 }
@@ -167,14 +167,32 @@ function MegaEventRegistrationForm({
   ambassadorInfo,
   referralCode
 }: RegistrationFormProps) {
+  // Check if opened via ambassador / specific tier link
+  const isDirectTierMode = useMemo(() => {
+    if (typeof window !== 'undefined') {
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get('tier') || urlParams.get('ref') || urlParams.get('promo') || urlParams.get('referrer') || urlParams.get('referral')) {
+        return true;
+      }
+    }
+    return Boolean(referralCode || ambassadorInfo);
+  }, [referralCode, ambassadorInfo]);
+
   // Step State: 'tier' (Step 1) or 'details' (Step 2)
   const [step, setStep] = useState<'tier' | 'details'>(() => {
     if (typeof window !== 'undefined') {
       const urlParams = new URLSearchParams(window.location.search);
-      if (urlParams.get('tier')) return 'details';
+      if (urlParams.get('tier') || urlParams.get('ref') || urlParams.get('promo')) return 'details';
     }
-    return 'tier';
+    return referralCode || ambassadorInfo ? 'details' : 'tier';
   });
+
+  // Lock funnel step to 'details' immediately if link is for an ambassador or specific tier
+  useEffect(() => {
+    if (isDirectTierMode) {
+      setStep('details');
+    }
+  }, [isDirectTierMode]);
 
   // Exactly 5 Canonical Tiers (Consolidate any legacy variants into single zone-heartbeat)
   const cleanZones = useMemo(() => {
@@ -214,13 +232,39 @@ function MegaEventRegistrationForm({
     return list;
   }, [zones]);
 
+  // If a specific tier is locked via URL or ambassador referral link, restrict to only that tier
+  const displayZones = useMemo(() => {
+    if (typeof window !== 'undefined') {
+      const urlParams = new URLSearchParams(window.location.search);
+      const tierParam = (urlParams.get('tier') || '').trim();
+      if (tierParam) {
+        const matched = cleanZones.filter(
+          z => z.id === tierParam ||
+               z.id.replace(/-[cd]$/, '') === tierParam ||
+               (tierParam.toLowerCase().includes('heartbeat') && z.id.includes('heartbeat'))
+        );
+        if (matched.length > 0) return matched;
+      }
+    }
+    // If ambassador has activeTiers specified, filter to only those tiers
+    if (ambassadorInfo && (ambassadorInfo as any).activeTiers && Array.isArray((ambassadorInfo as any).activeTiers) && (ambassadorInfo as any).activeTiers.length > 0) {
+      const allowed = cleanZones.filter(z =>
+        (ambassadorInfo as any).activeTiers?.includes(z.id) ||
+        (z.id.includes('heartbeat') && (ambassadorInfo as any).activeTiers?.some((t: string) => t.includes('heartbeat')))
+      );
+      if (allowed.length > 0) return allowed;
+    }
+    return cleanZones;
+  }, [cleanZones, ambassadorInfo]);
+
   // Determine active zone object and effective pricing
   const selectedZoneObj = useMemo(() => {
-    if (!cleanZones || cleanZones.length === 0) return null;
-    const baseZone = cleanZones.find((z) => z.id === 'zone-heartbeat' || z.price === 999)
-      || cleanZones.reduce((min, z) => (z.price < min.price ? z : min), cleanZones[0]);
-    return cleanZones.find((z) => z.id === selectedZoneId || (z.id === 'zone-heartbeat' && selectedZoneId?.startsWith('zone-heartbeat'))) || baseZone;
-  }, [cleanZones, selectedZoneId]);
+    const pool = displayZones.length > 0 ? displayZones : cleanZones;
+    if (!pool || pool.length === 0) return null;
+    const baseZone = pool.find((z) => z.id === 'zone-heartbeat' || z.price === 999)
+      || pool.reduce((min, z) => (z.price < min.price ? z : min), pool[0]);
+    return pool.find((z) => z.id === selectedZoneId || (z.id === 'zone-heartbeat' && selectedZoneId?.startsWith('zone-heartbeat'))) || baseZone;
+  }, [cleanZones, displayZones, selectedZoneId]);
 
   const baseTierPrice = selectedZoneObj ? selectedZoneObj.price : price;
   const effectiveTierPrice = Math.max(0, baseTierPrice - (discountAmount || 0));
@@ -240,6 +284,10 @@ function MegaEventRegistrationForm({
   };
 
   const goToTier = () => {
+    if (isDirectTierMode) {
+      // Locked to this tier link; do not show general tier selection
+      return;
+    }
     setStep('tier');
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -256,30 +304,39 @@ function MegaEventRegistrationForm({
     <div className="w-full bg-white border border-stone-200 rounded-3xl p-4 sm:p-7 lg:p-9 shadow-md space-y-6 font-sans">
       {/* 1. Funnel Progress Steps */}
       <div className="p-2 sm:p-3 bg-[#FAF8F5] border border-stone-200/80 rounded-2xl grid grid-cols-3 gap-1 sm:gap-3 text-xs font-bold">
-        <button
-          type="button"
-          onClick={goToTier}
-          className={`px-3 py-2 rounded-xl transition-all text-center cursor-pointer ${
-            step === 'tier'
-              ? 'bg-gradient-to-r from-rose-600 to-amber-600 text-white shadow-xs'
-              : 'text-rose-700 hover:underline bg-rose-50/50'
-          }`}
-        >
-          1. Select Tier {step === 'details' ? '✓' : ''}
-        </button>
+        {isDirectTierMode ? (
+          <div className="px-3 py-2 rounded-xl text-center bg-rose-50 text-rose-800 border border-rose-200/80 flex items-center justify-center gap-1.5 shadow-2xs">
+            <span className="text-[10px] bg-rose-200/80 text-rose-900 rounded px-1.5 py-0.5 font-black">✓ Pass Locked</span>
+            <span className="truncate">{effectiveTierName} (₹{effectiveTierPrice})</span>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={goToTier}
+            className={`px-3 py-2 rounded-xl transition-all text-center cursor-pointer ${
+              step === 'tier'
+                ? 'bg-gradient-to-r from-rose-600 to-amber-600 text-white shadow-xs'
+                : 'text-rose-700 hover:underline bg-rose-50/50'
+            }`}
+          >
+            1. Select Tier {step === 'details' ? '✓' : ''}
+          </button>
+        )}
         <button
           type="button"
           onClick={goToDetails}
-          className={`px-3 py-2 rounded-xl transition-all text-center cursor-pointer ${
+          className={`px-3 py-2 rounded-xl transition-all text-center ${
+            isDirectTierMode ? 'cursor-default' : 'cursor-pointer'
+          } ${
             step === 'details'
               ? 'bg-gradient-to-r from-rose-600 to-amber-600 text-white shadow-xs'
               : 'text-stone-400 bg-stone-100 hover:bg-stone-200/60'
           }`}
         >
-          2. Couple Details
+          {isDirectTierMode ? '1. Couple Details' : '2. Couple Details'}
         </button>
         <div className="px-3 py-2 rounded-xl text-stone-400 bg-stone-100 text-center select-none">
-          3. Instant Pass
+          {isDirectTierMode ? '2. Instant Pass' : '3. Instant Pass'}
         </div>
       </div>
 
@@ -295,9 +352,6 @@ function MegaEventRegistrationForm({
                 <span className="text-[10px] font-black uppercase tracking-wider text-amber-900 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full inline-block">
                   Special Ambassador Invitation
                 </span>
-                <span className="text-[10px] font-mono text-amber-800 font-bold bg-white/80 px-1.5 py-0.5 rounded border border-amber-200">
-                  {ambassadorInfo.referralCode}
-                </span>
               </div>
               <p className="text-sm font-extrabold text-stone-900 mt-0.5">
                 તમને <span className="text-rose-700 underline font-black">{ambassadorInfo.name}</span> તરફથી વિશેષ આમંત્રણ મળ્યું છે!
@@ -312,9 +366,16 @@ function MegaEventRegistrationForm({
 
       {isClosed ? (
         <div className="p-6 bg-stone-50 border border-stone-200 rounded-2xl text-center space-y-3">
-          <h3 className="text-base font-bold text-stone-900">Registration Closed / Housefull</h3>
+          <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center mx-auto text-xl font-black">
+            🔒
+          </div>
+          <h3 className="text-base font-bold text-stone-900">
+            {ambassadorInfo ? 'Ambassador Pass Quota Full / Housefull' : 'Registration Closed / Housefull'}
+          </h3>
           <p className="text-xs text-stone-600 leading-relaxed font-medium">
-            Online registrations for this seminar are currently full. Please explore other upcoming dates on our homepage.
+            {ambassadorInfo
+              ? `આ એમ્બેસેડર (${ambassadorInfo.name}) માટે ફાળવેલ તમામ બેઠકો પૂર્ણ (Housefull) થઈ ગઈ છે. કૃપા કરીને એમ્બેસેડર અથવા આયોજકનો સંપર્ક કરો.`
+              : 'Online registrations for this seminar are currently full. Please explore other upcoming dates on our homepage.'}
           </p>
           <Link href="/" className="inline-block text-xs font-bold text-rose-700 hover:underline pt-2">
             View Other Upcoming Events &rarr;
@@ -376,18 +437,18 @@ function MegaEventRegistrationForm({
           </div>
 
           {/* Interactive Indoor Stadium Map (Pandit Dindayal Upadhyay Indoor Stadium, Surat) */}
-          {hasZones && cleanZones && cleanZones.length > 0 && (
+          {hasZones && displayZones && displayZones.length > 1 && (
             <IndoorStadiumMap
-              zones={cleanZones}
+              zones={displayZones}
               selectedZoneId={selectedZoneId}
               onSelectZone={(zoneId) => setSelectedZoneId?.(zoneId)}
             />
           )}
 
-          {/* Exactly 5 Seating Tiers Grid - All Deliverables Open & Visible */}
-          {hasZones && cleanZones && cleanZones.length > 0 && (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 items-stretch">
-              {cleanZones.map((zone) => {
+          {/* Seating Tiers Grid - Render displayZones */}
+          {hasZones && displayZones && displayZones.length > 0 && (
+            <div className={`grid gap-5 items-stretch ${displayZones.length === 1 ? 'grid-cols-1 max-w-xl mx-auto' : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'}`}>
+              {displayZones.map((zone) => {
                 const isSelected = selectedZoneId === zone.id || (zone.id === 'zone-heartbeat' && selectedZoneId?.startsWith('zone-heartbeat'));
                 const isFull = zone.capacity && (zone.bookedCouples || 0) >= zone.capacity;
 
@@ -599,13 +660,20 @@ function MegaEventRegistrationForm({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={goToTier}
-              className="text-xs font-extrabold text-rose-700 hover:text-white bg-white hover:bg-rose-600 border border-rose-300 hover:border-rose-600 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl transition-all shadow-xs cursor-pointer flex-shrink-0 whitespace-nowrap active:scale-95 min-h-[38px] flex items-center justify-center"
-            >
-              Change Tier ▾
-            </button>
+            {!isDirectTierMode ? (
+              <button
+                type="button"
+                onClick={goToTier}
+                className="text-xs font-extrabold text-rose-700 hover:text-white bg-white hover:bg-rose-600 border border-rose-300 hover:border-rose-600 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl transition-all shadow-xs cursor-pointer flex-shrink-0 whitespace-nowrap active:scale-95 min-h-[38px] flex items-center justify-center"
+              >
+                Change Tier ▾
+              </button>
+            ) : (
+              <div className="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-bold flex items-center gap-1.5 flex-shrink-0">
+                <span>🔒</span>
+                <span>Tier Locked</span>
+              </div>
+            )}
           </div>
 
           {/* Desktop Two-Column Side-by-Side: Partner 1 & Partner 2 */}
@@ -881,78 +949,75 @@ function MegaEventRegistrationForm({
             </label>
           </div>
 
-          {/* Promo Code & Ambassador Referral Coupon Section */}
-          <div className="p-4 bg-[#FAF9F6] border border-stone-200 rounded-2xl space-y-3 shadow-xs">
-            <div className="flex items-center justify-between pb-2 border-b border-stone-200">
-              <label className="text-xs font-black text-stone-900 uppercase tracking-wider flex items-center gap-1.5">
-                <span className="text-sm">🏷️</span>
-                Promo Code / Ambassador Code (પ્રોમો કોડ)
-              </label>
-              <span className="text-[10px] text-stone-500 font-semibold bg-stone-100 px-2 py-0.5 rounded">
-                Optional
-              </span>
-            </div>
-
-            {appliedPromo ? (
-              <div className="p-3.5 bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50/50 border border-emerald-300 rounded-xl flex items-center justify-between gap-3 shadow-xs">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
-                    ✓
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono font-black text-sm text-emerald-900">{appliedPromo.code}</span>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-300">
-                        {appliedPromo.discountAmount > 0 ? `₹${appliedPromo.discountAmount} OFF` : 'VERIFIED'}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-emerald-700 font-medium mt-0.5">
-                      {appliedPromo.discountAmount > 0
-                        ? `કુલ રકમમાંથી ₹${appliedPromo.discountAmount} ની છૂટ લાગુ થઈ છે.`
-                        : 'એમ્બેસેડર રેફરલ કોડ સફળતાપૂર્વક માન્ય થયો છે.'}
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={removePromoCode}
-                  className="text-xs font-bold text-rose-600 hover:text-rose-800 bg-white hover:bg-rose-50 border border-rose-200 px-3 py-1.5 rounded-lg transition cursor-pointer"
-                >
-                  દૂર કરો
-                </button>
+          {/* Promo Code Section - ONLY shown for organic non-ambassador registrations; HIDDEN for ambassador links */}
+          {!isDirectTierMode && !ambassadorInfo && !referralCode && (
+            <div className="p-4 bg-[#FAF9F6] border border-stone-200 rounded-2xl space-y-3 shadow-xs">
+              <div className="flex items-center justify-between pb-2 border-b border-stone-200">
+                <label className="text-xs font-black text-stone-900 uppercase tracking-wider flex items-center gap-1.5">
+                  <span className="text-sm">🏷️</span>
+                  Promo Code (પ્રોમો કોડ)
+                </label>
+                <span className="text-[10px] text-stone-500 font-semibold bg-stone-100 px-2 py-0.5 rounded">
+                  Optional
+                </span>
               </div>
-            ) : (
-              <div className="space-y-2">
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={promoCode || ''}
-                    onChange={(e) => setPromoCode?.(e.target.value.toUpperCase())}
-                    placeholder="e.g. RAHUL9 or PROMO"
-                    className="flex-1 uppercase font-mono tracking-wider bg-white border border-stone-300 focus:border-rose-600 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-stone-900 outline-none transition-all"
-                  />
+
+              {appliedPromo ? (
+                <div className="p-3.5 bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50/50 border border-emerald-300 rounded-xl flex items-center justify-between gap-3 shadow-xs">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
+                      ✓
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-black text-sm text-emerald-900">{appliedPromo.code}</span>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-300">
+                          {appliedPromo.discountAmount > 0 ? `₹${appliedPromo.discountAmount} OFF` : 'VERIFIED'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-emerald-700 font-medium mt-0.5">
+                        {appliedPromo.discountAmount > 0
+                          ? `કુલ રકમમાંથી ₹${appliedPromo.discountAmount} ની છૂટ લાગુ થઈ છે.`
+                          : 'પ્રોમો કોડ સફળતાપૂર્વક લાગુ થયો છે.'}
+                      </p>
+                    </div>
+                  </div>
+
                   <button
                     type="button"
-                    disabled={isVerifyingPromo || !promoCode?.trim()}
-                    onClick={() => validateAndApply?.(promoCode)}
-                    className="px-4 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs transition cursor-pointer flex items-center gap-1.5"
+                    onClick={removePromoCode}
+                    className="text-xs font-bold text-rose-600 hover:text-rose-800 bg-white hover:bg-rose-50 border border-rose-200 px-3 py-1.5 rounded-lg transition cursor-pointer"
                   >
-                    {isVerifyingPromo ? (
-                      <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    ) : (
-                      <span>લાગુ કરો</span>
-                    )}
+                    દૂર કરો
                   </button>
                 </div>
-                {ambassadorInfo && (
-                  <p className="text-[11px] text-amber-800 font-medium">
-                    💡 એમ્બેસેડર <span className="font-bold">{ambassadorInfo.name}</span> તરફથી માન્ય કોડ આપમેળે લાગુ થયેલ છે.
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
+              ) : (
+                <div className="space-y-2">
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={promoCode || ''}
+                      onChange={(e) => setPromoCode?.(e.target.value.toUpperCase())}
+                      placeholder="e.g. PROMO"
+                      className="flex-1 uppercase font-mono tracking-wider bg-white border border-stone-300 focus:border-rose-600 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-stone-900 outline-none transition-all"
+                    />
+                    <button
+                      type="button"
+                      disabled={isVerifyingPromo || !promoCode?.trim()}
+                      onClick={() => validateAndApply?.(promoCode)}
+                      className="px-4 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs transition cursor-pointer flex items-center gap-1.5"
+                    >
+                      {isVerifyingPromo ? (
+                        <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      ) : (
+                        <span>લાગુ કરો</span>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Prominent Error Alert Banner (Bottom - directly above Pay button) */}
           {errorMessage && (
@@ -972,22 +1037,26 @@ function MegaEventRegistrationForm({
               {submitting ? (
                 <span className="flex items-center gap-2">
                   <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  Securing Registration &amp; Opening Gateway...
+                  {ambassadorInfo || referralCode ? 'Confirming Registration & Allocating Pass...' : 'Securing Registration & Opening Gateway...'}
                 </span>
               ) : isEarlyReg ? (
                 <span>Complete Early Registration &rarr;</span>
+              ) : (ambassadorInfo || referralCode) ? (
+                <span>Confirm Couple Pass (Cash Quota) &rarr;</span>
               ) : (
                 <span>Pay ₹{effectiveTierPrice.toLocaleString('en-IN')} &bull; Confirm Couple Pass &rarr;</span>
               )}
             </button>
 
-            <button
-              type="button"
-              onClick={goToTier}
-              className="w-full py-2.5 text-xs font-bold text-stone-600 hover:text-stone-900 transition-colors text-center cursor-pointer"
-            >
-              &larr; Back to Tier Selection
-            </button>
+            {!isDirectTierMode && (
+              <button
+                type="button"
+                onClick={goToTier}
+                className="w-full py-2.5 text-xs font-bold text-stone-600 hover:text-stone-900 transition-colors text-center cursor-pointer"
+              >
+                &larr; Back to Tier Selection
+              </button>
+            )}
           </div>
 
           {/* Trust Strip */}
@@ -997,7 +1066,7 @@ function MegaEventRegistrationForm({
               100% Encrypted &amp; Secure
             </span>
             <span>&bull;</span>
-            <span>Official Razorpay Gateway</span>
+            <span>{ambassadorInfo || referralCode ? 'Team 100 Authorized Cash Quota' : 'Official Payment Gateway'}</span>
             <span>&bull;</span>
             <span>Instant Digital Pass</span>
           </div>
@@ -1037,9 +1106,19 @@ function ClassicRegistrationForm({
   isVerifyingPromo,
   validateAndApply,
   removePromoCode,
-  ambassadorInfo
+  ambassadorInfo,
+  referralCode
 }: RegistrationFormProps) {
   const effectivePrice = Math.max(0, price - (discountAmount || 0));
+  const isDirectTierMode = useMemo(() => {
+    if (typeof window !== 'undefined') {
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get('tier') || urlParams.get('ref') || urlParams.get('promo') || urlParams.get('referrer') || urlParams.get('referral')) {
+        return true;
+      }
+    }
+    return Boolean(referralCode || ambassadorInfo);
+  }, [referralCode, ambassadorInfo]);
 
   return (
     <div className="lg:col-span-7 bg-white border border-stone-200/90 rounded-3xl p-6 md:p-8 shadow-xl space-y-6">
@@ -1229,46 +1308,48 @@ function ClassicRegistrationForm({
             </p>
           </div>
 
-          {/* Promo Code & Coupon Section */}
-          <div className="p-4 bg-stone-50 border border-stone-200 rounded-2xl space-y-2.5">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-stone-700">Promo / Referral Code</label>
-              <span className="text-[10px] text-stone-500 font-semibold">Optional</span>
-            </div>
-            {appliedPromo ? (
-              <div className="p-3 bg-emerald-50 border border-emerald-300 rounded-xl flex items-center justify-between gap-2 text-xs">
-                <div>
-                  <span className="font-mono font-bold text-emerald-900">{appliedPromo.code}</span>
-                  <span className="text-emerald-700 ml-2">✓ Verified</span>
+          {/* Promo Code & Coupon Section - Hidden for Ambassador links */}
+          {!isDirectTierMode && !ambassadorInfo && !referralCode && (
+            <div className="p-4 bg-stone-50 border border-stone-200 rounded-2xl space-y-2.5">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-stone-700">Promo / Referral Code</label>
+                <span className="text-[10px] text-stone-500 font-semibold">Optional</span>
+              </div>
+              {appliedPromo ? (
+                <div className="p-3 bg-emerald-50 border border-emerald-300 rounded-xl flex items-center justify-between gap-2 text-xs">
+                  <div>
+                    <span className="font-mono font-bold text-emerald-900">{appliedPromo.code}</span>
+                    <span className="text-emerald-700 ml-2">✓ Verified</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={removePromoCode}
+                    className="text-xs font-bold text-rose-600 hover:underline"
+                  >
+                    Remove
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={removePromoCode}
-                  className="text-xs font-bold text-rose-600 hover:underline"
-                >
-                  Remove
-                </button>
-              </div>
-            ) : (
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={promoCode || ''}
-                  onChange={(e) => setPromoCode?.(e.target.value.toUpperCase())}
-                  placeholder="Enter code"
-                  className="flex-1 uppercase font-mono tracking-wider bg-white border border-stone-300 rounded-xl px-3 py-2 text-xs text-stone-900 outline-none"
-                />
-                <button
-                  type="button"
-                  disabled={isVerifyingPromo || !promoCode?.trim()}
-                  onClick={() => validateAndApply?.(promoCode)}
-                  className="px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 disabled:opacity-50 text-white font-bold text-xs"
-                >
-                  {isVerifyingPromo ? '...' : 'Apply'}
-                </button>
-              </div>
-            )}
-          </div>
+              ) : (
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={promoCode || ''}
+                    onChange={(e) => setPromoCode?.(e.target.value.toUpperCase())}
+                    placeholder="Enter code"
+                    className="flex-1 uppercase font-mono tracking-wider bg-white border border-stone-300 rounded-xl px-3 py-2 text-xs text-stone-900 outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={isVerifyingPromo || !promoCode?.trim()}
+                    onClick={() => validateAndApply?.(promoCode)}
+                    className="px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 disabled:opacity-50 text-white font-bold text-xs"
+                  >
+                    {isVerifyingPromo ? '...' : 'Apply'}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Submit CTA */}
           <div className="pt-2 space-y-3">

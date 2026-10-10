@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useAdmin } from '../context/AdminContext';
 import { team100Api } from '../../../services/admin/team100Api';
-import { Team100Member, Team100Stats } from '../../../types/team100';
+import { Team100Member, Team100Stats, Team100PromoCode } from '../../../types/team100';
 import {
   UsersIcon,
   AwardIcon,
@@ -20,9 +20,16 @@ import {
   TagIcon,
   TrendingUpIcon
 } from '../../../components/Icons';
-import { LuxurySelect } from '../../../components/LuxurySelect';
 import { formatToDDMMYYYY } from '../../../utils/dateFormat';
 import toast from 'react-hot-toast';
+
+export const CANONICAL_5_TIERS = [
+  { tierId: 'zone-heartbeat', tierName: 'Heartbeat', tierPrice: 999, prefix: '9', defaultActive: true, gate: 'Gate C / D' },
+  { tierId: 'zone-warm-hug', tierName: 'Warm Hug', tierPrice: 1499, prefix: '14', defaultActive: false, gate: 'Gate C1 - C2' },
+  { tierId: 'zone-pure-love', tierName: 'Pure Love', tierPrice: 2999, prefix: '29', defaultActive: false, gate: 'Gate B1' },
+  { tierId: 'zone-beloved', tierName: 'Beloved', tierPrice: 3499, prefix: '34', defaultActive: false, gate: 'Gate B1' },
+  { tierId: 'zone-forever-love', tierName: 'Forever Love', tierPrice: 4999, prefix: '49', defaultActive: false, gate: 'Gate A VIP' }
+];
 
 export const Team100Page: React.FC = () => {
   const { programs, selectedProgramId: globalProgramId } = useAdmin();
@@ -48,12 +55,19 @@ export const Team100Page: React.FC = () => {
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
+  // Drawer / Modal for Tier Links Sharing
+  const [selectedMemberForLinks, setSelectedMemberForLinks] = useState<Team100Member | null>(null);
+  const [togglingTierId, setTogglingTierId] = useState<string | null>(null);
+
   // Form State
   const [formName, setFormName] = useState('');
   const [formPhone, setFormPhone] = useState('');
   const [formProgramId, setFormProgramId] = useState('');
   const [formTargetCount, setFormTargetCount] = useState<number>(50);
+  const [formAllocatedSeats, setFormAllocatedSeats] = useState<number>(50);
   const [formNotes, setFormNotes] = useState('');
+  const [formStatus, setFormStatus] = useState<'ACTIVE' | 'INACTIVE'>('ACTIVE');
+  const [formPromoCodes, setFormPromoCodes] = useState<Team100PromoCode[]>([]);
 
   // Fetch Team 100 members
   const fetchMembers = useCallback(async (isSilent = false) => {
@@ -87,7 +101,7 @@ export const Team100Page: React.FC = () => {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       navigator.clipboard.writeText(text);
       setCopiedCode(text);
-      toast.success(`${label} copied to clipboard!`, { id: `copy-${text}` });
+      toast.success(`${label} copied!`, { id: `copy-${text}` });
       setTimeout(() => setCopiedCode(null), 2000);
     }
   };
@@ -103,7 +117,9 @@ export const Team100Page: React.FC = () => {
         : programs[0]?.id || 'prog-25oct-mega-seminar-2026'
     );
     setFormTargetCount(50);
+    setFormAllocatedSeats(50);
     setFormNotes('');
+    setFormPromoCodes([]);
     setIsModalOpen(true);
   };
 
@@ -114,8 +130,68 @@ export const Team100Page: React.FC = () => {
     setFormPhone(member.phone);
     setFormProgramId(member.programId);
     setFormTargetCount(member.targetCount || 50);
+    setFormAllocatedSeats(member.allocatedSeats || member.targetCount || 50);
+    setFormStatus(member.status || 'ACTIVE');
     setFormNotes(member.notes || '');
+
+    const currentCodes = Array.isArray(member.promoCodes) ? member.promoCodes : [];
+    const cleanFirst = (member.name || '').trim().split(/\s+/)[0].toUpperCase().replace(/[^A-Z0-9]/g, '') || 'EDKL';
+    const completeCodes = CANONICAL_5_TIERS.map(canonical => {
+      const existing = currentCodes.find(p => p.tierId === canonical.tierId || p.tierPrice === canonical.tierPrice);
+      const isHeartbeat = canonical.tierPrice === 999;
+      return {
+        tierId: canonical.tierId,
+        tierName: canonical.tierName,
+        tierPrice: canonical.tierPrice,
+        code: existing?.code || `${cleanFirst}${canonical.prefix}`,
+        isActive: isHeartbeat
+          ? (existing ? (existing.isActive !== undefined ? existing.isActive : true) : true)
+          : Boolean(existing?.isActive)
+      };
+    });
+    setFormPromoCodes(completeCodes);
     setIsModalOpen(true);
+  };
+
+  // 1-Click Interactive Tier Toggle in Links Modal
+  const handleToggleTierInModal = async (tierId: string) => {
+    if (!selectedMemberForLinks) return;
+    setTogglingTierId(tierId);
+
+    const cleanFirst = (selectedMemberForLinks.name || '').trim().split(/\s+/)[0].toUpperCase().replace(/[^A-Z0-9]/g, '') || 'EDKL';
+    const currentCodes = Array.isArray(selectedMemberForLinks.promoCodes) ? [...selectedMemberForLinks.promoCodes] : [];
+
+    const updatedCodes = CANONICAL_5_TIERS.map(canonical => {
+      const existing = currentCodes.find(p => p.tierId === canonical.tierId || p.tierPrice === canonical.tierPrice);
+      const isTarget = canonical.tierId === tierId;
+      const currentActive = existing
+        ? (canonical.tierPrice === 999 ? (existing.isActive !== undefined ? existing.isActive : true) : Boolean(existing.isActive))
+        : canonical.defaultActive;
+      const nextActive = isTarget ? !currentActive : currentActive;
+      return {
+        tierId: canonical.tierId,
+        tierName: canonical.tierName,
+        tierPrice: canonical.tierPrice,
+        code: existing?.code || `${cleanFirst}${canonical.prefix}`,
+        isActive: nextActive
+      };
+    });
+
+    try {
+      const res = await team100Api.updateMember(selectedMemberForLinks._id, {
+        promoCodes: updatedCodes
+      });
+      if (res.success) {
+        setSelectedMemberForLinks(prev => prev ? { ...prev, promoCodes: updatedCodes } : null);
+        setMembers(prev => prev.map(m => m._id === selectedMemberForLinks._id ? { ...m, promoCodes: updatedCodes } : m));
+        const toggledItem = updatedCodes.find(p => p.tierId === tierId);
+        toast.success(`"${toggledItem?.tierName}" pass is now ${toggledItem?.isActive ? 'ACTIVE (Live)' : 'DISABLED'}!`);
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to update tier status');
+    } finally {
+      setTogglingTierId(null);
+    }
   };
 
   // Toggle Member Status
@@ -127,7 +203,7 @@ export const Team100Page: React.FC = () => {
       setMembers(prev =>
         prev.map(m => (m._id === member._id ? { ...m, status: nextStatus } : m))
       );
-      toast.success(`Member "${member.name}" is now ${nextStatus}!`);
+      toast.success(`Ambassador "${member.name}" is now ${nextStatus}!`);
     } catch (err: any) {
       toast.error(err.message || 'Failed to update member status.');
     } finally {
@@ -170,7 +246,10 @@ export const Team100Page: React.FC = () => {
           name: formName.trim(),
           phone: cleanDigits,
           targetCount: Number(formTargetCount) || 50,
-          notes: formNotes.trim()
+          allocatedSeats: Number(formAllocatedSeats) || 50,
+          status: formStatus,
+          notes: formNotes.trim(),
+          promoCodes: formPromoCodes
         });
         toast.success(`Member "${formName}" updated successfully!`);
       } else {
@@ -179,9 +258,10 @@ export const Team100Page: React.FC = () => {
           phone: cleanDigits,
           programId: formProgramId || 'prog-25oct-mega-seminar-2026',
           targetCount: Number(formTargetCount) || 50,
+          allocatedSeats: Number(formAllocatedSeats) || 50,
           notes: formNotes.trim()
         });
-        toast.success(res.message || `"${formName}" added to Team 100!`);
+        toast.success(res.message || `"${formName}" enrolled into Team 100!`);
       }
 
       setIsModalOpen(false);
@@ -209,77 +289,75 @@ export const Team100Page: React.FC = () => {
     });
   }, [members, statusFilter, searchQuery]);
 
-  const podium = members.slice(0, 3);
+  // Overall Allocated Seats Sum
+  const totalAllocatedSeats = useMemo(() => {
+    return members.reduce((sum, m) => sum + (m.allocatedSeats || m.targetCount || 50), 0);
+  }, [members]);
 
   return (
     <div className="space-y-6 pb-12 w-full min-w-0">
-      {/* Top Luxury Header Banner */}
-      <div className="bg-gradient-to-r from-amber-950 via-rose-950 to-slate-950 text-white rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden border border-amber-500/25">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
-        <div className="absolute bottom-0 left-0 w-80 h-80 bg-rose-500/10 rounded-full blur-3xl pointer-events-none -ml-20 -mb-20" />
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="px-3 py-1 bg-amber-500/20 border border-amber-400/40 rounded-full text-[11px] font-black uppercase tracking-wider text-amber-200">
-                TEAM 100 Champions
-              </span>
-              <span className="text-xs text-amber-300 font-medium">| એમ્બેસેડર રેસ ડેશબોર્ડ</span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 border border-emerald-400/30 text-emerald-300">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                Live Scoreboard
-              </span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white flex items-center gap-2.5">
-              TEAM 100 — Ambassador Race &amp; Scoreboard
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
-              Gamified registration race dashboard for 100 appointed campaign ambassadors. Each ambassador receives personalized referral links and auto-generated promo codes across all 5 ticket tiers.
-            </p>
+      {/* Top Header Card - Clean Brand Design System */}
+      <div className="bg-white border border-slate-200/90 shadow-xs rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="px-2.5 py-0.5 bg-rose-50 border border-rose-200 rounded-full text-[10px] font-black uppercase tracking-wider text-rose-800">
+              TEAM 100 Champions
+            </span>
+            <span className="text-xs text-slate-400 font-medium">| એમ્બેસેડર રેસ ડેશબોર્ડ</span>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 border border-emerald-300 text-emerald-800">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              Live Leaderboard
+            </span>
           </div>
+          <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900">
+            TEAM 100 — Ambassador Race &amp; Scoreboard
+          </h1>
+          <p className="text-xs text-slate-500 max-w-2xl leading-relaxed font-medium">
+            Campaign ambassador management for 25 Oct Mega Seminar. Supports isolated single-tier referral links, editable cash seat quotas (Option C), and automated sequence allocation.
+          </p>
+        </div>
 
-          <div className="flex items-center gap-3 flex-wrap">
-            <a
-              href="/team100/scoreboard"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-4 py-2.5 bg-white/10 hover:bg-white/15 border border-white/20 text-white font-bold text-xs rounded-xl shadow transition-all flex items-center gap-2 cursor-pointer min-h-[44px]"
-              title="Open public live scoreboard"
-            >
-              <ExternalLinkIcon className="w-4 h-4" />
-              <span>Public Live Race Track</span>
-            </a>
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <a
+            href="/team100/scoreboard"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-3.5 py-2.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 font-bold text-xs rounded-xl shadow-xs transition-all flex items-center gap-2 cursor-pointer min-h-[42px]"
+            title="Open public live scoreboard"
+          >
+            <ExternalLinkIcon className="w-4 h-4 text-slate-500" />
+            <span>Public Scoreboard</span>
+          </a>
 
-            <button
-              onClick={() => fetchMembers(true)}
-              disabled={refreshing}
-              className="px-3.5 py-2.5 bg-white/10 hover:bg-white/15 border border-white/20 text-white font-bold text-xs rounded-xl shadow transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50 min-h-[44px]"
-              title="Refresh member race stats"
-            >
-              <RefreshCwIcon className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-              <span>{refreshing ? 'Syncing...' : 'Sync'}</span>
-            </button>
+          <button
+            onClick={() => fetchMembers(true)}
+            disabled={refreshing}
+            className="px-3 py-2.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-bold text-xs rounded-xl shadow-xs transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50 min-h-[42px]"
+            title="Refresh race statistics"
+          >
+            <RefreshCwIcon className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-rose-600' : 'text-slate-500'}`} />
+            <span>{refreshing ? 'Syncing...' : 'Sync'}</span>
+          </button>
 
-            <button
-              onClick={handleOpenCreateModal}
-              className="px-5 py-2.5 bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black text-xs rounded-xl shadow-lg shadow-amber-500/25 transition-all flex items-center gap-2 cursor-pointer min-h-[44px]"
-            >
-              <PlusIcon className="w-4 h-4 stroke-[3]" />
-              <span>+ Add Team 100 Member</span>
-            </button>
-          </div>
+          <button
+            onClick={handleOpenCreateModal}
+            className="px-4 py-2.5 bg-rose-700 hover:bg-rose-800 text-white font-extrabold text-xs rounded-xl shadow-xs transition-all flex items-center gap-2 cursor-pointer min-h-[42px]"
+          >
+            <PlusIcon className="w-4 h-4 stroke-[3]" />
+            <span>+ Add Team 100 Member</span>
+          </button>
         </div>
       </div>
 
-      {/* KPI Stats Overview */}
+      {/* KPI Stats Overview Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Total Members */}
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs relative overflow-hidden">
+        {/* Total Ambassadors */}
+        <div className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs relative overflow-hidden">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
               Total Ambassadors
             </span>
-            <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600">
+            <div className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700">
               <UsersIcon className="w-4 h-4" />
             </div>
           </div>
@@ -287,16 +365,16 @@ export const Team100Page: React.FC = () => {
             <span className="text-2xl font-black text-slate-900">{stats.totalMembers}</span>
             <span className="text-[11px] font-semibold text-slate-500">/ 100 Goal</span>
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">Appointed team members</p>
+          <p className="text-[10px] text-slate-400 mt-1">Appointed campaign ambassadors</p>
         </div>
 
         {/* Active Members */}
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs relative overflow-hidden">
+        <div className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs relative overflow-hidden">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-emerald-600 uppercase tracking-wider">
-              Active in Race
+            <span className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">
+              Active Ambassadors
             </span>
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
+            <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700">
               <CheckCircleIcon className="w-4 h-4" />
             </div>
           </div>
@@ -304,16 +382,16 @@ export const Team100Page: React.FC = () => {
             <span className="text-2xl font-black text-emerald-700">{stats.activeMembers}</span>
             <span className="text-[11px] font-semibold text-emerald-600">સક્રિય સભ્યો</span>
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">Actively sharing links &amp; codes</p>
+          <p className="text-[10px] text-slate-400 mt-1">Actively sharing links</p>
         </div>
 
-        {/* Registered Couples */}
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs relative overflow-hidden">
+        {/* Confirmed Couples */}
+        <div className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs relative overflow-hidden">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-rose-600 uppercase tracking-wider">
-              Total Couples Registered
+            <span className="text-[11px] font-bold text-rose-700 uppercase tracking-wider">
+              Confirmed Couples
             </span>
-            <div className="w-9 h-9 rounded-xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-600">
+            <div className="w-8 h-8 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-700">
               <TrendingUpIcon className="w-4 h-4" />
             </div>
           </div>
@@ -321,106 +399,38 @@ export const Team100Page: React.FC = () => {
             <span className="text-2xl font-black text-rose-700">{stats.totalCouples}</span>
             <span className="text-[11px] font-semibold text-rose-600">યુગલો નોંધાયા</span>
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">Attributed confirmed registrations</p>
+          <p className="text-[10px] text-slate-400 mt-1">Cash &amp; approved registrations</p>
         </div>
 
-        {/* Top Performer */}
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs relative overflow-hidden">
+        {/* Total Allocated Seats Quota */}
+        <div className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs relative overflow-hidden">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-amber-600 uppercase tracking-wider">
-              Top Race Leader (#1)
+            <span className="text-[11px] font-bold text-amber-800 uppercase tracking-wider">
+              Total Seat Quota (Allocated)
             </span>
-            <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600">
+            <div className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700">
               <AwardIcon className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-lg font-black text-amber-900 truncate">
-              {stats.topPerformer?.name || 'In Progress'}
-            </span>
+            <span className="text-2xl font-black text-slate-900">{totalAllocatedSeats}</span>
+            <span className="text-[11px] font-semibold text-slate-500">Seats</span>
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">
-            {stats.topPerformer ? `${stats.topPerformer.registeredCount} couples registered` : 'First entry pending'}
-          </p>
+          <p className="text-[10px] text-slate-400 mt-1">Option C confirmed limit</p>
         </div>
       </div>
 
-      {/* Top 3 Champions Podium Cards */}
-      {podium.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {podium.map((champ, idx) => {
-            const isFirst = idx === 0;
-            const isSecond = idx === 1;
-
-            const badgeBg = isFirst
-              ? 'from-amber-500 to-yellow-500 text-slate-950 border-amber-300'
-              : isSecond
-              ? 'from-slate-400 to-slate-200 text-slate-900 border-slate-300'
-              : 'from-amber-700 to-amber-600 text-white border-amber-600';
-
-            return (
-              <div
-                key={champ._id}
-                className={`bg-white rounded-2xl p-5 border shadow-sm relative overflow-hidden flex flex-col justify-between ${
-                  isFirst
-                    ? 'border-amber-400/80 ring-2 ring-amber-400/20'
-                    : 'border-slate-200'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={`px-3 py-1 rounded-xl text-xs font-black uppercase tracking-wider bg-gradient-to-r ${badgeBg} shadow-xs flex items-center gap-1.5`}
-                    >
-                      <span>{isFirst ? '🏆 #1 Gold' : isSecond ? '🥈 #2 Silver' : '🥉 #3 Bronze'}</span>
-                    </span>
-                    <span className="text-xs font-mono font-bold text-slate-500">
-                      {champ.registeredCount} / {champ.targetCount} Goal
-                    </span>
-                  </div>
-
-                  <h3 className="text-lg font-black text-slate-900 mt-3 truncate">{champ.name}</h3>
-                  <span className="text-xs font-mono font-medium text-slate-500 block">{champ.phone}</span>
-
-                  {/* Progress Bar */}
-                  <div className="mt-3 space-y-1">
-                    <div className="flex items-center justify-between text-[11px] font-bold text-slate-600">
-                      <span>Race Completion</span>
-                      <span className="text-amber-800 font-mono">{champ.progressPercent || 0}%</span>
-                    </div>
-                    <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                      <div
-                        className="bg-gradient-to-r from-amber-500 to-rose-500 h-full rounded-full transition-all"
-                        style={{ width: `${champ.progressPercent || 0}%` }}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Promo Code Quick Copy */}
-                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                  <span className="text-[11px] font-bold text-slate-400">Referral Code:</span>
-                  <span className="font-mono font-black text-amber-900 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
-                    {champ.referralCode}
-                  </span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
       {/* Filter & Search Toolbar */}
-      <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         {/* Search */}
         <div className="relative flex-1">
           <SearchIcon className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Search ambassador name, phone, referral code, or promo code..."
+            placeholder="Search ambassador name, phone, referral code, or tier promo code..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all"
+            className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all"
           />
         </div>
 
@@ -430,93 +440,65 @@ export const Team100Page: React.FC = () => {
           <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200 text-xs font-bold">
             <button
               onClick={() => setStatusFilter('ALL')}
-              className={`px-3 py-1.5 rounded-lg transition-all ${
+              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
                 statusFilter === 'ALL'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              All
+              All ({members.length})
             </button>
             <button
               onClick={() => setStatusFilter('ACTIVE')}
-              className={`px-3 py-1.5 rounded-lg transition-all ${
+              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
                 statusFilter === 'ACTIVE'
                   ? 'bg-white text-emerald-700 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Active
+              Active ({members.filter(m => m.status === 'ACTIVE').length})
             </button>
             <button
               onClick={() => setStatusFilter('INACTIVE')}
-              className={`px-3 py-1.5 rounded-lg transition-all ${
+              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
                 statusFilter === 'INACTIVE'
-                  ? 'bg-white text-slate-700 shadow-xs'
+                  ? 'bg-white text-slate-800 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Inactive
+              Inactive ({members.filter(m => m.status === 'INACTIVE').length})
             </button>
-          </div>
-
-          {/* Event Filter */}
-          <div className="w-56">
-            <LuxurySelect
-              label="Event Slot"
-              value={selectedProgramId}
-              onChange={(val) => setSelectedProgramId(val)}
-              options={[
-                { value: 'all', label: 'All Event Slots' },
-                ...programs.map(p => ({
-                  value: p.id,
-                  label: p.name || p.id,
-                  sublabel: formatToDDMMYYYY(p.date)
-                }))
-              ]}
-            />
           </div>
         </div>
       </div>
 
-      {/* Members Race Table */}
-      {loading ? (
-        <div className="bg-white rounded-2xl p-12 border border-slate-200 text-center space-y-3">
-          <div className="w-8 h-8 border-3 border-amber-600 border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-xs font-bold text-slate-500">Loading Team 100 ambassadors &amp; race stats...</p>
-        </div>
-      ) : filteredMembers.length === 0 ? (
-        <div className="bg-white rounded-2xl p-12 border border-slate-200 text-center space-y-4">
-          <div className="w-14 h-14 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto text-xl">
-            <UsersIcon className="w-7 h-7" />
+      {/* Ambassadors Table */}
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+        {loading ? (
+          <div className="p-12 text-center">
+            <div className="w-8 h-8 border-3 border-rose-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+            <p className="text-xs font-bold text-slate-500">Loading Team 100 ambassadors &amp; race stats...</p>
           </div>
-          <div className="space-y-1">
-            <h3 className="text-base font-bold text-slate-800">No Ambassadors Found in Team 100</h3>
-            <p className="text-xs text-slate-500">
+        ) : filteredMembers.length === 0 ? (
+          <div className="p-12 text-center space-y-2">
+            <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto text-slate-400">
+              <UsersIcon className="w-6 h-6" />
+            </div>
+            <h3 className="text-base font-bold text-slate-800">No Ambassadors Found</h3>
+            <p className="text-xs text-slate-500 max-w-sm mx-auto">
               {searchQuery ? 'No members match your search criteria.' : 'Click "+ Add Team 100 Member" to enroll your first campaign ambassador.'}
             </p>
           </div>
-          {!searchQuery && (
-            <button
-              onClick={handleOpenCreateModal}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs rounded-xl shadow-md transition-all cursor-pointer"
-            >
-              <PlusIcon className="w-4 h-4" />
-              <span>Enroll First Ambassador</span>
-            </button>
-          )}
-        </div>
-      ) : (
-        <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
+        ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-50/80 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-600">
-                  <th className="py-3.5 px-4 text-center">Rank</th>
-                  <th className="py-3.5 px-4">Ambassador Name</th>
-                  <th className="py-3.5 px-4">Phone &amp; Share</th>
-                  <th className="py-3.5 px-4">Goal Progress</th>
-                  <th className="py-3.5 px-4">Generated Tier Codes</th>
+                <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+                  <th className="py-3.5 px-4 text-center w-16">Rank</th>
+                  <th className="py-3.5 px-4">Ambassador</th>
+                  <th className="py-3.5 px-4">Phone / WhatsApp</th>
+                  <th className="py-3.5 px-4">Seat Quota &amp; Progress</th>
+                  <th className="py-3.5 px-4">Tier Links &amp; Promo Codes</th>
                   <th className="py-3.5 px-4">Status</th>
                   <th className="py-3.5 px-4 text-right">Actions</th>
                 </tr>
@@ -526,25 +508,31 @@ export const Team100Page: React.FC = () => {
                   const isFirst = m.rank === 1;
                   const isSecond = m.rank === 2;
                   const isThird = m.rank === 3;
-                  const refUrl = typeof window !== 'undefined'
-                    ? `${window.location.origin}/register?ref=${m.referralCode}`
-                    : `/register?ref=${m.referralCode}`;
+                  const quota = m.allocatedSeats || m.targetCount || 50;
+                  const remaining = Math.max(0, quota - m.registeredCount);
 
-                  const whatsappText = `નમસ્તે, હું ${m.name} (Team 100). એક દુજે કે લિયે ગિનીસ વર્લ્ડ રેકોર્ડ કપલ સેમિનાર (25 Oct) માટે મારી ખાસ રેફરલ લિંક દ્વારા આપનું રજીસ્ટ્રેશન કરો:\n\n👉 રજીસ્ટ્રેશન લિંક: ${refUrl}`;
+                  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+                  const heartbeatPromo = (m.promoCodes || []).find(
+                    p => p.tierPrice === 999 || p.tierId === 'zone-heartbeat' || p.tierName?.toLowerCase().includes('heartbeat')
+                  );
+                  const heartbeatTierId = heartbeatPromo?.tierId || 'zone-heartbeat';
+                  const heartbeatUrl = `${origin}/event/${m.programId || 'prog-25oct-mega-seminar-2026'}?ref=${m.referralCode}&tier=${heartbeatTierId}`;
+
+                  const whatsappText = `નમસ્તે, હું ${m.name} (Team 100). એક દુજે કે લિયે ગિનીસ વર્લ્ડ રેકોર્ડ કપલ સેમિનાર (25 Oct) માટે મારી ખાસ હાર્ટબીટ પાસ (₹999) લિંક દ્વારા આપનું રજીસ્ટ્રેશન કરો:\n\n👉 રજીસ્ટ્રેશન ફોર્મ લિંક: ${heartbeatUrl}`;
                   const waUrl = `https://wa.me/?text=${encodeURIComponent(whatsappText)}`;
 
                   return (
-                    <tr key={m._id} className="hover:bg-slate-50/60 transition-colors">
+                    <tr key={m._id} className="hover:bg-slate-50/70 transition-colors">
                       {/* Rank */}
                       <td className="py-3.5 px-4 text-center font-mono font-black">
                         <span
                           className={`inline-flex items-center justify-center w-7 h-7 rounded-xl text-xs font-black ${
                             isFirst
-                              ? 'bg-amber-400 text-slate-950 shadow-xs'
+                              ? 'bg-amber-100 text-amber-900 border border-amber-300'
                               : isSecond
-                              ? 'bg-slate-200 text-slate-900'
+                              ? 'bg-slate-200 text-slate-800 border border-slate-300'
                               : isThird
-                              ? 'bg-amber-700 text-white'
+                              ? 'bg-amber-50 text-amber-950 border border-amber-200'
                               : 'bg-slate-100 text-slate-600'
                           }`}
                         >
@@ -552,20 +540,20 @@ export const Team100Page: React.FC = () => {
                         </span>
                       </td>
 
-                      {/* Name & Referral Link */}
+                      {/* Name & Primary ₹999 Tier Link */}
                       <td className="py-3.5 px-4">
-                        <span className="font-extrabold text-slate-900 block">{m.name}</span>
+                        <span className="font-extrabold text-slate-900 block text-sm">{m.name}</span>
                         <div className="mt-1 flex items-center gap-1.5 flex-wrap">
                           <button
                             type="button"
-                            onClick={() => handleCopy(refUrl, 'Referral link')}
-                            className="inline-flex items-center gap-1 text-[10px] font-mono font-bold bg-slate-100 hover:bg-amber-50 hover:text-amber-900 text-slate-700 px-2 py-0.5 rounded border border-slate-200 transition-colors cursor-pointer"
-                            title="Click to copy full referral link"
+                            onClick={() => handleCopy(heartbeatUrl, '₹999 Heartbeat Link')}
+                            className="inline-flex items-center gap-1 text-[10px] font-mono font-bold bg-rose-50 hover:bg-rose-100 text-rose-900 px-2 py-0.5 rounded border border-rose-200 transition-colors cursor-pointer"
+                            title="Click to copy ₹999 Heartbeat pass direct form link"
                           >
-                            <span>ref={m.referralCode}</span>
-                            <CopyIcon className="w-3 h-3 text-slate-400" />
+                            <span>₹999 Direct Link</span>
+                            <CopyIcon className="w-3 h-3 text-rose-600" />
                           </button>
-                          {copiedCode === refUrl && (
+                          {copiedCode === heartbeatUrl && (
                             <span className="text-[10px] text-emerald-600 font-bold">Copied!</span>
                           )}
                         </div>
@@ -585,76 +573,91 @@ export const Team100Page: React.FC = () => {
                             href={waUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200"
-                            title="Share referral message via WhatsApp"
+                            className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded border border-emerald-200 transition-colors"
+                            title="Share ₹999 pass message via WhatsApp"
                           >
                             <WhatsappIcon className="w-3 h-3" />
-                            <span>Share Invite</span>
+                            <span>Share ₹999</span>
                           </a>
                         </div>
                       </td>
 
-                      {/* Goal Progress */}
+                      {/* Goal Quota Progress (Option C) */}
                       <td className="py-3.5 px-4">
-                        <div className="space-y-1 min-w-[130px]">
+                        <div className="space-y-1 min-w-[140px]">
                           <div className="flex items-center justify-between text-xs">
-                            <span className="font-extrabold text-slate-900">{m.registeredCount} Couples</span>
-                            <span className="text-[10px] text-slate-400">/ {m.targetCount}</span>
+                            <span className="font-extrabold text-slate-900">{m.registeredCount} Confirmed</span>
+                            <span className="text-[10px] font-bold text-slate-500">/ {quota} Quota</span>
                           </div>
-                          <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                          <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
                             <div
-                              className="bg-amber-500 h-full rounded-full transition-all"
+                              className="bg-rose-600 h-full rounded-full transition-all"
                               style={{ width: `${m.progressPercent || 0}%` }}
                             />
                           </div>
-                          <span className="text-[10px] text-slate-500 block">
-                            {m.inquiriesCount} total inquiries
-                          </span>
+                          <div className="flex items-center justify-between text-[10px] text-slate-500">
+                            <span>Remaining: <strong className="text-slate-800">{remaining}</strong></span>
+                            <span>{m.inquiriesCount} inquiries</span>
+                          </div>
                         </div>
                       </td>
 
-                      {/* Tier Promo Codes */}
+                      {/* Tier Links & Promo Codes */}
                       <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-1 flex-wrap max-w-xs">
-                          {(m.promoCodes || []).map((p, idx) => (
-                            <button
-                              key={idx}
-                              type="button"
-                              onClick={() => handleCopy(p.code, `Code ${p.code}`)}
-                              className="group inline-flex items-center gap-1 px-2 py-0.5 bg-slate-50 hover:bg-amber-50 border border-slate-200 rounded text-[10px] font-mono font-bold text-slate-800 transition-colors cursor-pointer"
-                              title={`Click to copy: ${p.code} (${p.tierName} ₹${p.tierPrice})`}
+                        <div className="space-y-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedMemberForLinks(m)}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-200 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+                          >
+                            <TagIcon className="w-3.5 h-3.5 text-rose-700" />
+                            <span>5 Tier Links ({ (m.promoCodes || []).filter(p => p.isActive).length } Active)</span>
+                          </button>
+                        </div>
+                      </td>
+
+                      {/* Status & Housefull Auto-Detection */}
+                      <td className="py-3.5 px-4">
+                        {m.status === 'ACTIVE' && remaining === 0 ? (
+                          <div className="space-y-1">
+                            <span
+                              className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border bg-rose-100 text-rose-800 border-rose-300 inline-flex items-center gap-1 shadow-2xs"
+                              title="Allocated quota reached (Housefull). Edit to increase seats to reactivate."
                             >
-                              <span>{p.code}</span>
-                              <CopyIcon className="w-2.5 h-2.5 text-slate-400 group-hover:text-amber-600" />
+                              <span>● HOUSEFULL</span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditModal(m)}
+                              className="block text-[10px] text-rose-700 underline font-bold hover:text-rose-900 cursor-pointer"
+                            >
+                              Edit to Reactivate &rarr;
                             </button>
-                          ))}
-                        </div>
-                      </td>
-
-                      {/* Status */}
-                      <td className="py-3.5 px-4">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleStatus(m)}
-                          disabled={togglingId === m._id}
-                          className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border cursor-pointer transition-all ${
-                            m.status === 'ACTIVE'
-                              ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
-                              : 'bg-slate-100 text-slate-600 border-slate-300 hover:bg-slate-200'
-                          }`}
-                        >
-                          {togglingId === m._id ? 'Updating...' : m.status}
-                        </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleStatus(m)}
+                            disabled={togglingId === m._id}
+                            className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border cursor-pointer transition-all ${
+                              m.status === 'ACTIVE'
+                                ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
+                                : 'bg-slate-100 text-slate-600 border-slate-300 hover:bg-slate-200'
+                            }`}
+                          >
+                            {togglingId === m._id ? 'Updating...' : m.status}
+                          </button>
+                        )}
                       </td>
 
                       {/* Actions */}
                       <td className="py-3.5 px-4 text-right">
-                        <div className="inline-flex items-center gap-1">
+                        <div className="flex items-center justify-end gap-1">
                           <button
                             type="button"
                             onClick={() => handleOpenEditModal(m)}
-                            className="p-1.5 text-slate-600 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
-                            title="Edit Ambassador"
+                            className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                            title="Edit Ambassador details, quota, and tier toggles"
                           >
                             <Edit3Icon className="w-3.5 h-3.5" />
                           </button>
@@ -662,8 +665,8 @@ export const Team100Page: React.FC = () => {
                             type="button"
                             onClick={() => handleDeleteMember(m)}
                             disabled={deletingId === m._id}
-                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                            title="Delete Ambassador"
+                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                            title="Remove from Team 100"
                           >
                             <Trash2Icon className="w-3.5 h-3.5" />
                           </button>
@@ -675,19 +678,208 @@ export const Team100Page: React.FC = () => {
               </tbody>
             </table>
           </div>
+        )}
+      </div>
+
+      {/* Shareable 5 Tiers Links Drawer/Modal */}
+      {selectedMemberForLinks && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-xs animate-fade-in overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-xl border border-slate-200 relative my-auto">
+            <div className="flex items-start justify-between pb-3 border-b border-slate-100">
+              <div>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-50 border border-rose-200 text-rose-800">
+                  Tier Links Generator
+                </span>
+                <h3 className="text-base font-black text-slate-900 mt-1">
+                  {selectedMemberForLinks.name} — Seating Tier Links
+                </h3>
+                <p className="text-xs text-slate-500 font-medium mt-0.5">
+                  Links isolate the registration form to that single ticket tier.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedMemberForLinks(null)}
+                className="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 font-bold transition-colors cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-3 pt-4">
+              {/* Ambassador Card Info */}
+              <div className="p-3 rounded-xl border border-rose-200 bg-rose-50/50 flex items-center justify-between gap-2">
+                <div>
+                  <span className="text-xs font-black text-slate-900 block">{selectedMemberForLinks.name}</span>
+                  <span className="text-[11px] text-slate-600 font-mono font-bold">
+                    Phone: {selectedMemberForLinks.phone} &bull; Code: {selectedMemberForLinks.referralCode}
+                  </span>
+                </div>
+                <span className="text-[10px] font-black text-rose-800 bg-rose-100 px-2.5 py-0.5 rounded-full border border-rose-200">
+                  5 Distinct Tier Links
+                </span>
+              </div>
+
+              {/* Individual 5 Tiers */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-black text-slate-800 uppercase tracking-wide">
+                    5 Distinct Ticket Tier Links:
+                  </label>
+                  <span className="text-[10px] font-bold text-slate-400">
+                    {CANONICAL_5_TIERS.filter(canonical => {
+                      const existing = (selectedMemberForLinks.promoCodes || []).find(p => p.tierId === canonical.tierId || p.tierPrice === canonical.tierPrice);
+                      return canonical.tierPrice === 999 ? (existing ? (existing.isActive !== undefined ? existing.isActive : true) : true) : Boolean(existing?.isActive);
+                    }).length} / 5 Active
+                  </span>
+                </div>
+
+                {CANONICAL_5_TIERS.map((canonical) => {
+                  const currentCodes = Array.isArray(selectedMemberForLinks.promoCodes) ? selectedMemberForLinks.promoCodes : [];
+                  const cleanFirst = (selectedMemberForLinks.name || '').trim().split(/\s+/)[0].toUpperCase().replace(/[^A-Z0-9]/g, '') || 'EDKL';
+                  const existing = currentCodes.find(p =>
+                    p.tierId === canonical.tierId ||
+                    p.tierPrice === canonical.tierPrice ||
+                    (p.tierName && p.tierName.toLowerCase().includes(canonical.tierName.toLowerCase()))
+                  );
+                  const isHeartbeat = canonical.tierPrice === 999;
+                  const isActive = isHeartbeat
+                    ? (existing ? (existing.isActive !== undefined ? existing.isActive : true) : true)
+                    : Boolean(existing?.isActive);
+                  const code = existing?.code || `${cleanFirst}${canonical.prefix}`;
+
+                  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+                  const tierLink = `${origin}/event/${selectedMemberForLinks.programId || 'prog-25oct-mega-seminar-2026'}?ref=${selectedMemberForLinks.referralCode}&tier=${canonical.tierId}`;
+                  const waText = `નમસ્તે! હું ${selectedMemberForLinks.name} (Team 100). એક દુજે કે લિયે મેગા સેમિનાર ${canonical.tierName} પાસ (₹${canonical.tierPrice.toLocaleString('en-IN')}) માટે મારી ખાસ લિંક દ્વારા રજીસ્ટ્રેશન કરો:\n\n👉 રજીસ્ટ્રેશન ફોર્મ લિંક: ${tierLink}`;
+                  const waUrl = `https://wa.me/?text=${encodeURIComponent(waText)}`;
+
+                  return (
+                    <div
+                      key={canonical.tierId}
+                      className={`p-3.5 rounded-xl border transition-all ${
+                        isActive
+                          ? 'border-emerald-300 bg-emerald-50/20 shadow-xs'
+                          : 'border-slate-200 bg-slate-50/60 opacity-80'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="space-y-0.5 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-sm font-black text-slate-900">{canonical.tierName}</span>
+                            <span className="text-xs font-mono font-black text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
+                              ₹{canonical.tierPrice.toLocaleString('en-IN')}
+                            </span>
+                            <span className="text-[10px] text-slate-500 font-bold bg-white px-1.5 py-0.5 rounded border border-slate-200">
+                              {canonical.gate}
+                            </span>
+                            <span className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full ${
+                              isActive
+                                ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
+                                : 'bg-slate-200 text-slate-700'
+                            }`}>
+                              {isActive ? 'Active (Live)' : 'Disabled'}
+                            </span>
+                          </div>
+                          <span className="text-[10px] font-mono text-slate-500 font-bold block pt-0.5">
+                            Internal System Code: <strong className="text-slate-800">{code}</strong> (Auto-applied silently)
+                          </span>
+                        </div>
+
+                        {/* 1-Click Interactive ON/OFF Switch */}
+                        <button
+                          type="button"
+                          disabled={togglingTierId === canonical.tierId}
+                          onClick={() => handleToggleTierInModal(canonical.tierId)}
+                          className={`px-3 py-1 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1 shrink-0 ${
+                            isActive
+                              ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
+                              : 'bg-slate-200 hover:bg-slate-300 text-slate-700'
+                          }`}
+                          title={isActive ? 'Click to deactivate this tier' : 'Click to activate this tier'}
+                        >
+                          {togglingTierId === canonical.tierId ? (
+                            <span className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                          ) : (
+                            <span>{isActive ? '✓ ON' : 'OFF'}</span>
+                          )}
+                        </button>
+                      </div>
+
+                      {/* Direct URL preview */}
+                      <div className="mt-2 p-2 bg-white rounded-lg border border-slate-200 font-mono text-[10px] text-slate-700 select-all truncate flex items-center justify-between gap-2 shadow-2xs">
+                        <span className="truncate">{tierLink}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(tierLink, `${canonical.tierName} Link`)}
+                          className="text-[10px] font-black text-rose-700 hover:text-rose-900 shrink-0 cursor-pointer"
+                        >
+                          {copiedCode === tierLink ? 'Copied!' : 'Copy'}
+                        </button>
+                      </div>
+
+                      {/* Action buttons */}
+                      <div className="mt-2.5 flex items-center justify-between gap-2">
+                        {isActive ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleCopy(tierLink, `${canonical.tierName} Link`)}
+                              className="flex-1 py-1.5 px-3 bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold rounded-lg transition-colors cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs"
+                            >
+                              <CopyIcon className="w-3.5 h-3.5" />
+                              <span>{copiedCode === tierLink ? 'Copied!' : `Copy ₹${canonical.tierPrice} Link`}</span>
+                            </button>
+                            <a
+                              href={waUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="py-1.5 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-bold rounded-lg transition-colors flex items-center gap-1.5 shadow-2xs"
+                              title="Share this tier link on WhatsApp"
+                            >
+                              <WhatsappIcon className="w-4 h-4 text-emerald-600" />
+                              <span>Share WhatsApp</span>
+                            </a>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={togglingTierId === canonical.tierId}
+                            onClick={() => handleToggleTierInModal(canonical.tierId)}
+                            className="w-full py-1.5 px-3 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-lg text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1"
+                          >
+                            <span>⚠️ Link is currently disabled. Click to Turn ON &rarr;</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="mt-5 pt-3 border-t border-slate-100 text-right">
+              <button
+                type="button"
+                onClick={() => setSelectedMemberForLinks(null)}
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl transition-colors cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
       {/* Add / Edit Ambassador Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-fade-in overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-md w-full p-5 sm:p-7 shadow-2xl border border-slate-200 relative my-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-xs animate-fade-in overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-xl border border-slate-200 relative my-auto">
             <div className="flex items-start justify-between pb-3 border-b border-slate-100">
               <div>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-50 border border-amber-200 text-amber-800">
-                  {editingMember ? 'Edit Ambassador' : 'New Ambassador Enrollment'}
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-50 border border-rose-200 text-rose-800">
+                  {editingMember ? 'Edit Ambassador' : 'Enroll Ambassador'}
                 </span>
-                <h3 className="text-lg font-black text-slate-900 mt-1">
+                <h3 className="text-base font-black text-slate-900 mt-1">
                   {editingMember ? `Edit "${editingMember.name}"` : 'Enroll in TEAM 100'}
                 </h3>
               </div>
@@ -711,7 +903,7 @@ export const Team100Page: React.FC = () => {
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
                   placeholder="e.g. Rahul Parmar"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 focus:bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl text-xs text-slate-900 font-medium outline-none transition-all"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-xl text-xs text-slate-900 font-medium outline-none transition-all"
                 />
               </div>
 
@@ -726,23 +918,28 @@ export const Team100Page: React.FC = () => {
                   value={formPhone}
                   onChange={(e) => setFormPhone(e.target.value.replace(/\D/g, ''))}
                   placeholder="10-digit mobile number (e.g. 9876543210)"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 focus:bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl text-xs font-mono text-slate-900 font-bold outline-none transition-all"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-xl text-xs font-mono text-slate-900 font-bold outline-none transition-all"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Goal (Couples) *
+                    Allocated Seats (Option C Quota) *
                   </label>
                   <input
                     type="number"
                     min={1}
-                    value={formTargetCount}
-                    onChange={(e) => setFormTargetCount(parseInt(e.target.value, 10) || 50)}
+                    value={formAllocatedSeats}
+                    onChange={(e) => {
+                      const val = parseInt(e.target.value, 10) || 50;
+                      setFormAllocatedSeats(val);
+                      setFormTargetCount(val);
+                    }}
                     placeholder="e.g. 50"
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 focus:bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl text-xs text-slate-900 font-bold outline-none transition-all"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-xl text-xs text-slate-900 font-bold outline-none transition-all"
                   />
+                  <span className="text-[10px] text-slate-400 block mt-0.5">Auto-approved quota</span>
                 </div>
 
                 <div>
@@ -753,7 +950,7 @@ export const Team100Page: React.FC = () => {
                     value={formProgramId}
                     onChange={(e) => setFormProgramId(e.target.value)}
                     disabled={!!editingMember}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 focus:bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl text-xs text-slate-900 font-medium outline-none transition-all disabled:opacity-60"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-xl text-xs text-slate-900 font-medium outline-none transition-all disabled:opacity-60"
                   >
                     {programs.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -764,6 +961,85 @@ export const Team100Page: React.FC = () => {
                 </div>
               </div>
 
+              {/* Status Toggle in Edit Modal for instant reactivation */}
+              {editingMember && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Ambassador Link Status (Reactivation)
+                  </label>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setFormStatus('ACTIVE')}
+                      className={`flex-1 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                        formStatus === 'ACTIVE'
+                          ? 'bg-emerald-600 text-white shadow-xs'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      ✓ ACTIVE (Open Link)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFormStatus('INACTIVE')}
+                      className={`flex-1 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                        formStatus === 'INACTIVE'
+                          ? 'bg-rose-600 text-white shadow-xs'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      ✕ INACTIVE (Pause Link)
+                    </button>
+                  </div>
+                  <span className="text-[10px] text-slate-400 block mt-1">
+                    Tip: If link was Housefull, increasing Allocated Seats above and setting status to ACTIVE reactivates the link instantly.
+                  </span>
+                </div>
+              )}
+
+              {/* 5 Tiers Activation & Toggles in Edit Modal */}
+              {editingMember && formPromoCodes.length > 0 && (
+                <div className="space-y-2 pt-2 border-t border-slate-100">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-slate-800">
+                      5 Ticket Tiers Activation &amp; Links:
+                    </label>
+                    <span className="text-[10px] text-slate-400 font-medium">999 is ON by default</span>
+                  </div>
+                  <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                    {formPromoCodes.map((p, idx) => (
+                      <div key={idx} className="flex items-center justify-between p-2 rounded-xl border border-slate-200 bg-slate-50">
+                        <div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs font-extrabold text-slate-900">{p.tierName}</span>
+                            <span className="text-[10px] font-mono font-bold text-rose-700 bg-rose-50 px-1.5 py-0.2 rounded border border-rose-200">₹{p.tierPrice}</span>
+                            <span className="text-[10px] font-mono text-slate-500 font-bold">{p.code}</span>
+                          </div>
+                          <span className="text-[10px] text-slate-500">
+                            {p.isActive ? 'Active for this Ambassador' : 'Disabled (Cannot register)'}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFormPromoCodes(prev =>
+                              prev.map((item, i) => (i === idx ? { ...item, isActive: !item.isActive } : item))
+                            );
+                          }}
+                          className={`px-3 py-1 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                            p.isActive
+                              ? 'bg-emerald-600 text-white shadow-xs'
+                              : 'bg-slate-200 text-slate-600 hover:bg-slate-300'
+                          }`}
+                        >
+                          {p.isActive ? 'ON' : 'OFF'}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   Internal Remarks / Notes
@@ -773,7 +1049,7 @@ export const Team100Page: React.FC = () => {
                   value={formNotes}
                   onChange={(e) => setFormNotes(e.target.value)}
                   placeholder="e.g. Surat Youth Chapter Lead"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 focus:bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl text-xs text-slate-900 font-medium outline-none transition-all"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-xl text-xs text-slate-900 font-medium outline-none transition-all"
                 />
               </div>
 
@@ -781,10 +1057,10 @@ export const Team100Page: React.FC = () => {
                 <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-900 space-y-1">
                   <p className="font-bold flex items-center gap-1 text-amber-950">
                     <TagIcon className="w-3.5 h-3.5 text-amber-700" />
-                    <span>Auto-Generated Promo Codes:</span>
+                    <span>Auto-Generated 5 Tier Promo Codes:</span>
                   </p>
                   <p className="text-amber-800 leading-relaxed">
-                    Saving will automatically generate tier promo codes (e.g. <code>NAME9</code>, <code>NAME14</code>, <code>NAME29</code>) and dual-sync across both primary &amp; 25 Oct mega event databases.
+                    By default, the <strong>Heartbeat (₹999)</strong> link is active upon enrollment. You can toggle ON any of the remaining 4 tiers at any time via Edit.
                   </p>
                 </div>
               )}
@@ -800,7 +1076,7 @@ export const Team100Page: React.FC = () => {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex-1 py-2.5 bg-amber-600 hover:bg-amber-700 text-white font-extrabold rounded-xl text-xs transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="flex-1 py-2.5 bg-rose-700 hover:bg-rose-800 text-white font-extrabold rounded-xl text-xs transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   {submitting ? 'Saving...' : editingMember ? 'Update Member' : 'Enroll Ambassador'}
                 </button>

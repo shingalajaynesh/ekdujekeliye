@@ -69,7 +69,7 @@ export function useEventRegistration() {
     name: string;
     maskedPhone?: string;
     referralCode: string;
-    promoCodes?: Array<{ tierName: string; code: string; price: number; zoneId?: string }>;
+    promoCodes?: Array<{ tierId?: string; tierName: string; code: string; price?: number; tierPrice?: number; zoneId?: string; isActive?: boolean }>;
   } | null>(null);
 
   // Promo Code & Coupon State
@@ -150,19 +150,22 @@ export function useEventRegistration() {
       const baseZone = event.zones.find(z => z.id === 'zone-heartbeat' || z.id.includes('heartbeat') || z.price === 999)
         || event.zones.reduce((min, z) => (z.price < min.price ? z : min), event.zones[0]);
 
-      if (!selectedZoneId) {
-        if (typeof window !== 'undefined') {
-          const urlParams = new URLSearchParams(window.location.search);
-          const tierParam = urlParams.get('tier');
-          if (tierParam) {
-            const match = event.zones.find(z => z.id === tierParam || z.id.replace(/-[cd]$/, '') === tierParam) ||
-              (tierParam.toLowerCase().includes('heartbeat') ? event.zones.find(z => z.id.includes('heartbeat')) : null);
-            if (match) {
+      if (typeof window !== 'undefined') {
+        const urlParams = new URLSearchParams(window.location.search);
+        const tierParam = urlParams.get('tier');
+        if (tierParam) {
+          const match = event.zones.find(z => z.id === tierParam || z.id.replace(/-[cd]$/, '') === tierParam) ||
+            (tierParam.toLowerCase().includes('heartbeat') ? event.zones.find(z => z.id.includes('heartbeat')) : null);
+          if (match) {
+            if (selectedZoneId !== match.id) {
               setSelectedZoneId(match.id);
-              return;
             }
+            return;
           }
         }
+      }
+
+      if (!selectedZoneId) {
         // Default to lowest starting tier (Heartbeat ₹999)
         setSelectedZoneId(baseZone.id);
       } else {
@@ -232,16 +235,23 @@ export function useEventRegistration() {
     toast.success('પ્રોમો કોડ દૂર કરવામાં આવ્યો છે.');
   };
 
-  // When ambassador is loaded or selected tier changes, auto-suggest or apply ambassador's tier code
+  // When ambassador is loaded or selected tier changes, auto-suggest or apply ambassador's tier code silently
   useEffect(() => {
-    if (ambassadorInfo && ambassadorInfo.promoCodes && ambassadorInfo.promoCodes.length > 0 && selectedZoneId) {
-      const match = ambassadorInfo.promoCodes.find((p) => p.zoneId === selectedZoneId);
-      if (match && (!appliedPromo || appliedPromo.code !== match.code)) {
-        setPromoCode(match.code);
-        validateAndApply(match.code, false);
+    if (ambassadorInfo && Array.isArray(ambassadorInfo.promoCodes) && ambassadorInfo.promoCodes.length > 0 && selectedZoneId) {
+      const match = ambassadorInfo.promoCodes.find((p: any) =>
+        p.tierId === selectedZoneId ||
+        p.zoneId === selectedZoneId ||
+        (selectedZoneId && p.tierId && (selectedZoneId.includes(p.tierId) || p.tierId.includes(selectedZoneId))) ||
+        (selectedZone && p.tierPrice === selectedZone.price)
+      );
+      if (match && match.code && match.isActive !== false) {
+        if (!appliedPromo || appliedPromo.code !== match.code) {
+          setPromoCode(match.code);
+          validateAndApply(match.code, false);
+        }
       }
     }
-  }, [ambassadorInfo, selectedZoneId]);
+  }, [ambassadorInfo, selectedZoneId, selectedZone]);
 
   // Preload Razorpay Checkout SDK ahead of time so the checkout modal opens with zero delay on submit
   useEffect(() => {
@@ -666,10 +676,21 @@ export function useEventRegistration() {
         formData.append('promoCode', appliedPromo.code);
       } else if (promoCode.trim()) {
         formData.append('promoCode', promoCode.trim().toUpperCase());
+      } else if (ambassadorInfo && Array.isArray(ambassadorInfo.promoCodes)) {
+        const match = ambassadorInfo.promoCodes.find((p: any) =>
+          p.tierId === selectedZoneId ||
+          p.zoneId === selectedZoneId ||
+          (selectedZoneId && p.tierId && (selectedZoneId.includes(p.tierId) || p.tierId.includes(selectedZoneId))) ||
+          (selectedZone && p.tierPrice === selectedZone.price)
+        );
+        if (match?.code) {
+          formData.append('promoCode', match.code);
+        }
       }
 
       if (referralCode.trim()) {
         formData.append('referralCode', referralCode.trim());
+        formData.append('paymentMode', 'cash');
       }
 
       const res = await fetch(`${API_BASE_URL}/api/submit`, {
@@ -698,6 +719,19 @@ export function useEventRegistration() {
       });
 
       const isEarlyReg = Boolean(data.earlyRegistration || event.earlyRegistrationMode || event.isPaymentEnabled === false);
+      const isTeam100Cash = Boolean(data.isTeam100Cash || (referralCode && ambassadorInfo));
+
+      if (isTeam100Cash) {
+        setSubmitting(false);
+        if (data.isAutoApproved) {
+          setPaymentStatus('success');
+          toast.success(`નોંધણી સફળતાપૂર્વક કન્ફર્મ થઈ ગઈ છે! (રોકડ ચુકવણી: ${ambassadorInfo?.name || data.team100MemberName || 'એમ્બેસેડર'})`, { duration: 6000 });
+        } else {
+          setPaymentStatus('early_received');
+          toast(`નોંધણી પ્રાપ્ત થઈ છે! (રોકડ ચુકવણી ચકાસણી બાકી - ${ambassadorInfo?.name || data.team100MemberName || 'એમ્બેસેડર'})`, { icon: '⏳', duration: 6000 });
+        }
+        return;
+      }
 
       if (isEarlyReg) {
         setPaymentStatus('early_received');

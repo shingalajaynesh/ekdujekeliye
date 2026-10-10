@@ -3,6 +3,7 @@ export interface Team100PromoCode {
   tierName: string;
   tierPrice: number;
   code: string;
+  isActive?: boolean;
 }
 
 export interface Team100Member {
@@ -15,6 +16,10 @@ export interface Team100Member {
   programName?: string;
   programDate?: string;
   targetCount: number;
+  allocatedSeats?: number;
+  remainingSeats?: number;
+  isHousefull?: boolean;
+  isOpen?: boolean;
   promoCodes: Team100PromoCode[];
   registeredCount: number;
   inquiriesCount: number;

@@ -104,11 +104,21 @@ export function EventRegistrationPage() {
     );
   }
 
+  const isAmbassadorHousefull = Boolean(
+    ambassadorInfo && (
+      (ambassadorInfo as any).isHousefull === true ||
+      (ambassadorInfo as any).status === 'HOUSEFULL' ||
+      ((ambassadorInfo as any).allocatedSeats > 0 &&
+       (ambassadorInfo as any).registeredCount >= (ambassadorInfo as any).allocatedSeats)
+    )
+  );
+
   const isClosed =
     event.status === 'housefull' ||
     event.isHousefull === true ||
     event.status === 'registration_closed' ||
-    event.isInquiryClosed === true;
+    event.isInquiryClosed === true ||
+    isAmbassadorHousefull;
 
   const isEarlyReg = Boolean(event.earlyRegistrationMode || event.isPaymentEnabled === false);
   const price = effectivePrice !== undefined ? effectivePrice : (event.price !== undefined ? event.price : 1500);

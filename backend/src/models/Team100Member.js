@@ -38,11 +38,17 @@ const Team100MemberSchema = new mongoose.Schema({
     default: 50,
     min: 1
   },
+  allocatedSeats: {
+    type: Number,
+    default: 50,
+    min: 1
+  },
   promoCodes: [{
     tierId: { type: String, required: true },
     tierName: { type: String, required: true },
     tierPrice: { type: Number, required: true },
-    code: { type: String, required: true, uppercase: true }
+    code: { type: String, required: true, uppercase: true },
+    isActive: { type: Boolean, default: false }
   }],
   status: {
     type: String,

@@ -15,50 +15,120 @@ import { resolveModelsForEvent, getOct25Database } from '../../db/megaEventDb.js
  *  - 3499 -> RAHUL34
  *  - 4999 -> RAHUL49
  */
-export async function generateAndSyncTierPromoCodes(memberName, event) {
-  if (!event || !event.zones || !Array.isArray(event.zones) || event.zones.length === 0) {
-    return [];
+export const CANONICAL_5_TIERS = [
+  { tierId: 'zone-heartbeat', tierName: 'Heartbeat', tierPrice: 999, prefix: '9', defaultActive: true },
+  { tierId: 'zone-warm-hug', tierName: 'Warm Hug', tierPrice: 1499, prefix: '14', defaultActive: false },
+  { tierId: 'zone-pure-love', tierName: 'Pure Love', tierPrice: 2999, prefix: '29', defaultActive: false },
+  { tierId: 'zone-beloved', tierName: 'Beloved', tierPrice: 3499, prefix: '34', defaultActive: false },
+  { tierId: 'zone-forever-love', tierName: 'Forever Love', tierPrice: 4999, prefix: '49', defaultActive: false }
+];
+
+/**
+ * Self-heal and sync missing tiers for an ambassador so all 5 canonical tiers always exist.
+ * Guarantees Heartbeat (999) is active by default.
+ */
+export async function healAndSyncMemberTiers(member, event) {
+  const rawFirstName = (member.name || '').trim().split(/\s+/)[0] || 'EDKL';
+  const cleanFirstName = rawFirstName.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const existingCodes = Array.isArray(member.promoCodes) ? member.promoCodes : [];
+
+  let needsSave = false;
+  const healedCodes = [];
+
+  for (const canonical of CANONICAL_5_TIERS) {
+    const existing = existingCodes.find(p =>
+      p.tierId === canonical.tierId ||
+      p.tierPrice === canonical.tierPrice ||
+      (p.tierName && p.tierName.toLowerCase().includes(canonical.tierName.toLowerCase()))
+    );
+
+    const code = existing?.code || `${cleanFirstName}${canonical.prefix}`;
+    // Heartbeat (999) is ALWAYS active by default!
+    let isActive = canonical.defaultActive;
+    if (canonical.tierPrice === 999) {
+      isActive = true;
+    } else {
+      isActive = Boolean(existing?.isActive);
+    }
+
+    if (!existing || existing.isActive !== isActive || existingCodes.length !== 5) {
+      needsSave = true;
+    }
+
+    const promoPayload = {
+      code,
+      description: `Team 100 Ambassador (${member.name}) - ${canonical.tierName}`,
+      discountType: 'FLAT',
+      discountValue: 0,
+      minOrderAmount: 0,
+      applicableEvents: [member.programId, event?.id, event?.slug, event?.date].filter(Boolean),
+      applicableZones: [canonical.tierId],
+      isActive,
+      validFrom: new Date()
+    };
+
+    try {
+      const primaryDoc = await PromoCode.findOneAndUpdate(
+        { code },
+        { $set: promoPayload },
+        { upsert: true, new: true }
+      );
+      await promoService._syncToOct25(primaryDoc, 'upsert');
+    } catch (_) {}
+
+    healedCodes.push({
+      tierId: canonical.tierId,
+      tierName: canonical.tierName,
+      tierPrice: canonical.tierPrice,
+      code,
+      isActive
+    });
   }
 
+  if (needsSave || existingCodes.length !== 5) {
+    await Team100Member.updateOne({ _id: member._id }, { $set: { promoCodes: healedCodes } });
+    member.promoCodes = healedCodes;
+  }
+
+  return healedCodes;
+}
+
+export async function generateAndSyncTierPromoCodes(memberName, event) {
   const rawFirstName = (memberName || '').trim().split(/\s+/)[0] || 'EDKL';
   const cleanFirstName = rawFirstName.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
   const promoCodeEntries = [];
 
-  for (const zone of event.zones) {
-    const price = Number(zone.price) || 0;
-    // Price prefix formula: if 3 digits (e.g. 999) -> first digit '9'; if >= 4 digits (e.g. 1499, 2999) -> first 2 digits
-    const priceStr = String(price);
-    const prefix = priceStr.length <= 3 ? priceStr.slice(0, 1) : priceStr.slice(0, 2);
-    const code = `${cleanFirstName}${prefix}`;
+  for (const tier of CANONICAL_5_TIERS) {
+    const code = `${cleanFirstName}${tier.prefix}`;
+    const isActive = tier.defaultActive;
 
     const promoPayload = {
       code,
-      description: `Team 100 Ambassador (${memberName}) - ${zone.name}`,
+      description: `Team 100 Ambassador (${memberName}) - ${tier.tierName}`,
       discountType: 'FLAT',
-      discountValue: 0, // 0 discount tracking code as confirmed by user
+      discountValue: 0,
       minOrderAmount: 0,
-      applicableEvents: [event.id, event.slug, event.date].filter(Boolean),
-      applicableZones: [zone.id],
-      isActive: true,
+      applicableEvents: [event?.id, event?.slug, event?.date].filter(Boolean),
+      applicableZones: [tier.tierId],
+      isActive,
       validFrom: new Date()
     };
 
-    // Upsert promo code in primary DB
     const primaryCodeDoc = await PromoCode.findOneAndUpdate(
       { code },
       { $set: promoPayload },
       { upsert: true, new: true }
     );
 
-    // Sync to dedicated Oct 25 Mega Event DB
     await promoService._syncToOct25(primaryCodeDoc, 'upsert');
 
     promoCodeEntries.push({
-      tierId: zone.id,
-      tierName: zone.name,
-      tierPrice: price,
-      code
+      tierId: tier.tierId,
+      tierName: tier.tierName,
+      tierPrice: tier.tierPrice,
+      code,
+      isActive
     });
   }
 
@@ -89,21 +159,24 @@ export const getPublicScoreboard = async (req, res) => {
       const cleanPhone = String(m.phone || '').replace(/\D/g, '').slice(-10);
 
       // Query registered couples attributed to this ambassador
-      const matchCriteria = {
-        isDeleted: { $ne: true },
-        $or: [
-          { team100MemberId: m._id },
-          { team100ReferralCode: m.referralCode },
-          ...(codeList.length > 0 ? [{ 'promoCode.code': { $in: codeList } }] : [])
-        ]
-      };
+      const memberOr = [
+        { team100MemberId: m._id },
+        { team100ReferralCode: m.referralCode },
+        ...(codeList.length > 0 ? [{ 'promoCode.code': { $in: codeList } }] : [])
+      ];
 
       const [paidCount, inquiriesCount] = await Promise.all([
         TargetReg.countDocuments({
-          ...matchCriteria,
-          $or: [{ status: 'approved' }, { 'payment.status': 'captured' }]
+          isDeleted: { $ne: true },
+          $and: [
+            { $or: memberOr },
+            { $or: [{ status: 'approved' }, { 'payment.status': 'captured' }] }
+          ]
         }),
-        TargetReg.countDocuments(matchCriteria)
+        TargetReg.countDocuments({
+          isDeleted: { $ne: true },
+          $or: memberOr
+        })
       ]);
 
       // Calculate tier breakdown
@@ -111,9 +184,16 @@ export const getPublicScoreboard = async (req, res) => {
       if (m.promoCodes && Array.isArray(m.promoCodes)) {
         for (const p of m.promoCodes) {
           tierBreakdown[p.tierName] = await TargetReg.countDocuments({
-            ...matchCriteria,
-            'promoCode.code': p.code,
-            $or: [{ status: 'approved' }, { 'payment.status': 'captured' }]
+            isDeleted: { $ne: true },
+            $and: [
+              {
+                $or: [
+                  { 'promoCode.code': p.code },
+                  { $and: [{ $or: memberOr }, { zoneId: p.tierId }] }
+                ]
+              },
+              { $or: [{ status: 'approved' }, { 'payment.status': 'captured' }] }
+            ]
           });
         }
       }
@@ -123,23 +203,26 @@ export const getPublicScoreboard = async (req, res) => {
         ? `${cleanPhone.slice(0, 5)} ***${cleanPhone.slice(-2)}`
         : 'Confidential';
 
-      const progressPercent = m.targetCount > 0
-        ? Math.min(100, Math.round((paidCount / m.targetCount) * 100))
-        : 0;
+        const effectiveAllocated = m.allocatedSeats || m.targetCount || 50;
+        const progressPercent = effectiveAllocated > 0
+          ? Math.min(100, Math.round((paidCount / effectiveAllocated) * 100))
+          : 0;
 
-      return {
-        _id: m._id,
-        name: m.name,
-        maskedPhone,
-        referralCode: m.referralCode,
-        targetCount: m.targetCount || 50,
-        registeredCount: paidCount,
-        inquiriesCount,
-        progressPercent,
-        promoCodes: m.promoCodes || [],
-        tierBreakdown
-      };
-    }));
+        return {
+          _id: m._id,
+          name: m.name,
+          maskedPhone,
+          referralCode: m.referralCode,
+          targetCount: m.targetCount || 50,
+          allocatedSeats: effectiveAllocated,
+          registeredCount: paidCount,
+          inquiriesCount,
+          progressPercent,
+          promoCodes: m.promoCodes || [],
+          activeTiers: (m.promoCodes || []).filter(p => p.isActive).map(p => p.tierId),
+          tierBreakdown
+        };
+      }));
 
     // Sort by registeredCount descending for the live race
     enriched.sort((a, b) => b.registeredCount - a.registeredCount);
@@ -181,34 +264,47 @@ export const getTeam100Members = async (req, res) => {
 
     const members = await Team100Member.find(query).sort({ createdAt: -1 }).lean();
 
-    // Enrich live stats
+    // Enrich live stats & auto-heal missing tiers
     const enriched = await Promise.all(members.map(async (m) => {
+      const healedPromoCodes = await healAndSyncMemberTiers(m);
+      m.promoCodes = healedPromoCodes;
+
       const { Registration: TargetReg } = resolveModelsForEvent(m.programId);
       const codeList = (m.promoCodes || []).map(p => p.code).filter(Boolean);
 
-      const matchCriteria = {
-        isDeleted: { $ne: true },
-        $or: [
-          { team100MemberId: m._id },
-          { team100ReferralCode: m.referralCode },
-          ...(codeList.length > 0 ? [{ 'promoCode.code': { $in: codeList } }] : [])
-        ]
-      };
+      const memberOr = [
+        { team100MemberId: m._id },
+        { team100ReferralCode: m.referralCode },
+        ...(codeList.length > 0 ? [{ 'promoCode.code': { $in: codeList } }] : [])
+      ];
 
       const [paidCount, inquiriesCount] = await Promise.all([
         TargetReg.countDocuments({
-          ...matchCriteria,
-          $or: [{ status: 'approved' }, { 'payment.status': 'captured' }]
+          isDeleted: { $ne: true },
+          $and: [
+            { $or: memberOr },
+            { $or: [{ status: 'approved' }, { 'payment.status': 'captured' }] }
+          ]
         }),
-        TargetReg.countDocuments(matchCriteria)
+        TargetReg.countDocuments({
+          isDeleted: { $ne: true },
+          $or: memberOr
+        })
       ]);
 
+      const effectiveAllocated = m.allocatedSeats || m.targetCount || 50;
+      const isHousefull = effectiveAllocated > 0 && paidCount >= effectiveAllocated;
+      const isOpen = m.status === 'ACTIVE' && !isHousefull;
       return {
         ...m,
+        allocatedSeats: effectiveAllocated,
+        isHousefull,
+        isOpen,
+        remainingSeats: Math.max(0, effectiveAllocated - paidCount),
         registeredCount: paidCount,
         inquiriesCount,
-        progressPercent: m.targetCount > 0
-          ? Math.min(100, Math.round((paidCount / m.targetCount) * 100))
+        progressPercent: effectiveAllocated > 0
+          ? Math.min(100, Math.round((paidCount / effectiveAllocated) * 100))
           : 0
       };
     }));
@@ -246,7 +342,7 @@ export const getTeam100Members = async (req, res) => {
  */
 export const createTeam100Member = async (req, res) => {
   try {
-    const { name, phone, programId, targetCount = 50, notes = '' } = req.body;
+    const { name, phone, programId, targetCount = 50, allocatedSeats = 50, notes = '' } = req.body;
 
     if (!name || !name.trim()) {
       return res.status(400).json({ error: 'Ambassador name is required.' });
@@ -298,6 +394,7 @@ export const createTeam100Member = async (req, res) => {
       programName: event.name,
       programDate: event.date,
       targetCount: Math.max(1, Number(targetCount) || 50),
+      allocatedSeats: Math.max(1, Number(allocatedSeats) || Number(targetCount) || 50),
       promoCodes,
       status: 'ACTIVE',
       notes: notes.trim(),
@@ -324,7 +421,7 @@ export const createTeam100Member = async (req, res) => {
 export const updateTeam100Member = async (req, res) => {
   try {
     const { id } = req.params;
-    const { name, phone, targetCount, status, notes } = req.body;
+    const { name, phone, targetCount, allocatedSeats, status, notes, promoCodes } = req.body;
 
     const member = await Team100Member.findById(id);
     if (!member) {
@@ -337,6 +434,29 @@ export const updateTeam100Member = async (req, res) => {
       if (clean && clean.length === 10) member.phone = clean;
     }
     if (targetCount !== undefined) member.targetCount = Math.max(1, Number(targetCount) || 50);
+    if (allocatedSeats !== undefined) member.allocatedSeats = Math.max(1, Number(allocatedSeats) || 50);
+
+    // Support updating tier promo codes active toggle
+    if (promoCodes !== undefined && Array.isArray(promoCodes)) {
+      member.promoCodes = promoCodes;
+      // Sync promo codes active status in PromoCode collections
+      for (const p of promoCodes) {
+        if (p.code) {
+          await PromoCode.updateOne(
+            { code: p.code },
+            { $set: { isActive: Boolean(p.isActive) } }
+          );
+          try {
+            const octDb = getOct25Database();
+            await octDb.PromoCode.updateOne(
+              { code: p.code },
+              { $set: { isActive: Boolean(p.isActive) } }
+            );
+          } catch (_) {}
+        }
+      }
+    }
+
     if (status !== undefined && ['ACTIVE', 'INACTIVE'].includes(status)) {
       member.status = status;
       // Also update promo codes active status
@@ -414,7 +534,6 @@ export const getAmbassadorByCode = async (req, res) => {
 
     const cleanCode = rawCode.toUpperCase();
     const member = await Team100Member.findOne({
-      status: 'ACTIVE',
       $or: [
         { referralCode: new RegExp(`^${cleanCode}$`, 'i') },
         { 'promoCodes.code': cleanCode }
@@ -424,6 +543,31 @@ export const getAmbassadorByCode = async (req, res) => {
     if (!member) {
       return res.status(404).json({ error: 'Ambassador not found.' });
     }
+
+    const healedPromoCodes = await healAndSyncMemberTiers(member);
+    member.promoCodes = healedPromoCodes;
+
+    // Check live capacity and housefull status from actual registrations
+    const { Registration: TargetReg } = resolveModelsForEvent(member.programId);
+    const codeList = (member.promoCodes || []).map(p => p.code).filter(Boolean);
+    const memberOr = [
+      { team100MemberId: member._id },
+      { team100ReferralCode: member.referralCode },
+      ...(codeList.length > 0 ? [{ 'promoCode.code': { $in: codeList } }] : [])
+    ];
+
+    const registeredCount = await TargetReg.countDocuments({
+      isDeleted: { $ne: true },
+      $and: [
+        { $or: memberOr },
+        { $or: [{ status: 'approved' }, { 'payment.status': 'captured' }] }
+      ]
+    });
+
+    const allocatedSeats = member.allocatedSeats || member.targetCount || 50;
+    const isHousefull = allocatedSeats > 0 && registeredCount >= allocatedSeats;
+    const isOpen = member.status === 'ACTIVE' && !isHousefull;
+    const effectiveStatus = !isOpen ? (isHousefull ? 'HOUSEFULL' : 'CLOSED') : 'ACTIVE';
 
     const cleanPhone = String(member.phone || '').replace(/\D/g, '').slice(-10);
     const maskedPhone = cleanPhone.length === 10
@@ -438,7 +582,14 @@ export const getAmbassadorByCode = async (req, res) => {
         maskedPhone,
         referralCode: member.referralCode,
         programId: member.programId,
-        promoCodes: member.promoCodes || []
+        allocatedSeats,
+        registeredCount,
+        remainingSeats: Math.max(0, allocatedSeats - registeredCount),
+        isHousefull,
+        isOpen,
+        status: effectiveStatus,
+        promoCodes: member.promoCodes || [],
+        activeTiers: (member.promoCodes || []).filter(p => p.isActive).map(p => p.tierId)
       }
     });
   } catch (err) {

@@ -65,16 +65,23 @@ export const submitRegistration = async (req, res) => {
       husband: parsedHusband,
       wife: parsedWife,
       anniversaryDate: anniversaryDate || req.body.anniversaryDate,
-      primaryContact: primaryContact || req.body.primaryContact || 'husband'
+      primaryContact: primaryContact || req.body.primaryContact || 'husband',
+      referralCode: req.body.referralCode || req.body.ref,
+      promoCode: req.body.promoCode || req.body.promo,
+      paymentMode: req.body.paymentMode || req.body.paymentMethod
     });
 
     clearSubmissionsCache();
 
     res.status(200).json({
       success: true,
-      message: result.earlyRegistration
-        ? 'Early registration received successfully. Online payment will open shortly.'
-        : 'Registration created successfully. Please proceed with payment.',
+      message: result.isTeam100Cash
+        ? (result.isAutoApproved
+            ? `Registration confirmed! Cash payment received via Ambassador ${result.team100MemberName || ''}.`
+            : `Registration submitted! Cash payment pending verification via Ambassador ${result.team100MemberName || ''}.`)
+        : (result.earlyRegistration
+            ? 'Early registration received successfully. Online payment will open shortly.'
+            : 'Registration created successfully. Please proceed with payment.'),
       inquiryId: result.inquiryId,
       customerToken: result.customerToken,
       amount: result.amount,
@@ -82,7 +89,10 @@ export const submitRegistration = async (req, res) => {
       zoneId: result.zoneId || null,
       zoneName: result.zoneName || null,
       earlyRegistration: Boolean(result.earlyRegistration),
-      isPaymentEnabled: Boolean(result.isPaymentEnabled)
+      isPaymentEnabled: Boolean(result.isPaymentEnabled),
+      isTeam100Cash: Boolean(result.isTeam100Cash),
+      isAutoApproved: Boolean(result.isAutoApproved),
+      team100MemberName: result.team100MemberName || null
     });
   } catch (err) {
     if (err.alreadyRegistered) {

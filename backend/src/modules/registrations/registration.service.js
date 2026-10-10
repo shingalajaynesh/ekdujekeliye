@@ -15,6 +15,7 @@ import { invitationCardService } from '../../services/invitationCard.service.js'
 import { resolveModelsForEvent, getOct25Database } from '../../db/megaEventDb.js';
 import { TransactionReadinessPolicy } from '../../policies/transactionReadiness.policy.js';
 import { resolveAuthoritativePrice } from '../../policies/capacity.policy.js';
+import { qrPassService } from '../passes/qrPass.service.js';
 
 const registrationLocks = new Set();
 
@@ -516,16 +517,83 @@ export class RegistrationService {
     }
 
     let teamMember = null;
+    let isTierActiveForAmbassador = true;
     const refCode = String(data?.ref || data?.referralCode || incomingPromo || '').trim().toUpperCase();
     if (refCode) {
       try {
         teamMember = await Team100Member.findOne({
+          status: 'ACTIVE',
           $or: [
             { referralCode: refCode },
             { 'promoCodes.code': refCode }
           ]
         }).lean();
+
+        // Verify if selected seating tier is enabled for this ambassador
+        if (teamMember && selectedZone) {
+          const matchedPromo = (teamMember.promoCodes || []).find(
+            p => p.tierId === selectedZone.id || p.tierPrice === amount || p.code === refCode
+          );
+          if (matchedPromo && matchedPromo.isActive === false) {
+            isTierActiveForAmbassador = false;
+          }
+        }
       } catch (_) {}
+    }
+
+    if (teamMember && !isTierActiveForAmbassador) {
+      throw new Error(`The selected seating tier (${selectedZone?.name || 'Tier'}) is not currently enabled for Ambassador ${teamMember.name}. Please select an enabled tier.`);
+    }
+
+    // Option C: Quota-Guaranteed Auto-Allocation for Team 100 Cash Registrations
+    let isWithinQuota = false;
+    if (teamMember) {
+      if (teamMember.status !== 'ACTIVE') {
+        throw new Error(`આ એમ્બેસેડર લિંક હાલમાં નિષ્ક્રિય છે (Ambassador link is inactive).`);
+      }
+      try {
+        const memberCodes = (teamMember.promoCodes || []).map(p => p.code).filter(Boolean);
+        const memberOr = [
+          { team100MemberId: teamMember._id },
+          { team100ReferralCode: teamMember.referralCode },
+          ...(memberCodes.length > 0 ? [{ 'promoCode.code': { $in: memberCodes } }] : [])
+        ];
+        const confirmedCouplesCount = await RegModel.countDocuments({
+          isDeleted: { $ne: true },
+          $and: [
+            { $or: memberOr },
+            { $or: [{ status: 'approved' }, { 'payment.status': 'captured' }] }
+          ]
+        });
+        const quotaLimit = teamMember.allocatedSeats || teamMember.targetCount || 50;
+        if (confirmedCouplesCount >= quotaLimit) {
+          throw new Error(`આ એમ્બેસેડર લિંક પર ફાળવેલ તમામ ${quotaLimit} બેઠકો પૂર્ણ (Housefull) થઈ ગઈ છે (Ambassador quota has reached capacity / Housefull).`);
+        }
+        isWithinQuota = true;
+      } catch (err) {
+        if (err.message && err.message.includes('Housefull')) {
+          throw err;
+        }
+        isWithinQuota = true;
+      }
+    }
+
+    const regStatus = teamMember ? (isWithinQuota ? 'approved' : 'pending') : 'pending';
+    const isPaymentCaptured = Boolean(teamMember && isWithinQuota);
+
+    // Auto-resolve ambassador promo code for selected tier if not explicitly entered
+    let resolvedPromoCode = incomingPromo;
+    if (!resolvedPromoCode && teamMember && selectedZone) {
+      const matched = (teamMember.promoCodes || []).find(
+        p => p.tierId === selectedZone.id ||
+             p.tierPrice === selectedZone.price ||
+             p.tierPrice === amount ||
+             (selectedZone.id && p.tierId && (selectedZone.id.includes(p.tierId) || p.tierId.includes(selectedZone.id))) ||
+             (selectedZone.name && p.tierName && p.tierName.toLowerCase().includes(selectedZone.name.toLowerCase()))
+      );
+      if (matched?.code) {
+        resolvedPromoCode = matched.code;
+      }
     }
 
     const newRegistration = new RegModel({
@@ -550,7 +618,7 @@ export class RegistrationService {
       couplePhoto: couplePhotoUrl,
       mediaProvider: r2MediaData ? 'R2' : 'CLOUDINARY',
       ...(r2MediaData ? { r2Media: r2MediaData } : {}),
-      status: 'pending',
+      status: regStatus,
       team100MemberId: teamMember ? teamMember._id : null,
       team100MemberName: teamMember ? teamMember.name : null,
       team100ReferralCode: teamMember ? teamMember.referralCode : (refCode || null),
@@ -562,16 +630,17 @@ export class RegistrationService {
           discountAmount: promoDetails.discountAmount,
           appliedAt: new Date()
         }
-      } : (incomingPromo ? { promoCode: { code: incomingPromo.toUpperCase(), appliedAt: new Date() } } : {})),
+      } : (resolvedPromoCode ? { promoCode: { code: resolvedPromoCode.toUpperCase(), appliedAt: new Date() } } : {})),
       zoneId: selectedZone ? selectedZone.id : null,
       zoneName: selectedZone ? selectedZone.name : null,
       zonePrice: selectedZone ? amount : null,
       gate: assignedGate,
       payment: {
-        provider: (program.isMegaEvent || program.id === 'prog-25oct-mega-seminar-2026' || program.slug === 'couple-seminar-25-october-2026') ? 'phonepe' : 'razorpay',
-        status: 'pending',
+        provider: teamMember ? 'cash' : ((program.isMegaEvent || program.id === 'prog-25oct-mega-seminar-2026' || program.slug === 'couple-seminar-25-october-2026') ? 'phonepe' : 'razorpay'),
+        status: isPaymentCaptured ? 'captured' : 'pending',
         amount,
-        currency: 'INR'
+        currency: 'INR',
+        paidAt: isPaymentCaptured ? new Date() : null
       },
       ...(options?.testRunId || data?.testRunId ? { testRunId: options?.testRunId || data?.testRunId } : {})
     });
@@ -666,6 +735,15 @@ export class RegistrationService {
       // If customer leaves unpaid, automated 10-minute polite reminder will handle it gracefully.
     }
 
+    // Auto-generate pass if registration was approved via Team 100 Quota
+    if (teamMember && isWithinQuota) {
+      try {
+        await qrPassService.ensurePass(newRegistration, program);
+      } catch (passErr) {
+        console.warn(`[RegistrationService] Team100 pass generation notice for ${inquiryId}:`, passErr.message);
+      }
+    }
+
     return {
       registration: newRegistration,
       inquiryId,
@@ -676,7 +754,11 @@ export class RegistrationService {
       zoneName: selectedZone ? selectedZone.name : null,
       gate: selectedZone?.gate || null,
       earlyRegistration: isEarlyRegistration,
-      isPaymentEnabled: !isEarlyRegistration
+      isPaymentEnabled: !isEarlyRegistration && !teamMember,
+      isTeam100Cash: Boolean(teamMember),
+      team100MemberName: teamMember ? teamMember.name : null,
+      isAutoApproved: Boolean(teamMember && isWithinQuota),
+      status: newRegistration.status
     };
     } finally {
       registrationLocks.delete(lockKey);

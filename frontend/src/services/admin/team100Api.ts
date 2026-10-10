@@ -1,5 +1,5 @@
 import { apiClient } from '../apiClient';
-import { Team100Member, Team100Stats, PublicScoreboardResponse } from '../../types/team100';
+import { Team100Member, Team100Stats, PublicScoreboardResponse, Team100PromoCode } from '../../types/team100';
 
 export interface Team100ApiResponse {
   success: boolean;
@@ -32,6 +32,7 @@ export const team100Api = {
     phone: string;
     programId: string;
     targetCount?: number;
+    allocatedSeats?: number;
     notes?: string;
   }): Promise<SingleTeam100ApiResponse> {
     return apiClient<SingleTeam100ApiResponse>('/api/admin/team100/members', {
@@ -50,8 +51,10 @@ export const team100Api = {
       name?: string;
       phone?: string;
       targetCount?: number;
+      allocatedSeats?: number;
       status?: 'ACTIVE' | 'INACTIVE';
       notes?: string;
+      promoCodes?: Team100PromoCode[];
     }
   ): Promise<SingleTeam100ApiResponse> {
     return apiClient<SingleTeam100ApiResponse>(`/api/admin/team100/members/${id}`, {
