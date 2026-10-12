@@ -4,130 +4,10 @@ import crypto from 'crypto';
 
 const DEFAULT_LINKS = [
   {
-    id: 'link_parivarotsav',
-    title: 'Parivarotsav Rajkot - 7 Oct 2026',
-    subtitle: 'Hemugadhvi Hall, Tagore Road, Rajkot • 07 October',
-    url: 'https://wowsly.com/events/parivarotsav-in-rajkot/3401',
-    badge: 'Rajkot • 7 Oct',
-    icon: 'Users',
-    thumbnailUrl: '/images/linktree/parivarotsav_rajkot.jpeg',
-    group: 'Family Programs',
-    city: 'Rajkot',
-    isActive: true,
-    isHighlighted: false,
-    order: 0,
-    clickCount: 0
-  },
-  {
-    id: 'link_surat_world_record',
-    title: 'Ek Duje Ke Liye - World Record Couple Seminar',
-    subtitle: 'Surat • 25 October 2026 • 3,350 Couples Grand Finale',
-    url: 'https://www.ekdujekeliye.in/event/couple-seminar-25-october-2026',
-    badge: 'World Record',
-    icon: 'Ticket',
-    thumbnailUrl: '/images/linktree/surat.jpg',
-    group: 'Grand Finale 2026',
-    city: 'Surat',
-    isActive: true,
-    isHighlighted: true,
-    order: 1,
-    clickCount: 0
-  },
-  {
-    id: 'link_jamnagar_event',
-    title: 'Ek Duje Ke Liye Jamnagar - 2 Oct 2026',
-    subtitle: 'Town Hall Jamnagar by Manish Vaghasiya',
-    url: 'https://heyjoin.me/e/ek-duje-ke-liye-jamnagar-by-manish-vaghasiya-02-oct-town-hall?source=direct',
-    badge: 'Jamnagar • 2 Oct',
-    icon: 'Calendar',
-    thumbnailUrl: '/images/linktree/surat.jpg',
-    group: 'Gujarat Seminars',
-    city: 'Jamnagar',
-    isActive: true,
-    isHighlighted: false,
-    order: 2,
-    clickCount: 0
-  },
-  {
-    id: 'link_ahmedabad_event',
-    title: 'Ek Dooje Ke Liye - Ahmedabad 03 Oct Seminar',
-    subtitle: 'Sardar Patel Auditorium, Nikol • 03 October',
-    url: 'https://www.ekdujekeliye.in/event-card/3oct',
-    badge: 'Ahmedabad • 3 Oct',
-    icon: 'Calendar',
-    thumbnailUrl: '/images/linktree/surat.jpg',
-    group: 'Gujarat Seminars',
-    city: 'Ahmedabad',
-    isActive: true,
-    isHighlighted: false,
-    order: 3,
-    clickCount: 0
-  },
-  {
-    id: 'link_rajkot_event',
-    title: 'Ek Duje Ke Liye ( RAJKOT 6-10-26 ) by 𝐒𝐀𝐏𝐏𝐇𝐈𝐑𝐄 𝐄𝐕𝐄𝐍𝐓𝐒',
-    subtitle: 'Rajkot • 06th October by Sapphire Events',
-    url: 'https://wowsly.com/events/ek-duje-ke-liye---06ᵗʰ-october-rajkot/3399',
-    badge: 'Rajkot • 6 Oct',
-    icon: 'Calendar',
-    thumbnailUrl: '/images/linktree/rajkot.png',
-    group: 'Gujarat Seminars',
-    city: 'Rajkot',
-    isActive: false,
-    isHighlighted: false,
-    order: 4,
-    clickCount: 0
-  },
-  {
-    id: 'link_rajkot_27oct_event',
-    title: 'Ek Duje Ke Liye ( RAJKOT 27-10-26 ) by SHREE AKSHAR EVENT',
-    subtitle: 'Pramukh Swami Auditorium, Raiya Road, Rajkot • 27 October',
-    url: 'https://wowsly.com/events/ek-duje-ke-liye-manish-vaghasiya/3546',
-    badge: 'Rajkot • 27 Oct',
-    icon: 'Calendar',
-    thumbnailUrl: '/images/linktree/d81b7198c.jpg',
-    group: 'Gujarat Seminars',
-    city: 'Rajkot',
-    isActive: true,
-    isHighlighted: false,
-    order: 5,
-    clickCount: 0
-  },
-  {
-    id: 'link_bhavnagar_event',
-    title: 'Ek Duje Ke Liye | Bhavnagar 8-10-2026',
-    subtitle: 'Bhavnagar • 08th October',
-    url: 'https://wowsly.com/events/ek-duje-ke-liye/3413',
-    badge: 'Bhavnagar • 8 Oct',
-    icon: 'Calendar',
-    thumbnailUrl: '/images/linktree/bhavnagar.png',
-    group: 'Gujarat Seminars',
-    city: 'Bhavnagar',
-    isActive: true,
-    isHighlighted: false,
-    order: 6,
-    clickCount: 0
-  },
-  {
-    id: 'link_vadodara_event',
-    title: 'Ek Duje Ke Liye - 23 oct Ekaa Event | Ekaa Events',
-    subtitle: 'Vadodara • 23rd October by Ekaa Events',
-    url: 'https://ekaaevent.com/events/ek-duje-ke-liye-ekaa-event',
-    badge: 'Vadodara • 23 Oct',
-    icon: 'Calendar',
-    thumbnailUrl: '/images/linktree/vadodara.jpg',
-    group: 'Gujarat Seminars',
-    city: 'Vadodara',
-    isActive: true,
-    isHighlighted: false,
-    order: 7,
-    clickCount: 0
-  },
-  {
     id: 'link_event_cards',
     title: 'Personalized Couple Event Cards',
     subtitle: 'Generate your free custom couple invitation card',
-    url: 'https://www.ekdujekeliye.in/event-card',
+    url: '/event-card',
     badge: 'Free Card',
     icon: 'Sparkles',
     thumbnailUrl: '/logo.png',
@@ -135,7 +15,7 @@ const DEFAULT_LINKS = [
     city: 'All',
     isActive: true,
     isHighlighted: false,
-    order: 8,
+    order: 0,
     clickCount: 0
   },
   {
@@ -150,7 +30,7 @@ const DEFAULT_LINKS = [
     city: 'All',
     isActive: true,
     isHighlighted: false,
-    order: 9,
+    order: 1,
     clickCount: 0
   },
   {
@@ -165,7 +45,7 @@ const DEFAULT_LINKS = [
     city: 'All',
     isActive: true,
     isHighlighted: false,
-    order: 10,
+    order: 2,
     clickCount: 0
   },
   {
@@ -180,7 +60,7 @@ const DEFAULT_LINKS = [
     city: 'All',
     isActive: true,
     isHighlighted: false,
-    order: 11,
+    order: 3,
     clickCount: 0
   }
 ];
@@ -203,162 +83,6 @@ export async function getOrCreateBioLinkDoc() {
       links: DEFAULT_LINKS,
       autoIncludeLiveEvents: true
     });
-  } else {
-    // Auto-migrate any legacy placeholder '/#events' links to active seminar booking URLs
-    let modified = false;
-    for (const link of doc.links || []) {
-      if (link.url === '/#events' || link.url === '#events') {
-        const id = (link.id || '').toLowerCase();
-        const title = (link.title || '').toLowerCase();
-        if (id.includes('jamnagar') || title.includes('jamnagar')) {
-          link.url = 'https://heyjoin.me/e/ek-duje-ke-liye-jamnagar-by-manish-vaghasiya-02-oct-town-hall?source=direct';
-          link.title = 'Ek Duje Ke Liye Jamnagar - 2 Oct 2026';
-          link.badge = 'Jamnagar • 2 Oct';
-          link.thumbnailUrl = '/images/linktree/surat.jpg';
-          link.subtitle = 'Town Hall Jamnagar by Manish Vaghasiya';
-          link.group = 'Gujarat Seminars';
-          modified = true;
-        } else if (id.includes('bhavnagar') || title.includes('bhavnagar')) {
-          link.url = 'https://wowsly.com/events/ek-duje-ke-liye/3413';
-          link.title = 'Ek Duje Ke Liye | Bhavnagar 8-10-2026';
-          link.badge = 'Bhavnagar • 8 Oct';
-          link.thumbnailUrl = '/images/linktree/bhavnagar.png';
-          link.subtitle = 'Bhavnagar • 08th October';
-          link.group = 'Gujarat Seminars';
-          modified = true;
-        } else if (id.includes('vadodara') || title.includes('vadodara')) {
-          link.url = 'https://ekaaevent.com/events/ek-duje-ke-liye-ekaa-event';
-          link.title = 'Ek Duje Ke Liye - 23 oct Ekaa Event | Ekaa Events';
-          link.badge = 'Vadodara • 23 Oct';
-          link.thumbnailUrl = '/images/linktree/vadodara.jpg';
-          link.subtitle = 'Vadodara • 23rd October by Ekaa Events';
-          link.group = 'Gujarat Seminars';
-          modified = true;
-        } else if (id.includes('ahmedabad') || title.includes('ahmedabad')) {
-          link.url = 'https://www.ekdujekeliye.in/event-card/3oct';
-          link.title = 'Ek Dooje Ke Liye - Ahmedabad 03 Oct Seminar';
-          link.badge = 'Ahmedabad • 3 Oct';
-          link.thumbnailUrl = '/images/linktree/surat.jpg';
-          link.subtitle = 'Sardar Patel Auditorium, Nikol • 03 October';
-          link.group = 'Gujarat Seminars';
-          modified = true;
-        }
-      }
-
-      // Deactivate outdated 6 Oct Rajkot seminar link
-      if ((link.url && (link.url.includes('3399') || link.url.includes('06ᵗʰ-october-rajkot'))) || link.id === 'link_rajkot_event') {
-        if (link.isActive) {
-          link.isActive = false;
-          modified = true;
-        }
-      }
-
-      // Migrate / upgrade Parivarotsav link
-      if (link.url === 'https://linktr.ee/parivarotsav' || link.id === 'link_parivarotsav') {
-        link.url = 'https://wowsly.com/events/parivarotsav-in-rajkot/3401';
-        link.title = 'Parivarotsav Rajkot - 7 Oct 2026';
-        link.subtitle = 'Hemugadhvi Hall, Tagore Road, Rajkot • 07 October';
-        link.badge = 'Rajkot • 7 Oct';
-        link.thumbnailUrl = '/images/linktree/parivarotsav_rajkot.jpeg';
-        link.icon = 'Users';
-        link.group = 'Family Programs';
-        link.city = 'Rajkot';
-        link.isActive = true;
-        modified = true;
-      }
-      if (link.id === 'link_parivarotsav_7oct' || (link.url && link.url.includes('3401'))) {
-        if (link.thumbnailUrl !== '/images/linktree/parivarotsav_rajkot.jpeg') {
-          link.thumbnailUrl = '/images/linktree/parivarotsav_rajkot.jpeg';
-          modified = true;
-        }
-        if (!link.isActive) {
-          link.isActive = true;
-          modified = true;
-        }
-      }
-
-      // Upgrade missing thumbnails or outdated labels for core links
-      if ((link.id === 'link_grand_finale_2026' || link.id === 'link_surat_world_record') && (!link.thumbnailUrl || link.thumbnailUrl === '/logo.png')) {
-        link.thumbnailUrl = '/images/linktree/surat.jpg';
-        modified = true;
-      }
-    }
-
-    // Deduplicate any redundant 3401 links
-    const parivLinks = (doc.links || []).filter(l => (l.url || '').includes('3401'));
-    if (parivLinks.length > 1) {
-      let keepOne = false;
-      doc.links = doc.links.filter(l => {
-        if ((l.url || '').includes('3401')) {
-          if (!keepOne) {
-            keepOne = true;
-            return true;
-          }
-          return false;
-        }
-        return true;
-      });
-      modified = true;
-    }
-
-    // Ensure 27 Oct Rajkot event is present
-    const hasRajkot27Oct = (doc.links || []).some(l => (l.url || '').includes('3546') || l.id === 'link_rajkot_27oct_event');
-    if (!hasRajkot27Oct) {
-      doc.links.push({
-        id: 'link_rajkot_27oct_event',
-        title: 'Ek Duje Ke Liye ( RAJKOT 27-10-26 ) by SHREE AKSHAR EVENT',
-        subtitle: 'Pramukh Swami Auditorium, Raiya Road, Rajkot • 27 October',
-        url: 'https://wowsly.com/events/ek-duje-ke-liye-manish-vaghasiya/3546',
-        badge: 'Rajkot • 27 Oct',
-        icon: 'Calendar',
-        thumbnailUrl: '/images/linktree/d81b7198c.jpg',
-        group: 'RAJKOT EVENT',
-        city: 'Rajkot',
-        isActive: true,
-        isHighlighted: false,
-        order: 3,
-        clickCount: 0
-      });
-      modified = true;
-    } else {
-      const rk27 = doc.links.find(l => (l.url || '').includes('3546') || l.id === 'link_rajkot_27oct_event');
-      if (rk27) {
-        if (rk27.thumbnailUrl !== '/images/linktree/d81b7198c.jpg') {
-          rk27.thumbnailUrl = '/images/linktree/d81b7198c.jpg';
-          modified = true;
-        }
-        if (!rk27.isActive) {
-          rk27.isActive = true;
-          modified = true;
-        }
-      }
-    }
-
-    // If doc doesn't have Event Card maker link yet, add it
-    const hasEventCardLink = (doc.links || []).some(l => (l.url || '').includes('/event-card') && !(l.url || '').includes('/3oct'));
-    if (!hasEventCardLink) {
-      doc.links.push({
-        id: 'link_event_cards',
-        title: 'Personalized Couple Event Cards',
-        subtitle: 'Generate your free custom couple invitation card',
-        url: 'https://www.ekdujekeliye.in/event-card',
-        badge: 'Free Card',
-        icon: 'Sparkles',
-        thumbnailUrl: '/logo.png',
-        group: 'Special Initiatives',
-        isActive: true,
-        isHighlighted: false,
-        order: (doc.links.length || 7),
-        clickCount: 0
-      });
-      modified = true;
-    }
-
-    if (modified) {
-      doc.markModified('links');
-      await doc.save();
-    }
-  }
   return doc;
 }
 
@@ -456,7 +180,7 @@ export async function syncLiveEventsToBioLinks() {
         badge: isGrandFinale ? 'Grand Finale' : 'Book Pass',
         icon: 'Ticket',
         thumbnailUrl: event.bannerImage || event.heroImage || '/logo.png',
-        group: isGrandFinale ? 'Grand Finale 2026' : 'Gujarat Seminars',
+        group: isGrandFinale ? 'Grand Finale 2026' : (event.city ? `${event.city} Event` : 'Upcoming Events'),
         isActive: true,
         isHighlighted: isGrandFinale,
         order: currentMaxOrder,
