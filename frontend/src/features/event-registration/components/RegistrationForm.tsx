@@ -1014,6 +1014,9 @@ function MegaEventRegistrationForm({
                       )}
                     </button>
                   </div>
+                  <p className="text-[11px] text-stone-500 font-medium">
+                    જો તમારી પાસે પ્રોમો કોડ હોય તો જ દાખલ કરો, આ ઓપ્શનલ છે (જરૂરી નથી).
+                  </p>
                 </div>
               )}
             </div>
@@ -1330,22 +1333,27 @@ function ClassicRegistrationForm({
                   </button>
                 </div>
               ) : (
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={promoCode || ''}
-                    onChange={(e) => setPromoCode?.(e.target.value.toUpperCase())}
-                    placeholder="Enter code"
-                    className="flex-1 uppercase font-mono tracking-wider bg-white border border-stone-300 rounded-xl px-3 py-2 text-xs text-stone-900 outline-none"
-                  />
-                  <button
-                    type="button"
-                    disabled={isVerifyingPromo || !promoCode?.trim()}
-                    onClick={() => validateAndApply?.(promoCode)}
-                    className="px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 disabled:opacity-50 text-white font-bold text-xs"
-                  >
-                    {isVerifyingPromo ? '...' : 'Apply'}
-                  </button>
+                <div className="space-y-2">
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={promoCode || ''}
+                      onChange={(e) => setPromoCode?.(e.target.value.toUpperCase())}
+                      placeholder="Enter code"
+                      className="flex-1 uppercase font-mono tracking-wider bg-white border border-stone-300 rounded-xl px-3 py-2 text-xs text-stone-900 outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={isVerifyingPromo || !promoCode?.trim()}
+                      onClick={() => validateAndApply?.(promoCode)}
+                      className="px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 disabled:opacity-50 text-white font-bold text-xs"
+                    >
+                      {isVerifyingPromo ? '...' : 'Apply'}
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-stone-500 font-medium">
+                    જો તમારી પાસે પ્રોમો કોડ હોય તો જ દાખલ કરો, આ ઓપ્શનલ છે (જરૂરી નથી).
+                  </p>
                 </div>
               )}
             </div>
