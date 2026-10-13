@@ -1,8 +1,8 @@
 import crypto from 'crypto';
 import mongoose from 'mongoose';
 import { env, normalizePhoneNumber, maskSecret } from '../config/env.js';
-import { Registration, hasOperationalWhatsappConsent } from '../models/Registration.js';
-import { Event } from '../models/Event.js';
+import { Registration, RegistrationSchema, hasOperationalWhatsappConsent } from '../models/Registration.js';
+import { Event, EventSchema } from '../models/Event.js';
 import { qrPassService } from '../modules/passes/qrPass.service.js';
 import { WhatsappMessage, WHATSAPP_MESSAGE_STATUSES } from '../models/WhatsappMessage.js';
 import { sendUtilityTemplate, maskPhoneNumber, getCachedMetaTemplateStatus } from '../integrations/whatsapp/whatsapp.service.js';
@@ -533,43 +533,69 @@ export class CommunicationSchedulerService {
         const targetInquiryId = candidate.inquiryId || job.inquiryId;
 
         let registration = null;
+        const regFilter = {
+          $or: [
+            ...(regTargetId ? [{ _id: regTargetId }] : []),
+            ...(targetInquiryId ? [{ inquiryId: targetInquiryId }] : [])
+          ]
+        };
+
+        // 1. Resolve via event resolver
         try {
           const { Registration: TargetReg } = resolveModelsForEvent(job.eventId || targetInquiryId);
-          registration = await TargetReg.findOne({
-            $or: [
-              ...(regTargetId ? [{ _id: regTargetId }] : []),
-              ...(targetInquiryId ? [{ inquiryId: targetInquiryId }] : [])
-            ]
-          });
+          registration = await TargetReg.findOne(regFilter);
         } catch (_) {}
 
+        // 2. Direct lookup in dedicated October 25 database (both explicit production and test fallbacks)
         if (!registration) {
           try {
-            registration = await getOct25Database().Registration.findOne({
-              $or: [
-                ...(regTargetId ? [{ _id: regTargetId }] : []),
-                ...(targetInquiryId ? [{ inquiryId: targetInquiryId }] : [])
-              ]
-            });
+            const octProd = mongoose.connection.useDb('ekdujekeliye_oct25', { useCache: true });
+            const OctProdModel = octProd.models.Submission || octProd.model('Submission', RegistrationSchema);
+            registration = await OctProdModel.findOne(regFilter);
           } catch (_) {}
         }
 
         if (!registration) {
           try {
-            registration = await Registration.findOne({
-              $or: [
-                ...(regTargetId ? [{ _id: regTargetId }] : []),
-                ...(targetInquiryId ? [{ inquiryId: targetInquiryId }] : [])
-              ]
-            });
+            registration = await getOct25Database('ekdujekeliye_oct25').Registration.findOne(regFilter);
+          } catch (_) {}
+        }
+
+        if (!registration) {
+          try {
+            registration = await getOct25Database().Registration.findOne(regFilter);
+          } catch (_) {}
+        }
+
+        // 3. Fallback to primary database Registration model
+        if (!registration) {
+          try {
+            registration = await Registration.findOne(regFilter);
           } catch (_) {}
         }
 
         if (!registration || registration.isDeleted) {
-          job.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
-          job.lastErrorMessage = 'Registration record deleted or missing.';
-          await job.save();
-          summary.skippedIneligible++;
+          if (registration && registration.isDeleted) {
+            job.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
+            job.lastErrorMessage = 'Registration record was deleted.';
+            await job.save();
+            summary.skippedIneligible++;
+            continue;
+          }
+
+          // If record is not found, retry up to maxAttempts before cancelling permanently
+          job.attemptCount = (job.attemptCount || 0) + 1;
+          if (job.attemptCount >= (job.maxAttempts || 3)) {
+            job.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
+            job.lastErrorMessage = 'Registration record deleted or missing.';
+            await job.save();
+            summary.skippedIneligible++;
+          } else {
+            job.status = WHATSAPP_MESSAGE_STATUSES.QUEUED;
+            job.lockedAt = null;
+            job.lastErrorMessage = `Registration record not found (attempt ${job.attemptCount}/${job.maxAttempts || 3}), retrying...`;
+            await job.save();
+          }
           continue;
         }
 
@@ -584,26 +610,41 @@ export class CommunicationSchedulerService {
 
         // Revalidate: Event status
         let event = null;
+        const eventFilter = {
+          $or: [
+            ...(job.eventId ? [{ id: job.eventId }, { slug: job.eventId }] : []),
+            ...(registration?.programId ? [{ id: registration.programId }, { slug: registration.programId }] : [])
+          ]
+        };
+
         try {
           const { Event: TargetEvent } = resolveModelsForEvent(job.eventId || registration.programId);
-          event = await TargetEvent.findOne({
-            $or: [{ id: job.eventId }, { slug: job.eventId }]
-          });
+          event = await TargetEvent.findOne(eventFilter);
         } catch (_) {}
 
         if (!event) {
           try {
-            event = await getOct25Database().Event.findOne({
-              $or: [{ id: job.eventId }, { slug: job.eventId }]
-            });
+            const octProd = mongoose.connection.useDb('ekdujekeliye_oct25', { useCache: true });
+            const OctProdEvent = octProd.models.Program || octProd.model('Program', EventSchema);
+            event = await OctProdEvent.findOne(eventFilter);
           } catch (_) {}
         }
 
         if (!event) {
           try {
-            event = await Event.findOne({
-              $or: [{ id: job.eventId }, { slug: job.eventId }]
-            });
+            event = await getOct25Database('ekdujekeliye_oct25').Event.findOne(eventFilter);
+          } catch (_) {}
+        }
+
+        if (!event) {
+          try {
+            event = await getOct25Database().Event.findOne(eventFilter);
+          } catch (_) {}
+        }
+
+        if (!event) {
+          try {
+            event = await Event.findOne(eventFilter);
           } catch (_) {}
         }
 

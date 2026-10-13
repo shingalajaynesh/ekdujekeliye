@@ -74,22 +74,63 @@ const regMap = new Map();
   if (r && r.inquiryId) regMap.set(r.inquiryId, r);
 });
 
-// Check registration status to ONLY re-queue for genuinely unpaid attendees
+// Check registration status to ONLY re-queue for genuinely pending unpaid attendees
 const candidatesToRequeue = [];
+let paidCount = 0;
+let rejectedCount = 0;
+let notFoundCount = 0;
+let otherTriggerCount = 0;
+
+const targetTrigger = process.argv.includes('--all-triggers') ? null : 'payment_reminder_24h';
+
 for (const msg of cancelledMsgs) {
-  const reg = regMap.get(msg.inquiryId);
-  const isPaid = reg?.status === 'approved' || reg?.payment?.status === 'captured';
-  if (reg && !isPaid && reg.isDeleted !== true) {
-    candidatesToRequeue.push(msg);
+  if (targetTrigger && msg.trigger !== targetTrigger) {
+    otherTriggerCount++;
+    continue;
   }
+
+  const reg = regMap.get(msg.inquiryId);
+  if (!reg) {
+    notFoundCount++;
+    continue;
+  }
+
+  if (reg.isDeleted === true) {
+    continue;
+  }
+
+  const isPaid = reg.status === 'approved' || reg.payment?.status === 'captured';
+  if (isPaid) {
+    paidCount++;
+    continue;
+  }
+
+  if (reg.status !== 'pending') {
+    rejectedCount++;
+    continue;
+  }
+
+  // Active, genuinely pending and unpaid
+  candidatesToRequeue.push(msg);
 }
 
-console.log(`Of those, ${candidatesToRequeue.length} belong to currently UNPAID pending registrations.`);
+console.log(`\nClassification Summary:`);
+console.log(`- Total cancelled candidate messages: ${cancelledMsgs.length}`);
+console.log(`- Filtered out by trigger (!== ${targetTrigger}): ${otherTriggerCount}`);
+console.log(`- Already paid (suppressed): ${paidCount}`);
+console.log(`- Admin rejected/cancelled (suppressed): ${rejectedCount}`);
+console.log(`- Truly missing/not found: ${notFoundCount}`);
+console.log(`=> Eligible to RE-QUEUE: ${candidatesToRequeue.length}`);
 
 if (candidatesToRequeue.length === 0) {
   console.log('No pending unpaid registrations need re-queueing.');
   await conn.close();
   process.exit(0);
+}
+
+const hiten = candidatesToRequeue.find(x => x.inquiryId === 'EKDL-WH-0303');
+if (hiten) {
+  console.log(`\nVerified target inquiry EKDL-WH-0303 (Hiten Patel) is in queue: Message ID ${hiten.messageId}`);
 }
 
 const sampleList = candidatesToRequeue.slice(0, 5);
@@ -121,7 +162,8 @@ const result = await waCol.updateMany(
       status: 'QUEUED',
       scheduledFor: new Date(),
       lockedAt: null,
-      lastErrorMessage: null
+      lastErrorMessage: null,
+      attemptCount: 0
     }
   }
 );

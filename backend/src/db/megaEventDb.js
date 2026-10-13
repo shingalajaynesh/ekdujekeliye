@@ -27,7 +27,7 @@ function ensureIndexes(dbName, registrationModel) {
 export function getOct25Database(customDbName = null) {
   const fallbackDbName = env.APP_ENV === 'production' ? 'ekdujekeliye_oct25' : 'ekdujekeliye_test_oct25';
   let dbName = customDbName || env.OCT25_DB_NAME || fallbackDbName;
-  if (env.APP_ENV !== 'production' && dbName === 'ekdujekeliye_oct25') {
+  if (!customDbName && env.APP_ENV !== 'production' && dbName === 'ekdujekeliye_oct25') {
     dbName = env.OCT25_DB_NAME || 'ekdujekeliye_test_oct25';
   }
   if (!dbName) {

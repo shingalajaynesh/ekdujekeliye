@@ -174,9 +174,12 @@ export const runPaymentReminders = async () => {
         }
 
         const twentyFourHourKey = `REMINDER_24H:${event.id}:${reg._id}`;
-        const existing24h = await WhatsappMessage.findOne({ idempotencyKey: twentyFourHourKey }).select('_id status').lean();
+        const existing24h = await WhatsappMessage.findOne({ idempotencyKey: twentyFourHourKey }).select('_id status lastErrorMessage').lean();
 
-        if (!existing24h) {
+        // If existing24h was falsely cancelled due to cross-db lookup ('Registration record deleted or missing'), treat as re-eligible
+        const was24hFalselyCancelled = existing24h && existing24h.status === 'CANCELLED' && existing24h.lastErrorMessage === 'Registration record deleted or missing.';
+
+        if (!existing24h || was24hFalselyCancelled) {
           // Enforce maximum 2 reminders and ensure event has not passed
           if (!eventStartAt || now < eventStartAt.getTime()) {
             const firstReminderTime = existing10m?.sentAt
@@ -184,34 +187,45 @@ export const runPaymentReminders = async () => {
               : (existing10m?.createdAt ? new Date(existing10m.createdAt).getTime() : now);
             const scheduledTime = new Date(Math.max(now, firstReminderTime + 24 * 60 * 60 * 1000));
 
-            await WhatsappMessage.create({
-              messageId: `WA-REM24-${crypto.randomBytes(8).toString('hex')}`,
-              eventId: event.id,
-              registrationId: reg._id,
-              inquiryId,
-              recipientPhone: normalizePhoneNumber(reg.phoneNumber),
-              recipientMasked: maskPhoneNumber(reg.phoneNumber),
-              templateName: 'edkl_polite_payment_pending_v1',
-              templateLanguage: 'en_US',
-              templateCategory: 'UTILITY',
-              messageType: 'payment_pending',
-              trigger: 'payment_reminder_24h',
-              executionSource: 'NORMAL',
-              providerMode: env.WHATSAPP_MODE === 'test' ? 'MOCK' : 'META',
-              idempotencyKey: twentyFourHourKey,
-              status: WHATSAPP_MESSAGE_STATUSES.QUEUED,
-              scheduledFor: scheduledTime,
-              templateParameters: {
-                customerName,
-                eventName,
-                registrationId: inquiryId,
-                eventDate,
-                eventTime,
-                venue,
-                feeAmount,
-                inquiryId
-              }
-            });
+            await WhatsappMessage.findOneAndUpdate(
+              { idempotencyKey: twentyFourHourKey },
+              {
+                $setOnInsert: {
+                  messageId: `WA-REM24-${crypto.randomBytes(8).toString('hex')}`
+                },
+                $set: {
+                  eventId: event.id,
+                  registrationId: reg._id,
+                  inquiryId,
+                  recipientPhone: normalizePhoneNumber(reg.phoneNumber),
+                  recipientMasked: maskPhoneNumber(reg.phoneNumber),
+                  templateName: 'edkl_polite_payment_pending_v1',
+                  templateLanguage: 'en_US',
+                  templateCategory: 'UTILITY',
+                  messageType: 'payment_pending',
+                  trigger: 'payment_reminder_24h',
+                  executionSource: 'NORMAL',
+                  providerMode: env.WHATSAPP_MODE === 'test' ? 'MOCK' : 'META',
+                  idempotencyKey: twentyFourHourKey,
+                  status: WHATSAPP_MESSAGE_STATUSES.QUEUED,
+                  scheduledFor: scheduledTime,
+                  lastErrorMessage: null,
+                  attemptCount: 0,
+                  lockedAt: null,
+                  templateParameters: {
+                    customerName,
+                    eventName,
+                    registrationId: inquiryId,
+                    eventDate,
+                    eventTime,
+                    venue,
+                    feeAmount,
+                    inquiryId
+                  }
+                }
+              },
+              { upsert: true }
+            );
             queuedCount++;
           }
         }
