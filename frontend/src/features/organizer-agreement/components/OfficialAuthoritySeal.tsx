@@ -101,15 +101,15 @@ export const ManasLifeCoachRubberStamp: React.FC<{
           fill="currentColor"
         >
           <textPath href="#stampBottomArc" startOffset="50%" textAnchor="middle">
-            ★ OFFICIAL NOTARY SEAL • SURAT ★
+            • OFFICIAL NOTARY SEAL • SURAT •
           </textPath>
         </text>
 
         {/* Center Emblem & Text */}
         <g textAnchor="middle" fill="currentColor">
-          {/* Three Stars */}
-          <text x="80" y="65" fontSize="11" fontWeight="bold">
-            ★ ★ ★
+          {/* Authority Marks */}
+          <text x="80" y="65" fontSize="12" fontWeight="bold">
+            • • •
           </text>
 
           {/* Core Seal Text */}
@@ -198,7 +198,7 @@ export const FirstPartyExecutionCard: React.FC<{
 }> = ({ className = '' }) => {
   return (
     <div
-      className={`border border-rose-200/90 rounded-2xl p-4 sm:p-5 bg-gradient-to-b from-rose-50/40 via-white to-amber-50/20 shadow-2xs space-y-4 ${className}`}
+      className={`border border-stone-200 rounded-2xl p-4 sm:p-5 bg-white shadow-2xs space-y-4 ${className}`}
     >
       <div className="flex items-center justify-between border-b border-rose-100 pb-2.5">
         <div>
