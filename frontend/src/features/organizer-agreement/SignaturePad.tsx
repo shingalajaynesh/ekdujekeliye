@@ -55,6 +55,10 @@ export const SignaturePad: React.FC<SignaturePadProps> = React.memo(({
   };
 
   const startDrawing = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
+    if ('touches' in e) {
+      if (e.touches.length > 1) return;
+      if (e.cancelable) e.preventDefault();
+    }
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -68,6 +72,9 @@ export const SignaturePad: React.FC<SignaturePadProps> = React.memo(({
 
   const draw = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
     if (!isDrawing) return;
+    if ('touches' in e && e.cancelable) {
+      e.preventDefault();
+    }
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -127,12 +134,12 @@ export const SignaturePad: React.FC<SignaturePadProps> = React.memo(({
 
   return (
     <div className="w-full space-y-2.5">
-      <div className="flex items-center justify-between text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex rounded-lg bg-stone-100 p-0.5 border border-stone-200">
           <button
             type="button"
             onClick={() => setMode('draw')}
-            className={`px-3 py-1 font-semibold rounded-md transition-all ${
+            className={`px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs font-semibold rounded-md transition-all ${
               mode === 'draw'
                 ? 'bg-white text-stone-900 shadow-xs'
                 : 'text-stone-600 hover:text-stone-900'
@@ -143,7 +150,7 @@ export const SignaturePad: React.FC<SignaturePadProps> = React.memo(({
           <button
             type="button"
             onClick={() => setMode('type')}
-            className={`px-3 py-1 font-semibold rounded-md transition-all ${
+            className={`px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs font-semibold rounded-md transition-all ${
               mode === 'type'
                 ? 'bg-white text-stone-900 shadow-xs'
                 : 'text-stone-600 hover:text-stone-900'
@@ -157,7 +164,7 @@ export const SignaturePad: React.FC<SignaturePadProps> = React.memo(({
           <button
             type="button"
             onClick={clearCanvas}
-            className="text-rose-700 hover:text-rose-800 font-bold hover:underline text-xs"
+            className="text-rose-700 hover:text-rose-800 font-bold hover:underline text-xs ml-auto"
           >
             {clearLabel}
           </button>
@@ -179,8 +186,8 @@ export const SignaturePad: React.FC<SignaturePadProps> = React.memo(({
             className="cursor-crosshair block"
           />
           {!hasDrawn && (
-            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-stone-400 text-xs">
-              <svg className="w-6 h-6 mb-1 opacity-60 text-stone-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-stone-400 text-xs px-2 text-center">
+              <svg className="w-5 h-5 sm:w-6 sm:h-6 mb-1 opacity-60 text-stone-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
               </svg>
               <span>Sign above with finger or mouse cursor</span>
@@ -194,11 +201,11 @@ export const SignaturePad: React.FC<SignaturePadProps> = React.memo(({
             value={typedName}
             onChange={handleTypedChange}
             placeholder="Enter full legal name to generate official signature..."
-            className="w-full px-4 py-2.5 rounded-xl border border-stone-300 focus:outline-hidden focus:ring-1 focus:ring-rose-600 focus:border-rose-600 text-stone-900 font-medium text-xs sm:text-sm"
+            className="w-full px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl border border-stone-300 focus:outline-hidden focus:ring-1 focus:ring-rose-600 focus:border-rose-600 text-stone-900 font-medium text-base sm:text-sm"
           />
           {typedName && (
-            <div className="p-4 bg-stone-50 border border-stone-200 rounded-xl text-center">
-              <span className="font-serif italic text-2xl text-stone-900 tracking-wide select-none">
+            <div className="p-3 sm:p-4 bg-stone-50 border border-stone-200 rounded-xl text-center">
+              <span className="font-serif italic text-xl sm:text-2xl text-stone-900 tracking-wide select-none break-words">
                 {typedName}
               </span>
             </div>

@@ -98,20 +98,20 @@ interface ScheduleParticularsProps {
 
 const ScheduleParticularsSection = React.memo<ScheduleParticularsProps>(({ agreement }) => {
   return (
-    <section className="border border-stone-200 rounded-2xl overflow-hidden shadow-2xs bg-white">
-      <div className="bg-stone-50 px-4 sm:px-6 py-3 border-b border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+    <section className="border border-stone-200 rounded-xl sm:rounded-2xl overflow-hidden shadow-2xs bg-white">
+      <div className="bg-stone-50 px-3.5 sm:px-6 py-2.5 sm:py-3 border-b border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-1">
         <div className="flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-rose-700" />
           <span className="text-xs font-bold text-stone-900 uppercase tracking-wider">
             Schedule of Event & Financial Particulars
           </span>
         </div>
-        <span className="text-[11px] sm:text-xs font-bold text-stone-700 bg-stone-100 px-2.5 py-0.5 rounded border border-stone-200 self-start sm:self-auto">
+        <span className="text-[10px] sm:text-xs font-bold text-stone-700 bg-stone-100 px-2 py-0.5 rounded border border-stone-200 self-start sm:self-auto">
           Official Booking Memorandum
         </span>
       </div>
 
-      <div className="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-1 sm:gap-y-2 text-xs sm:text-sm">
+      <div className="p-3.5 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-1 sm:gap-y-2 text-xs sm:text-sm">
         <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-0.5 sm:gap-2 py-2 border-b border-stone-100/80">
           <span className="text-[11px] sm:text-xs font-semibold text-stone-500 uppercase sm:normal-case tracking-wider sm:tracking-normal">
             Program Name:
@@ -123,7 +123,7 @@ const ScheduleParticularsSection = React.memo<ScheduleParticularsProps>(({ agree
           <span className="text-[11px] sm:text-xs font-semibold text-stone-500 uppercase sm:normal-case tracking-wider sm:tracking-normal">
             Event Date:
           </span>
-          <span className="font-extrabold text-rose-800 sm:text-right">
+          <span className="font-extrabold text-rose-800 sm:text-right break-words">
             {(() => {
               if (!agreement.eventDate) return 'TBD';
               const parsed = new Date(agreement.eventDate);
@@ -143,7 +143,7 @@ const ScheduleParticularsSection = React.memo<ScheduleParticularsProps>(({ agree
           <span className="text-[11px] sm:text-xs font-semibold text-stone-500 uppercase sm:normal-case tracking-wider sm:tracking-normal">
             City / Location:
           </span>
-          <span className="font-semibold text-stone-900 sm:text-right">
+          <span className="font-semibold text-stone-900 sm:text-right break-words">
             {agreement.eventCity || 'Not Specified'}
           </span>
         </div>
@@ -166,7 +166,7 @@ const ScheduleParticularsSection = React.memo<ScheduleParticularsProps>(({ agree
           <span className="text-[11px] sm:text-xs font-semibold text-stone-500 uppercase sm:normal-case tracking-wider sm:tracking-normal">
             Representative:
           </span>
-          <span className="font-semibold text-stone-800 sm:text-right">
+          <span className="font-semibold text-stone-800 sm:text-right break-words">
             {agreement.organizerRepresentative} ({agreement.organizerPhone})
           </span>
         </div>
@@ -175,7 +175,7 @@ const ScheduleParticularsSection = React.memo<ScheduleParticularsProps>(({ agree
           <span className="text-[11px] sm:text-xs font-semibold text-stone-500 uppercase sm:normal-case tracking-wider sm:tracking-normal">
             Manish Vaghasiya Package Fee:
           </span>
-          <span className="font-mono font-bold text-rose-900 sm:text-right">
+          <span className="font-mono font-bold text-rose-900 sm:text-right break-words">
             ₹{Number(agreement.manishVaghasiyaFee || 0).toLocaleString('en-IN')}
           </span>
         </div>
@@ -184,7 +184,7 @@ const ScheduleParticularsSection = React.memo<ScheduleParticularsProps>(({ agree
           <span className="text-[11px] sm:text-xs font-semibold text-stone-500 uppercase sm:normal-case tracking-wider sm:tracking-normal">
             Target Couple Count:
           </span>
-          <span className="font-mono font-bold text-stone-900 sm:text-right">
+          <span className="font-mono font-bold text-stone-900 sm:text-right break-words">
             {agreement.confirmedCouples > 0
               ? `${agreement.confirmedCouples} Couples (All Kits Included in Package)`
               : 'Included in Total Package'}
@@ -195,7 +195,7 @@ const ScheduleParticularsSection = React.memo<ScheduleParticularsProps>(({ agree
           <span className="text-[11px] sm:text-xs font-semibold text-stone-500 uppercase sm:normal-case tracking-wider sm:tracking-normal">
             Advance Received:
           </span>
-          <span className="font-mono font-bold text-emerald-800 sm:text-right">
+          <span className="font-mono font-bold text-emerald-800 sm:text-right break-words">
             ₹{Number(agreement.advancePayment || 0).toLocaleString('en-IN')}
           </span>
         </div>
@@ -204,7 +204,7 @@ const ScheduleParticularsSection = React.memo<ScheduleParticularsProps>(({ agree
           <span className="text-[11px] sm:text-xs font-semibold text-stone-500 uppercase sm:normal-case tracking-wider sm:tracking-normal">
             Stage Balance Due:
           </span>
-          <span className="font-mono font-extrabold text-rose-800 sm:text-right">
+          <span className="font-mono font-extrabold text-rose-800 sm:text-right break-words">
             ₹{Number(agreement.remainingPayment || 0).toLocaleString('en-IN')}
           </span>
         </div>
@@ -213,7 +213,7 @@ const ScheduleParticularsSection = React.memo<ScheduleParticularsProps>(({ agree
           <span className="text-[11px] sm:text-xs font-semibold text-stone-500 uppercase sm:normal-case tracking-wider sm:tracking-normal">
             Travel Logistics & Materials:
           </span>
-          <span className="font-medium text-stone-900 sm:text-right">
+          <span className="font-medium text-stone-900 sm:text-right break-words">
             {agreement.transportationNotes || 'Included in Total Package (ટ્રાવેલિંગ તથા કિટ ખર્ચ સમાવિષ્ટ — હોટેલ અલગ આયોજક સ્કોપ)'}
           </span>
         </div>
@@ -223,7 +223,7 @@ const ScheduleParticularsSection = React.memo<ScheduleParticularsProps>(({ agree
           <span className="text-[11px] sm:text-xs font-semibold text-stone-500 uppercase sm:normal-case tracking-wider sm:tracking-normal">
             Hotel & Hospitality:
           </span>
-          <span className="text-xs text-stone-800 font-bold sm:text-right">
+          <span className="text-xs text-stone-800 font-bold sm:text-right break-words">
             2 Verified Hotel Rooms for 5 Persons & Meals (Organizer Scope — Hotel Not Included in Package)
           </span>
         </div>
@@ -263,15 +263,15 @@ const PolicyArticleCard = React.memo<PolicyArticleCardProps>(({ section }) => {
   return (
     <article
       id={`article-${section.number}`}
-      className={`rounded-2xl border ${theme.cardBorder} bg-white shadow-2xs overflow-hidden transition-all`}
+      className={`rounded-xl sm:rounded-2xl border ${theme.cardBorder} bg-white shadow-2xs overflow-hidden transition-all`}
     >
       {/* Banner Header */}
-      <div className={`${theme.headerBg} border-b ${theme.headerBorder} px-4 sm:px-6 py-3 flex items-center justify-between gap-3`}>
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span className={`inline-flex items-center justify-center px-2.5 py-0.5 rounded-full ${theme.badge} font-mono font-black text-[11px] sm:text-xs tracking-wider flex-shrink-0 shadow-2xs`}>
+      <div className={`${theme.headerBg} border-b ${theme.headerBorder} px-3.5 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2.5`}>
+        <div className="flex items-center gap-2 min-w-0">
+          <span className={`inline-flex items-center justify-center px-2 sm:px-2.5 py-0.5 rounded-full ${theme.badge} font-mono font-black text-[10px] sm:text-xs tracking-wider flex-shrink-0 shadow-2xs`}>
             ARTICLE {section.number.padStart(2, '0')}
           </span>
-          <h3 className="text-sm sm:text-base font-black text-stone-900 tracking-tight leading-snug">
+          <h3 className="text-xs sm:text-base font-black text-stone-900 tracking-tight leading-snug">
             {section.title}
           </h3>
         </div>
@@ -281,19 +281,19 @@ const PolicyArticleCard = React.memo<PolicyArticleCardProps>(({ section }) => {
       </div>
 
       {/* Points Content */}
-      <div className="p-4 sm:p-6 space-y-3.5 sm:space-y-4">
+      <div className="p-3.5 sm:p-6 space-y-3 sm:space-y-4">
         {section.points.map((pt, idx) => {
           const match = pt.label ? pt.label.match(/^(\d+\.\d+)\s*(?:—|-)?\s*(.*)$/) : null;
           const clauseNum = match ? match[1] : null;
           const clauseTitle = match ? match[2] : pt.label;
 
           return (
-            <div key={idx} className="space-y-1.5 py-2 border-b border-stone-100 last:border-b-0">
+            <div key={idx} className="space-y-1.5 py-1.5 sm:py-2 border-b border-stone-100 last:border-b-0">
               {pt.label && (
-                <div className="flex items-baseline gap-2">
+                <div className="flex items-baseline gap-1.5 sm:gap-2">
                   {clauseNum ? (
                     <>
-                      <span className={`font-mono text-[11px] sm:text-xs font-bold ${theme.clauseBadge} px-2 py-0.5 rounded-md flex-shrink-0`}>
+                      <span className={`font-mono text-[10.5px] sm:text-xs font-bold ${theme.clauseBadge} px-1.5 sm:px-2 py-0.5 rounded-md flex-shrink-0`}>
                         {clauseNum}
                       </span>
                       <h4 className="text-xs sm:text-sm font-extrabold text-stone-900 leading-snug">
@@ -313,9 +313,9 @@ const PolicyArticleCard = React.memo<PolicyArticleCardProps>(({ section }) => {
               </p>
 
               {pt.subpoints && pt.subpoints.length > 0 && (
-                <div className="pt-1 space-y-2 pl-0.5 sm:pl-2">
+                <div className="pt-0.5 sm:pt-1 space-y-1.5 sm:space-y-2 pl-0.5 sm:pl-2">
                   {pt.subpoints.map((sub, sIdx) => (
-                    <div key={sIdx} className="flex items-start gap-2.5 text-xs sm:text-[13px] text-stone-600 leading-relaxed">
+                    <div key={sIdx} className="flex items-start gap-2 text-xs sm:text-[13px] text-stone-600 leading-relaxed">
                       <span className={`w-1.5 h-1.5 rounded-full ${theme.bullet} mt-1.5 flex-shrink-0`} />
                       <span className="flex-1">{sub}</span>
                     </div>
@@ -327,7 +327,7 @@ const PolicyArticleCard = React.memo<PolicyArticleCardProps>(({ section }) => {
         })}
 
         {section.importantNote && (
-          <div className="mt-3 p-3.5 sm:p-4 bg-amber-50/70 border border-amber-200 rounded-xl flex items-start gap-3 shadow-2xs">
+          <div className="mt-2.5 sm:mt-3 p-3 sm:p-4 bg-amber-50/70 border border-amber-200 rounded-xl flex items-start gap-2.5 sm:gap-3 shadow-2xs">
             <span className="w-1.5 self-stretch rounded-full bg-amber-600 flex-shrink-0" />
             <div className="text-xs text-amber-950 font-medium leading-relaxed">
               <span className="font-bold text-amber-900 uppercase tracking-wide mr-1.5">
@@ -356,13 +356,13 @@ const TechnicalRidersSection = React.memo<TechnicalRidersSectionProps>(({
   mandatoryAcClause
 }) => {
   return (
-    <div id="technical-riders-section" className="pt-8 border-t border-rose-100 space-y-6">
-      <div className="space-y-1.5">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-50 border border-rose-200/80 text-rose-800 text-[11px] font-extrabold uppercase tracking-wider">
+    <div id="technical-riders-section" className="pt-6 sm:pt-8 border-t border-rose-100 space-y-5 sm:space-y-6">
+      <div className="space-y-1 sm:space-y-1.5">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-50 border border-rose-200/80 text-rose-800 text-[10.5px] sm:text-[11px] font-extrabold uppercase tracking-wider">
           <span className="w-2 h-2 rounded-full bg-rose-700" />
           <span>Technical Engineering Standards</span>
         </div>
-        <h2 className="text-lg sm:text-2xl font-black text-stone-900 tracking-tight">
+        <h2 className="text-lg sm:text-2xl font-black text-stone-900 tracking-tight leading-tight">
           Official Technical Rider Specifications
         </h2>
         <p className="text-xs sm:text-sm text-stone-500 font-medium">
@@ -371,24 +371,24 @@ const TechnicalRidersSection = React.memo<TechnicalRidersSectionProps>(({
       </div>
 
       {/* Sound Rider */}
-      <div className="border border-stone-200/90 rounded-2xl p-4 sm:p-6 bg-[#FFFDF9] space-y-4">
-        <div className="border-b border-rose-100/80 pb-3 flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
+      <div className="border border-stone-200/90 rounded-xl sm:rounded-2xl p-3.5 sm:p-6 bg-[#FFFDF9] space-y-3.5 sm:space-y-4">
+        <div className="border-b border-rose-100/80 pb-2.5 sm:pb-3 flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
           <div>
-            <h3 className="text-sm sm:text-base font-extrabold text-stone-900">
+            <h3 className="text-sm sm:text-base font-extrabold text-stone-900 leading-snug">
               {riders.soundTitle}
             </h3>
             <p className="text-xs text-stone-500 font-medium mt-0.5">
               {riders.soundSubtitle}
             </p>
           </div>
-          <span className="text-[11px] font-mono font-bold text-stone-400">
+          <span className="text-[10px] sm:text-[11px] font-mono font-bold text-stone-400 self-start sm:self-auto">
             RIDER-AUDIO-01
           </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs sm:text-sm">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-3.5 text-xs sm:text-sm">
           {riders.soundPoints.map((item, idx) => (
-            <div key={idx} className="bg-white p-3.5 sm:p-4 rounded-xl border border-stone-200/90 shadow-2xs space-y-2">
+            <div key={idx} className="bg-white p-3 sm:p-4 rounded-xl border border-stone-200/90 shadow-2xs space-y-2">
               <div className="font-bold text-stone-900 flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-rose-600 flex-shrink-0" />
                 <span>{item.title}</span>
@@ -405,7 +405,7 @@ const TechnicalRidersSection = React.memo<TechnicalRidersSectionProps>(({
                 </div>
               )}
               {item.vendorNote && (
-                <div className="mt-2 text-[11px] font-medium text-stone-800 bg-stone-50 p-2.5 rounded-lg border border-stone-200">
+                <div className="mt-2 text-[11px] font-medium text-stone-800 bg-stone-50 p-2.5 rounded-lg border border-stone-200 leading-relaxed">
                   <strong className="text-stone-900 block mb-0.5">Vendor Note:</strong>
                   {item.vendorNote}
                 </div>
@@ -416,7 +416,7 @@ const TechnicalRidersSection = React.memo<TechnicalRidersSectionProps>(({
 
         {/* STRICT HALL AC & VOCAL STRAIN PROTECTION CLAUSE */}
         {mandatoryAcClause !== false && (
-          <div className="mt-4 p-4 sm:p-5 bg-rose-50/70 border border-rose-300 rounded-xl space-y-2">
+          <div className="mt-3.5 sm:mt-4 p-3.5 sm:p-5 bg-rose-50/70 border border-rose-300 rounded-xl space-y-1.5">
             <div className="text-rose-900 font-extrabold text-xs sm:text-sm tracking-wide uppercase flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-rose-700" />
               <span>{riders.acProtectionTitle}</span>
@@ -429,24 +429,24 @@ const TechnicalRidersSection = React.memo<TechnicalRidersSectionProps>(({
       </div>
 
       {/* LED Rider */}
-      <div className="border border-stone-200/90 rounded-2xl p-4 sm:p-6 bg-[#FFFDF9] space-y-4">
-        <div className="border-b border-rose-100/80 pb-3 flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
+      <div className="border border-stone-200/90 rounded-xl sm:rounded-2xl p-3.5 sm:p-6 bg-[#FFFDF9] space-y-3.5 sm:space-y-4">
+        <div className="border-b border-rose-100/80 pb-2.5 sm:pb-3 flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
           <div>
-            <h3 className="text-sm sm:text-base font-extrabold text-stone-900">
+            <h3 className="text-sm sm:text-base font-extrabold text-stone-900 leading-snug">
               {riders.ledTitle}
             </h3>
             <p className="text-xs text-stone-500 font-medium mt-0.5">
               {riders.ledSubtitle}
             </p>
           </div>
-          <span className="text-[11px] font-mono font-bold text-stone-400">
+          <span className="text-[10px] sm:text-[11px] font-mono font-bold text-stone-400 self-start sm:self-auto">
             RIDER-VISUAL-02
           </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs sm:text-sm">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-3.5 text-xs sm:text-sm">
           {riders.ledPoints.map((item, idx) => (
-            <div key={idx} className="bg-white p-3.5 sm:p-4 rounded-xl border border-stone-200/90 shadow-2xs space-y-2">
+            <div key={idx} className="bg-white p-3 sm:p-4 rounded-xl border border-stone-200/90 shadow-2xs space-y-2">
               <div className="font-bold text-stone-900 flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-rose-600 flex-shrink-0" />
                 <span>{item.title}</span>
@@ -463,7 +463,7 @@ const TechnicalRidersSection = React.memo<TechnicalRidersSectionProps>(({
                 </div>
               )}
               {item.vendorNote && (
-                <div className="mt-2 text-[11px] font-medium text-stone-800 bg-stone-50 p-2.5 rounded-lg border border-stone-200">
+                <div className="mt-2 text-[11px] font-medium text-stone-800 bg-stone-50 p-2.5 rounded-lg border border-stone-200 leading-relaxed">
                   <strong className="text-stone-900 block mb-0.5">Vendor Note:</strong>
                   {item.vendorNote}
                 </div>
@@ -474,24 +474,24 @@ const TechnicalRidersSection = React.memo<TechnicalRidersSectionProps>(({
       </div>
 
       {/* Video & Photography Rider */}
-      <div className="border border-stone-200/90 rounded-2xl p-4 sm:p-6 bg-[#FFFDF9] space-y-4">
-        <div className="border-b border-rose-100/80 pb-3 flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
+      <div className="border border-stone-200/90 rounded-xl sm:rounded-2xl p-3.5 sm:p-6 bg-[#FFFDF9] space-y-3.5 sm:space-y-4">
+        <div className="border-b border-rose-100/80 pb-2.5 sm:pb-3 flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
           <div>
-            <h3 className="text-sm sm:text-base font-extrabold text-stone-900">
+            <h3 className="text-sm sm:text-base font-extrabold text-stone-900 leading-snug">
               {riders.videoPhotoTitle}
             </h3>
             <p className="text-xs text-stone-500 font-medium mt-0.5">
               {riders.videoPhotoSubtitle}
             </p>
           </div>
-          <span className="text-[11px] font-mono font-bold text-stone-400">
+          <span className="text-[10px] sm:text-[11px] font-mono font-bold text-stone-400 self-start sm:self-auto">
             RIDER-MEDIA-03
           </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs sm:text-sm">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-3.5 text-xs sm:text-sm">
           {riders.videoPhotoPoints.map((item, idx) => (
-            <div key={idx} className="bg-white p-3.5 sm:p-4 rounded-xl border border-stone-200/90 shadow-2xs space-y-2">
+            <div key={idx} className="bg-white p-3 sm:p-4 rounded-xl border border-stone-200/90 shadow-2xs space-y-2">
               <div className="font-bold text-stone-900 flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-rose-600 flex-shrink-0" />
                 <span>{item.title}</span>
@@ -508,7 +508,7 @@ const TechnicalRidersSection = React.memo<TechnicalRidersSectionProps>(({
                 </div>
               )}
               {item.vendorNote && (
-                <div className="mt-2 text-[11px] font-medium text-stone-800 bg-stone-50 p-2.5 rounded-lg border border-stone-200">
+                <div className="mt-2 text-[11px] font-medium text-stone-800 bg-stone-50 p-2.5 rounded-lg border border-stone-200 leading-relaxed">
                   <strong className="text-stone-900 block mb-0.5">Vendor Note:</strong>
                   {item.vendorNote}
                 </div>
@@ -519,9 +519,9 @@ const TechnicalRidersSection = React.memo<TechnicalRidersSectionProps>(({
       </div>
 
       {/* Dedicated Technical Contact Box */}
-      <div className="border border-stone-200 rounded-2xl p-4 sm:p-5 bg-stone-50 shadow-2xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="border border-stone-200 rounded-xl sm:rounded-2xl p-3.5 sm:p-5 bg-stone-50 shadow-2xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5 sm:gap-4">
         <div className="space-y-1">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-rose-800">
+          <div className="text-[10.5px] sm:text-[11px] font-bold uppercase tracking-wider text-rose-800">
             Stage Audio / Visual Approvals & Technical Coordination
           </div>
           <div className="text-sm sm:text-base font-extrabold text-stone-900">
@@ -781,58 +781,61 @@ export const OrganizerAgreementPage: React.FC<Props> = ({
   return (
     <div className="min-h-screen bg-[#FAF9F6] text-stone-900 flex flex-col justify-between font-sans selection:bg-rose-100 selection:text-rose-900 relative overflow-x-hidden">
       {/* Official Sticky Top Header */}
-      <header className="sticky top-0 z-50 bg-white/98 border-b border-rose-100/90 shadow-2xs px-4 sm:px-6 md:px-8 py-3.5 print:hidden">
-        <div className="max-w-4xl mx-auto flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-3 min-w-0">
+      <header className="sticky top-0 z-50 bg-white/98 border-b border-rose-100/90 shadow-2xs px-3 sm:px-6 md:px-8 py-2.5 sm:py-3.5 print:hidden">
+        <div className="max-w-4xl mx-auto flex items-center justify-between gap-2 sm:gap-4">
+          <Link href="/" className="flex items-center gap-2 sm:gap-3 min-w-0">
             <Image
               src="/logo.png"
               alt="Ek Duje Ke Liye Logo"
-              width={38}
-              height={38}
+              width={36}
+              height={36}
               style={{ width: 'auto' }}
-              className="h-9 w-auto object-contain flex-shrink-0"
+              className="h-8 sm:h-9 w-auto object-contain flex-shrink-0"
               priority
             />
             <div className="min-w-0">
-              <span className="text-base sm:text-lg font-extrabold tracking-tight text-stone-900 uppercase block leading-tight truncate">
+              <span className="text-xs sm:text-lg font-extrabold tracking-tight text-stone-900 uppercase block leading-tight truncate">
                 {t.header.programTitle}
               </span>
-              <span className="text-[10px] sm:text-[11px] tracking-wider text-rose-700 font-bold uppercase block truncate">
+              <span className="text-[9.5px] sm:text-[11px] tracking-wider text-rose-700 font-bold uppercase block truncate">
                 {t.header.termsSubtitle}
               </span>
             </div>
           </Link>
 
-          <div className="flex items-center gap-2 flex-shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
             {/* Language Switcher */}
             <div className="flex rounded-lg bg-stone-100 p-0.5 border border-stone-200">
               <button
                 type="button"
                 onClick={() => setLanguage('gu')}
-                className={`px-2.5 py-1 text-xs font-bold rounded-md transition-all ${language === 'gu'
+                className={`px-2 xs:px-2.5 py-1 text-[11px] xs:text-xs font-bold rounded-md transition-all ${
+                  language === 'gu'
                     ? 'bg-rose-700 text-white shadow-xs'
                     : 'text-stone-600 hover:text-stone-900'
-                  }`}
+                }`}
               >
                 ગુજરાતી
               </button>
               <button
                 type="button"
                 onClick={() => setLanguage('hi')}
-                className={`px-2.5 py-1 text-xs font-bold rounded-md transition-all ${language === 'hi'
+                className={`px-2 xs:px-2.5 py-1 text-[11px] xs:text-xs font-bold rounded-md transition-all ${
+                  language === 'hi'
                     ? 'bg-rose-700 text-white shadow-xs'
                     : 'text-stone-600 hover:text-stone-900'
-                  }`}
+                }`}
               >
                 हिन्दी
               </button>
               <button
                 type="button"
                 onClick={() => setLanguage('en')}
-                className={`px-2.5 py-1 text-xs font-bold rounded-md transition-all ${language === 'en'
+                className={`px-2 xs:px-2.5 py-1 text-[11px] xs:text-xs font-bold rounded-md transition-all ${
+                  language === 'en'
                     ? 'bg-rose-700 text-white shadow-xs'
                     : 'text-stone-600 hover:text-stone-900'
-                  }`}
+                }`}
               >
                 English
               </button>
@@ -871,39 +874,39 @@ export const OrganizerAgreementPage: React.FC<Props> = ({
       </header>
 
       {/* Main Document Content */}
-      <main className="relative z-10 flex-grow max-w-4xl mx-auto px-3 sm:px-6 md:px-8 py-5 sm:py-10 w-full space-y-6 sm:space-y-8">
+      <main className="relative z-10 flex-grow max-w-4xl mx-auto px-3 sm:px-6 md:px-8 py-4 sm:py-10 w-full space-y-5 sm:space-y-8">
         {/* Verification Status Banner if Officially Executed */}
         {isAgreed && (
-          <div className="bg-emerald-50 border border-emerald-300 rounded-2xl p-4 sm:p-6 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5 text-center sm:text-left">
-              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center flex-shrink-0 border border-emerald-200">
+          <div className="bg-emerald-50 border border-emerald-300 rounded-xl sm:rounded-2xl p-3.5 sm:p-6 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5 sm:gap-4">
+            <div className="flex items-start sm:items-center gap-3 text-left w-full sm:w-auto">
+              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center flex-shrink-0 border border-emerald-200 mt-0.5 sm:mt-0">
                 <ShieldCheckIcon className="w-5 h-5 sm:w-6 sm:h-6" />
               </div>
-              <div>
+              <div className="min-w-0 flex-1">
                 <span className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] sm:text-xs font-extrabold uppercase tracking-wider mb-0.5">
                   {t.declaration.certifiedBadge}
                 </span>
-                <h2 className="text-base sm:text-lg font-bold text-stone-900">
+                <h2 className="text-sm sm:text-lg font-bold text-stone-900 leading-snug">
                   Officially Accepted & Executed Agreement
                 </h2>
-                <p className="text-xs text-stone-600">
+                <p className="text-xs text-stone-600 mt-0.5 leading-relaxed break-words">
                   {t.declaration.signedOn}: {agreement.agreedAt ? new Date(agreement.agreedAt).toLocaleString('en-IN') : 'N/A'} • Signatory: {agreement.agreedSignatoryName} ({agreement.agreedSignatoryDesignation})
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 print:hidden flex-wrap justify-center w-full sm:w-auto">
+            <div className="flex items-center gap-2 print:hidden w-full sm:w-auto pt-1 sm:pt-0">
               <button
                 type="button"
                 onClick={handlePrint}
-                className="flex-1 sm:flex-initial px-3.5 py-2 bg-rose-800 hover:bg-rose-900 text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center justify-center gap-1.5"
+                className="flex-1 sm:flex-initial px-3.5 py-2.5 bg-rose-800 hover:bg-rose-900 text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center justify-center gap-1.5"
               >
                 {t.declaration.printAgreement}
               </button>
               <button
                 type="button"
                 onClick={handleShareWhatsApp}
-                className="flex-1 sm:flex-initial px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center justify-center gap-1.5"
+                className="flex-1 sm:flex-initial px-3.5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center justify-center gap-1.5"
               >
                 {t.declaration.shareWhatsApp}
               </button>
@@ -912,46 +915,50 @@ export const OrganizerAgreementPage: React.FC<Props> = ({
         )}
 
         {/* Document Body (Clean Official Legal Paper) */}
-        <div className="bg-white border border-stone-200/90 rounded-2xl md:rounded-3xl p-4 sm:p-8 md:p-12 shadow-[0_4px_25px_-5px_rgba(0,0,0,0.05)] space-y-6 sm:space-y-8">
+        <div className="bg-white border border-stone-200/90 rounded-2xl md:rounded-3xl p-3.5 sm:p-8 md:p-12 shadow-[0_4px_25px_-5px_rgba(0,0,0,0.05)] space-y-5 sm:space-y-8">
           {/* Header Title Section with Official Stamp Watermark */}
-          <div className="space-y-3 pb-5 sm:pb-6 border-b border-stone-200 relative">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 border border-rose-200/80 text-rose-800 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider">
+          <div className="space-y-3.5 pb-5 sm:pb-6 border-b border-stone-200 relative">
+            {/* Top Bar: Policy Badge & REF Code */}
+            <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-rose-50 border border-rose-200/80 text-rose-800 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wide self-start">
                 <ShieldCheckIcon className="w-3.5 h-3.5 text-rose-600 flex-shrink-0" />
-                <span>{t.header.officialPolicyBadge}</span>
+                <span className="truncate max-w-[260px] xs:max-w-none">{t.header.officialPolicyBadge}</span>
               </div>
-              <span className="font-mono text-[11px] sm:text-xs text-stone-600 font-bold bg-stone-100 px-2.5 py-1 rounded-md border border-stone-200">
+              <span className="font-mono text-[10px] sm:text-xs text-stone-600 font-bold bg-stone-100 px-2.5 py-1 rounded-md border border-stone-200 self-start xs:self-auto">
                 REF: {agreement.agreementCode}
               </span>
             </div>
 
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-              <div>
-                <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-stone-900 tracking-tight leading-tight">
+            {/* Main Title, Subtitle, Coach & Scaled Rubber Stamp */}
+            <div className="flex items-start justify-between gap-2.5 sm:gap-4">
+              <div className="min-w-0 flex-1 space-y-1">
+                <h1 className="text-xl sm:text-3xl md:text-4xl font-black text-stone-900 tracking-tight leading-tight">
                   <span className="text-gradient-royal">{t.header.programTitle}</span>
                 </h1>
-                <p className="text-sm sm:text-base md:text-lg font-bold text-stone-700 mt-1 uppercase tracking-wide">
+                <p className="text-xs sm:text-base md:text-lg font-bold text-stone-700 uppercase tracking-wide leading-snug">
                   {t.header.termsSubtitle}
                 </p>
-                <div className="text-xs sm:text-sm font-extrabold text-rose-800 tracking-wider uppercase mt-1">
+                <div className="text-[11px] sm:text-sm font-extrabold text-rose-800 tracking-wider uppercase">
                   {t.header.coachName}
                 </div>
               </div>
 
-              {/* Official Stamp Badge on Header */}
-              <div className="self-end sm:self-start opacity-90 hover:opacity-100 transition-opacity">
-                <ManasLifeCoachRubberStamp size={110} />
+              {/* Official Stamp Badge - Compact on Mobile, Full on Desktop */}
+              <div className="flex-shrink-0 opacity-95 hover:opacity-100 transition-opacity self-center sm:self-start">
+                <ManasLifeCoachRubberStamp className="w-18 h-18 xs:w-20 xs:h-20 sm:w-28 sm:h-28" />
               </div>
             </div>
 
-            <p className="text-xs sm:text-sm text-stone-600 leading-relaxed font-normal border-l-2 border-rose-400 pl-3 pt-0.5">
+            {/* Legal Preamble Callout */}
+            <div className="bg-stone-50 border-l-3 border-rose-700 p-3 sm:p-4 rounded-r-xl text-xs sm:text-[13px] text-stone-700 leading-relaxed font-normal">
               {t.header.preamble}
-            </p>
+            </div>
 
+            {/* Mandatory Scroll & Review Notice */}
             {!isAgreed && (
-              <div className="bg-amber-50/80 border border-amber-200/90 text-amber-950 text-xs rounded-xl p-3 sm:p-3.5 font-medium flex items-center gap-2.5 mt-2 shadow-2xs">
-                <FileTextIcon className="w-4 h-4 text-amber-700 flex-shrink-0" />
-                <span>{t.header.readMandatoryNote}</span>
+              <div className="bg-amber-50/90 border border-amber-200 text-amber-950 text-xs sm:text-[13px] rounded-xl p-3 sm:p-3.5 font-medium flex items-start gap-2.5 shadow-xs">
+                <FileTextIcon className="w-4 h-4 text-amber-700 flex-shrink-0 mt-0.5" />
+                <span className="leading-relaxed">{t.header.readMandatoryNote}</span>
               </div>
             )}
           </div>
@@ -971,21 +978,21 @@ export const OrganizerAgreementPage: React.FC<Props> = ({
                 </p>
               </div>
 
-              <div className="flex items-center gap-1.5 self-start sm:self-auto">
+              <div className="flex items-center gap-2 w-full sm:w-auto pt-1 sm:pt-0">
                 <button
                   type="button"
                   onClick={() => {
                     const el = document.getElementById('technical-riders-section');
                     if (el) el.scrollIntoView({ behavior: 'smooth' });
                   }}
-                  className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-stone-100 text-stone-800 border border-stone-200 hover:bg-stone-200 transition-colors"
+                  className="flex-1 sm:flex-initial text-center px-3 py-1.5 text-xs font-bold rounded-lg bg-stone-100 text-stone-800 border border-stone-200 hover:bg-stone-200 transition-colors"
                 >
                   Technical Riders ↓
                 </button>
                 <button
                   type="button"
                   onClick={scrollToDeclaration}
-                  className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-rose-50 text-rose-900 border border-rose-200 hover:bg-rose-100 transition-colors"
+                  className="flex-1 sm:flex-initial text-center px-3 py-1.5 text-xs font-bold rounded-lg bg-rose-50 text-rose-900 border border-rose-200 hover:bg-rose-100 transition-colors"
                 >
                   Sign Form ↓
                 </button>
@@ -993,7 +1000,7 @@ export const OrganizerAgreementPage: React.FC<Props> = ({
             </div>
 
             {/* Filter Pills with Horizontal Scroll on Mobile */}
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 -mx-3.5 px-3.5 sm:mx-0 sm:px-0">
               {CATEGORIES.map((cat) => {
                 const isActive = activeCategory === cat.id;
                 return (
@@ -1001,7 +1008,7 @@ export const OrganizerAgreementPage: React.FC<Props> = ({
                     key={cat.id}
                     type="button"
                     onClick={() => setActiveCategory(cat.id)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
+                    className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 flex-shrink-0 ${
                       isActive
                         ? 'bg-rose-800 text-white shadow-xs'
                         : 'bg-white hover:bg-rose-50/50 text-stone-700 border border-stone-200/90'
@@ -1039,7 +1046,7 @@ export const OrganizerAgreementPage: React.FC<Props> = ({
           {/* BILATERAL EXECUTION & ACCEPTANCE DECLARATION SECTION */}
           <section
             id="declaration-section"
-            className={`border rounded-2xl p-4 sm:p-8 transition-all ${isAgreed
+            className={`border rounded-xl sm:rounded-2xl p-3.5 sm:p-8 transition-all ${isAgreed
                 ? 'bg-emerald-50/40 border-emerald-300'
                 : hasScrolledToEnd
                   ? 'bg-white border-stone-300 shadow-sm'
@@ -1048,15 +1055,15 @@ export const OrganizerAgreementPage: React.FC<Props> = ({
           >
             {/* Scroll Unlock Notice */}
             {!isAgreed && (
-              <div className="mb-5 sm:mb-6">
+              <div className="mb-4 sm:mb-6">
                 {hasScrolledToEnd ? (
-                  <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-900 text-xs sm:text-sm font-medium flex items-center justify-between gap-2">
+                  <div className="p-3 sm:p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-900 text-xs sm:text-sm font-medium flex items-center justify-between gap-2">
                     <span>{t.declaration.formLabels.scrollUnlockedNotice}</span>
                     <span className="font-bold text-emerald-700 text-xs flex-shrink-0">Reviewed</span>
                   </div>
                 ) : (
-                  <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 text-xs sm:text-sm font-medium flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-                    <span>{t.declaration.formLabels.scrollRequirementNotice}</span>
+                  <div className="p-3 sm:p-3.5 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 text-xs sm:text-sm font-medium flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
+                    <span className="leading-snug">{t.declaration.formLabels.scrollRequirementNotice}</span>
                     <button
                       type="button"
                       onClick={() => {
@@ -1065,7 +1072,7 @@ export const OrganizerAgreementPage: React.FC<Props> = ({
                           progressBarRef.current.style.width = '100%';
                         }
                       }}
-                      className="px-3 py-1 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 rounded-lg text-xs font-bold transition-colors whitespace-nowrap self-end sm:self-auto"
+                      className="w-full sm:w-auto px-4 py-2 mt-1 sm:mt-0 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 rounded-lg text-xs font-bold transition-colors whitespace-nowrap text-center self-stretch sm:self-auto"
                     >
                       I Have Reviewed All
                     </button>
@@ -1074,11 +1081,11 @@ export const OrganizerAgreementPage: React.FC<Props> = ({
               </div>
             )}
 
-            <div className="space-y-1.5 mb-5 sm:mb-6">
-              <span className="text-[11px] uppercase font-extrabold tracking-wider text-rose-700">
+            <div className="space-y-1.5 mb-4 sm:mb-6">
+              <span className="text-[10.5px] sm:text-[11px] uppercase font-extrabold tracking-wider text-rose-700">
                 Official Bilateral Execution Clause
               </span>
-              <h2 className="text-lg sm:text-2xl font-black text-stone-900">
+              <h2 className="text-base sm:text-2xl font-black text-stone-900 leading-tight">
                 {t.declaration.title}
               </h2>
               <p className="text-xs sm:text-sm text-stone-600 leading-relaxed font-medium">
@@ -1087,27 +1094,27 @@ export const OrganizerAgreementPage: React.FC<Props> = ({
             </div>
 
             {/* BILATERAL EXECUTION GRID (First Party + Second Party) */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6 pt-2">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 pt-1 sm:pt-2">
               {/* PARTY 1: MANAS LIFE COACH (Official Stamp + Signature) */}
               <FirstPartyExecutionCard />
 
               {/* PARTY 2: ORGANIZER EXECUTION */}
-              <div className="border border-stone-200/90 rounded-2xl p-4 sm:p-5 bg-white shadow-2xs space-y-4">
-                <div className="flex items-center justify-between border-b border-stone-200 pb-2.5">
-                  <div>
-                    <span className="text-[10px] sm:text-[11px] font-black uppercase tracking-wider text-stone-500 block">
+              <div className="border border-stone-200/90 rounded-xl sm:rounded-2xl p-3.5 sm:p-5 bg-white shadow-2xs space-y-4">
+                <div className="flex items-center justify-between border-b border-stone-200 pb-2.5 gap-2">
+                  <div className="min-w-0">
+                    <span className="text-[10px] sm:text-[11px] font-black uppercase tracking-wider text-stone-500 block truncate">
                       Second Party (પક્ષકાર ૨) • Execution
                     </span>
-                    <h4 className="text-sm sm:text-base font-black text-stone-900">
+                    <h4 className="text-sm sm:text-base font-black text-stone-900 truncate">
                       {agreement.organizerName || 'EVENT ORGANIZER'}
                     </h4>
                   </div>
                   {isAgreed ? (
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold uppercase tracking-wide">
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold uppercase tracking-wide flex-shrink-0">
                       Executed & Signed
                     </span>
                   ) : (
-                    <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold uppercase tracking-wide">
+                    <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold uppercase tracking-wide flex-shrink-0">
                       Pending Signature
                     </span>
                   )}
@@ -1118,8 +1125,8 @@ export const OrganizerAgreementPage: React.FC<Props> = ({
                   <div className="space-y-3.5 text-xs sm:text-sm">
                     <div>
                       <div className="text-stone-500 font-medium text-[11px]">Authorized Signatory Name:</div>
-                      <div className="text-sm sm:text-base font-bold text-stone-900">{agreement.agreedSignatoryName}</div>
-                      <div className="text-xs text-stone-600 font-semibold">{agreement.agreedSignatoryDesignation}</div>
+                      <div className="text-sm sm:text-base font-bold text-stone-900 break-words">{agreement.agreedSignatoryName}</div>
+                      <div className="text-xs text-stone-600 font-semibold break-words">{agreement.agreedSignatoryDesignation}</div>
                       {agreement.agreedSignatoryPhone && (
                         <div className="text-xs text-stone-500 font-mono mt-0.5">Contact: {agreement.agreedSignatoryPhone}</div>
                       )}
@@ -1163,7 +1170,7 @@ export const OrganizerAgreementPage: React.FC<Props> = ({
                           value={signatoryName}
                           onChange={(e) => setSignatoryName(e.target.value)}
                           placeholder="Authorized Signatory Full Name"
-                          className="w-full px-3 py-2 rounded-xl border border-stone-300 bg-white text-stone-900 text-sm focus:border-rose-600 focus:outline-hidden"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 bg-white text-stone-900 text-base sm:text-sm focus:border-rose-600 focus:outline-hidden"
                         />
                       </div>
 
@@ -1178,7 +1185,7 @@ export const OrganizerAgreementPage: React.FC<Props> = ({
                             value={signatoryDesignation}
                             onChange={(e) => setSignatoryDesignation(e.target.value)}
                             placeholder="President / Director / Trustee"
-                            className="w-full px-3 py-2 rounded-xl border border-stone-300 bg-white text-stone-900 text-sm focus:border-rose-600 focus:outline-hidden"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 bg-white text-stone-900 text-base sm:text-sm focus:border-rose-600 focus:outline-hidden"
                           />
                         </div>
 
@@ -1191,7 +1198,7 @@ export const OrganizerAgreementPage: React.FC<Props> = ({
                             value={signatoryPhone}
                             onChange={(e) => setSignatoryPhone(e.target.value)}
                             placeholder="Mobile Number"
-                            className="w-full px-3 py-2 rounded-xl border border-stone-300 bg-white text-stone-900 text-sm focus:border-rose-600 focus:outline-hidden"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 bg-white text-stone-900 text-base sm:text-sm focus:border-rose-600 focus:outline-hidden"
                           />
                         </div>
                       </div>
@@ -1209,15 +1216,15 @@ export const OrganizerAgreementPage: React.FC<Props> = ({
 
                       {/* Declaration Authority Checkbox */}
                       <div className="pt-1">
-                        <label className="flex items-start gap-2 cursor-pointer">
+                        <label className="flex items-start gap-2.5 cursor-pointer">
                           <input
                             type="checkbox"
                             required
                             checked={hasCheckedConsent}
                             onChange={(e) => setHasCheckedConsent(e.target.checked)}
-                            className="mt-0.5 w-4 h-4 rounded text-rose-700 border-stone-300 focus:ring-rose-600 flex-shrink-0"
+                            className="mt-0.5 w-4.5 h-4.5 sm:w-4 sm:h-4 rounded text-rose-700 border-stone-300 focus:ring-rose-600 flex-shrink-0"
                           />
-                          <span className="text-[11px] sm:text-xs text-stone-700 leading-snug font-medium">
+                          <span className="text-xs text-stone-700 leading-snug font-medium select-none">
                             {t.declaration.formLabels.agreeCheckbox}
                           </span>
                         </label>
@@ -1228,7 +1235,7 @@ export const OrganizerAgreementPage: React.FC<Props> = ({
                         <button
                           type="submit"
                           disabled={submitting || !hasScrolledToEnd}
-                          className="w-full py-3.5 px-4 rounded-xl bg-rose-800 hover:bg-rose-900 text-white font-bold text-sm shadow-xs transition-colors active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                          className="w-full py-3.5 sm:py-4 px-4 rounded-xl bg-rose-800 hover:bg-rose-900 text-white font-bold text-sm sm:text-base shadow-xs transition-colors active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                         >
                           {submitting ? (
                             <>
@@ -1250,10 +1257,10 @@ export const OrganizerAgreementPage: React.FC<Props> = ({
       </main>
 
       {/* Official Website Footer */}
-      <footer className="border-t border-stone-200 bg-white py-8 px-6 text-center text-xs text-stone-500 space-y-2 print:hidden">
+      <footer className="border-t border-stone-200 bg-white py-6 sm:py-8 px-4 sm:px-6 text-center text-xs text-stone-500 space-y-1.5 sm:space-y-2 print:hidden">
         <div className="flex items-center justify-center gap-2 mb-1">
           <Image src="/logo.png" alt="Ek Duje Ke Liye" width={24} height={24} style={{ width: 'auto' }} className="h-6 w-auto object-contain" />
-          <span className="font-extrabold text-stone-900 tracking-wide">
+          <span className="font-extrabold text-stone-900 tracking-wide text-xs sm:text-sm">
             EK DUJE KE LIYE • MANAS LIFE COACH
           </span>
         </div>

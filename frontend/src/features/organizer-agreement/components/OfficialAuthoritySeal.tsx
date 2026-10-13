@@ -9,11 +9,11 @@ import React from 'react';
 export const ManasLifeCoachRubberStamp: React.FC<{
   className?: string;
   size?: number;
-}> = ({ className = '', size = 150 }) => {
+}> = ({ className = '', size }) => {
   return (
     <div
       className={`inline-block select-none transform -rotate-3 hover:rotate-0 transition-transform duration-300 ${className}`}
-      style={{ width: size, height: size }}
+      style={size ? { width: size, height: size } : undefined}
       title="Manas Life Coach Official Seal"
     >
       <svg
@@ -237,8 +237,8 @@ export const FirstPartyExecutionCard: React.FC<{
         </div>
 
         {/* Notary Rubber Stamp */}
-        <div className="flex flex-col items-center justify-center flex-shrink-0">
-          <ManasLifeCoachRubberStamp size={125} />
+        <div className="flex flex-col items-center justify-center flex-shrink-0 pt-2 sm:pt-0">
+          <ManasLifeCoachRubberStamp className="w-24 h-24 sm:w-28 sm:h-28" />
           <span className="text-[10px] font-mono font-bold text-rose-900/80 mt-1 uppercase tracking-wider">
             Seal of Authority
           </span>
