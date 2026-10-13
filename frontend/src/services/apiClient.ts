@@ -174,7 +174,8 @@ export async function apiClient<T = any>(endpoint: string, options: RequestOptio
 
       return data as T;
     } catch (err: any) {
-      if (process.env.NODE_ENV === 'development' && err?.name !== 'AbortError') {
+      const isExpectedAuthCheck = url.includes('/api/auth/verify') && (err?.status === 401 || err?.statusCode === 401);
+      if (process.env.NODE_ENV === 'development' && err?.name !== 'AbortError' && !isExpectedAuthCheck) {
         console.warn(`[apiClient] ${method} ${url} failed:`, err.message || err);
       }
       throw err;

@@ -26,6 +26,7 @@ import { influencerRouter } from '../modules/influencer/influencer.routes.js';
 import { bioLinkPublicRouter, bioLinkAdminRouter } from '../modules/bio-link/bioLink.routes.js';
 import { eventCardPublicRouter, eventCardAdminRouter } from '../modules/event-card/eventCard.routes.js';
 import { team100PublicRouter, team100AdminRouter } from '../modules/team100/team100.routes.js';
+import { organizerAgreementPublicRouter, organizerAgreementAdminRouter } from '../modules/organizer-agreement/organizerAgreement.routes.js';
 
 // Legacy Routes & Backward-Compatible Aliases
 import { legacyRouter } from './legacy.routes.js';
@@ -123,6 +124,11 @@ rootRouter.use('/api/super-admin/bio-links', bioLinkAdminRouter);
 rootRouter.use('/api/event-cards', eventCardPublicRouter);
 rootRouter.use('/api/admin/event-cards', eventCardAdminRouter);
 rootRouter.use('/api/super-admin/event-cards', eventCardAdminRouter);
+
+// Organizer Event Booking Policy & Agreements (Public & Super Admin)
+rootRouter.use('/api/organizer-agreements', organizerAgreementPublicRouter);
+rootRouter.use('/api/admin/organizer-agreements', organizerAgreementAdminRouter);
+rootRouter.use('/api/super-admin/organizer-agreements', organizerAgreementAdminRouter);
 
 // ============================================================================
 // 3. Backward Compatibility & Legacy Aliases

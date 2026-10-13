@@ -339,10 +339,7 @@ export function PhonePeQrModal({
   }, [inquiryId, customerToken, lockUpiAmountUri]);
 
   const isPaidSuccessRef = useRef<boolean>(isPaidSuccess);
-  isPaidSuccessRef.current = isPaidSuccess;
-
   const utrInputRef = useRef<string>(utrInput);
-  utrInputRef.current = utrInput;
 
   // 2. Verification Function (Silent or Manual, with optional UTR)
   const checkPaymentStatus = useCallback(
@@ -400,10 +397,14 @@ export function PhonePeQrModal({
   );
 
   const checkPaymentStatusRef = useRef(checkPaymentStatus);
-  checkPaymentStatusRef.current = checkPaymentStatus;
-
   const loadQrDataRef = useRef(loadQrData);
-  loadQrDataRef.current = loadQrData;
+
+  useEffect(() => {
+    isPaidSuccessRef.current = isPaidSuccess;
+    utrInputRef.current = utrInput;
+    checkPaymentStatusRef.current = checkPaymentStatus;
+    loadQrDataRef.current = loadQrData;
+  });
 
   // 3. Mount / Unmount lifecycle: Instant auto-check on focus + 3-second rapid polling
   // Depends strictly on [isOpen, inquiryId] so typing in UTR never resets the modal or wipes the input

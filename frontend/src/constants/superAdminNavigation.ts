@@ -87,6 +87,12 @@ export const SUPER_ADMIN_NAVIGATION: SuperAdminNavItem[] = [
     iconName: 'ImageIcon'
   },
   {
+    id: 'organizer_agreements',
+    label: 'Organizer Agreements',
+    gujaratiLabel: 'આયોજક કરાર & પોલિસી',
+    iconName: 'FileTextIcon'
+  },
+  {
     id: 'storage',
     label: 'Storage & Archive',
     iconName: 'ArchiveIcon'

@@ -25,6 +25,7 @@ import { ActivitiesManagementPage } from './activities/ActivitiesManagementPage'
 import { InfluencersPage } from './influencers/InfluencersPage';
 import { BioLinksManagerPage } from './bio-links/BioLinksManagerPage';
 import { EventCardsManagerPage } from './event-cards/EventCardsManagerPage';
+import { OrganizerAgreementsPage } from './organizer-agreements/OrganizerAgreementsPage';
 import { BatchExportModal } from '../admin/reports/BatchExportModal';
 import { settingsApi } from '../../services/admin/settingsApi';
 import { apiClient } from '../../services/apiClient';
@@ -313,6 +314,11 @@ const SuperAdminAppContent = () => {
       {visitedSections.has('event_cards') && (
         <div className={activeSection === 'event_cards' ? 'block' : 'hidden'}>
           <EventCardsManagerPage />
+        </div>
+      )}
+      {visitedSections.has('organizer_agreements') && (
+        <div className={activeSection === 'organizer_agreements' ? 'block' : 'hidden'}>
+          <OrganizerAgreementsPage />
         </div>
       )}
       {visitedSections.has('storage') && (

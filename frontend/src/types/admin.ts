@@ -21,6 +21,7 @@ export type AdminSection =
   | 'influencers'
   | 'bio_links'
   | 'event_cards'
+  | 'organizer_agreements'
   | 'team100';
 
 export interface DatabaseStats {

@@ -7,13 +7,13 @@ const nextConfig: NextConfig = {
       {
         source: '/api/:path*',
         destination: process.env.NODE_ENV === 'development'
-          ? 'http://localhost:5001/api/:path*'
+          ? 'http://127.0.0.1:5001/api/:path*'
           : `${prodApiBase}/api/:path*`,
       },
       {
         source: '/uploads/:path*',
         destination: process.env.NODE_ENV === 'development'
-          ? 'http://localhost:5001/uploads/:path*'
+          ? 'http://127.0.0.1:5001/uploads/:path*'
           : `${prodApiBase}/uploads/:path*`,
       },
     ];
