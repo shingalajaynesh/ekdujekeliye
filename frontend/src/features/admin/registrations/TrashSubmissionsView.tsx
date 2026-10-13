@@ -108,14 +108,16 @@ export const TrashSubmissionsView = () => {
             </span>
             <div className="flex gap-2">
               <button
-                disabled={page <= 1}
+                type="button"
+                disabled={page <= 1 || loading}
                 onClick={() => fetchTrash(page - 1)}
                 className="px-3 py-1.5 min-h-[36px] bg-slate-100 hover:bg-slate-200 disabled:opacity-50 rounded-xl font-bold cursor-pointer"
               >
                 Previous
               </button>
               <button
-                disabled={page >= totalPages}
+                type="button"
+                disabled={page >= totalPages || loading}
                 onClick={() => fetchTrash(page + 1)}
                 className="px-3 py-1.5 min-h-[36px] bg-slate-100 hover:bg-slate-200 disabled:opacity-50 rounded-xl font-bold cursor-pointer"
               >

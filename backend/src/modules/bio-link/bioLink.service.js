@@ -83,6 +83,7 @@ export async function getOrCreateBioLinkDoc() {
       links: DEFAULT_LINKS,
       autoIncludeLiveEvents: true
     });
+  }
   return doc;
 }
 

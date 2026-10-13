@@ -129,6 +129,8 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
   const hasPrograms = programs.length > 0;
   const firstProgramId = programs[0]?.id || '';
 
+  const fetchSeqRef = useRef(0);
+
   const fetchList = useCallback(async (page = 1) => {
     // If staff has no events assigned, strictly return 0 registrations
     if (role === 'staff' && !hasPrograms) {
@@ -151,6 +153,7 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
       return;
     }
 
+    const currentSeq = ++fetchSeqRef.current;
     try {
       setLoading(true);
       const isVipParam = entryTypeFilter === 'vip' ? 'true' : entryTypeFilter === 'regular' ? 'false' : entryTypeFilter === 'team100' ? 'team100' : undefined;
@@ -170,24 +173,51 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
         ...(isVipParam !== undefined ? { isVip: isVipParam } : {})
       });
 
+      if (currentSeq !== fetchSeqRef.current) return;
+
       setSubmissions(res.submissions || []);
       setTotalPages(res.totalPages || 1);
       setTotalSubmissions(res.totalSubmissions || res.total || 0);
       setCurrentPage(res.currentPage || page);
     } catch (err) {
-      console.error('Failed to load registrations:', err);
+      if (currentSeq === fetchSeqRef.current) {
+        console.error('Failed to load registrations:', err);
+      }
     } finally {
-      setLoading(false);
+      if (currentSeq === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [pageSize, searchQuery, statusFilter, paymentFilter, selectedProgramId, attendanceFilter, tierFilter, photoFilter, dateRangeFilter, startDateFilter, endDateFilter, entryTypeFilter, role, hasPrograms, firstProgramId]);
 
+  const hasInitiallyLoadedRef = useRef(false);
+
   // Initial load and filter changes (except searchQuery which is handled by debounced effect)
   useEffect(() => {
-    if (loadingPrograms && !selectedProgramId) return;
+    if (!hasInitiallyLoadedRef.current) {
+      if (loadingPrograms && !selectedProgramId) return;
+      hasInitiallyLoadedRef.current = true;
+      setCurrentPage(1);
+      fetchList(1);
+      return;
+    }
+
     if (viewMode === 'all') {
+      setCurrentPage(1);
       fetchList(1);
     }
-  }, [selectedProgramId, statusFilter, paymentFilter, attendanceFilter, tierFilter, photoFilter, dateRangeFilter, startDateFilter, endDateFilter, entryTypeFilter, viewMode, pageSize, loadingPrograms]);
+  }, [selectedProgramId, statusFilter, paymentFilter, attendanceFilter, tierFilter, photoFilter, dateRangeFilter, startDateFilter, endDateFilter, entryTypeFilter, viewMode, pageSize]);
+
+  // Fallback for initial load once programs finish loading on launch
+  useEffect(() => {
+    if (!hasInitiallyLoadedRef.current && !loadingPrograms) {
+      hasInitiallyLoadedRef.current = true;
+      if (viewMode === 'all') {
+        setCurrentPage(1);
+        fetchList(1);
+      }
+    }
+  }, [loadingPrograms, viewMode]);
 
   // Debounced search effect
   const isFirstRender = useRef(true);
@@ -385,6 +415,11 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
     }
   };
 
+  const handlePageChange = useCallback((page: number) => {
+    setCurrentPage(page);
+    fetchList(page);
+  }, [fetchList]);
+
   return {
     selectedProgramId,
     programs,
@@ -434,6 +469,7 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
     setArchivedViewer,
     handleOpenArchivedOriginal,
     fetchList,
+    handlePageChange,
     copyPaymentLink,
     handleApprove,
     handleReject,

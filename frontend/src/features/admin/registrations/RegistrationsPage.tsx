@@ -88,6 +88,7 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
     setArchivedViewer,
     handleOpenArchivedOriginal,
     fetchList,
+    handlePageChange,
     copyPaymentLink,
     handleApprove,
     handleReject,
@@ -111,6 +112,28 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
   } = useRegistrationSelection();
 
   const [upgradingSubmission, setUpgradingSubmission] = React.useState<any>(null);
+
+  // Responsive device view check: conditionally mount Table on desktop or Cards on mobile
+  const [isDesktop, setIsDesktop] = React.useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      return window.innerWidth >= 1024;
+    }
+    return true;
+  });
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mql = window.matchMedia('(min-width: 1024px)');
+    const update = (e: MediaQueryListEvent | MediaQueryList) => setIsDesktop(e.matches);
+    setIsDesktop(mql.matches);
+    if (mql.addEventListener) {
+      mql.addEventListener('change', update);
+      return () => mql.removeEventListener('change', update);
+    } else {
+      mql.addListener(update);
+      return () => mql.removeListener(update);
+    }
+  }, []);
 
   // Protect staff from viewing trash or duplicates
   React.useEffect(() => {
@@ -337,45 +360,46 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
           )}
 
           {/* Registrations List Container */}
-          <div className="bg-white border border-stone-200 shadow-xs rounded-2xl overflow-hidden">
-            {/* Desktop Table View */}
-            <RegistrationsTable
-              submissions={submissions}
-              loading={loading}
-              selectedIds={selectedIds}
-              onToggleSelect={toggleSelect}
-              onToggleSelectAll={() => toggleSelectAll(submissions)}
-              programs={programs}
-              copiedId={copiedId}
-              onCopyPaymentLink={copyPaymentLink}
-              onApprove={onApproveWithRefresh}
-              onReject={onRejectWithRefresh}
-              onAttendance={onAttendanceWithRefresh}
-              onDelete={isStaff ? undefined : onDeleteWithRefresh}
-              onOpenArchivedOriginal={handleOpenArchivedOriginal}
-              onSelectImage={(url) => setSelectedImage(url)}
-              onEditSubmission={(sub) => setEditingSubmission(sub)}
-              onUpgradeSubmission={(sub) => setUpgradingSubmission(sub)}
-            />
-
-            {/* Mobile & Tablet Card View */}
-            <RegistrationsCardsList
-              submissions={submissions}
-              loading={loading}
-              selectedIds={selectedIds}
-              onToggleSelect={toggleSelect}
-              programs={programs}
-              copiedId={copiedId}
-              onCopyPaymentLink={copyPaymentLink}
-              onApprove={onApproveWithRefresh}
-              onReject={onRejectWithRefresh}
-              onAttendance={onAttendanceWithRefresh}
-              onDelete={isStaff ? undefined : onDeleteWithRefresh}
-              onOpenArchivedOriginal={handleOpenArchivedOriginal}
-              onSelectImage={(url) => setSelectedImage(url)}
-              onEditSubmission={(sub) => setEditingSubmission(sub)}
-              onUpgradeSubmission={(sub) => setUpgradingSubmission(sub)}
-            />
+          <div id="registrations-content-container" className="bg-white border border-stone-200 shadow-xs rounded-2xl overflow-hidden scroll-mt-20">
+            {/* Responsive View: Desktop Table View vs Mobile & Tablet Card View */}
+            {isDesktop ? (
+              <RegistrationsTable
+                submissions={submissions}
+                loading={loading}
+                selectedIds={selectedIds}
+                onToggleSelect={toggleSelect}
+                onToggleSelectAll={() => toggleSelectAll(submissions)}
+                programs={programs}
+                copiedId={copiedId}
+                onCopyPaymentLink={copyPaymentLink}
+                onApprove={onApproveWithRefresh}
+                onReject={onRejectWithRefresh}
+                onAttendance={onAttendanceWithRefresh}
+                onDelete={isStaff ? undefined : onDeleteWithRefresh}
+                onOpenArchivedOriginal={handleOpenArchivedOriginal}
+                onSelectImage={(url) => setSelectedImage(url)}
+                onEditSubmission={(sub) => setEditingSubmission(sub)}
+                onUpgradeSubmission={(sub) => setUpgradingSubmission(sub)}
+              />
+            ) : (
+              <RegistrationsCardsList
+                submissions={submissions}
+                loading={loading}
+                selectedIds={selectedIds}
+                onToggleSelect={toggleSelect}
+                programs={programs}
+                copiedId={copiedId}
+                onCopyPaymentLink={copyPaymentLink}
+                onApprove={onApproveWithRefresh}
+                onReject={onRejectWithRefresh}
+                onAttendance={onAttendanceWithRefresh}
+                onDelete={isStaff ? undefined : onDeleteWithRefresh}
+                onOpenArchivedOriginal={handleOpenArchivedOriginal}
+                onSelectImage={(url) => setSelectedImage(url)}
+                onEditSubmission={(sub) => setEditingSubmission(sub)}
+                onUpgradeSubmission={(sub) => setUpgradingSubmission(sub)}
+              />
+            )}
 
             {/* Pagination Controls */}
             <RegistrationsPagination
@@ -383,8 +407,17 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
               totalSubmissions={totalSubmissions}
               currentPage={currentPage}
               totalPages={totalPages}
+              pageSize={pageSize}
               loading={loading}
-              onPageChange={(page) => fetchList(page)}
+              onPageChange={(page) => {
+                handlePageChange(page);
+                if (typeof window !== 'undefined') {
+                  const el = document.getElementById('registrations-content-container');
+                  if (el) {
+                    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }
+                }
+              }}
             />
           </div>
         </div>

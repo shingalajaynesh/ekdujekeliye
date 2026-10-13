@@ -33,10 +33,16 @@ export const EditRegistrationModal: React.FC<EditRegistrationModalProps> = ({
 }) => {
   if (!isOpen || !submission) return null;
 
-  const [husbandName, setHusbandName] = useState(submission.husbandName || '');
-  const [wifeName, setWifeName] = useState(submission.wifeName || '');
+  const [husbandName, setHusbandName] = useState(submission.husband?.name || submission.husbandName || '');
+  const [wifeName, setWifeName] = useState(submission.wife?.name || submission.wifeName || '');
   const [surname, setSurname] = useState(submission.surname || '');
   const [phoneNumber, setPhoneNumber] = useState(submission.phoneNumber || '');
+  const [husbandPhone, setHusbandPhone] = useState(
+    submission.husband?.phone || submission.husband?.mobile || ''
+  );
+  const [wifePhone, setWifePhone] = useState(
+    submission.wife?.phone || submission.wife?.mobile || ''
+  );
   const [programId, setProgramId] = useState(submission.programId || '');
   const [status, setStatus] = useState<'approved' | 'pending' | 'rejected'>(
     (submission.status as any) || 'pending'
@@ -56,7 +62,7 @@ export const EditRegistrationModal: React.FC<EditRegistrationModalProps> = ({
       ? submission.payment.amount
       : isVip
       ? 0
-      : 1500
+      : (submission.zonePrice || 1500)
   );
   
   // Photo edit states
@@ -67,7 +73,9 @@ export const EditRegistrationModal: React.FC<EditRegistrationModalProps> = ({
 
   const [saving, setSaving] = useState(false);
 
-  const cleanDigits = phoneNumber.replace(/\D/g, '').slice(-10);
+  const cleanDigits = (phoneNumber || husbandPhone || wifePhone).replace(/\D/g, '').slice(-10);
+  const cleanHDigits = husbandPhone.replace(/\D/g, '').slice(-10);
+  const cleanWDigits = wifePhone.replace(/\D/g, '').slice(-10);
 
   const getWhatsAppMessageUrl = () => {
     if (!cleanDigits) return '#';
@@ -141,8 +149,9 @@ https://www.ekdujekeliye.in/invitation/${submission.inquiryId}
       toast.error('Please enter all couple names and surname.');
       return;
     }
-    if (!phoneNumber.trim() || cleanDigits.length < 10) {
-      toast.error('Please enter a valid 10-digit mobile number.');
+    const primaryContactNumber = cleanDigits || cleanHDigits || cleanWDigits;
+    if (!primaryContactNumber || primaryContactNumber.length < 10) {
+      toast.error('Please enter at least one valid 10-digit mobile number.');
       return;
     }
 
@@ -152,11 +161,13 @@ https://www.ekdujekeliye.in/invitation/${submission.inquiryId}
         husbandName: husbandName.trim(),
         wifeName: wifeName.trim(),
         surname: surname.trim(),
-        phoneNumber: cleanDigits,
+        phoneNumber: primaryContactNumber,
+        ...(cleanHDigits ? { husbandPhone: cleanHDigits } : {}),
+        ...(cleanWDigits ? { wifePhone: cleanWDigits } : {}),
         programId: programId || submission.programId,
         status,
         ...(paymentStatus ? { paymentStatus } : {}),
-        ...(paymentAmount ? { paymentAmount } : {})
+        paymentAmount: Number(paymentAmount)
       };
 
       const res = await registrationsApi.updateSubmission(submission.inquiryId, updatePayload, photoFile);
@@ -172,14 +183,24 @@ https://www.ekdujekeliye.in/invitation/${submission.inquiryId}
           husbandName: husbandName.trim(),
           wifeName: wifeName.trim(),
           surname: surname.trim(),
-          phoneNumber: cleanDigits,
+          phoneNumber: primaryContactNumber,
+          husband: {
+            ...submission.husband,
+            name: husbandName.trim(),
+            phone: cleanHDigits || submission.husband?.phone
+          },
+          wife: {
+            ...submission.wife,
+            name: wifeName.trim(),
+            phone: cleanWDigits || submission.wife?.phone
+          },
           programId: programId || submission.programId,
           status,
           couplePhoto: photoPreview || submission.couplePhoto,
           payment: {
             ...submission.payment,
             status: paymentStatus as any,
-            amount: paymentAmount
+            amount: Number(paymentAmount)
           } as any
         });
         onClose();
@@ -363,7 +384,7 @@ https://www.ekdujekeliye.in/invitation/${submission.inquiryId}
 
             <div>
               <label className="block text-[11px] font-bold text-stone-700 uppercase tracking-wider mb-1">
-                WhatsApp / Mobile Number *
+                WhatsApp / Main Contact *
               </label>
               <input
                 type="tel"
@@ -373,6 +394,47 @@ https://www.ekdujekeliye.in/invitation/${submission.inquiryId}
                 placeholder="10 digit mobile"
                 className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-300 focus:bg-white rounded-xl focus:ring-2 focus:ring-rose-500 focus:border-rose-500 text-sm font-mono font-bold text-stone-900 transition-all"
               />
+            </div>
+          </div>
+
+          {/* Couple Direct Mobile Numbers (Husband & Wife) */}
+          <div className="bg-stone-50/80 border border-stone-200/90 rounded-2xl p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-extrabold text-stone-800 uppercase tracking-wider">
+                Individual Mobile Numbers (H &amp; W)
+              </span>
+              <span className="text-[10px] text-stone-500 font-medium">
+                Enables separate calling &amp; WhatsApp actions
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[10px] font-bold text-stone-600 uppercase tracking-wider mb-1 flex items-center justify-between">
+                  <span>Partner 1 / Husband Mobile</span>
+                  <span className="text-[9px] font-mono font-bold text-rose-700 bg-rose-50 px-1 rounded">H</span>
+                </label>
+                <input
+                  type="tel"
+                  value={husbandPhone}
+                  onChange={(e) => setHusbandPhone(e.target.value)}
+                  placeholder="Husband 10-digit mobile"
+                  className="w-full px-3 py-2 bg-white border border-stone-300 focus:bg-white rounded-xl focus:ring-2 focus:ring-rose-500 focus:border-rose-500 text-xs font-mono font-bold text-stone-900 transition-all"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-stone-600 uppercase tracking-wider mb-1 flex items-center justify-between">
+                  <span>Partner 2 / Wife Mobile</span>
+                  <span className="text-[9px] font-mono font-bold text-rose-700 bg-rose-50 px-1 rounded">W</span>
+                </label>
+                <input
+                  type="tel"
+                  value={wifePhone}
+                  onChange={(e) => setWifePhone(e.target.value)}
+                  placeholder="Wife 10-digit mobile"
+                  className="w-full px-3 py-2 bg-white border border-stone-300 focus:bg-white rounded-xl focus:ring-2 focus:ring-rose-500 focus:border-rose-500 text-xs font-mono font-bold text-stone-900 transition-all"
+                />
+              </div>
             </div>
           </div>
 

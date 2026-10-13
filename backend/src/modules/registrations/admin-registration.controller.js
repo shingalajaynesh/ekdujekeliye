@@ -1457,19 +1457,63 @@ export const updateSubmission = async (req, res) => {
       }
     }
 
+    // 1. Synchronize couple names to both top-level and nested sub-documents
+    if (updateData.husbandName) {
+      updateData.husbandName = updateData.husbandName.trim();
+      updateData['husband.name'] = updateData.husbandName;
+    }
+    if (updateData.wifeName) {
+      updateData.wifeName = updateData.wifeName.trim();
+      updateData['wife.name'] = updateData.wifeName;
+    }
+    if (updateData.surname) {
+      updateData.surname = updateData.surname.trim();
+    }
+
+    // 2. Synchronize direct Husband and Wife phone numbers
+    if (updateData.husbandPhone !== undefined || updateData.husbandMobile !== undefined) {
+      const cleanHPhone = String(updateData.husbandPhone || updateData.husbandMobile || '').replace(/\D/g, '').slice(-10);
+      if (cleanHPhone) {
+        updateData['husband.phone'] = cleanHPhone;
+        updateData['husband.normalizedPhone'] = `+91${cleanHPhone}`;
+      }
+      delete updateData.husbandPhone;
+      delete updateData.husbandMobile;
+    }
+    if (updateData.wifePhone !== undefined || updateData.wifeMobile !== undefined) {
+      const cleanWPhone = String(updateData.wifePhone || updateData.wifeMobile || '').replace(/\D/g, '').slice(-10);
+      if (cleanWPhone) {
+        updateData['wife.phone'] = cleanWPhone;
+        updateData['wife.normalizedPhone'] = `+91${cleanWPhone}`;
+      }
+      delete updateData.wifePhone;
+      delete updateData.wifeMobile;
+    }
+    if (updateData.phoneNumber) {
+      const cleanPrimary = String(updateData.phoneNumber).replace(/\D/g, '').slice(-10);
+      if (cleanPrimary) {
+        updateData.phoneNumber = cleanPrimary;
+      }
+    }
+
+    // 3. Robust payment amount and status synchronization
+    const parsedAmount = (updateData.paymentAmount !== undefined && updateData.paymentAmount !== null && updateData.paymentAmount !== '')
+      ? Number(updateData.paymentAmount)
+      : undefined;
+
     if (updateData.paymentStatus === 'captured' || updateData.status === 'approved') {
       if (!existing.payment) {
         updateData.payment = {
           provider: 'manual',
           status: 'captured',
-          amount: updateData.paymentAmount || existing.payment?.amount || 1500,
+          amount: parsedAmount !== undefined ? parsedAmount : (existing.payment?.amount || 1500),
           currency: 'INR',
           paidAt: new Date()
         };
       } else {
         updateData['payment.status'] = 'captured';
-        if (updateData.paymentAmount) {
-          updateData['payment.amount'] = Number(updateData.paymentAmount);
+        if (parsedAmount !== undefined) {
+          updateData['payment.amount'] = parsedAmount;
         }
         if (!existing.payment.paidAt) {
           updateData['payment.paidAt'] = new Date();
@@ -1478,8 +1522,33 @@ export const updateSubmission = async (req, res) => {
     } else if (updateData.paymentStatus === 'pending' || updateData.paymentStatus === 'unpaid') {
       if (existing.payment) {
         updateData['payment.status'] = 'created';
+        if (parsedAmount !== undefined) {
+          updateData['payment.amount'] = parsedAmount;
+        }
+      }
+    } else if (parsedAmount !== undefined) {
+      if (existing.payment) {
+        updateData['payment.amount'] = parsedAmount;
       }
     }
+
+    if (parsedAmount !== undefined || updateData['payment.status'] !== undefined) {
+      try {
+        const TargetPaymentModel = isOct25 ? getOct25Database().Payment : Payment;
+        const pmtUpdates = {};
+        if (parsedAmount !== undefined) pmtUpdates.amount = parsedAmount;
+        if (updateData['payment.status'] !== undefined) pmtUpdates.status = updateData['payment.status'];
+        await TargetPaymentModel.updateMany(
+          { inquiryId: existing.inquiryId },
+          { $set: pmtUpdates }
+        );
+      } catch (pmtErr) {
+        console.warn(`[updateSubmission] Payment model sync notice for ${existing.inquiryId}:`, pmtErr.message);
+      }
+    }
+
+    delete updateData.paymentAmount;
+    delete updateData.paymentStatus;
 
     let newPhotoUploaded = false;
     const couplePhotoFile = req.files && req.files['couplePhoto'] ? req.files['couplePhoto'][0] : null;
@@ -1588,10 +1657,16 @@ export const updateSubmission = async (req, res) => {
       }
     }
 
+    const mongoUpdate = { $set: updateData };
+    if (updateData.$push) {
+      mongoUpdate.$push = updateData.$push;
+      delete updateData.$push;
+    }
+
     const TargetRegModel = isOct25 ? getOct25Database().Registration : Registration;
     const updated = await TargetRegModel.findOneAndUpdate(
       { _id: existing._id },
-      { $set: updateData },
+      mongoUpdate,
       { returnDocument: 'after' }
     );
 
@@ -1637,7 +1712,12 @@ export const updateSubmission = async (req, res) => {
 
     const rawUpdated = updated?.toObject ? updated.toObject() : updated;
     const mediaState = rawUpdated ? mediaService.resolveRegistrationMediaSync(rawUpdated) : {};
-    res.json({ success: true, submission: { ...rawUpdated, ...mediaState } });
+    const finalSubmission = {
+      ...rawUpdated,
+      amount: rawUpdated?.payment?.amount,
+      ...mediaState
+    };
+    res.json({ success: true, submission: finalSubmission });
   } catch (err) {
     console.error('[Registration Controller] Error updating submission:', err);
     res.status(500).json({ error: 'Server error updating submission.' });

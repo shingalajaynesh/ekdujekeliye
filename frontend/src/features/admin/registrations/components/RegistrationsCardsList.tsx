@@ -106,6 +106,7 @@ export const RegistrationsCardsList: React.FC<RegistrationsCardsListProps> = ({
           return (
             <div
               key={sub.inquiryId}
+              style={{ contentVisibility: 'auto', containIntrinsicSize: '240px' }}
               className={`p-3.5 sm:p-4 bg-white border rounded-2xl transition-all space-y-3.5 ${isSelected
                   ? 'border-rose-400 bg-rose-50/30 ring-2 ring-rose-400/40'
                   : 'border-slate-200/90 shadow-xs'
