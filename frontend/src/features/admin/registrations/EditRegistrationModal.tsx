@@ -36,12 +36,20 @@ export const EditRegistrationModal: React.FC<EditRegistrationModalProps> = ({
   const [husbandName, setHusbandName] = useState(submission.husband?.name || submission.husbandName || '');
   const [wifeName, setWifeName] = useState(submission.wife?.name || submission.wifeName || '');
   const [surname, setSurname] = useState(submission.surname || '');
-  const [phoneNumber, setPhoneNumber] = useState(submission.phoneNumber || '');
+
+  // Strictly 2 contacts for a couple: Husband and Wife
+  const initialHPhone = (submission.husband?.phone || submission.husband?.mobile || '').replace(/\D/g, '').slice(-10);
+  const initialWPhone = (submission.wife?.phone || submission.wife?.mobile || '').replace(/\D/g, '').slice(-10);
+  const initialPrimaryPhone = (submission.phoneNumber || '').replace(/\D/g, '').slice(-10);
+
   const [husbandPhone, setHusbandPhone] = useState(
-    submission.husband?.phone || submission.husband?.mobile || ''
+    initialHPhone || (submission.primaryContact !== 'wife' ? initialPrimaryPhone : '')
   );
   const [wifePhone, setWifePhone] = useState(
-    submission.wife?.phone || submission.wife?.mobile || ''
+    initialWPhone || (submission.primaryContact === 'wife' ? initialPrimaryPhone : '')
+  );
+  const [primaryContact, setPrimaryContact] = useState<'husband' | 'wife'>(
+    submission.primaryContact === 'wife' ? 'wife' : 'husband'
   );
   const [programId, setProgramId] = useState(submission.programId || '');
   const [status, setStatus] = useState<'approved' | 'pending' | 'rejected'>(
@@ -73,12 +81,13 @@ export const EditRegistrationModal: React.FC<EditRegistrationModalProps> = ({
 
   const [saving, setSaving] = useState(false);
 
-  const cleanDigits = (phoneNumber || husbandPhone || wifePhone).replace(/\D/g, '').slice(-10);
   const cleanHDigits = husbandPhone.replace(/\D/g, '').slice(-10);
   const cleanWDigits = wifePhone.replace(/\D/g, '').slice(-10);
+  const activePrimaryPhone = (primaryContact === 'wife' ? (cleanWDigits || cleanHDigits) : (cleanHDigits || cleanWDigits));
 
-  const getWhatsAppMessageUrl = () => {
-    if (!cleanDigits) return '#';
+  const getWhatsAppMessageUrl = (targetDigits?: string) => {
+    const digits = (targetDigits || activePrimaryPhone).replace(/\D/g, '').slice(-10);
+    if (!digits) return '#';
     const isPaid = paymentStatus === 'captured' || status === 'approved' || isVip;
     const customerName = `${husbandName} & ${wifeName}`.trim() || 'કપલ';
     const currentProgram = programs.find((p) => p.id === programId || p.slug === programId);
@@ -122,7 +131,7 @@ https://www.ekdujekeliye.in/invitation/${submission.inquiryId}
 
 આભાર (Thank You),
 એક દુજે કે લિયે (Ek Duje Ke Liye)`;
-    return `https://wa.me/91${cleanDigits}?text=${encodeURIComponent(text)}`;
+    return `https://wa.me/91${digits}?text=${encodeURIComponent(text)}`;
   };
 
 
@@ -149,8 +158,11 @@ https://www.ekdujekeliye.in/invitation/${submission.inquiryId}
       toast.error('Please enter all couple names and surname.');
       return;
     }
-    const primaryContactNumber = cleanDigits || cleanHDigits || cleanWDigits;
-    if (!primaryContactNumber || primaryContactNumber.length < 10) {
+    const cleanHDigits = husbandPhone.replace(/\D/g, '').slice(-10);
+    const cleanWDigits = wifePhone.replace(/\D/g, '').slice(-10);
+    const resolvedPrimary = (primaryContact === 'wife' ? (cleanWDigits || cleanHDigits) : (cleanHDigits || cleanWDigits));
+
+    if (!resolvedPrimary || resolvedPrimary.length < 10) {
       toast.error('Please enter at least one valid 10-digit mobile number.');
       return;
     }
@@ -161,7 +173,8 @@ https://www.ekdujekeliye.in/invitation/${submission.inquiryId}
         husbandName: husbandName.trim(),
         wifeName: wifeName.trim(),
         surname: surname.trim(),
-        phoneNumber: primaryContactNumber,
+        phoneNumber: resolvedPrimary,
+        primaryContact,
         ...(cleanHDigits ? { husbandPhone: cleanHDigits } : {}),
         ...(cleanWDigits ? { wifePhone: cleanWDigits } : {}),
         programId: programId || submission.programId,
@@ -183,7 +196,8 @@ https://www.ekdujekeliye.in/invitation/${submission.inquiryId}
           husbandName: husbandName.trim(),
           wifeName: wifeName.trim(),
           surname: surname.trim(),
-          phoneNumber: primaryContactNumber,
+          phoneNumber: resolvedPrimary,
+          primaryContact,
           husband: {
             ...submission.husband,
             name: husbandName.trim(),
@@ -271,14 +285,28 @@ https://www.ekdujekeliye.in/invitation/${submission.inquiryId}
           </a>
 
           <a
-            href={getWhatsAppMessageUrl()}
+            href={getWhatsAppMessageUrl(activePrimaryPhone)}
             target="_blank"
             rel="noreferrer"
             className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold shadow-xs transition-colors cursor-pointer ml-auto"
+            title={`Send WhatsApp message to ${activePrimaryPhone || 'Primary Contact'}`}
           >
             <WhatsappIcon className="w-3.5 h-3.5 text-white" />
-            <span>Send on WhatsApp</span>
+            <span>Send on WhatsApp ({activePrimaryPhone || 'No Phone'})</span>
           </a>
+
+          {cleanWDigits && cleanHDigits && cleanWDigits !== cleanHDigits && (
+            <a
+              href={getWhatsAppMessageUrl(cleanWDigits)}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 px-2 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-lg text-[10px] font-bold transition-colors cursor-pointer"
+              title={`Send WhatsApp to Wife (${cleanWDigits})`}
+            >
+              <WhatsappIcon className="w-3 h-3 text-emerald-700" />
+              <span>W: {cleanWDigits}</span>
+            </a>
+          )}
         </div>
 
         {/* Modal Form Body */}
@@ -368,71 +396,96 @@ https://www.ekdujekeliye.in/invitation/${submission.inquiryId}
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div>
-              <label className="block text-[11px] font-bold text-stone-700 uppercase tracking-wider mb-1">
-                Surname / અટક *
-              </label>
-              <input
-                type="text"
-                value={surname}
-                onChange={(e) => setSurname(e.target.value)}
-                required
-                className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-300 focus:bg-white rounded-xl focus:ring-2 focus:ring-rose-500 focus:border-rose-500 text-sm font-semibold text-stone-900 transition-all"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-stone-700 uppercase tracking-wider mb-1">
-                WhatsApp / Main Contact *
-              </label>
-              <input
-                type="tel"
-                value={phoneNumber}
-                onChange={(e) => setPhoneNumber(e.target.value)}
-                required
-                placeholder="10 digit mobile"
-                className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-300 focus:bg-white rounded-xl focus:ring-2 focus:ring-rose-500 focus:border-rose-500 text-sm font-mono font-bold text-stone-900 transition-all"
-              />
-            </div>
+          <div>
+            <label className="block text-[11px] font-bold text-stone-700 uppercase tracking-wider mb-1">
+              Surname / અટક *
+            </label>
+            <input
+              type="text"
+              value={surname}
+              onChange={(e) => setSurname(e.target.value)}
+              required
+              className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-300 focus:bg-white rounded-xl focus:ring-2 focus:ring-rose-500 focus:border-rose-500 text-sm font-semibold text-stone-900 transition-all"
+            />
           </div>
 
-          {/* Couple Direct Mobile Numbers (Husband & Wife) */}
+          {/* Couple Mobile Numbers (Strictly Husband & Wife - No 3rd Redundant Box) */}
           <div className="bg-stone-50/80 border border-stone-200/90 rounded-2xl p-3.5 space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-extrabold text-stone-800 uppercase tracking-wider">
-                Individual Mobile Numbers (H &amp; W)
+                Couple Mobile Numbers (Husband &amp; Wife)
               </span>
               <span className="text-[10px] text-stone-500 font-medium">
-                Enables separate calling &amp; WhatsApp actions
+                Choose which number receives the official WhatsApp Pass
               </span>
             </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[10px] font-bold text-stone-600 uppercase tracking-wider mb-1 flex items-center justify-between">
-                  <span>Partner 1 / Husband Mobile</span>
-                  <span className="text-[9px] font-mono font-bold text-rose-700 bg-rose-50 px-1 rounded">H</span>
-                </label>
+              {/* Partner 1 / Husband Mobile */}
+              <div
+                className={`p-2.5 rounded-xl border transition-all ${
+                  primaryContact === 'husband'
+                    ? 'bg-white border-emerald-500 shadow-xs ring-1 ring-emerald-300'
+                    : 'bg-white/70 border-stone-200'
+                }`}
+              >
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-[10px] font-bold text-stone-700 uppercase tracking-wider flex items-center gap-1.5">
+                    <span className="text-[9px] font-mono font-bold text-rose-700 bg-rose-50 px-1 rounded">H</span>
+                    <span>Husband Mobile</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setPrimaryContact('husband')}
+                    className={`text-[9px] font-bold px-1.5 py-0.5 rounded cursor-pointer transition-colors ${
+                      primaryContact === 'husband'
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-stone-200 text-stone-600 hover:bg-stone-300'
+                    }`}
+                  >
+                    {primaryContact === 'husband' ? '✓ Primary WhatsApp' : 'Set as WhatsApp'}
+                  </button>
+                </div>
                 <input
                   type="tel"
                   value={husbandPhone}
                   onChange={(e) => setHusbandPhone(e.target.value)}
-                  placeholder="Husband 10-digit mobile"
-                  className="w-full px-3 py-2 bg-white border border-stone-300 focus:bg-white rounded-xl focus:ring-2 focus:ring-rose-500 focus:border-rose-500 text-xs font-mono font-bold text-stone-900 transition-all"
+                  placeholder="10-digit mobile"
+                  className="w-full px-3 py-2 bg-stone-50 border border-stone-300 focus:bg-white rounded-lg focus:ring-2 focus:ring-rose-500 focus:border-rose-500 text-xs font-mono font-bold text-stone-900 transition-all"
                 />
               </div>
 
-              <div>
-                <label className="block text-[10px] font-bold text-stone-600 uppercase tracking-wider mb-1 flex items-center justify-between">
-                  <span>Partner 2 / Wife Mobile</span>
-                  <span className="text-[9px] font-mono font-bold text-rose-700 bg-rose-50 px-1 rounded">W</span>
-                </label>
+              {/* Partner 2 / Wife Mobile */}
+              <div
+                className={`p-2.5 rounded-xl border transition-all ${
+                  primaryContact === 'wife'
+                    ? 'bg-white border-emerald-500 shadow-xs ring-1 ring-emerald-300'
+                    : 'bg-white/70 border-stone-200'
+                }`}
+              >
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-[10px] font-bold text-stone-700 uppercase tracking-wider flex items-center gap-1.5">
+                    <span className="text-[9px] font-mono font-bold text-rose-700 bg-rose-50 px-1 rounded">W</span>
+                    <span>Wife Mobile</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setPrimaryContact('wife')}
+                    className={`text-[9px] font-bold px-1.5 py-0.5 rounded cursor-pointer transition-colors ${
+                      primaryContact === 'wife'
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-stone-200 text-stone-600 hover:bg-stone-300'
+                    }`}
+                  >
+                    {primaryContact === 'wife' ? '✓ Primary WhatsApp' : 'Set as WhatsApp'}
+                  </button>
+                </div>
                 <input
                   type="tel"
                   value={wifePhone}
                   onChange={(e) => setWifePhone(e.target.value)}
-                  placeholder="Wife 10-digit mobile"
-                  className="w-full px-3 py-2 bg-white border border-stone-300 focus:bg-white rounded-xl focus:ring-2 focus:ring-rose-500 focus:border-rose-500 text-xs font-mono font-bold text-stone-900 transition-all"
+                  placeholder="10-digit mobile"
+                  className="w-full px-3 py-2 bg-stone-50 border border-stone-300 focus:bg-white rounded-lg focus:ring-2 focus:ring-rose-500 focus:border-rose-500 text-xs font-mono font-bold text-stone-900 transition-all"
                 />
               </div>
             </div>

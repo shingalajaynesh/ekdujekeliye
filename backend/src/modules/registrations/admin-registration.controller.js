@@ -1470,10 +1470,18 @@ export const updateSubmission = async (req, res) => {
       updateData.surname = updateData.surname.trim();
     }
 
-    // 2. Synchronize direct Husband and Wife phone numbers
+    // 2. Synchronize direct Husband and Wife phone numbers and primary contact
+    if (updateData.primaryContact && ['husband', 'wife'].includes(updateData.primaryContact)) {
+      updateData.primaryContact = updateData.primaryContact;
+    }
+
+    let resolvedHPhone = null;
+    let resolvedWPhone = null;
+
     if (updateData.husbandPhone !== undefined || updateData.husbandMobile !== undefined) {
       const cleanHPhone = String(updateData.husbandPhone || updateData.husbandMobile || '').replace(/\D/g, '').slice(-10);
       if (cleanHPhone) {
+        resolvedHPhone = cleanHPhone;
         updateData['husband.phone'] = cleanHPhone;
         updateData['husband.normalizedPhone'] = `+91${cleanHPhone}`;
       }
@@ -1483,6 +1491,7 @@ export const updateSubmission = async (req, res) => {
     if (updateData.wifePhone !== undefined || updateData.wifeMobile !== undefined) {
       const cleanWPhone = String(updateData.wifePhone || updateData.wifeMobile || '').replace(/\D/g, '').slice(-10);
       if (cleanWPhone) {
+        resolvedWPhone = cleanWPhone;
         updateData['wife.phone'] = cleanWPhone;
         updateData['wife.normalizedPhone'] = `+91${cleanWPhone}`;
       }
@@ -1493,6 +1502,13 @@ export const updateSubmission = async (req, res) => {
       const cleanPrimary = String(updateData.phoneNumber).replace(/\D/g, '').slice(-10);
       if (cleanPrimary) {
         updateData.phoneNumber = cleanPrimary;
+      }
+    } else {
+      const chosenPrimary = updateData.primaryContact || existing.primaryContact || 'husband';
+      if (chosenPrimary === 'wife' && (resolvedWPhone || existing.wife?.phone)) {
+        updateData.phoneNumber = resolvedWPhone || existing.wife?.phone;
+      } else if (resolvedHPhone || existing.husband?.phone) {
+        updateData.phoneNumber = resolvedHPhone || existing.husband?.phone;
       }
     }
 
