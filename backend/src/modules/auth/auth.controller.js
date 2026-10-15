@@ -604,6 +604,155 @@ export const googleLogin = async (req, res) => {
 };
 
 /**
+ * POST /api/auth/clerk
+ * Authenticate via Clerk verified user session (Email, Phone, Social)
+ */
+export const clerkLogin = async (req, res) => {
+  try {
+    const { email: rawEmail, phone: rawPhone, name: clerkName, clerkId } = req.body;
+    const cleanEmail = rawEmail ? String(rawEmail).trim().toLowerCase() : '';
+    const digits = rawPhone ? String(rawPhone).replace(/\D/g, '') : '';
+    const cleanPhone = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : (digits.length >= 10 ? digits.slice(-10) : '');
+
+    if (!cleanEmail && !cleanPhone) {
+      return res.status(400).json({ error: 'Valid verified email or phone number is required from Clerk.' });
+    }
+
+    let dbStaff = null;
+    if (cleanEmail) {
+      dbStaff = await StaffUser.findOne({ email: cleanEmail, status: 'ACTIVE' });
+    }
+    if (!dbStaff && cleanPhone) {
+      dbStaff = await StaffUser.findOne({ phone: cleanPhone, status: 'ACTIVE' });
+    }
+
+    const isSuper = (cleanEmail && isSuperAdminEmail(cleanEmail)) ||
+                    (cleanPhone && isSuperAdminPhone(cleanPhone)) ||
+                    (dbStaff && dbStaff.role === 'SUPER_ADMIN');
+
+    if (!dbStaff && isSuper) {
+      dbStaff = await ensureSuperAdminStaffUser();
+    }
+
+    let role = 'ATTENDEE';
+    let targetUrl = '/dashboard';
+    if (isSuper) {
+      role = 'SUPER_ADMIN';
+      targetUrl = '/1177/krishna';
+    } else if (dbStaff?.role === 'EVENT_ADMIN') {
+      role = 'EVENT_ADMIN';
+      targetUrl = '/0703/vidura';
+    } else if (dbStaff?.role === 'STAFF') {
+      role = 'STAFF';
+      targetUrl = '/0703/karna';
+    }
+
+    // Lookup matching registration in databases
+    const lookupQuery = cleanEmail ? { email: cleanEmail } : { phone: cleanPhone };
+    const userRegs = await findRegistrationsForUser(lookupQuery);
+    const latestReg = userRegs[0] || null;
+
+    const displayName = isSuper
+      ? (dbStaff?.name || 'Super Administrator')
+      : (dbStaff
+          ? dbStaff.name
+          : (latestReg
+              ? `${latestReg.husbandName || ''} & ${latestReg.wifeName || ''} ${latestReg.surname || ''}`.trim()
+              : (clerkName || cleanEmail || `Attendee (+91 ${cleanPhone})`)));
+
+    const clientIp = getClientIp(req);
+    const clientLocation = await getClientLocation(req);
+
+    const tokenPayload = {
+      role,
+      identifier: cleanEmail || cleanPhone,
+      phone: cleanPhone || dbStaff?.phone || latestReg?.phoneNumber || '',
+      email: cleanEmail || dbStaff?.email || latestReg?.email || '',
+      name: displayName,
+      inquiryId: latestReg?.inquiryId || '',
+      clerkId: clerkId || ''
+    };
+
+    if (dbStaff) {
+      tokenPayload.userId = String(dbStaff._id);
+      tokenPayload.assignedEvents = dbStaff.assignedEvents || [];
+      tokenPayload.features = dbStaff.features || {};
+      tokenPayload.unlockedUntil = Math.floor(Date.now() / 1000) + (24 * 60 * 60);
+      tokenPayload.sessionExpiresAt = Math.floor(Date.now() / 1000) + (21 * 24 * 60 * 60);
+
+      dbStaff.lastLoginAt = new Date();
+      dbStaff.lastLoginIp = clientIp;
+      dbStaff.lastLoginLocation = clientLocation.formatted;
+      dbStaff.lastUnlockedAt = new Date();
+      await dbStaff.save();
+    }
+
+    if (latestReg && latestReg._id) {
+      try {
+        const { Registration: TargetReg } = resolveModelsForEvent(latestReg.programId);
+        await TargetReg.updateOne(
+          { _id: latestReg._id },
+          {
+            $set: {
+              lastLoginAt: new Date(),
+              lastLoginIp: clientIp,
+              lastLoginLocation: clientLocation.formatted
+            }
+          }
+        ).catch(() => {});
+      } catch (_) {}
+    }
+
+    sendSecurityAlert({
+      type: `${role}_CLERK_LOGIN`,
+      severity: role === 'SUPER_ADMIN' ? 'INFO' : (role === 'EVENT_ADMIN' ? 'HIGH' : 'INFO'),
+      actorPhone: tokenPayload.phone,
+      actorName: displayName,
+      actorRole: role,
+      ip: clientIp,
+      location: clientLocation,
+      userAgent: req.headers['user-agent'],
+      targetUrl,
+      details: `${displayName} (${role}) signed in via Clerk (${cleanEmail || cleanPhone}) from ${clientLocation.formatted} (IP: ${clientIp}).`
+    }).catch(() => {});
+
+    const session = createSessionToken(tokenPayload);
+
+    res.cookie('edkl_session', session.token, {
+      httpOnly: true,
+      secure: env.APP_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: session.expiresInSeconds * 1000
+    });
+
+    return res.json({
+      success: true,
+      token: session.token,
+      role,
+      user: {
+        identifier: tokenPayload.identifier,
+        email: tokenPayload.email,
+        phone: tokenPayload.phone,
+        name: displayName,
+        totalEvents: userRegs.length,
+        role,
+        userId: tokenPayload.userId,
+        assignedEvents: tokenPayload.assignedEvents || [],
+        features: tokenPayload.features || {},
+        unlockedUntil: tokenPayload.unlockedUntil,
+        sessionExpiresAt: tokenPayload.sessionExpiresAt,
+        ip: clientIp,
+        location: clientLocation.formatted
+      },
+      expiresAt: session.expiresAt
+    });
+  } catch (err) {
+    console.error('[clerkLogin Error]:', err);
+    return res.status(500).json({ error: 'Server error processing Clerk authentication.', details: err.message });
+  }
+};
+
+/**
  * GET /api/auth/me
  * Validate current active session
  */

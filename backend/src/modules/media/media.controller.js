@@ -80,7 +80,7 @@ const ALLOWED_PAYMENT_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'applica
  * No phone, email, name, or R2 credentials.
  */
 function signUploadSessionToken(payload) {
-  const secret = env.JWT_SECRET || env.ADMIN_PASSWORD || 'edkl_upload_session_secret_key';
+  const secret = env.STAFF_SESSION_SECRET || env.JWT_SECRET || 'edkl_upload_session_secret_key';
   const payloadStr = `${payload.version}:${payload.purpose}:${payload.eventId}:${payload.registrationSessionId}:${payload.mediaType}:${payload.nonce}:${payload.expiresAt}`;
   const sig = crypto.createHmac('sha256', secret).update(payloadStr).digest('hex');
   return Buffer.from(JSON.stringify({ ...payload, sig })).toString('base64url');
@@ -100,7 +100,7 @@ function verifyUploadSessionToken(token) {
       return null;
     }
 
-    const secret = env.JWT_SECRET || env.ADMIN_PASSWORD || 'edkl_upload_session_secret_key';
+    const secret = env.STAFF_SESSION_SECRET || env.JWT_SECRET || 'edkl_upload_session_secret_key';
     const payloadStr = `${version}:${purpose}:${eventId}:${registrationSessionId}:${mediaType}:${nonce}:${expiresAt}`;
     const expectedSig = crypto.createHmac('sha256', secret).update(payloadStr).digest('hex');
 

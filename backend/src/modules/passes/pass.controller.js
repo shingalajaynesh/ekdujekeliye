@@ -113,14 +113,11 @@ export async function getPassDetails(req, res) {
     const sessionCandidate = bearerToken || cookieToken || (req.query?.auth_token ? String(req.query.auth_token).trim() : '');
 
     if (sessionCandidate) {
-      if (sessionCandidate === env.ADMIN_PASSWORD || sessionCandidate === env.SUPER_ADMIN_PASSWORD || sessionCandidate === env.STAFF_PASSWORD) {
-        isAuthorized = true;
-      } else {
-        const decoded = verifySessionToken(sessionCandidate);
-        if (decoded) {
-          if (['SUPER_ADMIN', 'EVENT_ADMIN', 'STAFF'].includes(decoded.role)) {
-            isAuthorized = true;
-          } else if (decoded.role === 'ATTENDEE') {
+      const decoded = verifySessionToken(sessionCandidate);
+      if (decoded) {
+        if (['SUPER_ADMIN', 'EVENT_ADMIN', 'STAFF'].includes(decoded.role)) {
+          isAuthorized = true;
+        } else if (decoded.role === 'ATTENDEE') {
             const cleanUserPhone = String(decoded.phone || decoded.identifier || '').replace(/\D/g, '').slice(-10);
             const cleanUserEmail = decoded.email ? decoded.email.trim().toLowerCase() : '';
 
@@ -178,7 +175,6 @@ export async function getPassDetails(req, res) {
             }
           }
         }
-      }
       if (isAuthorized && typeof sessionCandidate === 'string' && sessionCandidate.startsWith('eyJ')) {
         issuedSessionToken = sessionCandidate;
       }

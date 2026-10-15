@@ -61,14 +61,8 @@ export function validateSystemConfiguration(config, { isProduction = false } = {
   }
 
   // 4. Session & Authentication Secrets
-  if (!config.ADMIN_PASSWORD) {
-    errors.push('ADMIN_PASSWORD is required for administrative endpoints.');
-  }
-  if (!config.SUPER_ADMIN_PASSWORD) {
-    errors.push('SUPER_ADMIN_PASSWORD is required for super-admin endpoints.');
-  }
-  if (config.ADMIN_PASSWORD && config.SUPER_ADMIN_PASSWORD && config.ADMIN_PASSWORD === config.SUPER_ADMIN_PASSWORD) {
-    warnings.push('ADMIN_PASSWORD and SUPER_ADMIN_PASSWORD should not be identical.');
+  if (!config.STAFF_SESSION_SECRET) {
+    errors.push('STAFF_SESSION_SECRET is required to sign authenticated session tokens.');
   }
 
   // 5. WhatsApp Provider Completeness

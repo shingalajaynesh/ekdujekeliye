@@ -357,7 +357,9 @@ export const requireArchiveWorkerAuth = (req, res, next) => {
 
   const token = authHeader.replace(/^Bearer\s+/i, '').trim();
 
-  if (token && ((env.ARCHIVE_WORKER_SECRET && token === env.ARCHIVE_WORKER_SECRET) || token === env.SUPER_ADMIN_PASSWORD)) {
+  const isSuperAdminToken = verifySessionToken(token)?.role === 'SUPER_ADMIN';
+
+  if (token && ((env.ARCHIVE_WORKER_SECRET && token === env.ARCHIVE_WORKER_SECRET) || isSuperAdminToken)) {
     req.worker = { type: 'ARCHIVE_WORKER', authenticated: true };
     return next();
   }
@@ -372,9 +374,10 @@ export const requireBackupWorkerAuth = (req, res, next) => {
   }
 
   const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+  const isSuperAdminToken = verifySessionToken(token)?.role === 'SUPER_ADMIN';
 
   // Strictly dedicated to BACKUP_WORKER_SECRET (or Super Admin manual trigger)
-  if (token && ((env.BACKUP_WORKER_SECRET && token === env.BACKUP_WORKER_SECRET) || token === env.SUPER_ADMIN_PASSWORD)) {
+  if (token && ((env.BACKUP_WORKER_SECRET && token === env.BACKUP_WORKER_SECRET) || isSuperAdminToken)) {
     req.worker = { type: 'BACKUP_WORKER', authenticated: true };
     return next();
   }

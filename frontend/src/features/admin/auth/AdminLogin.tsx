@@ -7,6 +7,7 @@ import { authApi } from '../../../services/authApi';
 import { useAdmin } from '../context/AdminContext';
 import { ShieldCheckIcon, AlertTriangleIcon, WhatsappIcon, FingerprintIcon, InfoIcon } from '../../../components/Icons';
 import { QuickUnlockModal } from './QuickUnlockModal';
+import { ClerkAuthEmbed } from '../../../components/auth/ClerkAuthEmbed';
 import toast from 'react-hot-toast';
 
 interface AdminLoginProps {
@@ -262,33 +263,46 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
   };
 
   return (
-    <div className="min-h-screen bg-slate-50/50 flex flex-col justify-between items-center p-4 sm:p-6 relative select-none font-sans text-slate-900">
-      {/* Top Header */}
-      <header className="w-full max-w-md pt-4 sm:pt-6 flex items-center justify-between z-10">
-        <Link href="/" className="inline-flex items-center gap-2 text-slate-900 hover:text-slate-700 transition-colors">
-          <div className="w-8 h-8 rounded-xl bg-slate-900 flex items-center justify-center font-serif font-black text-white text-xs">
-            ED
-          </div>
-          <span className="font-serif font-bold text-sm tracking-tight text-slate-900">Ek Duje Ke Liye</span>
+    <div className="min-h-screen bg-[#FAF9F6] text-slate-900 flex flex-col justify-between items-center p-4 sm:p-6 relative overflow-hidden font-sans select-none">
+      {/* Background Subtle Glows */}
+      <div className="absolute top-[-10%] left-1/2 -translate-x-1/2 w-[600px] h-[350px] bg-gradient-to-b from-rose-200/40 via-amber-100/30 to-transparent rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute bottom-[-10%] left-1/2 -translate-x-1/2 w-[500px] h-[300px] bg-gradient-to-t from-rose-100/30 via-transparent to-transparent rounded-full blur-2xl pointer-events-none" />
+
+      {/* Top Header Branding */}
+      <header className="w-full max-w-lg pt-4 sm:pt-6 flex items-center justify-between z-10">
+        <Link href="/" className="flex items-center gap-2.5">
+          <Image src="/logo.png" alt="Ek Duje Ke Liye Logo" width={36} height={36} className="h-8 sm:h-9 w-auto object-contain" />
+          <span className="font-extrabold text-slate-900 text-sm tracking-tight hidden sm:inline">
+            Ek Duje Ke Liye
+          </span>
         </Link>
-        <span className="text-[10px] uppercase font-mono font-bold tracking-wider px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
-          Internal Portal
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-lg bg-purple-50 border border-purple-200 text-purple-900 tracking-wider">
+            {isExplicitSuper ? 'Administrator Portal' : isStaffPortal ? 'Staff Gate Portal' : 'Admin Operations'}
+          </span>
+          <span className="text-[10px] font-mono font-bold text-slate-400 bg-slate-100 px-2 py-1 rounded-md">
+            {isExplicitSuper ? '/1177/krishna' : isStaffPortal ? '/0703/karna' : '/0703/vidura'}
+          </span>
+        </div>
       </header>
 
       {/* Central Login Card */}
-      <main className="max-w-md w-full my-auto z-10 py-6">
-        <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-xl shadow-slate-200/50 space-y-6">
+      <main className="max-w-lg w-full my-auto z-10 py-6 space-y-6">
+        <div className="bg-white/95 backdrop-blur-xl border border-stone-200/90 rounded-3xl p-5 sm:p-8 shadow-2xl shadow-rose-900/5 space-y-6">
           {/* Brand & Heading */}
           <div className="text-center space-y-2">
-            <div className="inline-flex p-3 rounded-2xl bg-slate-100 border border-slate-200 text-slate-800 shadow-xs mb-1">
-              <ShieldCheckIcon className="w-6 h-6" />
+            <div className="inline-flex p-3 rounded-2xl bg-purple-50 border border-purple-200 text-purple-700 shadow-xs mb-1">
+              <ShieldCheckIcon className="w-7 h-7" />
             </div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              {isExplicitSuper ? 'Administrator Login' : isStaffPortal ? 'Staff Operations Login' : 'Event Operations Login'}
+              {isExplicitSuper ? 'Administrator Command' : isStaffPortal ? 'Staff Gate Operations' : 'EDKL EventOS'}
             </h1>
             <p className="text-xs text-slate-500 font-medium">
-              Enter your registered email or mobile to continue.
+              {isExplicitSuper
+                ? 'Master Multi-Event System Control & Permission Switchboard'
+                : isStaffPortal
+                  ? 'Mega Event Gate Scanner & Attendee Check-In'
+                  : 'Event Operations, Registrations & Financial Command Center'}
             </p>
           </div>
 
@@ -298,45 +312,47 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
               <button
                 type="button"
                 onClick={() => setShowQuickUnlock(true)}
-                className="w-full py-3 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs sm:text-sm rounded-2xl border border-slate-200 flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-[0.99]"
+                className="w-full py-3 bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-xs sm:text-sm rounded-2xl border border-stone-200 flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-[0.99]"
               >
-                <FingerprintIcon className="w-4 h-4 text-slate-700" />
+                <FingerprintIcon className="w-4 h-4 text-stone-700" />
                 <span>Fast 1-Touch Face ID / PIN</span>
               </button>
 
               <div className="relative flex py-1 items-center">
-                <div className="flex-grow border-t border-slate-200"></div>
-                <span className="flex-shrink mx-3 text-slate-400 text-[10px] font-bold uppercase tracking-wider">
+                <div className="flex-grow border-t border-stone-200"></div>
+                <span className="flex-shrink mx-3 text-stone-400 text-[10px] font-bold uppercase tracking-wider">
                   or sign in below
                 </span>
-                <div className="flex-grow border-t border-slate-200"></div>
+                <div className="flex-grow border-t border-stone-200"></div>
               </div>
             </div>
           )}
 
-          {/* Channel Selector: Email vs WhatsApp */}
-          <div className="flex rounded-2xl bg-slate-100 p-1 border border-slate-200">
-            <button
-              type="button"
-              onClick={() => { setAuthChannel('email'); setOtpStep(false); }}
-              className={`flex-1 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
-                authChannel === 'email'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-900'
-              }`}
-            >
-              Email ID
-            </button>
+          {/* Channel Selector: WhatsApp vs Clerk */}
+          <div className="flex rounded-2xl bg-stone-100/90 p-1 border border-stone-200/60">
             <button
               type="button"
               onClick={() => { setAuthChannel('phone'); setOtpStep(false); }}
-              className={`flex-1 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
                 authChannel === 'phone'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-900'
+                  ? 'bg-white text-emerald-700 shadow-sm'
+                  : 'text-stone-500 hover:text-stone-900'
               }`}
             >
-              WhatsApp OTP
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span>WhatsApp OTP</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => { setAuthChannel('email'); setOtpStep(false); }}
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                authChannel === 'email'
+                  ? 'bg-white text-rose-700 shadow-sm'
+                  : 'text-stone-500 hover:text-stone-900'
+              }`}
+            >
+              <span className="w-2 h-2 rounded-full bg-rose-600" />
+              <span>Email / Clerk</span>
             </button>
           </div>
 
@@ -350,146 +366,142 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
 
           {/* SIGN-IN FORM */}
           <div>
-            {!otpStep ? (
-              <form onSubmit={handleSendOtp} className="space-y-4">
-                {authChannel === 'email' ? (
-                  <div>
-                    <label className="block text-[11px] font-extrabold text-slate-700 uppercase tracking-wider mb-1.5">
-                      Registered Email Address
-                    </label>
-                    <input
-                      type="email"
-                      required
-                      autoFocus
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="name@example.com"
-                      className="w-full px-4 py-3 bg-slate-50/70 border border-slate-300 focus:bg-white focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 rounded-2xl text-slate-900 text-sm font-semibold outline-none transition-all placeholder:text-slate-400 placeholder:font-normal"
-                    />
-                    <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
-                      A 6-digit verification code will be sent to your email.
-                    </p>
-                  </div>
+            {authChannel === 'email' ? (
+              <div className="py-2">
+                <ClerkAuthEmbed
+                  redirectTarget={
+                    isExplicitSuper
+                      ? '/1177/krishna'
+                      : isStaffPortal
+                        ? '/0703/karna'
+                        : '/0703/vidura'
+                  }
+                />
+              </div>
+            ) : (
+              <div>
+                {!otpStep ? (
+                  <form onSubmit={handleSendOtp} className="space-y-4">
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-stone-700 mb-1.5">
+                        Registered Mobile Number
+                      </label>
+                      <div className="relative rounded-2xl shadow-xs">
+                        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                          <span className="text-stone-500 font-bold text-sm bg-stone-100 px-2 py-1 rounded-lg border border-stone-200/80">
+                            🇮🇳 +91
+                          </span>
+                        </div>
+                        <input
+                          type="tel"
+                          required
+                          autoFocus
+                          maxLength={10}
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
+                          placeholder="Enter 10-digit mobile number"
+                          className="block w-full pl-24 pr-4 py-3.5 bg-stone-50/50 border border-stone-300 rounded-2xl text-stone-900 text-base font-semibold placeholder:text-stone-400 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-600 transition-all font-mono"
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={loading || phone.replace(/\D/g, '').length !== 10}
+                      className="w-full flex justify-center items-center py-3.5 px-4 text-white font-bold text-sm uppercase tracking-wider rounded-2xl shadow-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 shadow-emerald-600/20 disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
+                    >
+                      {loading ? (
+                        <span className="inline-flex items-center gap-2">
+                          <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                          </svg>
+                          Sending WhatsApp OTP...
+                        </span>
+                      ) : (
+                        'Send WhatsApp OTP'
+                      )}
+                    </button>
+                  </form>
                 ) : (
-                  <div>
-                    <label className="block text-[11px] font-extrabold text-slate-700 uppercase tracking-wider mb-1.5">
-                      Registered Mobile Number
-                    </label>
-                    <div className="relative flex items-center">
-                      <span className="absolute left-4 text-sm font-bold text-slate-400 pointer-events-none">
-                        +91
-                      </span>
-                      <input
-                        type="tel"
-                        required
-                        autoFocus
-                        maxLength={10}
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
-                        placeholder="Enter 10-digit mobile number"
-                        className="w-full pl-14 pr-4 py-3 bg-slate-50/70 border border-slate-300 focus:bg-white focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 rounded-2xl text-slate-900 font-mono text-base font-bold outline-none transition-all placeholder:text-slate-400 placeholder:font-normal"
-                      />
+                  <div className="space-y-4">
+                    <div className="text-center space-y-1">
+                      <p className="text-xs font-bold text-stone-800">
+                        Enter the 6-digit WhatsApp code sent to:
+                      </p>
+                      <p className="text-xs font-mono font-black text-emerald-700">
+                        +91 {phone.replace(/\D/g, '').slice(-10)}
+                      </p>
+                    </div>
+
+                    {/* 6-Digit Code Inputs */}
+                    <div className="flex justify-between gap-1.5 sm:gap-2.5">
+                      {otpDigits.map((digit, idx) => (
+                        <input
+                          key={idx}
+                          ref={(el) => { otpInputRefs.current[idx] = el; }}
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={1}
+                          value={digit}
+                          onChange={(e) => handleOtpDigitChange(idx, e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Backspace' && !otpDigits[idx] && idx > 0) {
+                              otpInputRefs.current[idx - 1]?.focus();
+                            }
+                          }}
+                          className="w-9 sm:w-11 md:w-12 h-12 sm:h-14 text-center text-lg sm:text-xl font-mono font-black bg-stone-50 border border-stone-300 focus:bg-white focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/30 rounded-xl sm:rounded-2xl outline-none transition-all text-stone-900"
+                        />
+                      ))}
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={loading || otpDigits.join('').length !== 6}
+                      onClick={() => handleVerifyOtp()}
+                      className="w-full flex justify-center items-center py-3.5 px-4 text-white font-bold text-sm uppercase tracking-wider rounded-2xl shadow-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 shadow-emerald-600/20 disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
+                    >
+                      {loading ? (
+                        <span className="inline-flex items-center gap-2">
+                          <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                          </svg>
+                          Verifying Session...
+                        </span>
+                      ) : (
+                        'Verify & Continue'
+                      )}
+                    </button>
+
+                    <div className="flex items-center justify-between pt-2 text-xs font-bold">
+                      <button
+                        type="button"
+                        onClick={() => { setOtpStep(false); setOtpDigits(['', '', '', '', '', '']); }}
+                        className="text-stone-500 hover:text-rose-700 transition-colors cursor-pointer"
+                      >
+                        ← Change phone number
+                      </button>
+                      <button
+                        type="button"
+                        disabled={resendCooldown > 0 || loading}
+                        onClick={handleSendOtp}
+                        className="text-emerald-700 hover:text-emerald-900 disabled:opacity-40 transition-colors cursor-pointer"
+                      >
+                        {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend Code'}
+                      </button>
                     </div>
                   </div>
                 )}
-
-                <button
-                  type="submit"
-                  disabled={loading || (authChannel === 'email' ? !email.includes('@') : phone.replace(/\D/g, '').length !== 10)}
-                  className="w-full py-3.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-extrabold text-xs sm:text-sm rounded-2xl shadow-md cursor-pointer transition-all active:scale-[0.99] flex items-center justify-center gap-2"
-                >
-                  {loading ? (
-                    <>
-                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      <span>Sending Verification Code...</span>
-                    </>
-                  ) : (
-                    <span>Send Verification Code →</span>
-                  )}
-                </button>
-              </form>
-            ) : (
-              <div className="space-y-4">
-                <div className="text-center space-y-1">
-                  <p className="text-xs font-bold text-slate-800">
-                    Enter the 6-digit code sent to:
-                  </p>
-                  <p className="text-xs font-mono font-black text-slate-900">
-                    {authChannel === 'email' ? email : `+91 ${phone.replace(/\D/g, '').slice(-10)}`}
-                  </p>
-                </div>
-
-                {/* 6-Digit Code Inputs */}
-                <div className="flex justify-center gap-1.5 sm:gap-2.5">
-                  {otpDigits.map((digit, idx) => (
-                    <input
-                      key={idx}
-                      ref={(el) => { otpInputRefs.current[idx] = el; }}
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={1}
-                      value={digit}
-                      onChange={(e) => handleOtpDigitChange(idx, e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Backspace' && !otpDigits[idx] && idx > 0) {
-                          otpInputRefs.current[idx - 1]?.focus();
-                        }
-                      }}
-                      className="w-9 sm:w-11 md:w-12 h-12 sm:h-14 text-center text-lg sm:text-xl font-mono font-black bg-slate-50 border border-slate-300 focus:bg-white focus:border-slate-900 rounded-xl outline-none transition-all"
-                    />
-                  ))}
-                </div>
-
-                <button
-                  type="button"
-                  disabled={loading || otpDigits.join('').length !== 6}
-                  onClick={() => handleVerifyOtp()}
-                  className="w-full py-3.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-extrabold text-xs sm:text-sm rounded-2xl shadow-md cursor-pointer transition-all active:scale-[0.99] flex items-center justify-center gap-2"
-                >
-                  {loading ? (
-                    <>
-                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      <span>Verifying Session...</span>
-                    </>
-                  ) : (
-                    <span>Verify & Continue →</span>
-                  )}
-                </button>
-
-                <div className="flex items-center justify-between pt-2 text-xs font-bold">
-                  <button
-                    type="button"
-                    onClick={() => { setOtpStep(false); setOtpDigits(['', '', '', '', '', '']); }}
-                    className="text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
-                  >
-                    ← Change destination
-                  </button>
-                  <button
-                    type="button"
-                    disabled={resendCooldown > 0 || loading}
-                    onClick={handleSendOtp}
-                    className="text-slate-900 hover:text-slate-700 disabled:opacity-40 transition-colors cursor-pointer"
-                  >
-                    {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend Code'}
-                  </button>
-                </div>
               </div>
             )}
           </div>
 
-          {/* Google Sign-in Section */}
-          <div className="pt-2 border-t border-slate-100 text-center space-y-3">
-            <p className="text-[11px] text-slate-500 font-medium">
-              Or sign in with Google:
-            </p>
-            <div id="googleAdminSignInContainer" className="flex justify-center min-h-[44px]" />
-          </div>
-
-          {/* Security Subtext */}
-          <div className="pt-2 border-t border-slate-100 text-center space-y-2">
+          {/* Return link */}
+          <div className="pt-2 border-t border-stone-100 text-center">
             <Link
               href="/"
-              className="inline-block text-xs font-bold text-slate-500 hover:text-slate-900 transition-colors"
+              className="inline-block text-xs font-bold text-stone-500 hover:text-rose-700 transition-colors"
             >
               ← Return to Public Website
             </Link>
@@ -523,7 +535,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
       )}
 
       {/* Footer */}
-      <footer className="w-full max-w-md pb-4 text-center text-[11px] text-slate-400 font-medium z-10">
+      <footer className="w-full max-w-md pb-4 text-center text-[11px] text-stone-400 font-medium z-10">
         &copy; {new Date().getFullYear()} Ek Duje Ke Liye
       </footer>
     </div>

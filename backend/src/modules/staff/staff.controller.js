@@ -71,32 +71,12 @@ async function resolveStaffEvent(id) {
 }
 
 /**
- * Staff Login Endpoint
- * Authenticates using STAFF_PASSWORD (or ADMIN/SUPER_ADMIN passwords)
+ * Staff Login Endpoint (Static passwords permanently disabled)
+ * Authenticates dynamically via WhatsApp Mobile OTP or Clerk session
  */
 export const staffLogin = async (req, res) => {
-  const rawPass = req.body?.password ?? req.body?.passcode;
-  if (!rawPass || typeof rawPass !== 'string') {
-    return res.status(400).json({ error: 'Password is required.' });
-  }
-
-  const cleanPass = rawPass.trim();
-  const isStaff = Boolean(cleanPass && cleanPass === env.STAFF_PASSWORD);
-  const isAdmin = Boolean(env.ADMIN_PASSWORD && cleanPass === env.ADMIN_PASSWORD);
-  const isSuper = Boolean(env.SUPER_ADMIN_PASSWORD && cleanPass === env.SUPER_ADMIN_PASSWORD);
-
-  if (!isStaff && !isAdmin && !isSuper) {
-    return res.status(401).json({ error: 'Invalid staff credentials.' });
-  }
-
-  const role = isSuper ? 'SUPER_ADMIN' : (isAdmin ? 'EVENT_ADMIN' : 'STAFF');
-
-  return res.json({
-    success: true,
-    message: 'Staff authenticated successfully.',
-    token: createStaffSessionToken(role),
-    expiresInSeconds: 8 * 60 * 60,
-    role
+  return res.status(410).json({
+    error: 'Static password login is permanently disabled. Please authenticate via WhatsApp Mobile OTP or Clerk.'
   });
 };
 

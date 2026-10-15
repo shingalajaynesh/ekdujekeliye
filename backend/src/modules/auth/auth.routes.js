@@ -3,6 +3,7 @@ import {
   sendOtp,
   verifyOtp,
   googleLogin,
+  clerkLogin,
   getMe,
   logout
 } from './auth.controller.js';
@@ -17,6 +18,9 @@ authRouter.post('/otp/verify', verifyOtp);
 
 // Google OAuth Login
 authRouter.post('/google', googleLogin);
+
+// Clerk Authentication
+authRouter.post('/clerk', clerkLogin);
 
 // Current Session Info
 authRouter.get('/me', getMe);

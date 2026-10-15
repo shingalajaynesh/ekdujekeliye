@@ -18,9 +18,6 @@ function isInvitationAuthorized(req, cleanInquiryId, reg) {
   const sessionCandidate = bearerToken || cookieToken || (req.query?.auth_token ? String(req.query.auth_token).trim() : '');
 
   if (sessionCandidate) {
-    if (sessionCandidate === env.ADMIN_PASSWORD || sessionCandidate === env.SUPER_ADMIN_PASSWORD || sessionCandidate === env.STAFF_PASSWORD) {
-      return true;
-    }
     const decoded = verifySessionToken(sessionCandidate);
     if (decoded) {
       if (['SUPER_ADMIN', 'EVENT_ADMIN', 'STAFF'].includes(decoded.role)) return true;
