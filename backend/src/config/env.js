@@ -128,6 +128,12 @@ export function isAuthorizedStaffPhone(phone) {
 export const SUPER_ADMIN_PHONE = '8320594829';
 export const SUPER_ADMIN_PHONES = ['8320594829'];
 
+export const SUPER_ADMIN_EMAILS = [
+  'shingala.jaynesh@gmail.com',
+  'programekdujekeliye@gmail.com',
+  'privacy.ekdujekeliye@gmail.com'
+];
+
 /**
  * Check if a phone number is an authoritative Super Admin phone (strictly 8320594829)
  */
@@ -135,6 +141,15 @@ export function isSuperAdminPhone(phone) {
   if (!phone) return false;
   const clean = String(phone).replace(/\D/g, '').slice(-10);
   return clean === SUPER_ADMIN_PHONE;
+}
+
+/**
+ * Check if an email address is an authoritative Super Admin email
+ */
+export function isSuperAdminEmail(email) {
+  if (!email) return false;
+  const clean = String(email).trim().toLowerCase();
+  return SUPER_ADMIN_EMAILS.includes(clean);
 }
 
 /**

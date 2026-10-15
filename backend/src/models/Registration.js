@@ -205,7 +205,10 @@ const RegistrationSchema = new mongoose.Schema({
     cloudinaryFallbackUrl: { type: String, default: null },
     verifiedAt: { type: Date, default: null }
   },
-  testRunId: { type: String, default: null, index: true }
+  testRunId: { type: String, default: null, index: true },
+  lastLoginAt: { type: Date, default: null },
+  lastLoginIp: { type: String, default: null },
+  lastLoginLocation: { type: String, default: null }
 }, {
   collection: 'submission',
   timestamps: true,

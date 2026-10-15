@@ -14,6 +14,7 @@ export async function sendSecurityAlert({
   actorName = '',
   actorRole = '',
   ip = '',
+  location = '',
   userAgent = '',
   targetUrl = '',
   details = ''
@@ -23,6 +24,10 @@ export async function sendSecurityAlert({
     dateStyle: 'medium',
     timeStyle: 'medium'
   }).format(new Date());
+
+  const locationStr = typeof location === 'object' && location !== null
+    ? (location.formatted || `${location.city || ''}, ${location.region || ''}, ${location.country || ''}`.trim())
+    : (String(location || '').trim() || 'Location resolving...');
 
   // 1. Persist to MongoDB AuditLog Collection for full telemetry & audit trails
   try {
@@ -36,6 +41,7 @@ export async function sendSecurityAlert({
         severity,
         actorName,
         actorRole,
+        location: locationStr,
         targetUrl,
         details,
         timestampIST: istTime,
@@ -59,6 +65,7 @@ export async function sendSecurityAlert({
 👤 *User:* ${actorName || 'Unknown'} (+91 ${actorPhone})
 🛡️ *Role:* ${actorRole || 'UNAUTHORIZED'}
 🌐 *IP Address:* ${ip || 'Unknown'}
+📍 *Location:* ${locationStr}
 📱 *Device:* ${(userAgent || 'Unknown').slice(0, 90)}
 🔗 *Target:* ${targetUrl || 'Portal Access'}
 🕒 *Time:* ${istTime} (IST)

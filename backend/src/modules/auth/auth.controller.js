@@ -8,24 +8,120 @@ import {
 } from './auth.service.js';
 import { OtpVerification } from '../../models/OtpVerification.js';
 import { StaffUser } from '../../models/StaffUser.js';
-import { env, isAuthorizedStaffPhone, isAuthorizedAdminPhone, isSuperAdminPhone } from '../../config/env.js';
+import { env, isAuthorizedStaffPhone, isAuthorizedAdminPhone, isSuperAdminPhone, isSuperAdminEmail } from '../../config/env.js';
 import { ensureSuperAdminStaffUser } from '../staff/staffUser.service.js';
 import { sendSecurityAlert } from '../../services/securityAlert.service.js';
+import { sendAuthOtpEmail } from '../../services/email.service.js';
+import { getClientIp, getClientLocation } from '../../utils/geoIp.js';
+import { resolveModelsForEvent } from '../../db/megaEventDb.js';
 import mongoose from 'mongoose';
 
 /**
  * POST /api/auth/otp/send
- * Request 6-digit WhatsApp OTP
+ * Request 6-digit OTP via Email or WhatsApp
  */
 export const sendOtp = async (req, res) => {
   try {
-    const { phone, purpose = 'ATTENDEE_LOGIN' } = req.body;
+    const { phone, email, identifier, purpose = 'ATTENDEE_LOGIN' } = req.body;
 
-    if (!phone) {
-      return res.status(400).json({ error: 'Mobile number is required.' });
+    const rawTarget = String(email || identifier || phone || '').trim();
+    if (!rawTarget) {
+      return res.status(400).json({ error: 'Mobile number or Email address is required.' });
     }
 
-    const digits = String(phone).replace(/\D/g, '');
+    const isEmail = rawTarget.includes('@');
+
+    // --- CHANNEL A: EMAIL AUTHENTICATION ---
+    if (isEmail) {
+      const cleanEmail = rawTarget.toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return res.status(400).json({ error: 'Please enter a valid email address.' });
+      }
+
+      let dbStaff = await StaffUser.findOne({ email: cleanEmail, status: 'ACTIVE' });
+      const isSuper = isSuperAdminEmail(cleanEmail) || (dbStaff && dbStaff.role === 'SUPER_ADMIN');
+
+      if (purpose === 'SUPER_ADMIN_LOGIN') {
+        if (!isSuper) {
+          const clientIp = getClientIp(req);
+          const clientLocation = await getClientLocation(req);
+
+          sendSecurityAlert({
+            type: 'UNAUTHORIZED_SUPER_ADMIN_ACCESS_ATTEMPT',
+            severity: 'CRITICAL',
+            actorPhone: '',
+            actorRole: 'INTRUDER',
+            ip: clientIp,
+            location: clientLocation,
+            userAgent: req.headers['user-agent'],
+            targetUrl: req.originalUrl,
+            details: `Unauthorized email (${cleanEmail}) attempted to request OTP for Super Administrator Portal from ${clientLocation.formatted}.`
+          }).catch(() => {});
+
+          const errorMsg = 'Access Denied: Super Administrator access is strictly reserved for authorized administrator.';
+          return res.status(403).json({ error: errorMsg, message: errorMsg });
+        }
+      } else if (purpose === 'STAFF_LOGIN' || purpose === 'ADMIN_LOGIN') {
+        if (!dbStaff && !isSuper) {
+          const errorMsg = 'This email address is not authorized or registered for Staff or Admin access. Please contact your Administrator to register your account.';
+          return res.status(403).json({ error: errorMsg, message: errorMsg });
+        }
+      }
+
+      // Rate-limit: 45 seconds cooldown
+      const recentOtp = await OtpVerification.findOne({
+        identifier: cleanEmail,
+        purpose,
+        createdAt: { $gte: new Date(Date.now() - 45 * 1000) }
+      }).sort({ createdAt: -1 });
+
+      if (recentOtp) {
+        return res.status(429).json({ error: 'Please wait 45 seconds before requesting another code.' });
+      }
+
+      await OtpVerification.deleteMany({ identifier: cleanEmail, purpose });
+
+      const otp = generateOtp();
+      const otpHash = hashOtp(otp);
+      const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+
+      await OtpVerification.create({
+        identifier: cleanEmail,
+        otpHash,
+        purpose,
+        expiresAt,
+        attempts: 0,
+        maxAttempts: 5
+      });
+
+      const userRegs = await findRegistrationsForUser({ email: cleanEmail });
+      const latestReg = userRegs[0] || null;
+      const recipientName = dbStaff?.name || latestReg?.husbandName || '';
+
+      const dispatchResult = await sendAuthOtpEmail({
+        toEmail: cleanEmail,
+        otp,
+        purpose,
+        recipientName
+      });
+
+      if (!dispatchResult.success) {
+        return res.status(502).json({
+          error: dispatchResult.error || 'Failed to dispatch email verification code.'
+        });
+      }
+
+      const maskedEmail = cleanEmail.replace(/(.{2})(.*)(@.*)/, (_m, p1, p2, p3) => `${p1}***${p3}`);
+      return res.json({
+        success: true,
+        channel: 'EMAIL',
+        message: `A 6-digit verification code was sent to ${maskedEmail}.`,
+        expiresInSeconds: 600
+      });
+    }
+
+    // --- CHANNEL B: WHATSAPP MOBILE OTP ---
+    const digits = String(rawTarget).replace(/\D/g, '');
     const cleanPhone = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
 
     if (cleanPhone.length !== 10 || !/^[6-9]\d{9}$/.test(cleanPhone)) {
@@ -35,23 +131,23 @@ export const sendOtp = async (req, res) => {
     // Strict Authorization: Verify phone number eligibility for privileged roles
     if (purpose === 'SUPER_ADMIN_LOGIN') {
       if (!isSuperAdminPhone(cleanPhone)) {
-        // High Warning Security Alert: Unauthorized attempt to request OTP for Super Admin
+        const clientIp = getClientIp(req);
+        const clientLocation = await getClientLocation(req);
+
         sendSecurityAlert({
           type: 'UNAUTHORIZED_SUPER_ADMIN_ACCESS_ATTEMPT',
           severity: 'CRITICAL',
           actorPhone: cleanPhone,
           actorRole: 'INTRUDER',
-          ip: req.ip || req.headers['x-forwarded-for'],
+          ip: clientIp,
+          location: clientLocation,
           userAgent: req.headers['user-agent'],
           targetUrl: req.originalUrl,
-          details: `Unauthorized mobile number (+91 ${cleanPhone}) attempted to request OTP for Super Administrator Portal.`
+          details: `Unauthorized mobile number (+91 ${cleanPhone}) attempted to request OTP for Super Administrator Portal from ${clientLocation.formatted}.`
         }).catch(() => {});
 
         const errorMsg = 'Access Denied: Super Administrator access is strictly reserved for +91 8320594829.';
-        return res.status(403).json({
-          error: errorMsg,
-          message: errorMsg
-        });
+        return res.status(403).json({ error: errorMsg, message: errorMsg });
       }
     } else if (purpose === 'STAFF_LOGIN' || purpose === 'ADMIN_LOGIN') {
       const dbStaff = await StaffUser.findOne({ phone: cleanPhone, status: 'ACTIVE' });
@@ -59,16 +155,13 @@ export const sendOtp = async (req, res) => {
       const isEnvAdmin = isAuthorizedAdminPhone(cleanPhone);
       if (!dbStaff && !isEnvStaff && !isEnvAdmin) {
         const errorMsg = 'This mobile number is not authorized or registered for Staff or Admin access. Please contact your Administrator to register your account.';
-        return res.status(403).json({
-          error: errorMsg,
-          message: errorMsg
-        });
+        return res.status(403).json({ error: errorMsg, message: errorMsg });
       }
     }
 
     const normalizedIdentifier = `91${cleanPhone}`;
 
-    // Rate-limit: Check if an active OTP was already generated in the last 45 seconds
+    // Rate-limit: 45 seconds
     const recentOtp = await OtpVerification.findOne({
       identifier: normalizedIdentifier,
       purpose,
@@ -76,16 +169,10 @@ export const sendOtp = async (req, res) => {
     }).sort({ createdAt: -1 });
 
     if (recentOtp) {
-      return res.status(429).json({
-        error: 'Please wait 45 seconds before requesting another OTP.'
-      });
+      return res.status(429).json({ error: 'Please wait 45 seconds before requesting another OTP.' });
     }
 
-    // Invalidate prior pending OTPs for this phone & purpose
-    await OtpVerification.deleteMany({
-      identifier: normalizedIdentifier,
-      purpose
-    });
+    await OtpVerification.deleteMany({ identifier: normalizedIdentifier, purpose });
 
     const otp = generateOtp();
     const otpHash = hashOtp(otp);
@@ -104,17 +191,16 @@ export const sendOtp = async (req, res) => {
 
     if (!dispatchResult.success) {
       return res.status(502).json({
-        error: dispatchResult.error || 'Failed to dispatch WhatsApp verification code. Please check that WhatsApp is active on this phone number.'
+        error: 'WhatsApp verification is currently unavailable. Please sign in using your Email ID or Google Sign-In.'
       });
     }
 
-    const responsePayload = {
+    return res.json({
       success: true,
+      channel: 'WHATSAPP',
       message: `A 6-digit verification code was sent to WhatsApp (+${normalizedIdentifier.replace(/(\d{2})(\d{4})\d{4}(\d{2})/, '$1 $2****$3')}).`,
       expiresInSeconds: 600
-    };
-
-    return res.json(responsePayload);
+    });
   } catch (err) {
     console.error('[sendOtp Error]:', err);
     return res.status(500).json({ error: 'Server error sending verification code.', details: err.message });
@@ -123,14 +209,15 @@ export const sendOtp = async (req, res) => {
 
 /**
  * POST /api/auth/otp/verify
- * Verify OTP and issue 21-day JWT Session Token
+ * Verify OTP and issue 21-day JWT Session Token (Email & WhatsApp Supported)
  */
 export const verifyOtp = async (req, res) => {
   try {
-    const { phone, otp, purpose = 'ATTENDEE_LOGIN' } = req.body;
+    const { phone, email, identifier, otp, purpose = 'ATTENDEE_LOGIN' } = req.body;
 
-    if (!phone || !otp) {
-      return res.status(400).json({ error: 'Mobile number and 6-digit OTP code are required.' });
+    const rawTarget = String(email || identifier || phone || '').trim();
+    if (!rawTarget || !otp) {
+      return res.status(400).json({ error: 'Mobile number or Email and 6-digit verification code are required.' });
     }
 
     const cleanOtp = String(otp).trim();
@@ -138,9 +225,19 @@ export const verifyOtp = async (req, res) => {
       return res.status(400).json({ error: 'Verification code must be 6 digits.' });
     }
 
-    const digits = String(phone).replace(/\D/g, '');
-    const cleanPhone = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
-    const normalizedIdentifier = `91${cleanPhone}`;
+    const isEmail = rawTarget.includes('@');
+    let normalizedIdentifier = '';
+    let cleanPhone = '';
+    let cleanEmail = '';
+
+    if (isEmail) {
+      cleanEmail = rawTarget.toLowerCase();
+      normalizedIdentifier = cleanEmail;
+    } else {
+      const digits = rawTarget.replace(/\D/g, '');
+      cleanPhone = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
+      normalizedIdentifier = `91${cleanPhone}`;
+    }
 
     let record = await OtpVerification.findOne({
       identifier: normalizedIdentifier,
@@ -149,7 +246,6 @@ export const verifyOtp = async (req, res) => {
       expiresAt: { $gt: new Date() }
     }).sort({ createdAt: -1 });
 
-    // Fallback: search for any unverified, unexpired OTP for this identifier if purpose didn't match strictly
     if (!record) {
       record = await OtpVerification.findOne({
         identifier: normalizedIdentifier,
@@ -158,7 +254,7 @@ export const verifyOtp = async (req, res) => {
       }).sort({ createdAt: -1 });
     }
 
-    // Idempotent grace window: If this code was already verified within the last 45 seconds (e.g. parallel requests or rapid re-clicks), treat as verified!
+    // Grace window: duplicate verification protection
     let isAlreadyVerified = false;
     if (!record) {
       const candidateHash = hashOtp(cleanOtp);
@@ -195,7 +291,6 @@ export const verifyOtp = async (req, res) => {
         });
       }
 
-      // Mark verified and keep document updated for 45s idempotent duplicate protection
       record.isVerified = true;
       record.updatedAt = new Date();
       await record.save();
@@ -205,60 +300,76 @@ export const verifyOtp = async (req, res) => {
       });
     }
 
-    // Determine user role and enforce authorization checks (Check MongoDB StaffUser + static fallback)
-    let dbStaff = await StaffUser.findOne({ phone: cleanPhone, status: 'ACTIVE' });
-    if (!dbStaff && isSuperAdminPhone(cleanPhone)) {
-      dbStaff = await ensureSuperAdminStaffUser();
+    // Role resolution
+    let dbStaff = null;
+    if (isEmail) {
+      dbStaff = await StaffUser.findOne({ email: cleanEmail, status: 'ACTIVE' });
+      if (!dbStaff && isSuperAdminEmail(cleanEmail)) {
+        dbStaff = await ensureSuperAdminStaffUser();
+      }
+    } else {
+      dbStaff = await StaffUser.findOne({ phone: cleanPhone, status: 'ACTIVE' });
+      if (!dbStaff && isSuperAdminPhone(cleanPhone)) {
+        dbStaff = await ensureSuperAdminStaffUser();
+      }
     }
-    const isEnvStaff = isAuthorizedStaffPhone(cleanPhone);
-    const isEnvAdmin = isAuthorizedAdminPhone(cleanPhone);
+
+    const isEnvStaff = cleanPhone ? isAuthorizedStaffPhone(cleanPhone) : false;
+    const isEnvAdmin = cleanPhone ? isAuthorizedAdminPhone(cleanPhone) : false;
+    const isSuper = (cleanPhone && isSuperAdminPhone(cleanPhone)) || (cleanEmail && isSuperAdminEmail(cleanEmail)) || (dbStaff && dbStaff.role === 'SUPER_ADMIN');
 
     const effectivePurpose = record.purpose || purpose;
     let role = 'ATTENDEE';
-    if (isSuperAdminPhone(cleanPhone)) {
+
+    if (isSuper) {
       role = 'SUPER_ADMIN';
     } else if (effectivePurpose === 'SUPER_ADMIN_LOGIN' || purpose === 'SUPER_ADMIN_LOGIN') {
-      if (!isSuperAdminPhone(cleanPhone)) {
+      if (!isSuper) {
         return res.status(403).json({
-          error: 'Access Denied: Only the authorized Super Administrator (+91 8320594829) can log in as Super Admin.'
+          error: 'Access Denied: Only the authorized Super Administrator can log in as Super Admin.'
         });
       }
       role = 'SUPER_ADMIN';
     } else if (effectivePurpose === 'STAFF_LOGIN' || effectivePurpose === 'ADMIN_LOGIN' || purpose === 'STAFF_LOGIN' || purpose === 'ADMIN_LOGIN') {
       if (!dbStaff && !isEnvStaff && !isEnvAdmin) {
-        return res.status(403).json({ error: 'This mobile number is not authorized for Staff or Admin access.' });
+        return res.status(403).json({ error: 'This account is not authorized for Staff or Admin access.' });
       }
       if (effectivePurpose === 'STAFF_LOGIN' || purpose === 'STAFF_LOGIN') {
         role = dbStaff ? dbStaff.role : 'STAFF';
       } else if (dbStaff) {
-        role = (dbStaff.role === 'SUPER_ADMIN' && !isSuperAdminPhone(cleanPhone)) ? 'EVENT_ADMIN' : dbStaff.role;
-      } else if (isSuperAdminPhone(cleanPhone)) {
-        role = 'SUPER_ADMIN';
+        role = (dbStaff.role === 'SUPER_ADMIN' && !isSuper) ? 'EVENT_ADMIN' : dbStaff.role;
       } else {
         role = 'EVENT_ADMIN';
       }
     }
 
-    // Lookup attendee records across primary and dedicated databases
-    const userRegs = await findRegistrationsForUser({ phone: cleanPhone });
+    // Lookup attendee records
+    const lookupQuery = isEmail ? { email: cleanEmail } : { phone: cleanPhone };
+    const userRegs = await findRegistrationsForUser(lookupQuery);
     const latestReg = userRegs[0] || null;
 
-    let displayName = isSuperAdminPhone(cleanPhone)
+    let displayName = isSuper
       ? (dbStaff?.name || 'Super Administrator')
       : (dbStaff
           ? dbStaff.name
           : (latestReg
               ? `${latestReg.husbandName || ''} & ${latestReg.wifeName || ''} ${latestReg.surname || ''}`.trim()
-              : (purpose === 'STAFF_LOGIN' ? 'Event Staff' : purpose === 'ADMIN_LOGIN' ? 'Event Administrator' : `Attendee (+91 ${cleanPhone.slice(0, 5)} ${cleanPhone.slice(5)})`)));
+              : (purpose === 'STAFF_LOGIN' ? 'Event Staff' : purpose === 'ADMIN_LOGIN' ? 'Event Administrator' : (isEmail ? cleanEmail : `Attendee (+91 ${cleanPhone.slice(0, 5)} ${cleanPhone.slice(5)})`))));
+
+    const resolvedEmail = cleanEmail || dbStaff?.email || latestReg?.email || latestReg?.partner1?.email || '';
+    const resolvedPhone = cleanPhone || dbStaff?.phone || latestReg?.phoneNumber || latestReg?.partner1?.phone || '';
 
     const tokenPayload = {
       role,
       identifier: normalizedIdentifier,
-      phone: cleanPhone,
-      email: dbStaff?.email || latestReg?.email || latestReg?.partner1?.email || '',
+      phone: resolvedPhone,
+      email: resolvedEmail,
       name: displayName,
       inquiryId: latestReg?.inquiryId || ''
     };
+
+    const clientIp = getClientIp(req);
+    const clientLocation = await getClientLocation(req);
 
     if (dbStaff) {
       tokenPayload.userId = String(dbStaff._id);
@@ -268,8 +379,26 @@ export const verifyOtp = async (req, res) => {
       tokenPayload.sessionExpiresAt = Math.floor(Date.now() / 1000) + (21 * 24 * 60 * 60);
 
       dbStaff.lastLoginAt = new Date();
+      dbStaff.lastLoginIp = clientIp;
+      dbStaff.lastLoginLocation = clientLocation.formatted;
       dbStaff.lastUnlockedAt = new Date();
       await dbStaff.save();
+    }
+
+    if (latestReg && latestReg._id) {
+      try {
+        const { Registration: TargetReg } = resolveModelsForEvent(latestReg.programId);
+        await TargetReg.updateOne(
+          { _id: latestReg._id },
+          {
+            $set: {
+              lastLoginAt: new Date(),
+              lastLoginIp: clientIp,
+              lastLoginLocation: clientLocation.formatted
+            }
+          }
+        ).catch(() => {});
+      } catch (_) {}
     }
 
     const session = createSessionToken(tokenPayload);
@@ -282,44 +411,25 @@ export const verifyOtp = async (req, res) => {
       maxAge: session.expiresInSeconds * 1000
     });
 
-    // Security Telemetry & High Warning Trigger: Dispatch WhatsApp alert to 8320594829 and record AuditLog
-    if (role === 'SUPER_ADMIN') {
-      sendSecurityAlert({
-        type: 'SUPER_ADMIN_PORTAL_LOGIN',
-        severity: 'INFO',
-        actorPhone: cleanPhone,
-        actorName: displayName,
-        actorRole: 'SUPER_ADMIN',
-        ip: req.ip || req.headers['x-forwarded-for'],
-        userAgent: req.headers['user-agent'],
-        targetUrl: '/1177/krishna',
-        details: 'Super Administrator authenticated via WhatsApp OTP.'
-      }).catch(() => {});
-    } else if (role === 'EVENT_ADMIN') {
-      sendSecurityAlert({
-        type: 'EVENT_ADMIN_PORTAL_LOGIN',
-        severity: 'HIGH',
-        actorPhone: cleanPhone,
-        actorName: displayName,
-        actorRole: 'EVENT_ADMIN',
-        ip: req.ip || req.headers['x-forwarded-for'],
-        userAgent: req.headers['user-agent'],
-        targetUrl: '/0703/vidura',
-        details: `Event Administrator logged in from IP ${req.ip || req.headers['x-forwarded-for'] || 'unknown'}.`
-      }).catch(() => {});
-    } else if (role === 'STAFF') {
-      sendSecurityAlert({
-        type: 'STAFF_PORTAL_LOGIN',
-        severity: 'INFO',
-        actorPhone: cleanPhone,
-        actorName: displayName,
-        actorRole: 'STAFF',
-        ip: req.ip || req.headers['x-forwarded-for'],
-        userAgent: req.headers['user-agent'],
-        targetUrl: '/0703/karna',
-        details: `Staff member logged in for gate operations.`
-      }).catch(() => {});
-    }
+    const alertTargetUrls = {
+      SUPER_ADMIN: '/1177/krishna',
+      EVENT_ADMIN: '/0703/vidura',
+      STAFF: '/0703/karna',
+      ATTENDEE: '/dashboard'
+    };
+
+    sendSecurityAlert({
+      type: `${role}_PORTAL_LOGIN`,
+      severity: role === 'SUPER_ADMIN' ? 'INFO' : (role === 'EVENT_ADMIN' ? 'HIGH' : 'INFO'),
+      actorPhone: resolvedPhone,
+      actorName: displayName,
+      actorRole: role,
+      ip: clientIp,
+      location: clientLocation,
+      userAgent: req.headers['user-agent'],
+      targetUrl: alertTargetUrls[role] || '/dashboard',
+      details: `${displayName} (${role}) authenticated via ${isEmail ? 'Email' : 'WhatsApp'} from ${clientLocation.formatted} (IP: ${clientIp}).`
+    }).catch(() => {});
 
     return res.json({
       success: true,
@@ -327,16 +437,18 @@ export const verifyOtp = async (req, res) => {
       role,
       user: {
         identifier: normalizedIdentifier,
-        phone: cleanPhone,
+        phone: resolvedPhone,
         name: displayName,
-        email: session.payload.email,
+        email: resolvedEmail,
         totalEvents: userRegs.length,
         role,
         userId: tokenPayload.userId,
         assignedEvents: tokenPayload.assignedEvents || [],
         features: tokenPayload.features || {},
         unlockedUntil: tokenPayload.unlockedUntil,
-        sessionExpiresAt: tokenPayload.sessionExpiresAt
+        sessionExpiresAt: tokenPayload.sessionExpiresAt,
+        ip: clientIp,
+        location: clientLocation.formatted
       },
       expiresAt: session.expiresAt
     });
@@ -357,7 +469,6 @@ export const googleLogin = async (req, res) => {
       return res.status(400).json({ error: 'Google credential token is required.' });
     }
 
-    // Verify Google ID Token via Google's tokeninfo API (Lightweight, zero extra npm dependencies)
     const googleVerifyUrl = `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`;
     const googleRes = await fetch(googleVerifyUrl);
     const googleData = await googleRes.json();
@@ -369,22 +480,93 @@ export const googleLogin = async (req, res) => {
     const email = googleData.email.toLowerCase().trim();
     const googleName = googleData.name || 'Google User';
 
+    let dbStaff = await StaffUser.findOne({ email, status: 'ACTIVE' });
+    const isSuper = isSuperAdminEmail(email) || (dbStaff && dbStaff.role === 'SUPER_ADMIN');
+    if (!dbStaff && isSuper) {
+      dbStaff = await ensureSuperAdminStaffUser();
+    }
+
+    let role = 'ATTENDEE';
+    let targetUrl = '/dashboard';
+    if (isSuper) {
+      role = 'SUPER_ADMIN';
+      targetUrl = '/1177/krishna';
+    } else if (dbStaff?.role === 'EVENT_ADMIN') {
+      role = 'EVENT_ADMIN';
+      targetUrl = '/0703/vidura';
+    } else if (dbStaff?.role === 'STAFF') {
+      role = 'STAFF';
+      targetUrl = '/0703/karna';
+    }
+
     // Lookup matching registration in databases
     const userRegs = await findRegistrationsForUser({ email });
     const latestReg = userRegs[0] || null;
 
-    const displayName = latestReg
-      ? `${latestReg.husbandName || ''} & ${latestReg.wifeName || ''} ${latestReg.surname || ''}`.trim()
-      : googleName;
+    const displayName = isSuper
+      ? (dbStaff?.name || 'Super Administrator')
+      : (dbStaff
+          ? dbStaff.name
+          : (latestReg
+              ? `${latestReg.husbandName || ''} & ${latestReg.wifeName || ''} ${latestReg.surname || ''}`.trim()
+              : googleName));
 
-    const session = createSessionToken({
-      role: 'ATTENDEE',
+    const clientIp = getClientIp(req);
+    const clientLocation = await getClientLocation(req);
+
+    const tokenPayload = {
+      role,
       identifier: email,
-      phone: latestReg?.phoneNumber || '',
+      phone: dbStaff?.phone || latestReg?.phoneNumber || '',
       email,
       name: displayName,
       inquiryId: latestReg?.inquiryId || ''
-    });
+    };
+
+    if (dbStaff) {
+      tokenPayload.userId = String(dbStaff._id);
+      tokenPayload.assignedEvents = dbStaff.assignedEvents || [];
+      tokenPayload.features = dbStaff.features || {};
+      tokenPayload.unlockedUntil = Math.floor(Date.now() / 1000) + (24 * 60 * 60);
+      tokenPayload.sessionExpiresAt = Math.floor(Date.now() / 1000) + (21 * 24 * 60 * 60);
+
+      dbStaff.lastLoginAt = new Date();
+      dbStaff.lastLoginIp = clientIp;
+      dbStaff.lastLoginLocation = clientLocation.formatted;
+      dbStaff.lastUnlockedAt = new Date();
+      await dbStaff.save();
+    }
+
+    if (latestReg && latestReg._id) {
+      try {
+        const { Registration: TargetReg } = resolveModelsForEvent(latestReg.programId);
+        await TargetReg.updateOne(
+          { _id: latestReg._id },
+          {
+            $set: {
+              lastLoginAt: new Date(),
+              lastLoginIp: clientIp,
+              lastLoginLocation: clientLocation.formatted
+            }
+          }
+        ).catch(() => {});
+      } catch (_) {}
+    }
+
+    sendSecurityAlert({
+      type: `${role}_GOOGLE_OAUTH_LOGIN`,
+      severity: role === 'SUPER_ADMIN' ? 'INFO' : (role === 'EVENT_ADMIN' ? 'HIGH' : 'INFO'),
+      actorPhone: dbStaff?.phone || latestReg?.phoneNumber || '',
+      actorName: displayName,
+      actorRole: role,
+      ip: clientIp,
+      location: clientLocation,
+      userAgent: req.headers['user-agent'],
+      targetUrl,
+      details: `${displayName} (${role}) signed in via Google OAuth (${email}) from ${clientLocation.formatted} (IP: ${clientIp}).`
+    }).catch(() => {});
+
+    const session = createSessionToken(tokenPayload);
 
     res.cookie('edkl_session', session.token, {
       httpOnly: true,
@@ -396,14 +578,22 @@ export const googleLogin = async (req, res) => {
     return res.json({
       success: true,
       token: session.token,
-      role: 'ATTENDEE',
+      role,
       user: {
         identifier: email,
         email,
-        phone: latestReg?.phoneNumber || '',
+        phone: tokenPayload.phone,
         name: displayName,
         picture: googleData.picture || null,
-        totalEvents: userRegs.length
+        totalEvents: userRegs.length,
+        role,
+        userId: tokenPayload.userId,
+        assignedEvents: tokenPayload.assignedEvents || [],
+        features: tokenPayload.features || {},
+        unlockedUntil: tokenPayload.unlockedUntil,
+        sessionExpiresAt: tokenPayload.sessionExpiresAt,
+        ip: clientIp,
+        location: clientLocation.formatted
       },
       expiresAt: session.expiresAt
     });
@@ -430,29 +620,6 @@ export const getMe = async (req, res) => {
 
     if (!token) {
       return res.status(401).json({ authenticated: false, error: 'No active session.' });
-    }
-
-    // Admin / Staff direct master password token support
-    if (token === env.SUPER_ADMIN_PASSWORD || token === env.ADMIN_PASSWORD) {
-      return res.json({
-        authenticated: true,
-        user: {
-          role: token === env.SUPER_ADMIN_PASSWORD ? 'SUPER_ADMIN' : 'EVENT_ADMIN',
-          identifier: 'admin',
-          name: 'Administrator'
-        }
-      });
-    }
-
-    if (env.STAFF_PASSWORD && token === env.STAFF_PASSWORD) {
-      return res.json({
-        authenticated: true,
-        user: {
-          role: 'STAFF',
-          identifier: 'staff',
-          name: 'Event Staff'
-        }
-      });
     }
 
     const decoded = verifySessionToken(token);

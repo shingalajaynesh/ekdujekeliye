@@ -77,6 +77,14 @@ const StaffUserSchema = new mongoose.Schema({
     type: Date,
     default: null
   },
+  lastLoginIp: {
+    type: String,
+    default: null
+  },
+  lastLoginLocation: {
+    type: String,
+    default: null
+  },
   lastUnlockedAt: {
     type: Date,
     default: null

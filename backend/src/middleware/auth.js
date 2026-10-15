@@ -1,9 +1,10 @@
-import { env, isSuperAdminPhone } from '../config/env.js';
+import { env, isSuperAdminPhone, isSuperAdminEmail } from '../config/env.js';
 import crypto from 'crypto';
 import mongoose from 'mongoose';
 import { verifySessionToken } from '../modules/auth/auth.service.js';
 import { StaffUser } from '../models/StaffUser.js';
 import { sendSecurityAlert } from '../services/securityAlert.service.js';
+import { getClientIp, getClientLocation } from '../utils/geoIp.js';
 
 const STAFF_SESSION_TTL_SECONDS = 8 * 60 * 60;
 
@@ -70,9 +71,12 @@ export const requireAuth = async (req, res, next) => {
   const staffSession = verifyStaffSessionToken(token);
   if (staffSession) {
     let effectiveRole = staffSession.role || 'STAFF';
-    const cleanPhone = String(staffSession.phone || staffSession.identifier || '').replace(/\D/g, '').slice(-10);
+    const cleanPhone = String(staffSession.phone || '').replace(/\D/g, '').slice(-10);
+    const cleanEmail = String(staffSession.email || staffSession.identifier || '').trim().toLowerCase();
+    const isSuper = isSuperAdminPhone(cleanPhone) || isSuperAdminEmail(cleanEmail);
+
     if (effectiveRole === 'SUPER_ADMIN') {
-      if (!isSuperAdminPhone(cleanPhone)) {
+      if (!isSuper) {
         effectiveRole = 'EVENT_ADMIN';
       }
     }
@@ -82,9 +86,10 @@ export const requireAuth = async (req, res, next) => {
       authenticated: true
     };
 
-    if (cleanPhone && mongoose.connection.readyState === 1) {
+    if ((cleanPhone || cleanEmail) && mongoose.connection.readyState === 1) {
       try {
-        const dbUser = await StaffUser.findOne({ phone: cleanPhone, status: 'ACTIVE' }).lean();
+        const query = cleanEmail ? { email: cleanEmail, status: 'ACTIVE' } : { phone: cleanPhone, status: 'ACTIVE' };
+        const dbUser = await StaffUser.findOne(query).lean();
         if (dbUser) {
           req.user.features = dbUser.features || {};
           req.user.assignedEvents = dbUser.assignedEvents || [];
@@ -109,8 +114,11 @@ export const optionalAuth = (req, res, next) => {
   const staffSession = verifyStaffSessionToken(token);
   if (staffSession) {
     let effectiveRole = staffSession?.role || 'STAFF';
-    const cleanPhone = String(staffSession?.phone || staffSession?.identifier || '').replace(/\D/g, '').slice(-10);
-    if (effectiveRole === 'SUPER_ADMIN' && !isSuperAdminPhone(cleanPhone)) {
+    const cleanPhone = String(staffSession?.phone || '').replace(/\D/g, '').slice(-10);
+    const cleanEmail = String(staffSession?.email || staffSession?.identifier || '').trim().toLowerCase();
+    const isSuper = isSuperAdminPhone(cleanPhone) || isSuperAdminEmail(cleanEmail);
+
+    if (effectiveRole === 'SUPER_ADMIN' && !isSuper) {
       effectiveRole = 'EVENT_ADMIN';
     }
     req.user = {
@@ -131,8 +139,9 @@ export const requireSuperAuth = (req, res, next) => {
 
   const staffSession = verifyStaffSessionToken(token);
   if (staffSession && staffSession.role === 'SUPER_ADMIN') {
-    const cleanPhone = String(staffSession.phone || staffSession.identifier || '').replace(/\D/g, '').slice(-10);
-    if (isSuperAdminPhone(cleanPhone)) {
+    const cleanPhone = String(staffSession.phone || '').replace(/\D/g, '').slice(-10);
+    const cleanEmail = String(staffSession.email || staffSession.identifier || '').trim().toLowerCase();
+    if (isSuperAdminPhone(cleanPhone) || isSuperAdminEmail(cleanEmail)) {
       req.user = {
         ...staffSession,
         role: 'SUPER_ADMIN',
@@ -144,16 +153,20 @@ export const requireSuperAuth = (req, res, next) => {
 
   // High Warning Alert: Non-super-admin trying to access Super Admin endpoint
   const actorPhone = String(staffSession?.phone || staffSession?.identifier || '').replace(/\D/g, '').slice(-10);
-  sendSecurityAlert({
-    type: 'SUPER_ADMIN_PRIVILEGE_ESCALATION_ATTEMPT',
-    severity: 'CRITICAL',
-    actorPhone,
-    actorName: staffSession?.name || 'Unauthorized Actor',
-    actorRole: staffSession?.role || 'UNAUTHORIZED',
-    ip: req.ip || req.headers['x-forwarded-for'],
-    userAgent: req.headers['user-agent'],
-    targetUrl: req.originalUrl,
-    details: `Blocked attempt to invoke Super Admin endpoint: ${req.method} ${req.originalUrl}. Access Denied.`
+  const clientIp = getClientIp(req);
+  getClientLocation(req).then((clientLocation) => {
+    sendSecurityAlert({
+      type: 'SUPER_ADMIN_PRIVILEGE_ESCALATION_ATTEMPT',
+      severity: 'CRITICAL',
+      actorPhone,
+      actorName: staffSession?.name || 'Unauthorized Actor',
+      actorRole: staffSession?.role || 'UNAUTHORIZED',
+      ip: clientIp,
+      location: clientLocation,
+      userAgent: req.headers['user-agent'],
+      targetUrl: req.originalUrl,
+      details: `Blocked attempt to invoke Super Admin endpoint: ${req.method} ${req.originalUrl} from ${clientLocation.formatted}. Access Denied.`
+    }).catch(() => {});
   }).catch(() => {});
 
   return res.status(403).json({ error: 'Forbidden: Super Administrator privileges are strictly reserved for +91 8320594829.' });

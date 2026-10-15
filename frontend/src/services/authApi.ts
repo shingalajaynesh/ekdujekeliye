@@ -20,6 +20,8 @@ export interface VerifyOtpResponse {
     email: string;
     totalEvents: number;
     picture?: string;
+    ip?: string;
+    location?: string;
   };
   expiresAt: string;
   error?: string;
@@ -36,6 +38,8 @@ export interface SessionResponse {
     inquiryId: string;
     iat: number;
     exp: number;
+    ip?: string;
+    location?: string;
   };
   error?: string;
 }
@@ -45,24 +49,32 @@ const ATTENDEE_USER_KEY = 'edkl_attendee_user';
 
 export const authApi = {
   /**
-   * Send 6-Digit OTP to WhatsApp
+   * Send 6-Digit OTP to Email or WhatsApp
    */
-  async sendOtp(phone: string, purpose: string = 'ATTENDEE_LOGIN'): Promise<SendOtpResponse> {
+  async sendOtp(phoneOrEmail: string, purpose: string = 'ATTENDEE_LOGIN'): Promise<SendOtpResponse> {
+    const raw = String(phoneOrEmail || '').trim();
+    const isEmail = raw.includes('@');
+    const body = isEmail ? { email: raw.toLowerCase(), identifier: raw.toLowerCase(), purpose } : { phone: raw, identifier: raw, purpose };
     return apiClient<SendOtpResponse>('/api/auth/otp/send', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone, purpose })
+      body: JSON.stringify(body)
     });
   },
 
   /**
-   * Verify WhatsApp OTP and receive 21-day signed session
+   * Verify Email / WhatsApp OTP and receive 21-day signed session
    */
-  async verifyOtp(phone: string, otp: string, purpose: string = 'ATTENDEE_LOGIN'): Promise<VerifyOtpResponse> {
+  async verifyOtp(phoneOrEmail: string, otp: string, purpose: string = 'ATTENDEE_LOGIN'): Promise<VerifyOtpResponse> {
+    const raw = String(phoneOrEmail || '').trim();
+    const isEmail = raw.includes('@');
+    const body = isEmail
+      ? { email: raw.toLowerCase(), identifier: raw.toLowerCase(), otp, purpose }
+      : { phone: raw, identifier: raw, otp, purpose };
     const data = await apiClient<VerifyOtpResponse>('/api/auth/otp/verify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone, otp, purpose })
+      body: JSON.stringify(body)
     });
 
     if (data.token) {

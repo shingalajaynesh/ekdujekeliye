@@ -73,6 +73,7 @@ import { GoogleAnalytics } from "@/components/analytics/GoogleAnalytics";
 import { MicrosoftClarity } from "@/components/analytics/MicrosoftClarity";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
+import { SafeClerkProvider } from "@/components/auth/SafeClerkProvider";
 
 export default function RootLayout({
   children,
@@ -91,17 +92,19 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
       </head>
       <body className="min-h-full flex flex-col font-sans bg-[#FAF9F6] text-stone-900 selection:bg-rose-500/20 selection:text-rose-900" style={{ colorScheme: 'light' }}>
-        <GoogleTagManager />
-        <GoogleAnalytics />
-        <MetaPixel />
-        <MicrosoftClarity />
-        <ToastProvider />
-        <PwaManager />
-        <ManishVoiceProvider>
-          {children}
-        </ManishVoiceProvider>
-        <Analytics />
-        <SpeedInsights />
+        <SafeClerkProvider>
+          <GoogleTagManager />
+          <GoogleAnalytics />
+          <MetaPixel />
+          <MicrosoftClarity />
+          <ToastProvider />
+          <PwaManager />
+          <ManishVoiceProvider>
+            {children}
+          </ManishVoiceProvider>
+          <Analytics />
+          <SpeedInsights />
+        </SafeClerkProvider>
       </body>
     </html>
   );

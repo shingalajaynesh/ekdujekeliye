@@ -74,8 +74,14 @@ const SuperAdminAppContent = () => {
             skipCache: true
           });
           if (res.authenticated && res.user) {
-            const cleanPhone = String(res.user.phone || res.user.identifier || '').replace(/\D/g, '').slice(-10);
-            const isAuthorizedSuper = (res.user.role === 'SUPER_ADMIN' && cleanPhone === '8320594829') || res.user.identifier === 'admin';
+            const cleanPhone = String(res.user.phone || '').replace(/\D/g, '').slice(-10);
+            const cleanEmail = String(res.user.email || res.user.identifier || '').trim().toLowerCase();
+            const superAdminEmails = ['shingala.jaynesh@gmail.com', 'programekdujekeliye@gmail.com', 'privacy.ekdujekeliye@gmail.com'];
+            const isAuthorizedSuper = res.user.role === 'SUPER_ADMIN' && (
+              cleanPhone === '8320594829' ||
+              superAdminEmails.includes(cleanEmail) ||
+              res.user.identifier === 'admin'
+            );
 
             if (isAuthorizedSuper) {
               setPassword(savedToken);
