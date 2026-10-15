@@ -826,16 +826,27 @@ export const StaffManagementPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">Role *</label>
-                  <select
-                    value={newUserRole}
-                    onChange={e => setNewUserRole(e.target.value as any)}
-                    className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:bg-white focus:outline-none"
-                  >
-                    <option value="STAFF">Staff (Door / Gate Check-in)</option>
-                    <option value="EVENT_ADMIN">Event Administrator</option>
-                  </select>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">Email Address (Google & Email OTP Login)</label>
+                  <input
+                    type="email"
+                    placeholder="e.g. member@gmail.com"
+                    value={newUserEmail}
+                    onChange={e => setNewUserEmail(e.target.value)}
+                    className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:bg-white focus:border-purple-600 focus:outline-none"
+                  />
                 </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">Role *</label>
+                <select
+                  value={newUserRole}
+                  onChange={e => setNewUserRole(e.target.value as any)}
+                  className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:bg-white focus:outline-none"
+                >
+                  <option value="STAFF">Staff (Door / Gate Check-in)</option>
+                  <option value="EVENT_ADMIN">Event Administrator</option>
+                </select>
               </div>
 
               <div>

@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
 
-export default function Root1177Page() {
-  redirect('/');
+export default function Salt1177RootPage() {
+  redirect('/1177/krishna');
 }

@@ -1,7 +1,17 @@
-'use client';
+import { redirect } from 'next/navigation';
 
-import { AdminApp } from '../../features/admin/AdminApp';
-
-export default function StaffKarnaDirectPage() {
-  return <AdminApp initialSection="registrations" isStaffPortal={true} />;
+export default async function StaffKarnaDirectPage({
+  searchParams
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  const resolved = await searchParams;
+  const query = new URLSearchParams();
+  if (resolved) {
+    Object.entries(resolved).forEach(([key, val]) => {
+      if (typeof val === 'string') query.set(key, val);
+    });
+  }
+  const qs = query.toString();
+  redirect(`/0703/karna${qs ? `?${qs}` : ''}`);
 }

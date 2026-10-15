@@ -10,7 +10,7 @@
  *   - Rich & Royal Salon Contacts (6,133 clean contacts)
  * ENVIRONMENT: Production MongoDB (PROD_MONGO_URI / ekdujekeliye) & local CSV/data files
  * ROLLBACK: Read-only script. Outputs written to CSV/ directory; zero database mutation.
- * SAFETY: Excludes upcoming Bhavnagar event (prog-2026-09-19) from DB records as required.
+ * INCLUSION: Includes all completed events (Surat & Bhavnagar); excludes upcoming events.
  */
 
 import fs from 'fs';
@@ -161,11 +161,40 @@ async function generateMasterSheet() {
     programById.set(p.id, p);
   }
 
-  // Submissions (excluding upcoming Bhavnagar prog-2026-09-19)
-  const dbSubmissions = await db.collection('submission').find({
-    programId: { $ne: 'prog-2026-09-19' },
-    programDate: { $ne: '2026-09-19' }
-  }).sort({ createdAt: 1, inquiryId: 1 }).toArray();
+  // Submissions (including completed Bhavnagar, excluding upcoming mega event)
+  const dbSubmissions = await db.collection('submission').find(
+    {
+      programId: { $ne: 'prog-25oct-mega-seminar-2026' },
+      programDate: { $ne: '2026-10-25' }
+    },
+    {
+      projection: {
+        husbandName: 1,
+        wifeName: 1,
+        surname: 1,
+        phoneNumber: 1,
+        programId: 1,
+        programName: 1,
+        programDate: 1,
+        programVenue: 1,
+        status: 1,
+        isVip: 1,
+        vipCategory: 1,
+        inquiryId: 1,
+        amount: 1,
+        payment: 1,
+        attendance: 1,
+        couplePhoto: 1,
+        createdAt: 1
+      }
+    }
+  ).toArray();
+
+  dbSubmissions.sort((a, b) => {
+    const da = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+    const dbTime = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+    return da - dbTime || (a.inquiryId || '').localeCompare(b.inquiryId || '');
+  });
 
   console.log(`  -> Database Submissions Loaded: ${dbSubmissions.length} records\n`);
 
@@ -198,7 +227,7 @@ async function generateMasterSheet() {
     const prog = programById.get(sub.programId) || {};
     const city = prog.city || 'Surat';
 
-    const isVip = Boolean(sub.isVip || (sub.inquiryId && sub.inquiryId.toUpperCase().startsWith('IP-')));
+    const isVip = Boolean(sub.isVip || (sub.inquiryId && (sub.inquiryId.toUpperCase().startsWith('IP-') || sub.inquiryId.toUpperCase().includes('IP-'))));
     let status = sub.status || 'pending';
     if (isVip) status = 'VIP';
     else if (status === 'approved') status = 'Approved';
@@ -450,7 +479,7 @@ async function generateMasterSheet() {
   summaryRows.push(`OVERALL TOTAL,Total Unique Phone Numbers,${uniqueRows.length}`);
   summaryRows.push('---,---,---');
 
-  summaryRows.push('DATA SOURCES,Ek Duje Ke Liye (Production DB Submissions),4948');
+  summaryRows.push(`DATA SOURCES,Ek Duje Ke Liye (Production DB Submissions),${dbSubmissions.length}`);
   summaryRows.push('DATA SOURCES,Vadodara Marketing Replies (13-Sep),330');
   summaryRows.push('DATA SOURCES,Rajkot Marketing Replies (18-Aug & 9-Sep),1293');
   summaryRows.push('DATA SOURCES,Jamnagar Marketing Replies (10-Sep),470');

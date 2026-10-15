@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
 
-export default function Old0703RootPage() {
-  redirect('/');
+export default function Salt0703RootPage() {
+  redirect('/0703/vidura');
 }

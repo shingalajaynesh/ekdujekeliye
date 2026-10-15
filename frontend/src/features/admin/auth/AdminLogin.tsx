@@ -7,7 +7,6 @@ import { authApi } from '../../../services/authApi';
 import { useAdmin } from '../context/AdminContext';
 import { ShieldCheckIcon, AlertTriangleIcon, WhatsappIcon, FingerprintIcon, InfoIcon } from '../../../components/Icons';
 import { QuickUnlockModal } from './QuickUnlockModal';
-import { ClerkAuthEmbed } from '../../../components/auth/ClerkAuthEmbed';
 import toast from 'react-hot-toast';
 
 interface AdminLoginProps {
@@ -257,9 +256,9 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
         toast.success(res.user?.location ? `Welcome, ${res.user.name}! (${res.user.location})` : `Welcome, ${res.user.name}!`);
 
         if (res.role === 'STAFF' && !isExplicitStaff && typeof window !== 'undefined') {
-          window.location.href = '/karna';
+          window.location.href = '/0703/karna';
         } else if (res.role === 'SUPER_ADMIN' && !isExplicitSuper && typeof window !== 'undefined') {
-          window.location.href = '/krishna';
+          window.location.href = '/1177/krishna';
         } else {
           refreshPrograms();
         }
@@ -289,11 +288,11 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
           </span>
         </Link>
         <div className="flex items-center gap-2">
-          <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-lg bg-purple-50 border border-purple-200 text-purple-900 tracking-wider">
-            {isExplicitSuper ? 'Super Administrator' : isExplicitStaff ? 'Staff Gate Portal' : 'Admin Operations'}
+          <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-900 tracking-wider">
+            {isExplicitSuper ? 'Super Administrator' : isStaffPortal ? 'Staff Gate Portal' : 'Admin Operations'}
           </span>
-          <span className="text-[10px] font-mono font-bold text-slate-400 bg-slate-100 px-2 py-1 rounded-md">
-            {isExplicitSuper ? '/krishna' : isExplicitStaff ? '/karna' : '/vidura'}
+          <span className="text-[10px] font-mono font-bold text-slate-500 bg-stone-100 px-2 py-1 rounded-md border border-stone-200">
+            {isExplicitSuper ? '/1177/krishna' : isStaffPortal ? '/0703/karna' : '/0703/vidura'}
           </span>
         </div>
       </header>
@@ -303,7 +302,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
         <div className="bg-white/95 backdrop-blur-xl border border-stone-200/90 rounded-3xl p-5 sm:p-8 shadow-2xl shadow-rose-900/5 space-y-6">
           {/* Brand & Heading */}
           <div className="text-center space-y-2">
-            <div className="inline-flex p-3 rounded-2xl bg-purple-50 border border-purple-200 text-purple-700 shadow-xs mb-1">
+            <div className="inline-flex p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 shadow-xs mb-1">
               <ShieldCheckIcon className="w-7 h-7" />
             </div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
@@ -343,14 +342,14 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
           {/* Optional Google One-Tap / SSO Button */}
           <div id="googleAdminSignInContainer" className="flex justify-center empty:hidden" />
 
-          {/* Channel Selector: WhatsApp vs Clerk */}
+          {/* Channel Selector: WhatsApp vs Email & Google */}
           <div className="flex rounded-2xl bg-stone-100/90 p-1 border border-stone-200/60">
             <button
               type="button"
               onClick={() => { setAuthChannel('phone'); setOtpStep(false); }}
               className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
                 authChannel === 'phone'
-                  ? 'bg-white text-emerald-700 shadow-sm'
+                  ? 'bg-white text-emerald-700 shadow-xs border border-emerald-100'
                   : 'text-stone-500 hover:text-stone-900'
               }`}
             >
@@ -362,12 +361,12 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
               onClick={() => { setAuthChannel('email'); setOtpStep(false); }}
               className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
                 authChannel === 'email'
-                  ? 'bg-white text-rose-700 shadow-sm'
+                  ? 'bg-white text-rose-800 shadow-xs border border-rose-100'
                   : 'text-stone-500 hover:text-stone-900'
               }`}
             >
               <span className="w-2 h-2 rounded-full bg-rose-600" />
-              <span>Email / Clerk</span>
+              <span>Email & Google</span>
             </button>
           </div>
 
@@ -382,16 +381,122 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
           {/* SIGN-IN FORM */}
           <div>
             {authChannel === 'email' ? (
-              <div className="py-2">
-                <ClerkAuthEmbed
-                  redirectTarget={
-                    isExplicitSuper
-                      ? '/krishna'
-                      : isExplicitStaff
-                        ? '/karna'
-                        : '/vidura'
-                  }
-                />
+              <div>
+                {!otpStep ? (
+                  <form onSubmit={handleSendOtp} className="space-y-4">
+                    {/* Optional Google One-Tap / SSO Button container */}
+                    <div id="googleAdminSignInContainer" className="flex justify-center empty:hidden pb-1" />
+
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-stone-700 mb-1.5">
+                        Authorized Email Address
+                      </label>
+                      <div className="relative rounded-2xl shadow-xs">
+                        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-stone-400">
+                          <svg className="w-5 h-5 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207" />
+                          </svg>
+                        </div>
+                        <input
+                          type="email"
+                          required
+                          autoFocus
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="e.g. admin@ekdujekeliye.in"
+                          className="block w-full pl-11 pr-4 py-3.5 bg-stone-50/50 border border-stone-300 rounded-2xl text-stone-900 text-sm font-semibold placeholder:text-stone-400 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-600 transition-all"
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={loading || !email.trim().includes('@')}
+                      className="w-full flex justify-center items-center py-3.5 px-4 text-white font-bold text-sm uppercase tracking-wider rounded-2xl shadow-lg bg-gradient-to-r from-rose-700 via-rose-800 to-rose-900 hover:from-rose-800 hover:to-rose-950 shadow-rose-900/20 disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
+                    >
+                      {loading ? (
+                        <span className="inline-flex items-center gap-2">
+                          <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                          </svg>
+                          Sending Verification Code...
+                        </span>
+                      ) : (
+                        'Send Verification Code'
+                      )}
+                    </button>
+                  </form>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="text-center space-y-1">
+                      <p className="text-xs font-bold text-stone-800">
+                        Enter the 6-digit code sent to your email:
+                      </p>
+                      <p className="text-xs font-mono font-black text-rose-800">
+                        {email}
+                      </p>
+                    </div>
+
+                    {/* 6-Digit Code Inputs */}
+                    <div className="flex justify-between gap-1.5 sm:gap-2.5">
+                      {otpDigits.map((digit, idx) => (
+                        <input
+                          key={idx}
+                          ref={(el) => { otpInputRefs.current[idx] = el; }}
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={1}
+                          value={digit}
+                          onChange={(e) => handleOtpDigitChange(idx, e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Backspace' && !otpDigits[idx] && idx > 0) {
+                              otpInputRefs.current[idx - 1]?.focus();
+                            }
+                          }}
+                          className="w-9 sm:w-11 md:w-12 h-12 sm:h-14 text-center text-lg sm:text-xl font-mono font-black bg-stone-50 border border-stone-300 focus:bg-white focus:border-rose-600 focus:ring-2 focus:ring-rose-500/30 rounded-xl sm:rounded-2xl outline-none transition-all text-stone-900"
+                        />
+                      ))}
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={loading || otpDigits.join('').length !== 6}
+                      onClick={() => handleVerifyOtp()}
+                      className="w-full flex justify-center items-center py-3.5 px-4 text-white font-bold text-sm uppercase tracking-wider rounded-2xl shadow-lg bg-gradient-to-r from-rose-700 via-rose-800 to-rose-900 hover:from-rose-800 hover:to-rose-950 shadow-rose-900/20 disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
+                    >
+                      {loading ? (
+                        <span className="inline-flex items-center gap-2">
+                          <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                          </svg>
+                          Verifying Code...
+                        </span>
+                      ) : (
+                        'Verify & Access Portal'
+                      )}
+                    </button>
+
+                    <div className="flex items-center justify-between pt-2 text-xs font-bold">
+                      <button
+                        type="button"
+                        onClick={() => { setOtpStep(false); setOtpDigits(['', '', '', '', '', '']); }}
+                        className="text-stone-500 hover:text-rose-700 transition-colors cursor-pointer"
+                      >
+                        ← Change email
+                      </button>
+                      <button
+                        type="button"
+                        disabled={resendCooldown > 0 || loading}
+                        onClick={handleSendOtp}
+                        className="text-rose-700 hover:text-rose-900 disabled:opacity-40 transition-colors cursor-pointer"
+                      >
+                        {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend Code'}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             ) : (
               <div>

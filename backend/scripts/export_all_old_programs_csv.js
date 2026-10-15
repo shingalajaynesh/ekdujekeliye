@@ -43,7 +43,7 @@ console.log('EK DUJE KE LIYE — PRODUCTION CSV RESTRUCTURING & EXPORT');
 console.log('================================================================');
 console.log(`Database Target : ${targetDbName} (URI: ${prodUri.replace(/:[^@]+@/, ':***@')})`);
 console.log(`Output Directory: ${path.resolve(__dirname, '../../CSV')}`);
-console.log('Filter Mode     : ALL OLD/COMPLETED PROGRAMS (EXCLUDING BHAVNAGAR)');
+console.log('Filter Mode     : ALL OLD/COMPLETED PROGRAMS (INCLUDING SURAT & BHAVNAGAR)');
 console.log('================================================================\n');
 
 // CSV Escaping Helper (RFC-4180 compliant)
@@ -140,7 +140,7 @@ function buildCsvRow(idx, sub, program, pass, payment, feedback) {
 
   const phone = formatPhone(sub.phoneNumber);
   const waPhone = formatWhatsAppPhone(sub.phoneNumber);
-  const isVip = Boolean(sub.isVip || (sub.inquiryId && sub.inquiryId.toUpperCase().startsWith('IP-')));
+  const isVip = Boolean(sub.isVip || (sub.inquiryId && (sub.inquiryId.toUpperCase().startsWith('IP-') || sub.inquiryId.toUpperCase().includes('IP-'))));
 
   const paymentStatus = sub.payment?.status || (payment?.status) || (sub.status === 'approved' ? 'captured' : 'pending');
   const paymentAmount = sub.amount || sub.payment?.amount || payment?.amount || (program.price || 1500);
@@ -223,6 +223,7 @@ function getCleanFolderName(idxStr, prog) {
   if (date === '2026-08-27') return `${idxStr}_2026-08-27_Sardar_Smruti_Bhavan_Surat`;
   if (date === '2026-09-07') return `${idxStr}_2026-09-07_Sardar_Patel_Smruti_Bhavan_Surat`;
   if (date === '2026-09-11') return `${idxStr}_2026-09-11_Sardar_Patel_Smruti_Bhavan_Surat`;
+  if (date === '2026-09-19') return `${idxStr}_2026-09-19_Zaverchand_Meghani_Auditorium_Bhavnagar`;
   if (date === 'TBD') return `${idxStr}_TBD_Date_To_Be_Announced`;
   return `${idxStr}_${date}_${(prog.name || 'Event').replace(/[^a-zA-Z0-9]/g, '_')}`;
 }
@@ -265,13 +266,12 @@ async function runExport() {
   console.log('\n[2/4] Fetching programs and sorting chronologically...');
   const allPrograms = await db.collection('program').find({}).toArray();
 
-  // EXCLUDE Bhavnagar event (prog-2026-09-19 or city Bhavnagar / upcoming)
+  // Historical/completed programs (exclude upcoming mega events like prog-25oct-mega-seminar-2026)
   const oldPrograms = allPrograms.filter(p => {
-    const isBhavnagar = p.id === 'prog-2026-09-19' ||
-      (p.city && p.city.toLowerCase().includes('bhavnagar')) ||
-      (p.name && p.name.toLowerCase().includes('bhavnagar')) ||
-      (p.venue && p.venue.toLowerCase().includes('meghani'));
-    return !isBhavnagar;
+    const isUpcoming = p.id === 'prog-25oct-mega-seminar-2026' ||
+      p.date === '2026-10-25' ||
+      p.status === 'upcoming';
+    return !isUpcoming;
   });
 
   // Sort chronologically by date, placing TBD at the very end
@@ -282,8 +282,7 @@ async function runExport() {
   });
 
   console.log(`  Total programs in DB: ${allPrograms.length}`);
-  console.log(`  Excluded Bhavnagar event: prog-2026-09-19 (${allPrograms.length - oldPrograms.length} excluded)`);
-  console.log(`  Programs to export: ${oldPrograms.length}\n`);
+  console.log(`  Programs to export: ${oldPrograms.length} (including Bhavnagar)\n`);
 
   const csvRootDir = path.resolve(__dirname, '../../CSV');
   if (!fs.existsSync(csvRootDir)) {
@@ -323,6 +322,8 @@ async function runExport() {
     let query = { programId: prog.id };
     if (prog.id === 'prog-2026-09-07') {
       query = { $or: [{ programId: prog.id }, { programId: 'prog-1787844365699-01' }, { programDate: '2026-09-07' }] };
+    } else if (prog.id === 'prog-2026-09-19' || prog.date === '2026-09-19') {
+      query = { $or: [{ programId: prog.id }, { programDate: '2026-09-19' }] };
     }
 
     const submissions = await db.collection('submission').find(query).sort({ createdAt: 1, inquiryId: 1 }).toArray();
@@ -346,7 +347,7 @@ async function runExport() {
       const rowStr = buildCsvRow(sIdx + 1, sub, prog, pass, payment, feedback);
       allRows.push(rowStr);
 
-      const isVip = Boolean(sub.isVip || (sub.inquiryId && sub.inquiryId.toUpperCase().startsWith('IP-')));
+      const isVip = Boolean(sub.isVip || (sub.inquiryId && (sub.inquiryId.toUpperCase().startsWith('IP-') || sub.inquiryId.toUpperCase().includes('IP-'))));
       if (isVip) {
         vipCount++;
         vipRows.push(rowStr);

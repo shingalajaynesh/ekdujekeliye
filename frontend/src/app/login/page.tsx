@@ -3,8 +3,8 @@
 import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import { authApi } from '@/services/authApi';
-import { ClerkAuthEmbed } from '@/components/auth/ClerkAuthEmbed';
 import toast from 'react-hot-toast';
 
 function LoginContent() {
@@ -13,10 +13,10 @@ function LoginContent() {
   const redirectTarget = searchParams.get('redirect') || '/dashboard';
   const initialPurpose = searchParams.get('purpose') || 'ATTENDEE_LOGIN';
 
-  const hasClerkKey = typeof window !== 'undefined' ? Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) : true;
-  const [loginMethod, setLoginMethod] = useState<'whatsapp' | 'clerk'>('whatsapp');
+  const [loginMethod, setLoginMethod] = useState<'whatsapp' | 'email'>('whatsapp');
   const [purpose, setPurpose] = useState<string>(initialPurpose);
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
   const [otpStep, setOtpStep] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -31,8 +31,17 @@ function LoginContent() {
     if (existingToken) {
       authApi.getMe()
         .then((res) => {
-          if (res.authenticated) {
-            router.replace(redirectTarget);
+          if (res.authenticated && res.user) {
+            const userRole = res.user.role;
+            if (userRole === 'SUPER_ADMIN' && redirectTarget === '/dashboard') {
+              router.replace('/1177/krishna');
+            } else if (userRole === 'EVENT_ADMIN' && redirectTarget === '/dashboard') {
+              router.replace('/0703/vidura');
+            } else if (userRole === 'STAFF' && redirectTarget === '/dashboard') {
+              router.replace('/0703/karna');
+            } else {
+              router.replace(redirectTarget);
+            }
           }
         })
         .catch(() => { });
@@ -48,6 +57,67 @@ function LoginContent() {
     return () => clearInterval(timer);
   }, [resendCooldown]);
 
+  // Google GSI Sign-In Client Setup
+  useEffect(() => {
+    const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+    if (!googleClientId || typeof window === 'undefined') return;
+
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.onload = () => {
+      const google = (window as unknown as { google?: { accounts?: { id?: { initialize: (cfg: unknown) => void; renderButton: (el: HTMLElement | null, opt: unknown) => void } } } }).google;
+      if (google?.accounts?.id) {
+        google.accounts.id.initialize({
+          client_id: googleClientId,
+          callback: handleGoogleResponse,
+          auto_select: false
+        });
+        const container = document.getElementById('googleUniversalSignInContainer');
+        if (container) {
+          google.accounts.id.renderButton(
+            container,
+            { theme: 'outline', size: 'large', width: 320, shape: 'pill' }
+          );
+        }
+      }
+    };
+    document.body.appendChild(script);
+
+    return () => {
+      if (document.body.contains(script)) {
+        document.body.removeChild(script);
+      }
+    };
+  }, []);
+
+  const handleGoogleResponse = async (response: any) => {
+    if (!response.credential) return;
+    try {
+      setIsLoading(true);
+      const res = await authApi.googleLogin(response.credential);
+      if (res.success && res.token) {
+        toast.success(`Welcome back, ${res.user?.name || 'Attendee'}!`);
+        if (res.role === 'SUPER_ADMIN' && redirectTarget === '/dashboard') {
+          router.replace('/1177/krishna');
+        } else if (res.role === 'EVENT_ADMIN' && redirectTarget === '/dashboard') {
+          router.replace('/0703/vidura');
+        } else if (res.role === 'STAFF' && redirectTarget === '/dashboard') {
+          router.replace('/0703/karna');
+        } else {
+          router.replace(redirectTarget);
+        }
+      } else {
+        toast.error(res.error || 'Google sign-in failed.');
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'Error processing Google sign-in.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const cleanIndianPhone = (raw: string) => {
     const digits = raw.replace(/\D/g, '');
     if (digits.length === 12 && digits.startsWith('91')) return digits.slice(2);
@@ -55,26 +125,36 @@ function LoginContent() {
     return digits;
   };
 
+  const currentIdentifier = loginMethod === 'email' ? email.trim().toLowerCase() : cleanIndianPhone(phone);
+
   const handleSendOtp = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
 
-    const cleanNumber = cleanIndianPhone(phone);
-    if (cleanNumber.length !== 10 || !/^[6-9]\d{9}$/.test(cleanNumber)) {
-      toast.error('Please enter a valid 10-digit Indian mobile number.');
-      return;
+    if (loginMethod === 'email') {
+      const cleanEmail = email.trim().toLowerCase();
+      if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        toast.error('Please enter a valid email address.');
+        return;
+      }
+    } else {
+      const cleanNumber = cleanIndianPhone(phone);
+      if (cleanNumber.length !== 10 || !/^[6-9]\d{9}$/.test(cleanNumber)) {
+        toast.error('Please enter a valid 10-digit Indian mobile number.');
+        return;
+      }
     }
 
     try {
       setIsLoading(true);
-      const res = await authApi.sendOtp(cleanNumber, purpose);
+      const res = await authApi.sendOtp(currentIdentifier, purpose);
 
       if (res.success) {
         setOtpStep(true);
         setResendCooldown(45);
-        toast.success(res.message || 'Verification code sent to your WhatsApp!');
-        setTimeout(() => otpInputRefs.current[0]?.focus(), 100);
+        toast.success(res.message || (loginMethod === 'email' ? 'Verification code sent to your email!' : 'Verification code sent to your WhatsApp!'));
+        setTimeout(() => otpInputRefs.current[0]?.focus(), 150);
       } else {
-        toast.error(res.error || 'Failed to send WhatsApp verification code.');
+        toast.error(res.error || 'Failed to send verification code.');
       }
     } catch (err: any) {
       toast.error(err.message || 'Network error sending verification code.');
@@ -127,20 +207,19 @@ function LoginContent() {
       return;
     }
 
-    const cleanNumber = cleanIndianPhone(phone);
     try {
       isVerifyingRef.current = true;
       setIsLoading(true);
-      const res = await authApi.verifyOtp(cleanNumber, code, purpose);
+      const res = await authApi.verifyOtp(currentIdentifier, code, purpose);
 
       if (res.success) {
         toast.success(res.user?.location ? `Welcome back, ${res.user.name}! (${res.user.location})` : `Welcome back, ${res.user.name}!`);
-        if (res.role === 'STAFF' && redirectTarget === '/dashboard') {
-          router.replace('/karna');
-        } else if (res.role === 'SUPER_ADMIN' && redirectTarget === '/dashboard') {
-          router.replace('/krishna');
+        if (res.role === 'SUPER_ADMIN' && redirectTarget === '/dashboard') {
+          router.replace('/1177/krishna');
         } else if (res.role === 'EVENT_ADMIN' && redirectTarget === '/dashboard') {
-          router.replace('/vidura');
+          router.replace('/0703/vidura');
+        } else if (res.role === 'STAFF' && redirectTarget === '/dashboard') {
+          router.replace('/0703/karna');
         } else {
           router.replace(redirectTarget);
         }
@@ -148,7 +227,7 @@ function LoginContent() {
         toast.error(res.error || 'Invalid verification code.');
       }
     } catch (err: any) {
-      toast.error(err.message || 'Verification failed. Please check the code.');
+      toast.error(err.message || 'Error verifying code.');
     } finally {
       setIsLoading(false);
       isVerifyingRef.current = false;
@@ -156,37 +235,35 @@ function LoginContent() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-center items-center py-12 px-4 sm:px-6 lg:px-8 bg-gradient-to-br from-rose-50/50 via-white to-amber-50/40 relative overflow-hidden font-sans">
-      {/* Decorative background glows */}
-      <div className="absolute -top-40 -left-40 w-96 h-96 bg-rose-200/40 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-40 -right-40 w-96 h-96 bg-amber-200/40 rounded-full blur-3xl pointer-events-none" />
+    <div className="min-h-screen bg-[#FAF9F6] text-slate-900 flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden select-none">
+      {/* Background Ambience */}
+      <div className="absolute top-[-10%] left-1/2 -translate-x-1/2 w-[600px] h-[350px] bg-gradient-to-b from-rose-200/40 via-amber-100/30 to-transparent rounded-full blur-3xl pointer-events-none" />
 
-      {/* Brand Header */}
-      <div className="sm:mx-auto sm:w-full sm:max-w-md text-center z-10">
-        <Link href="/" className="inline-flex items-center gap-3 group mb-4">
-          <img
-            src="/logo.png"
-            alt="Ek Duje Ke Liye"
-            className="h-14 w-auto object-contain transition-transform group-hover:scale-105 drop-shadow-xs"
-          />
+      {/* Header Logo */}
+      <div className="sm:mx-auto sm:w-full sm:max-w-md z-10 text-center space-y-2">
+        <Link href="/" className="inline-flex items-center gap-2.5 group">
+          <Image src="/logo.png" alt="Ek Duje Ke Liye Logo" width={44} height={44} className="h-11 w-auto object-contain transition-transform group-hover:scale-105" />
+          <span className="font-black text-slate-900 text-lg tracking-tight">
+            Ek Duje Ke Liye
+          </span>
         </Link>
-        <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-stone-900 uppercase">
-          Ek Duje Ke Liye
-        </h1>
-        <p className="mt-1 text-xs uppercase tracking-widest text-rose-700 font-bold">
-          Attendee Pass & Event Dashboard
+        <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+          Attendee & Staff Access
+        </h2>
+        <p className="text-xs text-stone-600 font-medium max-w-xs mx-auto">
+          Access your digital gate passes, invitations, and check-in desk.
         </p>
       </div>
 
       {/* Main Login Card */}
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md z-10">
-        <div className="bg-white/90 backdrop-blur-xl py-6 sm:py-8 px-4 sm:px-10 shadow-2xl shadow-rose-900/10 rounded-3xl border border-stone-200/80">
+        <div className="bg-white/95 backdrop-blur-xl py-6 sm:py-8 px-4 sm:px-10 shadow-2xl shadow-rose-900/10 rounded-3xl border border-stone-200/80">
 
           {/* Method Tabs */}
           <div className="flex rounded-2xl bg-stone-100/90 p-1 mb-6 border border-stone-200/60">
             <button
               type="button"
-              onClick={() => { setLoginMethod('whatsapp'); setOtpStep(false); }}
+              onClick={() => { setLoginMethod('whatsapp'); setOtpStep(false); setOtp(['', '', '', '', '', '']); }}
               className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
                 loginMethod === 'whatsapp'
                   ? 'bg-white text-emerald-700 shadow-sm'
@@ -194,24 +271,24 @@ function LoginContent() {
               }`}
             >
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span>WhatsApp OTP</span>
+              <span>WhatsApp Mobile</span>
             </button>
             <button
               type="button"
-              onClick={() => setLoginMethod('clerk')}
+              onClick={() => { setLoginMethod('email'); setOtpStep(false); setOtp(['', '', '', '', '', '']); }}
               className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
-                loginMethod === 'clerk'
+                loginMethod === 'email'
                   ? 'bg-white text-rose-700 shadow-sm'
                   : 'text-stone-500 hover:text-stone-900'
               }`}
             >
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
-              <span>Email / Clerk</span>
+              <span className="w-2.5 h-2.5 rounded-full bg-rose-600" />
+              <span>Email & Google</span>
             </button>
           </div>
 
           {/* ========================================================= */}
-          {/* METHOD 1: WHATSAPP OTP LOGIN */}
+          {/* METHOD 1: WHATSAPP MOBILE OTP */}
           {/* ========================================================= */}
           {loginMethod === 'whatsapp' && (
             <div>
@@ -219,22 +296,11 @@ function LoginContent() {
                 /* Step 1: Phone Input */
                 <form onSubmit={handleSendOtp} className="space-y-4">
                   <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="block text-xs font-bold uppercase tracking-wider text-stone-700">
-                        {(redirectTarget.includes('/pass/') || redirectTarget.includes('/invitation/'))
-                          ? 'Mobile Number'
-                          : 'Registered Mobile Number'}
-                      </label>
-                      {(redirectTarget.includes('/pass/') || redirectTarget.includes('/invitation/')) ? (
-                        <span className="text-[10px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md font-semibold">
-                          Any Mobile Number (Couple, Family or Guest)
-                        </span>
-                      ) : (
-                        <span className="text-[10px] text-stone-500 font-semibold">
-                          Husband, Wife or Booking Phone
-                        </span>
-                      )}
-                    </div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-stone-700 mb-1.5">
+                      {(redirectTarget.includes('/pass/') || redirectTarget.includes('/invitation/'))
+                        ? 'Mobile Number'
+                        : 'Registered Mobile Number'}
+                    </label>
                     <div className="relative rounded-2xl shadow-xs">
                       <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                         <span className="text-stone-500 font-bold text-sm bg-stone-100 px-2 py-1 rounded-lg border border-stone-200/80">
@@ -246,23 +312,17 @@ function LoginContent() {
                         maxLength={10}
                         value={phone}
                         onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
-                        placeholder="Enter 10-digit WhatsApp number"
-                        className="block w-full pl-24 pr-4 py-3.5 bg-stone-50/50 border border-stone-300 rounded-2xl text-stone-900 text-base font-semibold placeholder:text-stone-400 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-600 transition-all"
+                        placeholder="Enter 10-digit mobile number"
+                        className="block w-full pl-24 pr-4 py-3.5 bg-stone-50/50 border border-stone-300 rounded-2xl text-stone-900 text-base font-semibold placeholder:text-stone-400 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-600 transition-all font-mono"
                         autoFocus
                       />
                     </div>
-                    <p className="mt-2 text-[11px] text-stone-500 flex items-center gap-1.5">
-                      <svg className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24">
-                        <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.299.144.347.491 1.2.534 1.288.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.181-.076.355.101.173.449.741.964 1.201.662.591 1.221.774 1.394.861.174.086.275.072.376-.043.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.044.072.044.419-.1.824z" />
-                      </svg>
-                      A 6-digit login OTP will be sent directly to your WhatsApp.
-                    </p>
                   </div>
 
                   <button
                     type="submit"
                     disabled={isLoading || cleanIndianPhone(phone).length !== 10}
-                    className="w-full flex justify-center items-center py-3.5 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-sm uppercase tracking-wider rounded-2xl shadow-lg shadow-emerald-600/20 disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
+                    className="w-full flex justify-center items-center py-3.5 px-4 text-white font-bold text-sm uppercase tracking-wider rounded-2xl shadow-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 shadow-emerald-600/20 disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
                   >
                     {isLoading ? (
                       <span className="inline-flex items-center gap-2">
@@ -273,46 +333,34 @@ function LoginContent() {
                         Sending WhatsApp OTP...
                       </span>
                     ) : (
-                      'Get Verification Code'
+                      'Send WhatsApp Code'
                     )}
                   </button>
                 </form>
               ) : (
-                /* Step 2: OTP Verification */
-                <div className="space-y-5 animate-fade-in">
-                  <div className="text-center">
-                    <span className="inline-block p-3 rounded-2xl bg-emerald-50 text-emerald-600 mb-2 border border-emerald-100">
-                      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                      </svg>
-                    </span>
-                    <h3 className="text-lg font-extrabold text-stone-900">
-                      Enter Verification Code
-                    </h3>
-                    <p className="text-xs text-stone-600 mt-1">
-                      Sent to WhatsApp: <strong className="text-stone-900">+91 {cleanIndianPhone(phone)}</strong>
+                /* Step 2: 6-Digit OTP Verification */
+                <div className="space-y-5">
+                  <div className="text-center space-y-1">
+                    <p className="text-xs font-bold text-stone-800">
+                      Enter the 6-digit WhatsApp code sent to:
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => { setOtpStep(false); setOtp(['', '', '', '', '', '']); }}
-                      className="text-[11px] font-bold text-rose-600 hover:text-rose-700 underline mt-0.5 cursor-pointer"
-                    >
-                      Change Number
-                    </button>
+                    <p className="text-xs font-mono font-black text-emerald-700">
+                      +91 {cleanIndianPhone(phone)}
+                    </p>
                   </div>
 
-                  {/* 6-Digit OTP Inputs */}
-                  <div className="flex justify-between gap-1.5 sm:gap-3" onPaste={handlePaste}>
+                  <div className="flex justify-between gap-1.5 sm:gap-2.5" onPaste={handlePaste}>
                     {otp.map((digit, idx) => (
                       <input
                         key={idx}
                         ref={(el) => { otpInputRefs.current[idx] = el; }}
-                        type="tel"
+                        type="text"
+                        inputMode="numeric"
                         maxLength={1}
                         value={digit}
                         onChange={(e) => handleOtpChange(idx, e.target.value)}
                         onKeyDown={(e) => handleKeyDown(idx, e)}
-                        className="w-9 sm:w-11 md:w-12 h-12 sm:h-14 text-center text-lg sm:text-xl font-bold bg-stone-50 border border-stone-300 rounded-xl sm:rounded-2xl text-stone-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 transition-all"
+                        className="w-10 sm:w-12 h-12 sm:h-14 text-center text-lg sm:text-xl font-mono font-black bg-stone-50 border border-stone-300 focus:bg-white focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/30 rounded-2xl outline-none transition-all text-stone-900"
                       />
                     ))}
                   </div>
@@ -336,20 +384,22 @@ function LoginContent() {
                     )}
                   </button>
 
-                  <div className="text-center">
-                    {resendCooldown > 0 ? (
-                      <p className="text-xs text-stone-500">
-                        Resend code in <strong className="text-stone-700">{resendCooldown}s</strong>
-                      </p>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => handleSendOtp()}
-                        className="text-xs font-bold text-emerald-700 hover:text-emerald-800 underline cursor-pointer"
-                      >
-                        Resend OTP via WhatsApp
-                      </button>
-                    )}
+                  <div className="flex items-center justify-between pt-2 text-xs font-bold">
+                    <button
+                      type="button"
+                      onClick={() => { setOtpStep(false); setOtp(['', '', '', '', '', '']); }}
+                      className="text-stone-500 hover:text-rose-700 transition-colors cursor-pointer"
+                    >
+                      ← Change phone number
+                    </button>
+                    <button
+                      type="button"
+                      disabled={resendCooldown > 0 || isLoading}
+                      onClick={() => handleSendOtp()}
+                      className="text-emerald-700 hover:text-emerald-900 disabled:opacity-40 transition-colors cursor-pointer"
+                    >
+                      {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend OTP'}
+                    </button>
                   </div>
                 </div>
               )}
@@ -357,11 +407,120 @@ function LoginContent() {
           )}
 
           {/* ========================================================= */}
-          {/* METHOD 2: CLERK AUTHENTICATION (EMAIL, GOOGLE, SOCIAL) */}
+          {/* METHOD 2: NATIVE EMAIL OTP & GOOGLE SIGN-IN */}
           {/* ========================================================= */}
-          {loginMethod === 'clerk' && (
-            <div className="space-y-4">
-              <ClerkAuthEmbed redirectTarget={redirectTarget} />
+          {loginMethod === 'email' && (
+            <div>
+              {!otpStep ? (
+                <form onSubmit={handleSendOtp} className="space-y-4">
+                  {/* Google Sign-in Container */}
+                  <div id="googleUniversalSignInContainer" className="flex justify-center empty:hidden pb-1" />
+
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-stone-700 mb-1.5">
+                      Email Address
+                    </label>
+                    <div className="relative rounded-2xl shadow-xs">
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-stone-400">
+                        <svg className="w-5 h-5 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207" />
+                        </svg>
+                      </div>
+                      <input
+                        type="email"
+                        required
+                        autoFocus
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="e.g. name@example.com"
+                        className="block w-full pl-11 pr-4 py-3.5 bg-stone-50/50 border border-stone-300 rounded-2xl text-stone-900 text-sm font-semibold placeholder:text-stone-400 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-600 transition-all"
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isLoading || !email.trim().includes('@')}
+                    className="w-full flex justify-center items-center py-3.5 px-4 text-white font-bold text-sm uppercase tracking-wider rounded-2xl shadow-lg bg-gradient-to-r from-rose-700 via-rose-800 to-rose-900 hover:from-rose-800 hover:to-rose-950 shadow-rose-900/20 disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
+                  >
+                    {isLoading ? (
+                      <span className="inline-flex items-center gap-2">
+                        <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                        </svg>
+                        Sending Verification Code...
+                      </span>
+                    ) : (
+                      'Send Verification Code'
+                    )}
+                  </button>
+                </form>
+              ) : (
+                <div className="space-y-5">
+                  <div className="text-center space-y-1">
+                    <p className="text-xs font-bold text-stone-800">
+                      Enter the 6-digit code sent to:
+                    </p>
+                    <p className="text-xs font-mono font-black text-rose-800">
+                      {email.trim().toLowerCase()}
+                    </p>
+                  </div>
+
+                  <div className="flex justify-between gap-1.5 sm:gap-2.5" onPaste={handlePaste}>
+                    {otp.map((digit, idx) => (
+                      <input
+                        key={idx}
+                        ref={(el) => { otpInputRefs.current[idx] = el; }}
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={1}
+                        value={digit}
+                        onChange={(e) => handleOtpChange(idx, e.target.value)}
+                        onKeyDown={(e) => handleKeyDown(idx, e)}
+                        className="w-10 sm:w-12 h-12 sm:h-14 text-center text-lg sm:text-xl font-mono font-black bg-stone-50 border border-stone-300 focus:bg-white focus:border-rose-600 focus:ring-2 focus:ring-rose-500/30 rounded-2xl outline-none transition-all text-stone-900"
+                      />
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleVerifyCode()}
+                    disabled={isLoading || otp.join('').length !== 6}
+                    className="w-full flex justify-center items-center py-3.5 px-4 text-white font-bold text-sm uppercase tracking-wider rounded-2xl shadow-lg bg-gradient-to-r from-rose-700 via-rose-800 to-rose-900 hover:from-rose-800 hover:to-rose-950 shadow-rose-900/20 disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
+                  >
+                    {isLoading ? (
+                      <span className="inline-flex items-center gap-2">
+                        <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                        </svg>
+                        Verifying...
+                      </span>
+                    ) : (
+                      'Verify & View Passes'
+                    )}
+                  </button>
+
+                  <div className="flex items-center justify-between pt-2 text-xs font-bold">
+                    <button
+                      type="button"
+                      onClick={() => { setOtpStep(false); setOtp(['', '', '', '', '', '']); }}
+                      className="text-stone-500 hover:text-rose-700 transition-colors cursor-pointer"
+                    >
+                      ← Change email
+                    </button>
+                    <button
+                      type="button"
+                      disabled={resendCooldown > 0 || isLoading}
+                      onClick={() => handleSendOtp()}
+                      className="text-rose-700 hover:text-rose-900 disabled:opacity-40 transition-colors cursor-pointer"
+                    >
+                      {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend Code'}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

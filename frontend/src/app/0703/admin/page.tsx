@@ -1,5 +1,7 @@
-import { redirect } from 'next/navigation';
+'use client';
 
-export default function Old0703AdminPage() {
-  redirect('/');
+import { AdminApp } from '../../../features/admin/AdminApp';
+
+export default function Salt0703AdminPage() {
+  return <AdminApp />;
 }
