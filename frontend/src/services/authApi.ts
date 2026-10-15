@@ -116,6 +116,38 @@ export const authApi = {
   },
 
   /**
+   * Email & Password Login (Connected with Clerk Backend)
+   */
+  async emailPasswordLogin(payload: { email: string; password: string }): Promise<VerifyOtpResponse> {
+    const data = await apiClient<VerifyOtpResponse>('/api/auth/email-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    if (data.token) {
+      if (['STAFF', 'EVENT_ADMIN', 'SUPER_ADMIN'].includes(data.role)) {
+        safeLocalStorage.setItem('edkl_staff_token', data.token);
+        safeSessionStorage.setItem('edkl_staff_token', data.token);
+        if (data.user?.phone) safeLocalStorage.setItem('edkl_staff_phone', data.user.phone);
+        if (data.user?.name) safeLocalStorage.setItem('edkl_staff_name', data.user.name);
+        safeLocalStorage.setItem('edkl_staff_role', data.role);
+        if (data.user) {
+          safeLocalStorage.setItem('edkl_current_user', JSON.stringify(data.user));
+          safeSessionStorage.setItem('edkl_current_user', JSON.stringify(data.user));
+        }
+      } else {
+        safeLocalStorage.setItem(ATTENDEE_TOKEN_KEY, data.token);
+        if (data.user) {
+          safeLocalStorage.setItem(ATTENDEE_USER_KEY, JSON.stringify(data.user));
+        }
+      }
+    }
+
+    return data;
+  },
+
+  /**
    * Clerk Verified Session Sign-In (Email, Phone, Google, OAuth)
    */
   async clerkLogin(payload: { email?: string; phone?: string; name?: string; clerkId?: string }): Promise<VerifyOtpResponse> {

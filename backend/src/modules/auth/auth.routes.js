@@ -4,6 +4,7 @@ import {
   verifyOtp,
   googleLogin,
   clerkLogin,
+  emailPasswordLogin,
   getMe,
   logout
 } from './auth.controller.js';
@@ -21,6 +22,10 @@ authRouter.post('/google', googleLogin);
 
 // Clerk Authentication
 authRouter.post('/clerk', clerkLogin);
+
+// Email & Password Authentication (Connected with Clerk Backend)
+authRouter.post('/email-password', emailPasswordLogin);
+authRouter.post('/login', emailPasswordLogin);
 
 // Current Session Info
 authRouter.get('/me', getMe);

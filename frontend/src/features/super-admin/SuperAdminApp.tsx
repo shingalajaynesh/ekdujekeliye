@@ -62,9 +62,9 @@ const SuperAdminAppContent = () => {
 
   useEffect(() => {
     const checkSavedSession = async () => {
-      // 1. Check for modern 21-day JWT session token (edkl_staff_token)
+      // 1. Check for dedicated Super Admin session token (edkl_superadmin_token)
       const savedToken = typeof window !== 'undefined'
-        ? (localStorage.getItem('edkl_staff_token') || sessionStorage.getItem('edkl_staff_token'))
+        ? (localStorage.getItem('edkl_superadmin_token') || sessionStorage.getItem('edkl_superadmin_token'))
         : null;
 
       if (savedToken) {
@@ -169,8 +169,8 @@ const SuperAdminAppContent = () => {
 
   const handleFastUnlock = (updatedToken: string, user: any) => {
     if (typeof window !== 'undefined') {
-      localStorage.setItem('edkl_staff_token', updatedToken);
-      sessionStorage.setItem('edkl_staff_token', updatedToken);
+      localStorage.setItem('edkl_superadmin_token', updatedToken);
+      sessionStorage.setItem('edkl_superadmin_token', updatedToken);
       if (user?.phone) localStorage.setItem('edkl_staff_phone', user.phone);
       if (user?.name) localStorage.setItem('edkl_staff_name', user.name);
       if (user?.role) localStorage.setItem('edkl_staff_role', user.role);

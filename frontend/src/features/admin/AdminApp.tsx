@@ -58,9 +58,10 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
 
   useEffect(() => {
     const checkSavedSession = async () => {
-      // 1. Check for modern 21-day JWT session token (edkl_staff_token)
+      // 1. Check for dedicated session token (edkl_staff_token for staff, edkl_admin_token for admin)
+      const storageTokenKey = isStaffPortal ? 'edkl_staff_token' : 'edkl_admin_token';
       const savedToken = typeof window !== 'undefined'
-        ? (localStorage.getItem('edkl_staff_token') || sessionStorage.getItem('edkl_staff_token'))
+        ? (localStorage.getItem(storageTokenKey) || sessionStorage.getItem(storageTokenKey))
         : null;
 
       if (savedToken) {
@@ -149,8 +150,9 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
 
   const handleFastUnlock = (updatedToken: string, user: any) => {
     if (typeof window !== 'undefined') {
-      localStorage.setItem('edkl_staff_token', updatedToken);
-      sessionStorage.setItem('edkl_staff_token', updatedToken);
+      const storageTokenKey = isStaffPortal ? 'edkl_staff_token' : 'edkl_admin_token';
+      localStorage.setItem(storageTokenKey, updatedToken);
+      sessionStorage.setItem(storageTokenKey, updatedToken);
       if (user?.phone) localStorage.setItem('edkl_staff_phone', user.phone);
       if (user?.name) localStorage.setItem('edkl_staff_name', user.name);
       if (user?.role) localStorage.setItem('edkl_staff_role', user.role);

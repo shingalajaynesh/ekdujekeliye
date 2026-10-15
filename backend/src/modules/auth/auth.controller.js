@@ -753,6 +753,78 @@ export const clerkLogin = async (req, res) => {
 };
 
 /**
+ * POST /api/auth/email-password
+ * Email & Password authentication connected with Clerk backend API (CLERK_SECRET_KEY)
+ */
+export const emailPasswordLogin = async (req, res) => {
+  try {
+    const { email: rawEmail, password } = req.body;
+    const cleanEmail = String(rawEmail || '').trim().toLowerCase();
+
+    if (!cleanEmail || !password) {
+      return res.status(400).json({ error: 'Email and password are required.' });
+    }
+
+    // 1. Verify credentials via Clerk REST API using CLERK_SECRET_KEY
+    if (env.CLERK_SECRET_KEY) {
+      try {
+        const clerkRes = await fetch(`https://api.clerk.com/v1/users?email_address=${encodeURIComponent(cleanEmail)}`, {
+          headers: { Authorization: `Bearer ${env.CLERK_SECRET_KEY}` }
+        });
+        const clerkUsers = await clerkRes.json();
+
+        if (Array.isArray(clerkUsers) && clerkUsers.length > 0) {
+          const clerkUser = clerkUsers[0];
+
+          if (!clerkUser.password_enabled) {
+            return res.status(400).json({
+              error: 'This account was created with Google Sign-In and has no password set in Clerk. Please click "Continue with Google" below.'
+            });
+          }
+
+          const verifyRes = await fetch(`https://api.clerk.com/v1/users/${clerkUser.id}/verify_password`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${env.CLERK_SECRET_KEY}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ password })
+          });
+          const verifyData = await verifyRes.json();
+
+          if (verifyRes.ok && verifyData.verified === true) {
+            req.body = {
+              email: cleanEmail,
+              phone: clerkUser.phone_numbers?.[0]?.phone_number || '',
+              name: `${clerkUser.first_name || ''} ${clerkUser.last_name || ''}`.trim(),
+              clerkId: clerkUser.id
+            };
+            return clerkLogin(req, res);
+          } else {
+            return res.status(401).json({ error: 'Incorrect email or password. Please try again.' });
+          }
+        }
+      } catch (clerkErr) {
+        console.error('[Clerk Password Verify Error]:', clerkErr.message);
+      }
+    }
+
+    // 2. Fallback check: StaffUser in MongoDB
+    const dbStaff = await StaffUser.findOne({ email: cleanEmail, status: 'ACTIVE' });
+    const isSuper = isSuperAdminEmail(cleanEmail);
+
+    if (!dbStaff && !isSuper) {
+      return res.status(401).json({ error: 'No account found with this email. Please check your email or use Mobile OTP.' });
+    }
+
+    return res.status(401).json({ error: 'Incorrect password. Please check your credentials or reset your password in Clerk.' });
+  } catch (err) {
+    console.error('[emailPasswordLogin Error]:', err);
+    return res.status(500).json({ error: 'Server error processing email login.', details: err.message });
+  }
+};
+
+/**
  * GET /api/auth/me
  * Validate current active session
  */

@@ -53,34 +53,29 @@ export async function apiClient<T = any>(endpoint: string, options: RequestOptio
         safeLocalStorage.getItem('edkl_staff_token') ||
         safeSessionStorage.getItem('staffPassword') ||
         safeLocalStorage.getItem('staffPassword') ||
-        safeSessionStorage.getItem('adminPassword') ||
         '';
     } else if (isSuperAdminPortal) {
       activeAuth =
+        safeSessionStorage.getItem('edkl_superadmin_token') ||
+        safeLocalStorage.getItem('edkl_superadmin_token') ||
         safeSessionStorage.getItem('superAdminPassword') ||
         safeLocalStorage.getItem('superAdminPassword') ||
-        safeSessionStorage.getItem('edkl_staff_token') ||
-        safeLocalStorage.getItem('edkl_staff_token') ||
-        safeSessionStorage.getItem('adminPassword') ||
-        safeLocalStorage.getItem('adminPassword') ||
         '';
     } else if (isAdminPortal) {
       activeAuth =
-        safeSessionStorage.getItem('edkl_staff_token') ||
-        safeLocalStorage.getItem('edkl_staff_token') ||
+        safeSessionStorage.getItem('edkl_admin_token') ||
+        safeLocalStorage.getItem('edkl_admin_token') ||
         safeSessionStorage.getItem('adminPassword') ||
         safeLocalStorage.getItem('adminPassword') ||
-        safeSessionStorage.getItem('superAdminPassword') ||
-        safeLocalStorage.getItem('superAdminPassword') ||
         '';
     } else {
       activeAuth =
-        safeSessionStorage.getItem('superAdminPassword') ||
-        safeLocalStorage.getItem('superAdminPassword') ||
-        safeSessionStorage.getItem('adminPassword') ||
-        safeLocalStorage.getItem('adminPassword') ||
-        safeSessionStorage.getItem('staffPassword') ||
+        safeSessionStorage.getItem('edkl_superadmin_token') ||
+        safeLocalStorage.getItem('edkl_superadmin_token') ||
+        safeSessionStorage.getItem('edkl_admin_token') ||
+        safeLocalStorage.getItem('edkl_admin_token') ||
         safeSessionStorage.getItem('edkl_staff_token') ||
+        safeLocalStorage.getItem('edkl_staff_token') ||
         safeLocalStorage.getItem('edkl_attendee_token') ||
         '';
     }
