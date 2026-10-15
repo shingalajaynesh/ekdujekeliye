@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import mongoose from 'mongoose';
 import { verifySessionToken } from '../modules/auth/auth.service.js';
 import { StaffUser } from '../models/StaffUser.js';
+import { sendSecurityAlert } from '../services/securityAlert.service.js';
 
 const STAFF_SESSION_TTL_SECONDS = 8 * 60 * 60;
 
@@ -65,27 +66,18 @@ export const requireAuth = async (req, res, next) => {
     return res.status(401).json({ error: 'Unauthorized. No authorization credentials provided.' });
   }
 
-  // Validate Admin or Super Admin credentials
-  if (token === env.ADMIN_PASSWORD || token === env.SUPER_ADMIN_PASSWORD) {
-    req.user = {
-      role: token === env.SUPER_ADMIN_PASSWORD ? 'SUPER_ADMIN' : 'EVENT_ADMIN',
-      authenticated: true
-    };
-    return next();
-  }
-
-  // Validate Staff credentials or signed session token
+  // Validate signed session token first (Staff, Event Admin, Super Admin)
   const staffSession = verifyStaffSessionToken(token);
-  if (staffSession || (env.STAFF_PASSWORD && token === env.STAFF_PASSWORD)) {
-    let effectiveRole = staffSession?.role || 'STAFF';
-    const cleanPhone = String(staffSession?.phone || staffSession?.identifier || '').replace(/\D/g, '').slice(-10);
+  if (staffSession) {
+    let effectiveRole = staffSession.role || 'STAFF';
+    const cleanPhone = String(staffSession.phone || staffSession.identifier || '').replace(/\D/g, '').slice(-10);
     if (effectiveRole === 'SUPER_ADMIN') {
       if (!isSuperAdminPhone(cleanPhone)) {
         effectiveRole = 'EVENT_ADMIN';
       }
     }
     req.user = {
-      ...(staffSession || {}),
+      ...staffSession,
       role: effectiveRole,
       authenticated: true
     };
@@ -114,19 +106,18 @@ export const optionalAuth = (req, res, next) => {
 
   if (!token) return next();
 
-  if (token === env.ADMIN_PASSWORD || token === env.SUPER_ADMIN_PASSWORD) {
+  const staffSession = verifyStaffSessionToken(token);
+  if (staffSession) {
+    let effectiveRole = staffSession?.role || 'STAFF';
+    const cleanPhone = String(staffSession?.phone || staffSession?.identifier || '').replace(/\D/g, '').slice(-10);
+    if (effectiveRole === 'SUPER_ADMIN' && !isSuperAdminPhone(cleanPhone)) {
+      effectiveRole = 'EVENT_ADMIN';
+    }
     req.user = {
-      role: token === env.SUPER_ADMIN_PASSWORD ? 'SUPER_ADMIN' : 'EVENT_ADMIN',
+      ...staffSession,
+      role: effectiveRole,
       authenticated: true
     };
-  } else {
-    const staffSession = verifyStaffSessionToken(token);
-    if (staffSession || (env.STAFF_PASSWORD && token === env.STAFF_PASSWORD)) {
-      req.user = {
-        role: staffSession?.role || 'STAFF',
-        authenticated: true
-      };
-    }
   }
   return next();
 };
@@ -136,14 +127,6 @@ export const requireSuperAuth = (req, res, next) => {
 
   if (!token) {
     return res.status(401).json({ error: 'Unauthorized. No authorization credentials provided.' });
-  }
-
-  if (token === env.SUPER_ADMIN_PASSWORD) {
-    req.user = {
-      role: 'SUPER_ADMIN',
-      authenticated: true
-    };
-    return next();
   }
 
   const staffSession = verifyStaffSessionToken(token);
@@ -157,18 +140,23 @@ export const requireSuperAuth = (req, res, next) => {
       };
       return next();
     }
-    return res.status(403).json({ error: 'Forbidden: Super Administrator privileges are strictly reserved for +91 8320594829.' });
   }
 
-  if (staffSession) {
-    return res.status(403).json({ error: 'Forbidden: Super Administrator privileges required.' });
-  }
+  // High Warning Alert: Non-super-admin trying to access Super Admin endpoint
+  const actorPhone = String(staffSession?.phone || staffSession?.identifier || '').replace(/\D/g, '').slice(-10);
+  sendSecurityAlert({
+    type: 'SUPER_ADMIN_PRIVILEGE_ESCALATION_ATTEMPT',
+    severity: 'CRITICAL',
+    actorPhone,
+    actorName: staffSession?.name || 'Unauthorized Actor',
+    actorRole: staffSession?.role || 'UNAUTHORIZED',
+    ip: req.ip || req.headers['x-forwarded-for'],
+    userAgent: req.headers['user-agent'],
+    targetUrl: req.originalUrl,
+    details: `Blocked attempt to invoke Super Admin endpoint: ${req.method} ${req.originalUrl}. Access Denied.`
+  }).catch(() => {});
 
-  if (token === env.ADMIN_PASSWORD || (env.STAFF_PASSWORD && token === env.STAFF_PASSWORD)) {
-    return res.status(403).json({ error: 'Forbidden: Super Administrator privileges required.' });
-  }
-
-  return res.status(401).json({ error: 'Unauthorized: Invalid or expired authentication credentials.' });
+  return res.status(403).json({ error: 'Forbidden: Super Administrator privileges are strictly reserved for +91 8320594829.' });
 };
 
 /**
@@ -191,20 +179,7 @@ export const requireStaffAuth = (req, res, next) => {
     return next();
   }
 
-  if (token === env.ADMIN_PASSWORD || token === env.SUPER_ADMIN_PASSWORD) {
-    req.user = {
-      role: token === env.SUPER_ADMIN_PASSWORD ? 'SUPER_ADMIN' : 'EVENT_ADMIN',
-      authenticated: true
-    };
-    return next();
-  }
-
-  if (env.STAFF_PASSWORD && token === env.STAFF_PASSWORD) {
-    req.user = { role: 'STAFF', authenticated: true };
-    return next();
-  }
-
-  return res.status(401).json({ error: 'Unauthorized: Invalid staff credentials.' });
+  return res.status(401).json({ error: 'Unauthorized: Invalid or expired staff credentials.' });
 };
 
 /**
@@ -286,14 +261,6 @@ export const requireFinanceAccess = async (req, res, next) => {
 
   if (!token) {
     return res.status(401).json({ error: 'Unauthorized. Finance credentials required.' });
-  }
-
-  if (token === env.SUPER_ADMIN_PASSWORD) {
-    req.user = {
-      role: 'SUPER_ADMIN',
-      authenticated: true
-    };
-    return next();
   }
 
   const staffSession = verifyStaffSessionToken(token);
@@ -422,17 +389,6 @@ export const requireAttendeeAuth = (req, res, next) => {
 
   if (!token) {
     return res.status(401).json({ error: 'Unauthorized: Attendee login required.' });
-  }
-
-  // Allow admin bypass for testing/support
-  if (token === env.ADMIN_PASSWORD || token === env.SUPER_ADMIN_PASSWORD) {
-    req.user = {
-      role: token === env.SUPER_ADMIN_PASSWORD ? 'SUPER_ADMIN' : 'EVENT_ADMIN',
-      identifier: 'admin',
-      name: 'Administrator',
-      authenticated: true
-    };
-    return next();
   }
 
   const decoded = verifySessionToken(token);

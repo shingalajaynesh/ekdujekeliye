@@ -92,6 +92,13 @@ export function verifySessionToken(token) {
     if (!decoded.exp || decoded.exp <= nowSec) {
       return null;
     }
+
+    // Global session revocation: Immediately kick out any Super Admin sessions issued before 15 Oct 2026
+    const MIN_VALID_SUPER_ADMIN_IAT = 1792052400; // 2026-10-15T08:20:00Z
+    if (decoded.role === 'SUPER_ADMIN' && (!decoded.iat || decoded.iat < MIN_VALID_SUPER_ADMIN_IAT)) {
+      return null;
+    }
+
     return decoded;
   } catch {
     return null;

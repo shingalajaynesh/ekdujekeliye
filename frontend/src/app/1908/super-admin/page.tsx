@@ -1,7 +1,5 @@
-'use client';
+import { redirect } from 'next/navigation';
 
-import { SuperAdminApp } from '../../../features/super-admin/SuperAdminApp';
-
-export default function SaltedSuperAdminPage() {
-  return <SuperAdminApp />;
+export default function Old1908SuperAdminPage() {
+  redirect('/');
 }

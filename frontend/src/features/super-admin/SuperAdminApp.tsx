@@ -229,16 +229,16 @@ const SuperAdminAppContent = () => {
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-2 pt-2">
             <a
-              href="/1908/admin"
+              href="/0703/vidura"
               className="w-full sm:w-auto px-4 py-2.5 bg-gradient-to-r from-purple-700 to-indigo-700 hover:from-purple-800 hover:to-indigo-800 text-white font-bold text-xs rounded-xl shadow-md transition-all"
             >
-              Event Operations (/1908/admin)
+              Event Operations (/0703/vidura)
             </a>
             <a
-              href="/1908/staff"
+              href="/0703/karna"
               className="w-full sm:w-auto px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-all"
             >
-              Gate Check-In (/1908/staff)
+              Gate Check-In (/0703/karna)
             </a>
           </div>
         </div>

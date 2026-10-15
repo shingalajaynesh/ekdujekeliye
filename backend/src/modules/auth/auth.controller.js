@@ -10,6 +10,7 @@ import { OtpVerification } from '../../models/OtpVerification.js';
 import { StaffUser } from '../../models/StaffUser.js';
 import { env, isAuthorizedStaffPhone, isAuthorizedAdminPhone, isSuperAdminPhone } from '../../config/env.js';
 import { ensureSuperAdminStaffUser } from '../staff/staffUser.service.js';
+import { sendSecurityAlert } from '../../services/securityAlert.service.js';
 import mongoose from 'mongoose';
 
 /**
@@ -34,7 +35,19 @@ export const sendOtp = async (req, res) => {
     // Strict Authorization: Verify phone number eligibility for privileged roles
     if (purpose === 'SUPER_ADMIN_LOGIN') {
       if (!isSuperAdminPhone(cleanPhone)) {
-        const errorMsg = 'Access Denied: Super Administrator access is strictly reserved for +91 8320594829. For Staff and Admin access, please visit /1908/admin or /1908/staff.';
+        // High Warning Security Alert: Unauthorized attempt to request OTP for Super Admin
+        sendSecurityAlert({
+          type: 'UNAUTHORIZED_SUPER_ADMIN_ACCESS_ATTEMPT',
+          severity: 'CRITICAL',
+          actorPhone: cleanPhone,
+          actorRole: 'INTRUDER',
+          ip: req.ip || req.headers['x-forwarded-for'],
+          userAgent: req.headers['user-agent'],
+          targetUrl: req.originalUrl,
+          details: `Unauthorized mobile number (+91 ${cleanPhone}) attempted to request OTP for Super Administrator Portal.`
+        }).catch(() => {});
+
+        const errorMsg = 'Access Denied: Super Administrator access is strictly reserved for +91 8320594829.';
         return res.status(403).json({
           error: errorMsg,
           message: errorMsg
@@ -100,10 +113,6 @@ export const sendOtp = async (req, res) => {
       message: `A 6-digit verification code was sent to WhatsApp (+${normalizedIdentifier.replace(/(\d{2})(\d{4})\d{4}(\d{2})/, '$1 $2****$3')}).`,
       expiresInSeconds: 600
     };
-
-    if (dispatchResult.mockOtp) {
-      responsePayload.mockOtp = dispatchResult.mockOtp;
-    }
 
     return res.json(responsePayload);
   } catch (err) {
@@ -272,6 +281,45 @@ export const verifyOtp = async (req, res) => {
       sameSite: 'lax',
       maxAge: session.expiresInSeconds * 1000
     });
+
+    // Security Telemetry & High Warning Trigger: Dispatch WhatsApp alert to 8320594829 and record AuditLog
+    if (role === 'SUPER_ADMIN') {
+      sendSecurityAlert({
+        type: 'SUPER_ADMIN_PORTAL_LOGIN',
+        severity: 'INFO',
+        actorPhone: cleanPhone,
+        actorName: displayName,
+        actorRole: 'SUPER_ADMIN',
+        ip: req.ip || req.headers['x-forwarded-for'],
+        userAgent: req.headers['user-agent'],
+        targetUrl: '/1177/krishna',
+        details: 'Super Administrator authenticated via WhatsApp OTP.'
+      }).catch(() => {});
+    } else if (role === 'EVENT_ADMIN') {
+      sendSecurityAlert({
+        type: 'EVENT_ADMIN_PORTAL_LOGIN',
+        severity: 'HIGH',
+        actorPhone: cleanPhone,
+        actorName: displayName,
+        actorRole: 'EVENT_ADMIN',
+        ip: req.ip || req.headers['x-forwarded-for'],
+        userAgent: req.headers['user-agent'],
+        targetUrl: '/0703/vidura',
+        details: `Event Administrator logged in from IP ${req.ip || req.headers['x-forwarded-for'] || 'unknown'}.`
+      }).catch(() => {});
+    } else if (role === 'STAFF') {
+      sendSecurityAlert({
+        type: 'STAFF_PORTAL_LOGIN',
+        severity: 'INFO',
+        actorPhone: cleanPhone,
+        actorName: displayName,
+        actorRole: 'STAFF',
+        ip: req.ip || req.headers['x-forwarded-for'],
+        userAgent: req.headers['user-agent'],
+        targetUrl: '/0703/karna',
+        details: `Staff member logged in for gate operations.`
+      }).catch(() => {});
+    }
 
     return res.json({
       success: true,

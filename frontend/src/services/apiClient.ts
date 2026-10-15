@@ -41,9 +41,9 @@ export async function apiClient<T = any>(endpoint: string, options: RequestOptio
   let activeAuth = authPassword || '';
   if (!activeAuth && typeof window !== 'undefined') {
     const pathname = window.location.pathname || '';
-    const isStaffPortal = pathname.startsWith('/staff') || pathname.startsWith('/1908/staff');
-    const isSuperAdminPortal = pathname.startsWith('/super-admin') || pathname.startsWith('/1908/super-admin');
-    const isAdminPortal = pathname.startsWith('/admin') || pathname.startsWith('/1908/admin') || pathname.startsWith('/1908');
+    const isStaffPortal = pathname.startsWith('/0703/karna') || pathname.startsWith('/staff');
+    const isSuperAdminPortal = pathname.startsWith('/1177/krishna') || pathname.startsWith('/super-admin');
+    const isAdminPortal = pathname.startsWith('/0703/vidura') || pathname.startsWith('/admin');
 
     if (pathname === '/dashboard' || pathname.startsWith('/dashboard/')) {
       activeAuth = safeLocalStorage.getItem('edkl_attendee_token') || '';

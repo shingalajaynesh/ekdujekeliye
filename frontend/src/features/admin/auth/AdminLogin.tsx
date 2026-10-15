@@ -3,10 +3,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { apiClient, clearApiClientCache } from '../../../services/apiClient';
 import { authApi } from '../../../services/authApi';
 import { useAdmin } from '../context/AdminContext';
-import { ShieldCheckIcon, AlertTriangleIcon, WhatsappIcon, KeyIcon, FingerprintIcon, InfoIcon } from '../../../components/Icons';
+import { ShieldCheckIcon, AlertTriangleIcon, WhatsappIcon, FingerprintIcon, InfoIcon } from '../../../components/Icons';
 import { QuickUnlockModal } from './QuickUnlockModal';
 import toast from 'react-hot-toast';
 
@@ -18,18 +17,10 @@ interface AdminLoginProps {
 export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, isSuperAdmin = false }) => {
   const { setPassword, setIsAuthenticated, setRole, refreshPrograms, setCurrentUser } = useAdmin();
 
-  // Mode: 'otp' (Mobile Number via WhatsApp) vs 'password' (Master / Static Password)
-  const [loginMode, setLoginMode] = useState<'otp' | 'password'>('otp');
-
-  // Master Password State
-  const [inputPass, setInputPass] = useState('');
-  const [showPass, setShowPass] = useState(false);
-
-  // WhatsApp Mobile OTP State
+  // WhatsApp Mobile OTP State (Exclusively verified via WhatsApp, zero static passwords)
   const [phone, setPhone] = useState('');
   const [otpStep, setOtpStep] = useState(false);
   const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', '']);
-  const [mockOtp, setMockOtp] = useState<string | null>(null);
   const [resendCooldown, setResendCooldown] = useState(0);
   const otpInputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const isVerifyingRef = useRef(false);
@@ -42,17 +33,21 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const isExplicitSuper = isSuperAdmin || (typeof window !== 'undefined' && (window.location.pathname.startsWith('/super-admin') || window.location.pathname.startsWith('/1908/super-admin')));
+  const isExplicitSuper = isSuperAdmin || (typeof window !== 'undefined' && (window.location.pathname.startsWith('/1177/krishna') || window.location.pathname.startsWith('/super-admin')));
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const ph = localStorage.getItem('edkl_staff_phone') || '';
-      if (ph) {
-        setSavedPhone(ph);
-        if (!phone) setPhone(ph);
+      if (isExplicitSuper) {
+        setPhone('8320594829');
+      } else {
+        const ph = localStorage.getItem('edkl_staff_phone') || '';
+        if (ph) {
+          setSavedPhone(ph);
+          if (!phone) setPhone(ph);
+        }
       }
     }
-  }, []);
+  }, [isExplicitSuper]);
 
   // Resend Countdown Timer
   useEffect(() => {
@@ -62,71 +57,6 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
     }, 1000);
     return () => clearInterval(timer);
   }, [resendCooldown]);
-
-  // Handle Master Password Sign-In
-  const handlePasswordLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleanPass = inputPass.trim();
-    if (!cleanPass) return;
-
-    try {
-      setLoading(true);
-      setError('');
-      const res = await apiClient<{ role: 'superadmin' | 'admin' | 'staff'; authenticated: boolean }>('/api/auth/verify', {
-        authPassword: cleanPass,
-        skipCache: true
-      });
-
-      if (res.authenticated) {
-        if (isExplicitSuper && res.role !== 'superadmin') {
-          setError('Access Denied: This portal requires Administrator privileges.');
-          setLoading(false);
-          return;
-        }
-
-        const effectiveRole = isStaffPortal ? 'staff' : res.role;
-
-        if (typeof window !== 'undefined') {
-          // Clear any conflicting staff tokens so that apiClient and SuperAdminApp use the freshly authenticated master credentials
-          localStorage.removeItem('edkl_staff_token');
-          sessionStorage.removeItem('edkl_staff_token');
-          localStorage.removeItem('edkl_staff_phone');
-          localStorage.removeItem('edkl_staff_role');
-          localStorage.removeItem('edkl_staff_name');
-          localStorage.removeItem('edkl_current_user');
-          sessionStorage.removeItem('edkl_current_user');
-          clearApiClientCache();
-
-          if (isExplicitSuper || res.role === 'superadmin') {
-            sessionStorage.setItem('superAdminPassword', cleanPass);
-            sessionStorage.setItem('superAdminRole', 'superadmin');
-            sessionStorage.setItem('adminPassword', cleanPass);
-            sessionStorage.setItem('adminRole', 'superadmin');
-          } else if (isStaffPortal) {
-            sessionStorage.setItem('staffPassword', cleanPass);
-            sessionStorage.setItem('staffRole', effectiveRole);
-          } else {
-            sessionStorage.setItem('adminPassword', cleanPass);
-            sessionStorage.setItem('adminRole', effectiveRole);
-          }
-        }
-
-        setCurrentUser(null);
-        setPassword(cleanPass);
-        setRole(effectiveRole);
-        setIsAuthenticated(true);
-        refreshPrograms();
-      }
-    } catch (err: unknown) {
-      const rawMsg = err instanceof Error ? err.message : '';
-      const msg = rawMsg && !rawMsg.includes('status') && !rawMsg.includes('credentials')
-        ? rawMsg
-        : 'Invalid access password. Please verify the password (case-sensitive) and try again.';
-      setError(msg);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   // Handle WhatsApp Mobile OTP - Send
   const handleSendOtp = async (e: React.FormEvent) => {
@@ -138,7 +68,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
     }
 
     if (isExplicitSuper && cleanPhone !== '8320594829') {
-      setError('Access Denied: Super Administrator access is strictly reserved for +91 8320594829. For Staff and Admin access, please visit /1908/admin or /1908/staff.');
+      setError('Access Denied: Super Administrator access is strictly reserved for +91 8320594829. For Staff and Admin access, please visit /0703/vidura or /0703/karna.');
       return;
     }
 
@@ -151,7 +81,6 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
       if (res.success) {
         setOtpStep(true);
         setResendCooldown(45);
-        if (res.mockOtp) setMockOtp(res.mockOtp);
         toast.success('6-digit code sent to your WhatsApp!');
         setTimeout(() => otpInputRefs.current[0]?.focus(), 150);
       } else {
@@ -227,9 +156,9 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
         setIsAuthenticated(true);
         toast.success(`Welcome, ${res.user.name}!`);
 
-        // If user has STAFF role and logged in from /1908/admin, route to /1908/staff
+        // If user has STAFF role and logged in from /0703/vidura, route to /0703/karna
         if (res.role === 'STAFF' && !isStaffPortal && typeof window !== 'undefined') {
-          window.location.href = '/1908/staff';
+          window.location.href = '/0703/karna';
           return;
         }
 
@@ -264,7 +193,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
             {isExplicitSuper ? 'Administrator Portal' : isStaffPortal ? 'Staff Gate Portal' : 'Admin Operations'}
           </span>
           <span className="text-[10px] font-mono font-bold text-slate-400 bg-slate-100 px-2 py-1 rounded-md">
-            /1908
+            {isExplicitSuper ? '/1177/krishna' : isStaffPortal ? '/0703/karna' : '/0703/vidura'}
           </span>
         </div>
       </header>
@@ -311,30 +240,10 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
             </div>
           )}
 
-          {/* Login Mode Switcher Tabs */}
-          <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-2xl border border-slate-200">
-            <button
-              type="button"
-              onClick={() => { setLoginMode('otp'); setError(''); }}
-              className={`py-2.5 text-xs font-bold rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2 ${loginMode === 'otp'
-                  ? 'bg-white text-purple-950 shadow-sm border border-slate-200/60'
-                  : 'text-slate-600 hover:text-slate-900'
-                }`}
-            >
-              <WhatsappIcon className="w-4 h-4 text-emerald-600" />
-              <span>WhatsApp Mobile OTP</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => { setLoginMode('password'); setError(''); }}
-              className={`py-2.5 text-xs font-bold rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2 ${loginMode === 'password'
-                  ? 'bg-white text-purple-950 shadow-sm border border-slate-200/60'
-                  : 'text-slate-600 hover:text-slate-900'
-                }`}
-            >
-              <KeyIcon className="w-4 h-4 text-slate-700" />
-              <span>Master Password</span>
-            </button>
+          {/* Dedicated WhatsApp Verification Notice */}
+          <div className="flex items-center justify-center gap-2 py-2.5 px-4 bg-emerald-50 text-emerald-900 border border-emerald-200/80 rounded-2xl text-xs font-bold shadow-xs">
+            <WhatsappIcon className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+            <span>Secure WhatsApp Mobile Verification (Static Passwords Disabled)</span>
           </div>
 
           {/* Error Message */}
@@ -345,9 +254,8 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
             </div>
           )}
 
-          {/* TAB 1: WHATSAPP MOBILE OTP SIGN-IN */}
-          {loginMode === 'otp' && (
-            <div>
+          {/* WHATSAPP MOBILE OTP SIGN-IN */}
+          <div>
               {!otpStep ? (
                 <form onSubmit={handleSendOtp} className="space-y-4">
                   <div>
@@ -423,23 +331,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
                     ))}
                   </div>
 
-                  {/* Test Mode Mock OTP Quick-Fill Badge */}
-                  {mockOtp && (
-                    <div className="text-center">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const digits = mockOtp.split('');
-                          setOtpDigits(digits);
-                          handleVerifyOtp(mockOtp);
-                        }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 rounded-xl text-xs font-bold cursor-pointer transition-all"
-                      >
-                        <ShieldCheckIcon className="w-3.5 h-3.5 text-amber-700" />
-                        <span>Development Code: {mockOtp} (Click to Auto-Fill)</span>
-                      </button>
-                    </div>
-                  )}
+
 
                   <button
                     type="button"
@@ -477,66 +369,8 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
                 </div>
               )}
             </div>
-          )}
 
-          {/* TAB 2: MASTER PASSWORD SIGN-IN */}
-          {loginMode === 'password' && (
-            <form onSubmit={handlePasswordLogin} className="space-y-4">
-              <div>
-                <div className="flex justify-between items-center mb-1.5">
-                  <label className="block text-[11px] font-extrabold text-slate-700 uppercase tracking-wider">
-                    {isExplicitSuper
-                      ? 'Administrator Master Password'
-                      : isStaffPortal
-                        ? 'Staff Access Password'
-                        : 'Access Password (Admin / Staff)'}
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setShowPass(!showPass)}
-                    className="text-[11px] font-bold text-purple-700 hover:text-purple-900 cursor-pointer"
-                  >
-                    {showPass ? 'Hide' : 'Show'}
-                  </button>
-                </div>
-                <div className="relative">
-                  <input
-                    type={showPass ? 'text' : 'password'}
-                    required
-                    autoFocus
-                    value={inputPass}
-                    onChange={(e) => setInputPass(e.target.value)}
-                    placeholder={
-                      isExplicitSuper
-                        ? 'Enter administrator password...'
-                        : isStaffPortal
-                          ? 'Enter staff password...'
-                          : 'Enter admin or staff password...'
-                    }
-                    className="w-full px-4 py-3 bg-slate-50 border border-slate-300 focus:bg-white focus:border-purple-600 focus:ring-2 focus:ring-purple-600/20 rounded-2xl text-slate-900 text-base outline-none transition-all"
-                  />
-                </div>
-                <p className="text-[11px] text-slate-500 mt-1.5">
-                  Used for break-glass administrative or offline access.
-                </p>
-              </div>
 
-              <button
-                type="submit"
-                disabled={loading || !inputPass.trim()}
-                className="w-full py-3.5 bg-gradient-to-r from-purple-700 via-indigo-700 to-purple-800 hover:from-purple-800 hover:to-indigo-800 disabled:opacity-50 text-white font-extrabold text-xs sm:text-sm rounded-2xl shadow-lg shadow-purple-700/20 cursor-pointer transition-all active:scale-[0.99] flex items-center justify-center gap-2"
-              >
-                {loading ? (
-                  <>
-                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    <span>Authenticating Session...</span>
-                  </>
-                ) : (
-                  <span>Sign In with Master Password</span>
-                )}
-              </button>
-            </form>
-          )}
 
           {/* Security Subtext */}
           <div className="pt-2 border-t border-slate-100 text-center space-y-2">

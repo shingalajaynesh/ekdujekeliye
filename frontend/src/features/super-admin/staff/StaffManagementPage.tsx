@@ -246,7 +246,7 @@ export const StaffManagementPage: React.FC = () => {
       await eventsApi.updateEventVisibility(program.id, { visibleToStaff: target });
       toast.success(
         target
-          ? `"${program.name}" is now active in the Staff Portal (/1908/staff).`
+          ? `"${program.name}" is now active in the Staff Portal (/0703/karna).`
           : `"${program.name}" has been hidden from the Staff Portal.`
       );
       clearApiClientCache();
@@ -273,7 +273,7 @@ export const StaffManagementPage: React.FC = () => {
       await eventsApi.updateEventVisibility(program.id, { visibleToAdmin: target });
       toast.success(
         target
-          ? `"${program.name}" is now visible to Event Admins in the Admin Portal (/1908/admin).`
+          ? `"${program.name}" is now visible to Event Admins in the Admin Portal (/0703/vidura).`
           : `"${program.name}" is now hidden from Event Admins.`
       );
       clearApiClientCache();
@@ -346,19 +346,19 @@ export const StaffManagementPage: React.FC = () => {
               Team Accounts & Feature Toggles
             </h1>
             <p className="text-xs sm:text-sm text-purple-200/80 max-w-2xl leading-relaxed">
-              Manage individual Staff and Admin accounts without static passwords. Assign specific events and toggle individual features on/off in real-time. Portals are securely protected at <code className="px-1.5 py-0.5 bg-black/40 rounded text-purple-300 font-mono text-xs">/1908/staff</code> and <code className="px-1.5 py-0.5 bg-black/40 rounded text-purple-300 font-mono text-xs">/1908/admin</code>.
+              Manage individual Staff and Admin accounts without static passwords. Assign specific events and toggle individual features on/off in real-time. Portals are securely protected at <code className="px-1.5 py-0.5 bg-black/40 rounded text-purple-300 font-mono text-xs">/0703/karna</code> and <code className="px-1.5 py-0.5 bg-black/40 rounded text-purple-300 font-mono text-xs">/0703/vidura</code>.
             </p>
           </div>
 
           <div className="flex items-center gap-3 flex-wrap">
             <Link
-              href="/1908/staff"
+              href="/0703/karna"
               target="_blank"
               rel="noopener noreferrer"
               className="px-4 py-2.5 bg-white text-purple-950 hover:bg-purple-50 font-bold text-xs rounded-xl shadow-md transition-all flex items-center gap-2 cursor-pointer min-h-[44px]"
             >
               <UsersIcon className="w-4 h-4 text-purple-700" />
-              <span>Launch Staff Portal (/1908/staff) ↗</span>
+              <span>Launch Staff Portal (/0703/karna) ↗</span>
             </Link>
             <button
               type="button"
@@ -727,7 +727,7 @@ export const StaffManagementPage: React.FC = () => {
                       <div className="flex items-center gap-3 flex-wrap">
                         {staffActive && (
                           <Link
-                            href={`/1908/staff?eventId=${encodeURIComponent(String(program.id || ''))}`}
+                            href={`/0703/karna?eventId=${encodeURIComponent(String(program.id || ''))}`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl transition-all flex items-center gap-1.5 cursor-pointer min-h-[38px]"

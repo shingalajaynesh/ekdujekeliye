@@ -93,7 +93,21 @@ const StaffUserSchema = new mongoose.Schema({
 }, {
   collection: 'staff_users',
   timestamps: true,
-  autoIndex: false
+  autoIndex: false,
+  toJSON: {
+    transform: (doc, ret) => {
+      delete ret.quickPinHash;
+      delete ret.currentChallenge;
+      return ret;
+    }
+  },
+  toObject: {
+    transform: (doc, ret) => {
+      delete ret.quickPinHash;
+      delete ret.currentChallenge;
+      return ret;
+    }
+  }
 });
 
 StaffUserSchema.index({ phone: 1, status: 1 });

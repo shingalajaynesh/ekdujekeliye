@@ -189,11 +189,11 @@ function LoginContent() {
       if (res.success) {
         toast.success(`Welcome back, ${res.user.name}!`);
         if (res.role === 'STAFF' && redirectTarget === '/dashboard') {
-          router.replace('/1908/staff');
+          router.replace('/0703/karna');
         } else if (res.role === 'SUPER_ADMIN' && redirectTarget === '/dashboard') {
-          router.replace('/1908/super-admin');
+          router.replace('/1177/krishna');
         } else if (res.role === 'EVENT_ADMIN' && redirectTarget === '/dashboard') {
-          router.replace('/1908/admin');
+          router.replace('/0703/vidura');
         } else {
           router.replace(redirectTarget);
         }

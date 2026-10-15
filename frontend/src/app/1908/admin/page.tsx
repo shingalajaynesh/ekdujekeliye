@@ -1,7 +1,5 @@
-'use client';
+import { redirect } from 'next/navigation';
 
-import { AdminApp } from '../../../features/admin/AdminApp';
-
-export default function SaltedAdminPage() {
-  return <AdminApp />;
+export default function Old1908AdminPage() {
+  redirect('/');
 }
