@@ -76,7 +76,12 @@ const SuperAdminAppContent = () => {
           if (res.authenticated && res.user) {
             const cleanPhone = String(res.user.phone || '').replace(/\D/g, '').slice(-10);
             const cleanEmail = String(res.user.email || res.user.identifier || '').trim().toLowerCase();
-            const superAdminEmails = ['shingala.jaynesh@gmail.com', 'programekdujekeliye@gmail.com', 'privacy.ekdujekeliye@gmail.com'];
+            const superAdminEmails = [
+              'shingala.jaynesh@gmail.com',
+              'ekdujekeliyeprogram@gmail.com',
+              'programekdujekeliye@gmail.com',
+              'privacy.ekdujekeliye@gmail.com'
+            ];
             const isAuthorizedSuper = res.user.role === 'SUPER_ADMIN' && (
               cleanPhone === '8320594829' ||
               superAdminEmails.includes(cleanEmail) ||

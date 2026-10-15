@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { ClerkProvider } from '@clerk/nextjs';
 
 interface SafeClerkProviderProps {
@@ -9,8 +9,18 @@ interface SafeClerkProviderProps {
 
 export function SafeClerkProvider({ children }: SafeClerkProviderProps) {
   const publishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
+  const [isLocalWithLiveKey, setIsLocalWithLiveKey] = useState(false);
 
-  if (!publishableKey) {
+  useEffect(() => {
+    if (typeof window !== 'undefined' && publishableKey?.startsWith('pk_live_')) {
+      const host = window.location.hostname;
+      if (host === 'localhost' || host === '127.0.0.1') {
+        setIsLocalWithLiveKey(true);
+      }
+    }
+  }, [publishableKey]);
+
+  if (!publishableKey || isLocalWithLiveKey) {
     return <>{children}</>;
   }
 

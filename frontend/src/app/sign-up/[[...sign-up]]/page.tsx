@@ -1,6 +1,8 @@
-import { SignUp } from "@clerk/nextjs";
+'use client';
+
 import Image from "next/image";
 import Link from "next/link";
+import { ClerkAuthEmbed } from "@/components/auth/ClerkAuthEmbed";
 
 export default function SignUpPage() {
   return (
@@ -19,7 +21,7 @@ export default function SignUpPage() {
       </header>
 
       <main className="max-w-md w-full my-auto z-10 py-6 flex justify-center">
-        <SignUp />
+        <ClerkAuthEmbed redirectTarget="/dashboard" />
       </main>
 
       <footer className="w-full max-w-md pb-4 text-center text-[11px] text-stone-400 font-medium z-10">
@@ -28,4 +30,3 @@ export default function SignUpPage() {
     </div>
   );
 }
-

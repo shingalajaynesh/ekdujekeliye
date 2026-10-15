@@ -130,6 +130,7 @@ export const SUPER_ADMIN_PHONES = ['8320594829'];
 
 export const SUPER_ADMIN_EMAILS = [
   'shingala.jaynesh@gmail.com',
+  'ekdujekeliyeprogram@gmail.com',
   'programekdujekeliye@gmail.com',
   'privacy.ekdujekeliye@gmail.com'
 ];
@@ -248,6 +249,10 @@ export const env = {
 
   // PhonePe Dynamic UPI QR Gateway (TrueUPI prod.trueupi.me)
   PHONEPE_ENABLED: process.env.PHONEPE_ENABLED !== 'false',
+
+  // Clerk Authentication
+  CLERK_PUBLISHABLE_KEY: readOptionalEnv('NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY') || readOptionalEnv('CLERK_PUBLISHABLE_KEY') || '',
+  CLERK_SECRET_KEY: readOptionalEnv('CLERK_SECRET_KEY') || '',
   PHONEPE_BASE_URL: (readOptionalEnv('PHONEPE_BASE_URL') || 'https://prod.trueupi.me').replace(/\/+$/, ''),
   PHONEPE_API_KEY: readOptionalEnv('PHONEPE_API_KEY') || 'cmuca482w0001nsmkilt7tpiu',
   PHONEPE_PHONE: readOptionalEnv('PHONEPE_PHONE') || '9924904555',

@@ -18,7 +18,17 @@ interface AdminLoginProps {
 export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, isSuperAdmin = false }) => {
   const { setPassword, setIsAuthenticated, setRole, refreshPrograms, setCurrentUser } = useAdmin();
 
-  const isExplicitSuper = isSuperAdmin || (typeof window !== 'undefined' && (window.location.pathname.startsWith('/1177/krishna') || window.location.pathname.startsWith('/super-admin')));
+  const isExplicitSuper = isSuperAdmin || (typeof window !== 'undefined' && (
+    window.location.pathname.startsWith('/1177/krishna') ||
+    window.location.pathname.startsWith('/krishna') ||
+    window.location.pathname.startsWith('/super-admin')
+  ));
+
+  const isExplicitStaff = isStaffPortal || (typeof window !== 'undefined' && (
+    window.location.pathname.startsWith('/0703/karna') ||
+    window.location.pathname.startsWith('/karna') ||
+    window.location.pathname.startsWith('/staff')
+  ));
 
   // Auth Channel: 'email' or 'phone' (Default to email while WhatsApp is restricted)
   const [authChannel, setAuthChannel] = useState<'email' | 'phone'>('email');
@@ -246,8 +256,10 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
         setIsAuthenticated(true);
         toast.success(res.user?.location ? `Welcome, ${res.user.name}! (${res.user.location})` : `Welcome, ${res.user.name}!`);
 
-        if (res.role === 'STAFF' && !isStaffPortal && typeof window !== 'undefined') {
-          window.location.href = '/0703/karna';
+        if (res.role === 'STAFF' && !isExplicitStaff && typeof window !== 'undefined') {
+          window.location.href = '/karna';
+        } else if (res.role === 'SUPER_ADMIN' && !isExplicitSuper && typeof window !== 'undefined') {
+          window.location.href = '/krishna';
         } else {
           refreshPrograms();
         }
@@ -278,10 +290,10 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
         </Link>
         <div className="flex items-center gap-2">
           <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-lg bg-purple-50 border border-purple-200 text-purple-900 tracking-wider">
-            {isExplicitSuper ? 'Administrator Portal' : isStaffPortal ? 'Staff Gate Portal' : 'Admin Operations'}
+            {isExplicitSuper ? 'Super Administrator' : isExplicitStaff ? 'Staff Gate Portal' : 'Admin Operations'}
           </span>
           <span className="text-[10px] font-mono font-bold text-slate-400 bg-slate-100 px-2 py-1 rounded-md">
-            {isExplicitSuper ? '/1177/krishna' : isStaffPortal ? '/0703/karna' : '/0703/vidura'}
+            {isExplicitSuper ? '/krishna' : isExplicitStaff ? '/karna' : '/vidura'}
           </span>
         </div>
       </header>
@@ -328,6 +340,9 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
             </div>
           )}
 
+          {/* Optional Google One-Tap / SSO Button */}
+          <div id="googleAdminSignInContainer" className="flex justify-center empty:hidden" />
+
           {/* Channel Selector: WhatsApp vs Clerk */}
           <div className="flex rounded-2xl bg-stone-100/90 p-1 border border-stone-200/60">
             <button
@@ -371,10 +386,10 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
                 <ClerkAuthEmbed
                   redirectTarget={
                     isExplicitSuper
-                      ? '/1177/krishna'
-                      : isStaffPortal
-                        ? '/0703/karna'
-                        : '/0703/vidura'
+                      ? '/krishna'
+                      : isExplicitStaff
+                        ? '/karna'
+                        : '/vidura'
                   }
                 />
               </div>
