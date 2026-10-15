@@ -186,7 +186,7 @@ export const EventSelectorDropdown: React.FC<EventSelectorDropdownProps> = ({
 
             {programs.length === 0 && (
               <div className="p-5 text-center text-xs text-slate-500">
-                No events currently assigned to Staff. Please contact Super Admin.
+                No events currently assigned to Karna. Please contact Krishna.
               </div>
             )}
 

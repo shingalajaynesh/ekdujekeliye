@@ -695,7 +695,7 @@ export const AdminUpgradeTierModal: React.FC<AdminUpgradeTierModalProps> = ({
                             className="rounded border-red-300 text-red-600 focus:ring-red-500"
                           />
                           <span className="font-bold">
-                            Force Capacity Override (Super Admin Privilege): Tier is at full capacity ({selectedTier.remainingCapacity} left).
+                            Force Capacity Override (Krishna Privilege): Tier is at full capacity ({selectedTier.remainingCapacity} left).
                           </span>
                         </label>
                       )}

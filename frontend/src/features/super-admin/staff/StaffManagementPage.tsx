@@ -338,15 +338,15 @@ export const StaffManagementPage: React.FC = () => {
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <span className="px-3 py-1 bg-purple-500/30 border border-purple-400/40 rounded-full text-[11px] font-black uppercase tracking-wider text-purple-200">
-                Staff & Admin Access Control
+                Karna & Vidura Access Control
               </span>
-              <span className="text-xs text-purple-300">| સ્ટાફ અને એડમિન નિયંત્રણ</span>
+              <span className="text-xs text-purple-300">| કર્ણ અને વિદુર નિયંત્રણ</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
               Team Accounts & Feature Toggles
             </h1>
             <p className="text-xs sm:text-sm text-purple-200/80 max-w-2xl leading-relaxed">
-              Manage individual Staff and Admin accounts without static passwords. Assign specific events and toggle individual features on/off in real-time. Portals are securely protected at <code className="px-1.5 py-0.5 bg-black/40 rounded text-purple-300 font-mono text-xs">/0703/karna</code> and <code className="px-1.5 py-0.5 bg-black/40 rounded text-purple-300 font-mono text-xs">/0703/vidura</code>.
+              Manage individual Karna (Gate Scanner) and Vidura (Event Admin) accounts without static passwords. Assign specific events and toggle individual features on/off in real-time. Portals are securely protected at <code className="px-1.5 py-0.5 bg-black/40 rounded text-purple-300 font-mono text-xs">/0703/karna</code> and <code className="px-1.5 py-0.5 bg-black/40 rounded text-purple-300 font-mono text-xs">/0703/vidura</code>.
             </p>
           </div>
 
@@ -358,7 +358,7 @@ export const StaffManagementPage: React.FC = () => {
               className="px-4 py-2.5 bg-white text-purple-950 hover:bg-purple-50 font-bold text-xs rounded-xl shadow-md transition-all flex items-center gap-2 cursor-pointer min-h-[44px]"
             >
               <UsersIcon className="w-4 h-4 text-purple-700" />
-              <span>Launch Staff Portal (/0703/karna) ↗</span>
+              <span>Launch Karna Portal (/0703/karna) ↗</span>
             </Link>
             <button
               type="button"
@@ -432,9 +432,9 @@ export const StaffManagementPage: React.FC = () => {
                 className="px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-bold text-slate-700 focus:bg-white focus:outline-none"
               >
                 <option value="ALL">All Roles</option>
-                <option value="STAFF">Staff Only</option>
-                <option value="EVENT_ADMIN">Event Admins</option>
-                <option value="SUPER_ADMIN">Super Admins</option>
+                <option value="STAFF">Karna (Gate / Scanner)</option>
+                <option value="EVENT_ADMIN">Vidura (Event Admin)</option>
+                <option value="SUPER_ADMIN">Krishna (Master)</option>
               </select>
             </div>
 
@@ -503,7 +503,7 @@ export const StaffManagementPage: React.FC = () => {
                                       : 'bg-emerald-100 text-emerald-800'
                                   }`}
                               >
-                                {user.role}
+                                {user.role === 'SUPER_ADMIN' ? 'KRISHNA' : user.role === 'EVENT_ADMIN' ? 'VIDURA' : 'KARNA'}
                               </span>
                             </h3>
                             <p className="text-xs font-semibold text-slate-600 font-mono">
@@ -844,8 +844,8 @@ export const StaffManagementPage: React.FC = () => {
                   onChange={e => setNewUserRole(e.target.value as any)}
                   className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:bg-white focus:outline-none"
                 >
-                  <option value="STAFF">Staff (Door / Gate Check-in)</option>
-                  <option value="EVENT_ADMIN">Event Administrator</option>
+                  <option value="STAFF">Karna (Door / Gate Check-in)</option>
+                  <option value="EVENT_ADMIN">Vidura (Event Administrator)</option>
                 </select>
               </div>
 

@@ -47,6 +47,40 @@ export interface SessionResponse {
 const ATTENDEE_TOKEN_KEY = 'edkl_attendee_token';
 const ATTENDEE_USER_KEY = 'edkl_attendee_user';
 
+function savePortalSession(role: string, token: string, user?: any) {
+  if (role === 'SUPER_ADMIN') {
+    safeLocalStorage.setItem('edkl_krishna_token', token);
+    safeSessionStorage.setItem('edkl_krishna_token', token);
+    safeLocalStorage.setItem('edkl_superadmin_token', token);
+    safeSessionStorage.setItem('edkl_superadmin_token', token);
+  } else if (role === 'EVENT_ADMIN') {
+    safeLocalStorage.setItem('edkl_vidura_token', token);
+    safeSessionStorage.setItem('edkl_vidura_token', token);
+    safeLocalStorage.setItem('edkl_admin_token', token);
+    safeSessionStorage.setItem('edkl_admin_token', token);
+  } else if (role === 'STAFF') {
+    safeLocalStorage.setItem('edkl_karna_token', token);
+    safeSessionStorage.setItem('edkl_karna_token', token);
+    safeLocalStorage.setItem('edkl_staff_token', token);
+    safeSessionStorage.setItem('edkl_staff_token', token);
+  }
+
+  if (user?.phone) {
+    safeLocalStorage.setItem('edkl_karna_phone', user.phone);
+    safeLocalStorage.setItem('edkl_staff_phone', user.phone);
+  }
+  if (user?.name) {
+    safeLocalStorage.setItem('edkl_karna_name', user.name);
+    safeLocalStorage.setItem('edkl_staff_name', user.name);
+  }
+  safeLocalStorage.setItem('edkl_karna_role', role);
+  safeLocalStorage.setItem('edkl_staff_role', role);
+  if (user) {
+    safeLocalStorage.setItem('edkl_current_user', JSON.stringify(user));
+    safeSessionStorage.setItem('edkl_current_user', JSON.stringify(user));
+  }
+}
+
 export const authApi = {
   /**
    * Send 6-Digit OTP to Email or WhatsApp
@@ -79,15 +113,7 @@ export const authApi = {
 
     if (data.token) {
       if (['STAFF', 'EVENT_ADMIN', 'SUPER_ADMIN'].includes(data.role)) {
-        safeLocalStorage.setItem('edkl_staff_token', data.token);
-        safeSessionStorage.setItem('edkl_staff_token', data.token);
-        if (data.user?.phone) safeLocalStorage.setItem('edkl_staff_phone', data.user.phone);
-        if (data.user?.name) safeLocalStorage.setItem('edkl_staff_name', data.user.name);
-        safeLocalStorage.setItem('edkl_staff_role', data.role);
-        if (data.user) {
-          safeLocalStorage.setItem('edkl_current_user', JSON.stringify(data.user));
-          safeSessionStorage.setItem('edkl_current_user', JSON.stringify(data.user));
-        }
+        savePortalSession(data.role, data.token, data.user);
       } else {
         safeLocalStorage.setItem(ATTENDEE_TOKEN_KEY, data.token);
         safeLocalStorage.setItem(ATTENDEE_USER_KEY, JSON.stringify(data.user));
@@ -108,8 +134,12 @@ export const authApi = {
     });
 
     if (data.token) {
-      safeLocalStorage.setItem(ATTENDEE_TOKEN_KEY, data.token);
-      safeLocalStorage.setItem(ATTENDEE_USER_KEY, JSON.stringify(data.user));
+      if (['STAFF', 'EVENT_ADMIN', 'SUPER_ADMIN'].includes(data.role)) {
+        savePortalSession(data.role, data.token, data.user);
+      } else {
+        safeLocalStorage.setItem(ATTENDEE_TOKEN_KEY, data.token);
+        safeLocalStorage.setItem(ATTENDEE_USER_KEY, JSON.stringify(data.user));
+      }
     }
 
     return data;
@@ -127,15 +157,7 @@ export const authApi = {
 
     if (data.token) {
       if (['STAFF', 'EVENT_ADMIN', 'SUPER_ADMIN'].includes(data.role)) {
-        safeLocalStorage.setItem('edkl_staff_token', data.token);
-        safeSessionStorage.setItem('edkl_staff_token', data.token);
-        if (data.user?.phone) safeLocalStorage.setItem('edkl_staff_phone', data.user.phone);
-        if (data.user?.name) safeLocalStorage.setItem('edkl_staff_name', data.user.name);
-        safeLocalStorage.setItem('edkl_staff_role', data.role);
-        if (data.user) {
-          safeLocalStorage.setItem('edkl_current_user', JSON.stringify(data.user));
-          safeSessionStorage.setItem('edkl_current_user', JSON.stringify(data.user));
-        }
+        savePortalSession(data.role, data.token, data.user);
       } else {
         safeLocalStorage.setItem(ATTENDEE_TOKEN_KEY, data.token);
         if (data.user) {
@@ -159,15 +181,7 @@ export const authApi = {
 
     if (data.token) {
       if (['STAFF', 'EVENT_ADMIN', 'SUPER_ADMIN'].includes(data.role)) {
-        safeLocalStorage.setItem('edkl_staff_token', data.token);
-        safeSessionStorage.setItem('edkl_staff_token', data.token);
-        if (data.user?.phone) safeLocalStorage.setItem('edkl_staff_phone', data.user.phone);
-        if (data.user?.name) safeLocalStorage.setItem('edkl_staff_name', data.user.name);
-        safeLocalStorage.setItem('edkl_staff_role', data.role);
-        if (data.user) {
-          safeLocalStorage.setItem('edkl_current_user', JSON.stringify(data.user));
-          safeSessionStorage.setItem('edkl_current_user', JSON.stringify(data.user));
-        }
+        savePortalSession(data.role, data.token, data.user);
       } else {
         safeLocalStorage.setItem(ATTENDEE_TOKEN_KEY, data.token);
         safeLocalStorage.setItem(ATTENDEE_USER_KEY, JSON.stringify(data.user));
@@ -194,6 +208,24 @@ export const authApi = {
     try {
       await apiClient('/api/auth/logout', { method: 'POST' });
     } catch (_) {}
+    safeLocalStorage.removeItem('edkl_krishna_token');
+    safeSessionStorage.removeItem('edkl_krishna_token');
+    safeLocalStorage.removeItem('edkl_vidura_token');
+    safeSessionStorage.removeItem('edkl_vidura_token');
+    safeLocalStorage.removeItem('edkl_karna_token');
+    safeSessionStorage.removeItem('edkl_karna_token');
+    safeLocalStorage.removeItem('edkl_superadmin_token');
+    safeSessionStorage.removeItem('edkl_superadmin_token');
+    safeLocalStorage.removeItem('edkl_admin_token');
+    safeSessionStorage.removeItem('edkl_admin_token');
+    safeLocalStorage.removeItem('edkl_staff_token');
+    safeSessionStorage.removeItem('edkl_staff_token');
+    safeLocalStorage.removeItem('edkl_karna_phone');
+    safeLocalStorage.removeItem('edkl_karna_name');
+    safeLocalStorage.removeItem('edkl_karna_role');
+    safeLocalStorage.removeItem('edkl_staff_phone');
+    safeLocalStorage.removeItem('edkl_staff_name');
+    safeLocalStorage.removeItem('edkl_staff_role');
     safeLocalStorage.removeItem(ATTENDEE_TOKEN_KEY);
     safeLocalStorage.removeItem(ATTENDEE_USER_KEY);
     return { success: true };

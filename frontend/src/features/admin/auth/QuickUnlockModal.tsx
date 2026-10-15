@@ -37,16 +37,18 @@ export const QuickUnlockModal: React.FC<QuickUnlockModalProps> = ({
   const [confirmPin, setConfirmPin] = useState('');
   const [biometricsAvailable, setBiometricsAvailable] = useState(false);
 
-  const phone = staffPhone || (typeof window !== 'undefined' ? localStorage.getItem('edkl_staff_phone') || '' : '');
-  let name = staffName || (typeof window !== 'undefined' ? localStorage.getItem('edkl_staff_name') || 'Staff Member' : 'Staff Member');
-  let role = staffRole || (typeof window !== 'undefined' ? localStorage.getItem('edkl_staff_role') || 'STAFF' : 'STAFF');
+  const phone = staffPhone || (typeof window !== 'undefined' ? (localStorage.getItem('edkl_karna_phone') || localStorage.getItem('edkl_staff_phone') || '') : '');
+  let name = staffName || (typeof window !== 'undefined' ? (localStorage.getItem('edkl_karna_name') || localStorage.getItem('edkl_staff_name') || 'Karna Member') : 'Karna Member');
+  let role = staffRole || (typeof window !== 'undefined' ? (localStorage.getItem('edkl_karna_role') || localStorage.getItem('edkl_staff_role') || 'STAFF') : 'STAFF');
 
   const cleanDigits = phone.replace(/\D/g, '').slice(-10);
   if (cleanDigits === '8320594829') {
-    if (!name || name.startsWith('Attendee (') || name === 'Staff Member') {
-      name = 'Super Administrator';
+    if (!name || name.startsWith('Attendee (') || name === 'Staff Member' || name === 'Karna Member' || name === 'Super Administrator') {
+      name = 'Krishna';
       if (typeof window !== 'undefined') {
-        localStorage.setItem('edkl_staff_name', 'Super Administrator');
+        localStorage.setItem('edkl_karna_name', 'Krishna');
+        localStorage.setItem('edkl_staff_name', 'Krishna');
+        localStorage.setItem('edkl_karna_role', 'SUPER_ADMIN');
         localStorage.setItem('edkl_staff_role', 'SUPER_ADMIN');
       }
     }

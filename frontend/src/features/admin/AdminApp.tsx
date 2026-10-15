@@ -58,10 +58,11 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
 
   useEffect(() => {
     const checkSavedSession = async () => {
-      // 1. Check for dedicated session token (edkl_staff_token for staff, edkl_admin_token for admin)
-      const storageTokenKey = isStaffPortal ? 'edkl_staff_token' : 'edkl_admin_token';
+      // 1. Check for dedicated session token (edkl_karna_token for Karna/staff, edkl_vidura_token for Vidura/admin)
+      const storageTokenKey = isStaffPortal ? 'edkl_karna_token' : 'edkl_vidura_token';
+      const fallbackTokenKey = isStaffPortal ? 'edkl_staff_token' : 'edkl_admin_token';
       const savedToken = typeof window !== 'undefined'
-        ? (localStorage.getItem(storageTokenKey) || sessionStorage.getItem(storageTokenKey))
+        ? (localStorage.getItem(storageTokenKey) || sessionStorage.getItem(storageTokenKey) || localStorage.getItem(fallbackTokenKey) || sessionStorage.getItem(fallbackTokenKey))
         : null;
 
       if (savedToken) {
@@ -88,9 +89,20 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
             }
 
             if (typeof window !== 'undefined') {
-              if (res.user.phone) localStorage.setItem('edkl_staff_phone', res.user.phone);
-              if (res.user.name) localStorage.setItem('edkl_staff_name', res.user.name);
-              if (res.user.role) localStorage.setItem('edkl_staff_role', res.user.role);
+              localStorage.setItem(storageTokenKey, savedToken);
+              sessionStorage.setItem(storageTokenKey, savedToken);
+              if (res.user.phone) {
+                localStorage.setItem('edkl_karna_phone', res.user.phone);
+                localStorage.setItem('edkl_staff_phone', res.user.phone);
+              }
+              if (res.user.name) {
+                localStorage.setItem('edkl_karna_name', res.user.name);
+                localStorage.setItem('edkl_staff_name', res.user.name);
+              }
+              if (res.user.role) {
+                localStorage.setItem('edkl_karna_role', res.user.role);
+                localStorage.setItem('edkl_staff_role', res.user.role);
+              }
             }
 
             setCheckingAuth(false);
@@ -102,10 +114,11 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
       }
 
       // 2. Legacy / Master password fallback
-      const storageKey = isStaffPortal ? 'staffPassword' : 'adminPassword';
-      const roleKey = isStaffPortal ? 'staffRole' : 'adminRole';
+      const storageKey = isStaffPortal ? 'karnaPassword' : 'viduraPassword';
+      const fallbackStorageKey = isStaffPortal ? 'staffPassword' : 'adminPassword';
+      const roleKey = isStaffPortal ? 'karnaRole' : 'viduraRole';
       const savedPass = typeof window !== 'undefined'
-        ? (sessionStorage.getItem(storageKey) || localStorage.getItem(storageKey))
+        ? (sessionStorage.getItem(storageKey) || localStorage.getItem(storageKey) || sessionStorage.getItem(fallbackStorageKey) || localStorage.getItem(fallbackStorageKey))
         : null;
 
       if (savedPass) {
@@ -126,11 +139,13 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
             }
             sessionStorage.setItem(storageKey, savedPass);
             sessionStorage.setItem(roleKey, effectiveRole);
+            sessionStorage.setItem(fallbackStorageKey, savedPass);
           }
         } catch {
           if (typeof window !== 'undefined') {
             sessionStorage.removeItem(storageKey);
             sessionStorage.removeItem(roleKey);
+            sessionStorage.removeItem(fallbackStorageKey);
             sessionStorage.removeItem('adminPassword');
             sessionStorage.removeItem('adminRole');
             sessionStorage.removeItem('staffPassword');
@@ -150,12 +165,24 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
 
   const handleFastUnlock = (updatedToken: string, user: any) => {
     if (typeof window !== 'undefined') {
-      const storageTokenKey = isStaffPortal ? 'edkl_staff_token' : 'edkl_admin_token';
+      const storageTokenKey = isStaffPortal ? 'edkl_karna_token' : 'edkl_vidura_token';
+      const fallbackTokenKey = isStaffPortal ? 'edkl_staff_token' : 'edkl_admin_token';
       localStorage.setItem(storageTokenKey, updatedToken);
       sessionStorage.setItem(storageTokenKey, updatedToken);
-      if (user?.phone) localStorage.setItem('edkl_staff_phone', user.phone);
-      if (user?.name) localStorage.setItem('edkl_staff_name', user.name);
-      if (user?.role) localStorage.setItem('edkl_staff_role', user.role);
+      localStorage.setItem(fallbackTokenKey, updatedToken);
+      sessionStorage.setItem(fallbackTokenKey, updatedToken);
+      if (user?.phone) {
+        localStorage.setItem('edkl_karna_phone', user.phone);
+        localStorage.setItem('edkl_staff_phone', user.phone);
+      }
+      if (user?.name) {
+        localStorage.setItem('edkl_karna_name', user.name);
+        localStorage.setItem('edkl_staff_name', user.name);
+      }
+      if (user?.role) {
+        localStorage.setItem('edkl_karna_role', user.role);
+        localStorage.setItem('edkl_staff_role', user.role);
+      }
     }
     setIsLocked(false);
     setLockedUser(user);

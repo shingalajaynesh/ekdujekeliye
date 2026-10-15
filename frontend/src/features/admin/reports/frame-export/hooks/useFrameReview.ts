@@ -698,6 +698,14 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
           const headers: Record<string, string> = {};
           if (typeof window !== 'undefined') {
             const activeAuth =
+              safeSessionStorage.getItem('edkl_krishna_token') ||
+              safeLocalStorage.getItem('edkl_krishna_token') ||
+              safeSessionStorage.getItem('edkl_vidura_token') ||
+              safeLocalStorage.getItem('edkl_vidura_token') ||
+              safeSessionStorage.getItem('edkl_karna_token') ||
+              safeLocalStorage.getItem('edkl_karna_token') ||
+              safeSessionStorage.getItem('krishnaPassword') ||
+              safeLocalStorage.getItem('krishnaPassword') ||
               safeSessionStorage.getItem('superAdminPassword') ||
               safeLocalStorage.getItem('superAdminPassword') ||
               safeSessionStorage.getItem('adminPassword') ||

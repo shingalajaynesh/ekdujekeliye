@@ -91,7 +91,7 @@ export const SuperAdminDashboard = () => {
 
       if (db) setDbStats(db);
     } catch (err) {
-      console.error('Failed to load Super Admin command metrics:', err);
+      console.error('Failed to load Krishna command metrics:', err);
     }
   }, [selectedProgramId, programs, dateRange, startDate, endDate]);
 

@@ -126,7 +126,19 @@ export const FinanceOverview = ({
   const handleDownloadOfficialAuditPdf = async () => {
     try {
       setDownloadingPdf(true);
-      const token = authPassword || (typeof window !== 'undefined' ? (sessionStorage.getItem('superAdminPassword') || localStorage.getItem('edkl_staff_token') || sessionStorage.getItem('edkl_staff_token') || '') : '');
+      const token = authPassword || (typeof window !== 'undefined' ? (
+        sessionStorage.getItem('edkl_krishna_token') ||
+        localStorage.getItem('edkl_krishna_token') ||
+        sessionStorage.getItem('edkl_vidura_token') ||
+        localStorage.getItem('edkl_vidura_token') ||
+        sessionStorage.getItem('edkl_karna_token') ||
+        localStorage.getItem('edkl_karna_token') ||
+        sessionStorage.getItem('krishnaPassword') ||
+        sessionStorage.getItem('superAdminPassword') ||
+        localStorage.getItem('edkl_staff_token') ||
+        sessionStorage.getItem('edkl_staff_token') ||
+        ''
+      ) : '');
       const url = `${API_BASE_URL}/api/finance/audit-pdf${token ? `?auth_token=${encodeURIComponent(token)}` : ''}`;
       const res = await fetch(url, {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
@@ -152,7 +164,19 @@ export const FinanceOverview = ({
   const handleDownloadDirectAuditPdf = async () => {
     try {
       setDownloadingDirectPdf(true);
-      const token = authPassword || (typeof window !== 'undefined' ? (sessionStorage.getItem('superAdminPassword') || localStorage.getItem('edkl_staff_token') || sessionStorage.getItem('edkl_staff_token') || '') : '');
+      const token = authPassword || (typeof window !== 'undefined' ? (
+        sessionStorage.getItem('edkl_krishna_token') ||
+        localStorage.getItem('edkl_krishna_token') ||
+        sessionStorage.getItem('edkl_vidura_token') ||
+        localStorage.getItem('edkl_vidura_token') ||
+        sessionStorage.getItem('edkl_karna_token') ||
+        localStorage.getItem('edkl_karna_token') ||
+        sessionStorage.getItem('krishnaPassword') ||
+        sessionStorage.getItem('superAdminPassword') ||
+        localStorage.getItem('edkl_staff_token') ||
+        sessionStorage.getItem('edkl_staff_token') ||
+        ''
+      ) : '');
       const url = `${API_BASE_URL}/api/finance/audit-pdf?type=direct${token ? `&auth_token=${encodeURIComponent(token)}` : ''}`;
       const res = await fetch(url, {
         headers: token ? { Authorization: `Bearer ${token}` } : {}

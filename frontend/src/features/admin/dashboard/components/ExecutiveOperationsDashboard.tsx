@@ -282,10 +282,10 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[11px] font-extrabold uppercase px-2.5 py-0.5 rounded-lg bg-rose-50 text-[#881337] border border-rose-200 tracking-wider whitespace-nowrap">
                 {isStaffEmpty
-                  ? 'Staff Event Desk'
+                  ? 'Karna Event Desk'
                   : isSuperAdmin
-                    ? 'Super Admin Master Operations'
-                    : 'Event Operations Command'}
+                    ? 'Krishna Master Operations'
+                    : 'Vidura Operations Command'}
               </span>
 
               {isStaffEmpty ? (

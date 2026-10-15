@@ -323,7 +323,19 @@ export const AdminProvider = ({
 
   const syncCurrentUser = useCallback(async () => {
     if (typeof window === 'undefined') return;
-    const token = safeLocalStorage.getItem('edkl_staff_token') || safeSessionStorage.getItem('edkl_staff_token');
+    const token =
+      safeLocalStorage.getItem('edkl_krishna_token') ||
+      safeSessionStorage.getItem('edkl_krishna_token') ||
+      safeLocalStorage.getItem('edkl_vidura_token') ||
+      safeSessionStorage.getItem('edkl_vidura_token') ||
+      safeLocalStorage.getItem('edkl_karna_token') ||
+      safeSessionStorage.getItem('edkl_karna_token') ||
+      safeLocalStorage.getItem('edkl_staff_token') ||
+      safeSessionStorage.getItem('edkl_staff_token') ||
+      safeLocalStorage.getItem('edkl_superadmin_token') ||
+      safeSessionStorage.getItem('edkl_superadmin_token') ||
+      safeLocalStorage.getItem('edkl_admin_token') ||
+      safeSessionStorage.getItem('edkl_admin_token');
     if (!token) return;
 
     try {
@@ -449,6 +461,34 @@ export const AdminProvider = ({
 
   const logout = () => {
     if (typeof window !== 'undefined') {
+      // Clear Krishna keys
+      localStorage.removeItem('edkl_krishna_token');
+      sessionStorage.removeItem('edkl_krishna_token');
+      localStorage.removeItem('krishnaPassword');
+      sessionStorage.removeItem('krishnaPassword');
+      localStorage.removeItem('krishnaRole');
+      sessionStorage.removeItem('krishnaRole');
+
+      // Clear Vidura keys
+      localStorage.removeItem('edkl_vidura_token');
+      sessionStorage.removeItem('edkl_vidura_token');
+      localStorage.removeItem('viduraPassword');
+      sessionStorage.removeItem('viduraPassword');
+      localStorage.removeItem('viduraRole');
+      sessionStorage.removeItem('viduraRole');
+
+      // Clear Karna keys
+      localStorage.removeItem('edkl_karna_token');
+      sessionStorage.removeItem('edkl_karna_token');
+      localStorage.removeItem('karnaPassword');
+      sessionStorage.removeItem('karnaPassword');
+      localStorage.removeItem('karnaRole');
+      sessionStorage.removeItem('karnaRole');
+      localStorage.removeItem('edkl_karna_phone');
+      localStorage.removeItem('edkl_karna_name');
+      localStorage.removeItem('edkl_karna_role');
+
+      // Clear legacy fallback keys
       sessionStorage.removeItem('adminPassword');
       sessionStorage.removeItem('adminRole');
       sessionStorage.removeItem('staffPassword');
@@ -463,6 +503,10 @@ export const AdminProvider = ({
       localStorage.removeItem('superAdminRole');
       localStorage.removeItem('edkl_staff_token');
       sessionStorage.removeItem('edkl_staff_token');
+      localStorage.removeItem('edkl_admin_token');
+      sessionStorage.removeItem('edkl_admin_token');
+      localStorage.removeItem('edkl_superadmin_token');
+      sessionStorage.removeItem('edkl_superadmin_token');
       localStorage.removeItem('edkl_staff_phone');
       localStorage.removeItem('edkl_staff_name');
       localStorage.removeItem('edkl_staff_role');

@@ -54,6 +54,12 @@ export function usePersonalizedInvitation() {
 
       const storedToken =
         safeLocalStorage.getItem('edkl_attendee_token') ||
+        safeLocalStorage.getItem('edkl_krishna_token') ||
+        safeSessionStorage.getItem('edkl_krishna_token') ||
+        safeLocalStorage.getItem('edkl_vidura_token') ||
+        safeSessionStorage.getItem('edkl_vidura_token') ||
+        safeLocalStorage.getItem('edkl_karna_token') ||
+        safeSessionStorage.getItem('edkl_karna_token') ||
         safeLocalStorage.getItem('edkl_staff_token') ||
         safeSessionStorage.getItem('edkl_staff_token') ||
         '';
@@ -232,6 +238,12 @@ export function usePersonalizedInvitation() {
         try {
           const storedToken =
             safeLocalStorage.getItem('edkl_attendee_token') ||
+            safeLocalStorage.getItem('edkl_krishna_token') ||
+            safeSessionStorage.getItem('edkl_krishna_token') ||
+            safeLocalStorage.getItem('edkl_vidura_token') ||
+            safeSessionStorage.getItem('edkl_vidura_token') ||
+            safeLocalStorage.getItem('edkl_karna_token') ||
+            safeSessionStorage.getItem('edkl_karna_token') ||
             safeLocalStorage.getItem('edkl_staff_token') ||
             safeSessionStorage.getItem('edkl_staff_token') ||
             '';

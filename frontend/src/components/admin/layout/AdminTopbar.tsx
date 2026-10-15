@@ -32,7 +32,7 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
                   : 'bg-rose-50 border-rose-200 text-rose-700'
               }`}
             >
-              {isSuperAdmin ? 'SUPER ADMIN' : role === 'staff' ? 'STAFF DESK' : 'OPERATIONS'}
+              {isSuperAdmin ? 'KRISHNA' : role === 'staff' ? 'KARNA' : 'VIDURA'}
             </span>
           </h1>
           <p className="text-slate-500 text-[11px] sm:text-xs font-medium leading-normal break-words">

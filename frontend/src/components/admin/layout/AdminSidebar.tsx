@@ -155,7 +155,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                   {isSuperAdmin ? 'EDKL EventOS' : 'Ek Duje Ke Liye'}
                 </h2>
                 <span className={`text-[10px] font-extrabold tracking-wider uppercase block truncate ${isSuperAdmin ? 'text-purple-700' : role === 'staff' ? 'text-emerald-700' : 'text-rose-700'}`}>
-                  {isSuperAdmin ? 'Super Admin' : role === 'staff' ? 'Staff Desk' : 'Operations'}
+                  {isSuperAdmin ? 'Krishna' : role === 'staff' ? 'Karna' : 'Vidura'}
                 </span>
               </div>
             </div>
@@ -208,14 +208,14 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         {(() => {
           const userPhone = currentUser?.phone || (() => {
             if (typeof window !== 'undefined') {
-              return safeLocalStorage.getItem('edkl_staff_phone') || null;
+              return safeLocalStorage.getItem('edkl_karna_phone') || safeLocalStorage.getItem('edkl_staff_phone') || null;
             }
             return null;
           })();
 
           const userName = currentUser?.name || (() => {
             if (typeof window !== 'undefined') {
-              return safeLocalStorage.getItem('edkl_staff_name') || null;
+              return safeLocalStorage.getItem('edkl_karna_name') || safeLocalStorage.getItem('edkl_staff_name') || null;
             }
             return null;
           })();
@@ -232,10 +232,10 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
             : null;
 
           const roleTitle = isSuperAdmin || role === 'superadmin'
-            ? 'Super Admin'
+            ? 'Krishna'
             : role === 'staff'
-            ? 'Staff Desk'
-            : 'Event Admin';
+            ? 'Karna'
+            : 'Vidura';
 
           const avatarInitials = isMobileLogin && userName
             ? userName
@@ -243,8 +243,8 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                 .filter(Boolean)
                 .slice(0, 2)
                 .map((w: string) => w[0].toUpperCase())
-                .join('') || (isSuperAdmin ? 'SA' : role === 'staff' ? 'ST' : 'EA')
-            : (isSuperAdmin ? 'SA' : role === 'staff' ? 'ST' : 'EA');
+                .join('') || (isSuperAdmin ? 'KR' : role === 'staff' ? 'KA' : 'VI')
+            : (isSuperAdmin ? 'KR' : role === 'staff' ? 'KA' : 'VI');
 
           return (
             <div className="p-3.5 sm:p-4 border-t border-slate-200 space-y-2.5 bg-slate-50/70">
@@ -274,7 +274,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                           : 'bg-rose-100 border-rose-200 text-rose-700'
                       }`}
                     >
-                      {isSuperAdmin ? 'Super Admin' : role === 'staff' ? 'Staff' : 'Admin'}
+                      {isSuperAdmin ? 'Krishna' : role === 'staff' ? 'Karna' : 'Vidura'}
                     </span>
                   </div>
 

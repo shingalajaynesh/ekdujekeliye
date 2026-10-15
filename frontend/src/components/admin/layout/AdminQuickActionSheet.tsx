@@ -175,7 +175,7 @@ export const AdminQuickActionSheet: React.FC<AdminQuickActionSheetProps> = ({
                 Menu & Operations
               </h3>
               <span className="text-[10px] font-bold px-2 py-0.5 rounded border border-stone-200 bg-stone-100 text-stone-700 uppercase tracking-wider">
-                {isSuperAdmin ? 'Super Admin' : role === 'staff' ? 'Staff Desk' : 'Event Admin'}
+                {isSuperAdmin ? 'Krishna' : role === 'staff' ? 'Karna' : 'Vidura'}
               </span>
             </div>
             <p className="text-[11px] text-stone-500 font-medium truncate mt-0.5">
@@ -424,7 +424,7 @@ export const AdminQuickActionSheet: React.FC<AdminQuickActionSheetProps> = ({
         {(isSuperAdmin || hasFinance) && (
           <div className="mt-4 pt-3 border-t border-stone-100">
             <span className="text-[10px] font-extrabold uppercase tracking-widest text-stone-400 block mb-2 px-1">
-              {isSuperAdmin ? 'Super Admin Management' : 'Financial Management'}
+              {isSuperAdmin ? 'Krishna Management' : 'Financial Management'}
             </span>
             <div className="grid grid-cols-2 gap-2">
               {hasFinance && (
@@ -466,10 +466,10 @@ export const AdminQuickActionSheet: React.FC<AdminQuickActionSheetProps> = ({
                   </div>
                   <div className="min-w-0">
                     <p className="text-xs font-extrabold text-stone-900 truncate">
-                      Staff Desk
+                      Karna Team
                     </p>
                     <span className="text-[10px] font-medium text-stone-500 block truncate">
-                      Manage team logins
+                      Manage gate logins
                     </span>
                   </div>
                 </button>
@@ -505,7 +505,7 @@ export const AdminQuickActionSheet: React.FC<AdminQuickActionSheetProps> = ({
               })()
             : null;
 
-          const roleTitle = isSuperAdmin || role === 'superadmin' ? 'Super Admin' : role === 'staff' ? 'Staff Desk' : 'Event Admin';
+          const roleTitle = isSuperAdmin || role === 'superadmin' ? 'Krishna' : role === 'staff' ? 'Karna' : 'Vidura';
 
           const avatarInitials = isMobileLogin && userName
             ? userName
@@ -513,8 +513,8 @@ export const AdminQuickActionSheet: React.FC<AdminQuickActionSheetProps> = ({
                 .filter(Boolean)
                 .slice(0, 2)
                 .map((w: string) => w[0].toUpperCase())
-                .join('') || (isSuperAdmin ? 'SA' : role === 'staff' ? 'ST' : 'EA')
-            : (isSuperAdmin ? 'SA' : role === 'staff' ? 'ST' : 'EA');
+                .join('') || (isSuperAdmin ? 'KR' : role === 'staff' ? 'KA' : 'VI')
+            : (isSuperAdmin ? 'KR' : role === 'staff' ? 'KA' : 'VI');
 
           return (
             <div className="mt-3.5 p-2.5 bg-stone-50 border border-stone-200/90 rounded-2xl flex items-center justify-between gap-2.5">
@@ -544,7 +544,7 @@ export const AdminQuickActionSheet: React.FC<AdminQuickActionSheetProps> = ({
                           : 'bg-rose-100 border-rose-200 text-rose-700'
                       }`}
                     >
-                      {isSuperAdmin ? 'SA' : role === 'staff' ? 'Staff' : 'Admin'}
+                      {isSuperAdmin ? 'Krishna' : role === 'staff' ? 'Karna' : 'Vidura'}
                     </span>
                   </div>
                   {isMobileLogin && formattedPhone ? (

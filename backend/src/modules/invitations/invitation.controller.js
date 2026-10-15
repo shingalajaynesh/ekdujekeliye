@@ -9,9 +9,13 @@ import { env } from '../../config/env.js';
 function isInvitationAuthorized(req, cleanInquiryId, reg) {
   const authHeader = req.headers.authorization;
   const bearerToken = authHeader ? authHeader.replace(/^Bearer\s+/i, '').trim() : '';
-  let cookieToken = req.cookies?.edkl_session;
+  let cookieToken =
+    req.cookies?.edkl_krishna_token ||
+    req.cookies?.edkl_vidura_token ||
+    req.cookies?.edkl_karna_token ||
+    req.cookies?.edkl_session;
   if (!cookieToken && req.headers?.cookie) {
-    const match = req.headers.cookie.match(/(?:^|;\s*)edkl_session=([^;]*)/);
+    const match = req.headers.cookie.match(/(?:^|;\s*)(?:edkl_krishna_token|edkl_vidura_token|edkl_karna_token|edkl_session)=([^;]*)/);
     if (match) cookieToken = decodeURIComponent(match[1]);
   }
   const tokenQuery = req.query.token || req.query.auth_token || req.headers['x-pass-token'];

@@ -340,11 +340,11 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
         utr = cleanInput;
       } else {
         if (!isSuperAdmin) {
-          toast.error('Staff and Admin cannot approve unpaid registrations without a valid verified UTR.');
+          toast.error('Karna and Vidura cannot approve unpaid registrations without a valid verified UTR.');
           return;
         }
         const proceedWithout = confirm(
-          `[Super Admin Manual Override] No UTR was entered. Are you sure you want to approve ${inquiryId} as an unverified manual override?`
+          `[Krishna Manual Override] No UTR was entered. Are you sure you want to approve ${inquiryId} as an unverified manual override?`
         );
         if (!proceedWithout) return;
       }

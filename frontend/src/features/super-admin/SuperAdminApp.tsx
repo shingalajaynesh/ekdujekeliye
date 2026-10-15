@@ -62,9 +62,9 @@ const SuperAdminAppContent = () => {
 
   useEffect(() => {
     const checkSavedSession = async () => {
-      // 1. Check for dedicated Super Admin session token (edkl_superadmin_token)
+      // 1. Check for dedicated Krishna session token (edkl_krishna_token)
       const savedToken = typeof window !== 'undefined'
-        ? (localStorage.getItem('edkl_superadmin_token') || sessionStorage.getItem('edkl_superadmin_token'))
+        ? (localStorage.getItem('edkl_krishna_token') || sessionStorage.getItem('edkl_krishna_token') || localStorage.getItem('edkl_superadmin_token') || sessionStorage.getItem('edkl_superadmin_token'))
         : null;
 
       if (savedToken) {
@@ -104,9 +104,20 @@ const SuperAdminAppContent = () => {
               }
 
               if (typeof window !== 'undefined') {
-                if (res.user.phone) localStorage.setItem('edkl_staff_phone', res.user.phone);
-                if (res.user.name) localStorage.setItem('edkl_staff_name', res.user.name);
-                if (res.user.role) localStorage.setItem('edkl_staff_role', res.user.role);
+                localStorage.setItem('edkl_krishna_token', savedToken);
+                sessionStorage.setItem('edkl_krishna_token', savedToken);
+                if (res.user.phone) {
+                  localStorage.setItem('edkl_karna_phone', res.user.phone);
+                  localStorage.setItem('edkl_staff_phone', res.user.phone);
+                }
+                if (res.user.name) {
+                  localStorage.setItem('edkl_karna_name', res.user.name);
+                  localStorage.setItem('edkl_staff_name', res.user.name);
+                }
+                if (res.user.role) {
+                  localStorage.setItem('edkl_karna_role', res.user.role);
+                  localStorage.setItem('edkl_staff_role', res.user.role);
+                }
                 localStorage.setItem('edkl_current_user', JSON.stringify(res.user));
                 sessionStorage.setItem('edkl_current_user', JSON.stringify(res.user));
               }
@@ -122,7 +133,7 @@ const SuperAdminAppContent = () => {
 
       // 2. Legacy / Master password fallback
       const savedPass = typeof window !== 'undefined'
-        ? (sessionStorage.getItem('superAdminPassword') || sessionStorage.getItem('adminPassword') || localStorage.getItem('adminPassword'))
+        ? (sessionStorage.getItem('krishnaPassword') || sessionStorage.getItem('superAdminPassword') || sessionStorage.getItem('adminPassword') || localStorage.getItem('adminPassword'))
         : null;
       if (savedPass) {
         try {
@@ -136,11 +147,15 @@ const SuperAdminAppContent = () => {
             setIsAuthenticated(true);
             setCurrentUser(null);
             if (typeof window !== 'undefined') {
+              localStorage.removeItem('edkl_karna_phone');
+              localStorage.removeItem('edkl_karna_name');
               localStorage.removeItem('edkl_staff_phone');
               localStorage.removeItem('edkl_staff_name');
               localStorage.removeItem('edkl_current_user');
               sessionStorage.removeItem('edkl_current_user');
             }
+            sessionStorage.setItem('krishnaPassword', savedPass);
+            sessionStorage.setItem('krishnaRole', 'superadmin');
             sessionStorage.setItem('superAdminPassword', savedPass);
             sessionStorage.setItem('superAdminRole', 'superadmin');
             sessionStorage.setItem('adminPassword', savedPass);
@@ -150,10 +165,14 @@ const SuperAdminAppContent = () => {
           }
         } catch (_) {
           if (typeof window !== 'undefined') {
+            sessionStorage.removeItem('krishnaPassword');
+            sessionStorage.removeItem('krishnaRole');
             sessionStorage.removeItem('superAdminPassword');
             sessionStorage.removeItem('superAdminRole');
             sessionStorage.removeItem('adminPassword');
             sessionStorage.removeItem('adminRole');
+            localStorage.removeItem('krishnaPassword');
+            localStorage.removeItem('krishnaRole');
             localStorage.removeItem('superAdminPassword');
             localStorage.removeItem('superAdminRole');
             localStorage.removeItem('adminPassword');
@@ -169,11 +188,22 @@ const SuperAdminAppContent = () => {
 
   const handleFastUnlock = (updatedToken: string, user: any) => {
     if (typeof window !== 'undefined') {
+      localStorage.setItem('edkl_krishna_token', updatedToken);
+      sessionStorage.setItem('edkl_krishna_token', updatedToken);
       localStorage.setItem('edkl_superadmin_token', updatedToken);
       sessionStorage.setItem('edkl_superadmin_token', updatedToken);
-      if (user?.phone) localStorage.setItem('edkl_staff_phone', user.phone);
-      if (user?.name) localStorage.setItem('edkl_staff_name', user.name);
-      if (user?.role) localStorage.setItem('edkl_staff_role', user.role);
+      if (user?.phone) {
+        localStorage.setItem('edkl_karna_phone', user.phone);
+        localStorage.setItem('edkl_staff_phone', user.phone);
+      }
+      if (user?.name) {
+        localStorage.setItem('edkl_karna_name', user.name);
+        localStorage.setItem('edkl_staff_name', user.name);
+      }
+      if (user?.role) {
+        localStorage.setItem('edkl_karna_role', user.role);
+        localStorage.setItem('edkl_staff_role', user.role);
+      }
     }
     setIsLocked(false);
     setLockedUser(user);
@@ -203,7 +233,7 @@ const SuperAdminAppContent = () => {
     return (
       <div className="min-h-screen bg-[#FAF9F6] flex flex-col items-center justify-center gap-3 text-slate-800 text-xs font-bold">
         <div className="w-8 h-8 border-3 border-purple-600 border-t-transparent rounded-full animate-spin" />
-        <span>Initializing Super Admin Command Center...</span>
+        <span>Initializing Krishna Command Center...</span>
       </div>
     );
   }
@@ -225,7 +255,7 @@ const SuperAdminAppContent = () => {
     );
   }
 
-  // Strict Super Admin Access Guard: only 8320594829 or master password can access
+  // Strict Krishna Access Guard: only 8320594829 or master password can access
   const isSuperPhone = !lockedUser?.phone || String(lockedUser.phone).replace(/\D/g, '').slice(-10) === '8320594829';
   if (role !== 'superadmin' || !isSuperPhone) {
     return (
@@ -236,20 +266,20 @@ const SuperAdminAppContent = () => {
           </div>
           <h2 className="text-lg font-extrabold text-slate-900">Access Denied</h2>
           <p className="text-xs text-slate-600 font-medium leading-relaxed">
-            Super Administrator privileges are strictly reserved for <strong>+91 8320594829</strong>. Your account is authorized for event operations.
+            Krishna privileges are strictly reserved for <strong>+91 8320594829</strong>. Your account is authorized for event operations.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-2 pt-2">
             <a
               href="/0703/vidura"
               className="w-full sm:w-auto px-4 py-2.5 bg-gradient-to-r from-purple-700 to-indigo-700 hover:from-purple-800 hover:to-indigo-800 text-white font-bold text-xs rounded-xl shadow-md transition-all"
             >
-              Event Operations (/0703/vidura)
+              Vidura Operations (/0703/vidura)
             </a>
             <a
               href="/0703/karna"
               className="w-full sm:w-auto px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-all"
             >
-              Gate Check-In (/0703/karna)
+              Karna Check-In (/0703/karna)
             </a>
           </div>
         </div>

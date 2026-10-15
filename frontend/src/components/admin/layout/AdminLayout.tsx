@@ -57,7 +57,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
                     : 'bg-rose-50 border-rose-200 text-rose-700'
                 }`}
               >
-                {isSuperAdmin ? 'Super Admin' : role === 'staff' ? 'Staff Desk' : 'Admin'}
+                {isSuperAdmin ? 'Krishna' : role === 'staff' ? 'Karna' : 'Vidura'}
               </span>
             </div>
           </div>

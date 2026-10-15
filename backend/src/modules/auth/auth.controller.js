@@ -403,13 +403,23 @@ export const verifyOtp = async (req, res) => {
 
     const session = createSessionToken(tokenPayload);
 
-    // Set secure HTTP-only session cookie
-    res.cookie('edkl_session', session.token, {
+    // Set secure HTTP-only session cookies
+    const cookieOpts = {
       httpOnly: true,
       secure: env.APP_ENV === 'production',
       sameSite: 'lax',
       maxAge: session.expiresInSeconds * 1000
-    });
+    };
+
+    res.cookie('edkl_session', session.token, cookieOpts);
+
+    if (role === 'SUPER_ADMIN') {
+      res.cookie('edkl_krishna_token', session.token, cookieOpts);
+    } else if (role === 'EVENT_ADMIN') {
+      res.cookie('edkl_vidura_token', session.token, cookieOpts);
+    } else if (role === 'STAFF') {
+      res.cookie('edkl_karna_token', session.token, cookieOpts);
+    }
 
     const alertTargetUrls = {
       SUPER_ADMIN: '/1177/krishna',
@@ -568,12 +578,22 @@ export const googleLogin = async (req, res) => {
 
     const session = createSessionToken(tokenPayload);
 
-    res.cookie('edkl_session', session.token, {
+    const cookieOpts = {
       httpOnly: true,
       secure: env.APP_ENV === 'production',
       sameSite: 'lax',
       maxAge: session.expiresInSeconds * 1000
-    });
+    };
+
+    res.cookie('edkl_session', session.token, cookieOpts);
+
+    if (role === 'SUPER_ADMIN') {
+      res.cookie('edkl_krishna_token', session.token, cookieOpts);
+    } else if (role === 'EVENT_ADMIN') {
+      res.cookie('edkl_vidura_token', session.token, cookieOpts);
+    } else if (role === 'STAFF') {
+      res.cookie('edkl_karna_token', session.token, cookieOpts);
+    }
 
     return res.json({
       success: true,
@@ -718,12 +738,22 @@ export const clerkLogin = async (req, res) => {
 
     const session = createSessionToken(tokenPayload);
 
-    res.cookie('edkl_session', session.token, {
+    const cookieOpts = {
       httpOnly: true,
       secure: env.APP_ENV === 'production',
       sameSite: 'lax',
       maxAge: session.expiresInSeconds * 1000
-    });
+    };
+
+    res.cookie('edkl_session', session.token, cookieOpts);
+
+    if (role === 'SUPER_ADMIN') {
+      res.cookie('edkl_krishna_token', session.token, cookieOpts);
+    } else if (role === 'EVENT_ADMIN') {
+      res.cookie('edkl_vidura_token', session.token, cookieOpts);
+    } else if (role === 'STAFF') {
+      res.cookie('edkl_karna_token', session.token, cookieOpts);
+    }
 
     return res.json({
       success: true,
@@ -832,9 +862,13 @@ export const getMe = async (req, res) => {
   try {
     const authHeader = req.headers.authorization;
     const bearerToken = authHeader ? authHeader.replace(/^Bearer\s+/i, '').trim() : '';
-    let cookieToken = req.cookies?.edkl_session;
+    let cookieToken =
+      req.cookies?.edkl_krishna_token ||
+      req.cookies?.edkl_vidura_token ||
+      req.cookies?.edkl_karna_token ||
+      req.cookies?.edkl_session;
     if (!cookieToken && req.headers?.cookie) {
-      const match = req.headers.cookie.match(/(?:^|;\s*)edkl_session=([^;]*)/);
+      const match = req.headers.cookie.match(/(?:^|;\s*)(?:edkl_krishna_token|edkl_vidura_token|edkl_karna_token|edkl_session)=([^;]*)/);
       if (match) cookieToken = decodeURIComponent(match[1]);
     }
     const token = bearerToken || cookieToken;
@@ -930,10 +964,14 @@ export const getMe = async (req, res) => {
  * Log out and clear session cookie
  */
 export const logout = async (req, res) => {
-  res.clearCookie('edkl_session', {
+  const cookieOpts = {
     httpOnly: true,
     secure: env.APP_ENV === 'production',
     sameSite: 'lax'
-  });
+  };
+  res.clearCookie('edkl_krishna_token', cookieOpts);
+  res.clearCookie('edkl_vidura_token', cookieOpts);
+  res.clearCookie('edkl_karna_token', cookieOpts);
+  res.clearCookie('edkl_session', cookieOpts);
   return res.json({ success: true, message: 'Logged out successfully.' });
 };

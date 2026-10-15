@@ -24,9 +24,13 @@ export function createStaffSessionToken(role = 'STAFF') {
 function extractToken(req) {
   const authHeader = req.headers.authorization;
   const bearerToken = authHeader ? authHeader.replace(/^Bearer\s+/i, '').trim() : '';
-  let cookieToken = req.cookies?.edkl_session;
+  let cookieToken =
+    req.cookies?.edkl_krishna_token ||
+    req.cookies?.edkl_vidura_token ||
+    req.cookies?.edkl_karna_token ||
+    req.cookies?.edkl_session;
   if (!cookieToken && req.headers?.cookie) {
-    const match = req.headers.cookie.match(/(?:^|;\s*)edkl_session=([^;]*)/);
+    const match = req.headers.cookie.match(/(?:^|;\s*)(?:edkl_krishna_token|edkl_vidura_token|edkl_karna_token|edkl_session)=([^;]*)/);
     if (match) cookieToken = decodeURIComponent(match[1]);
   }
   return bearerToken || cookieToken || (req.query?.token ? String(req.query.token).trim() : '') || (req.query?.auth_token ? String(req.query.auth_token).trim() : '');

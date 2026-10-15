@@ -30,8 +30,8 @@ export const SUPER_ADMIN_NAVIGATION: SuperAdminNavItem[] = [
   },
   {
     id: 'staff',
-    label: 'Staff Management',
-    gujaratiLabel: 'સ્ટાફ કંટ્રોલ',
+    label: 'Karna Management',
+    gujaratiLabel: 'કર્ણ મેનેજમેન્ટ',
     iconName: 'ShieldCheckIcon'
   },
   {
