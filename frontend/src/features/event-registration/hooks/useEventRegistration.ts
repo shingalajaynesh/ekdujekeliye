@@ -690,7 +690,6 @@ export function useEventRegistration() {
 
       if (referralCode.trim()) {
         formData.append('referralCode', referralCode.trim());
-        formData.append('paymentMode', 'cash');
       }
 
       const res = await fetch(`${API_BASE_URL}/api/submit`, {
@@ -719,7 +718,7 @@ export function useEventRegistration() {
       });
 
       const isEarlyReg = Boolean(data.earlyRegistration || event.earlyRegistrationMode || event.isPaymentEnabled === false);
-      const isTeam100Cash = Boolean(data.isTeam100Cash || (referralCode && ambassadorInfo));
+      const isTeam100Cash = Boolean(data.isTeam100Cash);
 
       if (isTeam100Cash) {
         setSubmitting(false);

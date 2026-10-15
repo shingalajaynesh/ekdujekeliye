@@ -578,8 +578,9 @@ export class RegistrationService {
       }
     }
 
-    const regStatus = teamMember ? (isWithinQuota ? 'approved' : 'pending') : 'pending';
-    const isPaymentCaptured = Boolean(teamMember && isWithinQuota);
+    const isExplicitCash = Boolean(data?.paymentMode === 'cash');
+    const regStatus = isExplicitCash && teamMember ? (isWithinQuota ? 'approved' : 'pending') : 'pending';
+    const isPaymentCaptured = Boolean(isExplicitCash && teamMember && isWithinQuota);
 
     // Auto-resolve ambassador promo code for selected tier if not explicitly entered
     let resolvedPromoCode = incomingPromo;
@@ -636,7 +637,7 @@ export class RegistrationService {
       zonePrice: selectedZone ? amount : null,
       gate: assignedGate,
       payment: {
-        provider: teamMember ? 'cash' : ((program.isMegaEvent || program.id === 'prog-25oct-mega-seminar-2026' || program.slug === 'couple-seminar-25-october-2026') ? 'phonepe' : 'razorpay'),
+        provider: isExplicitCash && teamMember ? 'cash' : 'razorpay',
         status: isPaymentCaptured ? 'captured' : 'pending',
         amount,
         currency: 'INR',
@@ -735,8 +736,8 @@ export class RegistrationService {
       // If customer leaves unpaid, automated 10-minute polite reminder will handle it gracefully.
     }
 
-    // Auto-generate pass if registration was approved via Team 100 Quota
-    if (teamMember && isWithinQuota) {
+    // Auto-generate pass if registration was approved
+    if (newRegistration.status === 'approved' && isPaymentCaptured) {
       try {
         await qrPassService.ensurePass(newRegistration, program);
       } catch (passErr) {
@@ -754,10 +755,10 @@ export class RegistrationService {
       zoneName: selectedZone ? selectedZone.name : null,
       gate: selectedZone?.gate || null,
       earlyRegistration: isEarlyRegistration,
-      isPaymentEnabled: !isEarlyRegistration && !teamMember,
-      isTeam100Cash: Boolean(teamMember),
+      isPaymentEnabled: !isEarlyRegistration && !(isExplicitCash && teamMember),
+      isTeam100Cash: Boolean(isExplicitCash && teamMember),
       team100MemberName: teamMember ? teamMember.name : null,
-      isAutoApproved: Boolean(teamMember && isWithinQuota),
+      isAutoApproved: Boolean(isExplicitCash && teamMember && isWithinQuota),
       status: newRegistration.status
     };
     } finally {

@@ -468,8 +468,38 @@ export const duplicateEvent = async (req, res) => {
 export const deleteEvent = async (req, res) => {
   const { id } = req.params;
   try {
+    if (id === 'prog-25oct-mega-seminar-2026') {
+      return res.status(400).json({ error: 'Cannot delete the primary active mega event.' });
+    }
+
+    const event = await Event.findOne({ id });
+    if (!event) return res.status(404).json({ error: 'Event program not found.' });
+
+    // Strict safety check: Never delete an event that has customer registrations/submissions
+    const [primaryRegCount, oct25Db] = await Promise.all([
+      Registration.countDocuments({
+        $or: [{ programId: id }, { programDate: event.date }]
+      }),
+      (async () => {
+        try { return getOct25Database(); } catch { return null; }
+      })()
+    ]);
+
+    let oct25RegCount = 0;
+    if (oct25Db?.Registration) {
+      oct25RegCount = await oct25Db.Registration.countDocuments({
+        $or: [{ programId: id }, { programDate: event.date }]
+      });
+    }
+
+    const totalRegs = primaryRegCount + oct25RegCount;
+    if (totalRegs > 0) {
+      return res.status(400).json({
+        error: `Cannot delete event "${event.name}" because it contains ${totalRegs} registered couples. Past or completed events cannot be deleted.`
+      });
+    }
+
     const deleted = await Event.findOneAndDelete({ id });
-    if (!deleted) return res.status(404).json({ error: 'Event program not found.' });
     eventService.invalidateCache();
     invalidateDashboardCache();
     res.json({ success: true, message: 'Event program deleted successfully.' });

@@ -41,4 +41,4 @@ eventRouter.post('/:id/upload-asset', requireAuth, upload.single('assetFile'), u
 eventRouter.post('/upload-asset', requireAuth, upload.single('assetFile'), uploadEventAsset);
 eventRouter.patch('/:id/visibility', requireAuth, updateEventVisibility);
 eventRouter.put('/:id', requireAuth, updateEvent);
-eventRouter.delete('/:id', requireAuth, deleteEvent);
+eventRouter.delete('/:id', requireSuperAuth, deleteEvent);

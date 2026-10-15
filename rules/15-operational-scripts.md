@@ -15,7 +15,9 @@ Every mutating script must:
 9. record successes/failures and before/after counts;
 10. provide verification mode/query;
 11. avoid embedded URI, secret, real phone, event-specific live constant, or private key;
-12. require backup for material production mutation.
+12. require backup for material production mutation;
+13. NEVER mutate an active production event program's date, capacity, or visibility as a side effect or secondary operation;
+14. fail closed immediately if running test or isolation logic against production collections.
 
 `scratch_*`, `final_*`, `fix_*`, and date-stamped scripts are historical clues, not automatically safe reusable tools. Promote needed logic into a guarded purpose-named script before reuse.
 

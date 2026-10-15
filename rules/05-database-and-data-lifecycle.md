@@ -32,3 +32,9 @@ Every schema/index change includes:
 - Prune webhook/job/notification/temp data only under documented retention windows and after correctness/audit needs expire.
 - Media cleanup is governed by verified archive rules, not database size pressure alone.
 
+## Strict Production Database Invariants & Script Safety
+
+- **Core Event Definition Immutability:** Never run scripts or ad-hoc queries that mutate an active event's core scheduling or visibility parameters (`date`, `time`, `status`, `visibleToAdmin`, `visibleToPublic`, `visibleToStaff`) without explicit assertion of the canonical event ID and verified date (e.g., `2026-10-25` for the Oct 25 Mega Seminar).
+- **Prohibition on Date Rewriting:** Scripts and backend services must refuse to rewrite an active future event's date into the past.
+- **Strict Isolation of Production Databases:** Test runners, test event seeds, and synthetic isolation records (`test-evt-iso-*`, `MEGA_ISOLATION`) must never write to production databases (`ekdujekeliye`, `ekdujekeliye_oct25`). Scripts must fail closed immediately if attempting to run test fixtures against production.
+- **Audit Logging on Event Mutations:** Any mutation to an event's schedule, capacity, or visibility must be logged with before-and-after state to preserve clear accountability.
