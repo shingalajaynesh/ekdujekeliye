@@ -2,6 +2,7 @@ import { TrackingLink } from '../../models/TrackingLink.js';
 import { Registration } from '../../models/Registration.js';
 import { Event } from '../../models/Event.js';
 import { eventService } from '../events/event.service.js';
+import { resolveModelsForEvent, getOct25Database } from '../../db/megaEventDb.js';
 
 async function getProgramConfig(programId) {
   try {
@@ -18,8 +19,34 @@ async function getProgramConfig(programId) {
  */
 export async function getAdminTrackingLinks(req, res) {
   try {
-    const programId = req.query.programId || 'prog-25oct-mega-seminar-2026';
-    const links = await TrackingLink.find({ programId }).sort({ createdAt: -1 }).lean();
+    const { programId } = req.query;
+    const MEGA_IDS = ['prog-25oct-mega-seminar-2026', 'couple-seminar-25-october-2026', '25-10-2026', '2026-10-25'];
+    const isMega = programId && (MEGA_IDS.includes(programId) || programId.includes('25oct') || programId.includes('25-10') || programId.includes('mega'));
+
+    let query = {};
+    if (programId && programId !== 'all') {
+      if (isMega) {
+        query = { programId: { $in: [...MEGA_IDS, programId] } };
+      } else {
+        query = { programId };
+      }
+    }
+
+    let links = await TrackingLink.find(query).sort({ createdAt: -1 }).lean();
+
+    // If no links found in primary DB, check Oct 25 isolated DB if applicable
+    if (links.length === 0) {
+      try {
+        const octDb = getOct25Database();
+        const OctTrackingLink = octDb.connection.models.TrackingLink || octDb.connection.model('TrackingLink', TrackingLink.schema, 'tracking_links');
+        const octLinks = await OctTrackingLink.find(query).sort({ createdAt: -1 }).lean();
+        if (octLinks.length > 0) {
+          links = octLinks;
+        }
+      } catch (err) {
+        // Fallback silently if oct DB is not accessible
+      }
+    }
 
     if (links.length === 0) {
       return res.json({
@@ -36,17 +63,24 @@ export async function getAdminTrackingLinks(req, res) {
     const linkIds = links.map(l => l._id);
     const linkCodes = links.map(l => l.code);
 
-    // Aggregate confirmed & total registrations per tracking link
-    const regAgg = await Registration.aggregate([
+    // Aggregate confirmed & total registrations per tracking link using resolveModelsForEvent
+    const targetProgramId = programId && programId !== 'all' ? programId : 'prog-25oct-mega-seminar-2026';
+    const { Registration: TargetReg } = resolveModelsForEvent(targetProgramId);
+
+    const matchQuery = {
+      isDeleted: { $ne: true },
+      $or: [
+        { trackingLinkId: { $in: linkIds } },
+        { trackingLinkCode: { $in: linkCodes } }
+      ]
+    };
+    if (programId && programId !== 'all') {
+      matchQuery.programId = programId;
+    }
+
+    const regAgg = await TargetReg.aggregate([
       {
-        $match: {
-          isDeleted: { $ne: true },
-          programId,
-          $or: [
-            { trackingLinkId: { $in: linkIds } },
-            { trackingLinkCode: { $in: linkCodes } }
-          ]
-        }
+        $match: matchQuery
       },
       {
         $project: {
@@ -128,10 +162,15 @@ export async function createTrackingLink(req, res) {
       name,
       code,
       phone,
-      programId = 'prog-25oct-mega-seminar-2026',
+      programId: rawProgramId = 'prog-25oct-mega-seminar-2026',
       targetZoneId = 'zone-heartbeat',
       notes = ''
     } = req.body;
+
+    const MEGA_IDS = ['prog-25oct-mega-seminar-2026', 'couple-seminar-25-october-2026', '25-10-2026', '2026-10-25'];
+    const programId = (!rawProgramId || rawProgramId === 'all' || MEGA_IDS.includes(rawProgramId) || rawProgramId.includes('25oct') || rawProgramId.includes('25-10'))
+      ? 'prog-25oct-mega-seminar-2026'
+      : rawProgramId;
 
     if (!name || !name.trim()) {
       return res.status(400).json({ success: false, error: 'Partner / Campaign Name is required' });
@@ -170,6 +209,19 @@ export async function createTrackingLink(req, res) {
       createdBy: req.user?.username || req.user?.email || 'superadmin'
     });
 
+    // Also sync to oct25 dedicated database
+    try {
+      const octDb = getOct25Database();
+      const OctTrackingLink = octDb.connection.models.TrackingLink || octDb.connection.model('TrackingLink', TrackingLink.schema, 'tracking_links');
+      await OctTrackingLink.findOneAndUpdate(
+        { code: cleanCode },
+        { $set: newLink.toObject() },
+        { upsert: true }
+      );
+    } catch (e) {
+      console.warn('[createTrackingLink] oct25 sync error:', e.message);
+    }
+
     return res.status(201).json({
       success: true,
       message: 'Tracking link created successfully',
@@ -189,7 +241,15 @@ export async function updateTrackingLink(req, res) {
     const { id } = req.params;
     const { name, phone, status, notes, targetZoneId } = req.body;
 
-    const link = await TrackingLink.findById(id);
+    let link = await TrackingLink.findById(id);
+    let octLink = null;
+    try {
+      const octDb = getOct25Database();
+      const OctTrackingLink = octDb.connection.models.TrackingLink || octDb.connection.model('TrackingLink', TrackingLink.schema, 'tracking_links');
+      octLink = await OctTrackingLink.findById(id);
+      if (!link && octLink) link = octLink;
+    } catch (e) {}
+
     if (!link) {
       return res.status(404).json({ success: false, error: 'Tracking link not found' });
     }
@@ -211,6 +271,17 @@ export async function updateTrackingLink(req, res) {
 
     await link.save();
 
+    // Mirror to octDb if available
+    try {
+      const octDb = getOct25Database();
+      const OctTrackingLink = octDb.connection.models.TrackingLink || octDb.connection.model('TrackingLink', TrackingLink.schema, 'tracking_links');
+      await OctTrackingLink.findOneAndUpdate(
+        { code: link.code },
+        { $set: link.toObject() },
+        { upsert: true }
+      );
+    } catch (e) {}
+
     return res.json({
       success: true,
       message: 'Tracking link updated successfully',
@@ -228,7 +299,15 @@ export async function updateTrackingLink(req, res) {
 export async function deleteTrackingLink(req, res) {
   try {
     const { id } = req.params;
-    const deleted = await TrackingLink.findByIdAndDelete(id);
+    let deleted = await TrackingLink.findByIdAndDelete(id);
+
+    try {
+      const octDb = getOct25Database();
+      const OctTrackingLink = octDb.connection.models.TrackingLink || octDb.connection.model('TrackingLink', TrackingLink.schema, 'tracking_links');
+      const octDeleted = await OctTrackingLink.findByIdAndDelete(id);
+      if (!deleted && octDeleted) deleted = octDeleted;
+    } catch (e) {}
+
     if (!deleted) {
       return res.status(404).json({ success: false, error: 'Tracking link not found' });
     }
@@ -249,12 +328,21 @@ export async function deleteTrackingLink(req, res) {
 export async function getTrackingLinkRegistrations(req, res) {
   try {
     const { id } = req.params;
-    const link = await TrackingLink.findById(id).lean();
+    let link = await TrackingLink.findById(id).lean();
+    if (!link) {
+      try {
+        const octDb = getOct25Database();
+        const OctTrackingLink = octDb.connection.models.TrackingLink || octDb.connection.model('TrackingLink', TrackingLink.schema, 'tracking_links');
+        link = await OctTrackingLink.findById(id).lean();
+      } catch (e) {}
+    }
+
     if (!link) {
       return res.status(404).json({ success: false, error: 'Tracking link not found' });
     }
 
-    const registrations = await Registration.find({
+    const { Registration: TargetReg } = resolveModelsForEvent(link.programId);
+    const registrations = await TargetReg.find({
       isDeleted: { $ne: true },
       $or: [
         { trackingLinkId: link._id },
@@ -296,10 +384,18 @@ export async function resolveTrackingCode(req, res) {
       return res.status(400).json({ success: false, error: 'Code is required' });
     }
 
-    const link = await TrackingLink.findOne({
+    let link = await TrackingLink.findOne({
       code,
       status: 'ACTIVE'
     }).lean();
+
+    if (!link) {
+      try {
+        const octDb = getOct25Database();
+        const OctTrackingLink = octDb.connection.models.TrackingLink || octDb.connection.model('TrackingLink', TrackingLink.schema, 'tracking_links');
+        link = await OctTrackingLink.findOne({ code, status: 'ACTIVE' }).lean();
+      } catch (e) {}
+    }
 
     if (!link) {
       return res.json({
@@ -340,10 +436,18 @@ export async function getPublicTrackingStats(req, res) {
       return res.status(400).json({ success: false, error: 'Tracking code is required' });
     }
 
-    const link = await TrackingLink.findOne({
+    let link = await TrackingLink.findOne({
       code,
       status: 'ACTIVE'
     });
+
+    if (!link) {
+      try {
+        const octDb = getOct25Database();
+        const OctTrackingLink = octDb.connection.models.TrackingLink || octDb.connection.model('TrackingLink', TrackingLink.schema, 'tracking_links');
+        link = await OctTrackingLink.findOne({ code, status: 'ACTIVE' });
+      } catch (e) {}
+    }
 
     if (!link) {
       return res.status(404).json({
@@ -355,8 +459,9 @@ export async function getPublicTrackingStats(req, res) {
     // Increment click count asynchronously
     TrackingLink.updateOne({ _id: link._id }, { $inc: { clickCount: 1 } }).exec();
 
-    // Query confirmed registrations
-    const confirmedRegs = await Registration.find({
+    // Query confirmed registrations using TargetReg
+    const { Registration: TargetReg } = resolveModelsForEvent(link.programId);
+    const confirmedRegs = await TargetReg.find({
       isDeleted: { $ne: true },
       $and: [
         {

@@ -57,6 +57,7 @@ export const trackingLinkApi = {
   }): Promise<SingleTrackingLinkApiResponse> {
     return apiClient<SingleTrackingLinkApiResponse>('/api/admin/tracking-links', {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
       skipCache: true
     });
@@ -77,6 +78,7 @@ export const trackingLinkApi = {
   ): Promise<SingleTrackingLinkApiResponse> {
     return apiClient<SingleTrackingLinkApiResponse>(`/api/admin/tracking-links/${id}`, {
       method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
       skipCache: true
     });

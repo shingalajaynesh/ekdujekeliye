@@ -261,7 +261,7 @@ export function IndoorStadiumMap({
           >
             <defs>
               <filter id="map-text-shadow" x="-20%" y="-20%" width="140%" height="140%">
-                <feDropShadow dx="0" dy="1.5" stdDeviation="1.2" floodColor="#000000" floodOpacity="0.8" />
+                <feDropShadow dx="0" dy="1" stdDeviation="0.8" floodColor="#000000" floodOpacity="0.5" />
               </filter>
             </defs>
 
@@ -318,84 +318,7 @@ export function IndoorStadiumMap({
             </g>
 
             {/* ============================================================= */}
-            {/* 1. HEARTBEAT (General — Upper Curved Arc in 3 Segments)       */}
-            {/* ============================================================= */}
-            <g
-              onClick={() => handleSectorClick('heartbeat')}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  handleSectorClick('heartbeat');
-                }
-              }}
-              onMouseEnter={() => setHoveredTier('heartbeat')}
-              onMouseLeave={() => setHoveredTier(null)}
-              role="button"
-              tabIndex={0}
-              aria-label="Zone Heartbeat"
-            >
-              {/* Left Segment */}
-              <path
-                d={makeAnnularSector(CX, CY, 265, 332, -142, -108)}
-                style={getSectorStyle('heartbeat')}
-              />
-              {/* Center Segment */}
-              <path
-                d={makeAnnularSector(CX, CY, 265, 332, -104, -76)}
-                style={getSectorStyle('heartbeat')}
-              />
-              {/* Right Segment */}
-              <path
-                d={makeAnnularSector(CX, CY, 265, 332, -72, -38)}
-                style={getSectorStyle('heartbeat')}
-              />
-
-              {/* Heartbeat Text in 3 Places with Shadow Filter */}
-              <text
-                x={(CX + 298.5 * Math.cos((Math.PI / 180) * -125)).toFixed(1)}
-                y={(CY + 298.5 * Math.sin((Math.PI / 180) * -125)).toFixed(1)}
-                textAnchor="middle"
-                dominantBaseline="central"
-                fill="#FFFFFF"
-                fontSize="12"
-                fontWeight="900"
-                letterSpacing="1.2"
-                filter="url(#map-text-shadow)"
-                transform={`rotate(-35 ${(CX + 298.5 * Math.cos((Math.PI / 180) * -125)).toFixed(1)} ${(CY + 298.5 * Math.sin((Math.PI / 180) * -125)).toFixed(1)})`}
-              >
-                HEARTBEAT
-              </text>
-              <text
-                x={CX}
-                y={CY - 298.5}
-                textAnchor="middle"
-                dominantBaseline="central"
-                fill="#FFFFFF"
-                fontSize="13"
-                fontWeight="900"
-                letterSpacing="1.8"
-                filter="url(#map-text-shadow)"
-              >
-                HEARTBEAT
-              </text>
-              <text
-                x={(CX + 298.5 * Math.cos((Math.PI / 180) * -55)).toFixed(1)}
-                y={(CY + 298.5 * Math.sin((Math.PI / 180) * -55)).toFixed(1)}
-                textAnchor="middle"
-                dominantBaseline="central"
-                fill="#FFFFFF"
-                fontSize="12"
-                fontWeight="900"
-                letterSpacing="1.2"
-                filter="url(#map-text-shadow)"
-                transform={`rotate(35 ${(CX + 298.5 * Math.cos((Math.PI / 180) * -55)).toFixed(1)} ${(CY + 298.5 * Math.sin((Math.PI / 180) * -55)).toFixed(1)})`}
-              >
-                HEARTBEAT
-              </text>
-            </g>
-
-            {/* ============================================================= */}
-            {/* 2. WARM HUG (Bronze Red Horseshoe & Teal Silver Columns)       */}
+            {/* 1. WARM HUG (Upper Curved Bowl: Full Deep Circle)             */}
             {/* ============================================================= */}
             <g
               onClick={() => handleSectorClick('warm-hug')}
@@ -411,7 +334,21 @@ export function IndoorStadiumMap({
               tabIndex={0}
               aria-label="Zone Warm Hug"
             >
-              {/* Bronze Top Curved Arc (3 Segments) */}
+              {/* Outer Arc - 3 Segments */}
+              <path
+                d={makeAnnularSector(CX, CY, 265, 332, -142, -108)}
+                style={getSectorStyle('warm-hug')}
+              />
+              <path
+                d={makeAnnularSector(CX, CY, 265, 332, -104, -76)}
+                style={getSectorStyle('warm-hug')}
+              />
+              <path
+                d={makeAnnularSector(CX, CY, 265, 332, -72, -38)}
+                style={getSectorStyle('warm-hug')}
+              />
+
+              {/* Inner Arc */}
               <path
                 d={makeAnnularSector(CX, CY, 212, 260, -142, -108)}
                 style={getSectorStyle('warm-hug')}
@@ -425,7 +362,50 @@ export function IndoorStadiumMap({
                 style={getSectorStyle('warm-hug')}
               />
 
-              {/* Text on Top Bronze Curved Segments */}
+              {/* Outer Arc Warm Hug Labels */}
+              <text
+                x={(CX + 298.5 * Math.cos((Math.PI / 180) * -125)).toFixed(1)}
+                y={(CY + 298.5 * Math.sin((Math.PI / 180) * -125)).toFixed(1)}
+                textAnchor="middle"
+                dominantBaseline="central"
+                fill="#FFFFFF"
+                fontSize="12"
+                fontWeight="900"
+                letterSpacing="1.2"
+                filter="url(#map-text-shadow)"
+                transform={`rotate(-35 ${(CX + 298.5 * Math.cos((Math.PI / 180) * -125)).toFixed(1)} ${(CY + 298.5 * Math.sin((Math.PI / 180) * -125)).toFixed(1)})`}
+              >
+                WARM HUG
+              </text>
+              <text
+                x={CX}
+                y={CY - 298.5}
+                textAnchor="middle"
+                dominantBaseline="central"
+                fill="#FFFFFF"
+                fontSize="13"
+                fontWeight="900"
+                letterSpacing="1.8"
+                filter="url(#map-text-shadow)"
+              >
+                WARM HUG
+              </text>
+              <text
+                x={(CX + 298.5 * Math.cos((Math.PI / 180) * -55)).toFixed(1)}
+                y={(CY + 298.5 * Math.sin((Math.PI / 180) * -55)).toFixed(1)}
+                textAnchor="middle"
+                dominantBaseline="central"
+                fill="#FFFFFF"
+                fontSize="12"
+                fontWeight="900"
+                letterSpacing="1.2"
+                filter="url(#map-text-shadow)"
+                transform={`rotate(35 ${(CX + 298.5 * Math.cos((Math.PI / 180) * -55)).toFixed(1)} ${(CY + 298.5 * Math.sin((Math.PI / 180) * -55)).toFixed(1)})`}
+              >
+                WARM HUG
+              </text>
+
+              {/* Inner Arc Warm Hug Labels */}
               <text
                 x={(CX + 236 * Math.cos((Math.PI / 180) * -125)).toFixed(1)}
                 y={(CY + 236 * Math.sin((Math.PI / 180) * -125)).toFixed(1)}
@@ -467,11 +447,29 @@ export function IndoorStadiumMap({
               >
                 WARM HUG
               </text>
+            </g>
 
-              {/* Left Outer Bronze Flank */}
+            {/* ============================================================= */}
+            {/* 2. HEARTBEAT (Bottom 2 Flank Parts: Left Flank & Right Flank) */}
+            {/* ============================================================= */}
+            <g
+              onClick={() => handleSectorClick('heartbeat')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleSectorClick('heartbeat');
+                }
+              }}
+              onMouseEnter={() => setHoveredTier('heartbeat')}
+              onMouseLeave={() => setHoveredTier(null)}
+              role="button"
+              tabIndex={0}
+              aria-label="Zone Heartbeat"
+            >
+              {/* Left Flank - Outer Sector */}
               <path
                 d={makeAnnularSector(CX, CY, 268, 332, -205, -147)}
-                style={getSectorStyle('warm-hug')}
+                style={getSectorStyle('heartbeat')}
               />
               <text
                 x="56"
@@ -485,33 +483,13 @@ export function IndoorStadiumMap({
                 filter="url(#map-text-shadow)"
                 transform="rotate(-90 56 380)"
               >
-                WARM HUG
+                HEARTBEAT
               </text>
 
-              {/* Right Outer Bronze Flank */}
-              <path
-                d={makeAnnularSector(CX, CY, 268, 332, -33, 25)}
-                style={getSectorStyle('warm-hug')}
-              />
-              <text
-                x="654"
-                y="380"
-                textAnchor="middle"
-                dominantBaseline="central"
-                fill="#FFFFFF"
-                fontSize="13"
-                fontWeight="900"
-                letterSpacing="2"
-                filter="url(#map-text-shadow)"
-                transform="rotate(90 654 380)"
-              >
-                WARM HUG
-              </text>
-
-              {/* Outer Curved Silver Columns (Teal) */}
+              {/* Left Flank - Inner Sector */}
               <path
                 d={makeAnnularSector(CX, CY, 218, 264, -205, -147)}
-                style={getSectorStyle('warm-hug', '#416E75', '#254246')}
+                style={getSectorStyle('heartbeat')}
               />
               <text
                 x="117"
@@ -525,12 +503,33 @@ export function IndoorStadiumMap({
                 filter="url(#map-text-shadow)"
                 transform="rotate(-90 117 375)"
               >
-                WARM HUG
+                HEARTBEAT
               </text>
 
+              {/* Right Flank - Outer Sector */}
+              <path
+                d={makeAnnularSector(CX, CY, 268, 332, -33, 25)}
+                style={getSectorStyle('heartbeat')}
+              />
+              <text
+                x="654"
+                y="380"
+                textAnchor="middle"
+                dominantBaseline="central"
+                fill="#FFFFFF"
+                fontSize="13"
+                fontWeight="900"
+                letterSpacing="2"
+                filter="url(#map-text-shadow)"
+                transform="rotate(90 654 380)"
+              >
+                HEARTBEAT
+              </text>
+
+              {/* Right Flank - Inner Sector */}
               <path
                 d={makeAnnularSector(CX, CY, 218, 264, -33, 25)}
-                style={getSectorStyle('warm-hug', '#416E75', '#254246')}
+                style={getSectorStyle('heartbeat')}
               />
               <text
                 x="593"
@@ -544,51 +543,12 @@ export function IndoorStadiumMap({
                 filter="url(#map-text-shadow)"
                 transform="rotate(90 593 375)"
               >
-                WARM HUG
-              </text>
-
-              {/* Inner Silver Columns (Teal) */}
-              <polygon
-                points="168,260 248,235 248,416 168,416"
-                style={getSectorStyle('warm-hug', '#416E75', '#254246')}
-              />
-              <text
-                x="208"
-                y="325"
-                textAnchor="middle"
-                dominantBaseline="central"
-                fill="#FFFFFF"
-                fontSize="11"
-                fontWeight="900"
-                letterSpacing="1.5"
-                filter="url(#map-text-shadow)"
-                transform="rotate(-90 208 325)"
-              >
-                WARM HUG
-              </text>
-
-              <polygon
-                points="542,260 462,235 462,416 542,416"
-                style={getSectorStyle('warm-hug', '#416E75', '#254246')}
-              />
-              <text
-                x="502"
-                y="325"
-                textAnchor="middle"
-                dominantBaseline="central"
-                fill="#FFFFFF"
-                fontSize="11"
-                fontWeight="900"
-                letterSpacing="1.5"
-                filter="url(#map-text-shadow)"
-                transform="rotate(90 502 325)"
-              >
-                WARM HUG
+                HEARTBEAT
               </text>
             </g>
 
             {/* ============================================================= */}
-            {/* 3. PURE LOVE WINGS (Gold Wings flanking Diamond)              */}
+            {/* 3. PURE LOVE (Inner Side Boxes Flanking Center Floor)          */}
             {/* ============================================================= */}
             <g
               onClick={() => handleSectorClick('pure-love')}
@@ -602,76 +562,51 @@ export function IndoorStadiumMap({
               onMouseLeave={() => setHoveredTier(null)}
               role="button"
               tabIndex={0}
-              aria-label="Zone Pure Love Wings"
+              aria-label="Zone Pure Love"
             >
-              {/* Left Gold Wing */}
+              {/* Left Inner Box */}
               <polygon
-                points="168,419 248,419 248,470 168,442"
+                points="168,260 248,235 248,416 168,416"
                 style={getSectorStyle('pure-love')}
               />
               <text
-                x="210"
-                y="440"
+                x="208"
+                y="325"
                 textAnchor="middle"
                 dominantBaseline="central"
                 fill="#FFFFFF"
-                fontSize="9.5"
+                fontSize="12"
                 fontWeight="900"
-                letterSpacing="0.5"
+                letterSpacing="1.5"
                 filter="url(#map-text-shadow)"
-                transform="rotate(-15 210 440)"
+                transform="rotate(-90 208 325)"
               >
                 PURE LOVE
               </text>
 
-              {/* Right Gold Wing */}
+              {/* Right Inner Box */}
               <polygon
-                points="542,419 462,419 462,470 542,442"
+                points="542,260 462,235 462,416 542,416"
                 style={getSectorStyle('pure-love')}
               />
               <text
-                x="500"
-                y="440"
+                x="502"
+                y="325"
                 textAnchor="middle"
                 dominantBaseline="central"
                 fill="#FFFFFF"
-                fontSize="9.5"
+                fontSize="12"
                 fontWeight="900"
-                letterSpacing="0.5"
+                letterSpacing="1.5"
                 filter="url(#map-text-shadow)"
-                transform="rotate(15 500 440)"
-              >
-                PURE LOVE
-              </text>
-
-              {/* ============================================================= */}
-              {/* PURE LOVE (Main Central Floor Block — Gold in photo)          */}
-              {/* ============================================================= */}
-              <rect
-                x="258"
-                y="236"
-                width="194"
-                height="102"
-                rx="3"
-                style={getSectorStyle('pure-love')}
-              />
-              <text
-                x="355"
-                y="287"
-                textAnchor="middle"
-                dominantBaseline="central"
-                fill="#FFFFFF"
-                fontSize="16"
-                fontWeight="900"
-                letterSpacing="2"
-                filter="url(#map-text-shadow)"
+                transform="rotate(90 502 325)"
               >
                 PURE LOVE
               </text>
             </g>
 
             {/* ============================================================= */}
-            {/* 4. BELOVED (Central Floor Row 2 — Platinum in photo)          */}
+            {/* 4. BELOVED (Center Floor - Small Upper Block)                 */}
             {/* ============================================================= */}
             <g
               onClick={() => handleSectorClick('beloved')}
@@ -689,15 +624,15 @@ export function IndoorStadiumMap({
             >
               <rect
                 x="258"
-                y="345"
+                y="236"
                 width="194"
-                height="70"
-                rx="3"
+                height="80"
+                rx="4"
                 style={getSectorStyle('beloved')}
               />
               <text
                 x="355"
-                y="380"
+                y="276"
                 textAnchor="middle"
                 dominantBaseline="central"
                 fill="#FFFFFF"
@@ -711,7 +646,7 @@ export function IndoorStadiumMap({
             </g>
 
             {/* ============================================================= */}
-            {/* 5. FOREVER LOVE (Front Row Floor — Diamond in photo)          */}
+            {/* 5. FOREVER LOVE (Center Floor - Large Lower Block / Front Row) */}
             {/* ============================================================= */}
             <g
               onClick={() => handleSectorClick('forever-love')}
@@ -729,21 +664,21 @@ export function IndoorStadiumMap({
             >
               <rect
                 x="258"
-                y="422"
+                y="324"
                 width="194"
-                height="46"
-                rx="3"
+                height="148"
+                rx="4"
                 style={getSectorStyle('forever-love')}
               />
               <text
                 x="355"
-                y="445"
+                y="398"
                 textAnchor="middle"
                 dominantBaseline="central"
                 fill="#FFFFFF"
-                fontSize="13"
+                fontSize="16"
                 fontWeight="900"
-                letterSpacing="1.5"
+                letterSpacing="2.5"
                 filter="url(#map-text-shadow)"
               >
                 FOREVER LOVE

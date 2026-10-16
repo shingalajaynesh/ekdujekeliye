@@ -103,6 +103,10 @@ export async function apiClient<T = any>(endpoint: string, options: RequestOptio
     ...(headers as Record<string, string> || {})
   };
 
+  if (customConfig.body && typeof customConfig.body === 'string' && !reqHeaders['Content-Type']) {
+    reqHeaders['Content-Type'] = 'application/json';
+  }
+
   if (activeAuth) {
     reqHeaders['Authorization'] = activeAuth.startsWith('Bearer ') ? activeAuth : `Bearer ${activeAuth}`;
   }
