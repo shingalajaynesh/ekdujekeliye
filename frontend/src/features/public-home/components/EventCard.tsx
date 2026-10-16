@@ -132,14 +132,29 @@ export function EventCard({ prog }: EventCardProps) {
               {displayZones.length} Seating Zones:
             </span>
             <div className="flex flex-wrap gap-1 sm:gap-1.5">
-              {displayZones.map((z) => (
-                <span
-                  key={z.id}
-                  className="px-2 py-0.5 sm:px-2 sm:py-1 bg-stone-50 border border-stone-200 rounded-lg text-[10px] sm:text-[11px] font-semibold text-stone-800"
-                >
-                  {z.name} <span className="font-bold text-rose-700">₹{z.price}</span>
-                </span>
-              ))}
+              {displayZones.map((z) => {
+                const isHeartbeat = z.id === 'zone-heartbeat' || z.id.includes('heartbeat') || z.price === 999;
+                return (
+                  <span
+                    key={z.id}
+                    className={`px-2 py-0.5 sm:px-2 sm:py-1 rounded-lg text-[10px] sm:text-[11px] font-semibold border ${
+                      isHeartbeat
+                        ? 'bg-stone-100 text-stone-500 border-stone-200'
+                        : 'bg-stone-50 border-stone-200 text-stone-800'
+                    }`}
+                  >
+                    <span className={isHeartbeat ? 'line-through opacity-70' : ''}>{z.name}</span>{' '}
+                    <span className={isHeartbeat ? 'line-through text-stone-400' : 'font-bold text-rose-700'}>
+                      ₹{z.price}
+                    </span>
+                    {isHeartbeat && (
+                      <span className="ml-1 text-[9px] font-extrabold text-rose-700 bg-rose-50 px-1 py-0.2 rounded border border-rose-200">
+                        Housefull
+                      </span>
+                    )}
+                  </span>
+                );
+              })}
             </div>
           </div>
         )}
@@ -172,7 +187,13 @@ export function EventCard({ prog }: EventCardProps) {
               {prog.hasZones && prog.zones && prog.zones.length > 0 ? 'Couple Passes From' : 'Couple Pass'}
             </span>
             <span className="text-xl sm:text-2xl font-extrabold text-stone-900">
-              ₹{prog.hasZones && prog.zones && prog.zones.length > 0 ? Math.min(...prog.zones.map(z => z.price)) : eventPrice}
+              ₹{prog.hasZones && prog.zones && prog.zones.length > 0
+                ? Math.min(
+                    ...(prog.zones.filter(z => !z.id.includes('heartbeat') && z.price !== 999).map(z => z.price).length > 0
+                      ? prog.zones.filter(z => !z.id.includes('heartbeat') && z.price !== 999).map(z => z.price)
+                      : prog.zones.map(z => z.price))
+                  )
+                : eventPrice}
             </span>
           </div>
 

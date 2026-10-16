@@ -21,6 +21,7 @@ interface IndoorStadiumMapProps {
   selectedZoneId?: string;
   onSelectZone: (zoneId: string) => void;
   className?: string;
+  isAmbassador?: boolean;
 }
 
 type CanonicalTier = 'forever-love' | 'beloved' | 'pure-love' | 'warm-hug' | 'heartbeat';
@@ -118,7 +119,8 @@ export function IndoorStadiumMap({
   zones = [],
   selectedZoneId,
   onSelectZone,
-  className = ''
+  className = '',
+  isAmbassador = false
 }: IndoorStadiumMapProps) {
   const [hoveredTier, setHoveredTier] = useState<CanonicalTier | null>(null);
 
@@ -156,7 +158,7 @@ export function IndoorStadiumMap({
 
   // Determine currently active tier key from selectedZoneId
   const activeTierKey = useMemo<CanonicalTier>(() => {
-    if (!selectedZoneId) return 'heartbeat';
+    if (!selectedZoneId) return isAmbassador ? 'heartbeat' : 'warm-hug';
     for (const [key, zone] of Object.entries(tierZoneMap)) {
       if (zone && zone.id === selectedZoneId) {
         return key as CanonicalTier;
@@ -168,8 +170,8 @@ export function IndoorStadiumMap({
     if (lowerId.includes('pure-love')) return 'pure-love';
     if (lowerId.includes('beloved')) return 'beloved';
     if (lowerId.includes('forever-love')) return 'forever-love';
-    return 'heartbeat';
-  }, [selectedZoneId, tierZoneMap]);
+    return isAmbassador ? 'heartbeat' : 'warm-hug';
+  }, [selectedZoneId, tierZoneMap, isAmbassador]);
 
   // Inspected tier for HUD details
   const displayTierKey = hoveredTier || activeTierKey;
@@ -179,7 +181,8 @@ export function IndoorStadiumMap({
   const handleSectorClick = (tierKey: CanonicalTier) => {
     const targetZone = tierZoneMap[tierKey];
     if (targetZone) {
-      const isFull = targetZone.capacity && (targetZone.bookedCouples || 0) >= targetZone.capacity;
+      const isLocked = !isAmbassador && tierKey === 'heartbeat';
+      const isFull = isLocked || Boolean(targetZone.capacity && (targetZone.bookedCouples || 0) >= targetZone.capacity);
       if (isFull) return;
       onSelectZone(targetZone.id);
     }
@@ -190,7 +193,8 @@ export function IndoorStadiumMap({
     const isHovered = hoveredTier === tierKey;
     const config = TIER_CONFIGS[tierKey];
     const zone = tierZoneMap[tierKey];
-    const isFull = zone?.capacity && (zone?.bookedCouples || 0) >= (zone?.capacity || 0);
+    const isLocked = !isAmbassador && tierKey === 'heartbeat';
+    const isFull = isLocked || Boolean(zone?.capacity && (zone?.bookedCouples || 0) >= (zone?.capacity || 0));
 
     return {
       fill: isFull ? '#94A3B8' : (customFill || config.solidFill),
@@ -233,8 +237,8 @@ export function IndoorStadiumMap({
               <span className="text-xs sm:text-sm font-black text-stone-900 truncate">
                 {displayZone?.name || displayConfig.defaultName}
               </span>
-              <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${displayConfig.badgeBg} ${displayConfig.badgeText} ${displayConfig.badgeBorder}`}>
-                {displayZone?.badge || displayConfig.defaultBadge}
+              <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${!isAmbassador && displayTierKey === 'heartbeat' ? 'bg-rose-50 text-rose-800 border-rose-200' : `${displayConfig.badgeBg} ${displayConfig.badgeText} ${displayConfig.badgeBorder}`}`}>
+                {!isAmbassador && displayTierKey === 'heartbeat' ? '🔒 Housefull / Team 100 Exclusive' : (displayZone?.badge || displayConfig.defaultBadge)}
               </span>
             </div>
             <div className="text-[11px] text-stone-600 font-bold">

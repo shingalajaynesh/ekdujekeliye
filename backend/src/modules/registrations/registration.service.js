@@ -518,7 +518,8 @@ export class RegistrationService {
 
     let teamMember = null;
     let isTierActiveForAmbassador = true;
-    const refCode = String(data?.ref || data?.referralCode || incomingPromo || '').trim().toUpperCase();
+    const explicitRef = String(data?.ref || data?.referralCode || '').trim().toUpperCase();
+    const refCode = explicitRef || String(incomingPromo || '').trim().toUpperCase();
     if (refCode) {
       try {
         teamMember = await Team100Member.findOne({
@@ -529,6 +530,21 @@ export class RegistrationService {
           ]
         }).lean();
 
+        // If user submitted an explicit ambassador referral code, ensure the ambassador actually exists and is active
+        if (explicitRef && !teamMember) {
+          const inactiveOrDeleted = await Team100Member.findOne({
+            $or: [
+              { referralCode: explicitRef },
+              { 'promoCodes.code': explicitRef }
+            ]
+          }).lean();
+          if (inactiveOrDeleted) {
+            throw new Error(`આ એમ્બેસેડર લિંક હાલમાં નિષ્ક્રિય છે (Ambassador referral link is inactive).`);
+          } else {
+            throw new Error(`આ એમ્બેસેડર રેફરલ લિંક અમાન્ય અથવા રદ કરેલ છે (Ambassador referral link "${explicitRef}" is invalid or has been removed).`);
+          }
+        }
+
         // Verify if selected seating tier is enabled for this ambassador
         if (teamMember && selectedZone) {
           const matchedPromo = (teamMember.promoCodes || []).find(
@@ -538,11 +554,27 @@ export class RegistrationService {
             isTierActiveForAmbassador = false;
           }
         }
-      } catch (_) {}
+      } catch (err) {
+        if (err.message && (err.message.includes('Ambassador referral link') || err.message.includes('Ambassador link') || err.message.includes('એમ્બેસેડર'))) {
+          throw err;
+        }
+      }
     }
 
     if (teamMember && !isTierActiveForAmbassador) {
       throw new Error(`The selected seating tier (${selectedZone?.name || 'Tier'}) is not currently enabled for Ambassador ${teamMember.name}. Please select an enabled tier.`);
+    }
+
+    // Public Housefull Policy: Heartbeat tier (₹999) is declared Housefull for public direct registrations,
+    // and is available exclusively via Team 100 Ambassador referral links.
+    const isHeartbeatZone = selectedZone && (
+      selectedZone.id === 'zone-heartbeat' ||
+      selectedZone.id?.startsWith('zone-heartbeat') ||
+      selectedZone.name?.toLowerCase().includes('heartbeat') ||
+      selectedZone.price === 999
+    );
+    if (!teamMember && isHeartbeatZone) {
+      throw new Error(`હાર્ટબીટ પાસ (₹999) સામાન્ય પબ્લિક રજીસ્ટ્રેશન માટે હાઉસફુલ છે. આ પાસ ફક્ત ટીમ 100 એમ્બેસેડર આમંત્રણ લિંક દ્વારા જ ઉપલબ્ધ છે. કૃપા કરીને અન્ય બેઠક શ્રેણી (₹1,499+) પસંદ કરો. (Heartbeat pass ₹999 is housefull for public registration. Available exclusively via Team 100 Ambassador links).`);
     }
 
     // Option C: Quota-Guaranteed Auto-Allocation for Team 100 Cash Registrations

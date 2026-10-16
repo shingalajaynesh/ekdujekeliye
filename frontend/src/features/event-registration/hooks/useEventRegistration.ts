@@ -69,8 +69,16 @@ export function useEventRegistration() {
     name: string;
     maskedPhone?: string;
     referralCode: string;
+    allocatedSeats?: number;
+    registeredCount?: number;
+    remainingSeats?: number;
+    isHousefull?: boolean;
+    isOpen?: boolean;
+    status?: string;
     promoCodes?: Array<{ tierId?: string; tierName: string; code: string; price?: number; tierPrice?: number; zoneId?: string; isActive?: boolean }>;
   } | null>(null);
+  const [ambassadorError, setAmbassadorError] = useState<string | null>(null);
+  const [isAmbassadorLoading, setIsAmbassadorLoading] = useState(false);
 
   // Promo Code & Coupon State
   const [promoCode, setPromoCode] = useState<string>('');
@@ -129,14 +137,25 @@ export function useEventRegistration() {
     const ref = (urlParams.get('ref') || urlParams.get('referrer') || urlParams.get('referral') || '').trim();
     if (ref) {
       setReferralCode(ref);
+      setIsAmbassadorLoading(true);
       fetch(`${API_BASE_URL}/api/team100/ambassador/${encodeURIComponent(ref)}`)
         .then((res) => res.json())
         .then((data) => {
           if (data.success && data.ambassador) {
             setAmbassadorInfo(data.ambassador);
+            setAmbassadorError(null);
+          } else {
+            setAmbassadorInfo(null);
+            setAmbassadorError(data.error || 'This ambassador referral link is inactive or has been removed.');
           }
         })
-        .catch(() => {});
+        .catch(() => {
+          setAmbassadorInfo(null);
+          setAmbassadorError('This ambassador referral link is inactive or has been removed.');
+        })
+        .finally(() => {
+          setIsAmbassadorLoading(false);
+        });
     }
 
     const promoParam = (urlParams.get('promo') || urlParams.get('code') || '').trim();
@@ -147,28 +166,47 @@ export function useEventRegistration() {
 
   useEffect(() => {
     if (event?.hasZones && event.zones && event.zones.length > 0) {
-      const baseZone = event.zones.find(z => z.id === 'zone-heartbeat' || z.id.includes('heartbeat') || z.price === 999)
-        || event.zones.reduce((min, z) => (z.price < min.price ? z : min), event.zones[0]);
+      // For general public visitors without ambassador referral, Heartbeat (₹999) is housefull.
+      // The default public tier is Warm Hug (₹1,499).
+      // For active ambassador referral visitors, Heartbeat (₹999) remains active.
+      const isAmbassadorAttendee = Boolean(referralCode && !ambassadorError);
+
+      const publicDefaultZone = event.zones.find(z => z.id === 'zone-warm-hug' || z.price === 1499)
+        || event.zones.find(z => z.id !== 'zone-heartbeat' && z.price !== 999)
+        || event.zones[0];
+
+      const ambassadorDefaultZone = event.zones.find(z => z.id === 'zone-heartbeat' || z.id.includes('heartbeat') || z.price === 999)
+        || publicDefaultZone;
+
+      const baseZone = isAmbassadorAttendee ? ambassadorDefaultZone : publicDefaultZone;
 
       if (typeof window !== 'undefined') {
         const urlParams = new URLSearchParams(window.location.search);
         const tierParam = urlParams.get('tier');
         if (tierParam) {
-          const match = event.zones.find(z => z.id === tierParam || z.id.replace(/-[cd]$/, '') === tierParam) ||
-            (tierParam.toLowerCase().includes('heartbeat') ? event.zones.find(z => z.id.includes('heartbeat')) : null);
-          if (match) {
-            if (selectedZoneId !== match.id) {
-              setSelectedZoneId(match.id);
+          const isHeartbeatParam = tierParam === 'zone-heartbeat' || tierParam.toLowerCase().includes('heartbeat');
+          // If public visitor has tier=zone-heartbeat in URL, ignore it since it is housefull for public
+          if (!isHeartbeatParam || isAmbassadorAttendee) {
+            const match = event.zones.find(z => z.id === tierParam || z.id.replace(/-[cd]$/, '') === tierParam) ||
+              (tierParam.toLowerCase().includes('heartbeat') ? event.zones.find(z => z.id.includes('heartbeat')) : null);
+            if (match) {
+              if (selectedZoneId !== match.id) {
+                setSelectedZoneId(match.id);
+              }
+              return;
             }
-            return;
           }
         }
       }
 
       if (!selectedZoneId) {
-        // Default to lowest starting tier (Heartbeat ₹999)
         setSelectedZoneId(baseZone.id);
       } else {
+        // If currently selected zone is Heartbeat but user is public without ambassador, switch to public default (₹1499)
+        if (!isAmbassadorAttendee && (selectedZoneId === 'zone-heartbeat' || selectedZoneId.includes('heartbeat'))) {
+          setSelectedZoneId(publicDefaultZone.id);
+          return;
+        }
         // Validate currently selected zone still exists in event.zones
         const exists = event.zones.some(z => z.id === selectedZoneId || z.id.replace(/-[cd]$/, '') === selectedZoneId);
         if (!exists) {
@@ -176,7 +214,7 @@ export function useEventRegistration() {
         }
       }
     }
-  }, [event, selectedZoneId]);
+  }, [event, selectedZoneId, referralCode, ambassadorError]);
 
   const selectedZone = event?.hasZones && event.zones
     ? (event.zones.find(z => z.id === selectedZoneId || (selectedZoneId === 'zone-heartbeat' && z.id.includes('heartbeat'))) || null)
@@ -666,7 +704,13 @@ export function useEventRegistration() {
       }));
 
       // Ensure a valid zoneId is provided if the event has zones
-      const baseZone = event.zones?.find(z => z.id === 'zone-heartbeat' || z.id.includes('heartbeat') || z.price === 999) || event.zones?.[0];
+      const isAmbassadorAttendee = Boolean(referralCode && !ambassadorError);
+      const publicDefaultZone = event.zones?.find(z => z.id === 'zone-warm-hug' || z.price === 1499)
+        || event.zones?.find(z => z.id !== 'zone-heartbeat' && z.price !== 999)
+        || event.zones?.[0];
+      const baseZone = (isAmbassadorAttendee
+        ? event.zones?.find(z => z.id === 'zone-heartbeat' || z.id.includes('heartbeat') || z.price === 999)
+        : publicDefaultZone) || event.zones?.[0];
       const zoneToSend = selectedZoneId || baseZone?.id || '';
       if (zoneToSend) {
         formData.append('zoneId', zoneToSend);
@@ -787,6 +831,8 @@ export function useEventRegistration() {
     referralCode,
     setReferralCode,
     ambassadorInfo,
+    ambassadorError,
+    isAmbassadorLoading,
     promoCode,
     setPromoCode,
     appliedPromo,

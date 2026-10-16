@@ -261,10 +261,14 @@ function MegaEventRegistrationForm({
   const selectedZoneObj = useMemo(() => {
     const pool = displayZones.length > 0 ? displayZones : cleanZones;
     if (!pool || pool.length === 0) return null;
-    const baseZone = pool.find((z) => z.id === 'zone-heartbeat' || z.price === 999)
-      || pool.reduce((min, z) => (z.price < min.price ? z : min), pool[0]);
+    const isAmbassador = Boolean(ambassadorInfo);
+    const publicDefault = pool.find((z) => z.id === 'zone-warm-hug' || z.price === 1499)
+      || pool.find((z) => z.id !== 'zone-heartbeat' && z.price !== 999)
+      || pool[0];
+    const ambassadorDefault = pool.find((z) => z.id === 'zone-heartbeat' || z.price === 999) || publicDefault;
+    const baseZone = isAmbassador ? ambassadorDefault : publicDefault;
     return pool.find((z) => z.id === selectedZoneId || (z.id === 'zone-heartbeat' && selectedZoneId?.startsWith('zone-heartbeat'))) || baseZone;
-  }, [cleanZones, displayZones, selectedZoneId]);
+  }, [cleanZones, displayZones, selectedZoneId, ambassadorInfo]);
 
   const baseTierPrice = selectedZoneObj ? selectedZoneObj.price : price;
   const effectiveTierPrice = Math.max(0, baseTierPrice - (discountAmount || 0));
@@ -272,9 +276,13 @@ function MegaEventRegistrationForm({
 
   const goToDetails = () => {
     if (!selectedZoneId && cleanZones.length > 0 && setSelectedZoneId) {
-      const baseAvailable = cleanZones.find((z) => (z.id === 'zone-heartbeat' || z.price === 999) && (z.bookedCouples || 0) < z.capacity)
-        || cleanZones.find((z) => (z.bookedCouples || 0) < z.capacity)
+      const isAmbassador = Boolean(ambassadorInfo);
+      const publicDefault = cleanZones.find((z) => (z.id === 'zone-warm-hug' || z.price === 1499) && (z.bookedCouples || 0) < (z.capacity || 9999))
+        || cleanZones.find((z) => z.id !== 'zone-heartbeat' && (z.bookedCouples || 0) < (z.capacity || 9999))
         || cleanZones[0];
+      const ambassadorDefault = cleanZones.find((z) => (z.id === 'zone-heartbeat' || z.price === 999) && (z.bookedCouples || 0) < (z.capacity || 9999))
+        || publicDefault;
+      const baseAvailable = isAmbassador ? ambassadorDefault : publicDefault;
       if (baseAvailable) setSelectedZoneId(baseAvailable.id);
     }
     setStep('details');
@@ -442,6 +450,7 @@ function MegaEventRegistrationForm({
               zones={displayZones}
               selectedZoneId={selectedZoneId}
               onSelectZone={(zoneId) => setSelectedZoneId?.(zoneId)}
+              isAmbassador={Boolean(ambassadorInfo)}
             />
           )}
 
@@ -450,7 +459,10 @@ function MegaEventRegistrationForm({
             <div className={`grid gap-5 items-stretch ${displayZones.length === 1 ? 'grid-cols-1 max-w-xl mx-auto' : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'}`}>
               {displayZones.map((zone) => {
                 const isSelected = selectedZoneId === zone.id || (zone.id === 'zone-heartbeat' && selectedZoneId?.startsWith('zone-heartbeat'));
-                const isFull = zone.capacity && (zone.bookedCouples || 0) >= zone.capacity;
+                const isAmbassador = Boolean(ambassadorInfo);
+                const isHeartbeatZone = zone.id === 'zone-heartbeat' || zone.id.includes('heartbeat') || zone.price === 999;
+                const isPublicHeartbeatLocked = !isAmbassador && isHeartbeatZone;
+                const isFull = isPublicHeartbeatLocked || Boolean(zone.capacity && (zone.bookedCouples || 0) >= zone.capacity);
 
                 const handleTierClick = () => {
                   if (isFull) return;
@@ -496,6 +508,14 @@ function MegaEventRegistrationForm({
                             <div className="pl-7 mt-0.5">
                               <span className="text-[10px] font-bold text-amber-900 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
                                 {zone.badge}
+                              </span>
+                            </div>
+                          )}
+                          {isPublicHeartbeatLocked && (
+                            <div className="pl-7 mt-1">
+                              <span className="text-[10px] font-extrabold text-rose-800 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md inline-flex items-center gap-1">
+                                <span>🔒</span>
+                                <span>Housefull / Team 100 Exclusive</span>
                               </span>
                             </div>
                           )}
@@ -551,14 +571,23 @@ function MegaEventRegistrationForm({
                     <div className="mt-5 pt-3 border-t border-stone-100">
                       <button
                         type="button"
+                        disabled={isFull}
                         onClick={handleTierClick}
-                        className={`w-full py-2.5 min-h-[42px] rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center ${
-                          isSelected
-                            ? 'bg-gradient-to-r from-rose-600 to-amber-600 text-white shadow-xs'
-                            : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+                        className={`w-full py-2.5 min-h-[42px] rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center ${
+                          isFull
+                            ? 'bg-stone-200 text-stone-400 cursor-not-allowed border border-stone-300'
+                            : isSelected
+                            ? 'bg-gradient-to-r from-rose-600 to-amber-600 text-white shadow-xs cursor-pointer'
+                            : 'bg-stone-100 text-stone-700 hover:bg-stone-200 cursor-pointer'
                         }`}
                       >
-                        {isSelected ? '✓ Selected Tier' : 'Select This Tier'}
+                        {isPublicHeartbeatLocked
+                          ? '🔒 Housefull / Sold Out'
+                          : isFull
+                          ? '🔒 Housefull'
+                          : isSelected
+                          ? '✓ Selected Tier'
+                          : 'Select This Tier'}
                       </button>
                     </div>
                   </div>

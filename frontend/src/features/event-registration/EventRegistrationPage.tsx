@@ -50,6 +50,8 @@ export function EventRegistrationPage() {
     effectivePrice,
     referralCode,
     ambassadorInfo,
+    ambassadorError,
+    isAmbassadorLoading,
     promoCode,
     setPromoCode,
     appliedPromo,
@@ -112,6 +114,8 @@ export function EventRegistrationPage() {
        (ambassadorInfo as any).registeredCount >= (ambassadorInfo as any).allocatedSeats)
     )
   );
+
+  const isAmbassadorInactiveOrDeleted = Boolean(!isAmbassadorLoading && referralCode && ambassadorError);
 
   const isClosed =
     event.status === 'housefull' ||
@@ -182,59 +186,99 @@ export function EventRegistrationPage() {
         {paymentStatus !== 'success' &&
           paymentStatus !== 'pending' &&
           paymentStatus !== 'early_received' && (
-            <div className={event.isMegaEvent ? 'block' : 'grid grid-cols-1 lg:grid-cols-12 gap-8 items-start'}>
-              {!event.isMegaEvent && <EventDetailsCard event={event} isEarlyReg={isEarlyReg} price={price} />}
-              <RegistrationForm
-                isClosed={isClosed}
-                isEarlyReg={isEarlyReg}
-                price={price}
-                submitting={submitting}
-                errorMessage={errorMessage}
-                husbandName={husbandName}
-                setHusbandName={setHusbandName}
-                husbandMobile={husbandMobile}
-                setHusbandMobile={setHusbandMobile}
-                husbandEmail={husbandEmail}
-                setHusbandEmail={setHusbandEmail}
-                wifeName={wifeName}
-                setWifeName={setWifeName}
-                wifeMobile={wifeMobile}
-                setWifeMobile={setWifeMobile}
-                wifeEmail={wifeEmail}
-                setWifeEmail={setWifeEmail}
-                surname={surname}
-                setSurname={setSurname}
-                phoneNumber={phoneNumber}
-                setPhoneNumber={setPhoneNumber}
-                anniversaryDate={anniversaryDate}
-                setAnniversaryDate={setAnniversaryDate}
-                primaryContact={primaryContact}
-                setPrimaryContact={setPrimaryContact}
-                whatsappOptIn={whatsappOptIn}
-                setWhatsappOptIn={setWhatsappOptIn}
-                couplePhotoPreview={couplePhotoPreview}
-                handlePhotoChange={handlePhotoChange}
-                fileInputRef={fileInputRef}
-                handleSubmit={handleSubmit}
-                hasZones={event.hasZones}
-                isGuinnessAttempt={event.isGuinnessAttempt}
-                recordAttemptLogoUrl={event.recordAttemptLogoUrl}
-                isMegaEvent={event.isMegaEvent}
-                capacity={event.capacity}
-                zones={event.zones}
-                selectedZoneId={selectedZoneId}
-                setSelectedZoneId={setSelectedZoneId}
-                promoCode={promoCode}
-                setPromoCode={setPromoCode}
-                appliedPromo={appliedPromo}
-                discountAmount={discountAmount}
-                isVerifyingPromo={isVerifyingPromo}
-                validateAndApply={validateAndApply}
-                removePromoCode={removePromoCode}
-                ambassadorInfo={ambassadorInfo}
-                referralCode={referralCode}
-              />
-            </div>
+            isAmbassadorInactiveOrDeleted ? (
+              <div className="max-w-2xl mx-auto my-8 p-8 bg-amber-50 border-2 border-amber-300 rounded-3xl shadow-sm text-center space-y-4">
+                <div className="w-16 h-16 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center mx-auto text-2xl font-black">
+                  ⚠️
+                </div>
+                <h3 className="text-xl font-black text-amber-950">
+                  Ambassador Link Inactive or Deleted
+                </h3>
+                <p className="text-xs sm:text-sm font-semibold text-amber-900 leading-relaxed">
+                  આ એમ્બેસેડર રેફરલ લિંક (<span className="font-mono font-bold text-amber-950 underline">{referralCode}</span>) હવે સક્રિય નથી અથવા સિસ્ટમમાંથી ડિલીટ કરવામાં આવી છે.
+                </p>
+                <p className="text-xs text-amber-800/80">
+                  (This ambassador referral link is inactive or has been removed. You can continue to standard public registration below).
+                </p>
+                <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (typeof window !== 'undefined') {
+                        const url = new URL(window.location.href);
+                        url.searchParams.delete('ref');
+                        url.searchParams.delete('referrer');
+                        url.searchParams.delete('referral');
+                        window.location.href = url.pathname + (url.search ? url.search : '');
+                      }
+                    }}
+                    className="w-full sm:w-auto px-6 py-3 bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold rounded-2xl transition-all shadow-md"
+                  >
+                    સામાન્ય પબ્લિક રજીસ્ટ્રેશન ચાલુ રાખો (Public Registration) &rarr;
+                  </button>
+                  <Link
+                    href="/"
+                    className="w-full sm:w-auto px-6 py-3 bg-white border border-stone-300 hover:bg-stone-50 text-stone-700 text-xs font-bold rounded-2xl transition-all"
+                  >
+                    ← મુખ્ય હોમપેજ
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <div className={event.isMegaEvent ? 'block' : 'grid grid-cols-1 lg:grid-cols-12 gap-8 items-start'}>
+                {!event.isMegaEvent && <EventDetailsCard event={event} isEarlyReg={isEarlyReg} price={price} />}
+                <RegistrationForm
+                  isClosed={isClosed}
+                  isEarlyReg={isEarlyReg}
+                  price={price}
+                  submitting={submitting}
+                  errorMessage={errorMessage}
+                  husbandName={husbandName}
+                  setHusbandName={setHusbandName}
+                  husbandMobile={husbandMobile}
+                  setHusbandMobile={setHusbandMobile}
+                  husbandEmail={husbandEmail}
+                  setHusbandEmail={setHusbandEmail}
+                  wifeName={wifeName}
+                  setWifeName={setWifeName}
+                  wifeMobile={wifeMobile}
+                  setWifeMobile={setWifeMobile}
+                  wifeEmail={wifeEmail}
+                  setWifeEmail={setWifeEmail}
+                  surname={surname}
+                  setSurname={setSurname}
+                  phoneNumber={phoneNumber}
+                  setPhoneNumber={setPhoneNumber}
+                  anniversaryDate={anniversaryDate}
+                  setAnniversaryDate={setAnniversaryDate}
+                  primaryContact={primaryContact}
+                  setPrimaryContact={setPrimaryContact}
+                  whatsappOptIn={whatsappOptIn}
+                  setWhatsappOptIn={setWhatsappOptIn}
+                  couplePhotoPreview={couplePhotoPreview}
+                  handlePhotoChange={handlePhotoChange}
+                  fileInputRef={fileInputRef}
+                  handleSubmit={handleSubmit}
+                  hasZones={event.hasZones}
+                  isGuinnessAttempt={event.isGuinnessAttempt}
+                  recordAttemptLogoUrl={event.recordAttemptLogoUrl}
+                  isMegaEvent={event.isMegaEvent}
+                  capacity={event.capacity}
+                  zones={event.zones}
+                  selectedZoneId={selectedZoneId}
+                  setSelectedZoneId={setSelectedZoneId}
+                  promoCode={promoCode}
+                  setPromoCode={setPromoCode}
+                  appliedPromo={appliedPromo}
+                  discountAmount={discountAmount}
+                  isVerifyingPromo={isVerifyingPromo}
+                  validateAndApply={validateAndApply}
+                  removePromoCode={removePromoCode}
+                  ambassadorInfo={ambassadorInfo}
+                  referralCode={referralCode}
+                />
+              </div>
+            )
           )}
       </main>
 
