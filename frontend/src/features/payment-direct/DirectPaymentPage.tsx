@@ -8,7 +8,6 @@ import { PaymentSuccessCard } from './components/PaymentSuccessCard';
 import { PaymentPendingCard } from './components/PaymentPendingCard';
 import { UpgradePaymentCard } from './components/UpgradePaymentCard';
 import { PaymentFooter } from './components/PaymentFooter';
-import { PhonePeQrModal } from '../event-registration/components/PhonePeQrModal';
 
 export function DirectPaymentPage() {
   const {
@@ -99,32 +98,6 @@ export function DirectPaymentPage() {
           />
         )}
       </main>
-
-      {statusData && (
-        <PhonePeQrModal
-          isOpen={phonePeModalOpen}
-          onClose={() => setPhonePeModalOpen(false)}
-          inquiryId={statusData.inquiryId}
-          coupleName={coupleDisplayName}
-          phoneNumber={statusData.phoneNumber}
-          eventName={statusData.programName}
-          initialAmount={statusData.amount || statusData.price || 1500}
-          initialZoneName={statusData.zoneName}
-          initialGate={statusData.gate}
-          onPaymentSuccess={() => {
-            setPhonePeModalOpen(false);
-            setPaySuccess(true);
-            setStatusData((prev) =>
-              prev ? { ...prev, passAvailable: true, paymentStatus: 'captured' } : null
-            );
-            window.location.href = `/pass/${encodeURIComponent(statusData.inquiryId)}`;
-          }}
-          onFallbackRazorpay={() => {
-            setPhonePeModalOpen(false);
-            openRazorpayCheckout();
-          }}
-        />
-      )}
 
       <PaymentFooter />
     </div>

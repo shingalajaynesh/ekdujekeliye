@@ -46,6 +46,12 @@ export const SUPER_ADMIN_NAVIGATION: SuperAdminNavItem[] = [
     iconName: 'TrophyIcon'
   },
   {
+    id: 'tracking_links',
+    label: 'Tracking Links',
+    gujaratiLabel: 'ટ્રેકિંગ લિંક્સ (ઓનલાઇન)',
+    iconName: 'LinkIcon'
+  },
+  {
     id: 'finance',
     label: 'Finance & Revenue',
     iconName: 'DollarSignIcon'

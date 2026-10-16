@@ -85,6 +85,15 @@ interface RegistrationFormProps {
     referralCode: string;
     promoCodes?: Array<{ tierId?: string; tierName: string; code: string; price?: number; tierPrice?: number; zoneId?: string; isActive?: boolean }>;
   } | null;
+  trackingLinkInfo?: {
+    id?: string;
+    name: string;
+    code: string;
+    targetZoneId?: string;
+    targetZoneName?: string;
+    targetPrice?: number;
+    paymentMode?: string;
+  } | null;
   referralCode?: string;
 }
 
@@ -165,9 +174,10 @@ function MegaEventRegistrationForm({
   validateAndApply,
   removePromoCode,
   ambassadorInfo,
+  trackingLinkInfo,
   referralCode
 }: RegistrationFormProps) {
-  // Check if opened via ambassador / specific tier link
+  // Check if opened via ambassador / tracking link / specific tier link
   const isDirectTierMode = useMemo(() => {
     if (typeof window !== 'undefined') {
       const urlParams = new URLSearchParams(window.location.search);
@@ -175,8 +185,8 @@ function MegaEventRegistrationForm({
         return true;
       }
     }
-    return Boolean(referralCode || ambassadorInfo);
-  }, [referralCode, ambassadorInfo]);
+    return Boolean(referralCode || ambassadorInfo || trackingLinkInfo);
+  }, [referralCode, ambassadorInfo, trackingLinkInfo]);
 
   // Step State: 'tier' (Step 1) or 'details' (Step 2)
   const [step, setStep] = useState<'tier' | 'details'>(() => {
@@ -184,7 +194,7 @@ function MegaEventRegistrationForm({
       const urlParams = new URLSearchParams(window.location.search);
       if (urlParams.get('tier') || urlParams.get('ref') || urlParams.get('promo')) return 'details';
     }
-    return referralCode || ambassadorInfo ? 'details' : 'tier';
+    return referralCode || ambassadorInfo || trackingLinkInfo ? 'details' : 'tier';
   });
 
   // Lock funnel step to 'details' immediately if link is for an ambassador or specific tier
@@ -261,14 +271,14 @@ function MegaEventRegistrationForm({
   const selectedZoneObj = useMemo(() => {
     const pool = displayZones.length > 0 ? displayZones : cleanZones;
     if (!pool || pool.length === 0) return null;
-    const isAmbassador = Boolean(ambassadorInfo);
+    const isAmbassador = Boolean(ambassadorInfo || trackingLinkInfo);
     const publicDefault = pool.find((z) => z.id === 'zone-warm-hug' || z.price === 1499)
       || pool.find((z) => z.id !== 'zone-heartbeat' && z.price !== 999)
       || pool[0];
     const ambassadorDefault = pool.find((z) => z.id === 'zone-heartbeat' || z.price === 999) || publicDefault;
     const baseZone = isAmbassador ? ambassadorDefault : publicDefault;
     return pool.find((z) => z.id === selectedZoneId || (z.id === 'zone-heartbeat' && selectedZoneId?.startsWith('zone-heartbeat'))) || baseZone;
-  }, [cleanZones, displayZones, selectedZoneId, ambassadorInfo]);
+  }, [cleanZones, displayZones, selectedZoneId, ambassadorInfo, trackingLinkInfo]);
 
   const baseTierPrice = selectedZoneObj ? selectedZoneObj.price : price;
   const effectiveTierPrice = Math.max(0, baseTierPrice - (discountAmount || 0));
@@ -276,7 +286,7 @@ function MegaEventRegistrationForm({
 
   const goToDetails = () => {
     if (!selectedZoneId && cleanZones.length > 0 && setSelectedZoneId) {
-      const isAmbassador = Boolean(ambassadorInfo);
+      const isAmbassador = Boolean(ambassadorInfo || trackingLinkInfo);
       const publicDefault = cleanZones.find((z) => (z.id === 'zone-warm-hug' || z.price === 1499) && (z.bookedCouples || 0) < (z.capacity || 9999))
         || cleanZones.find((z) => z.id !== 'zone-heartbeat' && (z.bookedCouples || 0) < (z.capacity || 9999))
         || cleanZones[0];
@@ -366,6 +376,33 @@ function MegaEventRegistrationForm({
               </p>
               <p className="text-[11px] text-stone-600 font-medium">
                 અધિકૃત ટીમ 100 એમ્બેસેડર રેફરલ દ્વારા સીધું રજીસ્ટ્રેશન
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tracking Link Partner Personalized Welcome Banner */}
+      {trackingLinkInfo && (
+        <div className="p-4 bg-gradient-to-r from-rose-500/10 via-amber-500/10 to-rose-500/5 border border-rose-300 rounded-2xl flex items-center justify-between gap-3 shadow-xs animate-fadeIn">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-rose-600 to-amber-600 text-white font-black flex items-center justify-center text-lg shadow-sm shrink-0">
+              🔗
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-black uppercase tracking-wider text-rose-900 bg-rose-100 border border-rose-300 px-2 py-0.5 rounded-full inline-block">
+                  Special Campaign Partner Link
+                </span>
+                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded-full">
+                  Razorpay Online
+                </span>
+              </div>
+              <p className="text-sm font-extrabold text-stone-900 mt-0.5">
+                તમને <span className="text-rose-700 underline font-black">{trackingLinkInfo.name}</span> તરફથી વિશેષ ઓનલાઇન આમંત્રણ મળ્યું છે!
+              </p>
+              <p className="text-[11px] text-stone-600 font-medium">
+                અધિકૃત ટ્રેકિંગ લિંક દ્વારા હાર્ટબીટ પાસ (₹{trackingLinkInfo.targetPrice || 999}) ઓનલાઇન કન્ફર્મ કરો.
               </p>
             </div>
           </div>
@@ -978,78 +1015,7 @@ function MegaEventRegistrationForm({
             </label>
           </div>
 
-          {/* Promo Code Section - ONLY shown for organic non-ambassador registrations; HIDDEN for ambassador links */}
-          {!isDirectTierMode && !ambassadorInfo && !referralCode && (
-            <div className="p-4 bg-[#FAF9F6] border border-stone-200 rounded-2xl space-y-3 shadow-xs">
-              <div className="flex items-center justify-between pb-2 border-b border-stone-200">
-                <label className="text-xs font-black text-stone-900 uppercase tracking-wider flex items-center gap-1.5">
-                  <span className="text-sm">🏷️</span>
-                  Promo Code (પ્રોમો કોડ)
-                </label>
-                <span className="text-[10px] text-stone-500 font-semibold bg-stone-100 px-2 py-0.5 rounded">
-                  Optional
-                </span>
-              </div>
 
-              {appliedPromo ? (
-                <div className="p-3.5 bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50/50 border border-emerald-300 rounded-xl flex items-center justify-between gap-3 shadow-xs">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
-                      ✓
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono font-black text-sm text-emerald-900">{appliedPromo.code}</span>
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-300">
-                          {appliedPromo.discountAmount > 0 ? `₹${appliedPromo.discountAmount} OFF` : 'VERIFIED'}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-emerald-700 font-medium mt-0.5">
-                        {appliedPromo.discountAmount > 0
-                          ? `કુલ રકમમાંથી ₹${appliedPromo.discountAmount} ની છૂટ લાગુ થઈ છે.`
-                          : 'પ્રોમો કોડ સફળતાપૂર્વક લાગુ થયો છે.'}
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={removePromoCode}
-                    className="text-xs font-bold text-rose-600 hover:text-rose-800 bg-white hover:bg-rose-50 border border-rose-200 px-3 py-1.5 rounded-lg transition cursor-pointer"
-                  >
-                    દૂર કરો
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={promoCode || ''}
-                      onChange={(e) => setPromoCode?.(e.target.value.toUpperCase())}
-                      placeholder="e.g. PROMO"
-                      className="flex-1 uppercase font-mono tracking-wider bg-white border border-stone-300 focus:border-rose-600 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-stone-900 outline-none transition-all"
-                    />
-                    <button
-                      type="button"
-                      disabled={isVerifyingPromo || !promoCode?.trim()}
-                      onClick={() => validateAndApply?.(promoCode)}
-                      className="px-4 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs transition cursor-pointer flex items-center gap-1.5"
-                    >
-                      {isVerifyingPromo ? (
-                        <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      ) : (
-                        <span>લાગુ કરો</span>
-                      )}
-                    </button>
-                  </div>
-                  <p className="text-[11px] text-stone-500 font-medium">
-                    જો તમારી પાસે પ્રોમો કોડ હોય તો જ દાખલ કરો, આ ઓપ્શનલ છે (જરૂરી નથી).
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
 
           {/* Prominent Error Alert Banner (Bottom - directly above Pay button) */}
           {errorMessage && (
@@ -1069,14 +1035,16 @@ function MegaEventRegistrationForm({
               {submitting ? (
                 <span className="flex items-center gap-2">
                   <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  {ambassadorInfo || referralCode ? 'Confirming Registration & Allocating Pass...' : 'Securing Registration & Opening Gateway...'}
+                  {ambassadorInfo ? 'Confirming Registration & Allocating Pass...' : 'Opening Razorpay Gateway...'}
                 </span>
               ) : isEarlyReg ? (
                 <span>Complete Early Registration &rarr;</span>
-              ) : (ambassadorInfo || referralCode) ? (
+              ) : trackingLinkInfo ? (
+                <span>Pay ₹{effectiveTierPrice.toLocaleString('en-IN')} via Razorpay &bull; Confirm Couple Pass &rarr;</span>
+              ) : (ambassadorInfo) ? (
                 <span>Confirm Couple Pass (Cash Quota) &rarr;</span>
               ) : (
-                <span>Pay ₹{effectiveTierPrice.toLocaleString('en-IN')} &bull; Confirm Couple Pass &rarr;</span>
+                <span>Pay ₹{effectiveTierPrice.toLocaleString('en-IN')} via Razorpay &bull; Confirm Couple Pass &rarr;</span>
               )}
             </button>
 
@@ -1098,7 +1066,7 @@ function MegaEventRegistrationForm({
               100% Encrypted &amp; Secure
             </span>
             <span>&bull;</span>
-            <span>{ambassadorInfo || referralCode ? 'Team 100 Authorized Cash Quota' : 'Official Payment Gateway'}</span>
+            <span>{ambassadorInfo ? 'Team 100 Authorized Cash Quota' : 'Official Razorpay Gateway'}</span>
             <span>&bull;</span>
             <span>Instant Digital Pass</span>
           </div>

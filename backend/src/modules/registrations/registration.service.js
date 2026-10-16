@@ -5,6 +5,7 @@ import { Event } from '../../models/Event.js';
 import { eventService } from '../events/event.service.js';
 import { Counter, getNextSequence } from '../../models/Counter.js';
 import { Team100Member } from '../../models/Team100Member.js';
+import { TrackingLink } from '../../models/TrackingLink.js';
 import { promoService } from '../payments/promo.service.js';
 import { storageService } from '../../services/storage.service.js';
 import { mediaService } from '../media/media.service.js';
@@ -517,45 +518,69 @@ export class RegistrationService {
     }
 
     let teamMember = null;
+    let trackingLink = null;
     let isTierActiveForAmbassador = true;
     const explicitRef = String(data?.ref || data?.referralCode || '').trim().toUpperCase();
     const refCode = explicitRef || String(incomingPromo || '').trim().toUpperCase();
     if (refCode) {
       try {
-        teamMember = await Team100Member.findOne({
-          status: 'ACTIVE',
-          $or: [
-            { referralCode: refCode },
-            { 'promoCodes.code': refCode }
-          ]
-        }).lean();
-
-        // If user submitted an explicit ambassador referral code, ensure the ambassador actually exists and is active
-        if (explicitRef && !teamMember) {
-          const inactiveOrDeleted = await Team100Member.findOne({
-            $or: [
-              { referralCode: explicitRef },
-              { 'promoCodes.code': explicitRef }
-            ]
+        // 1. Check if ref matches an active TrackingLink (Super Admin Online-Only Campaign Links)
+        if (explicitRef) {
+          trackingLink = await TrackingLink.findOne({
+            code: explicitRef,
+            status: 'ACTIVE'
           }).lean();
-          if (inactiveOrDeleted) {
-            throw new Error(`આ એમ્બેસેડર લિંક હાલમાં નિષ્ક્રિય છે (Ambassador referral link is inactive).`);
-          } else {
-            throw new Error(`આ એમ્બેસેડર રેફરલ લિંક અમાન્ય અથવા રદ કરેલ છે (Ambassador referral link "${explicitRef}" is invalid or has been removed).`);
+
+          if (trackingLink) {
+            // Strictly enforce ONLINE ONLY via Razorpay: No cash allowed on tracking links
+            if (data?.paymentMode === 'cash') {
+              throw new Error(`આ ટ્રેકિંગ લિંક (${trackingLink.name}) માટે ફક્ત ઓનલાઇન પેમેન્ટ (Razorpay) માન્ય છે. રોકડ (Cash) સ્વીકાર્ય નથી. કૃપા કરીને ઓનલાઇન પેમેન્ટ દ્વારા રજીસ્ટ્રેશન પૂર્ણ કરો.`);
+            }
           }
         }
 
-        // Verify if selected seating tier is enabled for this ambassador
-        if (teamMember && selectedZone) {
-          const matchedPromo = (teamMember.promoCodes || []).find(
-            p => p.tierId === selectedZone.id || p.tierPrice === amount || p.code === refCode
-          );
-          if (matchedPromo && matchedPromo.isActive === false) {
-            isTierActiveForAmbassador = false;
+        // 2. If not a tracking link, check Team 100 Member
+        if (!trackingLink) {
+          teamMember = await Team100Member.findOne({
+            status: 'ACTIVE',
+            $or: [
+              { referralCode: refCode },
+              { 'promoCodes.code': refCode }
+            ]
+          }).lean();
+
+          // If user submitted an explicit referral code, ensure the ambassador/tracking link exists and is active
+          if (explicitRef && !teamMember) {
+            const inactiveTracking = await TrackingLink.findOne({ code: explicitRef }).lean();
+            if (inactiveTracking) {
+              throw new Error(`આ ટ્રેકિંગ લિંક હાલમાં નિષ્ક્રિય છે (Tracking link is inactive).`);
+            }
+
+            const inactiveOrDeleted = await Team100Member.findOne({
+              $or: [
+                { referralCode: explicitRef },
+                { 'promoCodes.code': explicitRef }
+              ]
+            }).lean();
+            if (inactiveOrDeleted) {
+              throw new Error(`આ એમ્બેસેડર લિંક હાલમાં નિષ્ક્રિય છે (Ambassador referral link is inactive).`);
+            } else {
+              throw new Error(`આ રેફરલ લિંક અમાન્ય અથવા રદ કરેલ છે (Referral link "${explicitRef}" is invalid or has been removed).`);
+            }
+          }
+
+          // Verify if selected seating tier is enabled for this ambassador
+          if (teamMember && selectedZone) {
+            const matchedPromo = (teamMember.promoCodes || []).find(
+              p => p.tierId === selectedZone.id || p.tierPrice === amount || p.code === refCode
+            );
+            if (matchedPromo && matchedPromo.isActive === false) {
+              isTierActiveForAmbassador = false;
+            }
           }
         }
       } catch (err) {
-        if (err.message && (err.message.includes('Ambassador referral link') || err.message.includes('Ambassador link') || err.message.includes('એમ્બેસેડર'))) {
+        if (err.message && (err.message.includes('Ambassador') || err.message.includes('Tracking') || err.message.includes('એમ્બેસેડર') || err.message.includes('ટ્રેકિંગ') || err.message.includes('રેફરલ'))) {
           throw err;
         }
       }
@@ -566,15 +591,15 @@ export class RegistrationService {
     }
 
     // Public Housefull Policy: Heartbeat tier (₹999) is declared Housefull for public direct registrations,
-    // and is available exclusively via Team 100 Ambassador referral links.
+    // and is available exclusively via Team 100 Ambassador referral links or Authorized Tracking Links.
     const isHeartbeatZone = selectedZone && (
       selectedZone.id === 'zone-heartbeat' ||
       selectedZone.id?.startsWith('zone-heartbeat') ||
       selectedZone.name?.toLowerCase().includes('heartbeat') ||
       selectedZone.price === 999
     );
-    if (!teamMember && isHeartbeatZone) {
-      throw new Error(`હાર્ટબીટ પાસ (₹999) સામાન્ય પબ્લિક રજીસ્ટ્રેશન માટે હાઉસફુલ છે. આ પાસ ફક્ત ટીમ 100 એમ્બેસેડર આમંત્રણ લિંક દ્વારા જ ઉપલબ્ધ છે. કૃપા કરીને અન્ય બેઠક શ્રેણી (₹1,499+) પસંદ કરો. (Heartbeat pass ₹999 is housefull for public registration. Available exclusively via Team 100 Ambassador links).`);
+    if (!teamMember && !trackingLink && isHeartbeatZone) {
+      throw new Error(`હાર્ટબીટ પાસ (₹999) સામાન્ય પબ્લિક રજીસ્ટ્રેશન માટે હાઉસફુલ છે. આ પાસ ફક્ત ટીમ 100 એમ્બેસેડર અથવા અધિકૃત ટ્રેકિંગ લિંક દ્વારા જ ઉપલબ્ધ છે. કૃપા કરીને અન્ય બેઠક શ્રેણી (₹1,499+) પસંદ કરો. (Heartbeat pass ₹999 is housefull for public registration. Available exclusively via Team 100 Ambassador or Tracking links).`);
     }
 
     // Option C: Quota-Guaranteed Auto-Allocation for Team 100 Cash Registrations
@@ -655,6 +680,9 @@ export class RegistrationService {
       team100MemberId: teamMember ? teamMember._id : null,
       team100MemberName: teamMember ? teamMember.name : null,
       team100ReferralCode: teamMember ? teamMember.referralCode : (refCode || null),
+      trackingLinkId: trackingLink ? trackingLink._id : null,
+      trackingLinkName: trackingLink ? trackingLink.name : null,
+      trackingLinkCode: trackingLink ? trackingLink.code : null,
       ...(promoDetails ? {
         promoCode: {
           code: promoDetails.code,

@@ -22,7 +22,8 @@ export type AdminSection =
   | 'bio_links'
   | 'event_cards'
   | 'organizer_agreements'
-  | 'team100';
+  | 'team100'
+  | 'tracking_links';
 
 export interface DatabaseStats {
   dataSizeMB: number;

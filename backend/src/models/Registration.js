@@ -68,6 +68,9 @@ const RegistrationSchema = new mongoose.Schema({
   team100MemberId: { type: mongoose.Schema.Types.ObjectId, ref: 'Team100Member', default: null, index: true },
   team100MemberName: { type: String, default: null },
   team100ReferralCode: { type: String, default: null, index: true },
+  trackingLinkId: { type: mongoose.Schema.Types.ObjectId, ref: 'TrackingLink', default: null, index: true },
+  trackingLinkName: { type: String, default: null },
+  trackingLinkCode: { type: String, default: null, index: true },
   zoneId: { type: String, default: null, index: true },
   zoneName: { type: String, default: null },
   zonePrice: { type: Number, default: null },
@@ -274,3 +277,4 @@ export function hasMarketingWhatsappConsent(registration) {
 export { RegistrationSchema };
 export const Registration = mongoose.models.Submission || mongoose.model('Submission', RegistrationSchema);
 export const Submission = Registration;
+export default Registration;

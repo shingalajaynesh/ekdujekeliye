@@ -10,7 +10,6 @@ import { RegistrationForm } from './components/RegistrationForm';
 import { EarlyRegistrationSuccessView } from './components/EarlyRegistrationSuccessView';
 import { PaymentSuccessView } from './components/PaymentSuccessView';
 import { PaymentPendingView } from './components/PaymentPendingView';
-import { PhonePeQrModal } from './components/PhonePeQrModal';
 import { GuinnessCountdownTimer } from '../../components/GuinnessCountdownTimer';
 import { ManishVoicePlayer } from '../public-home/components/ManishVoicePlayer';
 
@@ -52,6 +51,7 @@ export function EventRegistrationPage() {
     ambassadorInfo,
     ambassadorError,
     isAmbassadorLoading,
+    trackingLinkInfo,
     promoCode,
     setPromoCode,
     appliedPromo,
@@ -275,42 +275,13 @@ export function EventRegistrationPage() {
                   validateAndApply={validateAndApply}
                   removePromoCode={removePromoCode}
                   ambassadorInfo={ambassadorInfo}
+                  trackingLinkInfo={trackingLinkInfo}
                   referralCode={referralCode}
                 />
               </div>
             )
           )}
       </main>
-
-      {/* PhonePe Dynamic UPI QR Modal (25 Oct Mega Seminar) */}
-      {createdInquiryId && (
-        <PhonePeQrModal
-          isOpen={phonePeModalOpen}
-          onClose={() => {
-            setPhonePeModalOpen(false);
-            if (paymentStatus !== 'success') {
-              setPaymentStatus('pending');
-            }
-          }}
-          inquiryId={createdInquiryId}
-          customerToken={createdCustomerToken}
-          coupleName={`${husbandName} & ${wifeName} ${surname}`.trim()}
-          phoneNumber={phoneNumber || husbandMobile}
-          eventName={event.name}
-          initialAmount={price}
-          initialZoneName={selectedZone?.name}
-          initialGate={selectedZone?.gate}
-          onPaymentSuccess={() => {
-            setPhonePeModalOpen(false);
-            setPaymentStatus('success');
-            window.location.href = `/pass/${encodeURIComponent(createdInquiryId)}`;
-          }}
-          onFallbackRazorpay={() => {
-            setPhonePeModalOpen(false);
-            openRazorpayFallback();
-          }}
-        />
-      )}
 
       <EventFooter />
     </div>

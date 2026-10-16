@@ -79,6 +79,15 @@ export function useEventRegistration() {
   } | null>(null);
   const [ambassadorError, setAmbassadorError] = useState<string | null>(null);
   const [isAmbassadorLoading, setIsAmbassadorLoading] = useState(false);
+  const [trackingLinkInfo, setTrackingLinkInfo] = useState<{
+    id: string;
+    name: string;
+    code: string;
+    targetZoneId: string;
+    targetZoneName: string;
+    targetPrice: number;
+    paymentMode: 'ONLINE_ONLY';
+  } | null>(null);
 
   // Promo Code & Coupon State
   const [promoCode, setPromoCode] = useState<string>('');
@@ -138,20 +147,50 @@ export function useEventRegistration() {
     if (ref) {
       setReferralCode(ref);
       setIsAmbassadorLoading(true);
-      fetch(`${API_BASE_URL}/api/team100/ambassador/${encodeURIComponent(ref)}`)
+
+      // Check TrackingLink first
+      fetch(`${API_BASE_URL}/api/public/tracking/resolve?code=${encodeURIComponent(ref)}`)
         .then((res) => res.json())
-        .then((data) => {
-          if (data.success && data.ambassador) {
-            setAmbassadorInfo(data.ambassador);
-            setAmbassadorError(null);
-          } else {
+        .then((trackData) => {
+          if (trackData.success && trackData.isTrackingLink && trackData.trackingLink) {
+            setTrackingLinkInfo(trackData.trackingLink);
             setAmbassadorInfo(null);
-            setAmbassadorError(data.error || 'This ambassador referral link is inactive or has been removed.');
+            setAmbassadorError(null);
+            if (trackData.trackingLink.targetZoneId) {
+              setSelectedZoneId(trackData.trackingLink.targetZoneId);
+            }
+          } else {
+            // Not a tracking link, check Team 100 Ambassador
+            return fetch(`${API_BASE_URL}/api/team100/ambassador/${encodeURIComponent(ref)}`)
+              .then((res) => res.json())
+              .then((data) => {
+                if (data.success && data.ambassador) {
+                  setAmbassadorInfo(data.ambassador);
+                  setAmbassadorError(null);
+                } else {
+                  setAmbassadorInfo(null);
+                  setAmbassadorError(data.error || 'This referral link is inactive or has been removed.');
+                }
+              });
           }
         })
         .catch(() => {
-          setAmbassadorInfo(null);
-          setAmbassadorError('This ambassador referral link is inactive or has been removed.');
+          // Fallback to Team 100 check
+          fetch(`${API_BASE_URL}/api/team100/ambassador/${encodeURIComponent(ref)}`)
+            .then((res) => res.json())
+            .then((data) => {
+              if (data.success && data.ambassador) {
+                setAmbassadorInfo(data.ambassador);
+                setAmbassadorError(null);
+              } else {
+                setAmbassadorInfo(null);
+                setAmbassadorError('This referral link is inactive or has been removed.');
+              }
+            })
+            .catch(() => {
+              setAmbassadorInfo(null);
+              setAmbassadorError('This referral link is inactive or has been removed.');
+            });
         })
         .finally(() => {
           setIsAmbassadorLoading(false);
@@ -166,10 +205,10 @@ export function useEventRegistration() {
 
   useEffect(() => {
     if (event?.hasZones && event.zones && event.zones.length > 0) {
-      // For general public visitors without ambassador referral, Heartbeat (₹999) is housefull.
+      // For general public visitors without referral, Heartbeat (₹999) is housefull.
       // The default public tier is Warm Hug (₹1,499).
-      // For active ambassador referral visitors, Heartbeat (₹999) remains active.
-      const isAmbassadorAttendee = Boolean(referralCode && !ambassadorError);
+      // For active ambassador or tracking link visitors, Heartbeat (₹999) remains active.
+      const isAmbassadorAttendee = Boolean((referralCode && !ambassadorError) || trackingLinkInfo);
 
       const publicDefaultZone = event.zones.find(z => z.id === 'zone-warm-hug' || z.price === 1499)
         || event.zones.find(z => z.id !== 'zone-heartbeat' && z.price !== 999)
@@ -214,7 +253,7 @@ export function useEventRegistration() {
         }
       }
     }
-  }, [event, selectedZoneId, referralCode, ambassadorError]);
+  }, [event, selectedZoneId, referralCode, ambassadorError, trackingLinkInfo]);
 
   const selectedZone = event?.hasZones && event.zones
     ? (event.zones.find(z => z.id === selectedZoneId || (selectedZoneId === 'zone-heartbeat' && z.id.includes('heartbeat'))) || null)
@@ -383,14 +422,8 @@ export function useEventRegistration() {
     }
   };
 
-  // Temporarily turned off PhonePe modal; defaulting to Razorpay checkout system per user request.
-  // Can be re-enabled via NEXT_PUBLIC_PHONEPE_ENABLED='true' or by switching this flag back.
-  const isPhonePeEvent = Boolean(
-    process.env.NEXT_PUBLIC_PHONEPE_ENABLED === 'true' &&
-    (event?.id === 'prog-25oct-mega-seminar-2026' ||
-     event?.slug === 'couple-seminar-25-october-2026' ||
-     (event?.id && event.id.includes('25oct')))
-  );
+  // Strictly Razorpay online payment only (PhonePe disabled per user requirement)
+  const isPhonePeEvent = false;
 
   const openRazorpayCheckout = async (inquiryId: string, token?: string) => {
     try {
@@ -551,10 +584,6 @@ export function useEventRegistration() {
   };
 
   const initiatePaymentForInquiry = async (inquiryId: string, token?: string) => {
-    if (isPhonePeEvent) {
-      setPhonePeModalOpen(true);
-      return;
-    }
     await openRazorpayCheckout(inquiryId, token);
   };
 
@@ -780,12 +809,7 @@ export function useEventRegistration() {
         setPaymentStatus('early_received');
         setSubmitting(false);
       } else {
-        if (isPhonePeEvent) {
-          setSubmitting(false);
-          setPhonePeModalOpen(true);
-        } else {
-          await initiatePaymentForInquiry(data.inquiryId, data.customerToken);
-        }
+        await initiatePaymentForInquiry(data.inquiryId, data.customerToken);
       }
     } catch (err: any) {
       setErrorMessage(err.message || 'An error occurred during registration.');
@@ -833,6 +857,7 @@ export function useEventRegistration() {
     ambassadorInfo,
     ambassadorError,
     isAmbassadorLoading,
+    trackingLinkInfo,
     promoCode,
     setPromoCode,
     appliedPromo,

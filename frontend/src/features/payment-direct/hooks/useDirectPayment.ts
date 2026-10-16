@@ -144,14 +144,8 @@ export function useDirectPayment() {
     }
   };
 
-  // Temporarily turned off PhonePe modal; defaulting to Razorpay checkout system per user request.
-  // Can be re-enabled via NEXT_PUBLIC_PHONEPE_ENABLED='true' or by switching this flag back.
-  const isPhonePeEvent = Boolean(
-    process.env.NEXT_PUBLIC_PHONEPE_ENABLED === 'true' &&
-    (statusData?.programId === 'prog-25oct-mega-seminar-2026' ||
-     statusData?.programSlug === 'couple-seminar-25-october-2026' ||
-     (statusData?.programId && statusData.programId.includes('25oct')))
-  );
+  // Strictly Razorpay online payment only (PhonePe disabled per user requirement)
+  const isPhonePeEvent = false;
 
   const openRazorpayCheckout = async () => {
     if (!statusData) return;
@@ -256,10 +250,6 @@ export function useDirectPayment() {
   };
 
   const handlePayNow = async () => {
-    if (isPhonePeEvent) {
-      setPhonePeModalOpen(true);
-      return;
-    }
     await openRazorpayCheckout();
   };
 

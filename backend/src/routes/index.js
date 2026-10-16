@@ -27,6 +27,7 @@ import { bioLinkPublicRouter, bioLinkAdminRouter } from '../modules/bio-link/bio
 import { eventCardPublicRouter, eventCardAdminRouter } from '../modules/event-card/eventCard.routes.js';
 import { team100PublicRouter, team100AdminRouter } from '../modules/team100/team100.routes.js';
 import { organizerAgreementPublicRouter, organizerAgreementAdminRouter } from '../modules/organizer-agreement/organizerAgreement.routes.js';
+import { trackingPublicRouter, trackingAdminRouter } from '../modules/tracking/tracking.routes.js';
 
 // Legacy Routes & Backward-Compatible Aliases
 import { legacyRouter } from './legacy.routes.js';
@@ -61,6 +62,11 @@ rootRouter.use('/api/admin/vip-links', vipLinkAdminRouter);
 // TEAM 100 Ambassadors & Race Track
 rootRouter.use('/api/team100', team100PublicRouter);
 rootRouter.use('/api/admin/team100', team100AdminRouter);
+
+// Tracking Referral Links (Super Admin & Public Stats)
+rootRouter.use('/api/public/tracking', trackingPublicRouter);
+rootRouter.use('/api/admin/tracking-links', trackingAdminRouter);
+rootRouter.use('/api/super-admin/tracking-links', trackingAdminRouter);
 
 // Registrations & Inquiries
 rootRouter.use('/api/submissions', registrationRouter);
