@@ -14,17 +14,13 @@ export const viewport: Viewport = {
 const plusJakartaSans = Plus_Jakarta_Sans({
   variable: "--font-site-sans",
   subsets: ["latin"],
-  weight: ["400", "600", "700", "800"],
-  display: "swap",
-  preload: false
+  display: "swap"
 });
 
 const playfairDisplay = Playfair_Display({
   variable: "--font-serif-royal",
   subsets: ["latin"],
-  weight: ["600", "700"],
-  display: "swap",
-  preload: false
+  display: "swap"
 });
 
 export const metadata: Metadata = {

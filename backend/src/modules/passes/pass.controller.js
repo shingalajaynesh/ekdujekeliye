@@ -122,8 +122,12 @@ export async function getPassDetails(req, res) {
         if (['SUPER_ADMIN', 'EVENT_ADMIN', 'STAFF'].includes(decoded.role)) {
           isAuthorized = true;
         } else if (decoded.role === 'ATTENDEE') {
-            const cleanUserPhone = String(decoded.phone || decoded.identifier || '').replace(/\D/g, '').slice(-10);
-            const cleanUserEmail = decoded.email ? decoded.email.trim().toLowerCase() : '';
+            const rawIdent = String(decoded.identifier || '').trim();
+            const isEmail = rawIdent.includes('@');
+            const rawPhone = decoded.phone || (!isEmail ? rawIdent : '');
+            const digits = String(rawPhone || '').replace(/\D/g, '');
+            const cleanUserPhone = digits.length >= 10 ? digits.slice(-10) : '';
+            const cleanUserEmail = String(decoded.email || (isEmail ? rawIdent : '')).trim().toLowerCase();
 
             const subPhones = [
               submission.phoneNumber,
@@ -200,8 +204,12 @@ export async function getPassDetails(req, res) {
           isAuthorized = true;
         } else if (decodedFromQuery.role === 'ATTENDEE') {
           isAuthorized = true;
-          const cleanUserPhone = String(decodedFromQuery.phone || decodedFromQuery.identifier || '').replace(/\D/g, '').slice(-10);
-          const cleanUserEmail = String(decodedFromQuery.email || '').trim().toLowerCase();
+          const rawIdentFromQuery = String(decodedFromQuery.identifier || '').trim();
+          const isEmailFromQuery = rawIdentFromQuery.includes('@');
+          const rawPhoneFromQuery = decodedFromQuery.phone || (!isEmailFromQuery ? rawIdentFromQuery : '');
+          const digitsFromQuery = String(rawPhoneFromQuery || '').replace(/\D/g, '');
+          const cleanUserPhone = digitsFromQuery.length >= 10 ? digitsFromQuery.slice(-10) : '';
+          const cleanUserEmail = String(decodedFromQuery.email || (isEmailFromQuery ? rawIdentFromQuery : '')).trim().toLowerCase();
           const subPhones = [
             submission.phoneNumber,
             submission.husband?.phone,

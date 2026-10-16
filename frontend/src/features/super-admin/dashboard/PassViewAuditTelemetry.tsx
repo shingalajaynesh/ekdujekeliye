@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { dashboardApi, PassViewAuditLog } from '../../../services/admin/dashboardApi';
-import { EyeIcon, PhoneIcon, SearchIcon, RefreshCwIcon, ExternalLinkIcon, ShieldCheckIcon } from '../../../components/Icons';
+import { EyeIcon, PhoneIcon, UserIcon, SearchIcon, RefreshCwIcon, ExternalLinkIcon, ShieldCheckIcon } from '../../../components/Icons';
 import { formatToDDMMYYYY } from '../../../utils/dateFormat';
 
 export const PassViewAuditTelemetry: React.FC<{ selectedEventId?: string }> = ({ selectedEventId }) => {
@@ -147,10 +147,14 @@ export const PassViewAuditTelemetry: React.FC<{ selectedEventId?: string }> = ({
             <tbody className="divide-y divide-stone-100 font-medium text-stone-700">
               {logs.map((log) => (
                 <tr key={log.id} className="hover:bg-rose-50/30 transition-colors">
-                  {/* Viewer Phone */}
+                  {/* Viewer Phone / Email */}
                   <td className="py-3 px-4 whitespace-nowrap">
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-100 text-rose-700 font-mono font-bold text-xs">
-                      <PhoneIcon className="w-3 h-3 text-rose-500" />
+                      {log.viewerPhone && log.viewerPhone.includes('@') ? (
+                        <UserIcon className="w-3 h-3 text-rose-500" />
+                      ) : (
+                        <PhoneIcon className="w-3 h-3 text-rose-500" />
+                      )}
                       {log.viewerPhone}
                     </span>
                   </td>

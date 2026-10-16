@@ -1364,7 +1364,9 @@ export const getPassViewAuditLogs = async (req, res) => {
       success: true,
       logs: logs.map(l => ({
         id: l._id,
-        viewerPhone: l.metadata?.viewerPhone || l.userId || 'Unknown',
+        viewerPhone: (l.metadata?.viewerPhone && l.metadata.viewerPhone.length >= 10)
+          ? l.metadata.viewerPhone
+          : (l.metadata?.viewerEmail || (l.userId && l.userId.length >= 10 ? l.userId : l.metadata?.viewerEmail || l.userId || 'Unknown')),
         viewerEmail: l.metadata?.viewerEmail || null,
         inquiryId: l.entityId || l.metadata?.inquiryId,
         coupleName: l.metadata?.coupleName || '—',
