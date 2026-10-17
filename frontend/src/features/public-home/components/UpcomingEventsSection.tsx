@@ -31,7 +31,7 @@ export function UpcomingEventsSection({
   const realPrograms = programs.filter(isReal);
   const cities = ['All', ...Array.from(new Set(realPrograms.map(p => p.city).filter((c): c is string => Boolean(c))))];
 
-  const megaEvent = realPrograms.find((p) => p.isGuinnessAttempt || p.isMegaEvent || p.slug === 'couple-seminar-25-october-2026');
+  const megaEvent = realPrograms.find((p) => p.isRecordAttempt || p.isGuinnessAttempt || p.isMegaEvent || p.slug === 'couple-seminar-25-october-2026');
   const showMegaHighlight = Boolean(megaEvent && (selectedCity === 'All' || selectedCity === megaEvent?.city));
   const displayedPrograms = (selectedCity === 'All' ? realPrograms : realPrograms.filter(p => p.city === selectedCity))
     .filter(p => !showMegaHighlight || (p.id !== megaEvent?.id && p.slug !== megaEvent?.slug));
@@ -69,7 +69,7 @@ export function UpcomingEventsSection({
           </div>
         )}
 
-        {/* Premier Guinness World Records Attempt Highlight Container on Landing Page */}
+        {/* Premier World Record Attempt Highlight Container on Landing Page */}
         {!loadingEvents && showMegaHighlight && megaEvent && (
           <GuinnessRecordHighlightCard
             event={megaEvent}
@@ -112,7 +112,7 @@ export function UpcomingEventsSection({
 
       </div>
 
-      {/* Official Guinness World Records Attempt Interactive Modal / Popup */}
+      {/* Official World Record Attempt Interactive Modal / Popup */}
       <GuinnessRecordModal
         isOpen={showGwrModal}
         onClose={() => setShowGwrModal(false)}

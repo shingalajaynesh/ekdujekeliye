@@ -27,7 +27,7 @@ const TrackingLinkSchema = new mongoose.Schema({
   },
   programName: {
     type: String,
-    default: 'Ek Duje Ke Liye Guinness World Record Couple Seminar'
+    default: 'Ek Duje Ke Liye World Record Couple Seminar'
   },
   targetZoneId: {
     type: String,

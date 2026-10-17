@@ -110,7 +110,7 @@ export class MediaMigrationService {
     if (octTotal > 0) {
       eventBreakdowns.unshift({
         eventId: 'prog-25oct-mega-seminar-2026',
-        eventName: 'Ek Duje Ke Liye - Surat Guinness World Record (25 Oct 2026)',
+        eventName: 'Ek Duje Ke Liye - Surat World Record (25 Oct 2026)',
         totalRegistrations: octTotal,
         photosCount: octTotal,
         r2Count: octR2Count,

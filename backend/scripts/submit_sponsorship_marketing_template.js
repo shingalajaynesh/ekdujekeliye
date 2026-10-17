@@ -60,7 +60,7 @@ const bodyText = `🌍 *તમારી Brand ને 7,500+ લોકો સા�
 ✨ *EK DUJE KE LIYE – PRO EDITION* ✨
 With *Manish Vaghasiya*
 
-🏆 *Guinness World Records™ Attempt*
+🏆 *World Record Attempt (વિશ્વ રેકોર્ડ પ્રયાસ)*
 👩❤️👨 *3,500 Couples*
 👥 *7,500+ Live Audience*
 📍 *Indoor Stadium, Surat*
@@ -78,7 +78,7 @@ With *Manish Vaghasiya*
 📸 Social Media Promotion
 🎥 Reels, Photos & Video Content Exposure
 🤝 Thousands of Couples સાથે Direct Audience Connect
-🏆 *Guinness World Records™ Attempt* સાથે Association
+🏆 *World Record Attempt* સાથે Association
 
 જો તમે તમારી Brand ને *Suratના thousands of couples & families* સુધી પહોંચાડવા માંગતા હો, તો આ opportunity તમારા માટે છે. ❤️
 

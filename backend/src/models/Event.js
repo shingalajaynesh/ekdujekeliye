@@ -83,7 +83,9 @@ const EventSchema = new mongoose.Schema({
     lastWorkerAt: { type: Date, default: null }
   },
   hasZones: { type: Boolean, default: false },
-  isGuinnessAttempt: { type: Boolean, default: false },
+  isRecordAttempt: { type: Boolean, default: false },
+  recordTitle: { type: String, default: 'World Record Attempt' },
+  isGuinnessAttempt: { type: Boolean, default: false }, // Backward-compatible legacy alias
   recordAttemptLogoUrl: { type: String, default: '' },
   isMegaEvent: { type: Boolean, default: false },
   visibleToPublic: { type: Boolean, default: true },

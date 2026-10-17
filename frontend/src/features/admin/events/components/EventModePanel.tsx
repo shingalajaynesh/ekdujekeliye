@@ -170,11 +170,11 @@ export const EventModePanel: React.FC<EventModePanelProps> = ({
           />
         </div>
 
-        {/* Guinness World Record Attempt Toggle */}
+        {/* World Record Attempt Toggle */}
         <div className="sm:col-span-2 flex items-center justify-between p-3.5 bg-amber-50/70 rounded-2xl border border-amber-200/80">
           <div className="pr-2">
             <span className="text-xs font-extrabold text-amber-950 block flex items-center gap-1.5">
-              <span>Official Guinness World Record Attempt</span>
+              <span>Official World Record Attempt</span>
             </span>
             <span className="text-[11px] text-amber-800/90 block leading-tight">
               Highlights this event on the public home page with the official World Record badge.
@@ -182,26 +182,30 @@ export const EventModePanel: React.FC<EventModePanelProps> = ({
           </div>
           <input
             type="checkbox"
-            checked={formData.isGuinnessAttempt || false}
-            onChange={(e) => setFormData((prev) => ({ ...prev, isGuinnessAttempt: e.target.checked }))}
+            checked={formData.isRecordAttempt || formData.isGuinnessAttempt || false}
+            onChange={(e) => setFormData((prev) => ({
+              ...prev,
+              isRecordAttempt: e.target.checked,
+              isGuinnessAttempt: e.target.checked
+            }))}
             className="w-5 h-5 text-amber-600 rounded cursor-pointer accent-amber-600 flex-shrink-0"
           />
         </div>
 
-        {formData.isGuinnessAttempt && (
+        {(formData.isRecordAttempt || formData.isGuinnessAttempt) && (
           <div className="sm:col-span-2">
             <label className="block text-xs font-bold text-stone-700 mb-1">
-              Licensed Official Attempt Logo URL
+              Custom Record Logo URL (Optional)
             </label>
             <input
               type="url"
               value={formData.recordAttemptLogoUrl || ''}
               onChange={(e) => setFormData((prev) => ({ ...prev, recordAttemptLogoUrl: e.target.value }))}
-              placeholder="Use only the GWR-approved licensed asset URL"
+              placeholder="Leave blank to use royal gold seal automatically"
               className="w-full px-3.5 py-2.5 bg-white border border-stone-300 rounded-xl text-base sm:text-xs font-medium text-stone-900 focus:outline-none focus:border-rose-500"
             />
             <p className="mt-1 text-[11px] text-stone-500">
-              Leave blank until the licensed asset supplied for this attempt is approved for website use.
+              Leave blank to automatically display the sleek royal gold record badge on the website.
             </p>
           </div>
         )}

@@ -12,6 +12,7 @@ import {
 import { formatIndianDate } from '../../../utils/dateFormat';
 import type { Program } from '../types';
 import { GuinnessCountdownTimer } from '../../../components/GuinnessCountdownTimer';
+import { WorldRecordSealIcon } from '../../../components/WorldRecordSealIcon';
 
 interface GuinnessRecordHighlightCardProps {
   event: Program;
@@ -23,9 +24,9 @@ export function GuinnessRecordHighlightCard({
   onOpenModal
 }: GuinnessRecordHighlightCardProps) {
   const eventHref = `/event/${event.slug || event.id}`;
-  const logoUrl = event.recordAttemptLogoUrl && !event.recordAttemptLogoUrl.endsWith('.svg')
+  const customLogoUrl = event.recordAttemptLogoUrl && !event.recordAttemptLogoUrl.includes('guinness')
     ? event.recordAttemptLogoUrl
-    : '/images/guinness-world-records-official.png';
+    : '';
 
   const lowestPrice = event.zones && event.zones.length > 0
     ? Math.min(...event.zones.map((z) => z.price))
@@ -34,17 +35,22 @@ export function GuinnessRecordHighlightCard({
   return (
     <div className="relative bg-white border-2 border-stone-200 rounded-2xl sm:rounded-3xl p-4 sm:p-7 md:p-9 shadow-md sm:shadow-lg shadow-stone-200/50 text-left transition-all hover:border-rose-300 hover:shadow-xl">
       <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 sm:gap-6 lg:gap-8">
-        {/* Left Side: Official GWR Logo & Complete Record Details */}
+        {/* Left Side: Official Record Seal & Complete Details */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3.5 sm:gap-6 flex-1 min-w-0 w-full">
           <div className="flex items-center justify-between w-full sm:w-auto">
-            <div className="flex-shrink-0 relative group">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={logoUrl}
-                alt="Official Guinness World Records Logo"
-                className="w-16 h-16 sm:w-24 md:w-28 sm:h-24 md:h-28 object-contain cursor-pointer transition-transform group-hover:scale-105"
-                onClick={onOpenModal}
-              />
+            <div className="flex-shrink-0 relative group cursor-pointer" onClick={onOpenModal}>
+              {customLogoUrl ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={customLogoUrl}
+                  alt={event.recordTitle || "World Record Attempt"}
+                  className="w-16 h-16 sm:w-24 md:w-28 sm:h-24 md:h-28 object-contain transition-transform group-hover:scale-105"
+                />
+              ) : (
+                <div className="w-16 h-16 sm:w-24 md:w-28 sm:h-24 md:h-28 rounded-2xl bg-gradient-to-br from-amber-50 to-amber-100/80 border border-amber-200/90 flex items-center justify-center p-2.5 sm:p-3 shadow-inner group-hover:scale-105 transition-transform">
+                  <WorldRecordSealIcon className="w-full h-full text-amber-600 drop-shadow-sm" />
+                </div>
+              )}
             </div>
             {/* Quick Mobile Tap Pill */}
             <button
@@ -62,7 +68,7 @@ export function GuinnessRecordHighlightCard({
             <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
               <span className="text-[9px] sm:text-xs font-bold uppercase tracking-wider text-rose-800 bg-rose-50 border border-rose-200 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full flex items-center gap-1">
                 <ShieldCheckIcon className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-rose-600 flex-shrink-0" />
-                <span>Guinness World Records™ Attempt</span>
+                <span>{event.recordTitle || 'World Record Attempt'}</span>
               </span>
               <span className="text-[9px] sm:text-xs font-bold text-amber-900 bg-amber-50 border border-amber-200 px-2 sm:px-3 py-0.5 sm:py-1 rounded-full">
                 {event.capacity ? `${event.capacity.toLocaleString('en-IN')} Couples` : '3,350 Couples'}
@@ -79,9 +85,9 @@ export function GuinnessRecordHighlightCard({
               </Link>
             </h3>
 
-            {/* Official Description Quoted by User */}
+            {/* Official Description */}
             <p className="text-xs sm:text-sm text-stone-600 leading-relaxed font-medium max-w-3xl">
-              Official record verification by <strong>Guinness World Records</strong>. Admitted couples receive official pass verification, commemorative seminar kit, and designated stadium entry.
+              Official record verification and mass couple milestone. Admitted couples receive official pass verification, commemorative seminar kit, and designated stadium entry.
             </p>
 
             {/* Event Meta Strip */}

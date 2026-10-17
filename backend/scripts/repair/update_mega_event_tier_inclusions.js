@@ -116,7 +116,7 @@ const CANONICAL_TIERS = [
     gate: 'Gate C / Gate D',
     badge: 'World Record Couple Pass',
     subtitle: 'Be Part of History Together',
-    description: 'Official couple admission to the Surat 2026 Guinness World Records™ attempt.',
+    description: 'Official couple admission to the Surat 2026 World Record attempt.',
     amenities: [
       'World Record Couple Seating',
       'Golden Rose',

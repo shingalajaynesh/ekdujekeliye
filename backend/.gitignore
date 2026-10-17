@@ -1,0 +1,62 @@
+# Backend Dependencies
+node_modules/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# PDF Documents & Reports
+*.pdf
+*.PDF
+[Pp][Dd][Ff]/
+
+# CSV & Spreadsheets
+*.csv
+*.xlsx
+*.xls
+
+# Archive & Compressed files
+*.zip
+*.tar.gz
+*.tgz
+*.rar
+*.7z
+
+# Secret & Cryptographic key files
+.edkl_keys.json
+*.keys.json
+*.pem
+*.key
+
+# Local database dumps and snapshots
+submissions.json
+programs.json
+settings.json
+backup_submissions.json
+backups/
+*.json.gz
+manifest_*.json
+*.dump
+*.sql
+*.sqlite
+
+# Local user uploads (contains couple photos/receipts)
+uploads/*
+!uploads/.gitkeep
+temp/
+tmp/
+scratch/
+
+# Logs & Debug
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+coverage/
+.nyc_output/
+
+# OS generated files
+.DS_Store
+[Tt]humbs.db
+desktop.ini

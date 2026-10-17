@@ -5,9 +5,9 @@ import { PromoCode } from '../src/models/PromoCode.js';
 const PROD_MONGO_URI = process.env.PROD_MONGO_URI || 
   'mongodb+srv://programekdujekeliye_db_user:xSBKESML3bxquG7e@cluster0.dsixmq0.mongodb.net/ekdujekeliye?retryWrites=true&w=majority';
 
-async function deployGuinnessEventToProduction() {
+async function deployMegaEventToProduction() {
   console.log('====================================================');
-  console.log('DEPLOYING GUINNESS WORLD RECORD EVENT TO PRODUCTION');
+  console.log('DEPLOYING MEGA WORLD RECORD EVENT TO PRODUCTION');
   console.log('====================================================');
   console.log('Target URI:', PROD_MONGO_URI.replace(/:([^:@]+)@/, ':****@'));
 
@@ -32,13 +32,15 @@ async function deployGuinnessEventToProduction() {
     featured: true,
     hasZones: true,
     isMegaEvent: true,
-    isGuinnessAttempt: true,
-    recordAttemptLogoUrl: '/images/guinness-world-records-official.png',
-    headline: 'Official Guinness World Record Couple Seminar',
+    isRecordAttempt: true,
+    recordTitle: 'World Record Attempt',
+    isGuinnessAttempt: false,
+    recordAttemptLogoUrl: '',
+    headline: 'Official World Record Couple Seminar',
     subheadline: 'Join 3,350 couples for a once-in-a-lifetime relationship enrichment evening.',
     description: 'Ek Duje Ke Liye grand couple seminar featuring life mentors and relationship coaches. A world record attempt in Surat with 3,350 couples under one roof.',
     highlights: [
-      'Guinness World Record Official Couple Attempt',
+      'World Record Official Couple Attempt',
       'Front View & Stage Interaction with MV',
       'Official Couple Admission Pass with Digital QR',
       'Exclusive Kit: Golden Rose, Workbook, Pen, Bag, Books & Gifts'
@@ -167,7 +169,7 @@ async function deployGuinnessEventToProduction() {
         gate: 'Gate C / Gate D',
         badge: 'World Record Couple Pass',
         subtitle: 'Be Part of History Together',
-        description: 'Official couple admission to the Surat 2026 Guinness World Records™ attempt.',
+        description: 'Official couple admission to the Surat 2026 World Record attempt.',
         amenities: [
           'World Record Couple Seating',
           'Golden Rose',
@@ -199,7 +201,7 @@ async function deployGuinnessEventToProduction() {
     { $set: megaEventDoc },
     { upsert: true, new: true }
   );
-  console.log('✓ Successfully upserted Guinness World Record Event in production:', eventRes.id, eventRes.name);
+  console.log('✓ Successfully upserted World Record Event in production:', eventRes.id, eventRes.name);
 
   // Seed Promo Codes in Production
   const promoCodes = [
@@ -264,7 +266,7 @@ async function deployGuinnessEventToProduction() {
   console.log('\nDatabase disconnected. Done.');
 }
 
-deployGuinnessEventToProduction().catch((err) => {
+deployMegaEventToProduction().catch((err) => {
   console.error('Deployment script failed:', err);
   process.exit(1);
 });

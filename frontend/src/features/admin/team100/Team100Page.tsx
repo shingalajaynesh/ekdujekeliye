@@ -624,7 +624,7 @@ export const Team100Page: React.FC = () => {
                   const heartbeatTierId = heartbeatPromo?.tierId || 'zone-heartbeat';
                   const heartbeatUrl = `${origin}/event/${m.programId || 'prog-25oct-mega-seminar-2026'}?ref=${m.referralCode}&tier=${heartbeatTierId}`;
 
-                  const whatsappText = `નમસ્તે, હું ${m.name} (Team 100). એક દુજે કે લિયે ગિનીસ વર્લ્ડ રેકોર્ડ કપલ સેમિનાર (25 Oct) માટે મારી ખાસ હાર્ટબીટ પાસ (₹999) લિંક દ્વારા આપનું રજીસ્ટ્રેશન કરો:\n\n👉 રજીસ્ટ્રેશન ફોર્મ લિંક: ${heartbeatUrl}`;
+                  const whatsappText = `નમસ્તે, હું ${m.name} (Team 100). એક દુજે કે લિયે વિશ્વ રેકોર્ડ કપલ સેમિનાર (25 Oct) માટે મારી ખાસ હાર્ટબીટ પાસ (₹999) લિંક દ્વારા આપનું રજીસ્ટ્રેશન કરો:\n\n👉 રજીસ્ટ્રેશન ફોર્મ લિંક: ${heartbeatUrl}`;
                   const waUrl = `https://wa.me/?text=${encodeURIComponent(whatsappText)}`;
 
                   return (

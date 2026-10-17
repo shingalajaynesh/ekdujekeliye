@@ -132,7 +132,7 @@ export function EventRegistrationPage() {
       <EventHeader />
 
       <main className={`flex-grow mx-auto px-4 sm:px-6 py-8 sm:py-10 w-full z-10 ${event.isMegaEvent ? 'max-w-7xl' : 'max-w-5xl'}`}>
-        {(event.isGuinnessAttempt || event.slug === 'couple-seminar-25-october-2026' || event.isMegaEvent) &&
+        {(event.isRecordAttempt || event.isGuinnessAttempt || event.slug === 'couple-seminar-25-october-2026' || event.isMegaEvent) &&
           paymentStatus !== 'success' &&
           paymentStatus !== 'early_received' && (
             <div className="mb-6 sm:mb-8 space-y-4">
@@ -260,6 +260,8 @@ export function EventRegistrationPage() {
                   fileInputRef={fileInputRef}
                   handleSubmit={handleSubmit}
                   hasZones={event.hasZones}
+                  isRecordAttempt={event.isRecordAttempt || event.isGuinnessAttempt}
+                  recordTitle={event.recordTitle}
                   isGuinnessAttempt={event.isGuinnessAttempt}
                   recordAttemptLogoUrl={event.recordAttemptLogoUrl}
                   isMegaEvent={event.isMegaEvent}

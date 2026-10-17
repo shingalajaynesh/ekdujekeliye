@@ -35,13 +35,15 @@ async function seedLocalEvents() {
       featured: true,
       hasZones: true,
       isMegaEvent: true,
-      isGuinnessAttempt: true,
-      recordAttemptLogoUrl: '/images/guinness-world-records-official.png',
-      headline: 'Official Guinness World Record Couple Seminar',
+      isRecordAttempt: true,
+      recordTitle: 'World Record Attempt',
+      isGuinnessAttempt: false,
+      recordAttemptLogoUrl: '',
+      headline: 'Official World Record Couple Seminar',
       subheadline: 'Join 3,350 couples for a once-in-a-lifetime relationship enrichment evening.',
       description: 'Ek Duje Ke Liye grand couple seminar featuring life mentors and relationship coaches. A world record attempt in Surat with 3,350 couples under one roof.',
       highlights: [
-        'Guinness World Record Official Couple Attempt',
+        'World Record Official Couple Attempt',
         'Front View & Stage Interaction with MV',
         'Official Couple Admission Pass with Digital QR',
         'Exclusive Kit: Golden Rose, Workbook, Pen, Bag, Books & Gifts'
@@ -169,7 +171,7 @@ async function seedLocalEvents() {
           gate: 'Gate C / Gate D',
           badge: 'World Record Couple Pass',
           subtitle: 'Be Part of History Together',
-          description: 'Official couple admission to the Surat 2026 Guinness World Records™ attempt.',
+          description: 'Official couple admission to the Surat 2026 World Record attempt.',
           amenities: [
             'World Record Couple Seating',
             'Golden Rose',

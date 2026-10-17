@@ -23,10 +23,21 @@
 /build
 dist/
 
+# PDF Documents
+*.pdf
+*.PDF
+
 # CSV & Spreadsheets
 *.csv
 *.xlsx
 *.xls
+
+# Archive & Compressed files
+*.zip
+*.tar.gz
+*.tgz
+*.rar
+*.7z
 
 # Git patches & diffs
 *.patch

@@ -78,7 +78,7 @@ export function PublicTrackingPage({ code: propCode }: PublicTrackingPageProps) 
 
   const shareOnWhatsApp = () => {
     if (!partner) return;
-    const text = `નમસ્તે! હું ${partner.name}.\n\nએક દુજે કે લિયે ગિનીસ વર્લ્ડ રેકોર્ડ કપલ સેમિનાર (25 Oct 2026, સુરત) માટે મારી ખાસ ${partner.targetZoneName || 'હાર્ટબીટ'} પાસ (₹${partner.targetPrice || 999}) લિંક:\n${registrationUrl}\n\nઆ લિંક દ્વારા તમારું ઓનલાઇન રજીસ્ટ્રેશન કન્ફર્મ કરો.`;
+    const text = `નમસ્તે! હું ${partner.name}.\n\nએક દુજે કે લિયે વિશ્વ રેકોર્ડ કપલ સેમિનાર (25 Oct 2026, સુરત) માટે મારી ખાસ ${partner.targetZoneName || 'હાર્ટબીટ'} પાસ (₹${partner.targetPrice || 999}) લિંક:\n${registrationUrl}\n\nઆ લિંક દ્વારા તમારું ઓનલાઇન રજીસ્ટ્રેશન કન્ફર્મ કરો.`;
     const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
     window.open(url, '_blank');
   };
@@ -133,7 +133,7 @@ export function PublicTrackingPage({ code: propCode }: PublicTrackingPageProps) 
                 {partner.name}
               </h1>
               <p className="text-xs text-slate-500 font-medium mt-0.5">
-                ગિનીસ વર્લ્ડ રેકોર્ડ કપલ સેમિનાર (સુરત) &bull; અધિકૃત પાર્ટનર લાઇવ રજીસ્ટ્રેશન ટ્રેકર
+                વિશ્વ રેકોર્ડ કપલ સેમિનાર (સુરત) &bull; અધિકૃત પાર્ટનર લાઇવ રજીસ્ટ્રેશન ટ્રેકર
               </p>
             </div>
           </div>

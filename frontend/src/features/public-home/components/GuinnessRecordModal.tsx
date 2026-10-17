@@ -10,6 +10,7 @@ import {
   XIcon
 } from '../../../components/Icons';
 import type { Program } from '../types';
+import { WorldRecordSealIcon } from '../../../components/WorldRecordSealIcon';
 
 interface GuinnessRecordModalProps {
   isOpen: boolean;
@@ -66,9 +67,9 @@ export function GuinnessRecordModal({ isOpen, onClose, event }: GuinnessRecordMo
   if (!isOpen || !mounted) return null;
 
   const eventHref = event ? `/event/${event.slug || event.id}` : '/event/couple-seminar-25-october-2026';
-  const logoUrl = event?.recordAttemptLogoUrl && !event.recordAttemptLogoUrl.endsWith('.svg')
+  const customLogoUrl = event?.recordAttemptLogoUrl && !event.recordAttemptLogoUrl.includes('guinness')
     ? event.recordAttemptLogoUrl
-    : '/images/guinness-world-records-official.png';
+    : '';
 
   const lowestPrice = event?.zones && event.zones.length > 0
     ? Math.min(...event.zones.map((z) => z.price))
@@ -79,7 +80,7 @@ export function GuinnessRecordModal({ isOpen, onClose, event }: GuinnessRecordMo
       className="fixed inset-0 z-[99999] flex items-center justify-center p-2.5 sm:p-4 overflow-hidden select-none animate-in fade-in duration-200"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="gwr-modal-title"
+      aria-labelledby="record-modal-title"
     >
       {/* Dimmed Backdrop */}
       <div
@@ -93,7 +94,7 @@ export function GuinnessRecordModal({ isOpen, onClose, event }: GuinnessRecordMo
         className="relative w-full max-w-2xl max-h-[90dvh] sm:max-h-[88vh] flex flex-col bg-white border-2 border-stone-200 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden z-10 my-auto text-left mx-1 sm:mx-0 overscroll-contain"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Header Strip with GWR Official Solid Navy */}
+        {/* Top Header Strip with Royal Amber Navy Accent */}
         <div className="flex-shrink-0 bg-[#00205B] border-b-2 border-amber-400 text-white p-3.5 sm:p-5 relative">
           <button
             type="button"
@@ -105,12 +106,18 @@ export function GuinnessRecordModal({ isOpen, onClose, event }: GuinnessRecordMo
           </button>
 
           <div className="flex items-center gap-3 sm:gap-4 pr-8 sm:pr-0">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={logoUrl}
-              alt="Guinness World Records Official Attempt"
-              className="w-14 h-14 sm:w-20 sm:h-20 object-contain drop-shadow-md flex-shrink-0"
-            />
+            {customLogoUrl ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={customLogoUrl}
+                alt={event?.recordTitle || "World Record Official Attempt"}
+                className="w-14 h-14 sm:w-20 sm:h-20 object-contain drop-shadow-md flex-shrink-0"
+              />
+            ) : (
+              <div className="w-14 h-14 sm:w-20 sm:h-20 rounded-2xl bg-white/10 border border-amber-300/40 p-2 sm:p-3 flex items-center justify-center flex-shrink-0">
+                <WorldRecordSealIcon className="w-full h-full text-amber-300 drop-shadow-md" />
+              </div>
+            )}
             <div className="space-y-0.5 sm:space-y-1 min-w-0">
               <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
                 <span className="text-[9px] sm:text-xs font-bold uppercase tracking-wider text-amber-300 bg-amber-400/20 border border-amber-300/40 px-2 py-0.5 rounded-full">
@@ -121,10 +128,10 @@ export function GuinnessRecordModal({ isOpen, onClose, event }: GuinnessRecordMo
                 </span>
               </div>
               <h2
-                id="gwr-modal-title"
+                id="record-modal-title"
                 className="text-base sm:text-2xl font-black tracking-tight text-white leading-tight"
               >
-                Guinness World Records™ Attempt
+                {event?.recordTitle || 'World Record Attempt'}
               </h2>
               <p className="text-[11px] sm:text-xs text-stone-200 font-medium line-clamp-1 sm:line-clamp-none">
                 Largest Couple &amp; Relationship Seminar Under One Roof
@@ -144,7 +151,7 @@ export function GuinnessRecordModal({ isOpen, onClose, event }: GuinnessRecordMo
               </span>
             </div>
             <p className="text-xs sm:text-sm text-stone-700 leading-relaxed font-medium">
-              Official record verification by <strong>Guinness World Records</strong>. Admitted couples receive official pass verification, commemorative seminar kit, and designated stadium entry.
+              Official record verification and mass couple milestone. Admitted couples receive official pass verification, commemorative seminar kit, and designated stadium entry.
             </p>
           </div>
 

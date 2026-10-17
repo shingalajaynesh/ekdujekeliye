@@ -19,6 +19,13 @@ build/
 .turbo/
 .vercel/
 
+# PDF Documents & Generated Audit Reports
+*.pdf
+*.PDF
+[Pp][Dd][Ff]/
+audit-output/
+output/
+
 # CSV & Spreadsheet files & directories
 CSV/
 csv/
@@ -26,6 +33,13 @@ csv/
 *.csv
 *.xlsx
 *.xls
+
+# Archive & Compressed files
+*.zip
+*.tar.gz
+*.tgz
+*.rar
+*.7z
 
 # Documentation folder
 docs/
@@ -112,7 +126,6 @@ scratch/
 .DS_Store?
 ._*
 ehthumbs.db
-Thumbs.db
 [Tt]humbs.db
 desktop.ini
 

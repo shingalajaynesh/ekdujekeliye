@@ -10,6 +10,7 @@ import {
   SparklesIcon
 } from '../../../components/Icons';
 import { IndoorStadiumMap } from './IndoorStadiumMap';
+import { WorldRecordSealIcon } from '../../../components/WorldRecordSealIcon';
 
 interface RegistrationZone {
   id: string;
@@ -57,6 +58,8 @@ interface RegistrationFormProps {
   fileInputRef: RefObject<HTMLInputElement | null>;
   handleSubmit: (e: FormEvent) => void;
   hasZones?: boolean;
+  isRecordAttempt?: boolean;
+  recordTitle?: string;
   isGuinnessAttempt?: boolean;
   recordAttemptLogoUrl?: string;
   isMegaEvent?: boolean;
@@ -160,6 +163,8 @@ function MegaEventRegistrationForm({
   fileInputRef,
   handleSubmit,
   hasZones,
+  isRecordAttempt,
+  recordTitle,
   isGuinnessAttempt,
   recordAttemptLogoUrl,
   zones,
@@ -312,11 +317,11 @@ function MegaEventRegistrationForm({
     }
   };
 
-  // Official Guinness World Records logo downloaded from internet (PNG format)
-  const officialGwrLogo =
-    recordAttemptLogoUrl && !recordAttemptLogoUrl.endsWith('.svg')
+  // Custom record badge logo URL if configured (excluding deprecated guinness images)
+  const customLogoUrl =
+    recordAttemptLogoUrl && !recordAttemptLogoUrl.includes('guinness')
       ? recordAttemptLogoUrl
-      : '/images/guinness-world-records-official.png';
+      : '';
 
   return (
     <div className="w-full bg-white border border-stone-200 rounded-3xl p-4 sm:p-7 lg:p-9 shadow-md space-y-6 font-sans">
@@ -428,10 +433,10 @@ function MegaEventRegistrationForm({
         </div>
       ) : step === 'tier' ? (
         /* ================================================================== */
-        /* STEP 1: TIER SELECTION (All Deliverables Visible, GWR Seal)        */
+        /* STEP 1: TIER SELECTION (All Deliverables Visible, Record Seal)     */
         /* ================================================================== */
         <div className="space-y-6">
-          {/* Header & Guinness World Record Official Attempt Banner */}
+          {/* Header & World Record Official Attempt Banner */}
           <div className="space-y-4">
             <div>
               <div className="flex items-center gap-2 mb-1">
@@ -447,24 +452,30 @@ function MegaEventRegistrationForm({
               </p>
             </div>
 
-            {/* Official Guinness World Record Attempt Hero Seal Banner */}
-            {isGuinnessAttempt && (
+            {/* Official World Record Attempt Hero Seal Banner */}
+            {(isRecordAttempt || isGuinnessAttempt) && (
               <div className="p-4 sm:p-5 bg-gradient-to-br from-rose-50/40 via-white to-amber-50/40 border-2 border-rose-200/80 rounded-2xl flex flex-col sm:flex-row items-center sm:items-start gap-4 shadow-sm">
                 <div className="flex-shrink-0">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={officialGwrLogo}
-                    alt="Official Guinness World Records Attempt"
-                    className="w-20 h-20 sm:w-24 sm:h-24 object-contain drop-shadow-md"
-                    onError={(e) => {
-                      (e.target as HTMLElement).style.display = 'none';
-                    }}
-                  />
+                  {customLogoUrl ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={customLogoUrl}
+                      alt={recordTitle || "Official World Record Attempt"}
+                      className="w-20 h-20 sm:w-24 sm:h-24 object-contain drop-shadow-md"
+                      onError={(e) => {
+                        (e.target as HTMLElement).style.display = 'none';
+                      }}
+                    />
+                  ) : (
+                    <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-amber-100/90 border border-amber-300 p-2.5 sm:p-3 flex items-center justify-center">
+                      <WorldRecordSealIcon className="w-full h-full text-amber-600 drop-shadow-sm" />
+                    </div>
+                  )}
                 </div>
                 <div className="flex-1 text-center sm:text-left min-w-0 space-y-1">
                   <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
                     <span className="text-xs font-black tracking-wider uppercase text-rose-800 bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-md">
-                      Official Guinness World Records™ Attempt
+                      {recordTitle || 'Official World Record Attempt'}
                     </span>
                     <span className="text-xs font-bold text-amber-900 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-md shadow-2xs">
                       {capacity ? `${capacity.toLocaleString('en-IN')} Couples Capacity` : '3,350 Couples Capacity'}
@@ -474,7 +485,7 @@ function MegaEventRegistrationForm({
                     Surat 2026 World Record Couple Seminar
                   </h3>
                   <p className="text-xs text-stone-600 leading-relaxed font-medium">
-                    Official record verification by Guinness World Records. Admitted couples receive official pass verification, commemorative seminar kit, and designated stadium entry.
+                    Official record verification and mass couple milestone. Admitted couples receive official pass verification, commemorative seminar kit, and designated stadium entry.
                   </p>
                 </div>
               </div>
@@ -699,11 +710,10 @@ function MegaEventRegistrationForm({
                   <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-rose-700 bg-rose-50 border border-rose-200 px-1.5 sm:px-2 py-0.5 rounded-full">
                     Selected Couple Pass
                   </span>
-                  {isGuinnessAttempt && (
+                  {(isRecordAttempt || isGuinnessAttempt) && (
                     <span className="text-[9px] sm:text-[10px] font-bold text-amber-900 bg-amber-50 border border-amber-300 px-1.5 sm:px-2 py-0.5 rounded-md flex items-center gap-1">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={officialGwrLogo} alt="GWR" className="w-2.5 h-2.5 object-contain" />
-                      <span>GWR Attempt</span>
+                      <WorldRecordSealIcon className="w-2.5 h-2.5 flex-shrink-0" size={10} />
+                      <span>Record Attempt</span>
                     </span>
                   )}
                   <span className="text-[9px] sm:text-[10px] font-bold text-amber-900 bg-amber-50 border border-amber-200 px-1.5 sm:px-2 py-0.5 rounded-md hidden xs:inline-block">

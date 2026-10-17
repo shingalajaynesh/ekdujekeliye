@@ -30,6 +30,8 @@ export interface ProgramDetail {
   isHousefull?: boolean;
   isClosed?: boolean;
   hasZones?: boolean;
+  isRecordAttempt?: boolean;
+  recordTitle?: string;
   isGuinnessAttempt?: boolean;
   recordAttemptLogoUrl?: string;
   isMegaEvent?: boolean;

@@ -199,7 +199,7 @@ export async function createTrackingLink(req, res) {
       code: cleanCode,
       phone: (phone || '').trim(),
       programId,
-      programName: programConfig?.name || 'Ek Duje Ke Liye Guinness World Record Couple Seminar',
+      programName: programConfig?.name || 'Ek Duje Ke Liye World Record Couple Seminar',
       targetZoneId: targetZone.id,
       targetZoneName: targetZone.name,
       targetPrice: targetZone.price || 999,

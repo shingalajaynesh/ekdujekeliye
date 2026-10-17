@@ -11,6 +11,7 @@ import {
 } from '../../../components/Icons';
 import { formatIndianDate } from '../../../utils/dateFormat';
 import { Program } from '../types';
+import { WorldRecordSealIcon } from '../../../components/WorldRecordSealIcon';
 
 interface EventCardProps {
   prog: Program;
@@ -107,17 +108,12 @@ export function EventCard({ prog }: EventCardProps) {
           </div>
         </div>
 
-        {prog.isGuinnessAttempt && (
+        {(prog.isRecordAttempt || prog.isGuinnessAttempt) && (
           <div className="p-2.5 sm:p-3 bg-amber-50/80 border border-amber-300/80 rounded-xl sm:rounded-2xl flex items-center justify-between gap-2 shadow-xs">
             <div className="flex items-center gap-2 min-w-0">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/images/guinness-world-records-official.png"
-                alt="Guinness World Records"
-                className="w-4 h-4 object-contain flex-shrink-0"
-              />
+              <WorldRecordSealIcon className="w-4 h-4 flex-shrink-0" size={16} />
               <span className="text-[11px] sm:text-xs font-extrabold text-amber-950 uppercase tracking-wide truncate">
-                Guinness World Record Attempt
+                {prog.recordTitle || 'World Record Attempt'}
               </span>
             </div>
             <span className="text-[10px] sm:text-[11px] font-bold text-amber-900 bg-amber-100/90 px-2 py-0.5 rounded-lg border border-amber-300 flex-shrink-0">

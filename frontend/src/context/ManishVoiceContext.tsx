@@ -13,8 +13,8 @@ interface ManishVoiceContextType {
 
 const ManishVoiceContext = createContext<ManishVoiceContextType | null>(null);
 
-// Slugs associated with the Guinness World Records attempt mega event
-const GUINNESS_EVENT_SLUGS = [
+// Slugs associated with the 25 Oct World Record mega event
+const MEGA_EVENT_SLUGS = [
   'couple-seminar-25-october-2026',
   'prog-25oct-mega-seminar-2026'
 ];
@@ -25,11 +25,11 @@ const cleanPath = (p: string | null): string => {
   return p.replace(/\/+$/, '') || '/';
 };
 
-// Check if a path is the Guinness event page
-const isGuinnessRoute = (path: string | null): boolean => {
+// Check if a path is the mega event page
+const isMegaEventRoute = (path: string | null): boolean => {
   if (!path) return false;
   const p = cleanPath(path);
-  return GUINNESS_EVENT_SLUGS.some(
+  return MEGA_EVENT_SLUGS.some(
     (slug) => p === `/event/${slug}` || p.startsWith(`/event/${slug}/`)
   );
 };
@@ -38,7 +38,7 @@ const isGuinnessRoute = (path: string | null): boolean => {
 const isEligibleRoute = (path: string | null): boolean => {
   if (!path) return false;
   const p = cleanPath(path);
-  return p === '/' || isGuinnessRoute(p);
+  return p === '/' || isMegaEventRoute(p);
 };
 
 export function ManishVoiceProvider({ children }: { children: React.ReactNode }) {
@@ -163,8 +163,8 @@ export function ManishVoiceProvider({ children }: { children: React.ReactNode })
       return;
     }
 
-    // Scenario A: User navigates/redirects from ekdujekeliye.in ('/') to the Guinness event page
-    if (prevPath === '/' && isGuinnessRoute(currentPath)) {
+    // Scenario A: User navigates/redirects from ekdujekeliye.in ('/') to the mega event page
+    if (prevPath === '/' && isMegaEventRoute(currentPath)) {
       // Audio CONTINUES PLAYING continuously without interruption!
       // Do NOT touch currentTime or pause.
       if (audio.paused && !hasManuallyPausedRef.current && hasAutoPlayedRef.current) {
@@ -174,7 +174,7 @@ export function ManishVoiceProvider({ children }: { children: React.ReactNode })
     }
 
     // Scenario B: User visits the event slug link DIRECTLY (fresh page load on the event page)
-    if (prevPath === null && isGuinnessRoute(currentPath)) {
+    if (prevPath === null && isMegaEventRoute(currentPath)) {
       let isRecentRedirectFromHome = false;
       try {
         const storedTs = sessionStorage.getItem('ekduje_home_audio_ts');
@@ -197,7 +197,7 @@ export function ManishVoiceProvider({ children }: { children: React.ReactNode })
     }
 
     // If returning back to home from the event page, audio also continues smoothly
-    if (isGuinnessRoute(prevPath) && currentPath === '/') {
+    if (isMegaEventRoute(prevPath) && currentPath === '/') {
       if (audio.paused && !hasManuallyPausedRef.current && hasAutoPlayedRef.current) {
         audio.play().catch(() => {});
       }

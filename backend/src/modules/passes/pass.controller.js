@@ -402,7 +402,9 @@ export async function getPassDetails(req, res) {
       gate: zoneGate,
       amenities,
       isMegaEvent: Boolean(event?.isMegaEvent),
-      isGuinnessAttempt: Boolean(event?.isGuinnessAttempt),
+      isRecordAttempt: Boolean(event?.isRecordAttempt || event?.isGuinnessAttempt),
+      recordTitle: event?.recordTitle || 'World Record Attempt',
+      isGuinnessAttempt: Boolean(event?.isRecordAttempt || event?.isGuinnessAttempt),
       issuedAt: pass.issuedAt
     });
   } catch (err) {

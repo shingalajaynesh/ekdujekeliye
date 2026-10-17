@@ -99,6 +99,8 @@ export const getStaffEvents = async (req, res) => {
       status: 1,
       isDateFinal: 1,
       hasZones: 1,
+      isRecordAttempt: 1,
+      recordTitle: 1,
       isGuinnessAttempt: 1,
       isMegaEvent: 1,
       visibleToStaff: 1,

@@ -54,7 +54,7 @@ async function run() {
           code: 'JAYDEEP',
           phone: '9724502954',
           programId: 'prog-25oct-mega-seminar-2026',
-          programName: 'Ek Duje Ke Liye Guinness World Record Couple Seminar',
+          programName: 'Ek Duje Ke Liye World Record Couple Seminar',
           targetZoneId: 'zone-heartbeat',
           targetZoneName: 'Heartbeat (હાર્ટબીટ પાસ)',
           targetPrice: 999,

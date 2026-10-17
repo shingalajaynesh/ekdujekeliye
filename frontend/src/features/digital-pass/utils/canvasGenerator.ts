@@ -306,7 +306,7 @@ async function generateMegaEventTicketCanvas(
 
   ctx.fillStyle = '#78716C';
   ctx.font = '500 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-  ctx.fillText('Guinness World Record Registered Participant', photoX + photoSize + 16, coupleY + 92);
+  ctx.fillText('World Record Registered Participant', photoX + photoSize + 16, coupleY + 92);
 
   // 7. Seminar Date & Venue Details
   const eventY = coupleY + coupleH + 16;

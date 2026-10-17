@@ -188,7 +188,7 @@ export async function createPhonePeQr(req, res) {
       return res.status(404).json({ error: 'Registration not found.' });
     }
 
-    // Strict Event Scoping: PhonePe dynamic UPI QR is EXCLUSIVELY for Guinness World Record 25 Oct Mega Seminar
+    // Strict Event Scoping: PhonePe dynamic UPI QR is EXCLUSIVELY for 25 Oct Mega World Record Seminar
     const isMega25Oct =
       registration.programId === 'prog-25oct-mega-seminar-2026' ||
       registration.programId === 'couple-seminar-25-october-2026' ||
@@ -196,7 +196,7 @@ export async function createPhonePeQr(req, res) {
 
     if (!isMega25Oct) {
       return res.status(400).json({
-        error: 'PhonePe QR payment is exclusive to the 25 October Guinness World Record Mega Seminar. Please use standard Razorpay checkout for this event.',
+        error: 'PhonePe QR payment is exclusive to the 25 October Mega World Record Seminar. Please use standard Razorpay checkout for this event.',
         code: 'EVENT_PAYMENT_GATEWAY_MISMATCH'
       });
     }
@@ -258,7 +258,7 @@ export async function verifyPhonePePayment(req, res) {
       return res.status(404).json({ error: 'Registration not found.' });
     }
 
-    // Strict Event Scoping: PhonePe verification is EXCLUSIVELY for Guinness World Record 25 Oct Mega Seminar
+    // Strict Event Scoping: PhonePe verification is EXCLUSIVELY for 25 Oct Mega World Record Seminar
     const isMega25Oct =
       registration.programId === 'prog-25oct-mega-seminar-2026' ||
       registration.programId === 'couple-seminar-25-october-2026' ||

@@ -286,7 +286,7 @@ export const PromoCodesPage: React.FC = () => {
               Promo Codes & Coupon Manager
             </h1>
             <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
-              Create, update, pause, and monitor discount coupons dynamically. Every change synchronizes automatically across both primary database and the 25 Oct Guinness World Record mega database.
+              Create, update, pause, and monitor discount coupons dynamically. Every change synchronizes automatically across both primary database and the 25 Oct World Record mega database.
             </p>
           </div>
 

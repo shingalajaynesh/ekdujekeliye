@@ -172,7 +172,7 @@ export async function syncLiveEventsToBioLinks() {
     const eventUrl = event.externalRegistrationUrl || `/event/${event.slug || event._id}`;
     if (!existingUrls.has(eventUrl.toLowerCase())) {
       currentMaxOrder += 1;
-      const isGrandFinale = event.isMegaEvent || event.isGuinnessAttempt || (event.slug || '').includes('25-october');
+      const isGrandFinale = event.isMegaEvent || event.isRecordAttempt || event.isGuinnessAttempt || (event.slug || '').includes('25-october');
       doc.links.push({
         id: `link_event_${event._id}`,
         title: `${event.name || 'Couple Seminar'} (${event.city || 'Gujarat'})`,

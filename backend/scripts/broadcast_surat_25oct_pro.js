@@ -151,7 +151,7 @@ async function syncMessageToAdminDb(db, recipient, messageId, status = 'SENT') {
           status: status,
           trigger: 'surat_25oct_pro_broadcast',
           isVip: Boolean(recipient.isVip),
-          content: `✨ EK DUJE KE LIYE – PRO EDITION ✨\n📅 25 October 2026 | Sunday\n⏰ 1:30 PM\n📍 Indoor Stadium, Surat\n3,400 Couples સાથે વિશાળ Couple Experience અને Guinness World Records™ Attempt`,
+          content: `✨ EK DUJE KE LIYE – PRO EDITION ✨\n📅 25 October 2026 | Sunday\n⏰ 1:30 PM\n📍 Indoor Stadium, Surat\n3,400 Couples સાથે વિશાળ Couple Experience અને World Record Attempt`,
           templateParameters: {
             customerName: recipient.name || 'Respected Couple'
           },

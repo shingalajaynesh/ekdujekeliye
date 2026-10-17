@@ -10,6 +10,7 @@ import {
 } from '../../../components/Icons';
 import { ManishVoicePlayer } from './ManishVoicePlayer';
 import { GuinnessCountdownTimer } from '../../../components/GuinnessCountdownTimer';
+import { WorldRecordSealIcon } from '../../../components/WorldRecordSealIcon';
 
 interface HeroSectionProps {
   scrollToEvents: (e?: React.MouseEvent) => void;
@@ -31,14 +32,9 @@ export function HeroSection({ scrollToEvents }: HeroSectionProps) {
               href="#events"
               className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-300 text-amber-950 text-[11px] sm:text-xs font-extrabold uppercase tracking-wider shadow-2xs hover:bg-amber-100 transition-all cursor-pointer"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/images/guinness-world-records-official.png"
-                alt="Official Guinness World Records Attempt"
-                className="w-4 h-4 object-contain flex-shrink-0"
-              />
-              <span className="inline sm:hidden">Guinness Attempt &bull; 3,350 Couples</span>
-              <span className="hidden sm:inline">Guinness World Records™ Attempt &bull; 3,350 Couples</span>
+              <WorldRecordSealIcon className="w-4 h-4 flex-shrink-0" size={16} />
+              <span className="inline sm:hidden">World Record Attempt &bull; 3,350 Couples</span>
+              <span className="hidden sm:inline">World Record Attempt &bull; 3,350 Couples</span>
             </a>
           </div>
 
@@ -60,7 +56,7 @@ export function HeroSection({ scrollToEvents }: HeroSectionProps) {
             <ManishVoicePlayer />
           </div>
 
-          {/* Guinness World Record Live Love Countdown Timer */}
+          {/* World Record Live Love Countdown Timer */}
           <div className="pt-1">
             <GuinnessCountdownTimer variant="hero" />
           </div>

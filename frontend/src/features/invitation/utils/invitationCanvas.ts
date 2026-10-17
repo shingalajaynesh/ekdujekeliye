@@ -224,7 +224,7 @@ export const renderInvitationCard = (
 
   templateImg.onload = () => {
     // Determine hole coordinates:
-    // For 25 Oct Guinness World Record (576x1024), transparent cutout is at [135, 91, 305, 305]
+    // For 25 Oct World Record (576x1024), transparent cutout is at [135, 91, 305, 305]
     const is25Oct =
       templateImgSrc.includes('25oct') ||
       sub.program?.id === 'prog-25oct-mega-seminar-2026' ||

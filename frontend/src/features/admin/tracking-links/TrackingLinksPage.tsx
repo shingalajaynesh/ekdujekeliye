@@ -189,7 +189,7 @@ export function TrackingLinksPage() {
 
   const shareOnWhatsApp = (link: TrackingLink) => {
     const regUrl = getRegistrationUrl(link.code, link.targetZoneId);
-    const text = `નમસ્તે! હું ${link.name}.\n\nએક દુજે કે લિયે ગિનીસ વર્લ્ડ રેકોર્ડ કપલ સેમિનાર (25 Oct, સુરત) માટે મારી ખાસ ${link.targetZoneName || 'હાર્ટબીટ'} પાસ (₹${link.targetPrice || 999}) લિંક:\n${regUrl}\n\nઆ લિંક દ્વારા તમારું ઓનલાઇન રજીસ્ટ્રેશન કન્ફર્મ કરો. (ઓનલાઇન પેમેન્ટ ફક્ત Razorpay દ્વારા માન્ય છે)`;
+    const text = `નમસ્તે! હું ${link.name}.\n\nએક દુજે કે લિયે વિશ્વ રેકોર્ડ કપલ સેમિનાર (25 Oct, સુરત) માટે મારી ખાસ ${link.targetZoneName || 'હાર્ટબીટ'} પાસ (₹${link.targetPrice || 999}) લિંક:\n${regUrl}\n\nઆ લિંક દ્વારા તમારું ઓનલાઇન રજીસ્ટ્રેશન કન્ફર્મ કરો. (ઓનલાઇન પેમેન્ટ ફક્ત Razorpay દ્વારા માન્ય છે)`;
     const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
     window.open(waUrl, '_blank');
   };

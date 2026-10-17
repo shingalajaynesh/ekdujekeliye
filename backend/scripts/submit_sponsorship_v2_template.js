@@ -59,7 +59,7 @@ const bodyText = `🚀 *તમારી Brand ને 7,500+ લોકો સા�
 ✨ *EK DUJE KE LIYE – PRO EDITION* ✨
 🎤 With *Manish Vaghasiya*
 
-🏆 *Guinness World Records™ Attempt*
+🏆 *World Record Attempt (વિશ્વ રેકોર્ડ પ્રયાસ)*
 👫 3,500 Couples | 7,500+ Live Audience
 📍 Indoor Stadium, Surat
 📅 25 October 2026 | Sunday

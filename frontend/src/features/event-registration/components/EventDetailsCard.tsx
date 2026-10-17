@@ -11,6 +11,7 @@ import {
   ShieldCheckIcon
 } from '../../../components/Icons';
 import { ManishVoicePlayer } from '../../public-home/components/ManishVoicePlayer';
+import { WorldRecordSealIcon } from '../../../components/WorldRecordSealIcon';
 
 interface EventDetailsCardProps {
   event: ProgramDetail;
@@ -38,21 +39,27 @@ export function EventDetailsCard({ event, isEarlyReg, price }: EventDetailsCardP
         </p>
       </div>
 
-      {(event.isGuinnessAttempt || event.slug === 'couple-seminar-25-october-2026') && (
+      {(event.isRecordAttempt || event.isGuinnessAttempt || event.slug === 'couple-seminar-25-october-2026') && (
         <div className="pt-1">
           <ManishVoicePlayer />
         </div>
       )}
 
-      {/* Official Guinness World Record Attempt Highlight Box */}
-      {event.isGuinnessAttempt && (
+      {/* Official World Record Attempt Highlight Box */}
+      {(event.isRecordAttempt || event.isGuinnessAttempt) && (
         <div className="p-4 bg-amber-50/90 border-2 border-amber-300 rounded-2xl flex items-start gap-3.5 shadow-xs text-left">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/images/guinness-world-records-official.png"
-            alt="Official Guinness World Records Attempt"
-            className="w-12 h-12 sm:w-14 sm:h-14 object-contain flex-shrink-0 drop-shadow-xs"
-          />
+          {event.recordAttemptLogoUrl && !event.recordAttemptLogoUrl.includes('guinness') ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={event.recordAttemptLogoUrl}
+              alt={event.recordTitle || "World Record Attempt"}
+              className="w-12 h-12 sm:w-14 sm:h-14 object-contain flex-shrink-0 drop-shadow-xs"
+            />
+          ) : (
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-amber-100/80 border border-amber-300 p-2 flex items-center justify-center flex-shrink-0">
+              <WorldRecordSealIcon className="w-full h-full text-amber-600 drop-shadow-xs" />
+            </div>
+          )}
           <div className="space-y-1 min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="text-[10px] font-black uppercase tracking-wider text-rose-800 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full">
@@ -63,10 +70,10 @@ export function EventDetailsCard({ event, isEarlyReg, price }: EventDetailsCardP
               </span>
             </div>
             <h3 className="text-sm font-extrabold text-stone-900 leading-tight">
-              Guinness World Records™ Official Attempt
+              {event.recordTitle || 'World Record Official Attempt'}
             </h3>
             <p className="text-xs text-stone-600 leading-relaxed font-medium">
-              Official record verification by <strong>Guinness World Records</strong>. Admitted couples receive official pass verification, commemorative seminar kit, and designated stadium entry.
+              Official record verification and mass couple milestone. Admitted couples receive official pass verification, commemorative seminar kit, and designated stadium entry.
             </p>
           </div>
         </div>

@@ -18,6 +18,8 @@ export interface PassData {
   gate?: string | null;
   amenities?: string[];
   isMegaEvent?: boolean;
+  isRecordAttempt?: boolean;
+  recordTitle?: string;
   isGuinnessAttempt?: boolean;
   issuedAt?: string;
 }

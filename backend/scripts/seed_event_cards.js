@@ -44,7 +44,7 @@ async function seed() {
     {
       slug: '25oct',
       title: 'Ek Duje Ke Liye - Surat Grand Finale Mega Seminar',
-      subtitle: 'Grand Finale 2026 Couple Seminar with Guinness Record Attempt',
+      subtitle: 'Grand Finale 2026 Couple Seminar with World Record Attempt',
       eventDate: '25 October 2026',
       city: 'Surat',
       venue: 'Surat, Gujarat',

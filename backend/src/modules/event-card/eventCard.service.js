@@ -37,7 +37,7 @@ export const DEFAULT_SEEDED_CARD = {
 
 export const DEFAULT_SURAT_CARD = {
   slug: '25oct',
-  title: 'Ek Duje Ke Liye - Surat Guinness World Record',
+  title: 'Ek Duje Ke Liye - Surat World Record',
   subtitle: 'Pro Edition • 3500 Couples • 25 October 2026',
   eventDate: '25 October 2026',
   city: 'Surat',
@@ -76,7 +76,7 @@ export const DEFAULT_SURAT_CARD = {
     color: '#FFFFFF',
     align: 'center'
   },
-  shareMessage: 'અમે એક દૂજે કે લિએ સુરત ગિનીસ વર્લ્ડ રેકોર્ડ સેમિનાર (25 ઓક્ટોબર 2026, પંડિત દીનદયાળ ઉપાધ્યાય ઇન્ડોર સ્ટેડિયમ, અઠવાલાઇન્સ, સુરત) માં જોડાઈ રહ્યા છીએ! તમે પણ તમારું પર્સનલાઇઝ્ડ કાર્ડ ફ્રીમાં બનાવો:\nhttps://www.ekdujekeliye.in/event-card/25oct',
+  shareMessage: 'અમે એક દૂજે કે લિએ સુરત વિશ્વ રેકોર્ડ સેમિનાર (25 ઓક્ટોબર 2026, પંડિત દીનદયાળ ઉપાધ્યાય ઇન્ડોર સ્ટેડિયમ, અઠવાલાઇન્સ, સુરત) માં જોડાઈ રહ્યા છીએ! તમે પણ તમારું પર્સનલાઇઝ્ડ કાર્ડ ફ્રીમાં બનાવો:\nhttps://www.ekdujekeliye.in/event-card/25oct',
   isActive: true,
   isDefault: false,
   order: 2

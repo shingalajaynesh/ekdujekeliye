@@ -714,7 +714,7 @@ Manish Vaghasiya`,
 ⏰ 1:30 PM
 📍 Indoor Stadium, Surat
 
-આ વખતે 3,400 Couples સાથે વિશાળ Couple Experience અને *Guinness World Records™ Attempt* માટેનો ખાસ પ્રયત્ન છે. 🌍❤️
+આ વખતે 3,400 Couples સાથે વિશાળ Couple Experience અને *વિશ્વ રેકોર્ડ પ્રયાસ (World Record Attempt)* માટેનો ખાસ પ્રયત્ન છે. 🌍❤️
 
 તમારું એક Sharing કદાચ કોઈ Coupleના સંબંધમાં સુંદર બદલાવ લાવી શકે. ❤️
 તો આજે જ તમારા Nears & Dears ને આજે જ આ લિંક મોકલીને તમે તેના દામપત્ય જીવનને મદદરૂપ બનો.

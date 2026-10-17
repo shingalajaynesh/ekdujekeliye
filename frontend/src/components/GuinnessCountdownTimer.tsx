@@ -131,7 +131,7 @@ export function GuinnessCountdownTimer({
               <span className="text-rose-600 inline-block animate-heartbeat">❤️</span>
             </h2>
             <p className="text-xs sm:text-sm text-stone-600 leading-relaxed font-medium">
-              ગિનીસ વર્લ્ડ રેકોર્ડમાં નામ નોંધાવવા માટે 3,350 દંપતીઓ સાથે જોડાઓ. આપનું મનપસંદ સીટિંગ ટિયર પસંદ કરીને પાસ સુનિશ્ચિત કરો.
+              વિશ્વ રેકોર્ડમાં નામ નોંધાવવા માટે 3,350 દંપતીઓ સાથે જોડાઓ. આપનું મનપસંદ સીટિંગ ટિયર પસંદ કરીને પાસ સુનિશ્ચિત કરો.
             </p>
           </div>
 
@@ -231,7 +231,7 @@ export function GuinnessCountdownTimer({
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] sm:text-xs font-extrabold uppercase tracking-wider shadow-2xs">
               <HeartLoveIcon className="w-3 h-3 text-rose-200 animate-heartbeat flex-shrink-0" />
-              <span>ગિનીસ રેકોર્ડ ગ્રાન્ડ ફિનાલે કાઉન્ટડાઉન</span>
+              <span>વિશ્વ રેકોર્ડ ગ્રાન્ડ ફિનાલે કાઉન્ટડાઉન</span>
             </div>
             <span className="text-[10px] sm:text-[11px] font-bold text-rose-900 bg-rose-100/80 border border-rose-200 px-2 py-0.5 rounded-full">
               25 Oct &bull; 1:30 PM IST
@@ -322,7 +322,7 @@ export function GuinnessCountdownTimer({
   }
 
   // =========================================================================
-  // 3. CARD VARIANT (Inline Highlight Strip for Guinness Record Card on Home)
+  // 3. CARD VARIANT (Inline Highlight Strip for World Record Card on Home)
   // =========================================================================
   return (
     <div

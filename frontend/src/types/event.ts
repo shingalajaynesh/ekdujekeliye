@@ -72,6 +72,8 @@ export interface Program {
   createdAt?: string;
   updatedAt?: string;
   hasZones?: boolean;
+  isRecordAttempt?: boolean;
+  recordTitle?: string;
   isGuinnessAttempt?: boolean;
   recordAttemptLogoUrl?: string;
   isMegaEvent?: boolean;
