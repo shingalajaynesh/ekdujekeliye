@@ -165,8 +165,8 @@ export function PublicTrackingPage({ code: propCode }: PublicTrackingPageProps) 
             </span>
             <span>&bull;</span>
             <span className="flex items-center gap-1.5">
-              <MapPinIcon className="w-4 h-4 text-amber-600" />
-              Indoor Stadium, Surat
+              <MapPinIcon className="w-4 h-4 text-amber-600 flex-shrink-0" />
+              Pandit Dindayal Upadhyay Indoor Stadium, Athwalines, Surat
             </span>
           </div>
 

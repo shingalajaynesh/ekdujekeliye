@@ -162,7 +162,7 @@ export function GuinnessRecordModal({ isOpen, onClose, event }: GuinnessRecordMo
             </div>
             <div className="p-2 sm:p-3 bg-stone-50 border border-stone-200 rounded-xl text-center space-y-0.5">
               <span className="text-[9px] sm:text-[10px] font-bold text-stone-500 uppercase tracking-wider block">Venue</span>
-              <span className="text-xs sm:text-base font-black text-stone-900 truncate block">Indoor Stadium</span>
+              <span className="text-xs sm:text-base font-black text-stone-900 truncate block" title="Pandit Dindayal Upadhyay Indoor Stadium">Pandit Dindayal Upadhyay Indoor Stadium</span>
               <span className="text-[9px] sm:text-[10px] text-stone-400 block font-medium truncate">Athwalines, Surat</span>
             </div>
             <div className="p-2 sm:p-3 bg-stone-50 border border-stone-200 rounded-xl text-center space-y-0.5">

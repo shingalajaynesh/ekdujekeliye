@@ -271,14 +271,11 @@ function MegaEventRegistrationForm({
   const selectedZoneObj = useMemo(() => {
     const pool = displayZones.length > 0 ? displayZones : cleanZones;
     if (!pool || pool.length === 0) return null;
-    const isAmbassador = Boolean(ambassadorInfo || trackingLinkInfo);
-    const publicDefault = pool.find((z) => z.id === 'zone-warm-hug' || z.price === 1499)
-      || pool.find((z) => z.id !== 'zone-heartbeat' && z.price !== 999)
+    const defaultZone = pool.find((z) => z.id === 'zone-heartbeat' || z.price === 999)
+      || pool.find((z) => z.id === 'zone-warm-hug' || z.price === 1499)
       || pool[0];
-    const ambassadorDefault = pool.find((z) => z.id === 'zone-heartbeat' || z.price === 999) || publicDefault;
-    const baseZone = isAmbassador ? ambassadorDefault : publicDefault;
-    return pool.find((z) => z.id === selectedZoneId || (z.id === 'zone-heartbeat' && selectedZoneId?.startsWith('zone-heartbeat'))) || baseZone;
-  }, [cleanZones, displayZones, selectedZoneId, ambassadorInfo, trackingLinkInfo]);
+    return pool.find((z) => z.id === selectedZoneId || (z.id === 'zone-heartbeat' && selectedZoneId?.startsWith('zone-heartbeat'))) || defaultZone;
+  }, [cleanZones, displayZones, selectedZoneId]);
 
   const baseTierPrice = selectedZoneObj ? selectedZoneObj.price : price;
   const effectiveTierPrice = Math.max(0, baseTierPrice - (discountAmount || 0));
@@ -286,14 +283,10 @@ function MegaEventRegistrationForm({
 
   const goToDetails = () => {
     if (!selectedZoneId && cleanZones.length > 0 && setSelectedZoneId) {
-      const isAmbassador = Boolean(ambassadorInfo || trackingLinkInfo);
-      const publicDefault = cleanZones.find((z) => (z.id === 'zone-warm-hug' || z.price === 1499) && (z.bookedCouples || 0) < (z.capacity || 9999))
-        || cleanZones.find((z) => z.id !== 'zone-heartbeat' && (z.bookedCouples || 0) < (z.capacity || 9999))
+      const defaultZone = cleanZones.find((z) => (z.id === 'zone-heartbeat' || z.price === 999) && (z.bookedCouples || 0) < (z.capacity || 9999))
+        || cleanZones.find((z) => (z.id === 'zone-warm-hug' || z.price === 1499) && (z.bookedCouples || 0) < (z.capacity || 9999))
         || cleanZones[0];
-      const ambassadorDefault = cleanZones.find((z) => (z.id === 'zone-heartbeat' || z.price === 999) && (z.bookedCouples || 0) < (z.capacity || 9999))
-        || publicDefault;
-      const baseAvailable = isAmbassador ? ambassadorDefault : publicDefault;
-      if (baseAvailable) setSelectedZoneId(baseAvailable.id);
+      if (defaultZone) setSelectedZoneId(defaultZone.id);
     }
     setStep('details');
     if (typeof window !== 'undefined') {
@@ -481,7 +474,7 @@ function MegaEventRegistrationForm({
             )}
           </div>
 
-          {/* Interactive Indoor Stadium Map (Pandit Dindayal Upadhyay Indoor Stadium, Surat) */}
+          {/* Interactive Indoor Stadium Map (Pandit Dindayal Upadhyay Indoor Stadium, Athwalines, Surat) */}
           {hasZones && displayZones && displayZones.length > 1 && (
             <IndoorStadiumMap
               zones={displayZones}
@@ -496,10 +489,7 @@ function MegaEventRegistrationForm({
             <div className={`grid gap-5 items-stretch ${displayZones.length === 1 ? 'grid-cols-1 max-w-xl mx-auto' : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'}`}>
               {displayZones.map((zone) => {
                 const isSelected = selectedZoneId === zone.id || (zone.id === 'zone-heartbeat' && selectedZoneId?.startsWith('zone-heartbeat'));
-                const isAmbassador = Boolean(ambassadorInfo);
-                const isHeartbeatZone = zone.id === 'zone-heartbeat' || zone.id.includes('heartbeat') || zone.price === 999;
-                const isPublicHeartbeatLocked = !isAmbassador && isHeartbeatZone;
-                const isFull = isPublicHeartbeatLocked || Boolean(zone.capacity && (zone.bookedCouples || 0) >= zone.capacity);
+                const isFull = Boolean(zone.capacity && (zone.bookedCouples || 0) >= zone.capacity);
 
                 const handleTierClick = () => {
                   if (isFull) return;
@@ -545,14 +535,6 @@ function MegaEventRegistrationForm({
                             <div className="pl-7 mt-0.5">
                               <span className="text-[10px] font-bold text-amber-900 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
                                 {zone.badge}
-                              </span>
-                            </div>
-                          )}
-                          {isPublicHeartbeatLocked && (
-                            <div className="pl-7 mt-1">
-                              <span className="text-[10px] font-extrabold text-rose-800 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md inline-flex items-center gap-1">
-                                <span>🔒</span>
-                                <span>Housefull / Team 100 Exclusive</span>
                               </span>
                             </div>
                           )}
@@ -618,9 +600,7 @@ function MegaEventRegistrationForm({
                             : 'bg-stone-100 text-stone-700 hover:bg-stone-200 cursor-pointer'
                         }`}
                       >
-                        {isPublicHeartbeatLocked
-                          ? '🔒 Housefull / Sold Out'
-                          : isFull
+                        {isFull
                           ? '🔒 Housefull'
                           : isSelected
                           ? '✓ Selected Tier'

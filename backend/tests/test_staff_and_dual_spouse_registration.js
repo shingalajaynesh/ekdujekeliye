@@ -65,7 +65,7 @@ async function runTests() {
       date: '2026-11-15',
       time: '8:30 PM',
       city: 'Surat',
-      venue: 'Indoor Stadium',
+      venue: 'Pandit Dindayal Upadhyay Indoor Stadium, Athwalines, Surat',
       capacity: 100,
       price: 999,
       status: 'upcoming',

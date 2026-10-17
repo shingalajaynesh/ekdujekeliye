@@ -590,18 +590,6 @@ export class RegistrationService {
       throw new Error(`The selected seating tier (${selectedZone?.name || 'Tier'}) is not currently enabled for Ambassador ${teamMember.name}. Please select an enabled tier.`);
     }
 
-    // Public Housefull Policy: Heartbeat tier (₹999) is declared Housefull for public direct registrations,
-    // and is available exclusively via Team 100 Ambassador referral links or Authorized Tracking Links.
-    const isHeartbeatZone = selectedZone && (
-      selectedZone.id === 'zone-heartbeat' ||
-      selectedZone.id?.startsWith('zone-heartbeat') ||
-      selectedZone.name?.toLowerCase().includes('heartbeat') ||
-      selectedZone.price === 999
-    );
-    if (!teamMember && !trackingLink && isHeartbeatZone) {
-      throw new Error(`હાર્ટબીટ પાસ (₹999) સામાન્ય પબ્લિક રજીસ્ટ્રેશન માટે હાઉસફુલ છે. આ પાસ ફક્ત ટીમ 100 એમ્બેસેડર અથવા અધિકૃત ટ્રેકિંગ લિંક દ્વારા જ ઉપલબ્ધ છે. કૃપા કરીને અન્ય બેઠક શ્રેણી (₹1,499+) પસંદ કરો. (Heartbeat pass ₹999 is housefull for public registration. Available exclusively via Team 100 Ambassador or Tracking links).`);
-    }
-
     // Option C: Quota-Guaranteed Auto-Allocation for Team 100 Cash Registrations
     let isWithinQuota = false;
     if (teamMember) {

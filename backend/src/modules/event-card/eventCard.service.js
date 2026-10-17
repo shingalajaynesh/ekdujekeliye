@@ -41,7 +41,7 @@ export const DEFAULT_SURAT_CARD = {
   subtitle: 'Pro Edition • 3500 Couples • 25 October 2026',
   eventDate: '25 October 2026',
   city: 'Surat',
-  venue: 'Indoor Stadium, Surat',
+  venue: 'Pandit Dindayal Upadhyay Indoor Stadium, Athwalines, Surat',
   coachName: 'Manish Vaghasiya',
   badgeText: 'Surat World Record • 25 Oct',
   frameImageUrl: '/images/frames/couple_invite_25oct.png',
@@ -76,7 +76,7 @@ export const DEFAULT_SURAT_CARD = {
     color: '#FFFFFF',
     align: 'center'
   },
-  shareMessage: 'અમે એક દૂજે કે લિએ સુરત ગિનીસ વર્લ્ડ રેકોર્ડ સેમિનાર (25 ઓક્ટોબર 2026, ઇન્ડોર સ્ટેડિયમ, સુરત) માં જોડાઈ રહ્યા છીએ! તમે પણ તમારું પર્સનલાઇઝ્ડ કાર્ડ ફ્રીમાં બનાવો:\nhttps://www.ekdujekeliye.in/event-card/25oct',
+  shareMessage: 'અમે એક દૂજે કે લિએ સુરત ગિનીસ વર્લ્ડ રેકોર્ડ સેમિનાર (25 ઓક્ટોબર 2026, પંડિત દીનદયાળ ઉપાધ્યાય ઇન્ડોર સ્ટેડિયમ, અઠવાલાઇન્સ, સુરત) માં જોડાઈ રહ્યા છીએ! તમે પણ તમારું પર્સનલાઇઝ્ડ કાર્ડ ફ્રીમાં બનાવો:\nhttps://www.ekdujekeliye.in/event-card/25oct',
   isActive: true,
   isDefault: false,
   order: 2

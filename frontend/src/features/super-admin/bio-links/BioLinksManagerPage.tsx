@@ -872,7 +872,7 @@ export function BioLinksManagerPage() {
                   type="text"
                   value={newLink.subtitle || ''}
                   onChange={(e) => setNewLink({ ...newLink, subtitle: e.target.value })}
-                  placeholder="e.g. 3,350 Couples Grand Finale • Surat Indoor Stadium"
+                  placeholder="e.g. 3,350 Couples Grand Finale • Pandit Dindayal Upadhyay Indoor Stadium, Athwalines, Surat"
                   className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
                 />
               </div>

@@ -83,7 +83,7 @@ The platform contains a public website, event-admin workspace, super-admin comma
 
 ## Surat 2026 Guinness World Record & 5-Tier Architecture
 
-The platform powers the **Surat 2026 World Record Couple Seminar** (25 October 2026 at Pandit Dindayal Upadhyay Indoor Stadium, Surat) with a dedicated 3,350 couples capacity (6,700 attendees).
+The platform powers the **Surat 2026 World Record Couple Seminar** (25 October 2026 at Pandit Dindayal Upadhyay Indoor Stadium, Athwalines, Surat) with a dedicated 3,350 couples capacity (6,700 attendees).
 
 ### Canonical Seating Tiers & Deliverables
 
@@ -109,7 +109,7 @@ Ek Duje Ke Liye includes an enterprise-grade WhatsApp Marketing & Communication 
 
 ## System architecture
 
-Ek Duje Ke Liye is architected as an enterprise-grade, high-availability event operating system designed to handle large-scale couple seminars—such as the **Surat Guinness World Record Attempt** (3,350+ couples / 6,700 attendees) at the Indoor Stadium—as well as continuous multi-city auditorium tours across Gujarat.
+Ek Duje Ke Liye is architected as an enterprise-grade, high-availability event operating system designed to handle large-scale couple seminars—such as the **Surat Guinness World Record Attempt** (3,350+ couples / 6,700 attendees) at Pandit Dindayal Upadhyay Indoor Stadium, Athwalines, Surat—as well as continuous multi-city auditorium tours across Gujarat.
 
 The system emphasizes **sub-second edge delivery**, **zero-trust cryptographic admittance**, **resilient multi-database sharding**, and **fail-safe payment and communication pipelines**.
 

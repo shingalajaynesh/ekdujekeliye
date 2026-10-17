@@ -205,55 +205,37 @@ export function useEventRegistration() {
 
   useEffect(() => {
     if (event?.hasZones && event.zones && event.zones.length > 0) {
-      // For general public visitors without referral, Heartbeat (₹999) is housefull.
-      // The default public tier is Warm Hug (₹1,499).
-      // For active ambassador or tracking link visitors, Heartbeat (₹999) remains active.
-      const isAmbassadorAttendee = Boolean((referralCode && !ambassadorError) || trackingLinkInfo);
-
-      const publicDefaultZone = event.zones.find(z => z.id === 'zone-warm-hug' || z.price === 1499)
-        || event.zones.find(z => z.id !== 'zone-heartbeat' && z.price !== 999)
+      // Default tier is Heartbeat (₹999) for both public and ambassador visitors
+      const defaultZone = event.zones.find(z => z.id === 'zone-heartbeat' || z.id.includes('heartbeat') || z.price === 999)
+        || event.zones.find(z => z.id === 'zone-warm-hug' || z.price === 1499)
         || event.zones[0];
-
-      const ambassadorDefaultZone = event.zones.find(z => z.id === 'zone-heartbeat' || z.id.includes('heartbeat') || z.price === 999)
-        || publicDefaultZone;
-
-      const baseZone = isAmbassadorAttendee ? ambassadorDefaultZone : publicDefaultZone;
 
       if (typeof window !== 'undefined') {
         const urlParams = new URLSearchParams(window.location.search);
         const tierParam = urlParams.get('tier');
         if (tierParam) {
-          const isHeartbeatParam = tierParam === 'zone-heartbeat' || tierParam.toLowerCase().includes('heartbeat');
-          // If public visitor has tier=zone-heartbeat in URL, ignore it since it is housefull for public
-          if (!isHeartbeatParam || isAmbassadorAttendee) {
-            const match = event.zones.find(z => z.id === tierParam || z.id.replace(/-[cd]$/, '') === tierParam) ||
-              (tierParam.toLowerCase().includes('heartbeat') ? event.zones.find(z => z.id.includes('heartbeat')) : null);
-            if (match) {
-              if (selectedZoneId !== match.id) {
-                setSelectedZoneId(match.id);
-              }
-              return;
+          const match = event.zones.find(z => z.id === tierParam || z.id.replace(/-[cd]$/, '') === tierParam) ||
+            (tierParam.toLowerCase().includes('heartbeat') ? event.zones.find(z => z.id.includes('heartbeat')) : null);
+          if (match) {
+            if (selectedZoneId !== match.id) {
+              setSelectedZoneId(match.id);
             }
+            return;
           }
         }
       }
 
       if (!selectedZoneId) {
-        setSelectedZoneId(baseZone.id);
+        setSelectedZoneId(defaultZone.id);
       } else {
-        // If currently selected zone is Heartbeat but user is public without ambassador, switch to public default (₹1499)
-        if (!isAmbassadorAttendee && (selectedZoneId === 'zone-heartbeat' || selectedZoneId.includes('heartbeat'))) {
-          setSelectedZoneId(publicDefaultZone.id);
-          return;
-        }
         // Validate currently selected zone still exists in event.zones
         const exists = event.zones.some(z => z.id === selectedZoneId || z.id.replace(/-[cd]$/, '') === selectedZoneId);
         if (!exists) {
-          setSelectedZoneId(baseZone.id);
+          setSelectedZoneId(defaultZone.id);
         }
       }
     }
-  }, [event, selectedZoneId, referralCode, ambassadorError, trackingLinkInfo]);
+  }, [event, selectedZoneId]);
 
   const selectedZone = event?.hasZones && event.zones
     ? (event.zones.find(z => z.id === selectedZoneId || (selectedZoneId === 'zone-heartbeat' && z.id.includes('heartbeat'))) || null)
@@ -733,14 +715,10 @@ export function useEventRegistration() {
       }));
 
       // Ensure a valid zoneId is provided if the event has zones
-      const isAmbassadorAttendee = Boolean(referralCode && !ambassadorError);
-      const publicDefaultZone = event.zones?.find(z => z.id === 'zone-warm-hug' || z.price === 1499)
-        || event.zones?.find(z => z.id !== 'zone-heartbeat' && z.price !== 999)
+      const defaultZone = event.zones?.find(z => z.id === 'zone-heartbeat' || z.id.includes('heartbeat') || z.price === 999)
+        || event.zones?.find(z => z.id === 'zone-warm-hug' || z.price === 1499)
         || event.zones?.[0];
-      const baseZone = (isAmbassadorAttendee
-        ? event.zones?.find(z => z.id === 'zone-heartbeat' || z.id.includes('heartbeat') || z.price === 999)
-        : publicDefaultZone) || event.zones?.[0];
-      const zoneToSend = selectedZoneId || baseZone?.id || '';
+      const zoneToSend = selectedZoneId || defaultZone?.id || '';
       if (zoneToSend) {
         formData.append('zoneId', zoneToSend);
       }

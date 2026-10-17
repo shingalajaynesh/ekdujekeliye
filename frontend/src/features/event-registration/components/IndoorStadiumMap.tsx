@@ -87,12 +87,12 @@ const TIER_CONFIGS: Record<CanonicalTier, TierConfig> = {
     key: 'heartbeat',
     defaultName: 'Heartbeat',
     defaultBadge: 'World Record Pass',
-    solidFill: '#4A4F2A', // Deep Architectural Olive Khaki (General in reference photo)
-    solidStroke: '#2B2F18',
-    highlightStroke: '#E2E8F0',
-    badgeBg: 'bg-stone-100',
-    badgeText: 'text-stone-800',
-    badgeBorder: 'border-stone-300'
+    solidFill: '#2D6A4F', // Vibrant Emerald Forest Green (General / World Record Pass)
+    solidStroke: '#1B4332',
+    highlightStroke: '#74C69D',
+    badgeBg: 'bg-emerald-50',
+    badgeText: 'text-emerald-900',
+    badgeBorder: 'border-emerald-200'
   }
 };
 
@@ -158,7 +158,7 @@ export function IndoorStadiumMap({
 
   // Determine currently active tier key from selectedZoneId
   const activeTierKey = useMemo<CanonicalTier>(() => {
-    if (!selectedZoneId) return isAmbassador ? 'heartbeat' : 'warm-hug';
+    if (!selectedZoneId) return 'heartbeat';
     for (const [key, zone] of Object.entries(tierZoneMap)) {
       if (zone && zone.id === selectedZoneId) {
         return key as CanonicalTier;
@@ -170,8 +170,8 @@ export function IndoorStadiumMap({
     if (lowerId.includes('pure-love')) return 'pure-love';
     if (lowerId.includes('beloved')) return 'beloved';
     if (lowerId.includes('forever-love')) return 'forever-love';
-    return isAmbassador ? 'heartbeat' : 'warm-hug';
-  }, [selectedZoneId, tierZoneMap, isAmbassador]);
+    return 'heartbeat';
+  }, [selectedZoneId, tierZoneMap]);
 
   // Inspected tier for HUD details
   const displayTierKey = hoveredTier || activeTierKey;
@@ -181,8 +181,7 @@ export function IndoorStadiumMap({
   const handleSectorClick = (tierKey: CanonicalTier) => {
     const targetZone = tierZoneMap[tierKey];
     if (targetZone) {
-      const isLocked = !isAmbassador && tierKey === 'heartbeat';
-      const isFull = isLocked || Boolean(targetZone.capacity && (targetZone.bookedCouples || 0) >= targetZone.capacity);
+      const isFull = Boolean(targetZone.capacity && (targetZone.bookedCouples || 0) >= targetZone.capacity);
       if (isFull) return;
       onSelectZone(targetZone.id);
     }
@@ -193,8 +192,7 @@ export function IndoorStadiumMap({
     const isHovered = hoveredTier === tierKey;
     const config = TIER_CONFIGS[tierKey];
     const zone = tierZoneMap[tierKey];
-    const isLocked = !isAmbassador && tierKey === 'heartbeat';
-    const isFull = isLocked || Boolean(zone?.capacity && (zone?.bookedCouples || 0) >= (zone?.capacity || 0));
+    const isFull = Boolean(zone?.capacity && (zone?.bookedCouples || 0) >= (zone?.capacity || 0));
 
     return {
       fill: isFull ? '#94A3B8' : (customFill || config.solidFill),
@@ -215,11 +213,11 @@ export function IndoorStadiumMap({
           <div className="flex items-center gap-2">
             <span className="text-[10px] uppercase tracking-wider font-extrabold text-stone-700 bg-stone-200/80 border border-stone-300 px-2.5 py-0.5 rounded-md flex items-center gap-1.5">
               <MapPinIcon className="w-3.5 h-3.5 text-stone-600" />
-              <span>Pandit Dindayal Upadhyay Indoor Stadium, Surat</span>
+              <span>Pandit Dindayal Upadhyay Indoor Stadium, Athwalines, Surat</span>
             </span>
           </div>
           <h3 className="text-base sm:text-lg font-black text-stone-900 tracking-tight">
-            Seating Chart &mdash; Indoor Stadium
+            Seating Chart &mdash; Pandit Dindayal Upadhyay Indoor Stadium
           </h3>
           <p className="text-xs text-stone-600 font-medium">
             Click any zone on the stadium layout to select your couple admission pass.
@@ -237,8 +235,8 @@ export function IndoorStadiumMap({
               <span className="text-xs sm:text-sm font-black text-stone-900 truncate">
                 {displayZone?.name || displayConfig.defaultName}
               </span>
-              <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${!isAmbassador && displayTierKey === 'heartbeat' ? 'bg-rose-50 text-rose-800 border-rose-200' : `${displayConfig.badgeBg} ${displayConfig.badgeText} ${displayConfig.badgeBorder}`}`}>
-                {!isAmbassador && displayTierKey === 'heartbeat' ? '🔒 Housefull / Team 100 Exclusive' : (displayZone?.badge || displayConfig.defaultBadge)}
+              <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${displayConfig.badgeBg} ${displayConfig.badgeText} ${displayConfig.badgeBorder}`}>
+                {displayZone?.badge || displayConfig.defaultBadge}
               </span>
             </div>
             <div className="text-[11px] text-stone-600 font-bold">
@@ -256,7 +254,7 @@ export function IndoorStadiumMap({
             viewBox="0 0 710 720"
             className="w-full h-auto select-none block mx-auto"
             style={{ shapeRendering: 'geometricPrecision' }}
-            aria-label="Indoor Stadium Seating Chart"
+            aria-label="Pandit Dindayal Upadhyay Indoor Stadium Seating Chart"
             role="region"
           >
             <defs>

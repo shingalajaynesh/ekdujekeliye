@@ -138,7 +138,7 @@ export function GuinnessCountdownTimer({
           {/* Live Countdown Display */}
           {timeLeft.isComplete ? (
             <div className="p-4 rounded-2xl bg-rose-600 text-white text-center font-bold text-sm sm:text-base shadow-md">
-              🎉 ઐતિહાસિક દિવસ આવી ગયો છે! આજે બપોરે 1:30 વાગ્યે &bull; પંડિત દીનદયાળ ઇન્ડોર સ્ટેડિયમ, અઠવાલાઇન્સ, સુરત
+              🎉 ઐતિહાસિક દિવસ આવી ગયો છે! આજે બપોરે 1:30 વાગ્યે &bull; પંડિત દીનદયાળ ઉપાધ્યાય ઇન્ડોર સ્ટેડિયમ, અઠવાલાઇન્સ, સુરત
             </div>
           ) : (
             <div className="grid grid-cols-4 gap-2 sm:gap-4 md:gap-6 pt-1">
@@ -241,7 +241,7 @@ export function GuinnessCountdownTimer({
           {/* Subtitle with Love Vibe */}
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs sm:text-[13px] text-stone-700 font-medium leading-snug">
-              <strong className="text-rose-900 font-extrabold">3,350 કપલ્સનો ઐતિહાસિક સંગમ</strong> &bull; સુરત ઇન્ડોર સ્ટેડિયમ
+              <strong className="text-rose-900 font-extrabold">3,350 કપલ્સનો ઐતિહાસિક સંગમ</strong> &bull; પંડિત દીનદયાળ ઉપાધ્યાય ઇન્ડોર સ્ટેડિયમ, અઠવાલાઇન્સ, સુરત
             </p>
           </div>
 
