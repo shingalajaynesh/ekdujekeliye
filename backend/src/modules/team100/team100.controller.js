@@ -652,10 +652,13 @@ export const getAmbassadorByCode = async (req, res) => {
     }
 
     const cleanCode = rawCode.toUpperCase();
+    const aliasCode = cleanCode === 'YARRITU' ? 'YARITU' : (cleanCode.startsWith('YARRITU') ? cleanCode.replace('YARRITU', 'YARITU') : cleanCode);
     const member = await Team100Member.findOne({
       $or: [
         { referralCode: new RegExp(`^${cleanCode}$`, 'i') },
-        { 'promoCodes.code': cleanCode }
+        { referralCode: new RegExp(`^${aliasCode}$`, 'i') },
+        { 'promoCodes.code': cleanCode },
+        { 'promoCodes.code': aliasCode }
       ]
     }).lean();
 

@@ -541,11 +541,14 @@ export class RegistrationService {
 
         // 2. If not a tracking link, check Team 100 Member
         if (!trackingLink) {
+          const aliasRefCode = refCode === 'YARRITU' ? 'YARITU' : (refCode.startsWith('YARRITU') ? refCode.replace('YARRITU', 'YARITU') : refCode);
           teamMember = await Team100Member.findOne({
             status: 'ACTIVE',
             $or: [
               { referralCode: refCode },
-              { 'promoCodes.code': refCode }
+              { referralCode: aliasRefCode },
+              { 'promoCodes.code': refCode },
+              { 'promoCodes.code': aliasRefCode }
             ]
           }).lean();
 
@@ -559,7 +562,9 @@ export class RegistrationService {
             const inactiveOrDeleted = await Team100Member.findOne({
               $or: [
                 { referralCode: explicitRef },
-                { 'promoCodes.code': explicitRef }
+                { referralCode: aliasRefCode },
+                { 'promoCodes.code': explicitRef },
+                { 'promoCodes.code': aliasRefCode }
               ]
             }).lean();
             if (inactiveOrDeleted) {
@@ -572,7 +577,7 @@ export class RegistrationService {
           // Verify if selected seating tier is enabled for this ambassador
           if (teamMember && selectedZone) {
             const matchedPromo = (teamMember.promoCodes || []).find(
-              p => p.tierId === selectedZone.id || p.tierPrice === amount || p.code === refCode
+              p => p.tierId === selectedZone.id || p.tierPrice === amount || p.code === refCode || p.code === aliasRefCode
             );
             if (matchedPromo && matchedPromo.isActive === false) {
               isTierActiveForAmbassador = false;
@@ -635,7 +640,9 @@ export class RegistrationService {
       }
     }
 
-    const isExplicitCash = Boolean(data?.paymentMode === 'cash');
+    // Option C: Team 100 Ambassador registrations default to Cash Quota unless explicitly marked online
+    const isTeam100CashQuota = Boolean(teamMember && data?.paymentMode !== 'online' && data?.paymentMode !== 'razorpay');
+    const isExplicitCash = Boolean(data?.paymentMode === 'cash') || isTeam100CashQuota;
     const regStatus = isExplicitCash && teamMember ? (isWithinQuota ? 'approved' : 'pending') : 'pending';
     const isPaymentCaptured = Boolean(isExplicitCash && teamMember && isWithinQuota);
 

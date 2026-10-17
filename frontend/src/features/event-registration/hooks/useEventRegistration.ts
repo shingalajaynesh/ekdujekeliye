@@ -764,6 +764,11 @@ export function useEventRegistration() {
         formData.append('referralCode', referralCode.trim());
       }
 
+      // If user registered via an ambassador referral (and not an online-only tracking link), declare cash quota payment mode
+      if (ambassadorInfo || (referralCode.trim() && !trackingLinkInfo)) {
+        formData.append('paymentMode', 'cash');
+      }
+
       const res = await fetch(`${API_BASE_URL}/api/submit`, {
         method: 'POST',
         body: formData
