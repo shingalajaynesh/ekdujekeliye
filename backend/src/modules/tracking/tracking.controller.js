@@ -379,10 +379,16 @@ export async function getTrackingLinkRegistrations(req, res) {
  */
 export async function resolveTrackingCode(req, res) {
   try {
-    const code = String(req.query.code || '').trim().toUpperCase();
-    if (!code) {
+    const rawCode = String(req.query.code || '').trim().toUpperCase();
+    if (!rawCode) {
       return res.status(400).json({ success: false, error: 'Code is required' });
     }
+
+    const TRACKING_ALIASES = {
+      'JAYDEEPBHAIVEKARIYA': 'JAYDEEP',
+      'JAYDEEPBHAI': 'JAYDEEP'
+    };
+    const code = TRACKING_ALIASES[rawCode] || rawCode;
 
     let link = await TrackingLink.findOne({
       code,
@@ -431,10 +437,16 @@ export async function resolveTrackingCode(req, res) {
  */
 export async function getPublicTrackingStats(req, res) {
   try {
-    const code = String(req.params.code || '').trim().toUpperCase();
-    if (!code) {
+    const rawCode = String(req.params.code || '').trim().toUpperCase();
+    if (!rawCode) {
       return res.status(400).json({ success: false, error: 'Tracking code is required' });
     }
+
+    const TRACKING_ALIASES = {
+      'JAYDEEPBHAIVEKARIYA': 'JAYDEEP',
+      'JAYDEEPBHAI': 'JAYDEEP'
+    };
+    const code = TRACKING_ALIASES[rawCode] || rawCode;
 
     let link = await TrackingLink.findOne({
       code,

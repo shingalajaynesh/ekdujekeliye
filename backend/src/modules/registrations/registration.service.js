@@ -526,8 +526,13 @@ export class RegistrationService {
       try {
         // 1. Check if ref matches an active TrackingLink (Super Admin Online-Only Campaign Links)
         if (explicitRef) {
+          const TRACKING_ALIASES = {
+            'JAYDEEPBHAIVEKARIYA': 'JAYDEEP',
+            'JAYDEEPBHAI': 'JAYDEEP'
+          };
+          const targetTrackingRef = TRACKING_ALIASES[explicitRef] || explicitRef;
           trackingLink = await TrackingLink.findOne({
-            code: explicitRef,
+            code: targetTrackingRef,
             status: 'ACTIVE'
           }).lean();
 
