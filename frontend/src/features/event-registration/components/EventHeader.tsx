@@ -14,7 +14,7 @@ export function EventHeader() {
           </span>
         </Link>
         <Link
-          href="/"
+          href="/#events"
           className="text-xs text-rose-700 hover:text-rose-800 font-bold border border-rose-300 hover:bg-rose-50 px-4 py-2 rounded-xl transition-all"
         >
           ← All Events

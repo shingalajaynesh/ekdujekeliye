@@ -75,22 +75,28 @@ export class RegistrationService {
     const wName = String(wife?.name || wifeName || '').trim();
     const sName = String(surname || '').trim();
 
-    const rawHPhone = String(husband?.phone || phoneNumber || '').trim();
-    const cleanHPhone = rawHPhone.replace(/\D/g, '').slice(-10);
+    const rawHPhone = String(husband?.phone || husband?.mobile || data?.husbandMobile || phoneNumber || '').trim();
+    const cleanHPhone = rawHPhone ? rawHPhone.replace(/\D/g, '').slice(-10) : '';
 
-    const rawWPhone = String(wife?.phone || '').trim();
+    const rawWPhone = String(wife?.phone || wife?.mobile || data?.wifeMobile || '').trim();
     const cleanWPhone = rawWPhone ? rawWPhone.replace(/\D/g, '').slice(-10) : '';
 
-    const hEmail = String(husband?.email || data?.email || '').trim().toLowerCase();
-    const wEmail = String(wife?.email || '').trim().toLowerCase();
+    const hEmail = String(husband?.email || data?.husbandEmail || data?.email || '').trim().toLowerCase();
+    const wEmail = String(wife?.email || data?.wifeEmail || '').trim().toLowerCase();
     const cleanAnniversary = String(anniversaryDate || '').trim();
     const requiresDualContact = program.isMegaEvent === true;
 
-    const contactPref = primaryContact === 'wife' && cleanWPhone ? 'wife' : 'husband';
-    const cleanPhone = contactPref === 'wife' ? cleanWPhone : cleanHPhone;
+    const contactPref = (primaryContact === 'wife' && cleanWPhone) || !cleanHPhone ? 'wife' : 'husband';
+    const cleanPhone = contactPref === 'wife' ? (cleanWPhone || cleanHPhone) : (cleanHPhone || cleanWPhone);
 
     if (!cleanPhone || cleanPhone.length !== 10) {
       const err = new Error('કૃપા કરીને સાચો 10-આંકડાનો મોબાઇલ નંબર દાખલ કરો! (Please enter a valid 10-digit mobile number)');
+      err.status = 400;
+      throw err;
+    }
+
+    if (cleanHPhone && cleanHPhone.length !== 10) {
+      const err = new Error('કૃપા કરીને પતિનો સાચો 10-આંકડાનો મોબાઇલ નંબર દાખલ કરો! (Please enter a valid 10-digit mobile number for husband)');
       err.status = 400;
       throw err;
     }
@@ -105,14 +111,30 @@ export class RegistrationService {
       const validIndianMobile = (value) => /^[6-9]\d{9}$/.test(value);
       const validEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
       const validAnniversary = /^\d{4}-\d{2}-\d{2}$/.test(cleanAnniversary) &&
-        !Number.isNaN(Date.parse(`${cleanAnniversary}T00:00:00Z`)) &&
-        new Date(`${cleanAnniversary}T00:00:00Z`) <= new Date();
-      if (!validIndianMobile(cleanHPhone) || !validIndianMobile(cleanWPhone)) {
-        const err = new Error('Both husband and wife require valid 10-digit Indian mobile numbers for this event.');
+        !Number.isNaN(Date.parse(`${cleanAnniversary}T00:00:00Z`));
+
+      const hasValidHMobile = cleanHPhone && validIndianMobile(cleanHPhone);
+      const hasValidWMobile = cleanWPhone && validIndianMobile(cleanWPhone);
+
+      if (!hasValidHMobile && !hasValidWMobile) {
+        const err = new Error('કૃપા કરીને પતિ અથવા પત્નીમાંથી કોઈ એકનો સાચો 10-આંકડાનો મોબાઇલ નંબર દાખલ કરો! (At least one valid 10-digit Indian mobile number is required).');
         err.status = 400;
-        err.code = 'DUAL_MOBILE_REQUIRED';
+        err.code = 'MOBILE_REQUIRED';
         throw err;
       }
+      if (cleanHPhone && !validIndianMobile(cleanHPhone)) {
+        const err = new Error('Please provide a valid 10-digit Indian mobile number for husband.');
+        err.status = 400;
+        err.code = 'INVALID_HUSBAND_MOBILE';
+        throw err;
+      }
+      if (cleanWPhone && !validIndianMobile(cleanWPhone)) {
+        const err = new Error('Please provide a valid 10-digit Indian mobile number for wife.');
+        err.status = 400;
+        err.code = 'INVALID_WIFE_MOBILE';
+        throw err;
+      }
+
       const hasHEmail = Boolean(hEmail);
       const hasWEmail = Boolean(wEmail);
       if (!hasHEmail && !hasWEmail) {
@@ -134,7 +156,7 @@ export class RegistrationService {
         throw err;
       }
       if (!validAnniversary) {
-        const err = new Error('A valid marriage anniversary date is required and cannot be in the future.');
+        const err = new Error('A valid marriage or upcoming wedding date is required.');
         err.status = 400;
         err.code = 'ANNIVERSARY_DATE_REQUIRED';
         throw err;
@@ -232,19 +254,38 @@ export class RegistrationService {
       }
 
       // 2. Strict Per-event duplicate phone check (1 mobile = 1 entry)
-      const phoneFilter = {
-        $or: [
-          { phoneNumber: cleanPhone },
-          { phoneNumber: `91${cleanPhone}` },
-          { phoneNumber: `+91${cleanPhone}` },
-          ...(requiresDualContact ? [
-            { 'husband.normalizedPhone': { $in: [`+91${cleanHPhone}`, `+91${cleanWPhone}`] } },
-            { 'wife.normalizedPhone': { $in: [`+91${cleanHPhone}`, `+91${cleanWPhone}`] } },
-            { 'husband.normalizedEmail': { $in: [hEmail, wEmail] } },
-            { 'wife.normalizedEmail': { $in: [hEmail, wEmail] } }
-          ] : [])
-        ]
-      };
+      const checkPhones = Array.from(new Set([
+        cleanPhone,
+        `91${cleanPhone}`,
+        `+91${cleanPhone}`,
+        ...(cleanHPhone ? [cleanHPhone, `91${cleanHPhone}`, `+91${cleanHPhone}`] : []),
+        ...(cleanWPhone ? [cleanWPhone, `91${cleanWPhone}`, `+91${cleanWPhone}`] : [])
+      ])).filter(Boolean);
+
+      const checkNormalizedPhones = Array.from(new Set([
+        cleanHPhone ? `+91${cleanHPhone}` : null,
+        cleanWPhone ? `+91${cleanWPhone}` : null
+      ])).filter(Boolean);
+
+      const checkEmails = Array.from(new Set([
+        hEmail || null,
+        wEmail || null
+      ])).filter(Boolean);
+
+      const phoneOr = [
+        { phoneNumber: { $in: checkPhones } },
+        ...(checkNormalizedPhones.length > 0 ? [
+          { 'husband.normalizedPhone': { $in: checkNormalizedPhones } },
+          { 'wife.normalizedPhone': { $in: checkNormalizedPhones } }
+        ] : []),
+        ...(checkEmails.length > 0 ? [
+          { 'husband.normalizedEmail': { $in: checkEmails } },
+          { 'wife.normalizedEmail': { $in: checkEmails } },
+          { email: { $in: checkEmails } }
+        ] : [])
+      ];
+
+      const phoneFilter = { $or: phoneOr };
 
       const existingRegistration = await RegModel.findOne({
         $and: [
@@ -256,13 +297,23 @@ export class RegistrationService {
       });
 
       if (existingRegistration) {
-        const err = new Error(`Already registered for this event date (${existingRegistration.inquiryId}).`);
-        err.status = 400;
-        err.alreadyRegistered = true;
-        err.inquiryId = existingRegistration.inquiryId;
-        err.statusType = existingRegistration.status;
-        err.customerToken = existingRegistration.customerToken;
-        throw err;
+        // If already approved/paid: completely block re-registering
+        if (existingRegistration.status === 'approved' || existingRegistration.payment?.status === 'captured') {
+          const err = new Error(`Already registered with a confirmed pass for this event date (${existingRegistration.inquiryId}).`);
+          err.status = 400;
+          err.alreadyRegistered = true;
+          err.inquiryId = existingRegistration.inquiryId;
+          err.statusType = existingRegistration.status;
+          err.customerToken = existingRegistration.customerToken;
+          throw err;
+        }
+
+        // If previous attempt was pending/unpaid (e.g. abandoned checkout or link change):
+        // Supersede the old abandoned inquiry so the couple can register cleanly with current details!
+        await RegModel.updateOne(
+          { _id: existingRegistration._id },
+          { $set: { status: 'replaced', isDeleted: true, statusNotes: `Superseded by re-registration on ${new Date().toISOString()}` } }
+        );
       }
 
       // 3. Same Couple Duplicate Protection (Same husband + wife + surname on same event)

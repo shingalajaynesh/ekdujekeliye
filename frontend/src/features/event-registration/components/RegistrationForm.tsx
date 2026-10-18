@@ -126,6 +126,16 @@ function CheckBadge({ className = "w-4 h-4 text-rose-600 flex-shrink-0" }: { cla
   );
 }
 
+function cleanPhoneInput(val: string): string {
+  let cleaned = (val || '').replace(/\D/g, '');
+  if (cleaned.length === 11 && cleaned.startsWith('0')) {
+    cleaned = cleaned.slice(1);
+  } else if (cleaned.length === 12 && cleaned.startsWith('91')) {
+    cleaned = cleaned.slice(2);
+  }
+  return cleaned.slice(0, 10);
+}
+
 // ============================================================================
 // 1. MEGA EVENT REGISTRATION FORM (Surat 2026 World Record Couple Seminar)
 // Multi-step funnel from ekdujekeliye_fixed:
@@ -779,12 +789,15 @@ function MegaEventRegistrationForm({
 
               <div>
                 <label className="text-xs font-bold text-stone-700 block mb-1">
-                  Husband&apos;s 10-Digit Mobile Number (પતિનો મોબાઇલ નંબર) *
+                  Husband&apos;s 10-Digit Mobile Number (પતિનો મોબાઇલ નંબર)
                 </label>
                 <input
                   type="tel"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={10}
                   value={husbandMobile}
-                  onChange={(e) => setHusbandMobile(e.target.value)}
+                  onChange={(e) => setHusbandMobile(cleanPhoneInput(e.target.value))}
                   placeholder="e.g. 9825100000"
                   className="w-full bg-white border border-stone-300 focus:border-rose-600 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-3.5 py-2.5 text-sm sm:text-base text-stone-900 outline-none transition-all min-h-[44px]"
                 />
@@ -842,12 +855,15 @@ function MegaEventRegistrationForm({
 
               <div>
                 <label className="text-xs font-bold text-stone-700 block mb-1">
-                  Wife&apos;s 10-Digit Mobile Number (પત્નીનો મોબાઇલ નંબર) *
+                  Wife&apos;s 10-Digit Mobile Number (પત્નીનો મોબાઇલ નંબર)
                 </label>
                 <input
                   type="tel"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={10}
                   value={wifeMobile}
-                  onChange={(e) => setWifeMobile(e.target.value)}
+                  onChange={(e) => setWifeMobile(cleanPhoneInput(e.target.value))}
                   placeholder="e.g. 9825100001"
                   className="w-full bg-white border border-stone-300 focus:border-rose-600 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-3.5 py-2.5 text-sm sm:text-base text-stone-900 outline-none transition-all min-h-[44px]"
                 />
@@ -911,7 +927,7 @@ function MegaEventRegistrationForm({
                 </label>
                 <input
                   type="date"
-                  max={new Date().toISOString().slice(0, 10)}
+                  max="2035-12-31"
                   value={anniversaryDate}
                   onChange={(e) => setAnniversaryDate(e.target.value)}
                   className="w-full bg-white border border-stone-300 focus:border-rose-600 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-3.5 py-2.5 text-sm sm:text-base text-stone-900 outline-none transition-all min-h-[44px]"
@@ -1230,10 +1246,12 @@ function ClassicRegistrationForm({
               </label>
               <input
                 type="tel"
+                inputMode="numeric"
+                pattern="[0-9]*"
                 required
                 maxLength={10}
                 value={phoneNumber}
-                onChange={(e) => setPhoneNumber(e.target.value.replace(/\D/g, ''))}
+                onChange={(e) => setPhoneNumber(cleanPhoneInput(e.target.value))}
                 placeholder="e.g. 9825100000"
                 className="w-full bg-stone-50 border border-stone-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-4 py-3 text-base text-stone-900 outline-none transition-all"
               />

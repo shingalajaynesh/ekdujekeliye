@@ -647,10 +647,32 @@ export function useEventRegistration() {
       return;
     }
 
-    const cleanHMobile = normalizePhone(requiresDualContact ? husbandMobile : phoneNumber);
-    if (!/^\d{10}$/.test(cleanHMobile)) {
-      showError('કૃપા કરીને પતિનો સાચો 10-આંકડાનો મોબાઇલ નંબર દાખલ કરો! (Valid 10-digit mobile for husband required)');
-      return;
+    const cleanHMobile = normalizePhone(husbandMobile);
+    const cleanWMobile = normalizePhone(wifeMobile);
+    const cleanLegacyPhone = normalizePhone(phoneNumber);
+
+    const effectiveHMobile = cleanHMobile || (!requiresDualContact ? cleanLegacyPhone : '');
+    const effectiveWMobile = cleanWMobile;
+
+    if (requiresDualContact) {
+      if (!effectiveHMobile && !effectiveWMobile) {
+        showError('કૃપા કરીને પતિ અથવા પત્નીમાંથી કોઈ એકનો સાચો 10-આંકડાનો મોબાઇલ નંબર દાખલ કરો! (At least one 10-digit mobile number is required)');
+        return;
+      }
+      if (effectiveHMobile && !/^\d{10}$/.test(effectiveHMobile)) {
+        showError('કૃપા કરીને પતિનો સાચો 10-આંકડાનો મોબાઇલ નંબર દાખલ કરો! (Valid 10-digit mobile for husband required)');
+        return;
+      }
+      if (effectiveWMobile && !/^\d{10}$/.test(effectiveWMobile)) {
+        showError('કૃપા કરીને પત્નીનો સાચો 10-આંકડાનો મોબાઇલ નંબર દાખલ કરો! (Valid 10-digit mobile for wife required)');
+        return;
+      }
+    } else {
+      const cleanSinglePhone = effectiveHMobile || cleanLegacyPhone;
+      if (!/^\d{10}$/.test(cleanSinglePhone)) {
+        showError('કૃપા કરીને સાચો 10-આંકડાનો મોબાઇલ નંબર દાખલ કરો! (Valid 10-digit mobile number required)');
+        return;
+      }
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -666,21 +688,14 @@ export function useEventRegistration() {
         showError('કૃપા કરીને પતિનું સાચું ઈમેલ સરનામું દાખલ કરો! (Please enter a valid email for husband)');
         return;
       }
+      if (wEmailClean && !emailRegex.test(wEmailClean)) {
+        showError('કૃપા કરીને પત્નીનું સાચું ઈમેલ સરનામું દાખલ કરો! (Please enter a valid email for wife)');
+        return;
+      }
     }
 
     if (!wifeName.trim()) {
       showError('કૃપા કરીને પત્નીનું નામ દાખલ કરો! (Wife name is required)');
-      return;
-    }
-
-    const cleanWMobile = normalizePhone(wifeMobile || phoneNumber);
-    if (requiresDualContact && !/^\d{10}$/.test(cleanWMobile)) {
-      showError('કૃપા કરીને પત્નીનો સાચો 10-આંકડાનો મોબાઇલ નંબર દાખલ કરો! (Valid 10-digit mobile for wife required)');
-      return;
-    }
-
-    if (requiresDualContact && wEmailClean && !emailRegex.test(wEmailClean)) {
-      showError('કૃપા કરીને પત્નીનું સાચું ઈમેલ સરનામું દાખલ કરો! (Please enter a valid email for wife)');
       return;
     }
 
@@ -698,18 +713,23 @@ export function useEventRegistration() {
     setErrorMessage(null);
 
     try {
-      const effectivePrimaryPhone = requiresDualContact && primaryContact === 'wife' ? cleanWMobile : cleanHMobile;
+      const effectivePrimaryPhone = requiresDualContact
+        ? (primaryContact === 'wife' && effectiveWMobile ? effectiveWMobile : (effectiveHMobile || effectiveWMobile))
+        : (effectiveHMobile || effectiveWMobile || cleanLegacyPhone);
+
+      const effectivePrimaryContact = (primaryContact === 'wife' && effectiveWMobile) || !effectiveHMobile ? 'wife' : 'husband';
+
       const formData = new FormData();
       formData.append('husbandName', husbandName.trim());
-      formData.append('husbandMobile', cleanHMobile);
+      if (effectiveHMobile) formData.append('husbandMobile', effectiveHMobile);
       if (requiresDualContact && hEmailClean) formData.append('husbandEmail', hEmailClean.toLowerCase());
       formData.append('wifeName', wifeName.trim());
-      if (requiresDualContact) formData.append('wifeMobile', cleanWMobile);
+      if (effectiveWMobile) formData.append('wifeMobile', effectiveWMobile);
       if (requiresDualContact && wEmailClean) formData.append('wifeEmail', wEmailClean.toLowerCase());
       formData.append('surname', surname.trim());
       formData.append('phoneNumber', effectivePrimaryPhone);
       if (requiresDualContact) formData.append('anniversaryDate', anniversaryDate);
-      formData.append('primaryContact', requiresDualContact ? primaryContact : 'husband');
+      formData.append('primaryContact', effectivePrimaryContact);
       formData.append('programId', event.id);
       formData.append('whatsappOptIn', whatsappOptIn ? 'true' : 'false');
 
@@ -777,6 +797,11 @@ export function useEventRegistration() {
       const data = await res.json();
       if (!res.ok) {
         if (data.alreadyRegistered && data.inquiryId) {
+          if (data.statusType === 'approved') {
+            toast.success('તમારો પાસ પહેલેથી જ કન્ફર્મ થયેલ છે! (Your pass is already confirmed!)');
+            router.push(`/pass/${data.inquiryId}`);
+            return;
+          }
           router.push(`/payment/${data.inquiryId}`);
           return;
         }
