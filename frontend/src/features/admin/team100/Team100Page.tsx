@@ -63,7 +63,27 @@ const getDirectWhatsAppUrl = (phone?: string): string => {
 };
 
 export const Team100Page: React.FC = () => {
-  const { programs, selectedProgramId: globalProgramId, setActiveSection } = useAdmin();
+  const { programs, selectedProgramId: globalProgramId, setActiveSection, role, currentUser } = useAdmin();
+
+  const isSuperAdmin = useMemo(() => {
+    if (role === 'superadmin') return true;
+    if (currentUser?.role === 'SUPER_ADMIN') return true;
+    if (typeof window !== 'undefined') {
+      const pathname = window.location.pathname || '';
+      if (
+        pathname.startsWith('/1177/krishna') ||
+        pathname.startsWith('/krishna') ||
+        pathname.startsWith('/super-admin') ||
+        sessionStorage.getItem('superAdminRole') === 'superadmin' ||
+        localStorage.getItem('superAdminRole') === 'superadmin' ||
+        sessionStorage.getItem('edkl_krishna_token') ||
+        localStorage.getItem('edkl_krishna_token')
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }, [role, currentUser]);
 
   const [members, setMembers] = useState<Team100Member[]>([]);
   const [stats, setStats] = useState<Team100Stats>({
@@ -439,7 +459,7 @@ export const Team100Page: React.FC = () => {
       </div>
 
       {/* KPI Stats Overview Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5">
+      <div className={`grid grid-cols-2 md:grid-cols-3 ${isSuperAdmin ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-3.5`}>
         {/* Total Ambassadors */}
         <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-xs relative overflow-hidden">
           <div className="flex items-center justify-between">
@@ -491,26 +511,28 @@ export const Team100Page: React.FC = () => {
           <p className="text-[10px] text-slate-400 mt-1">Cash &amp; confirmed</p>
         </div>
 
-        {/* Total Revenue Generated */}
-        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-xs relative overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">
-              Total Revenue (કુલ આવક)
-            </span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700">
-              <TrendingUpIcon className="w-4 h-4" />
+        {/* Total Revenue Generated (Super Admin / Krishna Only) */}
+        {isSuperAdmin && (
+          <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-xs relative overflow-hidden">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">
+                Total Revenue (કુલ આવક)
+              </span>
+              <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700">
+                <TrendingUpIcon className="w-4 h-4" />
+              </div>
             </div>
+            <div className="mt-2 flex items-baseline gap-1.5 flex-wrap">
+              <span className="text-xl sm:text-2xl font-black text-emerald-800">
+                ₹{totalRevenueSum.toLocaleString('en-IN')}
+              </span>
+            </div>
+            <p className="text-[10px] text-slate-400 mt-1">Ambassador cash &amp; passes</p>
           </div>
-          <div className="mt-2 flex items-baseline gap-1.5 flex-wrap">
-            <span className="text-xl sm:text-2xl font-black text-emerald-800">
-              ₹{totalRevenueSum.toLocaleString('en-IN')}
-            </span>
-          </div>
-          <p className="text-[10px] text-slate-400 mt-1">Ambassador cash &amp; passes</p>
-        </div>
+        )}
 
         {/* Total Allocated Seats Quota */}
-        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-xs relative overflow-hidden col-span-2 md:col-span-1">
+        <div className={`bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-xs relative overflow-hidden ${isSuperAdmin ? 'col-span-2 md:col-span-1' : ''}`}>
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-amber-800 uppercase tracking-wider">
               Seat Quota (Allocated)
@@ -748,10 +770,12 @@ export const Team100Page: React.FC = () => {
                             />
                           </div>
                           <div className="flex items-center justify-between text-[10px]">
-                            <span className="font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200" title="Total Revenue collected via this Ambassador">
-                              ₹{(m.totalRevenue || 0).toLocaleString('en-IN')}
-                            </span>
-                            <span className="text-slate-500">
+                            {isSuperAdmin && (
+                              <span className="font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200" title="Total Revenue collected via this Ambassador">
+                                ₹{(m.totalRevenue || 0).toLocaleString('en-IN')}
+                              </span>
+                            )}
+                            <span className={`text-slate-500 ${!isSuperAdmin ? 'w-full text-right' : ''}`}>
                               Rem: <strong className="text-slate-800">{remaining}</strong>
                             </span>
                           </div>
@@ -1372,13 +1396,17 @@ export const Team100Page: React.FC = () => {
                     {memberCouplesData ? memberCouplesData.summary.pendingCouples : 0}
                   </strong>
                 </div>
-                <div className="h-6 w-px bg-slate-200" />
-                <div>
-                  <span className="text-[10px] font-bold text-emerald-800 block uppercase">Total Revenue (આવક)</span>
-                  <strong className="text-emerald-800 text-sm font-black bg-emerald-100/80 px-2 py-0.5 rounded border border-emerald-200">
-                    ₹{(memberCouplesData ? memberCouplesData.summary.totalRevenue : (selectedMemberForCouples.totalRevenue || 0)).toLocaleString('en-IN')}
-                  </strong>
-                </div>
+                {isSuperAdmin && (
+                  <>
+                    <div className="h-6 w-px bg-slate-200" />
+                    <div>
+                      <span className="text-[10px] font-bold text-emerald-800 block uppercase">Total Revenue (આવક)</span>
+                      <strong className="text-emerald-800 text-sm font-black bg-emerald-100/80 px-2 py-0.5 rounded border border-emerald-200">
+                        ₹{(memberCouplesData ? memberCouplesData.summary.totalRevenue : (selectedMemberForCouples.totalRevenue || 0)).toLocaleString('en-IN')}
+                      </strong>
+                    </div>
+                  </>
+                )}
               </div>
 
               <button
@@ -1493,7 +1521,7 @@ export const Team100Page: React.FC = () => {
                               }`}
                             >
                               {isPaid ? <CheckCircleIcon className="w-3 h-3 text-emerald-600" /> : <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />}
-                              <span>₹{c.amount.toLocaleString('en-IN')} {isPaid ? 'PAID' : 'PENDING'}</span>
+                              <span>{isSuperAdmin && Boolean(c.amount) ? `₹${c.amount.toLocaleString('en-IN')} ` : ''}{isPaid ? 'PAID' : 'PENDING'}</span>
                             </span>
                             <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded border bg-amber-50 border-amber-300 text-amber-950 block text-center whitespace-nowrap shadow-2xs">
                               {c.paymentProvider === 'cash' || c.paymentProvider === 'manual' || (c.paymentProvider === 'razorpay' && !c.promoCode?.startsWith('pay_'))

@@ -54,11 +54,6 @@ export const NORMAL_ADMIN_NAVIGATION: AdminNavItem[] = [
     iconName: 'TrophyIcon'
   },
   {
-    id: 'finance',
-    label: 'Finance & Revenue',
-    iconName: 'DollarSignIcon'
-  },
-  {
     id: 'feedback',
     label: 'Couples Feedback',
     iconName: 'StarIcon'

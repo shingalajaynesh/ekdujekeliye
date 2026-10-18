@@ -105,7 +105,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
 
       switch (item.id) {
         case 'finance':
-          return userFeatures.finance === true;
+          return false; // Strictly restricted to Super Admin (Krishna)
         case 'whatsapp_broadcast':
           return userFeatures.whatsapp_broadcast === true;
         case 'feedback':

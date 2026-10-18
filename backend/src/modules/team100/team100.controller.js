@@ -259,6 +259,7 @@ export const getPublicScoreboard = async (req, res) => {
  */
 export const getTeam100Members = async (req, res) => {
   try {
+    const isSuperAdmin = req.user?.role === 'SUPER_ADMIN';
     const { programId } = req.query;
     const query = programId && programId !== 'all' ? { programId } : {};
 
@@ -306,7 +307,7 @@ export const getTeam100Members = async (req, res) => {
         remainingSeats: Math.max(0, effectiveAllocated - paidCount),
         registeredCount: paidCount,
         inquiriesCount,
-        totalRevenue,
+        totalRevenue: isSuperAdmin ? totalRevenue : undefined,
         progressPercent: effectiveAllocated > 0
           ? Math.min(100, Math.round((paidCount / effectiveAllocated) * 100))
           : 0
@@ -332,7 +333,7 @@ export const getTeam100Members = async (req, res) => {
         totalMembers: ranked.length,
         activeMembers: activeCount,
         totalCouples,
-        totalRevenue,
+        totalRevenue: isSuperAdmin ? totalRevenue : undefined,
         topPerformer: ranked[0] || null
       }
     });
@@ -348,6 +349,7 @@ export const getTeam100Members = async (req, res) => {
  */
 export const getTeam100MemberRegistrations = async (req, res) => {
   try {
+    const isSuperAdmin = req.user?.role === 'SUPER_ADMIN';
     const { id } = req.params;
     const member = await Team100Member.findById(id).lean();
     if (!member) {
@@ -416,8 +418,8 @@ export const getTeam100MemberRegistrations = async (req, res) => {
         husbandPhone: reg.husband?.mobile || reg.phoneNumber || '',
         wifePhone: reg.wife?.mobile || '',
         zoneName: reg.zoneName || 'Standard',
-        zonePrice: reg.zonePrice || 0,
-        amount,
+        zonePrice: isSuperAdmin ? (reg.zonePrice || 0) : undefined,
+        amount: isSuperAdmin ? amount : 0,
         status: reg.status || 'pending',
         paymentStatus: reg.payment?.status || (isPaid ? 'captured' : 'pending'),
         paymentProvider: Boolean(
@@ -445,7 +447,7 @@ export const getTeam100MemberRegistrations = async (req, res) => {
         totalCouples: registrations.length,
         confirmedCouples: confirmedCount,
         pendingCouples: pendingCount,
-        totalRevenue
+        totalRevenue: isSuperAdmin ? totalRevenue : undefined
       },
       registrations: couples
     });

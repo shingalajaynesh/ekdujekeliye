@@ -247,7 +247,7 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
           <Team100Page />
         </div>
       )}
-      {visitedSections.has('finance') && (
+      {role === 'superadmin' && visitedSections.has('finance') && (
         <div className={activeSection === 'finance' ? 'block' : 'hidden'}>
           <FinancePage />
         </div>
