@@ -24,7 +24,8 @@ import {
   WhatsappIcon,
   ExternalLinkIcon,
   TagIcon,
-  TrendingUpIcon
+  TrendingUpIcon,
+  Share2Icon
 } from '../../../components/Icons';
 import { formatToDDMMYYYY } from '../../../utils/dateFormat';
 import toast from 'react-hot-toast';
@@ -623,9 +624,13 @@ export const Team100Page: React.FC = () => {
                   );
                   const heartbeatTierId = heartbeatPromo?.tierId || 'zone-heartbeat';
                   const heartbeatUrl = `${origin}/event/${m.programId || 'prog-25oct-mega-seminar-2026'}?ref=${m.referralCode}&tier=${heartbeatTierId}`;
+                  const trackUrl = `${origin}/track/${encodeURIComponent(m.referralCode)}`;
 
                   const whatsappText = `નમસ્તે, હું ${m.name} (Team 100). એક દુજે કે લિયે વિશ્વ રેકોર્ડ કપલ સેમિનાર (25 Oct) માટે મારી ખાસ હાર્ટબીટ પાસ (₹999) લિંક દ્વારા આપનું રજીસ્ટ્રેશન કરો:\n\n👉 રજીસ્ટ્રેશન ફોર્મ લિંક: ${heartbeatUrl}`;
                   const waUrl = `https://wa.me/?text=${encodeURIComponent(whatsappText)}`;
+
+                  const trackWhatsappText = `નમસ્તે, હું ${m.name} (Team 100). એક દુજે કે લિયે વિશ્વ રેકોર્ડ કપલ સેમિનાર (25 Oct 2026, સુરત) માટે અત્યાર સુધી કેટલા કપલ્સ નોંધાયા તે લાઇવ જોવા માટે અમારું પબ્લિક ટ્રેકિંગ સ્કોરબોર્ડ જુઓ:\n\n📊 લાઇવ ટ્રેકિંગ સ્કોરબોર્ડ: ${trackUrl}\n\n👉 રજીસ્ટ્રેશન ફોર્મ લિંક: ${heartbeatUrl}`;
+                  const trackWaUrl = `https://wa.me/?text=${encodeURIComponent(trackWhatsappText)}`;
 
                   return (
                     <tr key={m._id} className="hover:bg-slate-50/70 transition-colors">
@@ -646,7 +651,7 @@ export const Team100Page: React.FC = () => {
                         </span>
                       </td>
 
-                      {/* Name & Primary ₹999 Tier Link */}
+                      {/* Name & Primary ₹999 Tier Link + Public Track Link */}
                       <td className="py-3.5 px-4">
                         <span className="font-extrabold text-slate-900 block text-sm">{m.name}</span>
                         <div className="mt-1 flex items-center gap-1.5 flex-wrap">
@@ -659,8 +664,29 @@ export const Team100Page: React.FC = () => {
                             <span>₹999 Direct Link</span>
                             <CopyIcon className="w-3 h-3 text-rose-600" />
                           </button>
+                          <a
+                            href={trackUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[10px] font-mono font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-900 px-2 py-0.5 rounded border border-indigo-200 transition-colors cursor-pointer"
+                            title="Open public live tracking scoreboard page"
+                          >
+                            <span>Track Link</span>
+                            <ExternalLinkIcon className="w-2.5 h-2.5 text-indigo-600" />
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => handleCopy(trackUrl, 'Public Track Link')}
+                            className="inline-flex items-center gap-1 text-[10px] font-mono font-bold bg-slate-50 hover:bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded border border-slate-200 transition-colors cursor-pointer"
+                            title="Copy public tracking link"
+                          >
+                            <CopyIcon className="w-2.5 h-2.5" />
+                          </button>
                           {copiedCode === heartbeatUrl && (
-                            <span className="text-[10px] text-emerald-600 font-bold">Copied!</span>
+                            <span className="text-[10px] text-emerald-600 font-bold">Copied Form!</span>
+                          )}
+                          {copiedCode === trackUrl && (
+                            <span className="text-[10px] text-indigo-600 font-bold">Copied Track!</span>
                           )}
                         </div>
                       </td>
@@ -675,16 +701,28 @@ export const Team100Page: React.FC = () => {
                             <PhoneIcon className="w-3 h-3 text-slate-400" />
                             <span>{m.phone}</span>
                           </a>
-                          <a
-                            href={waUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded border border-emerald-200 transition-colors"
-                            title="Share ₹999 pass message via WhatsApp"
-                          >
-                            <WhatsappIcon className="w-3 h-3" />
-                            <span>Share ₹999</span>
-                          </a>
+                          <div className="flex items-center gap-1 flex-wrap">
+                            <a
+                              href={waUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded border border-emerald-200 transition-colors"
+                              title="Share ₹999 pass message via WhatsApp"
+                            >
+                              <WhatsappIcon className="w-3 h-3" />
+                              <span>Share ₹999</span>
+                            </a>
+                            <a
+                              href={trackWaUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-2 py-0.5 rounded border border-indigo-200 transition-colors"
+                              title="Share live tracking scoreboard via WhatsApp"
+                            >
+                              <Share2Icon className="w-3 h-3 text-indigo-600" />
+                              <span>Share Track</span>
+                            </a>
+                          </div>
                         </div>
                       </td>
 
@@ -848,6 +886,53 @@ export const Team100Page: React.FC = () => {
                 <span className="text-[10px] font-black text-rose-800 bg-rose-100 px-2.5 py-0.5 rounded-full border border-rose-200">
                   5 Distinct Tier Links
                 </span>
+              </div>
+
+              {/* Public Live Tracking Scoreboard Link */}
+              <div className="p-3 rounded-xl border border-indigo-200 bg-indigo-50/40 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-indigo-600 animate-pulse" />
+                    <span className="text-xs font-black text-slate-900">પબ્લિક સ્કોરબોર્ડ ટ્રેકિંગ લિંક (Live Tracker)</span>
+                  </div>
+                  <span className="text-[11px] font-mono text-indigo-900 truncate block mt-0.5 select-all">
+                    {`${typeof window !== 'undefined' ? window.location.origin : ''}/track/${encodeURIComponent(selectedMemberForLinks.referralCode)}`}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <a
+                    href={`/track/${encodeURIComponent(selectedMemberForLinks.referralCode)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="p-1.5 bg-white hover:bg-slate-100 border border-indigo-200 text-indigo-900 rounded-lg transition shadow-2xs"
+                    title="Open live scoreboard"
+                  >
+                    <ExternalLinkIcon className="w-3.5 h-3.5" />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const url = `${window.location.origin}/track/${encodeURIComponent(selectedMemberForLinks.referralCode)}`;
+                      handleCopy(url, 'Public Live Tracker Link');
+                    }}
+                    className="px-2 py-1 bg-white hover:bg-slate-100 border border-indigo-200 text-indigo-900 font-bold text-xs rounded-lg transition flex items-center gap-1 shadow-2xs cursor-pointer"
+                    title="Copy tracking link"
+                  >
+                    <CopyIcon className="w-3 h-3" />
+                    <span>Copy</span>
+                  </button>
+                  <a
+                    href={`https://wa.me/?text=${encodeURIComponent(
+                      `નમસ્તે! હું ${selectedMemberForLinks.name} (Team 100). એક દુજે કે લિયે મેગા સેમિનાર 2026 માટે અત્યાર સુધી કેટલા કપલ્સ નોંધાયા તે લાઇવ જોવા માટે અમારું ટ્રેકિંગ સ્કોરબોર્ડ જુઓ:\n\n📊 સ્કોરબોર્ડ: ${typeof window !== 'undefined' ? window.location.origin : ''}/track/${encodeURIComponent(selectedMemberForLinks.referralCode)}`
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="p-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition shadow-2xs"
+                    title="Share scoreboard on WhatsApp"
+                  >
+                    <WhatsappIcon className="w-3.5 h-3.5" />
+                  </a>
+                </div>
               </div>
 
               {/* Individual 5 Tiers */}

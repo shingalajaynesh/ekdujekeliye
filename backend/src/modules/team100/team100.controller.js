@@ -652,7 +652,15 @@ export const getAmbassadorByCode = async (req, res) => {
     }
 
     const cleanCode = rawCode.toUpperCase();
-    const aliasCode = cleanCode === 'YARRITU' ? 'YARITU' : (cleanCode.startsWith('YARRITU') ? cleanCode.replace('YARRITU', 'YARITU') : cleanCode);
+    const AMBASSADOR_ALIASES = {
+      'GJ05': 'YARITU',
+      'GJ-05': 'YARITU',
+      'GJ05YARITU': 'YARITU',
+      'YARRITU': 'YARITU',
+      'JAYDEEPBHAIVEKARIYA': 'JAYDEEP',
+      'JAYDEEPBHAI': 'JAYDEEP'
+    };
+    const aliasCode = AMBASSADOR_ALIASES[cleanCode] || (cleanCode.startsWith('YARRITU') ? cleanCode.replace('YARRITU', 'YARITU') : cleanCode);
     const member = await Team100Member.findOne({
       $or: [
         { referralCode: new RegExp(`^${cleanCode}$`, 'i') },
@@ -675,6 +683,7 @@ export const getAmbassadorByCode = async (req, res) => {
     const memberOr = [
       { team100MemberId: member._id },
       { team100ReferralCode: member.referralCode },
+      { trackingLinkCode: member.referralCode },
       ...(codeList.length > 0 ? [{ 'promoCode.code': { $in: codeList } }] : [])
     ];
 

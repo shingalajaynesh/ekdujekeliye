@@ -54,6 +54,8 @@ export interface PublicTrackingPartner {
   targetPrice: number;
   paymentMode: 'ONLINE_ONLY';
   confirmedCount: number;
+  quota?: number | null;
+  remainingSeats?: number | null;
   totalRevenue: number;
   clickCount: number;
   couples: PublicTrackingMaskedCouple[];

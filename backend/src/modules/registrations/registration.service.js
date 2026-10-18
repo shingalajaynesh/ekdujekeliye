@@ -524,60 +524,65 @@ export class RegistrationService {
     const refCode = explicitRef || String(incomingPromo || '').trim().toUpperCase();
     if (refCode) {
       try {
+        const TRACKING_ALIASES = {
+          'GJ05': 'YARITU',
+          'GJ-05': 'YARITU',
+          'GJ05YARITU': 'YARITU',
+          'YARRITU': 'YARITU',
+          'JAYDEEPBHAIVEKARIYA': 'JAYDEEP',
+          'JAYDEEPBHAI': 'JAYDEEP'
+        };
+
         // 1. Check if ref matches an active TrackingLink (Super Admin Online-Only Campaign Links)
         if (explicitRef) {
-          const TRACKING_ALIASES = {
-            'JAYDEEPBHAIVEKARIYA': 'JAYDEEP',
-            'JAYDEEPBHAI': 'JAYDEEP'
-          };
           const targetTrackingRef = TRACKING_ALIASES[explicitRef] || explicitRef;
           trackingLink = await TrackingLink.findOne({
-            code: targetTrackingRef,
+            $or: [{ code: targetTrackingRef }, { code: explicitRef }],
             status: 'ACTIVE'
           }).lean();
-
-          if (trackingLink) {
-            // Strictly enforce ONLINE ONLY via Razorpay: No cash allowed on tracking links
-            if (data?.paymentMode === 'cash') {
-              throw new Error(`આ ટ્રેકિંગ લિંક (${trackingLink.name}) માટે ફક્ત ઓનલાઇન પેમેન્ટ (Razorpay) માન્ય છે. રોકડ (Cash) સ્વીકાર્ય નથી. કૃપા કરીને ઓનલાઇન પેમેન્ટ દ્વારા રજીસ્ટ્રેશન પૂર્ણ કરો.`);
-            }
-          }
         }
 
-        // 2. If not a tracking link, check Team 100 Member
-        if (!trackingLink) {
-          const aliasRefCode = refCode === 'YARRITU' ? 'YARITU' : (refCode.startsWith('YARRITU') ? refCode.replace('YARRITU', 'YARITU') : refCode);
-          teamMember = await Team100Member.findOne({
-            status: 'ACTIVE',
+        // 2. Check Team 100 Member (both explicit and promo)
+        const aliasRefCode = TRACKING_ALIASES[refCode] || TRACKING_ALIASES[explicitRef] || (refCode.startsWith('YARRITU') ? refCode.replace('YARRITU', 'YARITU') : refCode);
+        
+        teamMember = await Team100Member.findOne({
+          status: 'ACTIVE',
+          $or: [
+            { referralCode: refCode },
+            { referralCode: aliasRefCode },
+            { 'promoCodes.code': refCode },
+            { 'promoCodes.code': aliasRefCode }
+          ]
+        }).lean();
+
+        // Strictly enforce ONLINE ONLY via Razorpay for pure tracking links (non-team member campaigns)
+        if (trackingLink && !teamMember && data?.paymentMode === 'cash') {
+          throw new Error(`આ ટ્રેકિંગ લિંક (${trackingLink.name}) માટે ફક્ત ઓનલાઇન પેમેન્ટ (Razorpay) માન્ય છે. રોકડ (Cash) સ્વીકાર્ય નથી. કૃપા કરીને ઓનલાઇન પેમેન્ટ દ્વારા રજીસ્ટ્રેશન પૂર્ણ કરો.`);
+        }
+
+        // If user submitted an explicit referral code, ensure the ambassador/tracking link exists and is active
+        if (explicitRef && !teamMember && !trackingLink) {
+          const inactiveTracking = await TrackingLink.findOne({
+            $or: [{ code: explicitRef }, { code: TRACKING_ALIASES[explicitRef] || explicitRef }]
+          }).lean();
+          if (inactiveTracking) {
+            throw new Error(`આ ટ્રેકિંગ લિંક હાલમાં નિષ્ક્રિય છે (Tracking link is inactive).`);
+          }
+
+          const inactiveOrDeleted = await Team100Member.findOne({
             $or: [
-              { referralCode: refCode },
+              { referralCode: explicitRef },
               { referralCode: aliasRefCode },
-              { 'promoCodes.code': refCode },
+              { 'promoCodes.code': explicitRef },
               { 'promoCodes.code': aliasRefCode }
             ]
           }).lean();
-
-          // If user submitted an explicit referral code, ensure the ambassador/tracking link exists and is active
-          if (explicitRef && !teamMember) {
-            const inactiveTracking = await TrackingLink.findOne({ code: explicitRef }).lean();
-            if (inactiveTracking) {
-              throw new Error(`આ ટ્રેકિંગ લિંક હાલમાં નિષ્ક્રિય છે (Tracking link is inactive).`);
-            }
-
-            const inactiveOrDeleted = await Team100Member.findOne({
-              $or: [
-                { referralCode: explicitRef },
-                { referralCode: aliasRefCode },
-                { 'promoCodes.code': explicitRef },
-                { 'promoCodes.code': aliasRefCode }
-              ]
-            }).lean();
-            if (inactiveOrDeleted) {
-              throw new Error(`આ એમ્બેસેડર લિંક હાલમાં નિષ્ક્રિય છે (Ambassador referral link is inactive).`);
-            } else {
-              throw new Error(`આ રેફરલ લિંક અમાન્ય અથવા રદ કરેલ છે (Referral link "${explicitRef}" is invalid or has been removed).`);
-            }
+          if (inactiveOrDeleted) {
+            throw new Error(`આ એમ્બેસેડર લિંક હાલમાં નિષ્ક્રિય છે (Ambassador referral link is inactive).`);
+          } else {
+            throw new Error(`આ રેફરલ લિંક અમાન્ય અથવા રદ કરેલ છે (Referral link "${explicitRef}" is invalid or has been removed).`);
           }
+        }
 
           // Verify if selected seating tier is enabled for this ambassador
           if (teamMember && selectedZone) {
@@ -588,7 +593,6 @@ export class RegistrationService {
               isTierActiveForAmbassador = false;
             }
           }
-        }
       } catch (err) {
         if (err.message && (err.message.includes('Ambassador') || err.message.includes('Tracking') || err.message.includes('એમ્બેસેડર') || err.message.includes('ટ્રેકિંગ') || err.message.includes('રેફરલ'))) {
           throw err;
@@ -623,6 +627,7 @@ export class RegistrationService {
         const memberOr = [
           { team100MemberId: teamMember._id },
           { team100ReferralCode: teamMember.referralCode },
+          { trackingLinkCode: teamMember.referralCode },
           ...(memberCodes.length > 0 ? [{ 'promoCode.code': { $in: memberCodes } }] : [])
         ];
         const confirmedCouplesCount = await RegModel.countDocuments({

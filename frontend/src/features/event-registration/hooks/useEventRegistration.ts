@@ -86,8 +86,14 @@ export function useEventRegistration() {
     targetZoneId: string;
     targetZoneName: string;
     targetPrice: number;
-    paymentMode: 'ONLINE_ONLY';
+    paymentMode: string;
+    hasCashQuota?: boolean;
+    allocatedSeats?: number;
+    remainingSeats?: number;
   } | null>(null);
+
+  // Payment Option State: Supports both Team 100 Cash Quota and Razorpay Online Payment
+  const [paymentMethod, setPaymentMethod] = useState<'cash_quota' | 'razorpay'>('cash_quota');
 
   // Promo Code & Coupon State
   const [promoCode, setPromoCode] = useState<string>('');
@@ -148,16 +154,29 @@ export function useEventRegistration() {
       setReferralCode(ref);
       setIsAmbassadorLoading(true);
 
-      // Check TrackingLink first
+      // Check TrackingLink and Ambassador resolution
       fetch(`${API_BASE_URL}/api/public/tracking/resolve?code=${encodeURIComponent(ref)}`)
         .then((res) => res.json())
         .then((trackData) => {
           if (trackData.success && trackData.isTrackingLink && trackData.trackingLink) {
             setTrackingLinkInfo(trackData.trackingLink);
-            setAmbassadorInfo(null);
-            setAmbassadorError(null);
             if (trackData.trackingLink.targetZoneId) {
               setSelectedZoneId(trackData.trackingLink.targetZoneId);
+            }
+            if (trackData.ambassador) {
+              setAmbassadorInfo(trackData.ambassador);
+              setAmbassadorError(null);
+            } else {
+              // Also query ambassador endpoint directly to verify if ambassador exists
+              fetch(`${API_BASE_URL}/api/team100/ambassador/${encodeURIComponent(ref)}`)
+                .then((r) => r.json())
+                .then((ambData) => {
+                  if (ambData.success && ambData.ambassador) {
+                    setAmbassadorInfo(ambData.ambassador);
+                    setAmbassadorError(null);
+                  }
+                })
+                .catch(() => {});
             }
           } else {
             // Not a tracking link, check Team 100 Ambassador
@@ -764,9 +783,18 @@ export function useEventRegistration() {
         formData.append('referralCode', referralCode.trim());
       }
 
-      // If user registered via an ambassador referral (and not an online-only tracking link), declare cash quota payment mode
-      if (ambassadorInfo || (referralCode.trim() && !trackingLinkInfo)) {
+      // Payment mode determination:
+      // Supports BOTH Cash Quota (no online payment needed) and Razorpay Online payment
+      if (ambassadorInfo) {
+        if (paymentMethod === 'razorpay') {
+          formData.append('paymentMode', 'online');
+        } else {
+          formData.append('paymentMode', 'cash');
+        }
+      } else if (referralCode.trim() && !trackingLinkInfo) {
         formData.append('paymentMode', 'cash');
+      } else {
+        formData.append('paymentMode', 'online');
       }
 
       const res = await fetch(`${API_BASE_URL}/api/submit`, {
@@ -869,6 +897,8 @@ export function useEventRegistration() {
     isVerifyingPromo,
     validateAndApply,
     removePromoCode,
+    paymentMethod,
+    setPaymentMethod,
     submitting,
     paymentStatus,
     setPaymentStatus,

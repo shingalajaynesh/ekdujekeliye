@@ -98,6 +98,8 @@ interface RegistrationFormProps {
     paymentMode?: string;
   } | null;
   referralCode?: string;
+  paymentMethod?: 'cash_quota' | 'razorpay';
+  setPaymentMethod?: (v: 'cash_quota' | 'razorpay') => void;
 }
 
 export function RegistrationForm(props: RegistrationFormProps) {
@@ -180,7 +182,9 @@ function MegaEventRegistrationForm({
   removePromoCode,
   ambassadorInfo,
   trackingLinkInfo,
-  referralCode
+  referralCode,
+  paymentMethod = 'cash_quota',
+  setPaymentMethod
 }: RegistrationFormProps) {
   // Check if opened via ambassador / tracking link / specific tier link
   const isDirectTierMode = useMemo(() => {
@@ -1027,6 +1031,81 @@ function MegaEventRegistrationForm({
 
 
 
+          {/* Payment Method Selector for Ambassador Referrals: Cash Quota vs Razorpay Online */}
+          {ambassadorInfo && setPaymentMethod && (
+            <div className="p-4 bg-gradient-to-br from-amber-50/60 via-white to-rose-50/60 border border-amber-200/90 rounded-2xl space-y-3 shadow-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black uppercase tracking-wider text-stone-900 flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-rose-600 animate-pulse" />
+                  ચુકવણી પદ્ધતિ પસંદ કરો (Choose Payment Mode)
+                </span>
+                <span className="text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full border border-amber-300">
+                  Team 100 Option
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {/* 1. Cash Quota Option */}
+                <div
+                  onClick={() => setPaymentMethod('cash_quota')}
+                  className={`p-3 rounded-xl border-2 transition-all cursor-pointer flex flex-col justify-between ${
+                    paymentMethod === 'cash_quota'
+                      ? 'bg-rose-50/80 border-rose-600 shadow-sm ring-1 ring-rose-500/20'
+                      : 'bg-white border-stone-200 hover:border-stone-300'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1 mb-1">
+                    <label className="flex items-center gap-2 cursor-pointer font-bold text-xs sm:text-sm text-stone-900">
+                      <input
+                        type="radio"
+                        name="paymentMethod"
+                        checked={paymentMethod === 'cash_quota'}
+                        onChange={() => setPaymentMethod('cash_quota')}
+                        className="w-4 h-4 text-rose-600 focus:ring-rose-500 border-stone-300 cursor-pointer"
+                      />
+                      <span>રોકડ ક્વોટા (Cash Quota)</span>
+                    </label>
+                    <span className="text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded-md">
+                      Free / Quota
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-stone-600 leading-snug pl-6">
+                    એમ્બેસેડર <span className="font-bold text-stone-800">{ambassadorInfo.name}</span> ના ક્વોટા હેઠળ સીધું કન્ફર્મેશન. ઓનલાઇન ચુકવણી જરૂરી નથી.
+                  </p>
+                </div>
+
+                {/* 2. Razorpay Online Option */}
+                <div
+                  onClick={() => setPaymentMethod('razorpay')}
+                  className={`p-3 rounded-xl border-2 transition-all cursor-pointer flex flex-col justify-between ${
+                    paymentMethod === 'razorpay'
+                      ? 'bg-rose-50/80 border-rose-600 shadow-sm ring-1 ring-rose-500/20'
+                      : 'bg-white border-stone-200 hover:border-stone-300'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1 mb-1">
+                    <label className="flex items-center gap-2 cursor-pointer font-bold text-xs sm:text-sm text-stone-900">
+                      <input
+                        type="radio"
+                        name="paymentMethod"
+                        checked={paymentMethod === 'razorpay'}
+                        onChange={() => setPaymentMethod('razorpay')}
+                        className="w-4 h-4 text-rose-600 focus:ring-rose-500 border-stone-300 cursor-pointer"
+                      />
+                      <span>ઓનલાઇન પેમેન્ટ (Razorpay)</span>
+                    </label>
+                    <span className="text-[10px] font-black uppercase tracking-wider bg-rose-100 text-rose-800 px-1.5 py-0.5 rounded-md">
+                      UPI / Card
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-stone-600 leading-snug pl-6">
+                    ₹{effectiveTierPrice.toLocaleString('en-IN')} Razorpay દ્વારા ઓનલાઇન ચૂકવો અને ત્વરિત ડિજિટલ પાસ મેળવો.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Prominent Error Alert Banner (Bottom - directly above Pay button) */}
           {errorMessage && (
             <div className="p-4 bg-red-50 border-2 border-red-300 text-red-900 text-xs sm:text-sm font-bold rounded-2xl flex items-start gap-3 shadow-xs">
@@ -1045,14 +1124,20 @@ function MegaEventRegistrationForm({
               {submitting ? (
                 <span className="flex items-center gap-2">
                   <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  {ambassadorInfo ? 'Confirming Registration & Allocating Pass...' : 'Opening Razorpay Gateway...'}
+                  {ambassadorInfo && paymentMethod !== 'razorpay'
+                    ? 'Confirming Registration & Allocating Pass...'
+                    : 'Opening Razorpay Gateway...'}
                 </span>
               ) : isEarlyReg ? (
                 <span>Complete Early Registration &rarr;</span>
+              ) : ambassadorInfo ? (
+                paymentMethod === 'razorpay' ? (
+                  <span>Pay ₹{effectiveTierPrice.toLocaleString('en-IN')} via Razorpay &bull; Confirm Couple Pass &rarr;</span>
+                ) : (
+                  <span>Confirm Couple Pass (Cash Quota) &rarr;</span>
+                )
               ) : trackingLinkInfo ? (
                 <span>Pay ₹{effectiveTierPrice.toLocaleString('en-IN')} via Razorpay &bull; Confirm Couple Pass &rarr;</span>
-              ) : (ambassadorInfo) ? (
-                <span>Confirm Couple Pass (Cash Quota) &rarr;</span>
               ) : (
                 <span>Pay ₹{effectiveTierPrice.toLocaleString('en-IN')} via Razorpay &bull; Confirm Couple Pass &rarr;</span>
               )}
@@ -1076,7 +1161,7 @@ function MegaEventRegistrationForm({
               100% Encrypted &amp; Secure
             </span>
             <span>&bull;</span>
-            <span>{ambassadorInfo ? 'Team 100 Authorized Cash Quota' : 'Official Razorpay Gateway'}</span>
+            <span>{ambassadorInfo && paymentMethod !== 'razorpay' ? 'Team 100 Authorized Cash Quota' : 'Official Razorpay Gateway'}</span>
             <span>&bull;</span>
             <span>Instant Digital Pass</span>
           </div>
@@ -1117,7 +1202,9 @@ function ClassicRegistrationForm({
   validateAndApply,
   removePromoCode,
   ambassadorInfo,
-  referralCode
+  referralCode,
+  paymentMethod,
+  setPaymentMethod
 }: RegistrationFormProps) {
   const effectivePrice = Math.max(0, price - (discountAmount || 0));
   const isDirectTierMode = useMemo(() => {
