@@ -219,19 +219,16 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
     }
   }, [loadingPrograms, viewMode]);
 
-  // Debounced search effect
+  // Search effect (debounced once upstream at the input bar for 250ms)
   const isFirstRender = useRef(true);
   useEffect(() => {
     if (isFirstRender.current) {
       isFirstRender.current = false;
       return;
     }
-    const timer = setTimeout(() => {
-      if (viewMode === 'all') {
-        fetchList(1);
-      }
-    }, 350);
-    return () => clearTimeout(timer);
+    if (viewMode === 'all') {
+      fetchList(1);
+    }
   }, [searchQuery]);
 
   // Silent 20-second live polling for gate attendance synchronization across devices

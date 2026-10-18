@@ -15,11 +15,19 @@ export function StickyBottomBar({
   programs,
   scrollToEvents
 }: StickyBottomBarProps) {
-  const currentPrice = programs.length > 0 && programs[0].price !== undefined ? programs[0].price : 1500;
+  const targetProgram = programs.find((p) => p.isRecordAttempt || p.isGuinnessAttempt || p.isMegaEvent || p.slug === 'couple-seminar-25-october-2026') || programs[0];
+
+  const publicAvailableZones = targetProgram?.hasZones && targetProgram.zones
+    ? targetProgram.zones.filter((z) => !z.id.includes('heartbeat') && z.price !== 999)
+    : [];
+
+  const currentPrice = publicAvailableZones.length > 0
+    ? Math.min(...publicAvailableZones.map((z) => z.price))
+    : (targetProgram?.price && targetProgram.price !== 999 ? targetProgram.price : 1499);
 
   return (
     <div
-      className={`md:hidden fixed bottom-0 left-0 right-0 z-40 px-4 pt-3 pb-safe bg-white/95 backdrop-blur-xl border-t border-stone-200/90 shadow-2xl flex items-center justify-between gap-3 transition-all duration-300 transform ${
+      className={`md:hidden fixed bottom-0 left-0 right-0 z-40 px-4 pt-3 pb-safe bg-white/95 backdrop-blur-xl border-t border-stone-200/90 shadow-2xl flex items-center justify-between gap-3 transition-all duration-300 transform gpu-layer ${
         showStickyBar ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-0 pointer-events-none'
       }`}
     >
@@ -29,6 +37,7 @@ export function StickyBottomBar({
           <span className="px-1.5 py-0.2 bg-rose-50 text-rose-700 text-[9px] font-bold rounded-md border border-rose-200">2 Persons</span>
         </div>
         <div className="flex items-baseline gap-1">
+          <span className="text-[10px] text-stone-500 font-semibold uppercase">From</span>
           <span className="text-lg font-extrabold text-stone-900 leading-tight">
             ₹{currentPrice.toLocaleString('en-IN')}
           </span>

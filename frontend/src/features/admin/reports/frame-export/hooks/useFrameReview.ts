@@ -102,8 +102,8 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
       clearFrameImageMemoryCache();
       const res = await registrationsApi.getSubmissions({
         programId: selectedProgramId !== 'all' ? selectedProgramId : undefined,
-        limit: 5000,
-        _t: Date.now()
+        limit: 3000,
+        photo: 'uploaded'
       });
 
       const selectedProg = programsRef.current.find((p) => p.id === selectedProgramId);

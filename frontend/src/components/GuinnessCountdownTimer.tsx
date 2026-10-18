@@ -46,7 +46,7 @@ function SparkleStarIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) 
   );
 }
 
-export function GuinnessCountdownTimer({
+function GuinnessCountdownTimerBase({
   variant = 'hero',
   className = '',
   targetIso = DEFAULT_TARGET_ISO,
@@ -390,3 +390,6 @@ export function GuinnessCountdownTimer({
     </div>
   );
 }
+
+export const GuinnessCountdownTimer = React.memo(GuinnessCountdownTimerBase);
+

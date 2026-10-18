@@ -98,8 +98,8 @@ export function usePublicHome() {
     const loadData = async () => {
       try {
         const [eventsRes, configRes] = await Promise.allSettled([
-          fetch(`${API_BASE_URL}/api/public/home?t=${Date.now()}`, { cache: 'no-store' }),
-          fetch(`${API_BASE_URL}/api/config/public?t=${Date.now()}`, { cache: 'no-store' })
+          fetch(`${API_BASE_URL}/api/public/home`),
+          fetch(`${API_BASE_URL}/api/config/public`)
         ]);
 
         if (!isMounted) return;
@@ -119,8 +119,8 @@ export function usePublicHome() {
         // Direct backend fallback if proxy rewrite was unavailable or failed
         if (!data) {
           try {
-            const fallbackUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001') + `/api/public/home?t=${Date.now()}`;
-            const directRes = await fetch(fallbackUrl, { cache: 'no-store' });
+            const fallbackUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001') + '/api/public/home';
+            const directRes = await fetch(fallbackUrl);
             if (directRes.ok) {
               data = await directRes.json();
             }

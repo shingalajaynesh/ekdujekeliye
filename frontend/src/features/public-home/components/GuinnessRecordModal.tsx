@@ -71,9 +71,13 @@ export function GuinnessRecordModal({ isOpen, onClose, event }: GuinnessRecordMo
     ? event.recordAttemptLogoUrl
     : '';
 
-  const lowestPrice = event?.zones && event.zones.length > 0
-    ? Math.min(...event.zones.map((z) => z.price))
-    : (event?.price || 999);
+  const publicAvailableZones = event?.zones && event.zones.length > 0
+    ? event.zones.filter((z) => !z.id.includes('heartbeat') && z.price !== 999)
+    : [];
+
+  const lowestPrice = publicAvailableZones.length > 0
+    ? Math.min(...publicAvailableZones.map((z) => z.price))
+    : (event?.price && event.price !== 999 ? event.price : 1499);
 
   const modalContent = (
     <div
@@ -224,8 +228,11 @@ export function GuinnessRecordModal({ isOpen, onClose, event }: GuinnessRecordMo
               <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 bg-white border border-stone-300 rounded-lg font-bold text-stone-900">
                 Warm Hug <strong className="text-rose-600">₹1,499</strong>
               </span>
-              <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 bg-white border border-stone-300 rounded-lg font-bold text-stone-900">
-                Heartbeat <strong className="text-rose-600">₹999</strong>
+              <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 bg-stone-100 border border-stone-200 rounded-lg font-semibold text-stone-500">
+                <span className="line-through opacity-70">Heartbeat</span> <span className="line-through text-stone-400">₹999</span>
+                <span className="ml-1 text-[9px] font-extrabold text-rose-700 bg-rose-50 px-1 py-0.2 rounded border border-rose-200">
+                  Housefull
+                </span>
               </span>
             </div>
           </div>

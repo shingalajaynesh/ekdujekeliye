@@ -69,24 +69,39 @@ export function useScanProcessor({
     const savedPass = sessionStorage.getItem('staffPassword') || sessionStorage.getItem('adminPassword') || '';
     const currentSeq = sequenceRef.current++;
 
-    const res = await fetch(`${API_BASE_URL}/api/admin/scanner/scan`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${savedPass}`
-      },
-      body: JSON.stringify({
-        qrToken,
-        eventId: activeEventId,
-        deviceId,
-        deviceSequence: currentSeq,
-        scannedAtDevice: new Date().toISOString()
-      })
-    });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 3500);
+
+    let res: Response;
+    try {
+      res = await fetch(`${API_BASE_URL}/api/admin/scanner/scan`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${savedPass}`
+        },
+        body: JSON.stringify({
+          qrToken,
+          eventId: activeEventId,
+          deviceId,
+          deviceSequence: currentSeq,
+          scannedAtDevice: new Date().toISOString()
+        }),
+        signal: controller.signal
+      });
+    } catch (fetchErr: any) {
+      // Re-throw so handleQrDetected can failover to offline cryptographic check
+      throw fetchErr;
+    } finally {
+      clearTimeout(timeoutId);
+    }
 
     const data = await res.json().catch(() => ({ error: 'Invalid server response' }));
 
     if (!res.ok) {
+      if (res.status >= 500 && preparedEvent?.publicKey?.publicKeySpkiBase64) {
+        throw new Error(`Server returned ${res.status}`);
+      }
       playScanFeedback('INVALID');
       setLatestResult({
         type: 'INVALID_SIGNATURE',
@@ -123,7 +138,11 @@ export function useScanProcessor({
         scannedByOperator: data.scannedByOperator || 'Gate Staff',
         timestamp: new Date().toLocaleTimeString()
       });
-      fetchServerStats();
+      if (data.liveStats) {
+        setServerStats(data.liveStats);
+      } else {
+        fetchServerStats();
+      }
     } else if (data.result === 'ALREADY_SCANNED') {
       playScanFeedback('ALREADY_SCANNED');
       setLatestResult({
@@ -309,7 +328,18 @@ export function useScanProcessor({
   const handleQrDetected = useCallback(async (rawQrToken: string) => {
     try {
       if (isOnline) {
-        await processOnlineScan(rawQrToken);
+        try {
+          await processOnlineScan(rawQrToken);
+          return;
+        } catch (netErr: any) {
+          // If 4G network drops, times out, or returns 5xx at the gate, fail open to cryptographic offline validation
+          if (preparedEvent?.publicKey?.publicKeySpkiBase64) {
+            console.warn('[Scanner] Network error during scan, failing over to offline Ed25519 validation:', netErr?.message);
+            await processOfflineScan(rawQrToken);
+            return;
+          }
+          throw netErr;
+        }
       } else {
         await processOfflineScan(rawQrToken);
       }
@@ -325,7 +355,7 @@ export function useScanProcessor({
         timestamp: new Date().toLocaleTimeString()
       });
     }
-  }, [isOnline, processOnlineScan, processOfflineScan, deviceId]);
+  }, [isOnline, processOnlineScan, processOfflineScan, deviceId, preparedEvent]);
 
   const handleManualSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -371,7 +401,11 @@ export function useScanProcessor({
           timestamp: new Date().toLocaleTimeString()
         });
         setManualCode('');
-        fetchServerStats();
+        if (data.liveStats) {
+          setServerStats(data.liveStats);
+        } else {
+          fetchServerStats();
+        }
       } else if (data.result === 'ALREADY_SCANNED') {
         playScanFeedback('ALREADY_SCANNED');
         setLatestResult({

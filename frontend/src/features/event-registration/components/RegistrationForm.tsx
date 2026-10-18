@@ -1,6 +1,6 @@
 'use client';
 
-import React, { ChangeEvent, FormEvent, RefObject, useState, useMemo, useEffect } from 'react';
+import React, { ChangeEvent, FormEvent, RefObject, useState, useMemo, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import {
   CameraIcon,
@@ -135,6 +135,74 @@ function cleanPhoneInput(val: string): string {
   }
   return cleaned.slice(0, 10);
 }
+
+// ============================================================================
+// HIGH-PERFORMANCE BUFFERED FORM INPUT (Zero Keystroke Lag on Mobile/4G)
+// ============================================================================
+interface FastBufferedInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange'> {
+  value: string;
+  onCommit: (val: string) => void;
+  formatter?: (val: string) => string;
+}
+
+const FastBufferedInput = React.memo(function FastBufferedInput({
+  value,
+  onCommit,
+  formatter,
+  type = 'text',
+  className,
+  placeholder,
+  ...rest
+}: FastBufferedInputProps) {
+  const [localVal, setLocalVal] = useState(value);
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const isFocusedRef = useRef(false);
+
+  useEffect(() => {
+    if (!isFocusedRef.current) {
+      setLocalVal(value);
+    }
+  }, [value]);
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    let nextVal = e.target.value;
+    if (formatter) nextVal = formatter(nextVal);
+    setLocalVal(nextVal);
+
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => {
+      onCommit(nextVal);
+    }, 250);
+  };
+
+  const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
+    isFocusedRef.current = true;
+    rest.onFocus?.(e);
+  };
+
+  const handleBlur = (e: React.FocusEvent<HTMLInputElement>) => {
+    isFocusedRef.current = false;
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    onCommit(localVal);
+    rest.onBlur?.(e);
+  };
+
+  return (
+    <input
+      type={type}
+      value={localVal}
+      onChange={handleChange}
+      onFocus={handleFocus}
+      onBlur={handleBlur}
+      placeholder={placeholder}
+      className={className}
+      {...rest}
+    />
+  );
+});
 
 // ============================================================================
 // 1. MEGA EVENT REGISTRATION FORM (Surat 2026 World Record Couple Seminar)
@@ -778,10 +846,10 @@ function MegaEventRegistrationForm({
                 <label className="text-xs font-bold text-stone-700 block mb-1">
                   Husband&apos;s Name (પતિનું નામ) *
                 </label>
-                <input
+                <FastBufferedInput
                   type="text"
                   value={husbandName}
-                  onChange={(e) => setHusbandName(e.target.value)}
+                  onCommit={setHusbandName}
                   placeholder="e.g. Ramesh Patel"
                   className="w-full bg-white border border-stone-300 focus:border-rose-600 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-3.5 py-2.5 text-sm sm:text-base text-stone-900 outline-none transition-all min-h-[44px]"
                 />
@@ -791,13 +859,14 @@ function MegaEventRegistrationForm({
                 <label className="text-xs font-bold text-stone-700 block mb-1">
                   Husband&apos;s 10-Digit Mobile Number (પતિનો મોબાઇલ નંબર)
                 </label>
-                <input
+                <FastBufferedInput
                   type="tel"
                   inputMode="numeric"
                   pattern="[0-9]*"
                   maxLength={10}
                   value={husbandMobile}
-                  onChange={(e) => setHusbandMobile(cleanPhoneInput(e.target.value))}
+                  onCommit={setHusbandMobile}
+                  formatter={cleanPhoneInput}
                   placeholder="e.g. 9825100000"
                   className="w-full bg-white border border-stone-300 focus:border-rose-600 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-3.5 py-2.5 text-sm sm:text-base text-stone-900 outline-none transition-all min-h-[44px]"
                 />
@@ -815,10 +884,10 @@ function MegaEventRegistrationForm({
                     {wifeEmail.trim() ? 'Optional (વૈકલ્પિક)' : 'Any 1 Email Required *'}
                   </span>
                 </label>
-                <input
+                <FastBufferedInput
                   type="email"
                   value={husbandEmail}
-                  onChange={(e) => setHusbandEmail(e.target.value)}
+                  onCommit={setHusbandEmail}
                   placeholder="e.g. ramesh@example.com"
                   className="w-full bg-white border border-stone-300 focus:border-rose-600 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-3.5 py-2.5 text-sm sm:text-base text-stone-900 outline-none transition-all min-h-[44px]"
                 />
@@ -844,10 +913,10 @@ function MegaEventRegistrationForm({
                 <label className="text-xs font-bold text-stone-700 block mb-1">
                   Wife&apos;s Name (પત્નીનું નામ) *
                 </label>
-                <input
+                <FastBufferedInput
                   type="text"
                   value={wifeName}
-                  onChange={(e) => setWifeName(e.target.value)}
+                  onCommit={setWifeName}
                   placeholder="e.g. Geeta Patel"
                   className="w-full bg-white border border-stone-300 focus:border-rose-600 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-3.5 py-2.5 text-sm sm:text-base text-stone-900 outline-none transition-all min-h-[44px]"
                 />
@@ -857,13 +926,14 @@ function MegaEventRegistrationForm({
                 <label className="text-xs font-bold text-stone-700 block mb-1">
                   Wife&apos;s 10-Digit Mobile Number (પત્નીનો મોબાઇલ નંબર)
                 </label>
-                <input
+                <FastBufferedInput
                   type="tel"
                   inputMode="numeric"
                   pattern="[0-9]*"
                   maxLength={10}
                   value={wifeMobile}
-                  onChange={(e) => setWifeMobile(cleanPhoneInput(e.target.value))}
+                  onCommit={setWifeMobile}
+                  formatter={cleanPhoneInput}
                   placeholder="e.g. 9825100001"
                   className="w-full bg-white border border-stone-300 focus:border-rose-600 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-3.5 py-2.5 text-sm sm:text-base text-stone-900 outline-none transition-all min-h-[44px]"
                 />
@@ -881,10 +951,10 @@ function MegaEventRegistrationForm({
                     {husbandEmail.trim() ? 'Optional (વૈકલ્પિક)' : 'Any 1 Email Required *'}
                   </span>
                 </label>
-                <input
+                <FastBufferedInput
                   type="email"
                   value={wifeEmail}
-                  onChange={(e) => setWifeEmail(e.target.value)}
+                  onCommit={setWifeEmail}
                   placeholder="e.g. geeta@example.com"
                   className="w-full bg-white border border-stone-300 focus:border-rose-600 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-3.5 py-2.5 text-sm sm:text-base text-stone-900 outline-none transition-all min-h-[44px]"
                 />
@@ -912,10 +982,10 @@ function MegaEventRegistrationForm({
                 <label className="text-xs font-bold text-stone-700 block mb-1">
                   Family Surname (અટક) *
                 </label>
-                <input
+                <FastBufferedInput
                   type="text"
                   value={surname}
-                  onChange={(e) => setSurname(e.target.value)}
+                  onCommit={setSurname}
                   placeholder="e.g. Patel"
                   className="w-full bg-white border border-stone-300 focus:border-rose-600 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-3.5 py-2.5 text-sm sm:text-base text-stone-900 outline-none transition-all min-h-[44px]"
                 />
@@ -1200,11 +1270,11 @@ function ClassicRegistrationForm({
               <label className="text-xs font-bold text-stone-700 block mb-1.5">
                 Husband&apos;s Name (પતિનું નામ) *
               </label>
-              <input
+              <FastBufferedInput
                 type="text"
                 required
                 value={husbandName}
-                onChange={(e) => setHusbandName(e.target.value)}
+                onCommit={setHusbandName}
                 placeholder="e.g. Ramesh Patel"
                 className="w-full bg-stone-50 border border-stone-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-4 py-3 text-base text-stone-900 outline-none transition-all"
               />
@@ -1214,11 +1284,11 @@ function ClassicRegistrationForm({
               <label className="text-xs font-bold text-stone-700 block mb-1.5">
                 Wife&apos;s Name (પત્નીનું નામ) *
               </label>
-              <input
+              <FastBufferedInput
                 type="text"
                 required
                 value={wifeName}
-                onChange={(e) => setWifeName(e.target.value)}
+                onCommit={setWifeName}
                 placeholder="e.g. Geeta Patel"
                 className="w-full bg-stone-50 border border-stone-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-4 py-3 text-base text-stone-900 outline-none transition-all"
               />
@@ -1230,11 +1300,11 @@ function ClassicRegistrationForm({
               <label className="text-xs font-bold text-stone-700 block mb-1.5">
                 Family Surname (અટક) *
               </label>
-              <input
+              <FastBufferedInput
                 type="text"
                 required
                 value={surname}
-                onChange={(e) => setSurname(e.target.value)}
+                onCommit={setSurname}
                 placeholder="e.g. Patel"
                 className="w-full bg-stone-50 border border-stone-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-4 py-3 text-base text-stone-900 outline-none transition-all"
               />
@@ -1244,14 +1314,15 @@ function ClassicRegistrationForm({
               <label className="text-xs font-bold text-stone-700 block mb-1.5">
                 10-Digit Mobile Number (મોબાઇલ નંબર) *
               </label>
-              <input
+              <FastBufferedInput
                 type="tel"
                 inputMode="numeric"
                 pattern="[0-9]*"
                 required
                 maxLength={10}
                 value={phoneNumber}
-                onChange={(e) => setPhoneNumber(cleanPhoneInput(e.target.value))}
+                onCommit={setPhoneNumber}
+                formatter={cleanPhoneInput}
                 placeholder="e.g. 9825100000"
                 className="w-full bg-stone-50 border border-stone-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-4 py-3 text-base text-stone-900 outline-none transition-all"
               />

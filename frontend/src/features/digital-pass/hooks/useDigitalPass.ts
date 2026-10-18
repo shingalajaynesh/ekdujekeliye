@@ -16,8 +16,20 @@ export function useDigitalPass() {
   const decoded = decodeURIComponent(rawInquiryId).trim();
   const inquiryId = decoded.split('?')[0].split('&')[0].trim().toUpperCase();
 
-  const [pass, setPass] = useState<PassData | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  // Instant SWR state: Load pass from localStorage immediately if available (0ms load at stadium gate)
+  const [pass, setPass] = useState<PassData | null>(() => {
+    if (typeof window !== 'undefined' && inquiryId) {
+      const cached = safeLocalStorage.getItem(`edkl_pass_${inquiryId.toLowerCase()}`);
+      if (cached) {
+        try {
+          const parsed = JSON.parse(cached);
+          if (parsed && (parsed.inquiryId || parsed.passId)) return parsed;
+        } catch (_) {}
+      }
+    }
+    return null;
+  });
+  const [loading, setLoading] = useState<boolean>(() => !pass);
   const [error, setError] = useState<string | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
 
@@ -31,11 +43,30 @@ export function useDigitalPass() {
     (/iPad|iPhone|iPod/.test(navigator.userAgent || '') ||
       (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 
+  // Instantly generate QR code if pass is preloaded from cache
+  useEffect(() => {
+    if (pass?.qrToken && !qrDataUrl) {
+      QRCode.toDataURL(pass.qrToken, {
+        width: 480,
+        margin: 2,
+        color: {
+          dark: '#000000',
+          light: '#ffffff'
+        },
+        errorCorrectionLevel: 'M'
+      }).then((url) => {
+        setQrDataUrl(url);
+      }).catch(() => {});
+    }
+  }, [pass?.qrToken, qrDataUrl]);
+
   const loadPass = useCallback(async () => {
     if (!inquiryId) return;
 
     try {
-      setLoading(true);
+      if (!pass) {
+        setLoading(true);
+      }
       setError(null);
 
       const searchParams = typeof window !== 'undefined' ? window.location.search : '';
@@ -85,6 +116,7 @@ export function useDigitalPass() {
       }
 
       setPass(data);
+      safeLocalStorage.setItem(`edkl_pass_${(data.inquiryId || inquiryId).toLowerCase()}`, JSON.stringify(data));
       trackViewPass({
         inquiry_id: data.inquiryId || inquiryId,
         event_id: data.programId || data.eventId,
@@ -111,7 +143,10 @@ export function useDigitalPass() {
         setQrDataUrl(url);
       }
     } catch (err: any) {
-      setError(err.message || 'Failed to load pass.');
+      // If network fails (e.g. offline on 4G in stadium), preserve previously cached pass seamlessly
+      if (!pass) {
+        setError(err.message || 'Failed to load pass.');
+      }
     } finally {
       setLoading(false);
     }

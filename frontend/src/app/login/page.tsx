@@ -356,7 +356,7 @@ function LoginContent() {
       {/* Header Logo */}
       <div className="sm:mx-auto sm:w-full sm:max-w-md z-10 text-center space-y-2">
         <Link href="/" className="inline-flex items-center gap-2.5 group">
-          <Image src="/logo.png" alt="Ek Duje Ke Liye Logo" width={44} height={44} className="h-11 w-auto object-contain transition-transform group-hover:scale-105" />
+          <Image src="/logo.png" alt="Ek Duje Ke Liye Logo" width={44} height={44} style={{ width: 'auto' }} className="h-11 w-auto object-contain transition-transform group-hover:scale-105" />
           <span className="font-black text-slate-900 text-lg tracking-tight">
             Ek Duje Ke Liye
           </span>

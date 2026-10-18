@@ -11,6 +11,7 @@ import {
 import { ManishVoicePlayer } from './ManishVoicePlayer';
 import { GuinnessCountdownTimer } from '../../../components/GuinnessCountdownTimer';
 import { WorldRecordSealIcon } from '../../../components/WorldRecordSealIcon';
+import { safeSessionStorage } from '../../../utils/safeStorage';
 
 interface HeroSectionProps {
   scrollToEvents: (e?: React.MouseEvent) => void;
@@ -65,6 +66,33 @@ export function HeroSection({ scrollToEvents }: HeroSectionProps) {
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-3 sm:gap-4 pt-1 w-full sm:w-auto">
             <Link
               href="/event/couple-seminar-25-october-2026"
+              prefetch={true}
+              onMouseEnter={() => {
+                if (typeof window === 'undefined') return;
+                const cached = safeSessionStorage.getItem('edkl_events');
+                if (cached) {
+                  try {
+                    const list = JSON.parse(cached);
+                    const mega = list.find((p: any) => p.slug === 'couple-seminar-25-october-2026' || p.isMegaEvent);
+                    if (mega) {
+                      safeSessionStorage.setItem('edkl_event_couple-seminar-25-october-2026', JSON.stringify(mega));
+                    }
+                  } catch (_) {}
+                }
+              }}
+              onTouchStart={() => {
+                if (typeof window === 'undefined') return;
+                const cached = safeSessionStorage.getItem('edkl_events');
+                if (cached) {
+                  try {
+                    const list = JSON.parse(cached);
+                    const mega = list.find((p: any) => p.slug === 'couple-seminar-25-october-2026' || p.isMegaEvent);
+                    if (mega) {
+                      safeSessionStorage.setItem('edkl_event_couple-seminar-25-october-2026', JSON.stringify(mega));
+                    }
+                  } catch (_) {}
+                }
+              }}
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 sm:px-8 py-3.5 sm:py-4 min-h-[48px] bg-rose-600 hover:bg-rose-700 text-white font-extrabold rounded-2xl transition-all shadow-xl shadow-rose-600/25 text-xs sm:text-sm uppercase tracking-wider transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer text-center"
             >
               <TicketIcon className="w-4 h-4 flex-shrink-0" />

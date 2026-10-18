@@ -63,6 +63,21 @@ export const RegistrationsFilterBar: React.FC<RegistrationsFilterBarProps> = ({
   setPageSize,
   isStaff = false
 }) => {
+  const [localQuery, setLocalQuery] = React.useState(searchQuery);
+
+  React.useEffect(() => {
+    setLocalQuery(searchQuery);
+  }, [searchQuery]);
+
+  React.useEffect(() => {
+    const timer = setTimeout(() => {
+      if (localQuery !== searchQuery) {
+        setSearchQuery(localQuery);
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [localQuery, searchQuery, setSearchQuery]);
+
   const hasActiveFilters = Boolean(
     (statusFilter && statusFilter !== 'all') ||
     (paymentFilter && paymentFilter !== 'all') ||
@@ -73,10 +88,11 @@ export const RegistrationsFilterBar: React.FC<RegistrationsFilterBarProps> = ({
     (dateRangeFilter && dateRangeFilter !== 'all') ||
     startDateFilter ||
     endDateFilter ||
-    searchQuery
+    localQuery
   );
 
   const handleClearAllFilters = () => {
+    setLocalQuery('');
     setSearchQuery('');
     setStatusFilter('all');
     setPaymentFilter('all');
@@ -96,14 +112,22 @@ export const RegistrationsFilterBar: React.FC<RegistrationsFilterBarProps> = ({
           <SearchIcon className="w-4 h-4 text-stone-500 flex-shrink-0 mr-2 sm:mr-3" />
           <input
             type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by token ID, name, or phone..."
+            value={localQuery}
+            onChange={(e) => setLocalQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                setSearchQuery(localQuery);
+              }
+            }}
+            placeholder="Search by name, husband/wife mobile, email, or token ID..."
             className="w-full min-w-0 bg-transparent border-none text-stone-900 placeholder-stone-400 focus:outline-none text-xs sm:text-sm font-medium"
           />
-          {searchQuery && (
+          {localQuery && (
             <button
-              onClick={() => setSearchQuery('')}
+              onClick={() => {
+                setLocalQuery('');
+                setSearchQuery('');
+              }}
               className="text-xs text-stone-400 hover:text-stone-600 font-bold ml-2 p-1 cursor-pointer shrink-0"
               aria-label="Clear search"
             >

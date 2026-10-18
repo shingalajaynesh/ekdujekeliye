@@ -240,11 +240,17 @@ export const AdminProvider = ({
       const data = await eventsApi.getEventsSummary();
       const rawList = data || [];
       const uniqueMap = new Map<string, Program>();
+      const seenIdentifiers = new Set<string>();
       for (const item of rawList) {
-        const key = item.id || item.slug;
-        if (key && !uniqueMap.has(key)) {
-          uniqueMap.set(key, item);
+        const idKey = String(item.id || '').trim().toLowerCase();
+        const slugKey = String(item.slug || '').trim().toLowerCase();
+        if ((idKey && seenIdentifiers.has(idKey)) || (slugKey && seenIdentifiers.has(slugKey))) {
+          continue;
         }
+        const primaryKey = item.id || item.slug || String((item as any)._id);
+        if (idKey) seenIdentifiers.add(idKey);
+        if (slugKey) seenIdentifiers.add(slugKey);
+        uniqueMap.set(primaryKey, item);
       }
       let list = Array.from(uniqueMap.values());
 

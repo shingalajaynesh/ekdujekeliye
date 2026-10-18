@@ -12,6 +12,7 @@ import {
 import { formatIndianDate } from '../../../utils/dateFormat';
 import { Program } from '../types';
 import { WorldRecordSealIcon } from '../../../components/WorldRecordSealIcon';
+import { safeSessionStorage } from '../../../utils/safeStorage';
 
 interface EventCardProps {
   prog: Program;
@@ -212,6 +213,21 @@ export function EventCard({ prog }: EventCardProps) {
           ) : (
             <Link
               href={`/event/${prog.slug || prog.id}`}
+              prefetch={true}
+              onMouseEnter={() => {
+                if (typeof window === 'undefined' || !prog) return;
+                const key = (prog.slug || prog.id || '').toLowerCase();
+                if (key) {
+                  safeSessionStorage.setItem(`edkl_event_${key}`, JSON.stringify(prog));
+                }
+              }}
+              onTouchStart={() => {
+                if (typeof window === 'undefined' || !prog) return;
+                const key = (prog.slug || prog.id || '').toLowerCase();
+                if (key) {
+                  safeSessionStorage.setItem(`edkl_event_${key}`, JSON.stringify(prog));
+                }
+              }}
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3 sm:py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs sm:text-sm uppercase tracking-wider rounded-xl transition-all shadow-md hover:shadow-lg text-center transform active:scale-95 min-h-[44px]"
             >
               <TicketIcon className="w-4 h-4 flex-shrink-0" />

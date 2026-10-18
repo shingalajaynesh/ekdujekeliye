@@ -46,7 +46,7 @@ interface RegistrationsTableProps {
   onUpgradeSubmission?: (sub: Submission) => void;
 }
 
-export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
+const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
   submissions,
   loading,
   selectedIds,
@@ -710,3 +710,6 @@ export const RegistrationsTable: React.FC<RegistrationsTableProps> = ({
     </div>
   );
 };
+
+export const RegistrationsTable = React.memo(RegistrationsTableBase);
+

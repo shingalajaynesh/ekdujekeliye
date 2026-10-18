@@ -8,7 +8,7 @@ interface ManishVoicePlayerProps {
   className?: string;
 }
 
-export function ManishVoicePlayer({ className = '' }: ManishVoicePlayerProps) {
+function ManishVoicePlayerBase({ className = '' }: ManishVoicePlayerProps) {
   const { isPlaying, audioError, togglePlayback } = useManishVoice();
 
   return (
@@ -64,3 +64,5 @@ export function ManishVoicePlayer({ className = '' }: ManishVoicePlayerProps) {
     </div>
   );
 }
+
+export const ManishVoicePlayer = React.memo(ManishVoicePlayerBase);

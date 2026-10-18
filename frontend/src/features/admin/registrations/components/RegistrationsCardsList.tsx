@@ -46,7 +46,7 @@ interface RegistrationsCardsListProps {
   onUpgradeSubmission?: (sub: Submission) => void;
 }
 
-export const RegistrationsCardsList: React.FC<RegistrationsCardsListProps> = ({
+const RegistrationsCardsListBase: React.FC<RegistrationsCardsListProps> = ({
   submissions,
   loading,
   selectedIds,
@@ -681,3 +681,6 @@ export const RegistrationsCardsList: React.FC<RegistrationsCardsListProps> = ({
     </div>
   );
 };
+
+export const RegistrationsCardsList = React.memo(RegistrationsCardsListBase);
+

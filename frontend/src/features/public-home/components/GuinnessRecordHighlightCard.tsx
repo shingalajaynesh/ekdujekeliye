@@ -13,6 +13,7 @@ import { formatIndianDate } from '../../../utils/dateFormat';
 import type { Program } from '../types';
 import { GuinnessCountdownTimer } from '../../../components/GuinnessCountdownTimer';
 import { WorldRecordSealIcon } from '../../../components/WorldRecordSealIcon';
+import { safeSessionStorage } from '../../../utils/safeStorage';
 
 interface GuinnessRecordHighlightCardProps {
   event: Program;
@@ -28,9 +29,21 @@ export function GuinnessRecordHighlightCard({
     ? event.recordAttemptLogoUrl
     : '';
 
-  const lowestPrice = event.zones && event.zones.length > 0
-    ? Math.min(...event.zones.map((z) => z.price))
-    : (event.price || 999);
+  const handlePreseedEvent = () => {
+    if (typeof window === 'undefined' || !event) return;
+    const key = (event.slug || event.id || '').toLowerCase();
+    if (key) {
+      safeSessionStorage.setItem(`edkl_event_${key}`, JSON.stringify(event));
+    }
+  };
+
+  const publicAvailableZones = event.zones && event.zones.length > 0
+    ? event.zones.filter((z) => !z.id.includes('heartbeat') && z.price !== 999)
+    : [];
+
+  const lowestPrice = publicAvailableZones.length > 0
+    ? Math.min(...publicAvailableZones.map((z) => z.price))
+    : (event.price && event.price !== 999 ? event.price : 1499);
 
   return (
     <div className="relative bg-white border-2 border-stone-200 rounded-2xl sm:rounded-3xl p-4 sm:p-7 md:p-9 shadow-md sm:shadow-lg shadow-stone-200/50 text-left transition-all hover:border-rose-300 hover:shadow-xl">
@@ -80,7 +93,13 @@ export function GuinnessRecordHighlightCard({
 
             {/* Main Title */}
             <h3 className="text-lg sm:text-2xl md:text-3xl font-black text-stone-900 tracking-tight leading-snug">
-              <Link href={eventHref} className="hover:text-rose-700 transition-colors">
+              <Link
+                href={eventHref}
+                prefetch={true}
+                onMouseEnter={handlePreseedEvent}
+                onTouchStart={handlePreseedEvent}
+                className="hover:text-rose-700 transition-colors"
+              >
                 {event.name || 'Ek Duje Ke Liye - World Record Couple Seminar'}
               </Link>
             </h3>
@@ -143,6 +162,9 @@ export function GuinnessRecordHighlightCard({
 
             <Link
               href={eventHref}
+              prefetch={true}
+              onMouseEnter={handlePreseedEvent}
+              onTouchStart={handlePreseedEvent}
               className="w-full sm:w-auto px-5 sm:px-7 py-3 sm:py-3.5 bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs sm:text-sm uppercase tracking-wider rounded-xl transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2 cursor-pointer active:scale-95 text-center min-h-[46px]"
             >
               <TicketIcon className="w-4 h-4 flex-shrink-0" />
