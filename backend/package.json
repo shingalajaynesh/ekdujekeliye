@@ -26,6 +26,7 @@
     "@aws-sdk/client-s3": "^3.1134.0",
     "@aws-sdk/s3-request-presigner": "^3.1134.0",
     "cloudinary": "^2.11.0",
+    "compression": "^1.8.2",
     "cors": "^2.8.5",
     "express": "^4.22.3",
     "jimp": "^1.6.1",
@@ -35,13 +36,17 @@
     "node-cron": "^4.6.0",
     "nodemailer": "^10.1.1",
     "razorpay": "^2.9.8",
-    "sharp": "^0.35.4",
+    "sharp": "^0.35.5",
     "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "nodemon": "^3.1.4"
   },
   "overrides": {
-    "qs": "^6.16.0"
+    "qs": "^6.16.0",
+    "proxy-addr": "^2.0.8",
+    "brace-expansion": "^5.0.12",
+    "sharp": "^0.35.5",
+    "braces": "^3.0.3"
   }
 }
