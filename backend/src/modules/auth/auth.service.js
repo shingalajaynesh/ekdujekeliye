@@ -248,6 +248,9 @@ export async function findRegistrationsForUser({ phone = '', email = '' }) {
   }
   if (cleanEmail) {
     orFilter.push(
+      { email: cleanEmail },
+      { 'husband.email': cleanEmail },
+      { 'wife.email': cleanEmail },
       { email: { $regex: new RegExp(`^${escapedEmail}$`, 'i') } },
       { 'husband.email': { $regex: new RegExp(`^${escapedEmail}$`, 'i') } },
       { 'wife.email': { $regex: new RegExp(`^${escapedEmail}$`, 'i') } },
@@ -261,8 +264,8 @@ export async function findRegistrationsForUser({ phone = '', email = '' }) {
   const query = { $or: orFilter, isDeleted: { $ne: true } };
 
   const [primaryRegs, oct25Regs] = await Promise.all([
-    Registration.find(query).sort({ createdAt: -1 }).lean(),
-    getOct25Database().Registration.find(query).sort({ createdAt: -1 }).lean().catch(() => [])
+    Registration.find(query).sort({ createdAt: -1 }).select('-paymentScreenshot').lean(),
+    getOct25Database().Registration.find(query).sort({ createdAt: -1 }).select('-paymentScreenshot').lean().catch(() => [])
   ]);
 
   const combined = [...primaryRegs, ...oct25Regs];

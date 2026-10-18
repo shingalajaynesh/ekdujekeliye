@@ -7,6 +7,13 @@ import { Event } from '../../models/Event.js';
 import { Team100Member } from '../../models/Team100Member.js';
 import { resolveModelsForEvent } from '../../db/megaEventDb.js';
 
+const financeCache = new Map();
+const FINANCE_CACHE_TTL = 15 * 1000; // 15s TTL
+
+export function clearFinanceCache() {
+  financeCache.clear();
+}
+
 export class FinanceService {
   /**
    * Calculate Event-Level Financial Summary & Global Metrics
@@ -18,6 +25,13 @@ export class FinanceService {
    * 4. Multi-tier pricing: Accurately reflects Heartbeat, Warm Hug, Pure Love, Beloved, Forever Love.
    */
   async getFinancialOverview(eventId = null, allowedEventIds = null) {
+    const cacheKey = `${eventId || 'all'}_${(allowedEventIds || []).join(',')}`;
+    const nowMs = Date.now();
+    const cached = financeCache.get(cacheKey);
+    if (cached && nowMs < cached.expiry) {
+      return cached.data;
+    }
+
     const isSingleEvent = eventId && eventId !== 'all';
     const isOct25 = isSingleEvent
       ? (eventId === 'prog-25oct-mega-seminar-2026' || eventId === 'couple-seminar-25-october-2026' || eventId === '2026-10-25')
@@ -377,6 +391,9 @@ export class FinanceService {
       ],
       lastReconciledAt: new Date().toISOString()
     };
+
+    financeCache.set(cacheKey, { data: summary, expiry: nowMs + FINANCE_CACHE_TTL });
+    return summary;
   }
 }
 

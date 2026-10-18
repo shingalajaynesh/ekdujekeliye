@@ -1,15 +1,20 @@
 import { connectDatabase } from '../src/config/database.js';
 import { Registration } from '../src/models/Registration.js';
 import { Event } from '../src/models/Event.js';
+import { getOct25Database } from '../src/db/megaEventDb.js';
 import mongoose from 'mongoose';
 
 async function syncIndexes() {
   await connectDatabase();
-  console.log('Syncing indexes on MongoDB Atlas collections...');
+  console.log('Syncing indexes on MongoDB collections...');
+
+  const oct25 = getOct25Database();
 
   await Promise.all([
     Registration.syncIndexes(),
-    Event.syncIndexes()
+    Event.syncIndexes(),
+    oct25.Registration.syncIndexes().catch(() => {}),
+    oct25.Event.syncIndexes().catch(() => {})
   ]);
 
   const regIndexes = await Registration.collection.indexes();

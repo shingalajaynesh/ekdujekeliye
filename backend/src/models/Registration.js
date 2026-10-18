@@ -234,6 +234,13 @@ RegistrationSchema.index({ 'payment.razorpayOrderId': 1 });
 RegistrationSchema.index({ 'payment.razorpayPaymentId': 1 });
 RegistrationSchema.index({ 'payment.utr': 1 });
 RegistrationSchema.index({ 'payment.paymentId': 1 });
+RegistrationSchema.index({ 'husband.phone': 1 });
+RegistrationSchema.index({ 'wife.phone': 1 });
+RegistrationSchema.index({ 'husband.email': 1 });
+RegistrationSchema.index({ 'wife.email': 1 });
+RegistrationSchema.index({ email: 1 });
+RegistrationSchema.index({ tokenNumber: 1 });
+RegistrationSchema.index({ couplePhoto: 1 });
 
 RegistrationSchema.pre('validate', function() {
   if (this.finalization && this.finalization.state) {

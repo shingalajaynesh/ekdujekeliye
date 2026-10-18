@@ -1,4 +1,5 @@
 import express from 'express';
+import compression from 'compression';
 import path from 'path';
 import fs from 'fs';
 import { corsMiddleware } from './config/cors.js';
@@ -7,6 +8,12 @@ import { errorHandler } from './middleware/errorHandler.js';
 import { rootRouter } from './routes/index.js';
 
 export const app = express();
+
+// High-Performance HTTP Response Compression (Gzip / Brotli)
+app.use(compression({
+  threshold: 1024,
+  level: 6
+}));
 
 // Enable reverse proxy support (Render, Cloudflare)
 app.set('trust proxy', true);

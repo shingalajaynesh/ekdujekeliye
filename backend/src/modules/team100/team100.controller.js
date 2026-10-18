@@ -28,9 +28,13 @@ export const CANONICAL_5_TIERS = [
  * Guarantees Heartbeat (999) is active by default.
  */
 export async function healAndSyncMemberTiers(member, event) {
+  const existingCodes = Array.isArray(member.promoCodes) ? member.promoCodes : [];
+  if (existingCodes.length === 5 && !existingCodes.some(p => !p.code || !p.tierId)) {
+    return existingCodes;
+  }
+
   const rawFirstName = (member.name || '').trim().split(/\s+/)[0] || 'EDKL';
   const cleanFirstName = rawFirstName.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const existingCodes = Array.isArray(member.promoCodes) ? member.promoCodes : [];
 
   let needsSave = false;
   const healedCodes = [];
@@ -135,6 +139,17 @@ export async function generateAndSyncTierPromoCodes(memberName, event) {
   return promoCodeEntries;
 }
 
+// In-Memory cache for Team 100 scoreboard and admin members
+const scoreboardCache = new Map();
+const team100AdminCache = new Map();
+const SCOREBOARD_CACHE_TTL = 15 * 1000; // 15s TTL
+const ADMIN_CACHE_TTL = 10 * 1000; // 10s TTL
+
+export function clearTeam100Cache() {
+  scoreboardCache.clear();
+  team100AdminCache.clear();
+}
+
 /**
  * Public: Get Live Scoreboard Leaderboard for Team 100
  * GET /api/team100/scoreboard?programId=...
@@ -142,6 +157,14 @@ export async function generateAndSyncTierPromoCodes(memberName, event) {
 export const getPublicScoreboard = async (req, res) => {
   try {
     const programId = req.query.programId || 'prog-25oct-mega-seminar-2026';
+    const cacheKey = String(programId);
+    const now = Date.now();
+    const cached = scoreboardCache.get(cacheKey);
+    if (cached && now < cached.expiry) {
+      res.set('Cache-Control', 'public, max-age=15, s-maxage=30, stale-while-revalidate=60');
+      return res.json(cached.data);
+    }
+
     const { Event: TargetEvent, Registration: TargetReg } = resolveModelsForEvent(programId);
 
     const event = await TargetEvent.findOne({
@@ -153,81 +176,112 @@ export const getPublicScoreboard = async (req, res) => {
       status: 'ACTIVE'
     }).lean();
 
-    // Enrich with live registration numbers
-    const enriched = await Promise.all(members.map(async (m) => {
-      const codeList = (m.promoCodes || []).map(p => p.code).filter(Boolean);
-      const cleanPhone = String(m.phone || '').replace(/\D/g, '').slice(-10);
+    if (!members || members.length === 0) {
+      const emptyPayload = {
+        success: true,
+        eventName: event?.name || 'Ek Duje Ke Liye Mega Seminar',
+        eventDate: event?.date || '2026-10-25',
+        programId,
+        totalMembers: 0,
+        totalCouples: 0,
+        totalGoal: 0,
+        leaderboard: [],
+        podium: []
+      };
+      return res.json(emptyPayload);
+    }
 
-      // Query registered couples attributed to this ambassador
-      const memberOr = [
-        { team100MemberId: m._id },
-        { team100ReferralCode: m.referralCode },
-        ...(codeList.length > 0 ? [{ 'promoCode.code': { $in: codeList } }] : [])
-      ];
+    // Index members for O(1) matching
+    const memberByIdMap = new Map();
+    const memberByRefCodeMap = new Map();
+    const memberByPromoCodeMap = new Map();
+    const statsByMember = new Map();
 
-      const [paidCount, inquiriesCount] = await Promise.all([
-        TargetReg.countDocuments({
-          isDeleted: { $ne: true },
-          $and: [
-            { $or: memberOr },
-            { $or: [{ status: 'approved' }, { 'payment.status': 'captured' }] }
-          ]
-        }),
-        TargetReg.countDocuments({
-          isDeleted: { $ne: true },
-          $or: memberOr
-        })
-      ]);
-
-      // Calculate tier breakdown
-      const tierBreakdown = {};
-      if (m.promoCodes && Array.isArray(m.promoCodes)) {
+    for (const m of members) {
+      const mId = String(m._id);
+      memberByIdMap.set(mId, m);
+      statsByMember.set(mId, { paidCount: 0, inquiriesCount: 0, tierBreakdown: {} });
+      if (m.referralCode) {
+        memberByRefCodeMap.set(String(m.referralCode).toUpperCase(), mId);
+      }
+      if (Array.isArray(m.promoCodes)) {
         for (const p of m.promoCodes) {
-          tierBreakdown[p.tierName] = await TargetReg.countDocuments({
-            isDeleted: { $ne: true },
-            $and: [
-              {
-                $or: [
-                  { 'promoCode.code': p.code },
-                  { $and: [{ $or: memberOr }, { zoneId: p.tierId }] }
-                ]
-              },
-              { $or: [{ status: 'approved' }, { 'payment.status': 'captured' }] }
-            ]
-          });
+          if (p.code) {
+            memberByPromoCodeMap.set(String(p.code).toUpperCase(), mId);
+          }
         }
       }
+    }
 
-      // Mask phone for public privacy: e.g. 98765 ***10
+    // Single Batch Query across registrations instead of N+1 loop
+    const regDocs = await TargetReg.find({
+      isDeleted: { $ne: true },
+      $or: [
+        { team100MemberId: { $in: Array.from(memberByIdMap.keys()) } },
+        { team100ReferralCode: { $in: Array.from(memberByRefCodeMap.keys()) } },
+        { 'promoCode.code': { $in: Array.from(memberByPromoCodeMap.keys()) } }
+      ]
+    }).select('team100MemberId team100ReferralCode promoCode.code status payment zoneId zoneName').lean();
+
+    for (const reg of regDocs) {
+      const mId = (reg.team100MemberId && memberByIdMap.has(String(reg.team100MemberId)))
+        ? String(reg.team100MemberId)
+        : (reg.team100ReferralCode && memberByRefCodeMap.has(String(reg.team100ReferralCode).toUpperCase()))
+          ? memberByRefCodeMap.get(String(reg.team100ReferralCode).toUpperCase())
+          : (reg.promoCode?.code && memberByPromoCodeMap.has(String(reg.promoCode.code).toUpperCase()))
+            ? memberByPromoCodeMap.get(String(reg.promoCode.code).toUpperCase())
+            : null;
+
+      if (!mId) continue;
+      const stats = statsByMember.get(mId);
+      if (!stats) continue;
+
+      stats.inquiriesCount++;
+      const isPaid = reg.status === 'approved' || reg.payment?.status === 'captured';
+      if (isPaid) {
+        stats.paidCount++;
+        const pCode = reg.promoCode?.code ? String(reg.promoCode.code).toUpperCase() : null;
+        const member = memberByIdMap.get(mId);
+        const matchedPromo = (member?.promoCodes || []).find(p => p.code && p.code.toUpperCase() === pCode);
+        const tierName = matchedPromo?.tierName || reg.zoneName || 'Standard';
+        stats.tierBreakdown[tierName] = (stats.tierBreakdown[tierName] || 0) + 1;
+      }
+    }
+
+    // Map enriched members
+    const enriched = members.map((m) => {
+      const mId = String(m._id);
+      const stats = statsByMember.get(mId) || { paidCount: 0, inquiriesCount: 0, tierBreakdown: {} };
+      const paidCount = stats.paidCount;
+      const inquiriesCount = stats.inquiriesCount;
+      const cleanPhone = String(m.phone || '').replace(/\D/g, '').slice(-10);
       const maskedPhone = cleanPhone.length === 10
         ? `${cleanPhone.slice(0, 5)} ***${cleanPhone.slice(-2)}`
         : 'Confidential';
 
-        const effectiveAllocated = m.allocatedSeats || m.targetCount || 50;
-        const progressPercent = effectiveAllocated > 0
-          ? Math.min(100, Math.round((paidCount / effectiveAllocated) * 100))
-          : 0;
+      const effectiveAllocated = m.allocatedSeats || m.targetCount || 50;
+      const progressPercent = effectiveAllocated > 0
+        ? Math.min(100, Math.round((paidCount / effectiveAllocated) * 100))
+        : 0;
 
-        return {
-          _id: m._id,
-          name: m.name,
-          maskedPhone,
-          referralCode: m.referralCode,
-          targetCount: m.targetCount || 50,
-          allocatedSeats: effectiveAllocated,
-          registeredCount: paidCount,
-          inquiriesCount,
-          progressPercent,
-          promoCodes: m.promoCodes || [],
-          activeTiers: (m.promoCodes || []).filter(p => p.isActive).map(p => p.tierId),
-          tierBreakdown
-        };
-      }));
+      return {
+        _id: m._id,
+        name: m.name,
+        maskedPhone,
+        referralCode: m.referralCode,
+        targetCount: m.targetCount || 50,
+        allocatedSeats: effectiveAllocated,
+        registeredCount: paidCount,
+        inquiriesCount,
+        progressPercent,
+        promoCodes: m.promoCodes || [],
+        activeTiers: (m.promoCodes || []).filter(p => p.isActive).map(p => p.tierId),
+        tierBreakdown: stats.tierBreakdown
+      };
+    });
 
-    // Sort by registeredCount descending for the live race
     enriched.sort((a, b) => b.registeredCount - a.registeredCount);
 
-    // Assign race ranks
     const rankedMembers = enriched.map((item, index) => ({
       ...item,
       rank: index + 1
@@ -236,7 +290,7 @@ export const getPublicScoreboard = async (req, res) => {
     const totalCouples = rankedMembers.reduce((sum, item) => sum + item.registeredCount, 0);
     const totalGoal = rankedMembers.reduce((sum, item) => sum + item.targetCount, 0);
 
-    res.json({
+    const responsePayload = {
       success: true,
       eventName: event?.name || 'Ek Duje Ke Liye Mega Seminar',
       eventDate: event?.date || '2026-10-25',
@@ -246,10 +300,14 @@ export const getPublicScoreboard = async (req, res) => {
       totalGoal,
       leaderboard: rankedMembers,
       podium: rankedMembers.slice(0, 3)
-    });
+    };
+
+    scoreboardCache.set(cacheKey, { data: responsePayload, expiry: now + SCOREBOARD_CACHE_TTL });
+    res.set('Cache-Control', 'public, max-age=15, s-maxage=30, stale-while-revalidate=60');
+    res.json(responsePayload);
   } catch (err) {
     console.error('[getPublicScoreboard] Error:', err);
-    res.status(500).json({ error: 'Failed to fetch public scoreboard.', details: err.message });
+    res.status(500).json({ error: 'Failed to fetch scoreboard.', details: err.message });
   }
 };
 
@@ -262,43 +320,103 @@ export const getTeam100Members = async (req, res) => {
     const isSuperAdmin = req.user?.role === 'SUPER_ADMIN';
     const { programId } = req.query;
     const query = programId && programId !== 'all' ? { programId } : {};
+    const cacheKey = `${isSuperAdmin ? 'sa' : 'st'}_${programId || 'all'}`;
+    const now = Date.now();
+
+    const cached = team100AdminCache.get(cacheKey);
+    if (cached && now < cached.expiry) {
+      return res.json(cached.data);
+    }
 
     const members = await Team100Member.find(query).sort({ createdAt: -1 }).lean();
 
-    // Enrich live stats & auto-heal missing tiers
-    const enriched = await Promise.all(members.map(async (m) => {
-      const healedPromoCodes = await healAndSyncMemberTiers(m);
-      m.promoCodes = healedPromoCodes;
+    if (!members || members.length === 0) {
+      const emptyPayload = {
+        success: true,
+        members: [],
+        stats: { totalMembers: 0, activeMembers: 0, totalCouples: 0, totalRevenue: isSuperAdmin ? 0 : undefined, topPerformer: null }
+      };
+      return res.json(emptyPayload);
+    }
 
-      const { Registration: TargetReg } = resolveModelsForEvent(m.programId);
-      const codeList = (m.promoCodes || []).map(p => p.code).filter(Boolean);
+    // Index members for O(1) matching
+    const memberByIdMap = new Map();
+    const memberByRefCodeMap = new Map();
+    const memberByPromoCodeMap = new Map();
+    const statsByMemberId = new Map();
 
-      const memberOr = [
-        { team100MemberId: m._id },
-        { team100ReferralCode: m.referralCode },
-        ...(codeList.length > 0 ? [{ 'promoCode.code': { $in: codeList } }] : [])
-      ];
+    for (const m of members) {
+      const mId = String(m._id);
+      memberByIdMap.set(mId, m);
+      statsByMemberId.set(mId, { paidCount: 0, inquiriesCount: 0, totalRevenue: 0 });
+      if (m.referralCode) {
+        memberByRefCodeMap.set(String(m.referralCode).toUpperCase(), mId);
+      }
+      if (Array.isArray(m.promoCodes)) {
+        for (const p of m.promoCodes) {
+          if (p.code) {
+            memberByPromoCodeMap.set(String(p.code).toUpperCase(), mId);
+          }
+        }
+      }
+    }
 
-      const [paidRegs, inquiriesCount] = await Promise.all([
-        TargetReg.find({
-          isDeleted: { $ne: true },
-          $and: [
-            { $or: memberOr },
-            { $or: [{ status: 'approved' }, { 'payment.status': 'captured' }] }
-          ]
-        }).select('payment zonePrice').lean(),
-        TargetReg.countDocuments({
-          isDeleted: { $ne: true },
-          $or: memberOr
-        })
-      ]);
+    const targetProgramId = programId && programId !== 'all' ? programId : 'prog-25oct-mega-seminar-2026';
+    const { Registration: TargetReg } = resolveModelsForEvent(targetProgramId);
 
-      const paidCount = paidRegs.length;
-      const totalRevenue = paidRegs.reduce((sum, r) => sum + (r.payment?.amount !== undefined ? r.payment.amount : (r.zonePrice || 0)), 0);
+    const [regDocs, priDocs] = await Promise.all([
+      TargetReg.find({
+        isDeleted: { $ne: true },
+        $or: [
+          { team100MemberId: { $in: Array.from(memberByIdMap.keys()) } },
+          { team100ReferralCode: { $in: Array.from(memberByRefCodeMap.keys()) } },
+          { 'promoCode.code': { $in: Array.from(memberByPromoCodeMap.keys()) } }
+        ]
+      }).select('team100MemberId team100ReferralCode promoCode.code status payment zonePrice').lean(),
+      (TargetReg !== Registration) ? Registration.find({
+        isDeleted: { $ne: true },
+        $or: [
+          { team100MemberId: { $in: Array.from(memberByIdMap.keys()) } },
+          { team100ReferralCode: { $in: Array.from(memberByRefCodeMap.keys()) } },
+          { 'promoCode.code': { $in: Array.from(memberByPromoCodeMap.keys()) } }
+        ]
+      }).select('team100MemberId team100ReferralCode promoCode.code status payment zonePrice').lean().catch(() => []) : []
+    ]);
+
+    const allRegistrations = [...regDocs, ...priDocs];
+    for (const reg of allRegistrations) {
+      const mId = (reg.team100MemberId && memberByIdMap.has(String(reg.team100MemberId)))
+        ? String(reg.team100MemberId)
+        : (reg.team100ReferralCode && memberByRefCodeMap.has(String(reg.team100ReferralCode).toUpperCase()))
+          ? memberByRefCodeMap.get(String(reg.team100ReferralCode).toUpperCase())
+          : (reg.promoCode?.code && memberByPromoCodeMap.has(String(reg.promoCode.code).toUpperCase()))
+            ? memberByPromoCodeMap.get(String(reg.promoCode.code).toUpperCase())
+            : null;
+
+      if (!mId) continue;
+      const stats = statsByMemberId.get(mId);
+      if (!stats) continue;
+
+      stats.inquiriesCount++;
+      const isPaid = reg.status === 'approved' || reg.payment?.status === 'captured';
+      if (isPaid) {
+        stats.paidCount++;
+        const amount = (reg.payment?.amount !== undefined) ? reg.payment.amount : (reg.zonePrice || 0);
+        stats.totalRevenue += Number(amount) || 0;
+      }
+    }
+
+    const enriched = members.map((m) => {
+      const mId = String(m._id);
+      const stats = statsByMemberId.get(mId) || { paidCount: 0, inquiriesCount: 0, totalRevenue: 0 };
+      const paidCount = stats.paidCount;
+      const inquiriesCount = stats.inquiriesCount;
+      const totalRevenue = stats.totalRevenue;
 
       const effectiveAllocated = m.allocatedSeats || m.targetCount || 50;
       const isHousefull = effectiveAllocated > 0 && paidCount >= effectiveAllocated;
       const isOpen = m.status === 'ACTIVE' && !isHousefull;
+
       return {
         ...m,
         allocatedSeats: effectiveAllocated,
@@ -312,7 +430,7 @@ export const getTeam100Members = async (req, res) => {
           ? Math.min(100, Math.round((paidCount / effectiveAllocated) * 100))
           : 0
       };
-    }));
+    });
 
     // Dynamic sort by registeredCount descending
     enriched.sort((a, b) => b.registeredCount - a.registeredCount);
@@ -326,7 +444,7 @@ export const getTeam100Members = async (req, res) => {
     const totalRevenue = ranked.reduce((sum, item) => sum + (item.totalRevenue || 0), 0);
     const activeCount = ranked.filter(m => m.status === 'ACTIVE').length;
 
-    res.json({
+    const responsePayload = {
       success: true,
       members: ranked,
       stats: {
@@ -336,7 +454,10 @@ export const getTeam100Members = async (req, res) => {
         totalRevenue: isSuperAdmin ? totalRevenue : undefined,
         topPerformer: ranked[0] || null
       }
-    });
+    };
+
+    team100AdminCache.set(cacheKey, { data: responsePayload, expiry: now + ADMIN_CACHE_TTL });
+    res.json(responsePayload);
   } catch (err) {
     console.error('[getTeam100Members] Error:', err);
     res.status(500).json({ error: 'Failed to fetch Team 100 members.', details: err.message });
@@ -523,6 +644,7 @@ export const createTeam100Member = async (req, res) => {
     });
 
     await member.save();
+    clearTeam100Cache();
 
     res.status(201).json({
       success: true,
@@ -599,6 +721,7 @@ export const updateTeam100Member = async (req, res) => {
     if (notes !== undefined) member.notes = notes.trim();
 
     await member.save();
+    clearTeam100Cache();
     res.json({ success: true, member, message: `Member "${member.name}" updated successfully.` });
   } catch (err) {
     console.error('[updateTeam100Member] Error:', err);
@@ -635,6 +758,7 @@ export const deleteTeam100Member = async (req, res) => {
     }
 
     await Team100Member.findByIdAndDelete(id);
+    clearTeam100Cache();
     res.json({ success: true, message: `Member "${member.name}" removed from Team 100.` });
   } catch (err) {
     console.error('[deleteTeam100Member] Error:', err);

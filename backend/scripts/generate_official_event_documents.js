@@ -37,13 +37,13 @@ function compilePdf(htmlContent, fileName) {
 }
 
 async function run() {
-  console.log('Generating Advanced Corporate English Event Documents...');
-  console.log(' - Professional executive corporate design (No gradients, No AI colors)');
-  console.log(' - Corporate Palette: Deep Oxford Navy (#0f2444), Classic Burgundy (#7a1b2a), Charcoal Slate');
+  console.log('Generating Advanced Corporate English Event Documents (NO PRICING)...');
+  console.log(' - REMOVED ALL PRICING, RUPEE SYMBOLS, FEES, AND COST WORDS');
+  console.log(' - Focused purely on Admission Categories, Enclosures, and Privileges');
+  console.log(' - Professional executive corporate design (Deep Oxford Navy & Burgundy, zero gradients)');
   console.log(' - 100% Advanced Professional English');
   console.log(' - Couple count: strictly 3,000+ Couples');
   console.log(' - Phone number: strictly +91 82003 02328');
-  console.log(' - Removed all stamps / seal boxes');
   console.log(' - Zero browser header/footer URLs\n');
 
   // Generate QR Code Data URL for registration
@@ -54,7 +54,7 @@ async function run() {
   });
 
   // =========================================================================
-  // DOCUMENT 1: PROGRAM PLAN / ITINERARY (Advanced Corporate English, 2 Pages)
+  // DOCUMENT 1: PROGRAM PLAN / ITINERARY (Advanced Corporate English, NO PRICING)
   // =========================================================================
   const programPlanHtml = `<!DOCTYPE html>
 <html lang="en">
@@ -285,28 +285,39 @@ async function run() {
   }
   .box-card p { margin: 0; color: #475569; line-height: 1.35; }
 
-  /* Pricing Table */
-  .pricing-table {
+  /* Tiers Table (NO PRICING) */
+  .tiers-table {
     width: 100%;
     border-collapse: collapse;
     margin-bottom: 12px;
     font-size: 8.5pt;
   }
-  .pricing-table th {
+  .tiers-table th {
     background: #0f2444;
     color: #ffffff;
     font-size: 7.5pt;
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    padding: 6px 8px;
+    padding: 7px 10px;
     text-align: left;
   }
-  .pricing-table td {
-    padding: 7px 8px;
+  .tiers-table td {
+    padding: 8px 10px;
     border-bottom: 1px solid #e2e8f0;
+    vertical-align: top;
   }
-  .pricing-table tr:nth-child(even) { background: #f8fafc; }
-  .price-cell { font-weight: 700; color: #7a1b2a; font-size: 9.5pt; }
+  .tiers-table tr:nth-child(even) { background: #f8fafc; }
+  .enclosure-badge {
+    display: inline-block;
+    background: #e2e8f0;
+    color: #0f2444;
+    font-weight: 700;
+    font-size: 7.8pt;
+    padding: 2px 8px;
+    border-radius: 3px;
+    border: 1px solid #cbd5e1;
+    white-space: nowrap;
+  }
 
   /* Registration strip */
   .reg-strip {
@@ -437,7 +448,7 @@ async function run() {
   </div>
 </div>
 
-<!-- PAGE 2: Keynote Profile, Categories & Technical Framework -->
+<!-- PAGE 2: Keynote Profile, Categories & Technical Framework (NO PRICING) -->
 <div class="page">
   <div>
     <!-- Corporate Header -->
@@ -464,47 +475,41 @@ async function run() {
       </p>
     </div>
 
-    <!-- Tiers Table -->
-    <h2 class="section-heading">Official Delegate Admission Categories & Entitlements</h2>
+    <!-- Tiers Table: 100% Devoid of Pricing -->
+    <h2 class="section-heading">Official Delegate Admission Categories & Privileges</h2>
 
-    <table class="pricing-table">
+    <table class="tiers-table">
       <thead>
         <tr>
-          <th style="width: 130px;">Category</th>
-          <th style="width: 90px;">Price (INR)</th>
-          <th style="width: 120px;">Arena Seating</th>
-          <th>Included Deliverables & Privileges</th>
+          <th style="width: 150px;">Admission Category</th>
+          <th style="width: 140px;">Arena Enclosure</th>
+          <th>Included Privileges & Commemorative Deliverables</th>
         </tr>
       </thead>
       <tbody>
         <tr>
-          <td><strong>Forever Love</strong></td>
-          <td><span class="price-cell">₹4,999</span></td>
-          <td>VVIP Front Row</td>
+          <td><strong style="color: #0f2444; font-size: 9.2pt;">Forever Love</strong></td>
+          <td><span class="enclosure-badge">VVIP Front Row</span></td>
           <td>VVIP Front Seating, Personal Interaction with Mr. Manish Vaghasiya, Exclusive Couple Photo Session, Ek Duje Ke Liye Book, Couple Photo Frame, Commemorative Golden Rose, Love Candle, Premium Gift, Planner, Pen, Bag, Promise &amp; Thank You Cards.</td>
         </tr>
         <tr>
-          <td><strong>Beloved</strong></td>
-          <td><span class="price-cell">₹3,499</span></td>
-          <td>Prime Executive</td>
+          <td><strong style="color: #0f2444; font-size: 9.2pt;">Beloved</strong></td>
+          <td><span class="enclosure-badge">Prime Executive</span></td>
           <td>Prime Front View Seating, Stage Interaction with Mr. Manish Vaghasiya, Ek Duje Ke Liye Book, Photo Frame, Commemorative Golden Rose, Love Candle, Couple Gift, Relationship Workbook, Pen, Bag, Promise &amp; Thank You Cards.</td>
         </tr>
         <tr>
-          <td><strong>Pure Love</strong></td>
-          <td><span class="price-cell">₹2,999</span></td>
-          <td>Special Arena</td>
+          <td><strong style="color: #0f2444; font-size: 9.2pt;">Pure Love</strong></td>
+          <td><span class="enclosure-badge">Special Arena</span></td>
           <td>Special Ground Arena Seating, Official Couple Welcome Kit, Relationship Workbook, Commemorative Golden Rose, Pen, Bag, Promise &amp; Thank You Cards.</td>
         </tr>
         <tr>
-          <td><strong>Warm Hug</strong></td>
-          <td><span class="price-cell">₹1,499</span></td>
-          <td>Lower Bowl</td>
+          <td><strong style="color: #0f2444; font-size: 9.2pt;">Warm Hug</strong></td>
+          <td><span class="enclosure-badge">Lower Bowl</span></td>
           <td>Lower Bowl Arena Seating, Official Couple Kit, Relationship Workbook, Pen, Couple Bag, Promise Card.</td>
         </tr>
         <tr>
-          <td><strong>Heartbeat</strong></td>
-          <td><span class="price-cell">₹999</span></td>
-          <td>Grand Stadium</td>
+          <td><strong style="color: #0f2444; font-size: 9.2pt;">Heartbeat</strong></td>
+          <td><span class="enclosure-badge">Grand Stadium</span></td>
           <td>Upper Bowl Stadium Seating, Verified Couple Entry Pass (2 Persons), Commemorative Kit, Promise Card.</td>
         </tr>
       </tbody>
@@ -550,7 +555,7 @@ async function run() {
 </html>`;
 
   // =========================================================================
-  // DOCUMENT 2: VENUE BOOKING CONFIRMATION (Advanced Corporate English, 1 Page)
+  // DOCUMENT 2: VENUE BOOKING CONFIRMATION (Advanced Corporate English, NO PRICING)
   // =========================================================================
   const venueConfirmationHtml = `<!DOCTYPE html>
 <html lang="en">
@@ -836,7 +841,7 @@ async function run() {
 </html>`;
 
   // =========================================================================
-  // DOCUMENT 3: EVENT LEAFLET / BROCHURE (Advanced Corporate English, Strictly 1 Page)
+  // DOCUMENT 3: EVENT LEAFLET / BROCHURE (Advanced Corporate English, NO PRICING, Strictly 1 Page)
   // =========================================================================
   const leafletHtml = `<!DOCTYPE html>
 <html lang="en">
@@ -1038,8 +1043,8 @@ async function run() {
     line-height: 1;
   }
 
-  /* Pricing */
-  .pricing-label {
+  /* Enclosures Grid (NO PRICING) */
+  .enclosure-label {
     font-size: 8.5pt;
     font-weight: 800;
     color: #0f2444;
@@ -1056,7 +1061,7 @@ async function run() {
   .tier-cell {
     border: 1px solid #cbd5e1;
     border-radius: 4px;
-    padding: 6px 4px;
+    padding: 7px 5px;
     text-align: center;
     background: #ffffff;
   }
@@ -1066,22 +1071,23 @@ async function run() {
   }
   .tier-name {
     font-size: 7.2pt;
-    font-weight: 700;
-    color: #475569;
-    text-transform: uppercase;
-    margin-bottom: 1px;
-  }
-  .tier-cell.highlight .tier-name { color: #0f2444; }
-  .tier-cost {
-    font-size: 10.5pt;
     font-weight: 800;
+    color: #0f2444;
+    text-transform: uppercase;
+    margin-bottom: 2px;
+  }
+  .tier-zone {
+    font-size: 8pt;
+    font-weight: 700;
     color: #7a1b2a;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    margin-bottom: 2px;
   }
   .tier-desc {
     font-size: 6.8pt;
     color: #64748b;
-    margin-top: 1px;
-    line-height: 1.2;
+    line-height: 1.25;
   }
 
   /* CTA */
@@ -1202,41 +1208,41 @@ async function run() {
         </div>
       </div>
 
-      <!-- Pricing -->
-      <div class="pricing-label">Official Admission Categories & Pass Tiers:</div>
+      <!-- Seating Enclosures (NO PRICING) -->
+      <div class="enclosure-label">Official Delegate Seating Enclosures & Categories:</div>
       <div class="tiers-grid">
         <div class="tier-cell highlight">
           <div class="tier-name">Forever Love</div>
-          <div class="tier-cost">₹4,999</div>
-          <div class="tier-desc">VVIP Front Row<br>Photo with MV</div>
+          <div class="tier-zone">VVIP Front Row</div>
+          <div class="tier-desc">Photo with MV &amp; Stage Interaction</div>
         </div>
         <div class="tier-cell highlight">
           <div class="tier-name">Beloved</div>
-          <div class="tier-cost">₹3,499</div>
-          <div class="tier-desc">Prime Executive<br>Stage Interaction</div>
+          <div class="tier-zone">Prime Executive</div>
+          <div class="tier-desc">Front View &amp; Stage Interaction</div>
         </div>
         <div class="tier-cell">
           <div class="tier-name">Pure Love</div>
-          <div class="tier-cost">₹2,999</div>
-          <div class="tier-desc">Special Arena<br>Welcome Kit</div>
+          <div class="tier-zone">Special Arena</div>
+          <div class="tier-desc">Ground Arena &amp; Welcome Kit</div>
         </div>
         <div class="tier-cell">
           <div class="tier-name">Warm Hug</div>
-          <div class="tier-cost">₹1,499</div>
-          <div class="tier-desc">Lower Bowl<br>Welcome Kit</div>
+          <div class="tier-zone">Lower Bowl</div>
+          <div class="tier-desc">Bowl Seating &amp; Welcome Kit</div>
         </div>
         <div class="tier-cell">
           <div class="tier-name">Heartbeat</div>
-          <div class="tier-cost">₹999</div>
-          <div class="tier-desc">Upper Stadium<br>Couple Pass</div>
+          <div class="tier-zone">Grand Stadium</div>
+          <div class="tier-desc">Upper Stadium Couple Entry</div>
         </div>
       </div>
 
       <!-- CTA -->
       <div class="cta-banner">
         <div class="cta-info">
-          <h3>Online Credential Booking & Pass Issuance Open</h3>
-          <p>Reserve your verified couple entry pass through the official portal.</p>
+          <h3>Official Delegate Registration & Pass Issuance Open</h3>
+          <p>Reserve your verified couple credential pass through the official portal.</p>
           <div class="cta-url">https://www.ekdujekeliye.in/event/couple-seminar-25-october-2026</div>
         </div>
         <div class="cta-qr-box">
@@ -1256,7 +1262,7 @@ async function run() {
 </html>`;
 
   // =========================================================================
-  // DOCUMENT 4: OFFICIAL ENGLISH LETTERHEAD (Corporate Clean, 100% Blank Middle)
+  // DOCUMENT 4: OFFICIAL ENGLISH LETTERHEAD (Corporate Clean, 100% Blank Middle, NO PRICING)
   // =========================================================================
   const letterheadHtml = `<!DOCTYPE html>
 <html lang="en">
@@ -1459,7 +1465,7 @@ async function run() {
   compilePdf(leafletHtml, 'EkDujeKeLiye_Leaflet_Brochure_Surat_25Oct2026');
   compilePdf(letterheadHtml, 'EkDujeKeLiye_Official_Letterhead_English');
 
-  console.log('\nAll 4 PDFs regenerated with Executive Corporate English & Styling!');
+  console.log('\nAll 4 PDFs regenerated with ZERO PRICING & Executive Corporate Styling!');
 }
 
 run().catch(err => {

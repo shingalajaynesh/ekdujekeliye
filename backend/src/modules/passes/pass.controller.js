@@ -68,30 +68,56 @@ export async function getPassDetails(req, res) {
       });
     }
 
-    let submission = await Registration.findOne({
-      $or: [
-        { inquiryId: cleanInquiryId },
-        { inquiryId: rawInquiryId },
-        { inquiryId: { $regex: new RegExp(`^${cleanInquiryId}$`, 'i') } },
-        { previousInquiryId: cleanInquiryId },
-        { previousInquiryId: rawInquiryId }
-      ],
-      isDeleted: { $ne: true }
-    });
+    const isOct25Pass = Boolean(
+      cleanInquiryId.startsWith('OCT25') ||
+      cleanInquiryId.startsWith('EDKL-25OCT') ||
+      cleanInquiryId.includes('25OCT') ||
+      cleanInquiryId.startsWith('OCT-')
+    );
+
+    const exactOr = [
+      { inquiryId: cleanInquiryId },
+      { inquiryId: rawInquiryId },
+      { previousInquiryId: cleanInquiryId },
+      { previousInquiryId: rawInquiryId }
+    ];
+
+    let submission = null;
+    if (isOct25Pass) {
+      try {
+        submission = await getOct25Database().Registration.findOne({ $or: exactOr, isDeleted: { $ne: true } });
+      } catch {}
+    }
 
     if (!submission) {
+      submission = await Registration.findOne({ $or: exactOr, isDeleted: { $ne: true } });
+    }
+
+    if (!submission && !isOct25Pass) {
       try {
-        submission = await getOct25Database().Registration.findOne({
-          $or: [
-            { inquiryId: cleanInquiryId },
-            { inquiryId: rawInquiryId },
-            { inquiryId: { $regex: new RegExp(`^${cleanInquiryId}$`, 'i') } },
-            { previousInquiryId: cleanInquiryId },
-            { previousInquiryId: rawInquiryId }
-          ],
-          isDeleted: { $ne: true }
-        });
+        submission = await getOct25Database().Registration.findOne({ $or: exactOr, isDeleted: { $ne: true } });
       } catch {}
+    }
+
+    // Fallback: Case-insensitive regex only if exact index match not found
+    if (!submission) {
+      const regexOr = [
+        { inquiryId: { $regex: new RegExp(`^${cleanInquiryId}$`, 'i') } },
+        { previousInquiryId: { $regex: new RegExp(`^${cleanInquiryId}$`, 'i') } }
+      ];
+      if (isOct25Pass) {
+        try {
+          submission = await getOct25Database().Registration.findOne({ $or: regexOr, isDeleted: { $ne: true } });
+        } catch {}
+      }
+      if (!submission) {
+        submission = await Registration.findOne({ $or: regexOr, isDeleted: { $ne: true } });
+      }
+      if (!submission && !isOct25Pass) {
+        try {
+          submission = await getOct25Database().Registration.findOne({ $or: regexOr, isDeleted: { $ne: true } });
+        } catch {}
+      }
     }
 
     if (!submission) {

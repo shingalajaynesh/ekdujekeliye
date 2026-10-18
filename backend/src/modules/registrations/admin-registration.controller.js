@@ -817,20 +817,102 @@ export const getSubmissionsList = async (req, res) => {
   }
 
   if (search) {
-    andConditions.push({
-      $or: [
-        { inquiryId: { $regex: search, $options: 'i' } },
-        { previousInquiryId: { $regex: search, $options: 'i' } },
-        { 'upgradeHistory.oldInquiryId': { $regex: search, $options: 'i' } },
-        { phoneNumber: { $regex: search, $options: 'i' } },
-        { husbandName: { $regex: search, $options: 'i' } },
-        { wifeName: { $regex: search, $options: 'i' } },
-        { surname: { $regex: search, $options: 'i' } },
-        { team100MemberName: { $regex: search, $options: 'i' } },
-        { team100ReferralCode: { $regex: search, $options: 'i' } },
-        { 'promoCode.code': { $regex: search, $options: 'i' } }
-      ]
-    });
+    const rawSearch = String(search).trim();
+    const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const escaped = escapeRegex(rawSearch);
+    const searchOr = [];
+
+    const digitsOnly = rawSearch.replace(/\D/g, '');
+    const isExactPhone = digitsOnly.length === 10 && /^\+?(91)?[6-9]\d{9}$/.test(rawSearch);
+    const isEmailSearch = rawSearch.includes('@');
+    const isExactInquiryId = /^(OCT25|EDKL|IP-|INQ-)/i.test(rawSearch);
+
+    // 1. Phone number pattern detection
+    if (isExactPhone) {
+      // Fast B-tree indexed match on 10-digit Indian phones (0ms scan)
+      const phoneCandidates = [
+        digitsOnly,
+        `91${digitsOnly}`,
+        `+91${digitsOnly}`
+      ];
+      searchOr.push(
+        { phoneNumber: { $in: phoneCandidates } },
+        { 'husband.phone': { $in: phoneCandidates } },
+        { 'wife.phone': { $in: phoneCandidates } },
+        { 'husband.normalizedPhone': { $in: phoneCandidates } },
+        { 'wife.normalizedPhone': { $in: phoneCandidates } },
+        { 'partner1.phone': { $in: phoneCandidates } },
+        { 'partner2.phone': { $in: phoneCandidates } }
+      );
+    } else if (digitsOnly.length >= 5 && !isEmailSearch && !isExactInquiryId) {
+      // Partial phone number prefix search
+      const phoneRegex = new RegExp(`^(\\+?91)?${digitsOnly}`);
+      searchOr.push(
+        { phoneNumber: phoneRegex },
+        { 'husband.phone': phoneRegex },
+        { 'wife.phone': phoneRegex },
+        { 'partner1.phone': phoneRegex },
+        { 'partner2.phone': phoneRegex }
+      );
+    }
+
+    // 2. Email pattern detection (contains @)
+    if (isEmailSearch) {
+      const cleanEmail = rawSearch.toLowerCase();
+      const emailRegex = new RegExp(`^${escapeRegex(cleanEmail)}`, 'i');
+      searchOr.push(
+        { email: emailRegex },
+        { 'husband.email': emailRegex },
+        { 'wife.email': emailRegex },
+        { 'husband.normalizedEmail': emailRegex },
+        { 'wife.normalizedEmail': emailRegex },
+        { 'partner1.email': emailRegex },
+        { 'partner2.email': emailRegex }
+      );
+    }
+
+    // 3. Inquiry ID & UTR / Payment ID detection
+    const upperSearch = rawSearch.toUpperCase();
+    if (isExactInquiryId || /^[A-Z0-9_-]{4,}$/i.test(rawSearch)) {
+      searchOr.push(
+        { inquiryId: upperSearch },
+        { inquiryId: { $regex: `^${escaped}`, $options: 'i' } },
+        { previousInquiryId: upperSearch },
+        { 'upgradeHistory.oldInquiryId': upperSearch },
+        { 'payment.paymentId': { $regex: escaped, $options: 'i' } },
+        { 'payment.razorpayPaymentId': { $regex: escaped, $options: 'i' } },
+        { 'payment.utr': { $regex: escaped, $options: 'i' } },
+        { team100ReferralCode: upperSearch },
+        { 'promoCode.code': upperSearch }
+      );
+    }
+
+    // 4. Attendee Names, Surname & Team 100 Name (Only when query is not pure 10-digit phone or email)
+    if (!isExactPhone && !isEmailSearch) {
+      searchOr.push(
+        { husbandName: { $regex: escaped, $options: 'i' } },
+        { wifeName: { $regex: escaped, $options: 'i' } },
+        { surname: { $regex: escaped, $options: 'i' } },
+        { team100MemberName: { $regex: escaped, $options: 'i' } }
+      );
+
+      // If multi-word (e.g. "Ramesh Patel"), also test first & last word combination
+      const words = rawSearch.split(/\s+/).filter(Boolean);
+      if (words.length >= 2) {
+        searchOr.push({
+          husbandName: { $regex: escapeRegex(words[0]), $options: 'i' },
+          surname: { $regex: escapeRegex(words[words.length - 1]), $options: 'i' }
+        });
+        searchOr.push({
+          wifeName: { $regex: escapeRegex(words[0]), $options: 'i' },
+          surname: { $regex: escapeRegex(words[words.length - 1]), $options: 'i' }
+        });
+      }
+    }
+
+    if (searchOr.length > 0) {
+      andConditions.push({ $or: searchOr });
+    }
   }
 
   if (frameExportStatus && frameExportStatus !== 'all') {
@@ -1209,14 +1291,14 @@ export const getSubmissionsList = async (req, res) => {
     const lastSubId = submissions[submissions.length - 1]?.inquiryId || '';
     const etag = `W/"subs-${total}-${safePage}-${safeLimit}-${firstSubId}-${lastSubId}"`;
 
-    if (safeLimit <= 100) {
+    if (safeLimit <= 100 || photo === 'uploaded') {
       submissionsQueryCache.set(cacheKey, {
         data: responsePayload,
         etag,
         expiry: now + SUBMISSIONS_CACHE_TTL_MS
       });
 
-      if (submissionsQueryCache.size > 20) {
+      if (submissionsQueryCache.size > 25) {
         const oldest = submissionsQueryCache.keys().next().value;
         submissionsQueryCache.delete(oldest);
       }

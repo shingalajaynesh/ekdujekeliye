@@ -12,6 +12,8 @@ import { runDatabaseBackup } from '../../jobs/backup.job.js';
 import { eventService } from '../events/event.service.js';
 import { resolveModelsForEvent, getOct25Database } from '../../db/megaEventDb.js';
 import { AuditLog } from '../../models/AuditLog.js';
+import { clearFinanceCache } from '../finance/finance.service.js';
+import { clearTeam100Cache } from '../team100/team100.controller.js';
 
 // Cached monitoring stats
 let dbStatsCache = null;
@@ -424,6 +426,8 @@ export const dashboardCacheMap = new Map();
 
 export function invalidateDashboardCache() {
   dashboardCacheMap.clear();
+  try { clearFinanceCache(); } catch (_) {}
+  try { clearTeam100Cache(); } catch (_) {}
 }
 
 export const getAdminDashboardSummary = async (req, res) => {

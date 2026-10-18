@@ -74,6 +74,11 @@ export class EventService {
    * 7. If neither exists, return empty array [].
    */
   async getPublicUpcomingEvents() {
+    const nowMs = Date.now();
+    if (publicEventsCache && nowMs < publicEventsCacheExpiry) {
+      return publicEventsCache;
+    }
+
     const now = new Date();
 
     const projection = {
@@ -149,7 +154,7 @@ export class EventService {
 
     if (selectedEvents.length === 0) return [];
 
-    return selectedEvents.map(prog => {
+    const mappedList = selectedEvents.map(prog => {
       const isTbd = prog.date === 'TBA' || prog.date === 'TBD' || prog.isDateFinal === false || !prog.date || prog.status === 'date_tba';
       const capacity = prog.capacity || 1000;
       const bookedSeats = prog.bookedSeats || 0;
@@ -164,10 +169,15 @@ export class EventService {
         isClosed: prog.status === 'registration_closed' || prog.isInquiryClosed === true
       };
 
-      if (prog.slug) slugCache.set(prog.slug.toLowerCase(), mapped);
-      if (prog.id) slugCache.set(prog.id.toLowerCase(), mapped);
+      const cacheEntry = { data: mapped, expiry: nowMs + (300 * 1000) };
+      if (prog.slug) slugCache.set(prog.slug.toLowerCase(), cacheEntry);
+      if (prog.id) slugCache.set(prog.id.toLowerCase(), cacheEntry);
       return mapped;
     });
+
+    publicEventsCache = mappedList;
+    publicEventsCacheExpiry = nowMs + (20 * 1000); // 20s TTL
+    return mappedList;
   }
 
   /**
@@ -280,13 +290,29 @@ export class EventService {
 
     // Deduplicate between primary and dedicated DB, prioritizing dedicated DB
     const eventMap = new Map();
-    for (const p of primaryEvents) {
-      const key = p.id || p.slug;
-      if (key) eventMap.set(key, p);
-    }
+    const seenIdentifiers = new Set();
+
+    // 1. Dedicated DB events take absolute priority
     for (const p of oct25Events || []) {
-      const key = p.id || p.slug;
-      if (key) eventMap.set(key, p);
+      const idKey = String(p.id || '').trim().toLowerCase();
+      const slugKey = String(p.slug || '').trim().toLowerCase();
+      const primaryKey = p.id || p.slug || String(p._id);
+      if (idKey) seenIdentifiers.add(idKey);
+      if (slugKey) seenIdentifiers.add(slugKey);
+      eventMap.set(primaryKey, p);
+    }
+
+    // 2. Primary DB events added only if not already in dedicated DB
+    for (const p of primaryEvents) {
+      const idKey = String(p.id || '').trim().toLowerCase();
+      const slugKey = String(p.slug || '').trim().toLowerCase();
+      if ((idKey && seenIdentifiers.has(idKey)) || (slugKey && seenIdentifiers.has(slugKey))) {
+        continue;
+      }
+      const primaryKey = p.id || p.slug || String(p._id);
+      if (idKey) seenIdentifiers.add(idKey);
+      if (slugKey) seenIdentifiers.add(slugKey);
+      eventMap.set(primaryKey, p);
     }
 
     return this.sortEventsCategorized(Array.from(eventMap.values()));
@@ -393,13 +419,29 @@ export class EventService {
 
     // Deduplicate between primary and dedicated DB, prioritizing dedicated DB
     const programMap = new Map();
-    for (const p of programsPrimary) {
-      const key = p.id || p.slug;
-      if (key) programMap.set(key, p);
-    }
+    const seenIdentifiers = new Set();
+
+    // 1. Dedicated DB events take absolute priority
     for (const p of oct25Programs || []) {
-      const key = p.id || p.slug;
-      if (key) programMap.set(key, p);
+      const idKey = String(p.id || '').trim().toLowerCase();
+      const slugKey = String(p.slug || '').trim().toLowerCase();
+      const primaryKey = p.id || p.slug || String(p._id);
+      if (idKey) seenIdentifiers.add(idKey);
+      if (slugKey) seenIdentifiers.add(slugKey);
+      programMap.set(primaryKey, p);
+    }
+
+    // 2. Primary DB events added only if not already in dedicated DB
+    for (const p of programsPrimary) {
+      const idKey = String(p.id || '').trim().toLowerCase();
+      const slugKey = String(p.slug || '').trim().toLowerCase();
+      if ((idKey && seenIdentifiers.has(idKey)) || (slugKey && seenIdentifiers.has(slugKey))) {
+        continue;
+      }
+      const primaryKey = p.id || p.slug || String(p._id);
+      if (idKey) seenIdentifiers.add(idKey);
+      if (slugKey) seenIdentifiers.add(slugKey);
+      programMap.set(primaryKey, p);
     }
     const programs = Array.from(programMap.values());
     const regStats = [...regStatsPrimary, ...(oct25RegStats || [])];

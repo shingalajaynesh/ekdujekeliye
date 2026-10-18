@@ -13,9 +13,7 @@ import { parseDateToISO } from '../../utils/dateFormat.js';
 export const getPublicEvents = async (req, res) => {
   try {
     const events = await eventService.getPublicEvents();
-    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-    res.setHeader('Pragma', 'no-cache');
-    res.setHeader('Expires', '0');
+    res.setHeader('Cache-Control', 'public, max-age=15, s-maxage=30, stale-while-revalidate=120');
     res.json(events);
   } catch (err) {
     console.error('[getPublicEvents Error]:', err);
@@ -27,9 +25,7 @@ export const getEventBySlug = async (req, res) => {
   try {
     const event = await eventService.getEventBySlug(req.params.slug);
     if (!event) return res.status(404).json({ error: 'Event not found.' });
-    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-    res.setHeader('Pragma', 'no-cache');
-    res.setHeader('Expires', '0');
+    res.setHeader('Cache-Control', 'public, max-age=15, s-maxage=30, stale-while-revalidate=120');
     res.json(event);
   } catch (err) {
     console.error('[getEventBySlug Error]:', err);

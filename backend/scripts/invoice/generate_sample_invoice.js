@@ -349,7 +349,7 @@ async function main() {
 
   /* Empty filler row to give standard accounting height */
   .filler-row td {
-    height: 120px;
+    height: 185px;
     border-bottom: 1px solid #000000;
   }
 
@@ -446,49 +446,41 @@ async function main() {
     border-right: none;
   }
 
-  /* Bottom Sign-off Section */
-  .bottom-table {
-    width: 100%;
-    border-collapse: collapse;
-  }
-
-  .bottom-table td {
-    padding: 8px 12px;
-    vertical-align: bottom;
-  }
-
-  .terms-box {
-    width: 50%;
-    border-right: 1px solid #000000;
-    font-size: 9px;
-    color: #444444;
-    line-height: 1.4;
+  /* Bottom Terms & Conditions Section (Horizontal Full-Width) */
+  .terms-box-full {
+    padding: 10px 14px;
+    font-size: 9.5px;
+    color: #333333;
+    line-height: 1.5;
   }
 
   .terms-heading {
     font-weight: bold;
     text-transform: uppercase;
     color: #000000;
-    margin-bottom: 3px;
+    margin-bottom: 6px;
+    font-size: 10px;
+    letter-spacing: 0.5px;
   }
 
-  .sign-box {
-    width: 50%;
-    text-align: right;
-    padding-right: 8px;
+  .terms-table-horizontal {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 8px;
   }
 
-  .sign-company-title {
-    font-size: 11px;
-    font-weight: bold;
-    color: #000000;
-    text-transform: uppercase;
-    margin-bottom: 4px;
+  .terms-table-horizontal td {
+    padding: 3px 14px 3px 0;
+    font-size: 9.5px;
+    color: #333333;
+    vertical-align: top;
   }
 
-  .stamp-svg-container {
-    display: inline-block;
-    width: 310px;
+  .declaration-line {
+    font-size: 8.5px;
+    color: #555555;
+    border-top: 1px dotted #ccc;
+    padding-top: 6px;
   }
 
   .footer-strip {
@@ -569,7 +561,7 @@ async function main() {
       <tr>
         <td>
           <span class="meta-lbl">Pass Category</span>
-          <span class="meta-val">${tierName} Tier</span>
+          <span class="meta-val">${tierName}</span>
         </td>
         <td>
           <span class="meta-lbl">Reverse Charge</span>
@@ -713,90 +705,26 @@ async function main() {
   </div>
 
   <div>
-    <!-- Bottom: Declarations and Official Rubber Stamp & Signature -->
-    <table class="bottom-table">
-      <tr>
-        <td class="terms-box">
-          <div class="terms-heading">Terms & Conditions:</div>
-          <ol style="padding-left: 14px; margin-bottom: 8px;">
-            <li>All registration amounts are inclusive of 18% GST (CGST 9% + SGST 9%).</li>
-            <li>Admission pass is strictly non-transferable and valid for one married couple only.</li>
-            <li>Event venue: Pandit Dindayal Upadhyay Indoor Stadium, Athwalines, Surat.</li>
-            <li>Subject to Surat jurisdiction.</li>
-          </ol>
-          <div style="font-size: 8.5px; color: #666666; border-top: 1px dotted #ccc; padding-top: 4px;">
-            <strong>Declaration:</strong> We declare that this invoice shows the actual price of the services described and that all particulars are true and correct.
-          </div>
-        </td>
-        <td class="sign-box">
-          <div class="sign-company-title">For, MANAS LIFE COACH</div>
-          
-          <!-- Authentic Rubber Stamp & Signature Component -->
-          <div class="stamp-svg-container">
-            <svg viewBox="0 0 520 215" xmlns="http://www.w3.org/2000/svg" style="width: 100%; height: auto;">
-              <defs>
-                <filter id="ink-bleed" x="-10%" y="-10%" width="120%" height="120%">
-                  <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" result="noise"/>
-                  <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.4" xChannelSelector="R" yChannelSelector="G"/>
-                </filter>
-                <path id="stampRoundTop" d="M 35,100 A 65,65 0 0,1 165,100" fill="none"/>
-                <path id="stampRoundBottom" d="M 35,100 A 65,65 0 0,0 165,100" fill="none"/>
-              </defs>
-
-              <g transform="rotate(-2 260 107)">
-                <!-- Rectangular Landscape Rubber Stamp -->
-                <g filter="url(#ink-bleed)">
-                  <rect x="145" y="24" width="355" height="165" rx="6" ry="6" 
-                        fill="none" stroke="#0c3b7a" stroke-width="3" opacity="0.92"/>
-                  <rect x="150" y="29" width="345" height="155" rx="4" ry="4" 
-                        fill="none" stroke="#0c3b7a" stroke-width="1.2" opacity="0.75"/>
-                  
-                  <text x="322" y="56" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="16" fill="#0c3b7a" letter-spacing="1">FOR, MANAS LIFE COACH</text>
-                  <text x="322" y="72" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="600" font-size="9" fill="#0c3b7a" letter-spacing="0.8">GSTIN: 24AYRPV0463D1Z9</text>
-                </g>
-
-                <!-- Signature of Manish Vaghasiya -->
-                <g transform="translate(190, 70)">
-                  <path d="M 15,44 Q 35,5 50,38 Q 62,8 78,35 T 105,30 Q 125,10 145,33 Q 165,20 200,26 Q 225,30 245,24" 
-                        fill="none" stroke="#0a2a58" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.95"/>
-                  <path d="M 30,50 Q 120,42 240,36" 
-                        fill="none" stroke="#0a2a58" stroke-width="1.8" stroke-linecap="round" opacity="0.9"/>
-                  <text x="130" y="38" text-anchor="middle" font-family="'Brush Script MT', 'Lucida Handwriting', 'Segoe Script', cursive" font-size="36" font-weight="bold" fill="#0a2a58" opacity="0.96" transform="rotate(-5 130 38)">Manish Vaghasiya</text>
-                </g>
-
-                <g filter="url(#ink-bleed)">
-                  <line x1="175" y1="150" x2="470" y2="150" stroke="#0c3b7a" stroke-width="1" stroke-dasharray="4,2" opacity="0.6"/>
-                  <text x="322" y="172" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="13" fill="#0c3b7a" letter-spacing="1.5">PROPRIETOR</text>
-                </g>
-
-                <!-- Circular Official Rubber Stamp -->
-                <g transform="translate(15, 8)" filter="url(#ink-bleed)">
-                  <circle cx="100" cy="100" r="80" fill="none" stroke="#0c3b7a" stroke-width="3" opacity="0.92"/>
-                  <circle cx="100" cy="100" r="73" fill="none" stroke="#0c3b7a" stroke-width="1.2" opacity="0.88"/>
-                  <circle cx="100" cy="100" r="48" fill="none" stroke="#0c3b7a" stroke-width="1.5" stroke-dasharray="3,2" opacity="0.85"/>
-
-                  <text font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="11" fill="#0c3b7a" letter-spacing="2">
-                    <textPath href="#stampRoundTop" startOffset="50%" text-anchor="middle">MANAS LIFE COACH</textPath>
-                  </text>
-                  <text font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="9.5" fill="#0c3b7a" letter-spacing="1.5">
-                    <textPath href="#stampRoundBottom" startOffset="50%" text-anchor="middle">• SURAT (GUJARAT) •</textPath>
-                  </text>
-
-                  <text x="100" y="90" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="9" fill="#0c3b7a" letter-spacing="0.8">GST REGD.</text>
-                  <line x1="74" y1="95" x2="126" y2="95" stroke="#0c3b7a" stroke-width="1.2"/>
-                  <text x="100" y="109" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="12" fill="#0c3b7a" letter-spacing="1">OFFICIAL</text>
-                  <text x="100" y="122" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="8.5" fill="#0c3b7a" letter-spacing="0.5">SEAL</text>
-                </g>
-              </g>
-            </svg>
-          </div>
-          <div style="font-size: 9.5px; font-weight: bold; color: #333333; margin-top: 2px;">Authorised Signatory / Proprietor</div>
-        </td>
-      </tr>
-    </table>
+    <!-- Bottom: Horizontal Full-Width Terms & Conditions and Declaration -->
+    <div class="terms-box-full">
+      <div class="terms-heading">Terms &amp; Conditions:</div>
+      <table class="terms-table-horizontal">
+        <tr>
+          <td style="width: 50%;">1. All registration amounts are inclusive of 18% GST (CGST 9% + SGST 9%).</td>
+          <td style="width: 50%;">3. Event venue: Pandit Dindayal Upadhyay Indoor Stadium, Athwalines, Surat.</td>
+        </tr>
+        <tr>
+          <td>2. Admission pass is strictly non-transferable and valid for one married couple only.</td>
+          <td>4. Disputes, if any, shall be subject to Surat jurisdiction.</td>
+        </tr>
+      </table>
+      <div class="declaration-line">
+        <strong>Declaration:</strong> We declare that this invoice shows the actual price of the services described and that all particulars are true and correct.
+      </div>
+    </div>
 
     <div class="footer-strip">
-      This is a computer generated invoice issued by Manas Life Coach. No physical signature required beyond registered rubber stamp.
+      This is a computer generated invoice issued by Manas Life Coach. No physical signature required.
     </div>
   </div>
 </div>

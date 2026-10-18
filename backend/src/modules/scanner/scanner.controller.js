@@ -30,6 +30,17 @@ function resolveScannerCouplePhoto(reg) {
 const liveAttendanceStatsCache = new Map();
 const STATS_CACHE_TTL_MS = 5 * 1000;
 
+export function recordLiveCheckIn(eventId) {
+  const cached = liveAttendanceStatsCache.get(eventId);
+  if (cached && cached.data) {
+    cached.data.presentCount = (cached.data.presentCount || 0) + 1;
+    cached.data.remaining = Math.max(0, (cached.data.totalConfirmed || 0) - cached.data.presentCount);
+    cached.data.refreshedAt = new Date().toISOString();
+    return cached.data;
+  }
+  return null;
+}
+
 export function invalidateLiveAttendanceStatsCache(eventId) {
   if (eventId) {
     liveAttendanceStatsCache.delete(eventId);
@@ -336,8 +347,10 @@ export async function handleOnlineScan(req, res) {
         receivedAtServer: new Date()
       });
 
-      invalidateLiveAttendanceStatsCache(canonicalEventId);
-      const liveStats = await getEventLiveAttendanceStats(canonicalEventId);
+      let liveStats = recordLiveCheckIn(canonicalEventId);
+      if (!liveStats) {
+        liveStats = await getEventLiveAttendanceStats(canonicalEventId);
+      }
 
       return res.json({
         result: 'VALID',

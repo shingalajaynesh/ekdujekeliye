@@ -49,8 +49,26 @@ export class PaymentService {
       throw new Error('Inquiry ID or Customer Token is required.');
     }
 
-    let submission = await Registration.findOne({ $or: query });
+    const isOct25 = Boolean(
+      cleanInquiryId.startsWith('OCT25') ||
+      cleanInquiryId.startsWith('EDKL-25OCT') ||
+      cleanInquiryId.includes('25OCT')
+    );
+
+    let submission = null;
+    if (isOct25) {
+      try {
+        submission = await getOct25Database().Registration.findOne({ $or: query });
+      } catch {
+        submission = null;
+      }
+    }
+
     if (!submission) {
+      submission = await Registration.findOne({ $or: query });
+    }
+
+    if (!submission && !isOct25) {
       try {
         submission = await getOct25Database().Registration.findOne({ $or: query });
       } catch {
