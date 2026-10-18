@@ -57,7 +57,7 @@ export function ManishVoiceProvider({ children }: { children: React.ReactNode })
     if (typeof window === 'undefined') return;
 
     const audio = new Audio('/audio/manish_greeting.mp3');
-    audio.preload = 'auto';
+    audio.preload = 'none';
     audioRef.current = audio;
 
     const handlePlay = () => setIsPlaying(true);
