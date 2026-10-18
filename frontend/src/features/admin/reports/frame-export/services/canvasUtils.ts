@@ -69,6 +69,99 @@ export const getOptimizedPhotoUrl = (
   return getPresetPhotoUrl(full, preset);
 };
 
+export const CANONICAL_25OCT_TIERS = [
+  {
+    id: 'zone-forever-love',
+    name: 'Forever Love',
+    price: 4999,
+    badge: '👑 VVIP Front Row',
+    hasPhotoFrame: true,
+    accentColor: 'from-purple-600 to-indigo-600',
+    borderClass: 'border-purple-300 bg-purple-50/80 text-purple-900'
+  },
+  {
+    id: 'zone-beloved',
+    name: 'Beloved',
+    price: 3499,
+    badge: '★ Prime Executive',
+    hasPhotoFrame: true,
+    accentColor: 'from-blue-600 to-cyan-600',
+    borderClass: 'border-blue-300 bg-blue-50/80 text-blue-900'
+  },
+  {
+    id: 'zone-pure-love',
+    name: 'Pure Love',
+    price: 2999,
+    badge: '♥ Center Heart',
+    hasPhotoFrame: true,
+    accentColor: 'from-rose-600 to-pink-600',
+    borderClass: 'border-rose-300 bg-rose-50/80 text-rose-900'
+  },
+  {
+    id: 'zone-warm-hug',
+    name: 'Warm Hug',
+    price: 1499,
+    badge: 'Classic Couple',
+    hasPhotoFrame: false,
+    accentColor: 'from-amber-600 to-orange-600',
+    borderClass: 'border-amber-300 bg-amber-50/80 text-amber-900'
+  },
+  {
+    id: 'zone-heartbeat',
+    name: 'Heartbeat',
+    price: 999,
+    badge: 'World Record Pass',
+    hasPhotoFrame: false,
+    accentColor: 'from-slate-600 to-slate-800',
+    borderClass: 'border-slate-300 bg-slate-50/80 text-slate-800'
+  }
+];
+
+export const normalizeTierKey = (zoneId?: string, zoneName?: string): string => {
+  const combined = `${zoneId || ''} ${zoneName || ''}`.toLowerCase();
+  if (combined.includes('forever')) return 'zone-forever-love';
+  if (combined.includes('beloved')) return 'zone-beloved';
+  if (combined.includes('pure')) return 'zone-pure-love';
+  if (combined.includes('warm')) return 'zone-warm-hug';
+  if (combined.includes('heartbeat') || combined.includes('હાર્ટબીટ')) return 'zone-heartbeat';
+  if (zoneId) return zoneId.trim().toLowerCase();
+  if (zoneName) return zoneName.trim().toLowerCase().replace(/\s+/g, '-');
+  return 'general';
+};
+
+export const isPhotoFrameTier = (zoneId?: string, zoneName?: string): boolean => {
+  const key = normalizeTierKey(zoneId, zoneName);
+  return key === 'zone-forever-love' || key === 'zone-beloved' || key === 'zone-pure-love';
+};
+
+export const getTierDisplayInfo = (sub: { zoneId?: string; zoneName?: string; zonePrice?: number }) => {
+  const key = normalizeTierKey(sub.zoneId, sub.zoneName);
+  const matched = CANONICAL_25OCT_TIERS.find((t) => t.id === key);
+  if (matched) {
+    return {
+      id: matched.id,
+      name: matched.name,
+      price: sub.zonePrice || matched.price,
+      badge: matched.badge,
+      hasPhotoFrame: matched.hasPhotoFrame,
+      borderClass: matched.borderClass
+    };
+  }
+
+  const name = sub.zoneName || 'General';
+  const hasFrame = isPhotoFrameTier(sub.zoneId, sub.zoneName);
+  return {
+    id: key,
+    name,
+    price: sub.zonePrice,
+    badge: hasFrame ? 'Frame Included' : 'Standard',
+    hasPhotoFrame: hasFrame,
+    borderClass: hasFrame
+      ? 'border-rose-300 bg-rose-50/80 text-rose-900'
+      : 'border-slate-300 bg-slate-50 text-slate-700'
+  };
+};
+
 const imageMemoryCache = new Map<string, HTMLImageElement>();
 
 export const clearFrameImageMemoryCache = () => {
@@ -85,7 +178,7 @@ export const setCachedImage = (src: string, img: HTMLImageElement) => {
 
 export const loadSafeCanvasImage = async (
   src: string,
-  timeoutMs: number = 15000
+  timeoutMs: number = 8000
 ): Promise<HTMLImageElement | null> => {
   if (!src) return null;
   if (imageMemoryCache.has(src)) {

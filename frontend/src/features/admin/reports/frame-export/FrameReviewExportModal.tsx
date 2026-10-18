@@ -67,13 +67,16 @@ export const FrameReviewExportModal: React.FC<FrameReviewExportModalProps> = ({
           </button>
         </div>
 
-        {/* Toolbar */}
+        {/* Toolbar with Session, Payment, Tier Filter & Search */}
         <FrameExportToolbar
           programs={frame.programs}
           selectedProgramId={frame.selectedProgramId}
           onSelectProgram={frame.setSelectedProgramId}
           paymentFilter={frame.paymentFilter}
           onPaymentFilterChange={frame.setPaymentFilter}
+          tierFilter={frame.tierFilter}
+          onTierFilterChange={frame.setTierFilter}
+          availableTiers={frame.availableTiers}
           paidCount={frame.paidCount}
           pendingCount={frame.pendingCount}
           totalAllCount={frame.totalAllCount}
@@ -197,6 +200,7 @@ export const FrameReviewExportModal: React.FC<FrameReviewExportModalProps> = ({
                     autoSaveState={frame.autoSavingMap[sub.inquiryId]}
                     isSaving={frame.savingId === sub.inquiryId}
                     isSaved={Boolean(frame.savedSuccessIds[sub.inquiryId])}
+                    isDownloadingPng={frame.downloadingSingleId === sub.inquiryId}
                     isAlignOpen={Boolean(frame.expandedAlignIds[sub.inquiryId])}
                     onToggleAlign={frame.handleToggleAlign}
                     onRotatePhoto={frame.handleRotatePhoto}
@@ -241,9 +245,14 @@ export const FrameReviewExportModal: React.FC<FrameReviewExportModalProps> = ({
         {/* Modal Footer */}
         <div className="p-3 sm:p-4 border-t border-slate-200 bg-white flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0 pb-[max(env(safe-area-inset-bottom),0.75rem)]">
           <div className="text-xs text-slate-600 font-medium text-center sm:text-left w-full sm:w-auto">
-            Ready to export: <strong className="text-slate-900 font-extrabold">{frame.selectedCount}</strong> framed photos
+            Ready to export: <strong className="text-slate-900 font-extrabold">{frame.selectedCount}</strong> selected photos
+            {frame.tierFilter !== 'ALL' && (
+              <span className="text-amber-700 font-extrabold ml-1.5 px-2 py-0.5 bg-amber-50 rounded-md border border-amber-200">
+                {frame.availableTiers.find((t) => t.id === frame.tierFilter)?.name || frame.tierFilter}
+              </span>
+            )}
             {frame.paymentFilter !== 'ALL' && (
-              <span className="text-slate-400 ml-1">({frame.paymentFilter})</span>
+              <span className="text-slate-500 ml-1">({frame.paymentFilter})</span>
             )}
             {frame.zipping && (
               <span className="ml-2 text-rose-600 font-bold animate-pulse">

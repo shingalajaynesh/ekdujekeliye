@@ -2,7 +2,7 @@ import React from 'react';
 import { SearchIcon, CheckCircleIcon } from '../../../../../components/Icons';
 import { LuxurySelect } from '../../../../../components/LuxurySelect';
 import { Program } from '../../../../../types/event';
-import { PaymentFilter, PrintStatusFilter } from '../types';
+import { PaymentFilter, PrintStatusFilter, TierFilter, TierSummaryItem } from '../types';
 import { formatToDDMMYYYY } from '../../../../../utils/dateFormat';
 
 interface FrameExportToolbarProps {
@@ -11,6 +11,9 @@ interface FrameExportToolbarProps {
   onSelectProgram: (id: string) => void;
   paymentFilter: PaymentFilter;
   onPaymentFilterChange: (filter: PaymentFilter) => void;
+  tierFilter: TierFilter;
+  onTierFilterChange: (filter: TierFilter) => void;
+  availableTiers: TierSummaryItem[];
   paidCount: number;
   pendingCount: number;
   totalAllCount: number;
@@ -37,6 +40,9 @@ export const FrameExportToolbar: React.FC<FrameExportToolbarProps> = ({
   onSelectProgram,
   paymentFilter,
   onPaymentFilterChange,
+  tierFilter,
+  onTierFilterChange,
+  availableTiers,
   paidCount,
   pendingCount,
   totalAllCount,
@@ -58,10 +64,10 @@ export const FrameExportToolbar: React.FC<FrameExportToolbarProps> = ({
 }) => {
   return (
     <div className="p-3 sm:p-4 border-b border-slate-100 bg-slate-50/80 space-y-2.5 shrink-0">
-      {/* Responsive Selector Grid */}
+      {/* Responsive Selector Grid: Session, Payment, Tier Select, Search */}
       <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
         {/* Program Session Selector */}
-        <div className="sm:col-span-4">
+        <div className="sm:col-span-3">
           <label className="block text-[10px] font-extrabold text-slate-600 uppercase tracking-wider mb-1">
             Event Session Slot
           </label>
@@ -77,7 +83,7 @@ export const FrameExportToolbar: React.FC<FrameExportToolbarProps> = ({
         </div>
 
         {/* Payment Filter */}
-        <div className="sm:col-span-3">
+        <div className="sm:col-span-2">
           <label className="block text-[10px] font-extrabold text-slate-600 uppercase tracking-wider mb-1">
             Payment Type
           </label>
@@ -86,15 +92,32 @@ export const FrameExportToolbar: React.FC<FrameExportToolbarProps> = ({
             onChange={(val) => onPaymentFilterChange(val as PaymentFilter)}
             options={[
               { value: 'PAID', label: 'Paid / Approved', badge: String(paidCount) },
-              { value: 'PENDING', label: 'Payment Pending', badge: String(pendingCount) },
+              { value: 'PENDING', label: 'Pending Payment', badge: String(pendingCount) },
               { value: 'ALL', label: 'All Cohort', badge: String(totalAllCount) }
             ]}
             variant="outline"
           />
         </div>
 
+        {/* Tier Pass Category Selector */}
+        <div className="sm:col-span-3">
+          <label className="block text-[10px] font-extrabold text-slate-600 uppercase tracking-wider mb-1">
+            Pass Tier / Category
+          </label>
+          <LuxurySelect
+            value={tierFilter}
+            onChange={(val) => onTierFilterChange(val)}
+            options={availableTiers.map((t) => ({
+              value: t.id,
+              label: t.name + (t.price ? ` (₹${t.price})` : ''),
+              badge: String(t.count)
+            }))}
+            variant="outline"
+          />
+        </div>
+
         {/* Token / Name Search */}
-        <div className="sm:col-span-5">
+        <div className="sm:col-span-4">
           <label className="block text-[10px] font-extrabold text-slate-600 uppercase tracking-wider mb-1">
             Search / Filter Tokens
           </label>
@@ -118,6 +141,47 @@ export const FrameExportToolbar: React.FC<FrameExportToolbarProps> = ({
             )}
           </div>
         </div>
+      </div>
+
+      {/* Tier Quick Pills Bar (Strict Check) */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 no-scrollbar pt-0.5">
+        <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider shrink-0 mr-0.5">
+          Tier Filter:
+        </span>
+        {availableTiers.map((tier) => {
+          const isSelected = tierFilter === tier.id;
+          const isFrameEligible = tier.hasPhotoFrame;
+          return (
+            <button
+              key={tier.id}
+              type="button"
+              onClick={() => onTierFilterChange(tier.id)}
+              className={`px-2.5 py-1 rounded-xl font-bold transition-all text-xs cursor-pointer shrink-0 flex items-center gap-1.5 active:scale-95 ${
+                isSelected
+                  ? isFrameEligible
+                    ? 'bg-gradient-to-r from-amber-600 to-rose-600 text-white shadow-xs'
+                    : 'bg-slate-900 text-white shadow-xs'
+                  : isFrameEligible
+                  ? 'bg-rose-50/90 hover:bg-rose-100 text-rose-900 border border-rose-200'
+                  : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-300'
+              }`}
+              title={tier.badge || tier.name}
+            >
+              <span>{tier.name}</span>
+              <span
+                className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
+                  isSelected
+                    ? 'bg-white/20 text-white'
+                    : isFrameEligible
+                    ? 'bg-rose-200 text-rose-900'
+                    : 'bg-slate-200 text-slate-700'
+                }`}
+              >
+                {tier.count}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Print Status Filter Pills */}

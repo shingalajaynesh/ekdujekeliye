@@ -8,7 +8,7 @@ interface FrameAlignmentSlidersProps {
   isAlignOpen: boolean;
 }
 
-export const FrameAlignmentSliders: React.FC<FrameAlignmentSlidersProps> = ({
+export const FrameAlignmentSliders: React.FC<FrameAlignmentSlidersProps> = React.memo(({
   sub,
   onUpdateCoord,
   isAlignOpen
@@ -252,4 +252,4 @@ export const FrameAlignmentSliders: React.FC<FrameAlignmentSlidersProps> = ({
       </div>
     </div>
   );
-};
+});

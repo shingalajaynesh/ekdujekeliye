@@ -3,7 +3,7 @@ import JSZip from 'jszip';
 import { useAdmin } from '../../../context/AdminContext';
 import { registrationsApi } from '../../../../../services/admin/registrationsApi';
 import { Submission } from '../../../../../types';
-import { CoordField, PaymentFilter, PrintStatusFilter } from '../types';
+import { CoordField, PaymentFilter, PrintStatusFilter, TierFilter, TierSummaryItem } from '../types';
 import {
   matchCplToken,
   loadSafeCanvasImage,
@@ -11,7 +11,10 @@ import {
   getCanvasBlob,
   triggerBlobDownload,
   asyncPool,
-  clearFrameImageMemoryCache
+  clearFrameImageMemoryCache,
+  CANONICAL_25OCT_TIERS,
+  normalizeTierKey,
+  isPhotoFrameTier
 } from '../services/canvasUtils';
 import toast from 'react-hot-toast';
 import { safeSessionStorage, safeLocalStorage } from '../../../../../utils/safeStorage';
@@ -51,9 +54,11 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
     type: 'framed' | 'raw';
   } | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [downloadingSingleId, setDownloadingSingleId] = useState<string | null>(null);
   const [savedSuccessIds, setSavedSuccessIds] = useState<Record<string, boolean>>({});
   const [printStatusFilter, setPrintStatusFilter] = useState<PrintStatusFilter>('ALL');
   const [paymentFilter, setPaymentFilter] = useState<PaymentFilter>('PAID');
+  const [tierFilter, setTierFilter] = useState<TierFilter>('ALL');
 
   // Auto-save debounce ref & map
   const autoSaveTimerRef = useRef<Record<string, NodeJS.Timeout>>({});
@@ -147,7 +152,76 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
   const modifiedCount = currentCohort.filter((s) => s.frameExportStatus === 'MODIFIED').length;
   const exportedCount = currentCohort.filter((s) => s.frameExportStatus === 'EXPORTED').length;
 
-  // Filtered submissions based on search tokens
+  // Available Tiers breakdown with live counts based on currentCohort
+  const availableTiers = useMemo<TierSummaryItem[]>(() => {
+    const countsMap: Record<string, number> = {};
+    let withFrameCount = 0;
+
+    currentCohort.forEach((sub) => {
+      const key = normalizeTierKey(sub.zoneId, sub.zoneName);
+      countsMap[key] = (countsMap[key] || 0) + 1;
+      if (isPhotoFrameTier(sub.zoneId, sub.zoneName)) {
+        withFrameCount++;
+      }
+    });
+
+    const items: TierSummaryItem[] = [
+      {
+        id: 'ALL',
+        name: 'All Tiers',
+        count: currentCohort.length,
+        hasPhotoFrame: false
+      },
+      {
+        id: 'WITH_FRAME',
+        name: 'Photo Frame Included',
+        badge: 'Eligible',
+        count: withFrameCount,
+        hasPhotoFrame: true
+      }
+    ];
+
+    // Canonical 5 tiers for 25 Oct Mega Seminar
+    CANONICAL_25OCT_TIERS.forEach((tier) => {
+      items.push({
+        id: tier.id,
+        name: tier.name,
+        price: tier.price,
+        badge: tier.badge,
+        hasPhotoFrame: tier.hasPhotoFrame,
+        count: countsMap[tier.id] || 0
+      });
+    });
+
+    // Custom or dynamic tiers from database
+    Object.keys(countsMap).forEach((key) => {
+      if (!CANONICAL_25OCT_TIERS.some((t) => t.id === key) && key !== 'general') {
+        const sampleSub = currentCohort.find((s) => normalizeTierKey(s.zoneId, s.zoneName) === key);
+        items.push({
+          id: key,
+          name: sampleSub?.zoneName || key,
+          price: sampleSub?.zonePrice,
+          badge: 'Custom Tier',
+          hasPhotoFrame: isPhotoFrameTier(sampleSub?.zoneId, sampleSub?.zoneName),
+          count: countsMap[key]
+        });
+      }
+    });
+
+    if (countsMap['general']) {
+      items.push({
+        id: 'general',
+        name: 'Standard / Other',
+        badge: 'General',
+        hasPhotoFrame: false,
+        count: countsMap['general']
+      });
+    }
+
+    return items;
+  }, [currentCohort]);
+
+  // Filtered submissions based on search tokens, print status, and strict tier check
   const searchedTokens = useMemo(() => {
     return cplSearchQuery
       .split(/[\s,]+/)
@@ -167,15 +241,32 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
         if (sub.frameExportStatus !== 'EXPORTED') return false;
       }
 
+      // Strict Tier Filter Check
+      if (tierFilter !== 'ALL') {
+        if (tierFilter === 'WITH_FRAME') {
+          if (!isPhotoFrameTier(sub.zoneId, sub.zoneName)) return false;
+        } else {
+          const subTierKey = normalizeTierKey(sub.zoneId, sub.zoneName);
+          const filterLower = tierFilter.toLowerCase();
+          if (
+            subTierKey !== filterLower &&
+            (sub.zoneId || '').toLowerCase() !== filterLower &&
+            (sub.zoneName || '').toLowerCase() !== filterLower
+          ) {
+            return false;
+          }
+        }
+      }
+
       if (!cplSearchQuery.trim()) return true;
       return searchedTokens.some((token) => matchCplToken(sub.inquiryId, token, isBulkSearch));
     });
-  }, [currentCohort, printStatusFilter, cplSearchQuery, searchedTokens, isBulkSearch]);
+  }, [currentCohort, printStatusFilter, tierFilter, cplSearchQuery, searchedTokens, isBulkSearch]);
 
   // Reset to page 1 on filter changes
   useEffect(() => {
     setCurrentPage(1);
-  }, [selectedProgramId, paymentFilter, printStatusFilter, cplSearchQuery]);
+  }, [selectedProgramId, paymentFilter, printStatusFilter, tierFilter, cplSearchQuery]);
 
   const totalPages = Math.max(1, Math.ceil(filteredSubmissions.length / pageSize));
 
@@ -193,15 +284,14 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
 
   const selectedCount = selectedFilteredSubmissions.length;
 
-  // Auto-sync selection when cohort changes
-  const prevCohortKeyRef = useRef<string>('');
+  // Sync selection only when program session changes so user selection is never lost
+  const prevSessionIdRef = useRef<string>('');
   useEffect(() => {
-    const cohortKey = `${selectedProgramId}_${paymentFilter}`;
-    if (prevCohortKeyRef.current !== cohortKey) {
-      prevCohortKeyRef.current = cohortKey;
+    if (prevSessionIdRef.current !== selectedProgramId && filteredSubmissions.length > 0) {
+      prevSessionIdRef.current = selectedProgramId;
       setSelectedInquiryIds(filteredSubmissions.map((s) => s.inquiryId));
     }
-  }, [selectedProgramId, paymentFilter, filteredSubmissions]);
+  }, [selectedProgramId, filteredSubmissions]);
 
   // Debounced Auto-Save trigger
   const triggerAutoSave = (sub: Submission) => {
@@ -341,7 +431,7 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
     }
   };
 
-  // Download single framed photo PNG
+  // Download single framed photo PNG with instant feedback and robust fallbacks
   const handleDownloadSingleFrame = async (sub: Submission) => {
     const photoCandidate = sub.largeUrl || sub.downloadUrl || sub.couplePhoto || sub.photoThumbnailUrl || sub.normalUrl || '';
     if (!photoCandidate) {
@@ -350,9 +440,20 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
     }
 
     try {
+      setDownloadingSingleId(sub.inquiryId);
       const toastId = toast.loading(`Preparing frame for ${sub.inquiryId}...`);
       const highResUrl = getOptimizedPhotoUrl(photoCandidate, 1200, 1600);
-      const coupleImg = await loadSafeCanvasImage(highResUrl);
+
+      // Fast image load with fallback
+      let coupleImg = await loadSafeCanvasImage(highResUrl, 6000);
+      if (!coupleImg) {
+        const normalUrl = getOptimizedPhotoUrl(photoCandidate, 'normal');
+        coupleImg = await loadSafeCanvasImage(normalUrl, 3000);
+      }
+      if (!coupleImg) {
+        coupleImg = await loadSafeCanvasImage(photoCandidate, 3000);
+      }
+
       const frameImg = globalFrameImg || (await loadSafeCanvasImage('/frame_template.png'));
 
       if (!frameImg) {
@@ -467,15 +568,18 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
 
       toast.success(`Downloaded frame for ${sub.inquiryId}`);
     } catch (err: any) {
-      toast.error('Failed to download framed photo.');
+      toast.error('Failed to download framed photo: ' + (err.message || ''));
+    } finally {
+      setDownloadingSingleId(null);
     }
   };
 
-  // High-Speed, Memory-Safe Batch Framed Photos ZIP Generation
+  // High-Speed, Memory-Safe Batch Framed Photos ZIP Generation (Strictly Selected Items)
   const handleDownloadFramedZip = async () => {
-    const listToExport = filteredSubmissions.filter((s) => selectedInquiryIds.includes(s.inquiryId));
+    const selectedIdSet = new Set(selectedInquiryIds);
+    const listToExport = filteredSubmissions.filter((s) => selectedIdSet.has(s.inquiryId));
     if (listToExport.length === 0) {
-      toast.error('No selected registrations to download in current filter.');
+      toast.error('No selected registrations to download in current filter. Please select couples.');
       return;
     }
 
@@ -491,7 +595,8 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
       const successfullyExportedIds: string[] = [];
       let completedCount = 0;
 
-      await asyncPool(3, listToExport, async (sub) => {
+      // Concurrency 6 for fast parallel downloading
+      await asyncPool(6, listToExport, async (sub) => {
         try {
           let coupleImg: HTMLImageElement | null = null;
           const photoCandidate = sub.largeUrl || sub.downloadUrl || sub.couplePhoto || sub.photoThumbnailUrl || sub.normalUrl || '';
@@ -623,17 +728,17 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
       });
       zip.file(`Printing_Manifest_${progName.replace(/\s+/g, '_')}.csv`, manifestCsv);
 
-      setZipProgress('Compressing ZIP archive...');
+      setZipProgress('Packaging ZIP archive (high speed)...');
+      // Use STORE compression: PNG files are already compressed; STORE completes in milliseconds!
       const content = await zip.generateAsync(
         {
           type: 'blob',
           mimeType: 'application/zip',
-          compression: 'DEFLATE',
-          compressionOptions: { level: 2 }
+          compression: 'STORE'
         },
         (metadata) => {
           setZipPercent(80 + Math.round((metadata.percent / 100) * 20));
-          setZipProgress(`Compressing ZIP: ${Math.round(metadata.percent)}%`);
+          setZipProgress(`Packaging ZIP: ${Math.round(metadata.percent)}%`);
         }
       );
 
@@ -644,7 +749,8 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
 
       setZipProgress('Starting download...');
       const payTag = paymentFilter === 'PAID' ? 'PAID' : paymentFilter === 'PENDING' ? 'PENDING' : 'ALL';
-      const zipFilename = `${progName}_${payTag}_framed_photos.zip`.replace(/\s+/g, '_');
+      const tierTag = tierFilter !== 'ALL' ? `_${tierFilter.replace(/[^a-zA-Z0-9]/g, '_')}` : '';
+      const zipFilename = `${progName}_${payTag}${tierTag}_framed_photos.zip`.replace(/\s+/g, '_');
 
       const blobUrl = triggerBlobDownload(content, zipFilename);
       setReadyDownload({
@@ -673,11 +779,12 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
     }
   };
 
-  // Raw Photos ZIP Download
+  // Raw Photos ZIP Download (Strictly Selected Items)
   const handleDownloadRawZip = async () => {
-    const listToExport = filteredSubmissions.filter((s) => selectedInquiryIds.includes(s.inquiryId));
+    const selectedIdSet = new Set(selectedInquiryIds);
+    const listToExport = filteredSubmissions.filter((s) => selectedIdSet.has(s.inquiryId));
     if (listToExport.length === 0) {
-      toast.error('No selected registrations to download in current filter.');
+      toast.error('No selected registrations to download in current filter. Please select couples.');
       return;
     }
 
@@ -688,7 +795,8 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
       const zip = new JSZip();
       let completedCount = 0;
 
-      await asyncPool(3, listToExport, async (sub) => {
+      // Concurrency 6 for fast parallel downloading
+      await asyncPool(6, listToExport, async (sub) => {
         if (!sub.couplePhoto) {
           completedCount++;
           return;
@@ -736,17 +844,17 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
         }
       });
 
-      setZipProgress('Compressing raw photos archive...');
+      setZipProgress('Packaging raw photos archive...');
+      // STORE compression for high speed
       const content = await zip.generateAsync(
         {
           type: 'blob',
           mimeType: 'application/zip',
-          compression: 'DEFLATE',
-          compressionOptions: { level: 2 }
+          compression: 'STORE'
         },
         (metadata) => {
           setZipPercent(80 + Math.round((metadata.percent / 100) * 20));
-          setZipProgress(`Compressing raw photos: ${Math.round(metadata.percent)}%`);
+          setZipProgress(`Packaging raw photos: ${Math.round(metadata.percent)}%`);
         }
       );
 
@@ -825,6 +933,10 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
     setPrintStatusFilter,
     paymentFilter,
     setPaymentFilter,
+    tierFilter,
+    setTierFilter,
+    availableTiers,
+    downloadingSingleId,
     totalAllCount,
     paidCount,
     pendingCount,

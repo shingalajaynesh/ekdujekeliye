@@ -12,7 +12,7 @@ interface LivePreviewCanvasProps {
   frameImg: HTMLImageElement | null;
 }
 
-export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({ sub, frameImg }) => {
+export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = React.memo(({ sub, frameImg }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [coupleImg, setCoupleImg] = useState<HTMLImageElement | null>(null);
   const [loadingImg, setLoadingImg] = useState(true);
@@ -80,8 +80,8 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({ sub, frame
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    canvas.width = 384;
-    canvas.height = 512;
+    if (canvas.width !== 384) canvas.width = 384;
+    if (canvas.height !== 512) canvas.height = 512;
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -168,4 +168,4 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({ sub, frame
       <canvas ref={canvasRef} className="w-full h-full object-contain block select-none pointer-events-none" />
     </div>
   );
-};
+});

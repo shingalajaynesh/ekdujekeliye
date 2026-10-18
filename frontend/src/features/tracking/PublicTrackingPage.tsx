@@ -15,7 +15,8 @@ import {
   MapPinIcon,
   ArrowRightIcon,
   AwardIcon,
-  HeartIcon
+  HeartIcon,
+  SearchIcon
 } from '../../components/Icons';
 import { useParams } from 'next/navigation';
 import { trackingLinkApi } from '../../services/admin/trackingLinkApi';
@@ -85,9 +86,16 @@ export function PublicTrackingPage({ code: propCode }: PublicTrackingPageProps) 
     toast.success('પબ્લિક ટ્રેકિંગ સ્કોરબોર્ડ લિંક કૉપિ થઈ ગઈ!', { icon: '📊' });
   };
 
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const isCashQuota = Boolean(partner?.isCashQuota || partner?.paymentMode === 'CASH_QUOTA');
+
   const shareOnWhatsApp = () => {
     if (!partner) return;
-    const text = `નમસ્તે! હું ${partner.name}.\n\nએક દુજે કે લિયે વિશ્વ રેકોર્ડ કપલ સેમિનાર (25 Oct 2026, સુરત) માટે મારી ખાસ ${partner.targetZoneName || 'હાર્ટબીટ'} પાસ (₹${partner.targetPrice || 999}) લિંક:\n${registrationUrl}\n\nઆ લિંક દ્વારા તમારું ઓનલાઇન રજીસ્ટ્રેશન કન્ફર્મ કરો.`;
+    const isCash = Boolean(partner.isCashQuota || partner.paymentMode === 'CASH_QUOTA');
+    const text = isCash
+      ? `નમસ્તે! હું ${partner.name} (Team 100).\n\nએક દુજે કે લિયે વિશ્વ રેકોર્ડ કપલ સેમિનાર (25 Oct 2026, સુરત) માટે મારી ખાસ ${partner.targetZoneName || 'હાર્ટબીટ'} પાસ (₹${partner.targetPrice || 999}) લિંક:\n${registrationUrl}\n\nઆ લિંક દ્વારા તમારું અધિકૃત કપલ રજીસ્ટ્રેશન તાત્કાલિક કન્ફર્મ કરો.`
+      : `નમસ્તે! હું ${partner.name}.\n\nએક દુજે કે લિયે વિશ્વ રેકોર્ડ કપલ સેમિનાર (25 Oct 2026, સુરત) માટે મારી ખાસ ${partner.targetZoneName || 'હાર્ટબીટ'} પાસ (₹${partner.targetPrice || 999}) લિંક:\n${registrationUrl}\n\nઆ લિંક દ્વારા તમારું ઓનલાઇન રજીસ્ટ્રેશન કન્ફર્મ કરો.`;
     const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
     window.open(url, '_blank');
   };
@@ -127,6 +135,35 @@ export function PublicTrackingPage({ code: propCode }: PublicTrackingPageProps) 
       </div>
     );
   }
+
+  const formatRegistrationDate = (dateStr: string) => {
+    try {
+      const d = new Date(dateStr);
+      if (isNaN(d.getTime())) return dateStr;
+      return d.toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      });
+    } catch {
+      return dateStr;
+    }
+  };
+
+  const filteredCouples = (partner.couples || []).filter((c) => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase().trim();
+    return (
+      (c.coupleName && c.coupleName.toLowerCase().includes(q)) ||
+      (c.phoneNumber && c.phoneNumber.includes(q)) ||
+      (c.maskedPhone && c.maskedPhone.includes(q)) ||
+      (c.inquiryId && c.inquiryId.toLowerCase().includes(q)) ||
+      (c.zoneName && c.zoneName.toLowerCase().includes(q))
+    );
+  });
 
   return (
     <div className="min-h-screen bg-[#FAF9F6] text-slate-900 font-sans selection:bg-rose-100 selection:text-rose-900 pb-20">
@@ -186,10 +223,17 @@ export function PublicTrackingPage({ code: propCode }: PublicTrackingPageProps) 
             </span>
           </div>
 
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold">
-            <ShieldCheckIcon className="w-3.5 h-3.5 text-emerald-600" />
-            Strict Online Razorpay Verification
-          </div>
+          {isCashQuota ? (
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold">
+              <CheckCircle2Icon className="w-3.5 h-3.5 text-emerald-600" />
+              Team 100 Authorized Quota (અધિકૃત ટીમ 100 ક્વોટા)
+            </div>
+          ) : (
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-800 text-[11px] font-bold">
+              <ShieldCheckIcon className="w-3.5 h-3.5 text-blue-600" />
+              Strict Online Razorpay Verification
+            </div>
+          )}
         </div>
 
         {/* KPI Counter Cards */}
@@ -259,15 +303,21 @@ export function PublicTrackingPage({ code: propCode }: PublicTrackingPageProps) 
               <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                 Payment Mode
               </span>
-              <span className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center font-bold">
-                <ShieldCheckIcon className="w-4 h-4" />
+              <span className={`w-8 h-8 rounded-xl border flex items-center justify-center font-bold ${
+                isCashQuota ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-blue-50 text-blue-700 border-blue-200'
+              }`}>
+                {isCashQuota ? <AwardIcon className="w-4 h-4 text-emerald-700" /> : <ShieldCheckIcon className="w-4 h-4 text-blue-700" />}
               </span>
             </div>
-            <div className="text-xl sm:text-2xl font-black text-emerald-800 tracking-tight pt-1">
-              Razorpay Online
+            <div className={`text-xl sm:text-2xl font-black tracking-tight pt-1 ${
+              isCashQuota ? 'text-emerald-800' : 'text-blue-800'
+            }`}>
+              {isCashQuota ? 'Cash Quota (રોકડ ક્વોટા)' : 'Razorpay Online'}
             </div>
-            <span className="text-[11px] font-bold text-emerald-700 block pt-1">
-              100% Instant Digital Pass
+            <span className={`text-[11px] font-bold block pt-1 ${
+              isCashQuota ? 'text-emerald-700' : 'text-blue-700'
+            }`}>
+              {isCashQuota ? 'Team 100 Authorized • 100% Confirmed Pass' : '100% Instant Digital Pass'}
             </span>
           </div>
         </div>
@@ -327,7 +377,9 @@ export function PublicTrackingPage({ code: propCode }: PublicTrackingPageProps) 
                 </span>
               </div>
               <p className="text-xs text-slate-500 leading-relaxed font-medium">
-                કપલ્સ સીધા <strong>{partner.targetZoneName || 'હાર્ટબીટ પાસ (₹999)'}</strong> માં Razorpay દ્વારા ઓનલાઇન રજીસ્ટ્રેશન કરશે.
+                {isCashQuota
+                  ? <>કપલ્સ સીધા <strong>{partner.targetZoneName || 'હાર્ટબીટ પાસ (₹999)'}</strong> માં {partner.name} ના અધિકૃત રોકડ ક્વોટા હેઠળ રજીસ્ટ્રેશન કરશે.</>
+                  : <>કપલ્સ સીધા <strong>{partner.targetZoneName || 'હાર્ટબીટ પાસ (₹999)'}</strong> માં Razorpay દ્વારા ઓનલાઇન રજીસ્ટ્રેશન કરશે.</>}
               </p>
             </div>
 
@@ -370,55 +422,179 @@ export function PublicTrackingPage({ code: propCode }: PublicTrackingPageProps) 
           </Link>
         </div>
 
-        {/* Live Confirmed Couples Feed */}
-        <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 space-y-4 shadow-xs">
-          <div className="flex items-center justify-between border-b border-slate-200 pb-3.5">
-            <div className="space-y-0.5">
-              <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
-                <UsersIcon className="w-4 h-4 text-rose-700" />
-                <span>કન્ફર્મ થયેલ કપલ્સ (Live Registered Couples)</span>
-              </h3>
-              <p className="text-xs text-slate-400 font-medium">
-                પ્રાઈવસી માટે ફોન નંબર સુરક્ષિત રાખવામાં આવેલ છે.
-              </p>
+        {/* Live Confirmed Couples Registration Table */}
+        <div className="bg-white border border-slate-200/90 rounded-2xl shadow-xs overflow-hidden">
+          <div className="p-5 sm:p-6 border-b border-slate-200 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <h3 className="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2">
+                  <UsersIcon className="w-5 h-5 text-rose-700" />
+                  <span>કન્ફર્મ થયેલ કપલ રજીસ્ટ્રેશન લિસ્ટ (Registration Table)</span>
+                </h3>
+                <p className="text-xs text-slate-500 font-medium">
+                  {partner.name} ના અધિકૃત રેફરન્સ દ્વારા નોંધાયેલા તમામ કપલ્સની વિગતો.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="px-3 py-1 bg-rose-50 border border-rose-200 text-rose-800 text-xs font-mono font-bold rounded-lg">
+                  Total: {partner.confirmedCount}
+                </span>
+                {partner.quota ? (
+                  <span className="px-2.5 py-1 bg-slate-100 border border-slate-200 text-slate-600 text-xs font-mono font-semibold rounded-lg">
+                    Quota: {partner.quota}
+                  </span>
+                ) : null}
+              </div>
             </div>
-            <span className="text-xs font-mono font-bold text-slate-500">
-              Total: {partner.confirmedCount}
-            </span>
+
+            {/* Search filter bar */}
+            {partner.couples.length > 0 && (
+              <div className="relative max-w-md">
+                <SearchIcon className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="નામ, મોબાઈલ કે ID થી શોધો..."
+                  className="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition"
+                />
+                {searchQuery && (
+                  <button
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           {partner.couples.length === 0 ? (
-            <div className="py-12 text-center space-y-2">
-              <p className="text-sm font-bold text-slate-700">હજી સુધી કોઈ રજીસ્ટ્રેશન નોંધાયું નથી.</p>
-              <p className="text-xs text-slate-400">
-                તમારી લિંક મિત્રો અને સંબંધીઓ સાથે WhatsApp પર શેર કરો!
+            <div className="py-14 text-center space-y-2.5 p-6">
+              <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-700 mx-auto flex items-center justify-center border border-rose-200">
+                <HeartIcon className="w-6 h-6 text-rose-600" />
+              </div>
+              <p className="text-sm font-bold text-slate-800">હજી સુધી કોઈ રજીસ્ટ્રેશન નોંધાયું નથી.</p>
+              <p className="text-xs text-slate-400 max-w-sm mx-auto">
+                તમારી ખાસ રજીસ્ટ્રેશન લિંક WhatsApp પર મિત્રો અને સંબંધીઓ સાથે શેર કરો!
               </p>
             </div>
+          ) : filteredCouples.length === 0 ? (
+            <div className="py-12 text-center text-xs text-slate-500 p-6">
+              &quot;{searchQuery}&quot; માટે કોઈ રજીસ્ટ્રેશન મળ્યું નથી.
+            </div>
           ) : (
-            <div className="divide-y divide-slate-100">
-              {partner.couples.map((c, i) => (
-                <div key={i} className="py-3 flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-7 h-7 rounded-lg bg-rose-50 text-rose-700 flex items-center justify-center text-xs font-black shrink-0 border border-rose-200 font-mono">
-                      {i + 1}
+            <>
+              {/* Desktop Table View */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-black text-slate-500 uppercase tracking-wider">
+                      <th className="py-3 px-4 text-center w-12">#</th>
+                      <th className="py-3 px-4">ઇન્ક્વાયરી ID</th>
+                      <th className="py-3 px-4">કપલનું નામ (Couple Name)</th>
+                      <th className="py-3 px-4">મોબાઈલ નંબર</th>
+                      <th className="py-3 px-4">સીટિંગ કેટેગરી</th>
+                      <th className="py-3 px-4">તારીખ &amp; સમય</th>
+                      <th className="py-3 px-4 text-right">સ્ટેટસ</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-xs">
+                    {filteredCouples.map((c, i) => (
+                      <tr key={c.inquiryId || i} className="hover:bg-slate-50/70 transition">
+                        <td className="py-3.5 px-4 text-center font-mono font-bold text-slate-400">
+                          {c.sr || i + 1}
+                        </td>
+                        <td className="py-3.5 px-4 font-mono font-bold text-rose-800">
+                          <span className="bg-rose-50 border border-rose-200/80 px-2 py-0.5 rounded-md text-[11px]">
+                            {c.inquiryId || `REG-${i + 1}`}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <div className="font-extrabold text-slate-900 text-[13px] flex items-center gap-1.5">
+                            <HeartIcon className="w-3.5 h-3.5 text-rose-600 fill-rose-600 shrink-0" />
+                            <span>{c.coupleName}</span>
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-4 font-mono font-semibold text-slate-700">
+                          {c.phoneNumber || c.maskedPhone || '—'}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-amber-50 text-amber-900 border border-amber-200/70 text-[11px] font-semibold">
+                            <SparklesIcon className="w-3 h-3 text-amber-700" />
+                            {c.zoneName || partner.targetZoneName}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-slate-500 font-mono text-[11px]">
+                          {formatRegistrationDate(c.registeredAt)}
+                        </td>
+                        <td className="py-3.5 px-4 text-right">
+                          <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wide border ${
+                            (c.paymentMode === 'Cash Quota' || isCashQuota)
+                              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                              : 'bg-blue-50 border-blue-200 text-blue-800'
+                          }`}>
+                            <CheckCircle2Icon className="w-3 h-3 text-emerald-600" />
+                            <span>Confirmed &bull; {c.paymentMode || (isCashQuota ? 'Cash Quota' : 'Razorpay')}</span>
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile Card List View */}
+              <div className="md:hidden divide-y divide-slate-100 p-4 space-y-3">
+                {filteredCouples.map((c, i) => (
+                  <div key={c.inquiryId || i} className="p-4 rounded-xl border border-slate-200 bg-slate-50/40 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="w-6 h-6 rounded-md bg-rose-100 text-rose-800 text-[11px] font-mono font-black flex items-center justify-center">
+                          {c.sr || i + 1}
+                        </span>
+                        <span className="font-mono font-bold text-rose-800 text-xs bg-rose-50 border border-rose-200/80 px-2 py-0.5 rounded-md">
+                          {c.inquiryId || `REG-${i + 1}`}
+                        </span>
+                      </div>
+                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wide border ${
+                        (c.paymentMode === 'Cash Quota' || isCashQuota)
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                          : 'bg-blue-50 border-blue-200 text-blue-800'
+                      }`}>
+                        <CheckCircle2Icon className="w-3 h-3 text-emerald-600" />
+                        <span>{c.paymentMode || (isCashQuota ? 'Cash Quota' : 'Razorpay')}</span>
+                      </span>
                     </div>
-                    <div>
-                      <div className="font-extrabold text-slate-900 text-xs sm:text-sm">
-                        {c.coupleName}
+
+                    <div className="font-extrabold text-slate-900 text-sm flex items-center gap-1.5 pt-0.5">
+                      <HeartIcon className="w-3.5 h-3.5 text-rose-600 fill-rose-600 shrink-0" />
+                      <span>{c.coupleName}</span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 text-xs pt-1.5 border-t border-slate-200/70">
+                      <div>
+                        <span className="text-[10px] text-slate-400 block font-semibold">મોબાઈલ નંબર</span>
+                        <span className="font-mono font-bold text-slate-800">
+                          {c.phoneNumber || c.maskedPhone || '—'}
+                        </span>
                       </div>
-                      <div className="text-[11px] text-slate-500 font-mono">
-                        {c.maskedPhone} &bull; {c.zoneName}
+                      <div>
+                        <span className="text-[10px] text-slate-400 block font-semibold">સીટિંગ ઝોન</span>
+                        <span className="font-semibold text-slate-700 truncate block">
+                          {c.zoneName || partner.targetZoneName}
+                        </span>
                       </div>
+                    </div>
+
+                    <div className="text-[10px] text-slate-400 font-mono pt-1">
+                      રજીસ્ટ્રેશન: {formatRegistrationDate(c.registeredAt)}
                     </div>
                   </div>
-
-                  <span className="px-2.5 py-0.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-extrabold uppercase rounded-full shrink-0 flex items-center gap-1">
-                    <CheckCircle2Icon className="w-3 h-3 text-emerald-600" />
-                    Confirmed
-                  </span>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            </>
           )}
         </div>
       </div>

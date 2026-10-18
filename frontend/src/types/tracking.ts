@@ -38,10 +38,15 @@ export interface TrackingRegistrationItem {
 }
 
 export interface PublicTrackingMaskedCouple {
+  sr?: number;
+  inquiryId?: string;
   coupleName: string;
-  maskedPhone: string;
+  phoneNumber?: string;
+  maskedPhone?: string;
   registeredAt: string;
   zoneName: string;
+  paymentMode?: string;
+  status?: string;
 }
 
 export interface PublicTrackingPartner {
@@ -52,7 +57,8 @@ export interface PublicTrackingPartner {
   targetZoneId: string;
   targetZoneName: string;
   targetPrice: number;
-  paymentMode: 'ONLINE_ONLY';
+  paymentMode: 'ONLINE_ONLY' | 'CASH_QUOTA' | string;
+  isCashQuota?: boolean;
   confirmedCount: number;
   quota?: number | null;
   remainingSeats?: number | null;

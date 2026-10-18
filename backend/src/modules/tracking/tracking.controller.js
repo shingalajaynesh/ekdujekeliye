@@ -527,20 +527,25 @@ export async function getPublicTrackingStats(req, res) {
       });
     }
 
+    const isCashQuota = Boolean(member || link?.paymentMode === 'CASH_QUOTA');
+
     if (!link && member) {
       link = {
         _id: member._id,
-        name: member.name,
+        name: member.name || member.referralCode,
         code: member.referralCode,
         programId: member.programId || 'prog-25oct-mega-seminar-2026',
         programName: 'Ek Duje Ke Liye World Record Couple Seminar',
         targetZoneId: 'zone-heartbeat',
         targetZoneName: 'Heartbeat (હાર્ટબીટ પાસ)',
         targetPrice: 999,
-        paymentMode: 'ONLINE_ONLY',
+        paymentMode: 'CASH_QUOTA',
         clickCount: 0,
-        quota: member.allocatedSeats || member.targetCount || 50
+        quota: member.allocatedSeats || member.targetCount || member.quota || 200
       };
+    } else if (link && member) {
+      link.name = member.name || link.name;
+      link.quota = member.allocatedSeats || member.targetCount || member.quota || link.quota || 200;
     }
 
     // Increment click count asynchronously if it's a real TrackingLink document
@@ -566,6 +571,9 @@ export async function getPublicTrackingStats(req, res) {
     if (member?._id) {
       regOrConditions.push({ team100MemberId: member._id });
     }
+    if (member?.name) {
+      regOrConditions.push({ team100MemberName: member.name });
+    }
 
     const confirmedRegs = await TargetReg.find({
       isDeleted: { $ne: true },
@@ -582,36 +590,34 @@ export async function getPublicTrackingStats(req, res) {
       ]
     })
       .sort({ createdAt: -1 })
-      .select('husbandName wifeName surname phoneNumber createdAt zoneName')
+      .select('inquiryId husbandName wifeName surname phoneNumber createdAt zoneName payment status')
       .lean();
 
     const confirmedCount = confirmedRegs.length;
     const totalRevenue = confirmedCount * (link.targetPrice || 999);
-    const quota = link.quota || member?.allocatedSeats || member?.targetCount || null;
+    const quota = member?.allocatedSeats || member?.targetCount || member?.quota || link.quota || null;
     const remainingSeats = quota ? Math.max(0, quota - confirmedCount) : null;
 
-    // Mask phone numbers for public privacy: 9876543210 -> 98765***10
-    const maskedCouples = confirmedRegs.slice(0, 50).map(r => {
+    // Full identifiable couple registrations for partner registration table
+    const couples = confirmedRegs.map((r, idx) => {
       const h = r.husbandName ? r.husbandName.trim() : '';
       const w = r.wifeName ? r.wifeName.trim() : '';
       const s = r.surname ? r.surname.trim() : '';
-      const couple = `${h} & ${w} ${s ? s[0] + '***' : ''}`.trim() || 'Respected Couple';
+      const couple = `${h} & ${w} ${s}`.trim() || 'Respected Couple';
 
-      let maskedPhone = '';
-      if (r.phoneNumber) {
-        const raw = String(r.phoneNumber).replace(/\D/g, '');
-        if (raw.length >= 10) {
-          maskedPhone = `${raw.slice(0, 5)}***${raw.slice(-2)}`;
-        } else {
-          maskedPhone = `${raw.slice(0, 3)}***`;
-        }
-      }
+      const phone = r.phoneNumber ? String(r.phoneNumber).trim() : '';
+      const isCash = isCashQuota || r.payment?.provider === 'cash' || (!r.payment?.provider && r.status === 'approved');
 
       return {
+        sr: idx + 1,
+        inquiryId: r.inquiryId || `REG-${idx + 1}`,
         coupleName: couple,
-        maskedPhone,
+        phoneNumber: phone,
+        maskedPhone: phone,
         registeredAt: r.createdAt,
-        zoneName: r.zoneName || link.targetZoneName
+        zoneName: r.zoneName || link.targetZoneName || 'Heartbeat (હાર્ટબીટ પાસ)',
+        paymentMode: isCash ? 'Cash Quota' : (r.payment?.provider === 'razorpay' ? 'Razorpay Online' : (r.payment?.provider || 'Razorpay Online')),
+        status: r.status === 'approved' ? 'Confirmed' : (r.status || 'Confirmed')
       };
     });
 
@@ -625,13 +631,14 @@ export async function getPublicTrackingStats(req, res) {
         targetZoneId: link.targetZoneId,
         targetZoneName: link.targetZoneName,
         targetPrice: link.targetPrice || 999,
-        paymentMode: 'ONLINE_ONLY',
+        paymentMode: isCashQuota ? 'CASH_QUOTA' : (link.paymentMode || 'ONLINE_ONLY'),
+        isCashQuota,
         confirmedCount,
         quota,
         remainingSeats,
         totalRevenue,
         clickCount: (link.clickCount || 0) + 1,
-        couples: maskedCouples
+        couples
       }
     });
   } catch (error) {
