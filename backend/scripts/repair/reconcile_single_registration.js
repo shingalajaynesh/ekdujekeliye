@@ -123,6 +123,12 @@ async function run() {
 
   console.log('\n>>> EXECUTING DATABASE UPDATES...');
 
+  // 0. Save Snapshot Before Mutation
+  const snapshotDir = path.resolve('backend', 'scripts', 'repair');
+  const snapshotPath = path.join(snapshotDir, `snapshot_${cleanInquiryId}_${Date.now()}.json`);
+  fs.writeFileSync(snapshotPath, JSON.stringify(submission, null, 2));
+  console.log(`✓ Snapshot saved to: ${snapshotPath}`);
+
   // 1. Update Registration Submission
   const updateDoc = {
     status: 'approved',
@@ -132,6 +138,7 @@ async function run() {
     'payment.currency': 'INR',
     'payment.paidAt': paidAt,
     'payment.utr': customUtr || submission.payment?.utr || null,
+    'payment.paymentId': paymentId,
     'finalization.state': 'COMPLETE',
     'finalization.completedAt': new Date(),
     'finalization.capacityIncremented': true,
@@ -203,6 +210,26 @@ async function run() {
     { upsert: true }
   );
   console.log(`✓ Payment ledger record upserted (paymentId: ${paymentId})`);
+
+  // 3b. Insert audit log
+  await targetConn.collection('audit_logs').insertOne({
+    action: 'APPROVE_SUBMISSION',
+    role: 'SUPER_ADMIN',
+    userId: 'user_authorized_approval',
+    eventId,
+    entityType: 'registration',
+    entityId: cleanInquiryId,
+    metadata: {
+      inquiryId: cleanInquiryId,
+      utr: paymentId,
+      amount: authoritativeAmount,
+      method: 'upi',
+      provider: 'phonepe',
+      reconciledAt: new Date()
+    },
+    createdAt: new Date()
+  });
+  console.log(`✓ Audit log recorded in audit_logs`);
 
   // 4. Verify Final State
   const verifiedReg = await targetConn.collection('submission').findOne({ _id: submission._id });

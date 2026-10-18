@@ -1,0 +1,2861 @@
+﻿Found 130 candidate upgraded/special registrations.
+
+--- AUDIT RESULTS FOR UPGRADED / SPECIAL REGISTRATIONS ---
+[
+  {
+    "inquiryId": "EKDL-BL-002",
+    "previousInquiryId": null,
+    "couple": "Yogesh Padasala & Laxmi Padasala",
+    "phone": "9313859805",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-002",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-002",
+        "amount": 3499,
+        "provider": "phonepe",
+        "paymentId": "626293249923"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-006",
+    "previousInquiryId": null,
+    "couple": "Parth Vaghasiya & Urvi Vaghasiya",
+    "phone": "9624114443",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-006",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-006",
+        "amount": 3499,
+        "provider": "phonepe",
+        "paymentId": "153830661264"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-007",
+    "previousInquiryId": null,
+    "couple": "Shailesh & Rinkal",
+    "phone": "9664724690",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-007",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-007",
+        "amount": 3499,
+        "provider": "phonepe",
+        "paymentId": "626315339547"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-012",
+    "previousInquiryId": null,
+    "couple": "Vipul & Prafula",
+    "phone": "7802020396",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-012",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-012",
+        "amount": 3499,
+        "provider": "phonepe",
+        "paymentId": "129997408646"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-008",
+    "previousInquiryId": null,
+    "couple": "Rajeshbhai rakholiya & Asmita rakholiya",
+    "phone": "9909095744",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-008",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-008",
+        "amount": 3499,
+        "provider": "phonepe",
+        "paymentId": "663017522944"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-010",
+    "previousInquiryId": null,
+    "couple": "Jignesh & Hetal",
+    "phone": "9104981275",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-010",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-010",
+        "amount": 3499,
+        "provider": "equitas_phonepe_merchant",
+        "paymentId": "626417679435"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-016",
+    "previousInquiryId": null,
+    "couple": "sagar & Aarti",
+    "phone": "9723334443",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 0,
+    "paymentsCount": 0,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-016",
+    "historySummary": [],
+    "capturedPaymentsDetail": []
+  },
+  {
+    "inquiryId": "EKDL-BL-003",
+    "previousInquiryId": null,
+    "couple": "Yash babariya & Jonisha babariya",
+    "phone": "8160584088",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-003",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-003",
+        "amount": 3499,
+        "provider": "phonepe",
+        "paymentId": "132100640232"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-015",
+    "previousInquiryId": null,
+    "couple": "0491631115 & Rekhaben Vaghani",
+    "phone": "9428786938",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-015",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-015",
+        "amount": 3499,
+        "provider": "phonepe",
+        "paymentId": "663292006488"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-023",
+    "previousInquiryId": null,
+    "couple": "Mehul Patel & Sejal Patel",
+    "phone": "9662342472",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-023",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-023",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TfinvfFsqWVe3J"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-013",
+    "previousInquiryId": null,
+    "couple": "Kaushik paghdar & Namrata paghdar",
+    "phone": "8320900151",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-013",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-013",
+        "amount": 3499,
+        "provider": "phonepe",
+        "paymentId": "626465210654"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-018",
+    "previousInquiryId": null,
+    "couple": "Jagrut patel & Radhika Patel",
+    "phone": "9712927772",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-018",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-018",
+        "amount": 3499,
+        "provider": "phonepe",
+        "paymentId": "545632128318"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-024",
+    "previousInquiryId": null,
+    "couple": "Krutarth & Kajal",
+    "phone": "9909030305",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-024",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-024",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TfoVpdMRUeBdhf"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-021",
+    "previousInquiryId": null,
+    "couple": "Bipin gangadiya & Komal gangadiya",
+    "phone": "9825436298",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-021",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-021",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TfoWtaJP8fisGJ"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-025",
+    "previousInquiryId": null,
+    "couple": "Hemal Panchal & Poonam Hemal Panchal",
+    "phone": "9558820535",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-025",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-025",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TfpD4mUDMMRdHJ"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-011",
+    "previousInquiryId": null,
+    "couple": "Vijay patel & Roshni Patel",
+    "phone": "9879124145",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-011",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-011",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TfpORvIcO7TNDY"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-022",
+    "previousInquiryId": null,
+    "couple": "Neel Bhatt & Khyati Bhatt",
+    "phone": "8905258072",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-022",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-022",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TfpRtLxio51KRf"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-019",
+    "previousInquiryId": null,
+    "couple": "Tadha Pareshbhai khatabhai & Tadha AAshaben Pareshbhai",
+    "phone": "9726851110",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-019",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-019",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_Tfr4sFizT9YlqU"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-027",
+    "previousInquiryId": null,
+    "couple": "Nishit & Vrushtie Bhavsar",
+    "phone": "7990478937",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-027",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-027",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TgEksyT48Fn0HE"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-028",
+    "previousInquiryId": null,
+    "couple": "Jaimin Patel & Vaishali Patel Patel",
+    "phone": "8320451598",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-028",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-028",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TgWhnwxUNtxGiB"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-WH-0029",
+    "previousInquiryId": null,
+    "couple": "Meet kaklotar & Mansi tapaniya",
+    "phone": "8200381801",
+    "currentZone": "Warm Hug",
+    "subPaymentAmount": 1500,
+    "totalCapturedInLedger": 1500,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-WH-0029",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-WH-0029",
+        "amount": 1500,
+        "provider": "manual_upi",
+        "paymentId": "626507971971"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-031",
+    "previousInquiryId": null,
+    "couple": "Satyan Chauhan & Daksha Satyan Chauhan Chauhan",
+    "phone": "8898176220",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-031",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-031",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_Tgzt9XUIn1FUTH"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-032",
+    "previousInquiryId": null,
+    "couple": "Dinesh kantilal Chauhan & Jaywanti Dinesh Chauhan Chauhan",
+    "phone": "7700062259",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-032",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-032",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_Th0bcTvx8iBKuz"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-033",
+    "previousInquiryId": null,
+    "couple": "Vatsal Ahir & Damini Ahir Ahir",
+    "phone": "9016674178",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-033",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-033",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_Th2pm13NyBL0sv"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-035",
+    "previousInquiryId": null,
+    "couple": "AMIT & RINKAL padmani",
+    "phone": "9819936146",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-035",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-035",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_ThKr8Pmp8v3YA2"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-036",
+    "previousInquiryId": null,
+    "couple": "ASHISH & GEETA RUDAKIYA",
+    "phone": "9819677144",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-036",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-036",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_ThMMQeZM62YUdr"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-037",
+    "previousInquiryId": null,
+    "couple": "NIKUNJ & BALAR BALAR",
+    "phone": "8422000487",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-037",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-037",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_ThMROa3QDwg4nv"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-038",
+    "previousInquiryId": null,
+    "couple": "Rajkikani & Spouse",
+    "phone": "9104184900",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-038",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-038",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_ThMewQOR9yKkud"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-039",
+    "previousInquiryId": null,
+    "couple": "Piyush & Anjana Dhanani",
+    "phone": "9277755508",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-039",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-039",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_ThMpNOWLR9l7ya"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-FL-068",
+    "previousInquiryId": null,
+    "couple": "Meet vekariya & Drashti vekariya Vekariya",
+    "phone": "8511225021",
+    "currentZone": "Forever Love",
+    "subPaymentAmount": 2000,
+    "totalCapturedInLedger": 4999,
+    "paymentsCount": 2,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-FL-068",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-FL-068",
+        "amount": 2999,
+        "provider": "razorpay",
+        "paymentId": "pay_Thkk9gN4CEd6EU"
+      },
+      {
+        "inquiryId": "EKDL-FL-068",
+        "amount": 2000,
+        "provider": "razorpay",
+        "paymentId": "pay_Tj8kid3ENPcIuM"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-041",
+    "previousInquiryId": null,
+    "couple": "Dhruvit roy & Nency roy Roy",
+    "phone": "9016550366",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-041",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-041",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_ThnIel5blmhkEY"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-042",
+    "previousInquiryId": null,
+    "couple": "Mehul Patel & Reshma Patel Patel",
+    "phone": "9979224222",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-042",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-042",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_ThrQbdn4naJ4VV"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-044",
+    "previousInquiryId": null,
+    "couple": "Gopalbhai naliyadhara & Jyotsanaben naliyadhara Naliyadhara",
+    "phone": "9909435545",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-044",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-044",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_Thv3ddiDBxuclZ"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-045",
+    "previousInquiryId": null,
+    "couple": "Rajdeep J. Maheta & Trupti R. Maheta Maheta",
+    "phone": "7984825620",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-045",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-045",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_Ti8pjwO2uRIYrv"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-040",
+    "previousInquiryId": null,
+    "couple": "Rahul malaviya & Bansari malaviya Malaviya",
+    "phone": "8469015844",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-040",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-040",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TiFWwh0TcUHIOt"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-047",
+    "previousInquiryId": null,
+    "couple": "Parth shah & Mansi shah Shah",
+    "phone": "7600106566",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-047",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-047",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TiNEG6I7xQR6eJ"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-048",
+    "previousInquiryId": null,
+    "couple": "Jaydeep & Pinal Kyada",
+    "phone": "9904187533",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-048",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-048",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TiXPCX9owx183S"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-049",
+    "previousInquiryId": null,
+    "couple": "Jaydip findoliya & Mamta Findoliya Findoliya",
+    "phone": "7878378205",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-049",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-049",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TiYL2PSFmCYrFD"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-050",
+    "previousInquiryId": null,
+    "couple": "Dev Dhameliya & Amisha Dhameliya Dhameliya",
+    "phone": "9574169430",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-050",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-050",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TiYeHdS7gQrt6B"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-051",
+    "previousInquiryId": null,
+    "couple": "Abhishek Dungrani & Hiral Dungrani Dungrani",
+    "phone": "9714604690",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-051",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-051",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_Tib9O9oJKSkhme"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-052",
+    "previousInquiryId": null,
+    "couple": "Bhavesh Jinjariya & Nidhi Jinjariya Jinjariya",
+    "phone": "9824925898",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-052",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-052",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TicuGt1bgpU7r8"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-053",
+    "previousInquiryId": null,
+    "couple": "Kishan fumakiya & Shivani fumakiya Fumakiya",
+    "phone": "9737137000",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-053",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-053",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TihNrUrhyFIu01"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-057",
+    "previousInquiryId": null,
+    "couple": "Harshit & Monali Patel",
+    "phone": "9726204557",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-057",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-057",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TiwbF3PrMm1uTW"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-056",
+    "previousInquiryId": null,
+    "couple": "Shivam Chotaliya & Priyanka Chotaliya Chotaliya",
+    "phone": "7878437831",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-056",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-056",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TiwbQDqk0B5Iym"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-059",
+    "previousInquiryId": null,
+    "couple": "Amitkumar Patel & Nishaben Patel Patel",
+    "phone": "7046620451",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-059",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-059",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_Tj2qoMiCoifGt4"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-058",
+    "previousInquiryId": null,
+    "couple": "Raju Mohanbhai Kavani & Dipali Rajubhai Kavani kavani",
+    "phone": "9712607005",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-058",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-058",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_Tj3DcYeSsM8YqO"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-005",
+    "previousInquiryId": null,
+    "couple": "PRAKSHAL & KOMAL SHAH",
+    "phone": "9173141703",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-005",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-005",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_Tj6oJRhtovaJPv"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-061",
+    "previousInquiryId": null,
+    "couple": "Vinodbhai & Bhavnaben Gajipara",
+    "phone": "9033111612",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-061",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-061",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TjHQB3EVZ07pyH"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-062",
+    "previousInquiryId": null,
+    "couple": "Parmar mahendra & Parmar rupa Mahendra",
+    "phone": "8980739373",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-062",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-062",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TjHS4ZB4WjnZ04"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-063",
+    "previousInquiryId": null,
+    "couple": "Amit Patel & Payal Amit Patel Patel",
+    "phone": "7041843496",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-063",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-063",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TjQ8LnbenUMxAv"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-064",
+    "previousInquiryId": null,
+    "couple": "Nimesh Morker & Mohini Morker Morker",
+    "phone": "8980825808",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-064",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-064",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TjXVvMgkqJJADH"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-066",
+    "previousInquiryId": null,
+    "couple": "Krunal asarawala & Keyuri asarawala Asarawala",
+    "phone": "9998534846",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-066",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-066",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TjjiXjmbEoZniZ"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-067",
+    "previousInquiryId": null,
+    "couple": "Pruthvirajsinh Thakor & Dixa Thakor Thakor",
+    "phone": "9712070298",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-067",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-067",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TjmyJmBIr6SDHP"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-070",
+    "previousInquiryId": null,
+    "couple": "VISHAL & NIKITA KAKADIYA kakadiya",
+    "phone": "9265091378",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-070",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-070",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_Tk9xriRBd5NQdt"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-071",
+    "previousInquiryId": null,
+    "couple": "Akshay g patel & Kinna a patel Patel",
+    "phone": "9714376666",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-071",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-071",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TkC2BU9Ao4YRGb"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-072",
+    "previousInquiryId": null,
+    "couple": "akshay gohil & dhara akshay gohil gohil",
+    "phone": "7069449291",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-072",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-072",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TkE3DNQ933wata"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-WH-0319",
+    "previousInquiryId": null,
+    "couple": "vishal rajyaguru & payal rajyaguru rajyaguru",
+    "phone": "7984456651",
+    "currentZone": "Warm Hug",
+    "subPaymentAmount": 500,
+    "totalCapturedInLedger": 1499,
+    "paymentsCount": 2,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-WH-0319",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-WH-0319",
+        "amount": 999,
+        "provider": "razorpay",
+        "paymentId": "pay_TkFl0OEofeKtPh"
+      },
+      {
+        "inquiryId": "EKDL-WH-0319",
+        "amount": 500,
+        "provider": "razorpay",
+        "paymentId": "pay_TmW3U3JaRbjmQn"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-073",
+    "previousInquiryId": null,
+    "couple": "HIREN & POONAM SANGANI",
+    "phone": "9687111204",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-073",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-073",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TkGbrql08XTYit"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-074",
+    "previousInquiryId": null,
+    "couple": "Gautam sachapara & Poonam sachapara Sachapara",
+    "phone": "7211110181",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-074",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-074",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TkHEqB0vjN4cPn"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-055",
+    "previousInquiryId": null,
+    "couple": "Kalpesh Isamaliya & Rinkal Isamaliya Isamaliya",
+    "phone": "9574695169",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-055",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-055",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TkHzGoMOx3s06x"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-054",
+    "previousInquiryId": null,
+    "couple": "Vishal Amdavadi & Komal Amdavadi Amdavadi",
+    "phone": "9924340118",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-054",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-054",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TkI14P7azJkI8V"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-075",
+    "previousInquiryId": null,
+    "couple": "Chintan katariya & Neha Katariya",
+    "phone": "9574072608",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-075",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-075",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TkIrOKOSXxcuwN"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-077",
+    "previousInquiryId": null,
+    "couple": "Naivik Dadhaniya & Aesa Dadhaniya Dadhaniya",
+    "phone": "7878252143",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-077",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-077",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TkSuM5FzGoATXO"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-078",
+    "previousInquiryId": null,
+    "couple": "Sandeep Dudhatra & Shital Dudhatra Dudhatra",
+    "phone": "9376664481",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-078",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-078",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TkcUsjzluewxbr"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-076",
+    "previousInquiryId": null,
+    "couple": "Satish sheta & Alpa sheta SHETA",
+    "phone": "9898007270",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-076",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-076",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TkdHDTZFzAkbdk"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-079",
+    "previousInquiryId": null,
+    "couple": "AMITKUMAR SUTHAR & JAYSHREE SUTHAR SUTHAR",
+    "phone": "9428812008",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-079",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-079",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TkeVyiVc1Ec8Nd"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-080",
+    "previousInquiryId": null,
+    "couple": "Dhruv rabari & Priyanshi rabari Rabari",
+    "phone": "8347890815",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-080",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-080",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TktodT1yiQMJlb"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-081",
+    "previousInquiryId": null,
+    "couple": "Pragnesh rabari & Hiral rabari Rabari",
+    "phone": "9687817202",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-081",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-081",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TktsB3zXMokM2f"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-082",
+    "previousInquiryId": null,
+    "couple": "Priyam rabari & Vidhi rabari Rabari",
+    "phone": "8000873481",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-082",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-082",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TktviS6WQ8zmPi"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-083",
+    "previousInquiryId": null,
+    "couple": "Jay dhanani & Princy luvani Dhanani",
+    "phone": "9714412311",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-083",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-083",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TkyVOdBmXuGCJI"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-FL-107",
+    "previousInquiryId": null,
+    "couple": "Darshan Modi & Saloni Modi Modi",
+    "phone": "9157436323",
+    "currentZone": "Forever Love",
+    "subPaymentAmount": 4000,
+    "totalCapturedInLedger": 4999,
+    "paymentsCount": 2,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-FL-107",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-FL-107",
+        "amount": 999,
+        "provider": "razorpay",
+        "paymentId": "pay_TlH4ySIKdKB7Bm"
+      },
+      {
+        "inquiryId": "EKDL-FL-107",
+        "amount": 4000,
+        "provider": "razorpay",
+        "paymentId": "pay_TlIBIgA6SRrFMz"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-084",
+    "previousInquiryId": null,
+    "couple": "Nilesh jasoliya & Amruta jasoliya Jasoliya",
+    "phone": "9904015555",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-084",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-084",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TlIdqgATfiBWWX"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-085",
+    "previousInquiryId": null,
+    "couple": "Meet patel & Ruchi patel Patel",
+    "phone": "9662695555",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-085",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-085",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TlImMlmc0lCOVz"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-087",
+    "previousInquiryId": null,
+    "couple": "Ravi patoliya & Harshida patoliya Patoliya",
+    "phone": "8141317381",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-087",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-087",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TlLR39AYZVevJX"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-090",
+    "previousInquiryId": null,
+    "couple": "Vipul Ajudiya & Amita Ajudiya Ajudiya",
+    "phone": "9537634433",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-090",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-090",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TlVFe2ouy6kJnS"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-091",
+    "previousInquiryId": null,
+    "couple": "Bhavin & Mittal Kheni",
+    "phone": "9925806211",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-091",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-091",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TleYryapNq3FK7"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-WH-0280",
+    "previousInquiryId": null,
+    "couple": "Dharmesh dhola & Pooja dhola Dhola",
+    "phone": "9924418177",
+    "currentZone": "Warm Hug",
+    "subPaymentAmount": 500,
+    "totalCapturedInLedger": 1499,
+    "paymentsCount": 2,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-WH-0280",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-WH-0280",
+        "amount": 999,
+        "provider": "razorpay",
+        "paymentId": "pay_TljIw2aV8vQAQl"
+      },
+      {
+        "inquiryId": "EKDL-WH-0280",
+        "amount": 500,
+        "provider": "razorpay",
+        "paymentId": "pay_TljQAi7G2vi9ZH"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-092",
+    "previousInquiryId": null,
+    "couple": "Keval bhalani & Bansi desai Desai",
+    "phone": "9924918934",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-092",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-092",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TlmgxMcJ8o1iKI"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-026",
+    "previousInquiryId": null,
+    "couple": "PATADIYA KIRTAN P. & PATADIYA KOMAL K. PATADIYA",
+    "phone": "8734997117",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-026",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-026",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_Tlo46MWEaiDqbV"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-094",
+    "previousInquiryId": null,
+    "couple": "Paurik Mangukiya & NISHA MANGUKIYA",
+    "phone": "9408260134",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-094",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-094",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TlsQGqrGG0PupI"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-096",
+    "previousInquiryId": null,
+    "couple": "YOGESH SOJITRA & ARUNA SOJITRA SOJITRA",
+    "phone": "7567933378",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-096",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-096",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_Tm6xZ6bbWF75bG"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-097",
+    "previousInquiryId": null,
+    "couple": "Bharatkumar Senghani & Nayana Senghani Senghani",
+    "phone": "9054983601",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-097",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-097",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_Tm82E5GrmCxSvB"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-099",
+    "previousInquiryId": null,
+    "couple": "AMIT BAKHARIA & LEKHA BAKHARIA BAKHARIA",
+    "phone": "9920789904",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-099",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-099",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_Tm9ATBMoy51b8t"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-098",
+    "previousInquiryId": null,
+    "couple": "Sagar & Krishna ben Maisuriya",
+    "phone": "8758022767",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-098",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-098",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_Tm9GOiHDqCxgOx"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-100",
+    "previousInquiryId": null,
+    "couple": "Vipul k & Krishnaben V (Makwana) Gohel",
+    "phone": "9327190141",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-100",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-100",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TmALFakA8ivcCu"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-101",
+    "previousInquiryId": null,
+    "couple": "Bharat.H & Sonal.B Makwana",
+    "phone": "9998533474",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-101",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-101",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TmAMath4xXdbi8"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-102",
+    "previousInquiryId": null,
+    "couple": "Chintan Ghanshyambhai Vavadiya & Krupali Chintan Vavadiya Vavadiya",
+    "phone": "9512247533",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-102",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-102",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TmG1DT3mCqItz2"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-103",
+    "previousInquiryId": null,
+    "couple": "Tushar shah & Shruti T Shah Shah",
+    "phone": "9824492396",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-103",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-103",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TmWp7WTbPZgQxs"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-105",
+    "previousInquiryId": null,
+    "couple": "Ghanshyambhai Vasani & Alpaben Vasani Vasani",
+    "phone": "9979952783",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-105",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-105",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_Tmb5s8hVLq2qA6"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-104",
+    "previousInquiryId": null,
+    "couple": "Nada Sureshbhai Jadavbhai & Nada Kinjalben Sureshbhai Nada",
+    "phone": "9723800220",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 0,
+    "paymentsCount": 0,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-104",
+    "historySummary": [],
+    "capturedPaymentsDetail": []
+  },
+  {
+    "inquiryId": "EKDL-BL-107",
+    "previousInquiryId": null,
+    "couple": "Ravi Bhingradiya & Twinkle Bhingradiya Bhingradiya",
+    "phone": "7778861998",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-107",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-107",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TmotEEd1YqTpEA"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-108",
+    "previousInquiryId": null,
+    "couple": "Bhaumik & Hinal Chauhan",
+    "phone": "9924198999",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-108",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-108",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TmvQSptObGsIha"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-095",
+    "previousInquiryId": null,
+    "couple": "Rohitbhai & Kinjal Dobariya",
+    "phone": "9825194752",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-095",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-095",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TmzS5FOFhQd4Ay"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-PL-137",
+    "previousInquiryId": null,
+    "couple": "Surjitsinh Gohil & Kruti Gohil Gohil",
+    "phone": "7990217618",
+    "currentZone": "Pure Love",
+    "subPaymentAmount": 1500,
+    "totalCapturedInLedger": 2999,
+    "paymentsCount": 2,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-PL-137",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-PL-137",
+        "amount": 1499,
+        "provider": "razorpay",
+        "paymentId": "pay_TmzyaKUTbblkip"
+      },
+      {
+        "inquiryId": "EKDL-PL-137",
+        "amount": 1500,
+        "provider": "razorpay",
+        "paymentId": "pay_TnRXG4y2sh3Ika"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-109",
+    "previousInquiryId": null,
+    "couple": "Samir Patel & Rinkal Patel Patel",
+    "phone": "9429264533",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-109",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-109",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_Tn5K0GSpMh4VNz"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-112",
+    "previousInquiryId": null,
+    "couple": "Harmit Patel & Krishna Patel Patel",
+    "phone": "9998661903",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-112",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-112",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TnT5m2d33FJ3kc"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-FL-169",
+    "previousInquiryId": "EKDL-BL-161",
+    "couple": "Mansaravipul & Shital mansara Mansaravipul",
+    "phone": "9913167879",
+    "currentZone": "Forever Love",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 4999,
+    "paymentsCount": 2,
+    "upgradeHistoryCount": 2,
+    "passExists": true,
+    "passInquiryId": "EKDL-FL-169",
+    "passZone": "Forever Love",
+    "historySummary": [
+      "Heartbeat -> Beloved (delta: Γé╣2500)",
+      "Beloved -> Forever Love (delta: Γé╣1500)"
+    ],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-FL-169",
+        "amount": 1500,
+        "provider": "razorpay",
+        "paymentId": "pay_TpHu2MsVObNl8s"
+      },
+      {
+        "inquiryId": "EKDL-BL-161",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TpISa2N0cyYzq7"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-113",
+    "previousInquiryId": null,
+    "couple": "Piyush & Nisha Savaliya",
+    "phone": "9879457600",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 0,
+    "paymentsCount": 0,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-FL-133",
+    "historySummary": [],
+    "capturedPaymentsDetail": []
+  },
+  {
+    "inquiryId": "EKDL-BL-114",
+    "previousInquiryId": null,
+    "couple": "Sanjay savaliya & Komal savaliya Savaliya",
+    "phone": "9909014601",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 0,
+    "paymentsCount": 0,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-FL-143",
+    "historySummary": [],
+    "capturedPaymentsDetail": []
+  },
+  {
+    "inquiryId": "EKDL-BL-115",
+    "previousInquiryId": null,
+    "couple": "Yash italiya & Riya italiya Italiya",
+    "phone": "9712244339",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-115",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-115",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_Tnjv2F32Fq0iLs"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-WH-0393",
+    "previousInquiryId": "EKDL-WH-0393",
+    "couple": "Hardik & Ayushi",
+    "phone": "9428191964",
+    "currentZone": "Warm Hug",
+    "subPaymentAmount": 1499,
+    "totalCapturedInLedger": 0,
+    "paymentsCount": 0,
+    "upgradeHistoryCount": 2,
+    "passExists": true,
+    "passInquiryId": "EKDL-FL-136",
+    "historySummary": [
+      "Warm Hug -> Forever Love (delta: Γé╣0)",
+      "Forever Love -> Warm Hug (delta: Γé╣0)"
+    ],
+    "capturedPaymentsDetail": []
+  },
+  {
+    "inquiryId": "EKDL-PL-143",
+    "previousInquiryId": "EKDL-PL-143",
+    "couple": "BHAVESHKUMAR DAVRA & SONAL DAVRA",
+    "phone": "9375156056",
+    "currentZone": "Pure Love",
+    "subPaymentAmount": 2999,
+    "totalCapturedInLedger": 0,
+    "paymentsCount": 0,
+    "upgradeHistoryCount": 2,
+    "passExists": true,
+    "passInquiryId": "EKDL-FL-137",
+    "historySummary": [
+      "Pure Love -> Forever Love (delta: Γé╣0)",
+      "Forever Love -> Pure Love (delta: Γé╣0)"
+    ],
+    "capturedPaymentsDetail": []
+  },
+  {
+    "inquiryId": "EKDL-WH-0394",
+    "previousInquiryId": "EKDL-WH-0394",
+    "couple": "Gaurang & Bhumi",
+    "phone": "9979236787",
+    "currentZone": "Warm Hug",
+    "subPaymentAmount": 1499,
+    "totalCapturedInLedger": 0,
+    "paymentsCount": 0,
+    "upgradeHistoryCount": 2,
+    "passExists": true,
+    "passInquiryId": "EKDL-FL-138",
+    "historySummary": [
+      "Warm Hug -> Forever Love (delta: Γé╣0)",
+      "Forever Love -> Warm Hug (delta: Γé╣0)"
+    ],
+    "capturedPaymentsDetail": []
+  },
+  {
+    "inquiryId": "EKDL-WH-0396",
+    "previousInquiryId": "EKDL-WH-0396",
+    "couple": "Udayan & Sandhya",
+    "phone": "9586967555",
+    "currentZone": "Warm Hug",
+    "subPaymentAmount": 1499,
+    "totalCapturedInLedger": 0,
+    "paymentsCount": 0,
+    "upgradeHistoryCount": 2,
+    "passExists": true,
+    "passInquiryId": "EKDL-FL-139",
+    "historySummary": [
+      "Warm Hug -> Forever Love (delta: Γé╣0)",
+      "Forever Love -> Warm Hug (delta: Γé╣0)"
+    ],
+    "capturedPaymentsDetail": []
+  },
+  {
+    "inquiryId": "EKDL-HB-0729",
+    "previousInquiryId": "EKDL-HB-0729",
+    "couple": "Rakesh Kanani & Kailash Kanani",
+    "phone": "7567558750",
+    "currentZone": "Heartbeat",
+    "subPaymentAmount": 999,
+    "totalCapturedInLedger": 0,
+    "paymentsCount": 0,
+    "upgradeHistoryCount": 2,
+    "passExists": true,
+    "passInquiryId": "EKDL-FL-140",
+    "historySummary": [
+      "Heartbeat -> Forever Love (delta: Γé╣0)",
+      "Forever Love -> Heartbeat (delta: Γé╣0)"
+    ],
+    "capturedPaymentsDetail": []
+  },
+  {
+    "inquiryId": "EKDL-WH-0397",
+    "previousInquiryId": "EKDL-WH-0397",
+    "couple": "Piyush & Bhavini",
+    "phone": "9722153009",
+    "currentZone": "Warm Hug",
+    "subPaymentAmount": 1499,
+    "totalCapturedInLedger": 0,
+    "paymentsCount": 0,
+    "upgradeHistoryCount": 2,
+    "passExists": true,
+    "passInquiryId": "EKDL-FL-141",
+    "historySummary": [
+      "Warm Hug -> Forever Love (delta: Γé╣0)",
+      "Forever Love -> Warm Hug (delta: Γé╣0)"
+    ],
+    "capturedPaymentsDetail": []
+  },
+  {
+    "inquiryId": "EKDL-WH-0398",
+    "previousInquiryId": "EKDL-WH-0398",
+    "couple": "Rahul & Meghna",
+    "phone": "7698003582",
+    "currentZone": "Warm Hug",
+    "subPaymentAmount": 1499,
+    "totalCapturedInLedger": 0,
+    "paymentsCount": 0,
+    "upgradeHistoryCount": 2,
+    "passExists": true,
+    "passInquiryId": "EKDL-FL-142",
+    "historySummary": [
+      "Warm Hug -> Forever Love (delta: Γé╣0)",
+      "Forever Love -> Warm Hug (delta: Γé╣0)"
+    ],
+    "capturedPaymentsDetail": []
+  },
+  {
+    "inquiryId": "EKDL-WH-0400",
+    "previousInquiryId": "EKDL-WH-0400",
+    "couple": "Atulbhai & Daya ben",
+    "phone": "9998833938",
+    "currentZone": "Warm Hug",
+    "subPaymentAmount": 1499,
+    "totalCapturedInLedger": 0,
+    "paymentsCount": 0,
+    "upgradeHistoryCount": 2,
+    "passExists": true,
+    "passInquiryId": "EKDL-FL-145",
+    "historySummary": [
+      "Warm Hug -> Forever Love (delta: Γé╣0)",
+      "Forever Love -> Warm Hug (delta: Γé╣0)"
+    ],
+    "capturedPaymentsDetail": []
+  },
+  {
+    "inquiryId": "EKDL-HB-0730",
+    "previousInquiryId": "EKDL-HB-0730",
+    "couple": "Arman khan & Naznin Khan",
+    "phone": "7043295061",
+    "currentZone": "Heartbeat",
+    "subPaymentAmount": 999,
+    "totalCapturedInLedger": 0,
+    "paymentsCount": 0,
+    "upgradeHistoryCount": 2,
+    "passExists": true,
+    "passInquiryId": "EKDL-FL-144",
+    "historySummary": [
+      "Heartbeat -> Forever Love (delta: Γé╣0)",
+      "Forever Love -> Heartbeat (delta: Γé╣0)"
+    ],
+    "capturedPaymentsDetail": []
+  },
+  {
+    "inquiryId": "EKDL-WH-0426",
+    "previousInquiryId": "EKDL-HB-0743",
+    "couple": "Kalpen Chauhan & Ankita Chauhan",
+    "phone": "9924878626",
+    "currentZone": "Warm Hug",
+    "subPaymentAmount": 1499,
+    "totalCapturedInLedger": 1499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-WH-0426",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-WH-0426",
+        "amount": 1499,
+        "provider": "razorpay",
+        "paymentId": "pay_ToeE7rZlFGccUA"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-WH-0418",
+    "previousInquiryId": "EKDL-HB-0749",
+    "couple": "Jaydip Moghariya & Janavi Jaydip Moghariya",
+    "phone": "8200453542",
+    "currentZone": "Warm Hug",
+    "subPaymentAmount": 1499,
+    "totalCapturedInLedger": 1499,
+    "paymentsCount": 2,
+    "upgradeHistoryCount": 1,
+    "passExists": true,
+    "passInquiryId": "EKDL-WH-0418",
+    "historySummary": [
+      "Heartbeat -> Warm Hug (delta: Γé╣500)"
+    ],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-WH-0418",
+        "amount": 999,
+        "provider": "razorpay",
+        "paymentId": "pay_To9i5AhIV4YiN1"
+      },
+      {
+        "inquiryId": "EKDL-WH-0418",
+        "amount": 500,
+        "provider": "razorpay",
+        "paymentId": "pay_ToCDndj26LpZ48"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-119",
+    "previousInquiryId": null,
+    "couple": "Ridham moradiya & Anjali moradiya",
+    "phone": "7778888468",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-119",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-119",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_ToE82Ss9AmA88J"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-120",
+    "previousInquiryId": null,
+    "couple": "NIKUNJKUMAR BUNHA & HETAL BUNHA",
+    "phone": "9033867331",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-120",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-120",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_ToSf3M8hh9ftZR"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-121",
+    "previousInquiryId": null,
+    "couple": "Abhishek Soni & Krishma Hariya",
+    "phone": "9313765804",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-121",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-121",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_ToVzRDttWyTYfJ"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-122",
+    "previousInquiryId": null,
+    "couple": "Dhanraj Ranpariya & Hetal Dhanraj",
+    "phone": "9099981500",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-122",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-122",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_ToY6vNubeWx5Lx"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-123",
+    "previousInquiryId": null,
+    "couple": "Rakesh Makwana & Jagruti Makwana",
+    "phone": "9909925415",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-123",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-123",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_ToaFneEtF0TBRe"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-126",
+    "previousInquiryId": null,
+    "couple": "Vipul dhayalal shah & Kavita Vipul shah",
+    "phone": "9825135904",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-126",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-126",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_Tod2DhJLhSFSnY"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-127",
+    "previousInquiryId": null,
+    "couple": "Dharmik Chodvadiya & Mansi Chodvadiya",
+    "phone": "8154860170",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-127",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-127",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_ToqXH92ik8sNYQ"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-128",
+    "previousInquiryId": null,
+    "couple": "Parth Gondaliya & Tanvi Gondaliya",
+    "phone": "9904340584",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-128",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-128",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_Tou52IuCZb1yBL"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-129",
+    "previousInquiryId": null,
+    "couple": "VikramSingh G. Rajpurohit & Madhudevi V. Rajpurohit",
+    "phone": "9427186330",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-129",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-129",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TowYnvMJNZGcLL"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-130",
+    "previousInquiryId": null,
+    "couple": "Nikunj Mehta & Nisha Mehta",
+    "phone": "8308455004",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-130",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-130",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_Towy1EaVR9M8Om"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-131",
+    "previousInquiryId": null,
+    "couple": "Chintan Gajjar & Heli Gajjar",
+    "phone": "9033371924",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-131",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-131",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_Toxw6xLEFgKcBR"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-132",
+    "previousInquiryId": "EKDL-WH-0504",
+    "couple": "Jagdish & Hiral",
+    "phone": "9033431555",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-132",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-132",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_Tp0I1v8WlZwGID"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-133",
+    "previousInquiryId": "EKDL-WH-0506",
+    "couple": "Dhaval & Rinkal",
+    "phone": "8141355945",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-133",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-133",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_Tp0SXI3wwqLZgF"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-134",
+    "previousInquiryId": "EKDL-WH-0507",
+    "couple": "Hiral & Komal",
+    "phone": "9925814860",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-134",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-134",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_Tp0W3IwTB3FD6A"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-135",
+    "previousInquiryId": null,
+    "couple": "Jaydeep & Gopi",
+    "phone": "9727143326",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-135",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-135",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_Tp0YhCv3wOBigR"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-FL-168",
+    "previousInquiryId": "EKDL-BL-160",
+    "couple": "Milan pambhar & Bhumi pambhar",
+    "phone": "7405505900",
+    "currentZone": "Forever Love",
+    "subPaymentAmount": 4999,
+    "totalCapturedInLedger": 4999,
+    "paymentsCount": 2,
+    "upgradeHistoryCount": 1,
+    "passExists": true,
+    "passInquiryId": "EKDL-FL-168",
+    "historySummary": [
+      "Beloved -> Forever Love (delta: Γé╣1500)"
+    ],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-FL-168",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TpHiBeKY6PFDzs"
+      },
+      {
+        "inquiryId": "EKDL-FL-168",
+        "amount": 1500,
+        "provider": "razorpay",
+        "paymentId": "pay_TpHupGFZykEvw9"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-BL-161",
+    "previousInquiryId": null,
+    "couple": "Karan Patel & Parul Patel",
+    "phone": "9979702444",
+    "currentZone": "Beloved",
+    "subPaymentAmount": 3499,
+    "totalCapturedInLedger": 3499,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 0,
+    "passExists": true,
+    "passInquiryId": "EKDL-BL-161",
+    "historySummary": [],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-BL-161",
+        "amount": 3499,
+        "provider": "razorpay",
+        "paymentId": "pay_TpISa2N0cyYzq7"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-HB-0827",
+    "previousInquiryId": "EKDL-WH-0569",
+    "couple": "Jay Shah & Hetal Shah",
+    "phone": "7575869447",
+    "currentZone": "Heartbeat",
+    "subPaymentAmount": 999,
+    "totalCapturedInLedger": 999,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 1,
+    "passExists": true,
+    "passInquiryId": "EKDL-HB-0827",
+    "historySummary": [
+      "Warm Hug -> Heartbeat (delta: Γé╣0)"
+    ],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-HB-0827",
+        "amount": 999,
+        "provider": "manual",
+        "paymentId": "KULDIP_GPAY_EKDLWH0569"
+      }
+    ]
+  },
+  {
+    "inquiryId": "EKDL-HB-0826",
+    "previousInquiryId": "EKDL-WH-0570",
+    "couple": "Vairag maheta & Aayushi Maheta",
+    "phone": "7878170006",
+    "currentZone": "Heartbeat",
+    "subPaymentAmount": 999,
+    "totalCapturedInLedger": 999,
+    "paymentsCount": 1,
+    "upgradeHistoryCount": 1,
+    "passExists": true,
+    "passInquiryId": "EKDL-HB-0826",
+    "historySummary": [
+      "Warm Hug -> Heartbeat (delta: Γé╣0)"
+    ],
+    "capturedPaymentsDetail": [
+      {
+        "inquiryId": "EKDL-HB-0826",
+        "amount": 999,
+        "provider": "manual",
+        "paymentId": "KULDIP_GPAY_EKDLWH0570"
+      }
+    ]
+  }
+]

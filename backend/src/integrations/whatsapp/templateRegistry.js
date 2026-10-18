@@ -783,6 +783,59 @@ https://www.ekdujekeliye.in/event/couple-seminar-25-october-2026
         ]
       }
     ]
+  },
+
+  // GST Tax Invoice Delivery + 6-Day Pass Reminder (Meta UTILITY)
+  edkl_gst_invoice_pass_reminder_v1: {
+    key: 'edkl_gst_invoice_pass_reminder_v1',
+    metaName: 'edkl_gst_invoice_pass_reminder_v1',
+    category: 'UTILITY',
+    section: 'CORE',
+    language: 'gu',
+    purpose: 'Official GST Tax Invoice delivery with Digital QR Pass check-in link and 6-day event reminder',
+    trigger: 'gst_invoice_dispatch',
+    bodyVariables: ['customerName', 'registrationId'],
+    buttonVariables: ['inquiryId'],
+    requiredVariables: ['customerName', 'registrationId', 'inquiryId'],
+    components: [
+      {
+        type: 'HEADER',
+        format: 'DOCUMENT',
+        example: {
+          header_handle: [
+            'https://pub-b443f0b5d5cd4f0e854c148656b56760.r2.dev/invoices/test/EkDujeKeLiye_GST_Invoice_Sample.pdf'
+          ]
+        }
+      },
+      {
+        type: 'BODY',
+        text: 'નમસ્તે {{1}} ({{2}}), 🙏\n\nએક દુજે કે લિયે (Ek Duje Ke Liye) સેમિનારમાં આપનું રજીસ્ટ્રેશન કન્ફર્મ થયેલ છે.\nઆપના પેમેન્ટનું સત્તાવાર GST Tax Invoice (બિલ) આ મેસેજ સાથે જોડેલ છે.\n(Official GST Tax Invoice is attached above.)\n\n⏳ હવે માત્ર 6 દિવસ બાકી છે (Only 6 Days Left):\n📅 તારીખ (Date): 25 ઓક્ટોબર 2026, રવિવાર\n⏰ સમય (Time): બપોરે 1:30 વાગ્યે (1:30 PM)\n📍 સ્થળ (Venue): ઇન્ડોર સ્ટેડિયમ, અઠવાલાઇન્સ, સુરત.\n\n📲 ડિજિટલ પાસ (Digital QR Pass):\nપ્રવેશ માટે તમારો Digital QR Pass નીચે આપેલ બટન પર ક્લિક કરીને હમણાં જ ડાઉનલોડ કરી લેશો.\n(Kindly keep your Digital QR Pass ready for entry.)\n\n👫 મહત્વપૂર્ણ સૂચના:\nજો આપની સાથે આવનાર કોઈ મિત્ર કે પરિવારજનનું રજીસ્ટ્રેશન બાકી હોય, તો તેઓને પણ સમયસર જાણ કરી પાસ બુક કરાવી લેશો.\n\n📞 હેલ્પલાઇન સપોર્ટ (Helpline):\n• 88666 32835\n• 98985 32835\n• 92135 32835\n\nઆપની ઉપસ્થિતિની રાહ જોતા,\nટીમ એક દુજે કે લિયે (MANAS LIFE COACH)',
+        example: {
+          body_text: [
+            [
+              'Kaushal & Beena Vaghani',
+              'EKDL-HB-0721'
+            ]
+          ]
+        }
+      },
+      {
+        type: 'BUTTONS',
+        buttons: [
+          {
+            type: 'URL',
+            text: 'View Digital Pass',
+            url: 'https://www.ekdujekeliye.in/pass/{{1}}',
+            example: ['EKDL-HB-0721']
+          },
+          {
+            type: 'URL',
+            text: 'Event Details',
+            url: 'https://www.ekdujekeliye.in/event/couple-seminar-25-october-2026'
+          }
+        ]
+      }
+    ]
   }
 };
 

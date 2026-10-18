@@ -321,60 +321,147 @@ export const approveRegistration = async (req, res) => {
 
     res.json({ success: true, message: 'Registration approved successfully.', submission: sub });
   } catch (err) {
+    console.error('[approveRegistration Error]:', err);
     res.status(500).json({ error: 'Server error approving registration.' });
   }
 };
 
 export const rejectRegistration = async (req, res) => {
   const { inquiryId } = req.params;
-  const { reason } = req.body;
+  const { reason } = req.body || {};
   try {
-    let sub = await Registration.findOne({ inquiryId });
+    const cleanInquiryId = String(inquiryId || '').trim();
+    const searchFilter = {
+      $or: [
+        { inquiryId: cleanInquiryId.toUpperCase() },
+        { inquiryId: cleanInquiryId },
+        { inquiryId: new RegExp(`^${cleanInquiryId}$`, 'i') }
+      ]
+    };
+
+    let isOct25 = false;
+    let sub = await Registration.findOne(searchFilter);
     if (!sub) {
       try {
-        sub = await getOct25Database().Registration.findOne({ inquiryId });
-      } catch {}
+        sub = await getOct25Database().Registration.findOne(searchFilter);
+        if (sub) isOct25 = true;
+      } catch (octErr) {
+        console.warn(`[rejectRegistration] Oct25 lookup notice for ${inquiryId}:`, octErr.message);
+      }
     }
     if (!sub) return res.status(404).json({ error: 'Registration not found.' });
 
-    sub.status = 'rejected';
-    sub.rejectionReason = reason || 'Declined by administrator';
-    if (sub.finalization) {
-      sub.finalization.state = 'CANCELLED';
-    }
-    await sub.save();
-    clearSubmissionsCache();
+    const TargetRegModel = isOct25 ? getOct25Database().Registration : Registration;
+    const wasApproved = sub.status === 'approved';
 
-    res.json({ success: true, message: 'Registration rejected.', submission: sub });
+    const updateFields = {
+      status: 'rejected',
+      rejectionReason: reason || 'Declined by administrator',
+      'finalization.state': 'CANCELLED'
+    };
+
+    const updated = await TargetRegModel.findOneAndUpdate(
+      { _id: sub._id },
+      { $set: updateFields },
+      { returnDocument: 'after' }
+    );
+
+    // If previously approved, safely release booked capacity and cancel issued passes
+    if (wasApproved) {
+      try {
+        const { Event: TargetEvtModel } = resolveModelsForEvent(sub.programId);
+        const event = await TargetEvtModel.findOne({
+          $or: [{ id: sub.programId }, { slug: sub.programId }, { date: sub.programDate }]
+        }).catch(() => null);
+
+        if (event) {
+          if (sub.zoneId && event.hasZones) {
+            await TargetEvtModel.updateOne(
+              {
+                _id: event._id,
+                'zones.id': sub.zoneId,
+                'zones.bookedInquiryIds': sub.inquiryId
+              },
+              {
+                $inc: { 'zones.$.bookedCouples': -1, bookingsCount: -1 },
+                $pull: { 'zones.$.bookedInquiryIds': sub.inquiryId, bookedInquiryIds: sub.inquiryId }
+              }
+            ).catch(() => {});
+          } else {
+            await TargetEvtModel.updateOne(
+              {
+                _id: event._id,
+                bookedInquiryIds: sub.inquiryId
+              },
+              {
+                $inc: { bookingsCount: -1 },
+                $pull: { bookedInquiryIds: sub.inquiryId }
+              }
+            ).catch(() => {});
+          }
+        }
+      } catch (capErr) {
+        console.warn(`[rejectRegistration] Capacity decrement notice for ${sub.inquiryId}:`, capErr.message);
+      }
+
+      try {
+        await Pass.updateMany(
+          { inquiryId: sub.inquiryId, status: { $in: ['ACTIVE', 'USED'] } },
+          { $set: { status: 'CANCELLED' } }
+        ).catch(() => {});
+      } catch (passErr) {
+        console.warn(`[rejectRegistration] Pass cancellation notice for ${sub.inquiryId}:`, passErr.message);
+      }
+    }
+
+    clearSubmissionsCache();
+    invalidateRegistrationMediaCache(sub.inquiryId);
+
+    res.json({ success: true, message: 'Registration rejected.', submission: updated || sub });
   } catch (err) {
-    res.status(500).json({ error: 'Server error rejecting registration.' });
+    console.error('[rejectRegistration Error]:', err);
+    res.status(500).json({ error: err.message || 'Server error rejecting registration.' });
   }
 };
 
 export const markAttendance = async (req, res) => {
   const { inquiryId } = req.params;
-  const { attendance, attended } = req.body;
+  const { attendance, attended } = req.body || {};
   try {
-    let sub = await Registration.findOne({ inquiryId });
+    const cleanInquiryId = String(inquiryId || '').trim();
+    const searchFilter = {
+      $or: [
+        { inquiryId: cleanInquiryId.toUpperCase() },
+        { inquiryId: cleanInquiryId },
+        { inquiryId: new RegExp(`^${cleanInquiryId}$`, 'i') }
+      ]
+    };
+
+    let isOct25 = false;
+    let sub = await Registration.findOne(searchFilter);
     if (!sub) {
       try {
-        sub = await getOct25Database().Registration.findOne({ inquiryId });
+        sub = await getOct25Database().Registration.findOne(searchFilter);
+        if (sub) isOct25 = true;
       } catch {}
     }
     if (!sub) return res.status(404).json({ error: 'Registration not found.' });
 
-    if (attendance) {
-      sub.attendance = attendance;
-    } else {
-      sub.attendance = attended !== undefined ? (attended ? 'present' : 'absent') : 'present';
-    }
-    sub.attendanceMarkedAt = new Date();
-    await sub.save();
+    const TargetRegModel = isOct25 ? getOct25Database().Registration : Registration;
+    const resolvedAttendance = attendance || (attended !== undefined ? (attended ? 'present' : 'absent') : 'present');
+    const markedAt = new Date();
+
+    const updated = await TargetRegModel.findOneAndUpdate(
+      { _id: sub._id },
+      { $set: { attendance: resolvedAttendance, attendanceMarkedAt: markedAt } },
+      { returnDocument: 'after' }
+    );
     clearSubmissionsCache();
 
-    res.json({ success: true, attendance: sub.attendance, markedAt: sub.attendanceMarkedAt });
+    res.json({ success: true, attendance: updated?.attendance || resolvedAttendance, markedAt });
   } catch (err) {
-    res.status(500).json({ error: 'Server error marking attendance.' });
+    console.error('[markAttendance Error]:', err);
+    res.status(500).json({ error: err.message || 'Server error marking attendance.' });
   }
 };
 

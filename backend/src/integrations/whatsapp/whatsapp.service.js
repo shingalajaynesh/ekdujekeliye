@@ -516,6 +516,28 @@ export async function sendWhatsAppMessage(rawParams = {}) {
         }
       ]
     });
+  } else if (headerComponent && headerComponent.format === 'DOCUMENT') {
+    let docUrl = variables.headerDocumentUrl || variables.documentUrl || variables.invoiceUrl;
+    let filename = variables.documentFilename || variables.invoiceFilename || 'EkDujeKeLiye_GST_Invoice.pdf';
+
+    if (docUrl && docUrl.includes('media.ekdujekeliye.in')) {
+      docUrl = docUrl.replace('https://media.ekdujekeliye.in', 'https://pub-b443f0b5d5cd4f0e854c148656b56760.r2.dev');
+    }
+
+    if (docUrl) {
+      componentsPayload.push({
+        type: 'header',
+        parameters: [
+          {
+            type: 'document',
+            document: {
+              link: docUrl,
+              filename: filename
+            }
+          }
+        ]
+      });
+    }
   }
 
   if (bodyParameters.length > 0) {
@@ -528,6 +550,11 @@ export async function sendWhatsAppMessage(rawParams = {}) {
   if (buttonComponent && Array.isArray(buttonComponent.buttons) && buttonComponent.buttons.length > 0) {
     buttonComponent.buttons.forEach((btn, btnIdx) => {
       if (btn.type === 'URL') {
+        // Static URL buttons without dynamic variables do not accept parameters from Meta API
+        if (!btn.url || !btn.url.includes('{{')) {
+          return;
+        }
+
         let btnVal = '';
         if (btnIdx === 0) {
           btnVal = String(variables.galleryToken || variables.inquiryId || variables.registrationId || '');
@@ -591,7 +618,7 @@ export async function sendWhatsAppMessage(rawParams = {}) {
   };
 
   // 10.5. Mock Provider Interceptor for Automated Tests and Local Testing
-  if (providerMode === 'MOCK' || executionSource === 'AUTOMATED_TEST' || env.WHATSAPP_MODE === 'mock' || isTestRunner) {
+  if (!isExplicitMeta && (providerMode === 'MOCK' || executionSource === 'AUTOMATED_TEST' || env.WHATSAPP_MODE === 'mock' || isTestRunner)) {
     const mockWamid = `wamid.MOCK_TEST_${Date.now()}`;
     messageRecord.status = 'SENT';
     messageRecord.providerMessageId = mockWamid;

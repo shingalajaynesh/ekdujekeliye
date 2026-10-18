@@ -257,7 +257,26 @@ RegistrationSchema.pre('validate', function() {
     const validProviders = ['razorpay', 'phonepe', 'legacy_upi', 'cash', 'free', 'manual_invite', 'manual', 'manual_upi'];
     if (validProviders.includes(rawProvider)) {
       this.payment.provider = rawProvider;
+    } else {
+      this.payment.provider = 'manual';
     }
+  }
+  if (this.payment && this.payment.status) {
+    const rawStatus = String(this.payment.status).trim().toLowerCase();
+    const validStatuses = ['created', 'pending', 'captured', 'failed', 'refunded'];
+    if (validStatuses.includes(rawStatus)) {
+      this.payment.status = rawStatus;
+    } else if (['success', 'paid', 'completed'].includes(rawStatus)) {
+      this.payment.status = 'captured';
+    } else {
+      this.payment.status = 'pending';
+    }
+  }
+  if (!this.surname) {
+    this.surname = this.husbandName ? (this.husbandName.split(' ').pop() || 'Couple') : 'Couple';
+  }
+  if (this.primaryContact && !['husband', 'wife'].includes(this.primaryContact)) {
+    this.primaryContact = 'husband';
   }
 });
 
