@@ -119,7 +119,9 @@ export function UpgradeTierModal({
         },
         notes: {
           inquiryId,
+          type: 'TIER_UPGRADE',
           upgradeType: 'TIER_UPGRADE',
+          toZoneId: selectedTier.id,
           targetTier: selectedTier.name
         },
         onSuccess: async (response) => {

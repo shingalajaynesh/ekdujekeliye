@@ -287,6 +287,8 @@ export function useDirectPayment() {
         },
         notes: {
           inquiryId: statusData.inquiryId,
+          type: 'TIER_UPGRADE',
+          upgradeType: 'TIER_UPGRADE',
           couple: coupleDisplayName,
           toZoneId: targetTier.id
         },

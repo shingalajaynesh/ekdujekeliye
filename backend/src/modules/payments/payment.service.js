@@ -895,7 +895,23 @@ export class PaymentService {
 
     // Check if this is a tier upgrade payment order
     const webhookNotes = rawPayload?.notes || {};
-    const isTierUpgrade = webhookNotes.type === 'TIER_UPGRADE' || rawPayload?.type === 'TIER_UPGRADE';
+    let isTierUpgrade = 
+      webhookNotes.type === 'TIER_UPGRADE' || 
+      webhookNotes.upgradeType === 'TIER_UPGRADE' || 
+      rawPayload?.type === 'TIER_UPGRADE' || 
+      Boolean(webhookNotes.toZoneId);
+
+    // Fallback: If orderId exists on an already-paid registration, check Razorpay order notes
+    if (!isTierUpgrade && orderId && (submission.payment?.status === 'captured' || submission.status === 'approved')) {
+      try {
+        const orderData = await razorpayService.fetchOrder(orderId, submission.programId);
+        if (orderData?.notes?.type === 'TIER_UPGRADE' || orderData?.notes?.upgradeType === 'TIER_UPGRADE' || orderData?.notes?.toZoneId) {
+          isTierUpgrade = true;
+          if (!webhookNotes.toZoneId) webhookNotes.toZoneId = orderData.notes.toZoneId;
+        }
+      } catch (_) {}
+    }
+
     if (isTierUpgrade) {
       const upgradeRes = await this.verifyUpgradePayment({
         inquiryId: submission.inquiryId,
