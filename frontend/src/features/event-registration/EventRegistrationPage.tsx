@@ -59,8 +59,6 @@ export function EventRegistrationPage() {
     isVerifyingPromo,
     validateAndApply,
     removePromoCode,
-    paymentMethod,
-    setPaymentMethod,
     submitting,
     paymentStatus,
     setPaymentStatus,
@@ -281,8 +279,6 @@ export function EventRegistrationPage() {
                   ambassadorInfo={ambassadorInfo}
                   trackingLinkInfo={trackingLinkInfo}
                   referralCode={referralCode}
-                  paymentMethod={paymentMethod}
-                  setPaymentMethod={setPaymentMethod}
                 />
               </div>
             )

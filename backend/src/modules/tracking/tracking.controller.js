@@ -433,32 +433,16 @@ export async function resolveTrackingCode(req, res) {
       }).lean();
     } catch (e) {}
 
-    if (!member && link) {
-      try {
-        member = await Team100Member.findOne({
-          status: 'ACTIVE',
-          $or: [
-            { referralCode: link.code },
-            { name: link.name }
-          ]
-        }).lean();
-      } catch (e) {}
+    if (member) {
+      return res.json({
+        success: false,
+        isTrackingLink: false,
+        isAmbassador: true,
+        referralCode: member.referralCode
+      });
     }
 
-    if (!link && member) {
-      link = {
-        _id: member._id,
-        name: member.name,
-        code: member.referralCode,
-        targetZoneId: 'zone-heartbeat',
-        targetZoneName: 'Heartbeat (હાર્ટબીટ પાસ)',
-        targetPrice: 999,
-        paymentMode: 'BOTH',
-        programId: member.programId || 'prog-25oct-mega-seminar-2026'
-      };
-    }
-
-    if (!link && !member) {
+    if (!link) {
       return res.json({
         success: false,
         isTrackingLink: false,
@@ -466,38 +450,9 @@ export async function resolveTrackingCode(req, res) {
       });
     }
 
-    let registeredCount = 0;
-    let allocatedSeats = member ? (member.allocatedSeats || member.targetCount || 50) : (link.targetQuota || 0);
-
-    if (member) {
-      try {
-        const { Registration: TargetReg } = resolveModelsForEvent(member.programId || link?.programId || 'prog-25oct-mega-seminar-2026');
-        const codeList = (member.promoCodes || []).map(p => p.code).filter(Boolean);
-        const memberOr = [
-          { team100MemberId: member._id },
-          { team100ReferralCode: member.referralCode },
-          { trackingLinkCode: member.referralCode },
-          ...(codeList.length > 0 ? [{ 'promoCode.code': { $in: codeList } }] : [])
-        ];
-        registeredCount = await TargetReg.countDocuments({
-          isDeleted: { $ne: true },
-          $and: [
-            { $or: memberOr },
-            { $or: [{ status: 'approved' }, { 'payment.status': 'captured' }] }
-          ]
-        });
-      } catch (e) {}
-    }
-
-    const remainingSeats = Math.max(0, allocatedSeats - registeredCount);
-    const isHousefull = member ? (allocatedSeats > 0 && registeredCount >= allocatedSeats) : false;
-    const paymentMode = member ? 'BOTH' : (link.paymentMode || 'ONLINE_ONLY');
-
     return res.json({
       success: true,
       isTrackingLink: true,
-      hasCashQuota: Boolean(member),
-      paymentMode,
       trackingLink: {
         id: link._id,
         name: link.name,
@@ -505,27 +460,9 @@ export async function resolveTrackingCode(req, res) {
         targetZoneId: link.targetZoneId || 'zone-heartbeat',
         targetZoneName: link.targetZoneName || 'Heartbeat (હાર્ટબીટ પાસ)',
         targetPrice: link.targetPrice || 999,
-        paymentMode,
-        programId: link.programId || 'prog-25oct-mega-seminar-2026',
-        hasCashQuota: Boolean(member),
-        allocatedSeats,
-        remainingSeats
-      },
-      ambassador: member ? {
-        id: member._id,
-        name: member.name,
-        maskedPhone: member.phone ? `${String(member.phone).slice(0, 5)} ***${String(member.phone).slice(-2)}` : '',
-        referralCode: member.referralCode,
-        programId: member.programId || 'prog-25oct-mega-seminar-2026',
-        allocatedSeats,
-        registeredCount,
-        remainingSeats,
-        isHousefull,
-        isOpen: !isHousefull,
-        status: isHousefull ? 'HOUSEFULL' : 'ACTIVE',
-        promoCodes: member.promoCodes || [],
-        activeTiers: (member.promoCodes || []).filter(p => p.isActive).map(p => p.tierId)
-      } : null
+        paymentMode: link.paymentMode || 'ONLINE_ONLY',
+        programId: link.programId || 'prog-25oct-mega-seminar-2026'
+      }
     });
   } catch (error) {
     console.error('resolveTrackingCode error:', error);
