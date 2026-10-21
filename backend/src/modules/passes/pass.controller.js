@@ -469,7 +469,6 @@ export async function adjustPhotoPosition(req, res) {
       ...(photoOffsetX !== undefined ? { photoOffsetX: Number(photoOffsetX) } : {}),
       ...(photoOffsetY !== undefined ? { photoOffsetY: Number(photoOffsetY) } : {}),
       ...(photoRotate !== undefined ? { photoRotate: Number(photoRotate) } : {}),
-      frameExportStatus: 'MODIFIED',
       invitationHash: null // forces regeneration of cached invitation
     };
 
@@ -478,6 +477,9 @@ export async function adjustPhotoPosition(req, res) {
     // Check primary database
     const reg = await Registration.findOne({ inquiryId: cleanInquiryId });
     if (reg) {
+      if (reg.frameExportStatus === 'EXPORTED') {
+        reg.frameExportStatus = 'MODIFIED';
+      }
       Object.assign(reg, updateFields);
       await reg.save();
       updated = true;
@@ -490,6 +492,9 @@ export async function adjustPhotoPosition(req, res) {
       if (oct25Db?.Registration) {
         const octReg = await oct25Db.Registration.findOne({ inquiryId: cleanInquiryId });
         if (octReg) {
+          if (octReg.frameExportStatus === 'EXPORTED') {
+            octReg.frameExportStatus = 'MODIFIED';
+          }
           Object.assign(octReg, updateFields);
           await octReg.save();
           updated = true;

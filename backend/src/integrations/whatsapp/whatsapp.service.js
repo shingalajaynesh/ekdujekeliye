@@ -136,7 +136,7 @@ export async function sendWhatsAppMessage(rawParams = {}) {
 
   // 3. Test Mode Allowlist Guard (Blocks real Meta dispatch to non-allowlisted numbers in non-production)
   const isTestRunner = typeof process !== 'undefined' && Array.isArray(process.argv) && process.argv.some(arg => typeof arg === 'string' && (arg.includes('tests/') || arg.includes('tests\\')));
-  const isBroadcast = trigger === 'marketing_broadcast' || executionSource === 'BROADCAST';
+  const isBroadcast = trigger === 'marketing_broadcast' || trigger === 'gst_invoice_dispatch' || executionSource === 'BROADCAST';
   const isExplicitMeta = rawParams.providerMode === 'META';
   const isMetaAttempt = isExplicitMeta || (providerMode === 'META' && env.WHATSAPP_MODE === 'test');
   const isNonProd = env.APP_ENV !== 'production' || env.WHATSAPP_MODE !== 'production';

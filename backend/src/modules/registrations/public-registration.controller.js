@@ -276,7 +276,9 @@ export const uploadCouplePhotoPublic = async (req, res) => {
     existing.photoThumbnailUrl = couplePhotoUrl;
     existing.invitationHash = null;
     existing.invitationCardUrl = null;
-    existing.frameExportStatus = 'MODIFIED';
+    if (existing.frameExportStatus === 'EXPORTED') {
+      existing.frameExportStatus = 'MODIFIED';
+    }
     await existing.save();
 
     clearSubmissionsCache();

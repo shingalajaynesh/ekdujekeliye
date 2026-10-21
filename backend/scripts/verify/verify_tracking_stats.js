@@ -39,7 +39,11 @@ async function testStats(rawCode) {
     'GJ05YARITU': 'YARITU',
     'YARRITU': 'YARITU',
     'JAYDEEPBHAIVEKARIYA': 'JAYDEEP',
-    'JAYDEEPBHAI': 'JAYDEEP'
+    'JAYDEEPBHAI': 'JAYDEEP',
+    'CALLING': 'EKDL',
+    'CALLINGEKDL': 'EKDL',
+    'EKDLCALLING': 'EKDL',
+    'CALLINGTEAM': 'EKDL'
   };
   const code = TRACKING_ALIASES[rawCode] || rawCode;
 
@@ -109,7 +113,7 @@ async function testStats(rawCode) {
 }
 
 async function run() {
-  for (const c of ['YARITU', 'GJ05', 'HARDIK', 'JAYDEEP']) {
+  for (const c of ['YARITU', 'GJ05', 'HARDIK', 'JAYDEEP', 'EKDL', 'CALLING']) {
     await testStats(c);
   }
 }

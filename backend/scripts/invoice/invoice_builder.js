@@ -63,7 +63,7 @@ function calculateGstInclusive(totalGross) {
 }
 
 export function buildInvoiceHtml(couple, { ekLogoBase64, manasLogoBase64, qrBase64 }) {
-  const totalAmount = couple.payment?.amount || couple.zonePrice || 999;
+  const totalAmount = Math.max(Number(couple.zonePrice || 0), Number(couple.payment?.amount || 0)) || 999;
   const gst = calculateGstInclusive(totalAmount);
   const amountInWords = numberToWordsINR(totalAmount);
   const taxInWords = numberToWordsINR(Number(gst.totalTax));

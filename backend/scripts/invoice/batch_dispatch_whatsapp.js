@@ -44,10 +44,11 @@ async function run() {
   await mongoose.connect(process.env.PROD_MONGO_URI || process.env.MONGO_URI);
   const octDb = mongoose.connection.useDb('ekdujekeliye_oct25');
 
-  // Query only approved, online-paid couples with generated invoice
+  // Query only approved, online-paid couples with generated invoice that have not been dispatched yet
   const query = {
     status: 'approved',
     'invoice.url': { $exists: true, $ne: null },
+    'invoice.whatsappDispatchedAt': { $exists: false },
     inquiryId: { $nin: Array.from(TEAM100_EXCLUDED_INQUIRY_IDS) }
   };
 
@@ -96,7 +97,7 @@ async function run() {
         templateLanguage: 'gu',
         category: 'UTILITY',
         trigger: 'gst_invoice_dispatch',
-        executionSource: 'BROADCAST',
+        executionSource: 'NORMAL',
         inquiryId,
         registrationId: s._id,
         eventId: 'prog-25oct-mega-seminar-2026',
@@ -116,6 +117,16 @@ async function run() {
 
       if (result.success) {
         sentCount++;
+        await octDb.collection('submission').updateOne(
+          { _id: s._id },
+          {
+            $set: {
+              'invoice.whatsappDispatchedAt': new Date(),
+              'invoice.whatsappMessageId': result.providerMessageId,
+              'invoice.whatsappStatus': result.status
+            }
+          }
+        ).catch(() => {});
       } else {
         failedCount++;
         console.error(`[Dispatch Fail] ${inquiryId} (+91 ${phone}):`, result.error || result.status);

@@ -5,6 +5,32 @@ import { Team100Member } from '../../models/Team100Member.js';
 import { eventService } from '../events/event.service.js';
 import { resolveModelsForEvent, getOct25Database } from '../../db/megaEventDb.js';
 
+export const TRACKING_ALIASES = {
+  'GJ05': 'YARITU',
+  'GJ-05': 'YARITU',
+  'GJ05YARITU': 'YARITU',
+  'YARRITU': 'YARITU',
+  'JAYDEEPBHAIVEKARIYA': 'JAYDEEP',
+  'JAYDEEPBHAI': 'JAYDEEP',
+  'CALLING': 'EKDL',
+  'CALLINGEKDL': 'EKDL',
+  'EKDLCALLING': 'EKDL',
+  'CALLINGTEAM': 'EKDL'
+};
+
+export function getCodeAliases(code) {
+  const norm = String(code || '').trim().toUpperCase();
+  const canonical = TRACKING_ALIASES[norm] || norm;
+  const aliases = new Set([norm, canonical]);
+  for (const [alias, target] of Object.entries(TRACKING_ALIASES)) {
+    if (target === canonical || target === norm || alias === canonical) {
+      aliases.add(alias);
+      aliases.add(target);
+    }
+  }
+  return Array.from(aliases);
+}
+
 async function getProgramConfig(programId) {
   try {
     return await eventService.getEventBySlug(programId) || await Event.findOne({
@@ -62,7 +88,7 @@ export async function getAdminTrackingLinks(req, res) {
     }
 
     const linkIds = links.map(l => l._id);
-    const linkCodes = links.map(l => l.code);
+    const linkCodes = Array.from(new Set(links.flatMap(l => getCodeAliases(l.code))));
 
     // Aggregate confirmed & total registrations per tracking link using resolveModelsForEvent
     const targetProgramId = programId && programId !== 'all' ? programId : 'prog-25oct-mega-seminar-2026';
@@ -117,7 +143,20 @@ export async function getAdminTrackingLinks(req, res) {
     const statsMap = new Map();
     regAgg.forEach(item => {
       if (item._id) {
-        statsMap.set(String(item._id).toUpperCase(), item);
+        const rawKey = String(item._id).toUpperCase();
+        const normKey = TRACKING_ALIASES[rawKey] || rawKey;
+        const current = statsMap.get(normKey) || {
+          totalCount: 0,
+          confirmedCount: 0,
+          confirmedRevenue: 0
+        };
+        current.totalCount += item.totalCount;
+        current.confirmedCount += item.confirmedCount;
+        current.confirmedRevenue += item.confirmedRevenue;
+        statsMap.set(normKey, current);
+        if (normKey !== rawKey) {
+          statsMap.set(rawKey, current);
+        }
       }
     });
 
@@ -345,10 +384,7 @@ export async function getTrackingLinkRegistrations(req, res) {
     }
 
     const { Registration: TargetReg } = resolveModelsForEvent(link.programId);
-    const codeAliases = [link.code];
-    if (link.code === 'YARITU' || link.code === 'GJ05') {
-      codeAliases.push('YARITU', 'GJ05', 'GJ-05', 'GJ05YARITU', 'YARRITU');
-    }
+    const codeAliases = getCodeAliases(link.code);
     const registrations = await TargetReg.find({
       isDeleted: { $ne: true },
       $or: [
@@ -394,14 +430,6 @@ export async function resolveTrackingCode(req, res) {
       return res.status(400).json({ success: false, error: 'Code is required' });
     }
 
-    const TRACKING_ALIASES = {
-      'GJ05': 'YARITU',
-      'GJ-05': 'YARITU',
-      'GJ05YARITU': 'YARITU',
-      'YARRITU': 'YARITU',
-      'JAYDEEPBHAIVEKARIYA': 'JAYDEEP',
-      'JAYDEEPBHAI': 'JAYDEEP'
-    };
     const code = TRACKING_ALIASES[rawCode] || rawCode;
 
     let link = await TrackingLink.findOne({
@@ -481,14 +509,6 @@ export async function getPublicTrackingStats(req, res) {
       return res.status(400).json({ success: false, error: 'Tracking code is required' });
     }
 
-    const TRACKING_ALIASES = {
-      'GJ05': 'YARITU',
-      'GJ-05': 'YARITU',
-      'GJ05YARITU': 'YARITU',
-      'YARRITU': 'YARITU',
-      'JAYDEEPBHAIVEKARIYA': 'JAYDEEP',
-      'JAYDEEPBHAI': 'JAYDEEP'
-    };
     const code = TRACKING_ALIASES[rawCode] || rawCode;
 
     let link = await TrackingLink.findOne({
@@ -556,10 +576,11 @@ export async function getPublicTrackingStats(req, res) {
     // Query confirmed registrations using TargetReg
     const { Registration: TargetReg } = resolveModelsForEvent(link.programId);
 
-    const codeAliases = Array.from(new Set([code, rawCode, link.code]));
-    if (code === 'YARITU' || rawCode === 'GJ05' || link.code === 'YARITU' || link.code === 'GJ05') {
-      codeAliases.push('YARITU', 'GJ05', 'GJ-05', 'GJ05YARITU', 'YARRITU');
-    }
+    const codeAliases = Array.from(new Set([
+      ...getCodeAliases(code),
+      ...getCodeAliases(rawCode),
+      ...getCodeAliases(link.code)
+    ]));
 
     const regOrConditions = [
       { trackingLinkId: link._id },

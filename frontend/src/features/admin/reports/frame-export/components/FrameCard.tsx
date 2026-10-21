@@ -151,6 +151,13 @@ export const FrameCard: React.FC<FrameCardProps> = React.memo(({
                 </span>
               )}
 
+              {/* Photo Status Badge */}
+              {(!sub.couplePhoto || sub.couplePhoto.includes('sample_couple')) && (
+                <span className="text-[10px] font-extrabold px-1.5 py-0.2 rounded-full bg-rose-100 text-rose-800 border border-rose-300 flex items-center gap-0.5 shrink-0">
+                  <span>Photo Pending</span>
+                </span>
+              )}
+
               {/* Print Status Badge */}
               {sub.frameExportStatus === 'EXPORTED' ? (
                 <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-0.5 shrink-0">
@@ -159,7 +166,7 @@ export const FrameCard: React.FC<FrameCardProps> = React.memo(({
                 </span>
               ) : sub.frameExportStatus === 'MODIFIED' ? (
                 <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-amber-50 text-amber-700 border border-amber-200 flex items-center gap-0.5 shrink-0">
-                  <span>Modified</span>
+                  <span>Adjusted (Needs Print)</span>
                 </span>
               ) : (
                 <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-600 border border-slate-200 shrink-0">

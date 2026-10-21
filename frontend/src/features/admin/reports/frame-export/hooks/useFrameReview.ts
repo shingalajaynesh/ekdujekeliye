@@ -102,14 +102,12 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
       clearFrameImageMemoryCache();
       const res = await registrationsApi.getSubmissions({
         programId: selectedProgramId !== 'all' ? selectedProgramId : undefined,
-        limit: 3000,
-        photo: 'uploaded'
+        limit: 3000
       });
 
       const selectedProg = programsRef.current.find((p) => p.id === selectedProgramId);
       const rawList: Submission[] = res.submissions || [];
       const list = rawList.filter((s) => {
-        if (!s.couplePhoto) return false;
         if (selectedProgramId === 'all') return true;
         return (
           s.programId === selectedProgramId ||
@@ -146,11 +144,6 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
   const totalAllCount = submissions.length;
   const paidCount = submissions.filter((s) => s.status === 'approved' || s.payment?.status === 'captured').length;
   const pendingCount = submissions.filter((s) => s.status !== 'approved' && s.payment?.status !== 'captured').length;
-
-  const totalCount = currentCohort.length;
-  const unprintedCount = currentCohort.filter((s) => !s.frameExportStatus || s.frameExportStatus === 'NOT_EXPORTED').length;
-  const modifiedCount = currentCohort.filter((s) => s.frameExportStatus === 'MODIFIED').length;
-  const exportedCount = currentCohort.filter((s) => s.frameExportStatus === 'EXPORTED').length;
 
   // Available Tiers breakdown with live counts based on currentCohort
   const availableTiers = useMemo<TierSummaryItem[]>(() => {
@@ -221,6 +214,29 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
     return items;
   }, [currentCohort]);
 
+  // Cohort filtered by Tier Filter so status counts (All, Unprinted, Adjusted, Printed)
+  // accurately reflect the selected tier rather than whole-seminar totals.
+  const tierScopedCohort = useMemo(() => {
+    if (tierFilter === 'ALL') return currentCohort;
+    if (tierFilter === 'WITH_FRAME') {
+      return currentCohort.filter((sub) => isPhotoFrameTier(sub.zoneId, sub.zoneName));
+    }
+    const filterLower = tierFilter.toLowerCase();
+    return currentCohort.filter((sub) => {
+      const subTierKey = normalizeTierKey(sub.zoneId, sub.zoneName);
+      return (
+        subTierKey === filterLower ||
+        (sub.zoneId || '').toLowerCase() === filterLower ||
+        (sub.zoneName || '').toLowerCase() === filterLower
+      );
+    });
+  }, [currentCohort, tierFilter]);
+
+  const totalCount = tierScopedCohort.length;
+  const unprintedCount = tierScopedCohort.filter((s) => s.frameExportStatus !== 'EXPORTED').length;
+  const modifiedCount = tierScopedCohort.filter((s) => s.frameExportStatus === 'MODIFIED').length;
+  const exportedCount = tierScopedCohort.filter((s) => s.frameExportStatus === 'EXPORTED').length;
+
   // Filtered submissions based on search tokens, print status, and strict tier check
   const searchedTokens = useMemo(() => {
     return cplSearchQuery
@@ -232,36 +248,19 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
   const isBulkSearch = searchedTokens.length > 1;
 
   const filteredSubmissions = useMemo(() => {
-    return currentCohort.filter((sub) => {
+    return tierScopedCohort.filter((sub) => {
       if (printStatusFilter === 'UNPRINTED') {
-        if (sub.frameExportStatus && sub.frameExportStatus !== 'NOT_EXPORTED') return false;
+        if (sub.frameExportStatus === 'EXPORTED') return false;
       } else if (printStatusFilter === 'MODIFIED') {
         if (sub.frameExportStatus !== 'MODIFIED') return false;
       } else if (printStatusFilter === 'EXPORTED') {
         if (sub.frameExportStatus !== 'EXPORTED') return false;
       }
 
-      // Strict Tier Filter Check
-      if (tierFilter !== 'ALL') {
-        if (tierFilter === 'WITH_FRAME') {
-          if (!isPhotoFrameTier(sub.zoneId, sub.zoneName)) return false;
-        } else {
-          const subTierKey = normalizeTierKey(sub.zoneId, sub.zoneName);
-          const filterLower = tierFilter.toLowerCase();
-          if (
-            subTierKey !== filterLower &&
-            (sub.zoneId || '').toLowerCase() !== filterLower &&
-            (sub.zoneName || '').toLowerCase() !== filterLower
-          ) {
-            return false;
-          }
-        }
-      }
-
       if (!cplSearchQuery.trim()) return true;
       return searchedTokens.some((token) => matchCplToken(sub.inquiryId, token, isBulkSearch));
     });
-  }, [currentCohort, printStatusFilter, tierFilter, cplSearchQuery, searchedTokens, isBulkSearch]);
+  }, [tierScopedCohort, printStatusFilter, cplSearchQuery, searchedTokens, isBulkSearch]);
 
   // Reset to page 1 on filter changes
   useEffect(() => {
@@ -703,29 +702,32 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
       const progName = curProg ? curProg.name : 'Event';
 
       let manifestCsv = '\uFEFFFile,Token ID,Name\n';
-      listToExport.forEach((sub) => {
-        const cleanHusband = (sub.husbandName || '').trim().replace(/\s+/g, '_');
-        const cleanWife = (sub.wifeName || '').trim().replace(/\s+/g, '_');
-        const cleanSurname = (sub.surname || '').trim().replace(/\s+/g, '_');
-        const filename = `${sub.inquiryId}_${cleanHusband}_${cleanWife}_${cleanSurname}.png`.replace(
-          /[^a-zA-Z0-9_.-]/g,
-          '_'
-        );
-        const coupleName = [
-          sub.husbandName && sub.wifeName
-            ? `${sub.husbandName} & ${sub.wifeName}`
-            : sub.husbandName || sub.wifeName || '',
-          sub.surname || ''
-        ]
-          .filter(Boolean)
-          .join(' ')
-          .trim();
+      const exportedIdSet = new Set(successfullyExportedIds);
+      listToExport
+        .filter((sub) => exportedIdSet.has(sub.inquiryId))
+        .forEach((sub) => {
+          const cleanHusband = (sub.husbandName || '').trim().replace(/\s+/g, '_');
+          const cleanWife = (sub.wifeName || '').trim().replace(/\s+/g, '_');
+          const cleanSurname = (sub.surname || '').trim().replace(/\s+/g, '_');
+          const filename = `${sub.inquiryId}_${cleanHusband}_${cleanWife}_${cleanSurname}.png`.replace(
+            /[^a-zA-Z0-9_.-]/g,
+            '_'
+          );
+          const coupleName = [
+            sub.husbandName && sub.wifeName
+              ? `${sub.husbandName} & ${sub.wifeName}`
+              : sub.husbandName || sub.wifeName || '',
+            sub.surname || ''
+          ]
+            .filter(Boolean)
+            .join(' ')
+            .trim();
 
-        manifestCsv += `"${filename.replace(/"/g, '""')}","${(sub.inquiryId || '').replace(/"/g, '""')}","${coupleName.replace(
-          /"/g,
-          '""'
-        )}"\n`;
-      });
+          manifestCsv += `"${filename.replace(/"/g, '""')}","${(sub.inquiryId || '').replace(/"/g, '""')}","${coupleName.replace(
+            /"/g,
+            '""'
+          )}"\n`;
+        });
       zip.file(`Printing_Manifest_${progName.replace(/\s+/g, '_')}.csv`, manifestCsv);
 
       setZipProgress('Packaging ZIP archive (high speed)...');

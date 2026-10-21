@@ -153,7 +153,7 @@ async function run() {
         });
 
         // 5. Update submission record in MongoDB
-        const totalAmount = s.payment?.amount || s.zonePrice || 999;
+        const totalAmount = Math.max(Number(s.zonePrice || 0), Number(s.payment?.amount || 0)) || 999;
         const gst = calculateGstInclusive(totalAmount);
 
         await octDb.collection('submission').updateOne(

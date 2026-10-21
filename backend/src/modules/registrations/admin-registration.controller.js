@@ -1774,7 +1774,9 @@ export const updateSubmission = async (req, res) => {
         };
         updateData.invitationHash = null;
         updateData.invitationCardUrl = null;
-        updateData.frameExportStatus = 'MODIFIED';
+        if (existing.frameExportStatus === 'EXPORTED') {
+          updateData.frameExportStatus = 'MODIFIED';
+        }
 
         try {
           const base64Data = `data:${couplePhotoFile.mimetype};base64,${couplePhotoFile.buffer.toString('base64')}`;

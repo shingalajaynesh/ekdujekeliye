@@ -32,7 +32,7 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = React.memo(({
 
   useEffect(() => {
     const photoSrc = sub.photoThumbnailUrl || sub.normalUrl || sub.couplePhoto;
-    if (!photoSrc) {
+    if (!photoSrc || photoSrc.includes('sample_couple')) {
       setCoupleImg(null);
       setLoadingImg(false);
       return;
@@ -139,7 +139,7 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = React.memo(({
       ctx.fillStyle = '#94a3b8';
       ctx.font = 'bold 12px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(loadingImg ? 'Loading photo...' : 'No photo uploaded', canvas.width / 2, canvas.height / 2);
+      ctx.fillText(loadingImg ? 'Loading photo...' : 'Photo Pending', canvas.width / 2, canvas.height / 2);
     }
 
     if (activeFrame) {
