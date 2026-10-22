@@ -6,7 +6,8 @@ import {
   handleOfflineSync,
   handleManualAttendance,
   getScannerStats,
-  handleResetScannerAttendance
+  handleResetScannerAttendance,
+  getAdmittedPassDeltas
 } from './scanner.controller.js';
 
 export const scannerRouter = Router();
@@ -16,4 +17,6 @@ scannerRouter.post('/prepare', requireAuth, prepareOfflineEvent);
 scannerRouter.post('/sync', requireAuth, handleOfflineSync);
 scannerRouter.post('/manual', requireAuth, handleManualAttendance);
 scannerRouter.get('/stats', requireAuth, getScannerStats);
+scannerRouter.get('/deltas', requireAuth, getAdmittedPassDeltas);
 scannerRouter.post('/reset', requireAuth, handleResetScannerAttendance);
+

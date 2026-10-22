@@ -37,6 +37,21 @@ export const ScannerPage: React.FC = () => {
     handleSyncScans
   } = useScannerStats(activeEventId);
 
+  // Multi-Gate Station State (Persisted in browser localStorage)
+  const [selectedGate, setSelectedGate] = React.useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('edkl_scanner_gate') || 'Gate 1';
+    }
+    return 'Gate 1';
+  });
+
+  const handleSelectGate = (gate: string) => {
+    setSelectedGate(gate);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('edkl_scanner_gate', gate);
+    }
+  };
+
   // 2. Scan Processor Hook
   const {
     latestResult,
@@ -53,6 +68,7 @@ export const ScannerPage: React.FC = () => {
   } = useScanProcessor({
     activeEventId,
     deviceId,
+    selectedGate,
     isOnline,
     currentProgram,
     preparedEvent,
@@ -78,6 +94,8 @@ export const ScannerPage: React.FC = () => {
         onSelectEvent={(val) => setSelectedProgramId(val)}
         programs={programs}
         serverStats={serverStats}
+        selectedGate={selectedGate}
+        onSelectGate={handleSelectGate}
       />
 
       {/* 2. Precision Auto-Capture Camera Viewport */}

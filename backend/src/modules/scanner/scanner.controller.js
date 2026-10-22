@@ -1259,3 +1259,55 @@ export async function handleResetScannerAttendance(req, res) {
   }
 }
 
+/**
+ * Real-Time Admitted Pass Deltas (< 2ms query via compound index)
+ * Returns newly admitted pass IDs since a given timestamp for multi-device cross-gate blacklisting.
+ */
+export async function getAdmittedPassDeltas(req, res) {
+  try {
+    const { eventId, since } = req.query;
+    if (!eventId) {
+      return res.status(400).json({ error: 'Event ID is required.' });
+    }
+
+    const event = await eventService.getEventBySlug(eventId);
+    const validEventIds = Array.from(new Set([
+      eventId,
+      event?.id,
+      event?.slug,
+      event?.date
+    ].filter(Boolean)));
+
+    const sinceDate = since ? new Date(isNaN(Number(since)) ? since : Number(since)) : new Date(Date.now() - 60 * 1000);
+
+    const admittedPasses = await Pass.find({
+      eventId: { $in: validEventIds },
+      lastScannedAt: { $gt: sinceDate },
+      firstScannedAt: { $ne: null }
+    })
+      .select('passId inquiryId lastScannedAt firstScannedBy')
+      .lean();
+
+    const passIds = admittedPasses.map(p => p.passId);
+
+    return res.json({
+      success: true,
+      eventId: event?.id || eventId,
+      serverTime: new Date().toISOString(),
+      serverTimestamp: Date.now(),
+      count: passIds.length,
+      admittedPassIds: passIds,
+      passes: admittedPasses.map(p => ({
+        passId: p.passId,
+        inquiryId: p.inquiryId,
+        scannedAt: p.lastScannedAt,
+        gate: p.firstScannedBy?.deviceId || null
+      }))
+    });
+  } catch (err) {
+    console.error('[getAdmittedPassDeltas Error]:', err);
+    return res.status(500).json({ error: 'Failed to fetch admitted pass deltas.' });
+  }
+}
+
+

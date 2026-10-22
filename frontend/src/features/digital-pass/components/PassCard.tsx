@@ -18,6 +18,46 @@ interface PassCardProps {
   qrDataUrl: string;
 }
 
+function LiveSecurityWatermark() {
+  const [timeStr, setTimeStr] = React.useState<string>('');
+
+  React.useEffect(() => {
+    const updateTime = () => {
+      const now = new Date();
+      setTimeStr(
+        new Intl.DateTimeFormat('en-IN', {
+          timeZone: 'Asia/Kolkata',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: true
+        }).format(now)
+      );
+    };
+    updateTime();
+    const interval = setInterval(updateTime, 1000);
+    return () => clearInterval(interval);
+  }, []);
+
+  return (
+    <div className="w-full bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 border border-emerald-300/80 rounded-xl px-3 py-1.5 flex items-center justify-between shadow-xs mb-3">
+      <div className="flex items-center gap-1.5">
+        <span className="relative flex h-2.5 w-2.5">
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+        </span>
+        <span className="text-[10px] font-black uppercase tracking-wider text-emerald-900">
+          Live Official Pass
+        </span>
+      </div>
+      <div className="flex items-center gap-1 font-mono text-[11px] font-black text-emerald-800 bg-white px-2 py-0.5 rounded-md border border-emerald-200 shadow-2xs">
+        <ClockIcon className="w-3 h-3 text-emerald-600" />
+        <span>{timeStr || 'LIVE SECURE'}</span>
+      </div>
+    </div>
+  );
+}
+
 export function PassCard(props: PassCardProps) {
   const { pass } = props;
 
@@ -185,6 +225,9 @@ function LuxuryEventTicketStub({ pass, qrDataUrl }: PassCardProps) {
 
         {/* Scannable Gate Check-in QR Code Card */}
         <div className="bg-white p-4 rounded-2xl border border-stone-200/90 shadow-sm flex flex-col items-center text-center">
+          {/* Live Dynamic Security Watermark to Prevent Shared Screenshot Fraud */}
+          <LiveSecurityWatermark />
+
           {qrDataUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img

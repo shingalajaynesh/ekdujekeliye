@@ -547,6 +547,8 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
       );
 
       const blob = await getCanvasBlob(canvas);
+      canvas.width = 0;
+      canvas.height = 0;
       toast.dismiss(toastId);
 
       if (!blob) {
@@ -677,6 +679,10 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
           ctx.restore();
 
           const blob = await getCanvasBlob(canvas);
+          // Free backing GPU/RAM canvas texture buffer immediately
+          canvas.width = 0;
+          canvas.height = 0;
+
           if (blob) {
             const cleanHusband = (sub.husbandName || '').trim().replace(/\s+/g, '_');
             const cleanWife = (sub.wifeName || '').trim().replace(/\s+/g, '_');

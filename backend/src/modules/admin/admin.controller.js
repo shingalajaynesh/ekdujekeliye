@@ -650,10 +650,25 @@ export const getAdminDashboardSummary = async (req, res) => {
         }
       }
       if (Object.keys(dateCondition).length > 0) {
-        matchFilter.$or = [
-          { createdAt: dateCondition },
-          { 'payment.paidAt': dateCondition }
-        ];
+        const dateOrFilter = {
+          $or: [
+            { createdAt: dateCondition },
+            { 'payment.paidAt': dateCondition }
+          ]
+        };
+        if (matchFilter.$or) {
+          const existingOr = matchFilter.$or;
+          delete matchFilter.$or;
+          matchFilter.$and = [
+            ...(matchFilter.$and || []),
+            { $or: existingOr },
+            dateOrFilter
+          ];
+        } else if (matchFilter.$and) {
+          matchFilter.$and.push(dateOrFilter);
+        } else {
+          matchFilter.$or = dateOrFilter.$or;
+        }
       }
     }
 

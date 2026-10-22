@@ -14,6 +14,8 @@ interface ScannerMeshHeaderProps {
   onSelectEvent: (id: string) => void;
   programs: Program[];
   serverStats: ServerGateStats | null;
+  selectedGate?: string;
+  onSelectGate?: (gate: string) => void;
 }
 
 export const ScannerMeshHeader: React.FC<ScannerMeshHeaderProps> = ({
@@ -22,12 +24,15 @@ export const ScannerMeshHeader: React.FC<ScannerMeshHeaderProps> = ({
   activeEventId,
   onSelectEvent,
   programs,
-  serverStats
+  serverStats,
+  selectedGate = 'Gate 1',
+  onSelectGate
 }) => {
   const totalConfirmed = serverStats?.totalConfirmed || 0;
   const presentCount = serverStats?.presentCount || 0;
   const turnoutPercent = totalConfirmed > 0 ? ((presentCount / totalConfirmed) * 100).toFixed(1) : '0';
   const activeGateDevices = serverStats?.activeDeviceCount || 1;
+  const GATES = ['Gate 1', 'Gate 2', 'Gate 3', 'Gate 4', 'Gate 5'];
 
   return (
     <div className="bg-white border border-stone-200/90 rounded-3xl p-4 sm:p-5 shadow-xs space-y-3.5">
@@ -56,6 +61,33 @@ export const ScannerMeshHeader: React.FC<ScannerMeshHeaderProps> = ({
           <span className="font-mono text-[10px] text-rose-700 font-bold bg-rose-50 px-2.5 py-0.5 rounded-lg border border-rose-200/60">
             {deviceId}
           </span>
+        </div>
+      </div>
+
+      {/* 5-Gate Physical Station Selector */}
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between text-[10px] font-bold text-stone-500 uppercase tracking-wider">
+          <span>Scanner Assigned Gate:</span>
+          <span className="text-rose-600 font-extrabold">{selectedGate}</span>
+        </div>
+        <div className="grid grid-cols-5 gap-1.5">
+          {GATES.map((gate) => {
+            const isCurrent = selectedGate === gate;
+            return (
+              <button
+                key={gate}
+                type="button"
+                onClick={() => onSelectGate?.(gate)}
+                className={`py-1.5 text-xs font-black rounded-xl transition-all cursor-pointer text-center ${
+                  isCurrent
+                    ? 'bg-stone-900 text-white shadow-xs scale-[1.02]'
+                    : 'bg-stone-100 text-stone-600 hover:bg-stone-200/80 hover:text-stone-900'
+                }`}
+              >
+                {gate}
+              </button>
+            );
+          })}
         </div>
       </div>
 

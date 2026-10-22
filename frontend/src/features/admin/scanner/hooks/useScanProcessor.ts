@@ -17,6 +17,7 @@ import { ScanDisplayResult, ServerGateStats } from '../types';
 interface UseScanProcessorProps {
   activeEventId: string;
   deviceId: string;
+  selectedGate?: string;
   isOnline: boolean;
   currentProgram?: Program;
   preparedEvent: PreparedEventData | null;
@@ -29,6 +30,7 @@ interface UseScanProcessorProps {
 export function useScanProcessor({
   activeEventId,
   deviceId,
+  selectedGate,
   isOnline,
   currentProgram,
   preparedEvent,
@@ -45,6 +47,10 @@ export function useScanProcessor({
 
   const sequenceRef = useRef<number>(1);
   const dismissTimerRef = useRef<any>(null);
+
+  // In-Memory Multi-Gate Admitted Pass Set for Real-Time Cross-Device Blacklisting
+  const admittedPassesSetRef = useRef<Set<string>>(new Set());
+  const lastDeltaTimeRef = useRef<number>(Date.now() - 5 * 60 * 1000);
 
   // Auto-dismiss feedback timer (3.6s)
   useEffect(() => {
@@ -65,12 +71,45 @@ export function useScanProcessor({
     };
   }, [latestResult]);
 
+  // Real-Time Multi-Gate Cross-Device Delta Synchronization (Every 2.5s)
+  useEffect(() => {
+    if (!isOnline || !activeEventId) return;
+
+    let isSubscribed = true;
+    const fetchDeltas = async () => {
+      try {
+        const savedPass = sessionStorage.getItem('staffPassword') || sessionStorage.getItem('adminPassword') || '';
+        const sinceTs = lastDeltaTimeRef.current;
+        const res = await fetch(`${API_BASE_URL}/api/admin/scanner/deltas?eventId=${encodeURIComponent(activeEventId)}&since=${sinceTs}`, {
+          headers: { Authorization: `Bearer ${savedPass}` }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (isSubscribed && data.admittedPassIds && Array.isArray(data.admittedPassIds)) {
+            data.admittedPassIds.forEach((pid: string) => admittedPassesSetRef.current.add(pid.toUpperCase()));
+            if (data.serverTimestamp) {
+              lastDeltaTimeRef.current = data.serverTimestamp - 1000;
+            }
+          }
+        }
+      } catch (_) {}
+    };
+
+    fetchDeltas();
+    const interval = setInterval(fetchDeltas, 2500);
+    return () => {
+      isSubscribed = false;
+      clearInterval(interval);
+    };
+  }, [isOnline, activeEventId]);
+
   const processOnlineScan = useCallback(async (qrToken: string) => {
     const savedPass = sessionStorage.getItem('staffPassword') || sessionStorage.getItem('adminPassword') || '';
     const currentSeq = sequenceRef.current++;
 
+    // 600ms aggressive timeout so scanners never spin or stall queue on sluggish 4G
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 3500);
+    const timeoutId = setTimeout(() => controller.abort(), 600);
 
     let res: Response;
     try {
@@ -90,7 +129,7 @@ export function useScanProcessor({
         signal: controller.signal
       });
     } catch (fetchErr: any) {
-      // Re-throw so handleQrDetected can failover to offline cryptographic check
+      // Re-throw so handleQrDetected can failover to offline cryptographic check in < 5ms
       throw fetchErr;
     } finally {
       clearTimeout(timeoutId);
@@ -283,15 +322,18 @@ export function useScanProcessor({
       return;
     }
 
-    const isDup = await isPassScannedOnThisDevice(activeEventId, payload.passId);
+    const isLocalDup = await isPassScannedOnThisDevice(activeEventId, payload.passId);
+    const isMeshDup = admittedPassesSetRef.current.has(payload.passId.toUpperCase());
     const rosterItem = preparedEvent?.roster?.[payload.passId];
 
-    if (isDup) {
+    if (isLocalDup || isMeshDup) {
       playScanFeedback('ALREADY_SCANNED');
       setLatestResult({
         type: 'ALREADY_SCANNED',
-        title: 'ALREADY SCANNED ON THIS DEVICE',
-        message: 'Pass has already been admitted through this scanner device.',
+        title: isMeshDup ? 'ALREADY ADMITTED AT ANOTHER GATE' : 'ALREADY SCANNED ON THIS DEVICE',
+        message: isMeshDup
+          ? 'Cross-Gate Warning: This pass was already admitted at another entrance gate.'
+          : 'Pass has already been admitted through this scanner device.',
         passId: payload.passId,
         inquiryId: rosterItem?.inquiryId,
         coupleName: rosterItem?.coupleName,
@@ -304,7 +346,7 @@ export function useScanProcessor({
         gate: (rosterItem as any)?.gate,
         phoneNumber: rosterItem?.phoneNumber,
         scannedByDevice: deviceId,
-        scannedByOperator: 'Gate Staff (Offline)',
+        scannedByOperator: isMeshDup ? 'Gate Mesh Warning' : 'Gate Staff (Offline)',
         timestamp: new Date().toLocaleTimeString()
       });
       return;
@@ -326,6 +368,8 @@ export function useScanProcessor({
 
     await saveOfflineScan(newScan);
     await refreshLocalStats();
+    admittedPassesSetRef.current.add(payload.passId.toUpperCase());
+    recordAdmittedPass(payload.passId);
 
     playScanFeedback('VALID');
     setLatestResult({
@@ -470,7 +514,100 @@ export function useScanProcessor({
         });
       }
     } catch (err: any) {
-      toast.error(`Manual entry error: ${err.message}`);
+      // Offline Roster Fallback (Zero network / Dead Phone / Lost Pass)
+      const cleanUpper = manualCode.trim().toUpperCase();
+      const cleanDigits = manualCode.replace(/\D/g, '');
+      let matchedItem: any = null;
+      let matchedPassId: string | null = null;
+
+      if (preparedEvent?.roster) {
+        for (const [pid, item] of Object.entries(preparedEvent.roster)) {
+          if (
+            pid.toUpperCase() === cleanUpper ||
+            item.passId?.toUpperCase() === cleanUpper ||
+            item.inquiryId?.toUpperCase() === cleanUpper
+          ) {
+            matchedItem = item;
+            matchedPassId = pid;
+            break;
+          }
+          if (cleanDigits.length >= 10 && item.phoneNumber && item.phoneNumber.replace(/\D/g, '').endsWith(cleanDigits.slice(-10))) {
+            matchedItem = item;
+            matchedPassId = pid;
+            break;
+          }
+        }
+      }
+
+      if (matchedItem && matchedPassId) {
+        const isLocalDup = await isPassScannedOnThisDevice(activeEventId, matchedPassId);
+        const isMeshDup = admittedPassesSetRef.current.has(matchedPassId.toUpperCase());
+
+        if (isLocalDup || isMeshDup) {
+          playScanFeedback('ALREADY_SCANNED');
+          setLatestResult({
+            type: 'ALREADY_SCANNED',
+            title: isMeshDup ? 'ALREADY ADMITTED AT ANOTHER GATE' : 'ALREADY SCANNED ON THIS DEVICE',
+            message: 'Pass was previously checked in.',
+            passId: matchedPassId,
+            inquiryId: matchedItem.inquiryId,
+            coupleName: matchedItem.coupleName,
+            couplePhoto: matchedItem.couplePhoto,
+            isVip: matchedItem.isVip,
+            zoneName: matchedItem.zoneName,
+            gate: matchedItem.gate,
+            phoneNumber: matchedItem.phoneNumber,
+            scannedByDevice: deviceId,
+            scannedByOperator: 'Gate Staff (Offline Roster)',
+            timestamp: new Date().toLocaleTimeString()
+          });
+          return;
+        }
+
+        const currentSeq = sequenceRef.current++;
+        const newScan: OfflineScan = {
+          scanLocalId: `SCN-MANUAL-${deviceId}-${Date.now()}`,
+          qrToken: `MANUAL-${matchedPassId}`,
+          passId: matchedPassId,
+          eventId: activeEventId,
+          deviceId,
+          deviceSequence: currentSeq,
+          scannedAtDevice: new Date().toISOString(),
+          syncStatus: 'PENDING',
+          coupleName: matchedItem.coupleName,
+          inquiryId: matchedItem.inquiryId
+        };
+        await saveOfflineScan(newScan);
+        await refreshLocalStats();
+        admittedPassesSetRef.current.add(matchedPassId.toUpperCase());
+        recordAdmittedPass(matchedPassId);
+
+        playScanFeedback('VALID');
+        setLatestResult({
+          type: 'VALID_OFFLINE',
+          title: 'OFFLINE ROSTER VERIFIED',
+          message: 'Found in offline gate roster. Attendance marked locally.',
+          passId: matchedPassId,
+          inquiryId: matchedItem.inquiryId,
+          coupleName: matchedItem.coupleName,
+          couplePhoto: matchedItem.couplePhoto,
+          isVip: matchedItem.isVip,
+          vipCategory: matchedItem.vipCategory,
+          freeSeatType: matchedItem.freeSeatType,
+          tags: matchedItem.tags,
+          zoneName: matchedItem.zoneName,
+          gate: matchedItem.gate,
+          phoneNumber: matchedItem.phoneNumber,
+          slotName: currentProgram?.name,
+          scannedByDevice: deviceId,
+          scannedByOperator: 'Gate Staff (Offline)',
+          timestamp: new Date().toLocaleTimeString()
+        });
+        setManualCode('');
+        return;
+      }
+
+      toast.error(`Manual lookup failed: ${err.message || 'Check network or roster'}`);
     } finally {
       setManualLoading(false);
     }

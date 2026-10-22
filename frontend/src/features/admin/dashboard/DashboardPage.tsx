@@ -37,6 +37,62 @@ export const DashboardPage = () => {
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
 
+  const applyDashboardData = useCallback((data: DashboardSummary, effectiveProgramId: string) => {
+    if (!data || !data.stats) return;
+    const total = data.stats.total || 0;
+    const app = data.stats.approved || 0;
+    const pend = data.stats.pending || 0;
+    const rej = data.stats.rejected || 0;
+    const regTot = data.stats.regularTotal || 0;
+    const vTot = data.stats.vipTotal || 0;
+    const regApp = data.stats.regularApproved || 0;
+    const vApp = data.stats.vipApproved || 0;
+    const matched = programs.find((p) => p.id === effectiveProgramId || p.slug === effectiveProgramId);
+    const cap = matched?.capacity && matched.capacity > 0 ? matched.capacity : (data.selectedEvent?.capacity || data.stats.capacity || (role === 'staff' && programs.length === 0 ? 0 : 1000));
+    const rawStatus = matched?.status || data.selectedEvent?.status || data.stats.status || 'upcoming';
+    const isCapacityFull = cap > 0 && app >= cap;
+    const housefull = isCapacityFull;
+    const isClosed = rawStatus === 'registration_closed' || Boolean(data.stats.isClosed);
+    const effectiveStatus = isCapacityFull
+      ? 'housefull'
+      : rawStatus === 'housefull'
+      ? (cap > 0 && app / cap >= 0.85 ? 'few_seats' : 'upcoming')
+      : rawStatus;
+    const avail = (housefull || isClosed) ? 0 : Math.max(0, cap - app);
+
+    setTotalInquiries(total);
+    setApprovedCount(app);
+    setPendingCount(pend);
+    setRejectedCount(rej);
+    setPresentCount(data.stats.present || 0);
+    setAttendanceRate(data.stats.attendanceRate || 0);
+    setRegularTotal(regTot);
+    setVipTotal(vTot);
+    setRegularApproved(regApp);
+    setVipApproved(vApp);
+    setCapacity(cap);
+    setAvailableSlots(avail);
+    setIsHousefull(housefull);
+    setEventStatus(effectiveStatus);
+    setTierStats(data.stats.tierStats || []);
+    setTimeline(data.stats.timeline || []);
+    setCityStats(data.stats.cityStats || []);
+    setRecentSubmissions(data.recentSubmissions || []);
+    setSelectedEvent(data.selectedEvent || null);
+    setPhotosUploaded(data.stats.photosUploaded ?? (total - (data.stats.photosMissing || 0)));
+    setPhotosMissing(data.stats.photosMissing || 0);
+
+    if (data.selectedEvent) {
+      setSelectedEventName(`${data.selectedEvent.name} (${formatToDDMMYYYY(data.selectedEvent.date)})`);
+    } else if (matched) {
+      setSelectedEventName(`${matched.name} (${formatToDDMMYYYY(matched.date)})`);
+    } else if (role === 'staff') {
+      setSelectedEventName(programs.length === 0 ? 'No Assigned Events' : `${programs[0].name} (${formatToDDMMYYYY(programs[0].date)})`);
+    } else {
+      setSelectedEventName('All Events Scope');
+    }
+  }, [programs, role]);
+
   const fetchStats = useCallback(async () => {
     if (role === 'staff' && !loadingPrograms && programs.length === 0) {
       setTotalInquiries(0);
@@ -64,11 +120,18 @@ export const DashboardPage = () => {
       return;
     }
 
-    try {
-      const effectiveProgramId = (role === 'staff' && (!selectedProgramId || selectedProgramId === 'all') && programs.length > 0)
-        ? programs[0].id
-        : selectedProgramId;
+    const effectiveProgramId = (role === 'staff' && (!selectedProgramId || selectedProgramId === 'all') && programs.length > 0)
+      ? programs[0].id
+      : selectedProgramId;
 
+    // Multi-key SWR cache for 0ms filter toggling
+    const cacheKey = `${effectiveProgramId || 'all'}_${dateRange}_${startDate}_${endDate}`;
+    const cachedData = cachedDashboardMap.get(cacheKey);
+    if (cachedData) {
+      applyDashboardData(cachedData, effectiveProgramId || 'all');
+    }
+
+    try {
       const data: DashboardSummary = await dashboardApi.getAdminDashboard({
         eventId: effectiveProgramId,
         dateRange,
@@ -76,65 +139,13 @@ export const DashboardPage = () => {
         endDate
       });
       if (data && data.stats) {
-        const total = data.stats.total || 0;
-        const app = data.stats.approved || 0;
-        const pend = data.stats.pending || 0;
-        const rej = data.stats.rejected || 0;
-        const regTot = data.stats.regularTotal || 0;
-        const vTot = data.stats.vipTotal || 0;
-        const regApp = data.stats.regularApproved || 0;
-        const vApp = data.stats.vipApproved || 0;
-        const matched = programs.find((p) => p.id === effectiveProgramId || p.slug === effectiveProgramId);
-        const cap = matched?.capacity && matched.capacity > 0 ? matched.capacity : (data.selectedEvent?.capacity || data.stats.capacity || (role === 'staff' && programs.length === 0 ? 0 : 1000));
-        const rawStatus = matched?.status || data.selectedEvent?.status || data.stats.status || 'upcoming';
-        const isCapacityFull = cap > 0 && app >= cap;
-        const housefull = isCapacityFull;
-        const isClosed = rawStatus === 'registration_closed' || Boolean(data.stats.isClosed);
-        const effectiveStatus = isCapacityFull
-          ? 'housefull'
-          : rawStatus === 'housefull'
-          ? (cap > 0 && app / cap >= 0.85 ? 'few_seats' : 'upcoming')
-          : rawStatus;
-        const avail = (housefull || isClosed) ? 0 : Math.max(0, cap - app);
-
-        setTotalInquiries(total);
-        setApprovedCount(app);
-        setPendingCount(pend);
-        setRejectedCount(rej);
-        setPresentCount(data.stats.present || 0);
-        setAttendanceRate(data.stats.attendanceRate || 0);
-        setRegularTotal(regTot);
-        setVipTotal(vTot);
-        setRegularApproved(regApp);
-        setVipApproved(vApp);
-        setCapacity(cap);
-        setAvailableSlots(avail);
-        setIsHousefull(housefull);
-        setEventStatus(effectiveStatus);
-        setTierStats(data.stats.tierStats || []);
-        setTimeline(data.stats.timeline || []);
-        setCityStats(data.stats.cityStats || []);
-        setRecentSubmissions(data.recentSubmissions || []);
-        setSelectedEvent(data.selectedEvent || null);
-        setPhotosUploaded(data.stats.photosUploaded ?? (total - (data.stats.photosMissing || 0)));
-        setPhotosMissing(data.stats.photosMissing || 0);
-
-        if (data.selectedEvent) {
-          setSelectedEventName(`${data.selectedEvent.name} (${formatToDDMMYYYY(data.selectedEvent.date)})`);
-        } else if (matched) {
-          setSelectedEventName(`${matched.name} (${formatToDDMMYYYY(matched.date)})`);
-        } else if (role === 'staff') {
-          setSelectedEventName(programs.length === 0 ? 'No Assigned Events' : `${programs[0].name} (${formatToDDMMYYYY(programs[0].date)})`);
-        } else {
-          setSelectedEventName('All Events Scope');
-        }
-
-        cachedDashboardMap.set(effectiveProgramId || 'all', data);
+        cachedDashboardMap.set(cacheKey, data);
+        applyDashboardData(data, effectiveProgramId || 'all');
       }
     } catch (err: unknown) {
       console.error('Failed to load operational stats:', err);
     }
-  }, [selectedProgramId, programs, loadingPrograms, role, dateRange, startDate, endDate]);
+  }, [selectedProgramId, programs, loadingPrograms, role, dateRange, startDate, endDate, applyDashboardData]);
 
   useEffect(() => {
     if (loadingPrograms && !selectedProgramId) return;
