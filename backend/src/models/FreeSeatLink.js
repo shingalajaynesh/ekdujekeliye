@@ -16,13 +16,13 @@ const FreeSeatLinkSchema = new mongoose.Schema({
   },
   linkType: {
     type: String,
-    enum: ['INFLUENCER', 'GUEST_2999', 'GUEST_CUSTOM_TIER'],
+    enum: ['INFLUENCER', 'GUEST_2999', 'GUEST_CUSTOM_TIER', 'GUEST_ANY_TIER', 'VVIP_GUEST'],
     default: 'GUEST_2999',
     index: true
   },
   category: {
     type: String,
-    enum: ['INFLUENCER', 'GUEST'],
+    enum: ['INFLUENCER', 'GUEST', 'VVIP'],
     default: 'GUEST',
     index: true
   },
@@ -56,6 +56,13 @@ const FreeSeatLinkSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  allowAnyTier: {
+    type: Boolean,
+    default: false
+  },
+  allowedTiers: [{
+    type: String
+  }],
   maxSeats: {
     type: Number,
     default: 0 // 0 = unlimited capacity

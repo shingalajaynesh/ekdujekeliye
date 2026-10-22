@@ -124,20 +124,36 @@ export const ScanResultCard: React.FC<ScanResultCardProps> = ({
                   </div>
                 )}
               </div>
-              {latestResult.isVip && (
+              {(latestResult.vipCategory === 'INFLUENCER' || latestResult.freeSeatType === 'INFLUENCER' || latestResult.tags?.includes('INFLUENCER')) ? (
+                <span className="absolute -top-1.5 -right-1.5 bg-gradient-to-r from-purple-600 to-indigo-700 text-white font-black text-[9px] px-2 py-0.5 rounded-full shadow-xs border border-purple-300">
+                  👑 INFLUENCER
+                </span>
+              ) : (latestResult.freeSeatType || latestResult.tags?.includes('FREE_PASS')) ? (
+                <span className="absolute -top-1.5 -right-1.5 bg-emerald-600 text-white font-black text-[9px] px-2 py-0.5 rounded-full shadow-xs border border-emerald-300">
+                  🎟️ FREE PASS
+                </span>
+              ) : latestResult.isVip ? (
                 <span className="absolute -top-1.5 -right-1.5 bg-amber-500 text-stone-950 font-black text-[9px] px-2 py-0.5 rounded-full shadow-xs border border-amber-300">
                   VIP
                 </span>
-              )}
+              ) : null}
             </div>
 
             {/* Names & VIP Ribbon */}
             <div className="flex-1 min-w-0 space-y-1">
-              {latestResult.isVip && (
+              {(latestResult.vipCategory === 'INFLUENCER' || latestResult.freeSeatType === 'INFLUENCER' || latestResult.tags?.includes('INFLUENCER')) ? (
+                <div className="inline-flex items-center gap-1 bg-purple-100 border border-purple-300 text-purple-950 px-2 py-0.5 rounded-md text-[10px] font-black tracking-wider uppercase">
+                  <span>👑 INFLUENCER VIP PASS &bull; PRIORITY SEATING</span>
+                </div>
+              ) : (latestResult.freeSeatType || latestResult.tags?.includes('FREE_PASS')) ? (
+                <div className="inline-flex items-center gap-1 bg-emerald-100 border border-emerald-300 text-emerald-950 px-2 py-0.5 rounded-md text-[10px] font-black tracking-wider uppercase">
+                  <span>🎟️ SPECIAL GUEST &bull; COMPLIMENTARY PASS</span>
+                </div>
+              ) : latestResult.isVip ? (
                 <div className="inline-flex items-center gap-1 bg-amber-50 border border-amber-300 text-amber-900 px-2 py-0.5 rounded-md text-[10px] font-black tracking-wider uppercase">
                   <span>VIP PASS &bull; PRIORITY SEATING</span>
                 </div>
-              )}
+              ) : null}
 
               {latestResult.coupleName && (
                 <div className="truncate">
@@ -150,7 +166,7 @@ export const ScanResultCard: React.FC<ScanResultCardProps> = ({
                 </div>
               )}
 
-              <div className="flex items-center gap-3 text-xs flex-wrap pt-0.5">
+              <div className="flex items-center gap-2 text-xs flex-wrap pt-0.5">
                 {latestResult.inquiryId && (
                   <span className="font-mono font-black text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200/60 text-[11px]">
                     {latestResult.inquiryId}
@@ -160,6 +176,13 @@ export const ScanResultCard: React.FC<ScanResultCardProps> = ({
                   <span className="text-[11px] text-stone-600 font-bold flex items-center gap-1">
                     <PhoneIcon className="w-3 h-3 text-stone-400" />
                     <span>{latestResult.phoneNumber}</span>
+                  </span>
+                )}
+                {(latestResult.gate || latestResult.zoneName) && (
+                  <span className="text-[10px] font-extrabold text-slate-700 bg-slate-100 px-2 py-0.5 rounded border border-slate-300">
+                    {latestResult.gate && <span>🚪 {latestResult.gate}</span>}
+                    {latestResult.gate && latestResult.zoneName && <span> • </span>}
+                    {latestResult.zoneName && <span>{latestResult.zoneName}</span>}
                   </span>
                 )}
               </div>

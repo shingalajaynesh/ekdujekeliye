@@ -1224,9 +1224,9 @@ export const getSubmissionsList = async (req, res) => {
     }
     const missingPids = programIds.filter((pid) => !eventMap.has(pid));
 
-    // Only query external payments for submissions missing payment info
+    // Only query external payments for submissions missing payment info (exclude free seat / influencer passes)
     const neededPaymentInquiryIds = submissions
-      .filter((s) => !s.payment?.utr && !s.payment?.paymentId)
+      .filter((s) => !s.payment?.utr && !s.payment?.paymentId && !s.freeSeatLinkCode && !s.freeSeatLinkId && !s.freeSeatType && s.payment?.amount !== 0 && s.amount !== 0)
       .map((s) => s.inquiryId);
 
     const [archives, events, primaryPayments, oct25Payments] = await Promise.all([
@@ -1321,30 +1321,44 @@ export const getSubmissionsList = async (req, res) => {
         resolvedUtr
       );
 
-      if (isTeam100 && !hasOnlineGatewayId) {
+      // Free Seat / Influencer / Complimentary pass check: zero-cost pass should never inherit external statement payments
+      const isFreeSeat = Boolean(
+        sub.freeSeatLinkCode ||
+        sub.freeSeatLinkId ||
+        sub.freeSeatType ||
+        sub.vipCategory === 'INFLUENCER' ||
+        (sub.isVip && (sub.payment?.amount === 0 || sub.amount === 0))
+      );
+
+      if (isFreeSeat) {
+        resolvedProvider = 'free_complimentary';
+        resolvedUtr = null;
+        resolvedPaymentId = null;
+        resolvedRazorpayPaymentId = null;
+      } else if (isTeam100 && !hasOnlineGatewayId) {
         resolvedProvider = 'cash';
       }
 
       // Default provider fallback
       if (!resolvedProvider) {
-        resolvedProvider = isTeam100 ? 'cash' : ((sub.status === 'approved' || sub.payment?.status === 'captured') ? 'phonepe' : 'legacy_upi');
+        resolvedProvider = isFreeSeat ? 'free_complimentary' : (isTeam100 ? 'cash' : ((sub.status === 'approved' || sub.payment?.status === 'captured') ? 'phonepe' : 'legacy_upi'));
       }
 
       const paymentObj = sub.payment ? {
         ...sub.payment,
         provider: resolvedProvider,
-        amount: sub.payment.amount !== undefined ? sub.payment.amount : defaultAmount,
-        utr: resolvedUtr || sub.payment.utr,
-        paymentId: resolvedPaymentId || sub.payment.paymentId,
-        razorpayPaymentId: resolvedRazorpayPaymentId || sub.payment.razorpayPaymentId
+        amount: isFreeSeat ? 0 : (sub.payment.amount !== undefined ? sub.payment.amount : defaultAmount),
+        utr: isFreeSeat ? null : (resolvedUtr || sub.payment.utr),
+        paymentId: isFreeSeat ? null : (resolvedPaymentId || sub.payment.paymentId),
+        razorpayPaymentId: isFreeSeat ? null : (resolvedRazorpayPaymentId || sub.payment.razorpayPaymentId)
       } : {
         provider: resolvedProvider,
         status: sub.status === 'approved' ? 'captured' : 'pending',
-        amount: defaultAmount,
+        amount: isFreeSeat ? 0 : defaultAmount,
         currency: 'INR',
-        utr: resolvedUtr,
-        paymentId: resolvedPaymentId,
-        razorpayPaymentId: resolvedRazorpayPaymentId
+        utr: isFreeSeat ? null : resolvedUtr,
+        paymentId: isFreeSeat ? null : resolvedPaymentId,
+        razorpayPaymentId: isFreeSeat ? null : resolvedRazorpayPaymentId
       };
 
       return {

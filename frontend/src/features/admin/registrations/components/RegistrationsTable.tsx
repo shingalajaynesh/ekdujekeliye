@@ -147,11 +147,19 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
                           }`}>
                           {sub.inquiryId}
                         </span>
-                        {isVip && (
+                        {((sub as any).freeSeatType === 'INFLUENCER' || (sub as any).vipCategory === 'INFLUENCER' || (sub as any).freeSeatLinkCode === 'influencer') ? (
+                          <span className="text-[9px] font-black uppercase px-1.5 py-0.5 bg-purple-100 text-purple-900 border border-purple-300 rounded shadow-2xs">
+                            INFLUENCER
+                          </span>
+                        ) : ((sub as any).freeSeatLinkCode || (sub as any).freeSeatType) ? (
+                          <span className="text-[9px] font-black uppercase px-1.5 py-0.5 bg-emerald-100 text-emerald-900 border border-emerald-300 rounded shadow-2xs">
+                            FREE PASS
+                          </span>
+                        ) : isVip ? (
                           <span className="text-[9px] font-black uppercase px-1 py-0.5 bg-amber-100 text-amber-900 border border-amber-200 rounded">
                             VIP
                           </span>
-                        )}
+                        ) : null}
                         {sub.previousInquiryId && (
                           <span
                             className="text-[9px] font-mono font-semibold px-1 py-0.5 bg-slate-100 text-slate-500 rounded border border-slate-200"
@@ -213,6 +221,30 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
                         <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-violet-50 text-violet-700 border border-violet-200">
                           <span>Promo:</span>
                           <span>{sub.promoCode.code}</span>
+                        </span>
+                      </div>
+                    )}
+                    {/* Free Seat / Influencer / Partner Link Attribution */}
+                    {((sub as any).freeSeatLinkName || (sub as any).freeSeatLinkCode || (sub as any).freeSeatType || (sub as any).vipCategory === 'INFLUENCER') && (
+                      <div className="flex items-center gap-1 mt-1">
+                        <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md border ${
+                          ((sub as any).freeSeatType === 'INFLUENCER' || (sub as any).vipCategory === 'INFLUENCER' || (sub as any).freeSeatLinkCode === 'influencer')
+                            ? 'bg-purple-100 text-purple-900 border-purple-300 shadow-2xs'
+                            : 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                        }`}>
+                          <span>{((sub as any).freeSeatType === 'INFLUENCER' || (sub as any).vipCategory === 'INFLUENCER' || (sub as any).freeSeatLinkCode === 'influencer') ? '👑 INFLUENCER:' : '🎟️ FREE PASS:'}</span>
+                          <span className="font-extrabold">{(sub as any).freeSeatLinkName || (sub as any).freeSeatLinkCode}</span>
+                        </span>
+                      </div>
+                    )}
+                    {(sub as any).trackingLinkName && !sub.team100MemberName && !(sub as any).freeSeatLinkCode && (
+                      <div className="flex items-center gap-1 mt-1">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200">
+                          <span>🔗 Partner:</span>
+                          <span className="font-extrabold">{(sub as any).trackingLinkName}</span>
+                          {(sub as any).trackingLinkCode && (
+                            <span className="font-mono text-[9px] opacity-75">({(sub as any).trackingLinkCode})</span>
+                          )}
                         </span>
                       </div>
                     )}
@@ -345,13 +377,24 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
                   <td className="px-4 py-3.5">
                     {isPaid ? (
                       <div className="space-y-1">
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-50 border border-emerald-200 text-emerald-800 whitespace-nowrap">
-                          <CheckCircleIcon className="w-3 h-3 text-emerald-600" />
-                          PAID (₹{displayAmount})
-                        </span>
+                        {((sub as any).freeSeatLinkCode || (sub as any).freeSeatType || (sub as any).payment?.provider === 'free_complimentary' || displayAmount === 0) ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-purple-50 border border-purple-200 text-purple-900 whitespace-nowrap">
+                            <CheckCircleIcon className="w-3 h-3 text-purple-600" />
+                            {((sub as any).freeSeatType === 'INFLUENCER' || (sub as any).vipCategory === 'INFLUENCER' || (sub as any).freeSeatLinkCode === 'influencer') ? 'INFLUENCER PASS (₹0)' : 'COMPLIMENTARY PASS (₹0)'}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-50 border border-emerald-200 text-emerald-800 whitespace-nowrap">
+                            <CheckCircleIcon className="w-3 h-3 text-emerald-600" />
+                            PAID (₹{displayAmount})
+                          </span>
+                        )}
                         <div className="flex flex-col gap-0.5">
                           <div className="flex items-center gap-1 flex-wrap">
-                            {sub.team100MemberName ? (
+                            {((sub as any).freeSeatLinkCode || (sub as any).freeSeatType || (sub as any).payment?.provider === 'free_complimentary' || displayAmount === 0) ? (
+                              <span className="px-2 py-0.5 rounded text-[9px] font-black uppercase border bg-purple-100 border-purple-300 text-purple-950 shadow-2xs">
+                                {((sub as any).freeSeatType === 'INFLUENCER' || (sub as any).vipCategory === 'INFLUENCER' || (sub as any).freeSeatLinkCode === 'influencer') ? '👑 100% FREE INFLUENCER' : '🎟️ 100% FREE PASS'}
+                              </span>
+                            ) : sub.team100MemberName ? (
                               <span
                                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[9px] font-black uppercase border bg-amber-50 border-amber-300 text-amber-950 shadow-2xs whitespace-nowrap"
                                 title={`Cash / Amount received & collected by Team 100 Ambassador: ${sub.team100MemberName}`}

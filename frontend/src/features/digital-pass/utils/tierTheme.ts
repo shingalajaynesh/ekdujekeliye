@@ -170,6 +170,34 @@ export const TIER_THEMES: Record<string, TierTheme> = {
       accent: '#047857'
     }
   },
+  'vvip': {
+    id: 'vvip',
+    name: 'Special VVIP Guest',
+    badge: '👑 SPECIAL VVIP GUEST',
+    subtitle: 'Honored Dignitary & VVIP Special Admission',
+    headerGradient: 'from-amber-950 via-[#261502] to-stone-950',
+    trimGradient: 'from-amber-300 via-yellow-200 to-amber-500',
+    cardBorder: 'border-amber-400/80 hover:border-amber-300',
+    cardRing: 'ring-amber-400/40',
+    accentText: 'text-amber-300',
+    badgeBg: 'bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 text-stone-950 font-black shadow-lg shadow-amber-400/30',
+    gateBadge: 'bg-amber-400/20 border-amber-400/50 text-amber-300',
+    gateText: 'text-amber-300',
+    priceText: 'text-amber-300',
+    photoBorder: 'border-amber-400 ring-4 ring-amber-400/40',
+    pillBorder: 'border-amber-400/60',
+    canvas: {
+      headerBgStart: '#261502',
+      headerBgEnd: '#0C0A09',
+      trimColor: '#F59E0B',
+      subColor: '#FDE68A',
+      gateColor: '#FCD34D',
+      badgeBg: '#D97706',
+      badgeText: '#000000',
+      photoRing: '#F59E0B',
+      accent: '#78350F'
+    }
+  },
   'vip': {
     id: 'vip',
     name: 'VIP Special Guest',
@@ -235,6 +263,16 @@ export function resolveTierTheme(pass: PassData): TierTheme {
   const zoneId = String(pass.zoneId || '').toLowerCase();
   const zoneName = String(pass.zoneName || '').toLowerCase();
   const inquiryId = String(pass.inquiryId || '').toUpperCase();
+
+  // 0. Special VVIP Check
+  if (
+    zoneId.includes('vvip') ||
+    zoneName.includes('vvip') ||
+    inquiryId.includes('-VVIP-') ||
+    inquiryId.startsWith('EKDL-VVIP')
+  ) {
+    return TIER_THEMES['vvip'];
+  }
 
   // 1. VIP Check
   if (

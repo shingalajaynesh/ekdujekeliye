@@ -74,7 +74,7 @@ const RegistrationSchema = new mongoose.Schema({
   freeSeatLinkId: { type: mongoose.Schema.Types.ObjectId, ref: 'FreeSeatLink', default: null, index: true },
   freeSeatLinkCode: { type: String, default: null, index: true },
   freeSeatLinkName: { type: String, default: null },
-  freeSeatType: { type: String, enum: ['INFLUENCER', 'GUEST', null], default: null, index: true },
+  freeSeatType: { type: String, enum: ['INFLUENCER', 'GUEST', 'VVIP', null], default: null, index: true },
   zoneId: { type: String, default: null, index: true },
   zoneName: { type: String, default: null },
   zonePrice: { type: Number, default: null },

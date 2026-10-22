@@ -59,6 +59,19 @@ export const freeSeatsApi = {
   },
 
   /**
+   * Batch creates up to 50 Special VVIP Guest invitation links
+   */
+  async createBatchVvipLinks(data: {
+    programId?: string;
+    count?: number;
+  }): Promise<{ success: boolean; message: string; links: FreeSeatLinkItem[] }> {
+    return apiClient('/api/admin/free-seats/batch-vvip', {
+      method: 'POST',
+      body: JSON.stringify(data)
+    });
+  },
+
+  /**
    * Updates an existing free seat link
    */
   async updateLink(id: string, data: {

@@ -359,6 +359,11 @@ export async function handleOnlineScan(req, res) {
         coupleName,
         couplePhoto,
         isVip: Boolean(reg?.isVip),
+        vipCategory: reg?.vipCategory || (reg?.tags?.includes('INFLUENCER') ? 'INFLUENCER' : null),
+        freeSeatType: reg?.freeSeatType || null,
+        tags: reg?.tags || [],
+        zoneName: reg?.zoneName || null,
+        gate: reg?.gate || null,
         phoneNumber: reg?.phoneNumber || '',
         firstScannedAt: updatedPass.firstScannedAt,
         scannedByDevice: deviceId,
@@ -475,6 +480,11 @@ export async function handleOnlineScan(req, res) {
         coupleName,
         couplePhoto,
         isVip: Boolean(reg?.isVip),
+        vipCategory: reg?.vipCategory || (reg?.tags?.includes('INFLUENCER') ? 'INFLUENCER' : null),
+        freeSeatType: reg?.freeSeatType || null,
+        tags: reg?.tags || [],
+        zoneName: reg?.zoneName || null,
+        gate: reg?.gate || null,
         phoneNumber: reg?.phoneNumber || '',
         firstScannedAt: currentPass.firstScannedAt,
         scannedByDevice: deviceId,
@@ -488,12 +498,22 @@ export async function handleOnlineScan(req, res) {
     let coupleName = 'Registered Couple';
     let couplePhoto = null;
     let isVip = false;
+    let vipCategory = null;
+    let freeSeatType = null;
+    let tags = [];
+    let zoneName = null;
+    let gate = null;
     let phoneNumber = '';
     const reg = await Registration.findById(currentPass.registrationId);
     if (reg) {
       coupleName = `${reg.husbandName || ''} & ${reg.wifeName || ''} ${reg.surname || ''}`.trim();
       couplePhoto = resolveScannerCouplePhoto(reg);
       isVip = Boolean(reg.isVip);
+      vipCategory = reg.vipCategory || (reg.tags?.includes('INFLUENCER') ? 'INFLUENCER' : null);
+      freeSeatType = reg.freeSeatType || null;
+      tags = reg.tags || [];
+      zoneName = reg.zoneName || null;
+      gate = reg.gate || null;
       phoneNumber = reg.phoneNumber || '';
     }
 
@@ -516,6 +536,11 @@ export async function handleOnlineScan(req, res) {
         coupleName,
         couplePhoto,
         isVip,
+        vipCategory,
+        freeSeatType,
+        tags,
+        zoneName,
+        gate,
         phoneNumber,
         firstScannedAt: currentPass.firstScannedAt,
         scannedByDevice: deviceId,
@@ -567,6 +592,11 @@ export async function handleOnlineScan(req, res) {
       coupleName,
       couplePhoto,
       isVip,
+      vipCategory,
+      freeSeatType,
+      tags,
+      zoneName,
+      gate,
       phoneNumber,
       firstScannedAt: currentPass.firstScannedAt,
       scannedByDevice: currentPass.firstScannedBy?.deviceId || 'Gate Scanner',
@@ -632,7 +662,7 @@ export async function prepareOfflineEvent(req, res) {
       .select('passId inquiryId registrationId')
       .populate({
         path: 'registrationId',
-        select: 'husbandName wifeName surname couplePhoto isVip phoneNumber r2Media mediaProvider'
+        select: 'husbandName wifeName surname couplePhoto isVip vipCategory freeSeatType tags zoneName gate phoneNumber r2Media mediaProvider'
       })
       .lean();
 
@@ -645,6 +675,11 @@ export async function prepareOfflineEvent(req, res) {
         coupleName: reg ? `${reg.husbandName || ''} & ${reg.wifeName || ''} ${reg.surname || ''}`.trim() : 'Registered Couple',
         couplePhoto: resolveScannerCouplePhoto(reg),
         isVip: Boolean(reg?.isVip),
+        vipCategory: reg?.vipCategory || (reg?.tags?.includes('INFLUENCER') ? 'INFLUENCER' : null),
+        freeSeatType: reg?.freeSeatType || null,
+        tags: reg?.tags || [],
+        zoneName: reg?.zoneName || null,
+        gate: reg?.gate || null,
         phoneNumber: reg?.phoneNumber || ''
       };
     }

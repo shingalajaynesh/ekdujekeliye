@@ -24,7 +24,8 @@ export type AdminSection =
   | 'organizer_agreements'
   | 'team100'
   | 'tracking_links'
-  | 'free_seats';
+  | 'free_seats'
+  | 'vvip_guests';
 
 export interface DatabaseStats {
   dataSizeMB: number;

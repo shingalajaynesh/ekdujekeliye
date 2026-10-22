@@ -17,6 +17,8 @@ import { resolveModelsForEvent, getOct25Database } from '../../db/megaEventDb.js
 import { TransactionReadinessPolicy } from '../../policies/transactionReadiness.policy.js';
 import { resolveAuthoritativePrice } from '../../policies/capacity.policy.js';
 import { qrPassService } from '../passes/qrPass.service.js';
+import { FreeSeatLink } from '../../models/FreeSeatLink.js';
+import { formatToDDMMYYYY } from '../../utils/dateFormat.js';
 
 const registrationLocks = new Set();
 
@@ -432,7 +434,8 @@ export class RegistrationService {
       if (selectedZone && (program.isMegaEvent || program.hasZones)) {
         const zoneId = (selectedZone.id || '').toLowerCase();
         let tierCode = 'GN';
-        if (zoneId.includes('forever-love')) tierCode = 'FL';
+        if (zoneId.includes('vvip')) tierCode = 'VVIP';
+        else if (zoneId.includes('forever-love')) tierCode = 'FL';
         else if (zoneId.includes('beloved')) tierCode = 'BL';
         else if (zoneId.includes('pure-love')) tierCode = 'PL';
         else if (zoneId.includes('warm-hug')) tierCode = 'WH';
@@ -442,7 +445,7 @@ export class RegistrationService {
         }
 
         const counterKey = `inquiryNumber_${program.id}_${tierCode}`;
-        const padLength = selectedZone.capacity && selectedZone.capacity >= 1000 ? 4 : 3;
+        const padLength = tierCode === 'VVIP' ? 2 : (selectedZone.capacity && selectedZone.capacity >= 1000 ? 4 : 3);
 
         for (let attempt = 0; attempt < 50; attempt++) {
           const counterVal = await getNextSequence(counterKey);
@@ -617,6 +620,15 @@ export class RegistrationService {
 
         // If user submitted an explicit referral code, ensure the ambassador/tracking link exists and is active
         if (explicitRef && !teamMember && !trackingLink) {
+          // Check if it's an active FreeSeatLink (complimentary pass)
+          const freeSeat = await FreeSeatLink.findOne({
+            $or: [{ code: explicitRef.toLowerCase() }, { code: explicitRef.toUpperCase() }],
+            status: 'ACTIVE'
+          }).lean();
+          if (freeSeat) {
+            throw new Error(`આ એક ૧૦૦% ફ્રી પાસ કોડ છે (${freeSeat.name}). કૃપા કરીને ફ્રી પાસ પોર્ટલ (/free-pass?code=${encodeURIComponent(freeSeat.code)}) પરથી તમારું નિઃશુલ્ક રજીસ્ટ્રેશન કરો.`);
+          }
+
           const inactiveTracking = await TrackingLink.findOne({
             $or: [{ code: explicitRef }, { code: TRACKING_ALIASES[explicitRef] || explicitRef }]
           }).lean();
@@ -880,12 +892,44 @@ export class RegistrationService {
       // If customer leaves unpaid, automated 10-minute polite reminder will handle it gracefully.
     }
 
-    // Auto-generate pass if registration was approved
+    // Auto-generate pass and send WhatsApp confirmation if registration was approved
     if (newRegistration.status === 'approved' && isPaymentCaptured) {
       try {
         await qrPassService.ensurePass(newRegistration, program);
       } catch (passErr) {
         console.warn(`[RegistrationService] Team100 pass generation notice for ${inquiryId}:`, passErr.message);
+      }
+
+      if (cleanPhone) {
+        try {
+          await sendUtilityTemplate({
+            recipientPhone: cleanPhone,
+            templateKey: 'edkl_payment_confirmed_pass_v1',
+            languageCode: 'en_US',
+            variables: {
+              customerName,
+              eventName,
+              eventDate: formatToDDMMYYYY(program.date) || '25-10-2026',
+              eventTime,
+              venue,
+              registrationId: inquiryId,
+              inquiryId
+            },
+            idempotencyKey: `TEAM100_CASH_CONFIRMED:${newRegistration._id}:${inquiryId}`,
+            registrationId: newRegistration._id,
+            eventId: program.id,
+            inquiryId,
+            trigger: 'team100_cash_auto_approved'
+          });
+        } catch (msgErr) {
+          console.warn(`[RegistrationService] Team100 WhatsApp dispatch notice for ${inquiryId}:`, msgErr.message);
+        }
+      }
+
+      try {
+        await communicationSchedulerService.scheduleRegistrationLifecycle(newRegistration, program);
+      } catch (lcErr) {
+        console.warn(`[RegistrationService] Team100 lifecycle schedule notice for ${inquiryId}:`, lcErr.message);
       }
     }
 

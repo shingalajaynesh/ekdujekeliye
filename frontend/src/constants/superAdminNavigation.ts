@@ -58,6 +58,12 @@ export const SUPER_ADMIN_NAVIGATION: SuperAdminNavItem[] = [
     iconName: 'SparklesIcon'
   },
   {
+    id: 'vvip_guests',
+    label: 'Special VVIP (50)',
+    gujaratiLabel: 'સ્પેશિયલ VVIP ગેસ્ટ (૫૦)',
+    iconName: 'CrownIcon'
+  },
+  {
     id: 'finance',
     label: 'Finance & Revenue',
     iconName: 'DollarSignIcon'

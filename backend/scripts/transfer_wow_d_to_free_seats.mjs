@@ -76,19 +76,19 @@ async function main() {
   const dDoc = {
     name: 'd khushalbhai jewellers',
     code: 'd',
-    linkType: 'GUEST_CUSTOM_TIER',
+    linkType: 'GUEST_2999',
     category: 'GUEST',
     programId: 'prog-25oct-mega-seminar-2026',
     programName: 'Ek Duje Ke Liye World Record Couple Seminar',
     programDate: '2026-10-25',
-    targetZoneId: 'zone-heartbeat',
-    targetZoneName: 'Heartbeat (હાર્ટબીટ પાસ)',
-    targetPrice: 999,
-    gate: 'Gate C/D',
+    targetZoneId: 'zone-pure-love',
+    targetZoneName: 'Pure Love (પ્યોર લવ પાસ)',
+    targetPrice: 2999,
+    gate: 'Gate B (VIP)',
     maxSeats: 20,
     usedSeats: 0,
     status: 'ACTIVE',
-    notes: 'Transferred from Team 100 (Phone: 7046008303)',
+    notes: 'Transferred from Team 100 - VIP Guest 2999 (Phone: 7046008303)',
     createdBy: 'admin'
   };
 

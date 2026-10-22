@@ -7,6 +7,11 @@ export interface ScanDisplayResult {
   coupleName?: string;
   couplePhoto?: string | null;
   isVip?: boolean;
+  vipCategory?: string;
+  freeSeatType?: string;
+  tags?: string[];
+  zoneName?: string;
+  gate?: string;
   phoneNumber?: string;
   slotName?: string;
   scannedByDevice?: string;

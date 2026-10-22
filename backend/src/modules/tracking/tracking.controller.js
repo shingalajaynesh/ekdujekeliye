@@ -426,7 +426,7 @@ export async function getTrackingLinkRegistrations(req, res) {
       ]
     })
       .sort({ createdAt: -1 })
-      .select('inquiryId husbandName wifeName surname phoneNumber zoneName zonePrice status payment createdAt')
+      .select('inquiryId husbandName wifeName surname phoneNumber zoneName zonePrice status payment createdAt couplePhoto')
       .lean();
 
     return res.json({
@@ -441,7 +441,8 @@ export async function getTrackingLinkRegistrations(req, res) {
         status: reg.status,
         paymentStatus: reg.payment?.status || 'pending',
         paymentProvider: reg.payment?.provider || 'razorpay',
-        registeredAt: reg.createdAt
+        registeredAt: reg.createdAt,
+        couplePhoto: reg.couplePhoto || '/sample_couple.png'
       }))
     });
   } catch (error) {
@@ -634,7 +635,7 @@ export async function getPublicTrackingStats(req, res) {
         programName: 'Ek Duje Ke Liye World Record Couple Seminar',
         targetZoneId: freeSeat.targetZoneId || 'zone-heartbeat',
         targetZoneName: freeSeat.targetZoneName || 'Heartbeat (હાર્ટબીટ પાસ)',
-        targetPrice: freeSeat.targetPrice || 999,
+        targetPrice: typeof freeSeat.targetPrice === 'number' ? freeSeat.targetPrice : 0,
         paymentMode: 'FREE_SEAT',
         clickCount: freeSeat.clickCount || 0,
         quota: freeSeat.maxSeats || 20,
@@ -713,7 +714,7 @@ export async function getPublicTrackingStats(req, res) {
       ]
     })
       .sort({ createdAt: -1 })
-      .select('inquiryId husbandName wifeName surname phoneNumber createdAt zoneName payment status freeSeatLinkCode')
+      .select('inquiryId husbandName wifeName surname phoneNumber createdAt zoneName payment status freeSeatLinkCode couplePhoto')
       .lean();
 
     const confirmedCount = confirmedRegs.length;
@@ -736,6 +737,7 @@ export async function getPublicTrackingStats(req, res) {
         sr: idx + 1,
         inquiryId: r.inquiryId || `REG-${idx + 1}`,
         coupleName: couple,
+        couplePhoto: r.couplePhoto || '/sample_couple.png',
         phoneNumber: phone,
         maskedPhone: phone,
         registeredAt: r.createdAt,
@@ -758,7 +760,7 @@ export async function getPublicTrackingStats(req, res) {
         programName: link.programName,
         targetZoneId: link.targetZoneId,
         targetZoneName: link.targetZoneName,
-        targetPrice: link.targetPrice || 999,
+        targetPrice: typeof link.targetPrice === 'number' ? link.targetPrice : (isFreeSeat ? 0 : 999),
         allowedTiers: link.allowedTiers && link.allowedTiers.length > 0 ? link.allowedTiers : [link.targetZoneId || 'zone-heartbeat'],
         paymentMode: isFreeSeat ? 'FREE_SEAT' : (isCashQuota ? 'CASH_QUOTA' : (link.paymentMode || 'ONLINE_ONLY')),
         isCashQuota,

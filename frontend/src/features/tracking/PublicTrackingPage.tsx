@@ -16,7 +16,8 @@ import {
   ArrowRightIcon,
   AwardIcon,
   HeartIcon,
-  SearchIcon
+  SearchIcon,
+  ExternalLinkIcon
 } from '../../components/Icons';
 import { useParams } from 'next/navigation';
 import { trackingLinkApi } from '../../services/admin/trackingLinkApi';
@@ -35,6 +36,7 @@ export function PublicTrackingPage({ code: propCode }: PublicTrackingPageProps) 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lastRefreshed, setLastRefreshed] = useState<Date>(new Date());
+  const [reviewPhoto, setReviewPhoto] = useState<{ url: string; coupleName: string; inquiryId: string } | null>(null);
 
   const fetchStats = useCallback(
     async (isSilent = false) => {
@@ -509,6 +511,7 @@ export function PublicTrackingPage({ code: propCode }: PublicTrackingPageProps) 
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-black text-slate-500 uppercase tracking-wider">
                       <th className="py-3 px-4 text-center w-12">#</th>
+                      <th className="py-3 px-4 text-center w-16">ફોટો</th>
                       <th className="py-3 px-4">ઇન્ક્વાયરી ID</th>
                       <th className="py-3 px-4">કપલનું નામ (Couple Name)</th>
                       <th className="py-3 px-4">મોબાઈલ નંબર</th>
@@ -522,6 +525,25 @@ export function PublicTrackingPage({ code: propCode }: PublicTrackingPageProps) 
                       <tr key={c.inquiryId || i} className="hover:bg-slate-50/70 transition">
                         <td className="py-3.5 px-4 text-center font-mono font-bold text-slate-400">
                           {c.sr || i + 1}
+                        </td>
+                        <td className="py-2.5 px-4 text-center">
+                          {c.couplePhoto && c.couplePhoto !== '/sample_couple.png' ? (
+                            <button
+                              type="button"
+                              onClick={() => setReviewPhoto({ url: c.couplePhoto!, coupleName: c.coupleName, inquiryId: c.inquiryId || '' })}
+                              className="w-10 h-10 rounded-xl overflow-hidden border border-slate-300 inline-flex items-center justify-center hover:ring-2 hover:ring-rose-500 cursor-pointer relative group transition-all"
+                              title="કપલ ફોટો રીવ્યુ કરો (Click to Review Photo)"
+                            >
+                              <img src={c.couplePhoto} alt={c.coupleName} className="w-full h-full object-cover" />
+                              <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-[11px] font-bold transition-opacity">
+                                🔍
+                              </div>
+                            </button>
+                          ) : (
+                            <div className="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200 inline-flex items-center justify-center text-slate-400 text-[9px] font-bold text-center leading-tight">
+                              No Photo
+                            </div>
+                          )}
                         </td>
                         <td className="py-3.5 px-4 font-mono font-bold text-rose-800">
                           <span className="bg-rose-50 border border-rose-200/80 px-2 py-0.5 rounded-md text-[11px]">
@@ -585,9 +607,34 @@ export function PublicTrackingPage({ code: propCode }: PublicTrackingPageProps) 
                       </span>
                     </div>
 
-                    <div className="font-extrabold text-slate-900 text-sm flex items-center gap-1.5 pt-0.5">
-                      <HeartIcon className="w-3.5 h-3.5 text-rose-600 fill-rose-600 shrink-0" />
-                      <span>{c.coupleName}</span>
+                    <div className="flex items-center gap-3 pt-0.5">
+                      {c.couplePhoto && c.couplePhoto !== '/sample_couple.png' ? (
+                        <button
+                          type="button"
+                          onClick={() => setReviewPhoto({ url: c.couplePhoto!, coupleName: c.coupleName, inquiryId: c.inquiryId || '' })}
+                          className="w-12 h-12 rounded-xl overflow-hidden border border-slate-300 shrink-0 relative group cursor-pointer"
+                          title="કપલ ફોટો રીવ્યુ કરો"
+                        >
+                          <img src={c.couplePhoto} alt={c.coupleName} className="w-full h-full object-cover" />
+                          <div className="absolute inset-0 bg-black/30 flex items-center justify-center text-white text-xs opacity-0 group-hover:opacity-100 transition-opacity">
+                            🔍
+                          </div>
+                        </button>
+                      ) : (
+                        <div className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400 text-[10px] font-bold shrink-0 text-center leading-tight">
+                          No Photo
+                        </div>
+                      )}
+
+                      <div className="min-w-0 flex-1">
+                        <div className="font-extrabold text-slate-900 text-sm flex items-center gap-1.5">
+                          <HeartIcon className="w-3.5 h-3.5 text-rose-600 fill-rose-600 shrink-0" />
+                          <span className="truncate">{c.coupleName}</span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 font-medium">
+                          {c.zoneName || partner.targetZoneName}
+                        </div>
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-2 text-xs pt-1.5 border-t border-slate-200/70">
@@ -615,6 +662,54 @@ export function PublicTrackingPage({ code: propCode }: PublicTrackingPageProps) 
           )}
         </div>
       </div>
+
+      {/* Couple Photo Review Modal */}
+      {reviewPhoto && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in">
+          <div className="relative max-w-lg w-full bg-stone-900 border border-stone-700 rounded-3xl overflow-hidden shadow-2xl p-5 text-white space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-black tracking-tight">{reviewPhoto.coupleName}</h3>
+                <span className="text-xs font-mono text-amber-400 font-extrabold">{reviewPhoto.inquiryId}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReviewPhoto(null)}
+                className="w-8 h-8 rounded-full bg-stone-800 hover:bg-stone-700 flex items-center justify-center text-stone-300 hover:text-white cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="relative aspect-4/3 w-full rounded-2xl overflow-hidden bg-stone-950 border border-stone-800 flex items-center justify-center">
+              <img
+                src={reviewPhoto.url}
+                alt={reviewPhoto.coupleName}
+                className="w-full h-full object-contain"
+              />
+            </div>
+
+            <div className="flex items-center justify-between pt-2">
+              <a
+                href={`/pass/${encodeURIComponent(reviewPhoto.inquiryId)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white text-xs font-black flex items-center gap-2 shadow-md cursor-pointer"
+              >
+                <span>ડિજિટલ પાસ જુઓ (View Pass)</span>
+                <ExternalLinkIcon className="w-3.5 h-3.5" />
+              </a>
+              <button
+                type="button"
+                onClick={() => setReviewPhoto(null)}
+                className="px-4 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-300 text-xs font-bold cursor-pointer"
+              >
+                બંધ કરો (Close)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -36,12 +36,14 @@ export interface TrackingRegistrationItem {
   paymentStatus: string;
   paymentProvider: string;
   registeredAt: string;
+  couplePhoto?: string;
 }
 
 export interface PublicTrackingMaskedCouple {
   sr?: number;
   inquiryId?: string;
   coupleName: string;
+  couplePhoto?: string;
   phoneNumber?: string;
   maskedPhone?: string;
   registeredAt: string;

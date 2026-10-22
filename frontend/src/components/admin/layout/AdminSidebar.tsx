@@ -29,7 +29,8 @@ import {
   ImageIcon,
   TrophyIcon,
   FileTextIcon,
-  SparklesIcon
+  SparklesIcon,
+  CrownIcon
 } from '../../Icons';
 
 interface AdminSidebarProps {
@@ -59,7 +60,8 @@ const iconMap: Record<string, React.FC<{ className?: string }>> = {
   LinkIcon,
   ImageIcon,
   FileTextIcon,
-  SparklesIcon
+  SparklesIcon,
+  CrownIcon
 };
 
 export const AdminSidebar: React.FC<AdminSidebarProps> = ({

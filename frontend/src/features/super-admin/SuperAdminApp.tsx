@@ -334,6 +334,11 @@ const SuperAdminAppContent = () => {
           <FreeSeatsPage />
         </div>
       )}
+      {visitedSections.has('vvip_guests') && (
+        <div className={activeSection === 'vvip_guests' ? 'block' : 'hidden'}>
+          <FreeSeatsPage initialTab="VVIP_GUEST" />
+        </div>
+      )}
       {visitedSections.has('finance') && (
         <div className={activeSection === 'finance' ? 'block' : 'hidden'}>
           <FinancePage />

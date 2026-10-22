@@ -1,6 +1,13 @@
-export type FreeSeatLinkType = 'INFLUENCER' | 'GUEST_2999' | 'GUEST_CUSTOM_TIER';
-export type FreeSeatCategory = 'INFLUENCER' | 'GUEST';
+export type FreeSeatLinkType = 'INFLUENCER' | 'GUEST_2999' | 'GUEST_CUSTOM_TIER' | 'GUEST_ANY_TIER' | 'VVIP_GUEST';
+export type FreeSeatCategory = 'INFLUENCER' | 'GUEST' | 'VVIP';
 export type FreeSeatStatus = 'ACTIVE' | 'HOUSEFULL' | 'CLOSED';
+
+export interface FreeSeatZoneOption {
+  id: string;
+  name: string;
+  price: number;
+  gate?: string;
+}
 
 export interface FreeSeatLinkItem {
   _id: string;
@@ -15,6 +22,8 @@ export interface FreeSeatLinkItem {
   targetZoneName: string;
   targetPrice: number;
   gate?: string;
+  allowAnyTier?: boolean;
+  allowedTiers?: string[];
   maxSeats: number;
   usedSeats: number;
   remainingSeats: number | null;
@@ -28,6 +37,7 @@ export interface FreeSeatLinkItem {
 
 export interface FreeSeatStats {
   totalLinks: number;
+  vvipGuestLinks: number;
   influencer2999Links: number;
   guest2999Links: number;
   guestCustomLinks: number;
@@ -65,6 +75,8 @@ export interface FreeSeatResolvedLink {
   targetZoneName: string;
   targetPrice: number;
   gate: string;
+  allowAnyTier?: boolean;
+  availableZones?: FreeSeatZoneOption[];
   maxSeats: number;
   usedSeats: number;
   remainingSeats: number | null;
