@@ -118,7 +118,7 @@ export function EventCard({ prog }: EventCardProps) {
               </span>
             </div>
             <span className="text-[10px] sm:text-[11px] font-bold text-amber-900 bg-amber-100/90 px-2 py-0.5 rounded-lg border border-amber-300 flex-shrink-0">
-              {prog.capacity.toLocaleString('en-IN')} Couples
+              Couples Only
             </span>
           </div>
         )}

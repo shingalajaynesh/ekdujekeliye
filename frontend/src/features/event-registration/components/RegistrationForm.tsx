@@ -317,6 +317,9 @@ function MegaEventRegistrationForm({
     };
 
     for (const zone of zones) {
+      if (zone.id?.toLowerCase().includes('vvip') || (zone as any).isPublic === false) {
+        continue;
+      }
       let normalizedId = zone.id;
       let normalizedName = zone.name.split('—')[0].split('-')[0].trim();
 
@@ -583,7 +586,7 @@ function MegaEventRegistrationForm({
                       {recordTitle || 'Official World Record Attempt'}
                     </span>
                     <span className="text-xs font-bold text-amber-900 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-md shadow-2xs">
-                      {capacity ? `${capacity.toLocaleString('en-IN')} Couples Capacity` : '3,350 Couples Capacity'}
+                      Couples Only Pass
                     </span>
                   </div>
                   <h3 className="text-base sm:text-lg font-black text-stone-900">

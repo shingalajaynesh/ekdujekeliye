@@ -115,7 +115,7 @@ function GuinnessCountdownTimerBase({
               </span>
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100/90 border border-amber-300 text-amber-950 text-[11px] sm:text-xs font-extrabold tracking-wide">
                 <SparkleStarIcon className="w-3 h-3 text-amber-600" />
-                <span>3,350 Couples World Record Attempt</span>
+                <span>World Record Couple Seminar</span>
               </span>
             </div>
 
@@ -131,7 +131,7 @@ function GuinnessCountdownTimerBase({
               <span className="text-rose-600 inline-block animate-heartbeat">❤️</span>
             </h2>
             <p className="text-xs sm:text-sm text-stone-600 leading-relaxed font-medium">
-              વિશ્વ રેકોર્ડમાં નામ નોંધાવવા માટે 3,350 દંપતીઓ સાથે જોડાઓ. આપનું મનપસંદ સીટિંગ ટિયર પસંદ કરીને પાસ સુનિશ્ચિત કરો.
+              વિશ્વ રેકોર્ડ ઐતિહાસિક સેમિનારમાં જોડાવા માટે આપનું મનપસંદ સીટિંગ ટિયર પસંદ કરીને પાસ સુનિશ્ચિત કરો.
             </p>
           </div>
 
@@ -241,7 +241,7 @@ function GuinnessCountdownTimerBase({
           {/* Subtitle with Love Vibe */}
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs sm:text-[13px] text-stone-700 font-medium leading-snug">
-              <strong className="text-rose-900 font-extrabold">3,350 કપલ્સનો ઐતિહાસિક સંગમ</strong> &bull; પંડિત દીનદયાળ ઉપાધ્યાય ઇન્ડોર સ્ટેડિયમ, અઠવાલાઇન્સ, સુરત
+              <strong className="text-rose-900 font-extrabold">ઐતિહાસિક વર્લ્ડ રેકોર્ડ મહાસંગમ</strong> &bull; પંડિત દીનદયાળ ઉપાધ્યાય ઇન્ડોર સ્ટેડિયમ, અઠવાલાઇન્સ, સુરત
             </p>
           </div>
 

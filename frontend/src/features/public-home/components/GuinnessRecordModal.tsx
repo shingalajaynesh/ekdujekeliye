@@ -162,9 +162,9 @@ export function GuinnessRecordModal({ isOpen, onClose, event }: GuinnessRecordMo
           {/* 4 Key Event Fast Facts Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5">
             <div className="p-2 sm:p-3 bg-stone-50 border border-stone-200 rounded-xl text-center space-y-0.5">
-              <span className="text-[9px] sm:text-[10px] font-bold text-stone-500 uppercase tracking-wider block">Target Couples</span>
-              <span className="text-sm sm:text-lg font-black text-rose-700">3,350</span>
-              <span className="text-[9px] sm:text-[10px] text-stone-400 block font-medium">(6,700 Total)</span>
+              <span className="text-[9px] sm:text-[10px] font-bold text-stone-500 uppercase tracking-wider block">Eligibility</span>
+              <span className="text-xs sm:text-base font-black text-rose-700">Couples Only</span>
+              <span className="text-[9px] sm:text-[10px] text-stone-400 block font-medium">Husband &amp; Wife</span>
             </div>
             <div className="p-2 sm:p-3 bg-stone-50 border border-stone-200 rounded-xl text-center space-y-0.5">
               <span className="text-[9px] sm:text-[10px] font-bold text-stone-500 uppercase tracking-wider block">Event Date</span>

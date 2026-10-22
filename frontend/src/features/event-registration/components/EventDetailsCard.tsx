@@ -66,7 +66,7 @@ export function EventDetailsCard({ event, isEarlyReg, price }: EventDetailsCardP
                 Official Attempt
               </span>
               <span className="text-[10px] font-bold text-amber-950 bg-amber-100/80 border border-amber-300 px-2 py-0.5 rounded-md">
-                3,350 Couples Capacity
+                Couples Only Pass
               </span>
             </div>
             <h3 className="text-sm font-extrabold text-stone-900 leading-tight">

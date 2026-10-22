@@ -76,7 +76,7 @@ export function GujaratTourMilestoneSection() {
                 <div className="bg-rose-50/80 border border-rose-200/90 rounded-2xl p-3 sm:p-4 text-center shadow-2xs">
                   <span className="block text-2xl sm:text-3xl font-black text-rose-700 tracking-tight">25 OCT</span>
                   <span className="block text-[11px] font-bold text-rose-900 uppercase tracking-wider mt-0.5">World Record Finale</span>
-                  <span className="block text-[10px] font-bold text-rose-600 mt-1">3,350 Couples</span>
+                  <span className="block text-[10px] font-bold text-rose-600 mt-1">Couples Grand Finale</span>
                 </div>
               </div>
 

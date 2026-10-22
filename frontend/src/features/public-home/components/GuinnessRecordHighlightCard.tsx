@@ -84,7 +84,7 @@ export function GuinnessRecordHighlightCard({
                 <span>{event.recordTitle || 'World Record Attempt'}</span>
               </span>
               <span className="text-[9px] sm:text-xs font-bold text-amber-900 bg-amber-50 border border-amber-200 px-2 sm:px-3 py-0.5 sm:py-1 rounded-full">
-                {event.capacity ? `${event.capacity.toLocaleString('en-IN')} Couples` : '3,350 Couples'}
+                Couples Only
               </span>
               <span className="text-[9px] sm:text-xs font-semibold text-stone-600 bg-stone-100 border border-stone-200 px-2 py-0.5 rounded-full hidden xs:inline-block sm:inline-block">
                 {event.city || 'Surat'} 2026

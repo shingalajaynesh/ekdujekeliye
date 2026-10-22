@@ -34,8 +34,8 @@ export function HeroSection({ scrollToEvents }: HeroSectionProps) {
               className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-300 text-amber-950 text-[11px] sm:text-xs font-extrabold uppercase tracking-wider shadow-2xs hover:bg-amber-100 transition-all cursor-pointer"
             >
               <WorldRecordSealIcon className="w-4 h-4 flex-shrink-0" size={16} />
-              <span className="inline sm:hidden">World Record Attempt &bull; 3,350 Couples</span>
-              <span className="hidden sm:inline">World Record Attempt &bull; 3,350 Couples</span>
+              <span className="inline sm:hidden">Official World Record Couple Seminar</span>
+              <span className="hidden sm:inline">Official World Record Couple Seminar</span>
             </a>
           </div>
 
@@ -49,7 +49,7 @@ export function HeroSection({ scrollToEvents }: HeroSectionProps) {
 
           {/* Subtitle */}
           <p className="text-stone-600 text-sm sm:text-base md:text-lg leading-relaxed max-w-2xl mx-auto lg:mx-0 font-normal">
-            પતિ-પત્ની વચ્ચે ઊંડો પ્રેમ, અખૂટ વિશ્વાસ અને મધુર સંવાદ કેળવવા માટેનો વિશિષ્ટ સેમિનાર led by <strong>Mr. Manish Vaghasiya</strong>. ગુજરાતના 6 મોટા શહેરોમાં 23+ સફળ સેમિનાર પછી, હવે સુરતમાં 3,350 કપલ્સનો ઐતિહાસિક ગ્રાન્ડ ફિનાલે!
+            પતિ-પત્ની વચ્ચે ઊંડો પ્રેમ, અખૂટ વિશ્વાસ અને મધુર સંવાદ કેળવવા માટેનો વિશિષ્ટ સેમિનાર led by <strong>Mr. Manish Vaghasiya</strong>. ગુજરાતના 6 મોટા શહેરોમાં 23+ સફળ સેમિનાર પછી, હવે સુરતમાં ઐતિહાસિક વર્લ્ડ રેકોર્ડ ગ્રાન્ડ ફિનાલે!
           </p>
 
           {/* Host Audio Greeting Capsule */}

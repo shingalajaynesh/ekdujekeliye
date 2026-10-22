@@ -141,9 +141,9 @@ export function CoupleConnectionQuizSection() {
       bg: 'bg-amber-50',
       border: 'border-amber-200',
       descriptionGu:
-        'તમે બંને એકબીજાને ખૂબ પ્રેમ અને આદર આપો છો. સુરતમાં યોજાનાર ૩,૩૫૦ કપલ્સના ઐતિહાસિક વર્લ્ડ રેકોર્ડ ગ્રાન્ડ ફિનાલેમાં ભાગ લઈને તમારા પ્રેમને એક યાદગાર જીવનભરની ભેટ આપો!',
+        'તમે બંને એકબીજાને ખૂબ પ્રેમ અને આદર આપો છો. સુરતમાં યોજાનાર ઐતિહાસિક વર્લ્ડ રેકોર્ડ ગ્રાન્ડ ફિનાલેમાં ભાગ લઈને તમારા પ્રેમને એક યાદગાર જીવનભરની ભેટ આપો!',
       descriptionEn:
-        'You share exceptional understanding. Join 3,350 couples at our historic World Record Grand Finale to celebrate and elevate your partnership to a lifetime milestone.'
+        'You share exceptional understanding. Join us at our historic World Record Grand Finale to celebrate and elevate your partnership to a lifetime milestone.'
     };
   } else if (scorePercent <= 50) {
     harmonyCategory = {
