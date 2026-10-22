@@ -68,9 +68,16 @@ export function PublicTrackingPage({ code: propCode }: PublicTrackingPageProps) 
     return () => clearInterval(interval);
   }, [fetchStats]);
 
+  const isFreeSeat = Boolean(partner?.isFreeSeat || partner?.paymentMode === 'FREE_SEAT');
+  const isCashQuota = !isFreeSeat && Boolean(partner?.isCashQuota || partner?.paymentMode === 'CASH_QUOTA');
+
   const registrationUrl = typeof window !== 'undefined' && partner
-    ? `${window.location.origin}/event/${partner.programId}?ref=${encodeURIComponent(partner.code)}&tier=${encodeURIComponent(partner.targetZoneId || 'zone-heartbeat')}`
-    : `https://www.ekdujekeliye.in/event/prog-25oct-mega-seminar-2026?ref=${encodeURIComponent(code)}&tier=zone-heartbeat`;
+    ? (isFreeSeat
+        ? `${window.location.origin}/free-pass?code=${encodeURIComponent(partner.code)}`
+        : partner.registrationUrl || `${window.location.origin}/event/${partner.programId}?ref=${encodeURIComponent(partner.code)}&tier=${encodeURIComponent(partner.targetZoneId || 'zone-heartbeat')}`)
+    : (partner?.isFreeSeat
+        ? `https://www.ekdujekeliye.in/free-pass?code=${encodeURIComponent(code)}`
+        : `https://www.ekdujekeliye.in/event/prog-25oct-mega-seminar-2026?ref=${encodeURIComponent(code)}&tier=zone-heartbeat`);
 
   const trackUrl = typeof window !== 'undefined'
     ? `${window.location.origin}/track/${encodeURIComponent(partner?.code || code)}`
@@ -78,7 +85,7 @@ export function PublicTrackingPage({ code: propCode }: PublicTrackingPageProps) 
 
   const copyLink = () => {
     navigator.clipboard.writeText(registrationUrl);
-    toast.success('સ્પેશિયલ રજીસ્ટ્રેશન લિંક કૉપિ થઈ ગઈ!', { icon: '🔗' });
+    toast.success(isFreeSeat ? '૧૦૦% ફ્રી પાસ લિંક કૉપિ થઈ ગઈ!' : 'સ્પેશિયલ રજીસ્ટ્રેશન લિંક કૉપિ થઈ ગઈ!', { icon: '🔗' });
   };
 
   const copyTrackLink = () => {
@@ -88,21 +95,20 @@ export function PublicTrackingPage({ code: propCode }: PublicTrackingPageProps) 
 
   const [searchQuery, setSearchQuery] = useState('');
 
-  const isCashQuota = Boolean(partner?.isCashQuota || partner?.paymentMode === 'CASH_QUOTA');
-
   const shareOnWhatsApp = () => {
     if (!partner) return;
-    const isCash = Boolean(partner.isCashQuota || partner.paymentMode === 'CASH_QUOTA');
-    const text = isCash
-      ? `નમસ્તે! હું ${partner.name} (Team 100).\n\nએક દુજે કે લિયે વિશ્વ રેકોર્ડ કપલ સેમિનાર (25 Oct 2026, સુરત) માટે મારી ખાસ ${partner.targetZoneName || 'હાર્ટબીટ'} પાસ (₹${partner.targetPrice || 999}) લિંક:\n${registrationUrl}\n\nઆ લિંક દ્વારા તમારું અધિકૃત કપલ રજીસ્ટ્રેશન તાત્કાલિક કન્ફર્મ કરો.`
-      : `નમસ્તે! હું ${partner.name}.\n\nએક દુજે કે લિયે વિશ્વ રેકોર્ડ કપલ સેમિનાર (25 Oct 2026, સુરત) માટે મારી ખાસ ${partner.targetZoneName || 'હાર્ટબીટ'} પાસ (₹${partner.targetPrice || 999}) લિંક:\n${registrationUrl}\n\nઆ લિંક દ્વારા તમારું ઓનલાઇન રજીસ્ટ્રેશન કન્ફર્મ કરો.`;
+    const text = isFreeSeat
+      ? `નમસ્તે! હું ${partner.name}.\n\nએક દુજે કે લિયે વિશ્વ રેકોર્ડ કપલ સેમિનાર (25 Oct 2026, સુરત) માટે મારી ખાસ ફ્રી કોમ્પ્લીમેન્ટરી ${partner.targetZoneName || 'હાર્ટબીટ'} પાસ (100% Free Pass) લિંક:\n${registrationUrl}\n\nઆ લિંક દ્વારા તમારો ફ્રી કપલ પાસ તાત્કાલિક મેળવો.`
+      : (isCashQuota
+          ? `નમસ્તે! હું ${partner.name} (Team 100).\n\nએક દુજે કે લિયે વિશ્વ રેકોર્ડ કપલ સેમિનાર (25 Oct 2026, સુરત) માટે મારી ખાસ ${partner.targetZoneName || 'હાર્ટબીટ'} પાસ (₹${partner.targetPrice || 999}) લિંક:\n${registrationUrl}\n\nઆ લિંક દ્વારા તમારું અધિકૃત કપલ રજીસ્ટ્રેશન તાત્કાલિક કન્ફર્મ કરો.`
+          : `નમસ્તે! હું ${partner.name}.\n\nએક દુજે કે લિયે વિશ્વ રેકોર્ડ કપલ સેમિનાર (25 Oct 2026, સુરત) માટે મારી ખાસ ${partner.targetZoneName || 'હાર્ટબીટ'} પાસ (₹${partner.targetPrice || 999}) લિંક:\n${registrationUrl}\n\nઆ લિંક દ્વારા તમારું ઓનલાઇન રજીસ્ટ્રેશન કન્ફર્મ કરો.`);
     const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
     window.open(url, '_blank');
   };
 
   const shareTrackOnWhatsApp = () => {
     if (!partner) return;
-    const text = `નમસ્તે! હું ${partner.name}.\n\nએક દુજે કે લિયે વિશ્વ રેકોર્ડ કપલ સેમિનાર (25 Oct 2026, સુરત) માં અત્યાર સુધી કેટલા કપલ્સ નોંધાયા તેનું લાઈવ પબ્લિક સ્કોરબોર્ડ જુઓ:\n📊 ${trackUrl}\n\nકપલ રજીસ્ટ્રેશન કરવા માટે ખાસ લિંક:\n👉 ${registrationUrl}`;
+    const text = `નમસ્તે! હું ${partner.name}.\n\nએક દુજે કે લિયે વિશ્વ રેકોર્ડ કપલ સેમિનાર (25 Oct 2026, સુરત) માં અત્યાર સુધી કેટલા કપલ્સ નોંધાયા તેનું લાઈવ પબ્લિક સ્કોરબોર્ડ જુઓ:\n📊 ${trackUrl}\n\n${isFreeSeat ? 'ફ્રી પાસ મેળવવા માટે ખાસ લિંક:' : 'કપલ રજીસ્ટ્રેશન કરવા માટે ખાસ લિંક:'}\n👉 ${registrationUrl}`;
     const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
     window.open(url, '_blank');
   };
@@ -223,7 +229,12 @@ export function PublicTrackingPage({ code: propCode }: PublicTrackingPageProps) 
             </span>
           </div>
 
-          {isCashQuota ? (
+          {isFreeSeat ? (
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-50 border border-purple-200 text-purple-800 text-[11px] font-bold">
+              <SparklesIcon className="w-3.5 h-3.5 text-purple-600" />
+              100% Free Complimentary Guest / VIP Pass (સંપૂર્ણ ફ્રી પાસ)
+            </div>
+          ) : isCashQuota ? (
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold">
               <CheckCircle2Icon className="w-3.5 h-3.5 text-emerald-600" />
               Team 100 Authorized Quota (અધિકૃત ટીમ 100 ક્વોટા)
@@ -290,10 +301,14 @@ export function PublicTrackingPage({ code: propCode }: PublicTrackingPageProps) 
               </span>
             </div>
             <div className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight pt-1 font-mono">
-              ₹{partner.targetPrice || 999}
+              {isFreeSeat ? (
+                <span className="text-emerald-700">100% FREE</span>
+              ) : (
+                `₹${partner.targetPrice || 999}`
+              )}
             </div>
             <span className="text-[11px] font-bold text-slate-600 block truncate pt-1">
-              {partner.targetZoneName || 'હાર્ટબીટ પાસ'}
+              {partner.targetZoneName || 'હાર્ટબીટ પાસ'} {isFreeSeat && `(₹${partner.targetPrice || 999} Value)`}
             </span>
           </div>
 
@@ -304,20 +319,20 @@ export function PublicTrackingPage({ code: propCode }: PublicTrackingPageProps) 
                 Payment Mode
               </span>
               <span className={`w-8 h-8 rounded-xl border flex items-center justify-center font-bold ${
-                isCashQuota ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-blue-50 text-blue-700 border-blue-200'
+                isFreeSeat ? 'bg-purple-50 text-purple-700 border-purple-200' : (isCashQuota ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-blue-50 text-blue-700 border-blue-200')
               }`}>
-                {isCashQuota ? <AwardIcon className="w-4 h-4 text-emerald-700" /> : <ShieldCheckIcon className="w-4 h-4 text-blue-700" />}
+                {isFreeSeat ? <SparklesIcon className="w-4 h-4 text-purple-700" /> : (isCashQuota ? <AwardIcon className="w-4 h-4 text-emerald-700" /> : <ShieldCheckIcon className="w-4 h-4 text-blue-700" />)}
               </span>
             </div>
             <div className={`text-xl sm:text-2xl font-black tracking-tight pt-1 ${
-              isCashQuota ? 'text-emerald-800' : 'text-blue-800'
+              isFreeSeat ? 'text-purple-800' : (isCashQuota ? 'text-emerald-800' : 'text-blue-800')
             }`}>
-              {isCashQuota ? 'Cash Quota (રોકડ ક્વોટા)' : 'Razorpay Online'}
+              {isFreeSeat ? '100% Free Pass' : (isCashQuota ? 'Cash Quota (રોકડ ક્વોટા)' : 'Razorpay Online')}
             </div>
             <span className={`text-[11px] font-bold block pt-1 ${
-              isCashQuota ? 'text-emerald-700' : 'text-blue-700'
+              isFreeSeat ? 'text-purple-700' : (isCashQuota ? 'text-emerald-700' : 'text-blue-700')
             }`}>
-              {isCashQuota ? 'Team 100 Authorized • 100% Confirmed Pass' : '100% Instant Digital Pass'}
+              {isFreeSeat ? 'No Payment Required • Direct Pass' : (isCashQuota ? 'Team 100 Authorized • 100% Confirmed Pass' : '100% Instant Digital Pass')}
             </span>
           </div>
         </div>
@@ -370,16 +385,18 @@ export function PublicTrackingPage({ code: propCode }: PublicTrackingPageProps) 
             <div className="space-y-1">
               <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="text-sm sm:text-base font-black text-slate-900">
-                  સ્પેશિયલ રજીસ્ટ્રેશન ફોર્મ લિંક
+                  {isFreeSeat ? '૧૦૦% ફ્રી પાસ લિંક (Complimentary Pass)' : 'સ્પેશિયલ રજીસ્ટ્રેશન ફોર્મ લિંક'}
                 </h3>
                 <span className="text-[10px] font-extrabold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.2 rounded-full font-mono">
                   Code: {partner.code}
                 </span>
               </div>
               <p className="text-xs text-slate-500 leading-relaxed font-medium">
-                {isCashQuota
-                  ? <>કપલ્સ સીધા <strong>{partner.targetZoneName || 'હાર્ટબીટ પાસ (₹999)'}</strong> માં {partner.name} ના અધિકૃત રોકડ ક્વોટા હેઠળ રજીસ્ટ્રેશન કરશે.</>
-                  : <>કપલ્સ સીધા <strong>{partner.targetZoneName || 'હાર્ટબીટ પાસ (₹999)'}</strong> માં Razorpay દ્વારા ઓનલાઇન રજીસ્ટ્રેશન કરશે.</>}
+                {isFreeSeat
+                  ? <>કપલ્સ સીધા <strong>{partner.targetZoneName || 'હાર્ટબીટ પાસ (₹999)'}</strong> માં {partner.name} ના કોમ્પ્લીમેન્ટરી ક્વોટા હેઠળ ૧૦૦% ફ્રી પાસ મેળવશે.</>
+                  : isCashQuota
+                    ? <>કપલ્સ સીધા <strong>{partner.targetZoneName || 'હાર્ટબીટ પાસ (₹999)'}</strong> માં {partner.name} ના અધિકૃત રોકડ ક્વોટા હેઠળ રજીસ્ટ્રેશન કરશે.</>
+                    : <>કપલ્સ સીધા <strong>{partner.targetZoneName || 'હાર્ટબીટ પાસ (₹999)'}</strong> માં Razorpay દ્વારા ઓનલાઇન રજીસ્ટ્રેશન કરશે.</>}
               </p>
             </div>
 
@@ -415,9 +432,9 @@ export function PublicTrackingPage({ code: propCode }: PublicTrackingPageProps) 
         <div>
           <Link
             href={registrationUrl}
-            className="w-full py-3.5 bg-rose-700 hover:bg-rose-800 active:scale-[0.99] text-white font-extrabold text-xs sm:text-sm uppercase tracking-wider rounded-xl transition shadow-xs flex items-center justify-center gap-2"
+            className={`w-full py-3.5 ${isFreeSeat ? 'bg-purple-700 hover:bg-purple-800' : 'bg-rose-700 hover:bg-rose-800'} active:scale-[0.99] text-white font-extrabold text-xs sm:text-sm uppercase tracking-wider rounded-xl transition shadow-xs flex items-center justify-center gap-2`}
           >
-            <span>Register Couple Pass via {partner.name}&apos;s Link &rarr;</span>
+            <span>{isFreeSeat ? `Claim 100% Free Couple Pass via ${partner.name}'s Link \u2192` : `Register Couple Pass via ${partner.name}'s Link \u2192`}</span>
             <ArrowRightIcon className="w-4 h-4" />
           </Link>
         </div>

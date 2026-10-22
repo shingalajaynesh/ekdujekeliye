@@ -95,6 +95,7 @@ interface RegistrationFormProps {
     targetZoneId?: string;
     targetZoneName?: string;
     targetPrice?: number;
+    allowedTiers?: string[];
     paymentMode?: string;
   } | null;
   referralCode?: string;
@@ -262,25 +263,39 @@ function MegaEventRegistrationForm({
 }: RegistrationFormProps) {
   // Check if opened via ambassador / tracking link / specific tier link
   const isDirectTierMode = useMemo(() => {
+    // If tracking link has multiple allowed tiers, allow couple to choose between them
+    if (trackingLinkInfo?.allowedTiers && trackingLinkInfo.allowedTiers.length > 1) {
+      return false;
+    }
     if (typeof window !== 'undefined') {
       const urlParams = new URLSearchParams(window.location.search);
-      if (urlParams.get('tier') || urlParams.get('ref') || urlParams.get('promo') || urlParams.get('referrer') || urlParams.get('referral')) {
+      if (urlParams.get('tier')) {
         return true;
       }
     }
-    return Boolean(referralCode || ambassadorInfo || trackingLinkInfo);
+    // Single-tier tracking link is locked to its single tier
+    if (trackingLinkInfo && (!trackingLinkInfo.allowedTiers || trackingLinkInfo.allowedTiers.length <= 1)) {
+      return true;
+    }
+    if (ambassadorInfo) {
+      const activeTiers = (ambassadorInfo as any).activeTiers;
+      if (Array.isArray(activeTiers) && activeTiers.length === 1) {
+        return true;
+      }
+    }
+    return false;
   }, [referralCode, ambassadorInfo, trackingLinkInfo]);
 
   // Step State: 'tier' (Step 1) or 'details' (Step 2)
   const [step, setStep] = useState<'tier' | 'details'>(() => {
     if (typeof window !== 'undefined') {
       const urlParams = new URLSearchParams(window.location.search);
-      if (urlParams.get('tier') || urlParams.get('ref') || urlParams.get('promo')) return 'details';
+      if (urlParams.get('tier')) return 'details';
     }
-    return referralCode || ambassadorInfo || trackingLinkInfo ? 'details' : 'tier';
+    return 'tier';
   });
 
-  // Lock funnel step to 'details' immediately if link is for an ambassador or specific tier
+  // Lock funnel step to 'details' immediately if link is for an ambassador or single locked tier
   useEffect(() => {
     if (isDirectTierMode) {
       setStep('details');
@@ -327,6 +342,15 @@ function MegaEventRegistrationForm({
 
   // If a specific tier is locked via URL or ambassador referral link, restrict to only that tier
   const displayZones = useMemo(() => {
+    // 1. If tracking link specifies allowedTiers, restrict to only those tiers
+    if (trackingLinkInfo?.allowedTiers && Array.isArray(trackingLinkInfo.allowedTiers) && trackingLinkInfo.allowedTiers.length > 0) {
+      const allowed = cleanZones.filter(z =>
+        trackingLinkInfo.allowedTiers!.includes(z.id) ||
+        (z.id.includes('heartbeat') && trackingLinkInfo.allowedTiers!.some((t: string) => t.includes('heartbeat')))
+      );
+      if (allowed.length > 0) return allowed;
+    }
+
     if (typeof window !== 'undefined') {
       const urlParams = new URLSearchParams(window.location.search);
       const tierParam = (urlParams.get('tier') || '').trim();
@@ -348,7 +372,7 @@ function MegaEventRegistrationForm({
       if (allowed.length > 0) return allowed;
     }
     return cleanZones;
-  }, [cleanZones, ambassadorInfo]);
+  }, [cleanZones, ambassadorInfo, trackingLinkInfo]);
 
   // Determine active zone object and effective pricing
   const selectedZoneObj = useMemo(() => {
@@ -368,15 +392,16 @@ function MegaEventRegistrationForm({
   const effectiveTierName = selectedZoneObj ? selectedZoneObj.name.split('—')[0].split('-')[0].trim() : 'Selected Pass';
 
   const goToDetails = () => {
-    if (!selectedZoneId && cleanZones.length > 0 && setSelectedZoneId) {
+    if (!selectedZoneId && displayZones && displayZones.length > 0 && setSelectedZoneId) {
+      const poolToUse = displayZones;
+      const isHeartbeatAllowed = poolToUse.some(z => z.id === 'zone-heartbeat' || z.price === 999);
       const isAmbassador = Boolean(ambassadorInfo || trackingLinkInfo);
-      const publicDefault = cleanZones.find((z) => (z.id === 'zone-warm-hug' || z.price === 1499) && (z.bookedCouples || 0) < (z.capacity || 9999))
-        || cleanZones.find((z) => z.id !== 'zone-heartbeat' && (z.bookedCouples || 0) < (z.capacity || 9999))
-        || cleanZones[0];
-      const ambassadorDefault = cleanZones.find((z) => (z.id === 'zone-heartbeat' || z.price === 999) && (z.bookedCouples || 0) < (z.capacity || 9999))
-        || publicDefault;
-      const baseAvailable = isAmbassador ? ambassadorDefault : publicDefault;
-      if (baseAvailable) setSelectedZoneId(baseAvailable.id);
+      const defaultZone = (isAmbassador && isHeartbeatAllowed)
+        ? poolToUse.find((z) => (z.id === 'zone-heartbeat' || z.price === 999) && (z.bookedCouples || 0) < (z.capacity || 9999))
+        : (poolToUse.find((z) => (z.id === 'zone-warm-hug' || z.price === 1499) && (z.bookedCouples || 0) < (z.capacity || 9999))
+            || poolToUse.find((z) => z.id !== 'zone-heartbeat' && (z.bookedCouples || 0) < (z.capacity || 9999))
+            || poolToUse[0]);
+      if (defaultZone) setSelectedZoneId(defaultZone.id);
     }
     setStep('details');
     if (typeof window !== 'undefined') {
@@ -485,7 +510,9 @@ function MegaEventRegistrationForm({
                 તમને <span className="text-rose-700 underline font-black">{trackingLinkInfo.name}</span> તરફથી વિશેષ ઓનલાઇન આમંત્રણ મળ્યું છે!
               </p>
               <p className="text-[11px] text-stone-600 font-medium">
-                અધિકૃત ટ્રેકિંગ લિંક દ્વારા હાર્ટબીટ પાસ (₹{trackingLinkInfo.targetPrice || 999}) ઓનલાઇન કન્ફર્મ કરો.
+                {trackingLinkInfo.allowedTiers && trackingLinkInfo.allowedTiers.length > 1
+                  ? 'અધિકૃત પાર્ટનર લિંક દ્વારા તમારા મનપસંદ પાસ પસંદ કરીને ઓનલાઇન રજીસ્ટ્રેશન કન્ફર્મ કરો.'
+                  : `અધિકૃત ટ્રેકિંગ લિંક દ્વારા ${trackingLinkInfo.targetZoneName || 'હાર્ટબીટ પાસ'} (₹${trackingLinkInfo.targetPrice || 999}) ઓનલાઇન કન્ફર્મ કરો.`}
               </p>
             </div>
           </div>
@@ -576,7 +603,7 @@ function MegaEventRegistrationForm({
               zones={displayZones}
               selectedZoneId={selectedZoneId}
               onSelectZone={(zoneId) => setSelectedZoneId?.(zoneId)}
-              isAmbassador={Boolean(ambassadorInfo)}
+              isAmbassador={Boolean(ambassadorInfo || trackingLinkInfo)}
             />
           )}
 
@@ -585,7 +612,7 @@ function MegaEventRegistrationForm({
             <div className={`grid gap-5 items-stretch ${displayZones.length === 1 ? 'grid-cols-1 max-w-xl mx-auto' : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'}`}>
               {displayZones.map((zone) => {
                 const isSelected = selectedZoneId === zone.id || (zone.id === 'zone-heartbeat' && selectedZoneId?.startsWith('zone-heartbeat'));
-                const isAmbassador = Boolean(ambassadorInfo);
+                const isAmbassador = Boolean(ambassadorInfo || trackingLinkInfo);
                 const isHeartbeatZone = zone.id === 'zone-heartbeat' || zone.id.includes('heartbeat') || zone.price === 999;
                 const isPublicHeartbeatLocked = !isAmbassador && isHeartbeatZone;
                 const isFull = isPublicHeartbeatLocked || Boolean(zone.capacity && (zone.bookedCouples || 0) >= zone.capacity);

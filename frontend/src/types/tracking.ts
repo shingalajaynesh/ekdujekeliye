@@ -8,6 +8,7 @@ export interface TrackingLink {
   targetZoneId: string;
   targetZoneName?: string;
   targetPrice: number;
+  allowedTiers?: string[];
   paymentMode: 'ONLINE_ONLY';
   status: 'ACTIVE' | 'INACTIVE';
   clickCount: number;
@@ -57,8 +58,12 @@ export interface PublicTrackingPartner {
   targetZoneId: string;
   targetZoneName: string;
   targetPrice: number;
-  paymentMode: 'ONLINE_ONLY' | 'CASH_QUOTA' | string;
+  allowedTiers?: string[];
+  paymentMode: 'ONLINE_ONLY' | 'CASH_QUOTA' | 'FREE_SEAT' | string;
   isCashQuota?: boolean;
+  isFreeSeat?: boolean;
+  freePassUrl?: string | null;
+  registrationUrl?: string;
   confirmedCount: number;
   quota?: number | null;
   remainingSeats?: number | null;
@@ -74,6 +79,7 @@ export interface ResolvedTrackingInfo {
   targetZoneId: string;
   targetZoneName: string;
   targetPrice: number;
+  allowedTiers?: string[];
   paymentMode: 'ONLINE_ONLY';
   programId: string;
 }

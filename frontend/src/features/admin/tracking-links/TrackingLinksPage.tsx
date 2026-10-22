@@ -19,10 +19,19 @@ import {
   SearchIcon,
   XIcon,
   EyeIcon,
-  PhoneIcon
+  PhoneIcon,
+  EditIcon
 } from '../../../components/Icons';
 import { trackingLinkApi } from '../../../services/admin/trackingLinkApi';
 import { TrackingLink, TrackingLinkStats, TrackingRegistrationItem } from '../../../types/tracking';
+
+const CANONICAL_MEGA_TIERS = [
+  { id: 'zone-forever-love', name: 'Forever Love', price: 4999, label: 'Forever Love (₹4,999)' },
+  { id: 'zone-beloved', name: 'Beloved', price: 3499, label: 'Beloved (₹3,499)' },
+  { id: 'zone-pure-love', name: 'Pure Love', price: 2999, label: 'Pure Love (₹2,999)' },
+  { id: 'zone-warm-hug', name: 'Warm Hug', price: 1499, label: 'Warm Hug (₹1,499)' },
+  { id: 'zone-heartbeat', name: 'Heartbeat', price: 999, label: 'Heartbeat Pass (₹999)' }
+];
 
 export function TrackingLinksPage() {
   const { selectedProgramId: globalProgramId } = useAdmin();
@@ -38,14 +47,25 @@ export function TrackingLinksPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Modals state
+  // Modals state (Create)
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [newName, setNewName] = useState('');
   const [newCode, setNewCode] = useState('');
   const [newPhone, setNewPhone] = useState('');
   const [newTargetZoneId, setNewTargetZoneId] = useState('zone-heartbeat');
+  const [newAllowedTiers, setNewAllowedTiers] = useState<string[]>(['zone-heartbeat']);
   const [newNotes, setNewNotes] = useState('');
+
+  // Modals state (Edit)
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editingLink, setEditingLink] = useState<TrackingLink | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editStatus, setEditStatus] = useState<'ACTIVE' | 'INACTIVE'>('ACTIVE');
+  const [editAllowedTiers, setEditAllowedTiers] = useState<string[]>(['zone-heartbeat']);
+  const [editNotes, setEditNotes] = useState('');
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
 
   // View registrations modal
   const [selectedLinkForRegistrations, setSelectedLinkForRegistrations] = useState<TrackingLink | null>(null);
@@ -98,11 +118,13 @@ export function TrackingLinksPage() {
 
     setIsCreating(true);
     try {
+      const tiersToSave = newAllowedTiers.length > 0 ? newAllowedTiers : [newTargetZoneId || 'zone-heartbeat'];
       const res = await trackingLinkApi.createLink({
         name: newName.trim(),
         code: cleanCode,
         phone: newPhone.trim(),
-        targetZoneId: newTargetZoneId,
+        targetZoneId: tiersToSave[0],
+        allowedTiers: tiersToSave,
         programId: selectedProgramId && selectedProgramId !== 'all' ? selectedProgramId : 'prog-25oct-mega-seminar-2026',
         notes: newNotes.trim()
       });
@@ -114,12 +136,63 @@ export function TrackingLinksPage() {
         setNewCode('');
         setNewPhone('');
         setNewNotes('');
+        setNewAllowedTiers(['zone-heartbeat']);
         fetchLinks(true);
       }
     } catch (err: any) {
       toast.error(err.message || 'લિંક બનાવવામાં નિષ્ફળતા આવી');
     } finally {
       setIsCreating(false);
+    }
+  };
+
+  // Open Edit Modal
+  const handleOpenEditModal = (link: TrackingLink) => {
+    setEditingLink(link);
+    setEditName(link.name || '');
+    setEditPhone(link.phone || '');
+    setEditStatus(link.status || 'ACTIVE');
+    setEditAllowedTiers(
+      link.allowedTiers && link.allowedTiers.length > 0
+        ? link.allowedTiers
+        : [link.targetZoneId || 'zone-heartbeat']
+    );
+    setEditNotes(link.notes || '');
+    setIsEditModalOpen(true);
+  };
+
+  // Save Edit Link
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingLink) return;
+    if (!editName.trim()) {
+      toast.error('કૃપા કરીને પાર્ટનરનું નામ દાખલ કરો');
+      return;
+    }
+    if (editAllowedTiers.length === 0) {
+      toast.error('ઓછામાં ઓછી એક બેઠક શ્રેણી પસંદ કરો');
+      return;
+    }
+    setIsSavingEdit(true);
+    try {
+      const res = await trackingLinkApi.updateLink(editingLink._id, {
+        name: editName.trim(),
+        phone: editPhone.trim(),
+        status: editStatus,
+        allowedTiers: editAllowedTiers,
+        targetZoneId: editAllowedTiers[0],
+        notes: editNotes.trim()
+      });
+      if (res.success) {
+        toast.success(`ટ્રેકિંગ લિંક "${editingLink.code}" સફળતાપૂર્વક અપડેટ થઈ ગઈ!`);
+        setIsEditModalOpen(false);
+        setEditingLink(null);
+        fetchLinks(true);
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'અપડેટ કરવામાં ભૂલ આવી');
+    } finally {
+      setIsSavingEdit(false);
     }
   };
 
@@ -170,9 +243,13 @@ export function TrackingLinksPage() {
   };
 
   // Helper links
-  const getRegistrationUrl = (code: string, zoneId = 'zone-heartbeat') => {
+  const getRegistrationUrl = (code: string, allowedTiers?: string[], zoneId = 'zone-heartbeat') => {
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://www.ekdujekeliye.in';
-    return `${origin}/event/prog-25oct-mega-seminar-2026?ref=${encodeURIComponent(code)}&tier=${encodeURIComponent(zoneId)}`;
+    if (allowedTiers && allowedTiers.length > 1) {
+      return `${origin}/event/prog-25oct-mega-seminar-2026?ref=${encodeURIComponent(code)}`;
+    }
+    const singleTier = allowedTiers?.[0] || zoneId || 'zone-heartbeat';
+    return `${origin}/event/prog-25oct-mega-seminar-2026?ref=${encodeURIComponent(code)}&tier=${encodeURIComponent(singleTier)}`;
   };
 
   const getPublicTrackUrl = (code: string) => {
@@ -188,8 +265,18 @@ export function TrackingLinksPage() {
   };
 
   const shareOnWhatsApp = (link: TrackingLink) => {
-    const regUrl = getRegistrationUrl(link.code, link.targetZoneId);
-    const text = `નમસ્તે! હું ${link.name}.\n\nએક દુજે કે લિયે વિશ્વ રેકોર્ડ કપલ સેમિનાર (25 Oct, સુરત) માટે મારી ખાસ ${link.targetZoneName || 'હાર્ટબીટ'} પાસ (₹${link.targetPrice || 999}) લિંક:\n${regUrl}\n\nઆ લિંક દ્વારા તમારું ઓનલાઇન રજીસ્ટ્રેશન કન્ફર્મ કરો. (ઓનલાઇન પેમેન્ટ ફક્ત Razorpay દ્વારા માન્ય છે)`;
+    const regUrl = getRegistrationUrl(link.code, link.allowedTiers, link.targetZoneId);
+    let tierText = '';
+    if (link.allowedTiers && link.allowedTiers.length > 1) {
+      const tierNames = link.allowedTiers.map(id => {
+        const t = CANONICAL_MEGA_TIERS.find(ct => ct.id === id);
+        return t ? `${t.name} (₹${t.price.toLocaleString('en-IN')})` : id;
+      }).join(', ');
+      tierText = `\nઉપલબ્ધ બેઠક શ્રેણીઓ: ${tierNames}`;
+    } else {
+      tierText = `\n${link.targetZoneName || 'હાર્ટબીટ'} પાસ (₹${(link.targetPrice || 999).toLocaleString('en-IN')})`;
+    }
+    const text = `નમસ્તે! હું ${link.name}.\n\nએક દુજે કે લિયે વિશ્વ રેકોર્ડ કપલ સેમિનાર (25 Oct, સુરત) માટે મારી ખાસ પાર્ટનર લિંક:\n${regUrl}\n${tierText}\n\nઆ લિંક દ્વારા તમારું ઓનલાઇન રજીસ્ટ્રેશન કન્ફર્મ કરો. (ઓનલાઇન પેમેન્ટ ફક્ત Razorpay દ્વારા માન્ય છે)`;
     const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
     window.open(waUrl, '_blank');
   };
@@ -378,7 +465,7 @@ export function TrackingLinksPage() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredLinks.map(link => {
-                  const regUrl = getRegistrationUrl(link.code, link.targetZoneId);
+                  const regUrl = getRegistrationUrl(link.code, link.allowedTiers, link.targetZoneId);
                   const trackUrl = getPublicTrackUrl(link.code);
 
                   return (
@@ -404,10 +491,33 @@ export function TrackingLinksPage() {
 
                       {/* Tier & Payment Mode */}
                       <td className="py-4 px-4 align-top">
-                        <div className="space-y-1">
-                          <span className="font-bold text-slate-800 block">
-                            {link.targetZoneName || 'Heartbeat'} (₹{link.targetPrice || 999})
-                          </span>
+                        <div className="space-y-1.5 max-w-xs">
+                          {link.allowedTiers && link.allowedTiers.length > 1 ? (
+                            <>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-extrabold text-slate-900 text-xs">
+                                  {link.allowedTiers.length} Tiers Allowed:
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap gap-1">
+                                {link.allowedTiers.map(tierId => {
+                                  const tierObj = CANONICAL_MEGA_TIERS.find(t => t.id === tierId);
+                                  return (
+                                    <span
+                                      key={tierId}
+                                      className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-800 border border-slate-200"
+                                    >
+                                      {tierObj ? `${tierObj.name} (₹${tierObj.price.toLocaleString('en-IN')})` : tierId}
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                            </>
+                          ) : (
+                            <span className="font-bold text-slate-800 block">
+                              {link.targetZoneName || 'Heartbeat'} (₹{(link.targetPrice || 999).toLocaleString('en-IN')})
+                            </span>
+                          )}
                           <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
                             <ShieldCheckIcon className="w-3 h-3 text-emerald-600" />
                             Razorpay Online Only
@@ -516,6 +626,14 @@ export function TrackingLinksPage() {
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             type="button"
+                            onClick={() => handleOpenEditModal(link)}
+                            className="p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition cursor-pointer border border-transparent hover:border-slate-200"
+                            title="લિંક એડિટ કરો (Edit Link)"
+                          >
+                            <EditIcon className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => handleViewRegistrations(link)}
                             className="p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition cursor-pointer border border-transparent hover:border-slate-200"
                             title="રજીસ્ટ્રેશન વિગતો જુઓ"
@@ -610,18 +728,69 @@ export function TrackingLinksPage() {
                 />
               </div>
 
-              {/* Target Seating Tier */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-800">Seating Tier (બેઠક શ્રેણી)</label>
-                <select
-                  value={newTargetZoneId}
-                  onChange={e => setNewTargetZoneId(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-rose-500 focus:bg-white cursor-pointer"
-                >
-                  <option value="zone-heartbeat">Heartbeat Pass (હાર્ટબીટ પાસ) — ₹999</option>
-                  <option value="zone-warm-hug">Warm Hug Pass — ₹1,499</option>
-                  <option value="zone-royal-circle">Royal Circle Pass — ₹1,999</option>
-                </select>
+              {/* Target Seating Tiers (Multi-Select) */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-slate-800">
+                    Seating Tiers / બેઠક શ્રેણીઓ <span className="text-rose-600">*</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (newAllowedTiers.length === CANONICAL_MEGA_TIERS.length) {
+                        setNewAllowedTiers(['zone-heartbeat']);
+                      } else {
+                        setNewAllowedTiers(CANONICAL_MEGA_TIERS.map(t => t.id));
+                      }
+                    }}
+                    className="text-[10px] font-bold text-rose-700 hover:underline cursor-pointer"
+                  >
+                    {newAllowedTiers.length === CANONICAL_MEGA_TIERS.length ? 'Reset (Heartbeat Only)' : 'Select All 5 Tiers'}
+                  </button>
+                </div>
+                <div className="space-y-1.5 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                  {CANONICAL_MEGA_TIERS.map(tier => {
+                    const isChecked = newAllowedTiers.includes(tier.id);
+                    return (
+                      <label
+                        key={tier.id}
+                        className={`flex items-center justify-between p-2 rounded-lg text-xs cursor-pointer transition border ${
+                          isChecked
+                            ? 'bg-rose-50/70 border-rose-200 text-rose-950 font-bold'
+                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100/60'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => {
+                              if (isChecked) {
+                                if (newAllowedTiers.length === 1) {
+                                  toast.error('ઓછામાં ઓછી એક બેઠક શ્રેણી પસંદ કરવી જરૂરી છે');
+                                  return;
+                                }
+                                setNewAllowedTiers(prev => prev.filter(id => id !== tier.id));
+                              } else {
+                                setNewAllowedTiers(prev => [...prev, tier.id]);
+                              }
+                            }}
+                            className="rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer"
+                          />
+                          <span>{tier.name}</span>
+                        </div>
+                        <span className="font-mono font-extrabold text-slate-900">
+                          ₹{tier.price.toLocaleString('en-IN')}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+                <span className="text-[10px] text-slate-500 block">
+                  {newAllowedTiers.length > 1
+                    ? `આ લિંક પરથી યુગલ પસંદ કરેલ ${newAllowedTiers.length} શ્રેણીઓમાંથી કોઈપણ પસંદ કરી શકશે.`
+                    : 'આ લિંક પર ફક્ત આ એક જ શ્રેણી દેખાશે.'}
+                </span>
               </div>
 
               {/* Strict Notice */}
@@ -760,6 +929,169 @@ export function TrackingLinksPage() {
                 બંધ કરો
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* EDIT TRACKING LINK MODAL */}
+      {isEditModalOpen && editingLink && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-2xl border border-slate-200 relative">
+            <div className="flex items-center justify-between pb-3.5 border-b border-slate-200">
+              <div className="space-y-0.5">
+                <h3 className="text-base font-black text-slate-900">Edit Tracking Link</h3>
+                <p className="text-xs text-slate-500">
+                  ટ્રેકિંગ લિંક &bull; <span className="font-mono font-bold text-rose-700">{editingLink.code}</span>
+                </p>
+              </div>
+              <button
+                onClick={() => {
+                  setIsEditModalOpen(false);
+                  setEditingLink(null);
+                }}
+                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg transition cursor-pointer"
+              >
+                <XIcon className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEdit} className="space-y-4">
+              {/* Partner Name */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-800">
+                  Partner / Associate Name (પાર્ટનરનું નામ) <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editName}
+                  onChange={e => setEditName(e.target.value)}
+                  placeholder="Partner Name"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-rose-500 focus:bg-white transition"
+                />
+              </div>
+
+              {/* Status & Phone */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-800">Status (સ્ટેટસ)</label>
+                  <select
+                    value={editStatus}
+                    onChange={e => setEditStatus(e.target.value as 'ACTIVE' | 'INACTIVE')}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-rose-500 focus:bg-white cursor-pointer"
+                  >
+                    <option value="ACTIVE">ACTIVE (સક્રિય)</option>
+                    <option value="INACTIVE">INACTIVE (નિષ્ક્રિય)</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-800">WhatsApp Mobile</label>
+                  <input
+                    type="tel"
+                    value={editPhone}
+                    onChange={e => setEditPhone(e.target.value)}
+                    placeholder="Mobile Number"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-rose-500 focus:bg-white transition"
+                  />
+                </div>
+              </div>
+
+              {/* Allowed Seating Tiers (Multi-Select) */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-slate-800">
+                    Allowed Seating Tiers / ઉપલબ્ધ બેઠક શ્રેણીઓ <span className="text-rose-600">*</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (editAllowedTiers.length === CANONICAL_MEGA_TIERS.length) {
+                        setEditAllowedTiers(['zone-heartbeat']);
+                      } else {
+                        setEditAllowedTiers(CANONICAL_MEGA_TIERS.map(t => t.id));
+                      }
+                    }}
+                    className="text-[10px] font-bold text-rose-700 hover:underline cursor-pointer"
+                  >
+                    {editAllowedTiers.length === CANONICAL_MEGA_TIERS.length ? 'Reset (Heartbeat Only)' : 'Select All 5 Tiers'}
+                  </button>
+                </div>
+                <div className="space-y-1.5 bg-slate-50 p-2.5 rounded-xl border border-slate-200 max-h-48 overflow-y-auto">
+                  {CANONICAL_MEGA_TIERS.map(tier => {
+                    const isChecked = editAllowedTiers.includes(tier.id);
+                    return (
+                      <label
+                        key={tier.id}
+                        className={`flex items-center justify-between p-2 rounded-lg text-xs cursor-pointer transition border ${
+                          isChecked
+                            ? 'bg-rose-50/70 border-rose-200 text-rose-950 font-bold'
+                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100/60'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => {
+                              if (isChecked) {
+                                if (editAllowedTiers.length === 1) {
+                                  toast.error('ઓછામાં ઓછી એક બેઠક શ્રેણી પસંદ કરવી જરૂરી છે');
+                                  return;
+                                }
+                                setEditAllowedTiers(prev => prev.filter(id => id !== tier.id));
+                              } else {
+                                setEditAllowedTiers(prev => [...prev, tier.id]);
+                              }
+                            }}
+                            className="rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer"
+                          />
+                          <span>{tier.name}</span>
+                        </div>
+                        <span className="font-mono font-extrabold text-slate-900">
+                          ₹{tier.price.toLocaleString('en-IN')}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+                <span className="text-[10px] text-slate-500 block">
+                  આ લિંક પરથી ફક્ત પસંદ કરેલ {editAllowedTiers.length} બેઠક શ્રેણી(ઓ) જ રજીસ્ટ્રેશન માટે ખુલ્લી રહેશે.
+                </span>
+              </div>
+
+              {/* Notes */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-800">Notes (નોંધ)</label>
+                <input
+                  type="text"
+                  value={editNotes}
+                  onChange={e => setEditNotes(e.target.value)}
+                  placeholder="Notes..."
+                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-rose-500"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsEditModalOpen(false);
+                    setEditingLink(null);
+                  }}
+                  className="px-4 py-2.5 border border-slate-300 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                >
+                  રદ કરો
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingEdit}
+                  className="px-5 py-2.5 bg-rose-700 hover:bg-rose-800 text-white font-extrabold text-xs rounded-xl transition shadow-xs cursor-pointer disabled:opacity-50"
+                >
+                  {isSavingEdit ? 'સેવ થઈ રહ્યું છે...' : 'અપડેટ કરો (Save Changes)'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

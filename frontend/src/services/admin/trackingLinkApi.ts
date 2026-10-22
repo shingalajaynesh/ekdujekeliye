@@ -53,6 +53,7 @@ export const trackingLinkApi = {
     phone?: string;
     programId?: string;
     targetZoneId?: string;
+    allowedTiers?: string[];
     notes?: string;
   }): Promise<SingleTrackingLinkApiResponse> {
     return apiClient<SingleTrackingLinkApiResponse>('/api/admin/tracking-links', {
@@ -74,6 +75,7 @@ export const trackingLinkApi = {
       status?: 'ACTIVE' | 'INACTIVE';
       notes?: string;
       targetZoneId?: string;
+      allowedTiers?: string[];
     }
   ): Promise<SingleTrackingLinkApiResponse> {
     return apiClient<SingleTrackingLinkApiResponse>(`/api/admin/tracking-links/${id}`, {

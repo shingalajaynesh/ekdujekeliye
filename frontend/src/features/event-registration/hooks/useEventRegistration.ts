@@ -86,6 +86,7 @@ export function useEventRegistration() {
     targetZoneId: string;
     targetZoneName: string;
     targetPrice: number;
+    allowedTiers?: string[];
     paymentMode: 'ONLINE_ONLY';
   } | null>(null);
 
@@ -152,6 +153,10 @@ export function useEventRegistration() {
       fetch(`${API_BASE_URL}/api/public/tracking/resolve?code=${encodeURIComponent(ref)}`)
         .then((res) => res.json())
         .then((trackData) => {
+          if (trackData.success && trackData.isFreeSeat && trackData.redirectUrl) {
+            window.location.replace(trackData.redirectUrl);
+            return;
+          }
           if (trackData.success && trackData.isTrackingLink && trackData.trackingLink) {
             setTrackingLinkInfo(trackData.trackingLink);
             setAmbassadorInfo(null);
@@ -164,6 +169,10 @@ export function useEventRegistration() {
             return fetch(`${API_BASE_URL}/api/team100/ambassador/${encodeURIComponent(ref)}`)
               .then((res) => res.json())
               .then((data) => {
+                if (data.success && data.isFreeSeat && data.redirectUrl) {
+                  window.location.replace(data.redirectUrl);
+                  return;
+                }
                 if (data.success && data.ambassador) {
                   setAmbassadorInfo(data.ambassador);
                   setAmbassadorError(null);

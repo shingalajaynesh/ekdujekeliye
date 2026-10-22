@@ -194,7 +194,7 @@ export function IndoorStadiumMap({
     const config = TIER_CONFIGS[tierKey];
     const zone = tierZoneMap[tierKey];
     const isLocked = !isAmbassador && tierKey === 'heartbeat';
-    const isFull = isLocked || Boolean(zone?.capacity && (zone?.bookedCouples || 0) >= (zone?.capacity || 0));
+    const isFull = !zone || isLocked || Boolean(zone?.capacity && (zone?.bookedCouples || 0) >= (zone?.capacity || 0));
 
     return {
       fill: isFull ? '#94A3B8' : (customFill || config.solidFill),
@@ -237,8 +237,8 @@ export function IndoorStadiumMap({
               <span className="text-xs sm:text-sm font-black text-stone-900 truncate">
                 {displayZone?.name || displayConfig.defaultName}
               </span>
-              <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${!isAmbassador && displayTierKey === 'heartbeat' ? 'bg-rose-50 text-rose-800 border-rose-200' : `${displayConfig.badgeBg} ${displayConfig.badgeText} ${displayConfig.badgeBorder}`}`}>
-                {!isAmbassador && displayTierKey === 'heartbeat' ? '🔒 Housefull / Team 100 Exclusive' : (displayZone?.badge || displayConfig.defaultBadge)}
+              <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${!displayZone ? 'bg-stone-100 text-stone-500 border-stone-200' : (!isAmbassador && displayTierKey === 'heartbeat' ? 'bg-rose-50 text-rose-800 border-rose-200' : `${displayConfig.badgeBg} ${displayConfig.badgeText} ${displayConfig.badgeBorder}`)}`}>
+                {!displayZone ? '🔒 Not Available in this Link' : (!isAmbassador && displayTierKey === 'heartbeat' ? '🔒 Housefull / Team 100 Exclusive' : (displayZone?.badge || displayConfig.defaultBadge))}
               </span>
             </div>
             <div className="text-[11px] text-stone-600 font-bold">
