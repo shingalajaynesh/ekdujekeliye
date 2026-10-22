@@ -27,6 +27,7 @@ import { InfluencersPage } from './influencers/InfluencersPage';
 import { BioLinksManagerPage } from './bio-links/BioLinksManagerPage';
 import { EventCardsManagerPage } from './event-cards/EventCardsManagerPage';
 import { OrganizerAgreementsPage } from './organizer-agreements/OrganizerAgreementsPage';
+import { FreeSeatsPage } from './free-seats/FreeSeatsPage';
 import { BatchExportModal } from '../admin/reports/BatchExportModal';
 import { settingsApi } from '../../services/admin/settingsApi';
 import { apiClient } from '../../services/apiClient';
@@ -326,6 +327,11 @@ const SuperAdminAppContent = () => {
       {visitedSections.has('tracking_links') && (
         <div className={activeSection === 'tracking_links' ? 'block' : 'hidden'}>
           <TrackingLinksPage />
+        </div>
+      )}
+      {visitedSections.has('free_seats') && (
+        <div className={activeSection === 'free_seats' ? 'block' : 'hidden'}>
+          <FreeSeatsPage />
         </div>
       )}
       {visitedSections.has('finance') && (

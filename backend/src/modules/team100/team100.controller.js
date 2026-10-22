@@ -2,6 +2,7 @@ import { Team100Member } from '../../models/Team100Member.js';
 import { Event } from '../../models/Event.js';
 import { Registration } from '../../models/Registration.js';
 import { PromoCode } from '../../models/PromoCode.js';
+import { FreeSeatLink } from '../../models/FreeSeatLink.js';
 import { promoService } from '../payments/promo.service.js';
 import { resolveModelsForEvent, getOct25Database } from '../../db/megaEventDb.js';
 
@@ -796,8 +797,48 @@ export const getAmbassadorByCode = async (req, res) => {
       ]
     }).lean();
 
+    // Check if code was transferred to or created as a Free Seat Link
+    let freeSeat = null;
+    try {
+      freeSeat = await FreeSeatLink.findOne({
+        $or: [
+          { code: cleanCode.toLowerCase() },
+          { code: aliasCode.toLowerCase() },
+          { code: cleanCode },
+          { code: aliasCode }
+        ],
+        status: 'ACTIVE'
+      }).lean();
+    } catch (_) {}
+
+    if (freeSeat) {
+      return res.json({
+        success: true,
+        isFreeSeat: true,
+        redirectUrl: `/free-pass?code=${encodeURIComponent(freeSeat.code)}`,
+        ambassador: {
+          id: freeSeat._id,
+          name: freeSeat.name,
+          referralCode: freeSeat.code.toUpperCase(),
+          programId: freeSeat.programId,
+          allocatedSeats: freeSeat.maxSeats,
+          registeredCount: freeSeat.usedSeats || 0,
+          remainingSeats: Math.max(0, (freeSeat.maxSeats || 20) - (freeSeat.usedSeats || 0)),
+          isHousefull: (freeSeat.usedSeats || 0) >= (freeSeat.maxSeats || 20),
+          isOpen: (freeSeat.usedSeats || 0) < (freeSeat.maxSeats || 20),
+          status: 'ACTIVE',
+          isFreeSeat: true,
+          freePassUrl: `/free-pass?code=${encodeURIComponent(freeSeat.code)}`
+        }
+      });
+    }
+
     if (!member) {
       return res.status(404).json({ error: 'Ambassador not found.' });
+    }
+
+    if (member.status === 'TRANSFERRED') {
+      return res.status(404).json({ error: 'This ambassador link has been transferred to a dedicated free tier.' });
     }
 
     const healedPromoCodes = await healAndSyncMemberTiers(member);

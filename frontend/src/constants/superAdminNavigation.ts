@@ -52,6 +52,12 @@ export const SUPER_ADMIN_NAVIGATION: SuperAdminNavItem[] = [
     iconName: 'LinkIcon'
   },
   {
+    id: 'free_seats',
+    label: 'Free Seats Links',
+    gujaratiLabel: 'ફ્રી સીટ્સ (ગેસ્ટ & ઇન્ફ્લુએન્સર)',
+    iconName: 'SparklesIcon'
+  },
+  {
     id: 'finance',
     label: 'Finance & Revenue',
     iconName: 'DollarSignIcon'

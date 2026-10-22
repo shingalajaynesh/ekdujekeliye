@@ -28,6 +28,7 @@ import { eventCardPublicRouter, eventCardAdminRouter } from '../modules/event-ca
 import { team100PublicRouter, team100AdminRouter } from '../modules/team100/team100.routes.js';
 import { organizerAgreementPublicRouter, organizerAgreementAdminRouter } from '../modules/organizer-agreement/organizerAgreement.routes.js';
 import { trackingPublicRouter, trackingAdminRouter } from '../modules/tracking/tracking.routes.js';
+import { freeSeatPublicRouter, freeSeatAdminRouter } from '../modules/free-seats/freeSeatLink.routes.js';
 
 // Legacy Routes & Backward-Compatible Aliases
 import { legacyRouter } from './legacy.routes.js';
@@ -67,6 +68,11 @@ rootRouter.use('/api/admin/team100', team100AdminRouter);
 rootRouter.use('/api/public/tracking', trackingPublicRouter);
 rootRouter.use('/api/admin/tracking-links', trackingAdminRouter);
 rootRouter.use('/api/super-admin/tracking-links', trackingAdminRouter);
+
+// Free Seats & Complimentary Links (Influencer 2999, Guest 2999, Guest Custom Tier)
+rootRouter.use('/api/free-seats', freeSeatPublicRouter);
+rootRouter.use('/api/admin/free-seats', freeSeatAdminRouter);
+rootRouter.use('/api/super-admin/free-seats', freeSeatAdminRouter);
 
 // Registrations & Inquiries
 rootRouter.use('/api/submissions', registrationRouter);

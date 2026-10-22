@@ -3,6 +3,7 @@ import { EventSchema, Event } from '../models/Event.js';
 import { RegistrationSchema, Registration } from '../models/Registration.js';
 import { PaymentSchema, Payment } from '../models/Payment.js';
 import { PromoCodeSchema, PromoCode } from '../models/PromoCode.js';
+import { FreeSeatLinkSchema, FreeSeatLink } from '../models/FreeSeatLink.js';
 import { env } from '../config/env.js';
 
 /**
@@ -43,7 +44,8 @@ export function getOct25Database(customDbName = null) {
     Event: connection.models.Program || connection.model('Program', EventSchema),
     Registration: registrationModel,
     Payment: connection.models.Payment || connection.model('Payment', PaymentSchema),
-    PromoCode: connection.models.PromoCode || connection.model('PromoCode', PromoCodeSchema)
+    PromoCode: connection.models.PromoCode || connection.model('PromoCode', PromoCodeSchema),
+    FreeSeatLink: connection.models.FreeSeatLink || connection.model('FreeSeatLink', FreeSeatLinkSchema)
   };
 }
 
