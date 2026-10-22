@@ -1573,15 +1573,9 @@ export const updateSubmission = async (req, res) => {
   const updateData = { ...req.body };
   try {
     const cleanInquiryId = inquiryId.trim().toUpperCase();
-    let isOct25 = false;
-    let existing = await Registration.findOne({
-      $or: [
-        { inquiryId: cleanInquiryId, isDeleted: { $ne: true } },
-        { inquiryId: inquiryId.trim(), isDeleted: { $ne: true } },
-        { inquiryId: cleanInquiryId }
-      ]
-    });
-    if (!existing) {
+    let isOct25 = cleanInquiryId.startsWith('EKDL-') || cleanInquiryId.startsWith('EK25-');
+    let existing = null;
+    if (isOct25) {
       try {
         existing = await getOct25Database().Registration.findOne({
           $or: [
@@ -1590,10 +1584,34 @@ export const updateSubmission = async (req, res) => {
             { inquiryId: cleanInquiryId }
           ]
         });
-        if (existing) isOct25 = true;
       } catch {}
     }
+
+    if (!existing) {
+      existing = await Registration.findOne({
+        $or: [
+          { inquiryId: cleanInquiryId, isDeleted: { $ne: true } },
+          { inquiryId: inquiryId.trim(), isDeleted: { $ne: true } },
+          { inquiryId: cleanInquiryId }
+        ]
+      });
+      if (!existing && !isOct25) {
+        try {
+          existing = await getOct25Database().Registration.findOne({
+            $or: [
+              { inquiryId: cleanInquiryId, isDeleted: { $ne: true } },
+              { inquiryId: inquiryId.trim(), isDeleted: { $ne: true } },
+              { inquiryId: cleanInquiryId }
+            ]
+          });
+          if (existing) isOct25 = true;
+        } catch {}
+      }
+    }
     if (!existing) return res.status(404).json({ error: 'Submission not found.' });
+    if (existing.programId === 'prog-25oct-mega-seminar-2026' || existing.programDate === '25-10-2026' || existing.inquiryId?.startsWith('EKDL-')) {
+      isOct25 = true;
+    }
 
     let isEventTransferred = false;
     let targetEventObj = null;
@@ -1775,6 +1793,7 @@ export const updateSubmission = async (req, res) => {
           r2Provider.putObject({ bucket: r2Provider.privateBucket, key: largeKey, body: largeBuf, contentType: 'image/webp', cacheControl: 'private, max-age=3600, no-transform' })
         ]);
 
+        const publicPhotoUrl = r2Provider.getPublicUrl(normalKey);
         updateData.mediaProvider = 'R2';
         updateData.r2Media = {
           status: 'R2_PRIMARY',
@@ -1784,50 +1803,48 @@ export const updateSubmission = async (req, res) => {
           thumbKey,
           normalKey,
           largeKey,
+          thumbUrl: publicPhotoUrl,
+          normalUrl: publicPhotoUrl,
+          largeUrl: publicPhotoUrl,
           verifiedAt: new Date()
         };
+        updateData.couplePhoto = `/api/media/${existing.inquiryId}/couple-photo?preset=normal`;
+        updateData.photoThumbnailUrl = `/api/media/${existing.inquiryId}/couple-photo?preset=thumb`;
         updateData.invitationHash = null;
         updateData.invitationCardUrl = null;
         if (existing.frameExportStatus === 'EXPORTED') {
           updateData.frameExportStatus = 'MODIFIED';
         }
-
+      } catch (uploadErr) {
+        console.error(`[updateSubmission] Direct private R2 upload failed for ${existing.inquiryId}, falling back to storage upload:`, uploadErr.message);
         try {
-          const base64Data = `data:${couplePhotoFile.mimetype};base64,${couplePhotoFile.buffer.toString('base64')}`;
+          const base64Data = `data:${couplePhotoFile.mimetype || 'image/jpeg'};base64,${couplePhotoFile.buffer.toString('base64')}`;
           const couplePhotoUrl = await storageService.upload({
             data: base64Data,
             folder: 'couplePhotos',
             filename: `${existing.inquiryId}_couple`
           });
           updateData.couplePhoto = couplePhotoUrl;
-        } catch (_) {
-          updateData.couplePhoto = `/api/media/${existing.inquiryId}/couple-photo?preset=normal`;
-        }
-      } catch (uploadErr) {
-        console.error(`[updateSubmission] Direct private R2 upload failed for ${existing.inquiryId}, falling back:`, uploadErr.message);
-        const base64Data = `data:${couplePhotoFile.mimetype};base64,${couplePhotoFile.buffer.toString('base64')}`;
-        const couplePhotoUrl = await storageService.upload({
-          data: base64Data,
-          folder: 'couplePhotos',
-          filename: `${existing.inquiryId}_couple`
-        });
-        updateData.couplePhoto = couplePhotoUrl;
-        const rawKey = couplePhotoUrl.replace(/^https?:\/\/[^/]+\//, '');
-        updateData.mediaProvider = 'R2';
-        updateData.r2Media = {
-          status: 'R2_PRIMARY',
-          bucket: r2Provider.publicBucket,
-          isPrivate: false,
-          key: rawKey,
-          thumbKey: rawKey,
-          normalKey: rawKey,
-          largeKey: rawKey,
-          verifiedAt: new Date()
-        };
-        updateData.invitationHash = null;
-        updateData.invitationCardUrl = null;
-        if (existing.frameExportStatus === 'EXPORTED') {
-          updateData.frameExportStatus = 'MODIFIED';
+          updateData.photoThumbnailUrl = couplePhotoUrl;
+          const rawKey = couplePhotoUrl.replace(/^https?:\/\/[^/]+\//, '');
+          updateData.mediaProvider = 'R2';
+          updateData.r2Media = {
+            status: 'R2_PRIMARY',
+            bucket: r2Provider.publicBucket,
+            isPrivate: false,
+            key: rawKey,
+            thumbKey: rawKey,
+            normalKey: rawKey,
+            largeKey: rawKey,
+            verifiedAt: new Date()
+          };
+          updateData.invitationHash = null;
+          updateData.invitationCardUrl = null;
+          if (existing.frameExportStatus === 'EXPORTED') {
+            updateData.frameExportStatus = 'MODIFIED';
+          }
+        } catch (fallbackErr) {
+          console.error(`[updateSubmission] Fallback storage upload failed for ${existing.inquiryId}:`, fallbackErr.message);
         }
       }
     } else if (updateData.couplePhoto && updateData.couplePhoto !== existing.couplePhoto) {
@@ -1871,8 +1888,23 @@ export const updateSubmission = async (req, res) => {
       { returnDocument: 'after' }
     );
 
+    // If TargetRegModel is Oct25, mirror changes to primary Registration if it exists there
+    if (TargetRegModel !== Registration) {
+      try {
+        await Registration.findOneAndUpdate(
+          { inquiryId: existing.inquiryId },
+          mongoUpdate
+        );
+      } catch (mirrorErr) {
+        console.warn(`[updateSubmission] Notice: primary db mirror failed for ${existing.inquiryId}:`, mirrorErr.message);
+      }
+    }
+
     invalidateRegistrationMediaCache(existing.inquiryId);
-    if (updated?.inquiryId) invalidateRegistrationMediaCache(updated.inquiryId);
+    if (updated?.inquiryId) {
+      invalidateRegistrationMediaCache(updated.inquiryId);
+      warmRegistrationMediaCache([updated.toObject ? updated.toObject() : updated]);
+    }
     clearSubmissionsCache();
 
     if (newPhotoUploaded && updated) {

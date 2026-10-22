@@ -11,6 +11,7 @@ import {
   AlertTriangleIcon
 } from '../../../components/Icons';
 import { formatToDDMMYYYY } from '../../../utils/dateFormat';
+import { compressImage } from '@/features/event-registration/utils/imageCompression';
 import toast from 'react-hot-toast';
 
 interface AddRegistrationModalProps {
@@ -52,22 +53,35 @@ export const AddRegistrationModal: React.FC<AddRegistrationModalProps> = ({
     submission: Submission;
   } | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [compressingPhoto, setCompressingPhoto] = useState(false);
 
   const cleanPhone = phoneNumber.replace(/\D/g, '').slice(-10);
 
-  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
-      setCouplePhoto(file);
-      const reader = new FileReader();
-      reader.onload = () => setPhotoPreview(reader.result as string);
-      reader.readAsDataURL(file);
+      if (!file.type.startsWith('image/')) {
+        toast.error('Please select an image file (JPG, PNG, WEBP).');
+        return;
+      }
+      setPhotoPreview(URL.createObjectURL(file));
+
+      try {
+        setCompressingPhoto(true);
+        const compressed = await compressImage(file, 1200, 1200, 0.82);
+        setCouplePhoto(compressed);
+      } catch (err) {
+        setCouplePhoto(file);
+      } finally {
+        setCompressingPhoto(false);
+      }
     }
   };
 
   const removePhoto = () => {
     setCouplePhoto(null);
     setPhotoPreview(null);
+    setCompressingPhoto(false);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -531,7 +545,7 @@ https://www.ekdujekeliye.in/invitation/${createdResult.inquiryId}
               <div className="pt-2">
                 <button
                   type="submit"
-                  disabled={submitting || cleanPhone.length !== 10}
+                  disabled={submitting || compressingPhoto || cleanPhone.length !== 10}
                   className="w-full py-3 bg-rose-700 hover:bg-rose-800 disabled:opacity-50 text-white font-black text-xs sm:text-sm rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98"
                 >
                   {submitting ? (
@@ -539,6 +553,8 @@ https://www.ekdujekeliye.in/invitation/${createdResult.inquiryId}
                       <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                       <span>Creating Registration...</span>
                     </>
+                  ) : compressingPhoto ? (
+                    <span>Optimizing Photo...</span>
                   ) : (
                     <span>+ Add Registration</span>
                   )}

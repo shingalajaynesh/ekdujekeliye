@@ -7,6 +7,7 @@ import { API_BASE_URL } from '@/config';
 import { CheckCircleIcon, AlertTriangleIcon, CameraIcon } from '@/components/Icons';
 import { resolveDisplayImageUrl } from '@/utils/mediaPresets';
 import { trackPhotoUploadComplete } from '@/utils/analytics';
+import { compressImage } from '@/features/event-registration/utils/imageCompression';
 
 export default function CouplePhotoUploadPage() {
   const params = useParams();
@@ -19,6 +20,8 @@ export default function CouplePhotoUploadPage() {
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [compressing, setCompressing] = useState(false);
+  const [photoInfo, setPhotoInfo] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadSuccess, setUploadSuccess] = useState(false);
 
@@ -45,7 +48,7 @@ export default function CouplePhotoUploadPage() {
     fetchRegistration();
   }, [inquiryId]);
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -54,13 +57,27 @@ export default function CouplePhotoUploadPage() {
       return;
     }
 
-    if (file.size > 15 * 1024 * 1024) {
-      alert('ફોટોની સાઈઝ 15MB થી વધુ છે. કૃપા કરીને નાનો ફોટો પસંદ કરો.');
+    if (file.size > 25 * 1024 * 1024) {
+      alert('ફોટોની સાઈઝ 25MB થી વધુ છે. કૃપા કરીને નાનો ફોટો પસંદ કરો.');
       return;
     }
 
-    setSelectedFile(file);
     setPreviewUrl(URL.createObjectURL(file));
+
+    try {
+      setCompressing(true);
+      const compressed = await compressImage(file, 1200, 1200, 0.82);
+      setSelectedFile(compressed);
+      const originalMb = (file.size / (1024 * 1024)).toFixed(1);
+      const compressedKb = Math.round(compressed.size / 1024);
+      setPhotoInfo(`${compressedKb} KB (optimized from ${originalMb} MB)`);
+    } catch (err) {
+      console.warn('Canvas compression fallback:', err);
+      setSelectedFile(file);
+      setPhotoInfo(`${Math.round(file.size / 1024)} KB`);
+    } finally {
+      setCompressing(false);
+    }
   };
 
   const handleUpload = async () => {
@@ -254,6 +271,17 @@ export default function CouplePhotoUploadPage() {
                       {previewUrl ? 'બીજો ફોટો પસંદ કરો' : 'ફોટો પસંદ કરો (Gallery / Camera)'}
                     </div>
                   </label>
+
+                  {compressing && (
+                    <p className="text-[11px] font-bold text-amber-700 animate-pulse mt-2">
+                      ⚡ ફોટો પ્રોસેસ અને ઓપ્ટિમાઇઝ થઈ રહ્યો છે...
+                    </p>
+                  )}
+                  {!compressing && photoInfo && (
+                    <p className="text-[11px] font-bold text-emerald-700 mt-2">
+                      ✓ ફોટો તૈયાર ({photoInfo})
+                    </p>
+                  )}
                 </div>
 
                 {error && (
@@ -266,9 +294,9 @@ export default function CouplePhotoUploadPage() {
                 <button
                   type="button"
                   onClick={handleUpload}
-                  disabled={!selectedFile || uploading}
+                  disabled={!selectedFile || uploading || compressing}
                   className={`w-full py-3 px-4 rounded-xl font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 ${
-                    !selectedFile || uploading
+                    !selectedFile || uploading || compressing
                       ? 'bg-stone-200 text-stone-400 cursor-not-allowed'
                       : 'bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white cursor-pointer hover:shadow-lg'
                   }`}
@@ -278,6 +306,8 @@ export default function CouplePhotoUploadPage() {
                       <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                       <span>અપલોડ થઈ રહ્યો છે...</span>
                     </>
+                  ) : compressing ? (
+                    <span>ફોટો પ્રોસેસ થઈ રહ્યો છે...</span>
                   ) : (
                     <span>ફોટો સબમિટ કરો →</span>
                   )}

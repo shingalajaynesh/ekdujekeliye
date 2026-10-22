@@ -1,3 +1,5 @@
+import crypto from 'crypto';
+import sharp from 'sharp';
 import { registrationService } from './registration.service.js';
 import { Registration } from '../../models/Registration.js';
 import { MediaArchive } from '../../models/MediaArchive.js';
@@ -5,6 +7,10 @@ import { mediaService } from '../media/media.service.js';
 import { clearSubmissionsCache } from './registration.controller.js';
 import { getOct25Database } from '../../db/megaEventDb.js';
 import { storageService } from '../../services/storage.service.js';
+import { r2Provider } from '../../integrations/r2/r2.provider.js';
+import { warmRegistrationMediaCache, invalidateRegistrationMediaCache } from '../media/media.controller.js';
+import { eventService } from '../events/event.service.js';
+import { invitationCardService } from '../../services/invitationCard.service.js';
 import { createSessionToken } from '../auth/auth.service.js';
 import { qrPassService } from '../passes/qrPass.service.js';
 import { env } from '../../config/env.js';
@@ -236,16 +242,9 @@ export const uploadCouplePhotoPublic = async (req, res) => {
     if (!inquiryId) return res.status(400).json({ error: 'Inquiry ID is required.' });
     const cleanInquiryId = inquiryId.trim().toUpperCase();
 
-    let isOct25 = false;
-    let existing = await Registration.findOne({
-      $or: [
-        { inquiryId: cleanInquiryId, isDeleted: { $ne: true } },
-        { inquiryId: inquiryId.trim(), isDeleted: { $ne: true } },
-        { inquiryId: cleanInquiryId }
-      ]
-    });
-
-    if (!existing) {
+    let isOct25 = cleanInquiryId.startsWith('EKDL-') || cleanInquiryId.startsWith('EK25-');
+    let existing = null;
+    if (isOct25) {
       try {
         existing = await getOct25Database().Registration.findOne({
           $or: [
@@ -254,26 +253,111 @@ export const uploadCouplePhotoPublic = async (req, res) => {
             { inquiryId: cleanInquiryId }
           ]
         });
-        if (existing) isOct25 = true;
       } catch {}
     }
 
+    if (!existing) {
+      existing = await Registration.findOne({
+        $or: [
+          { inquiryId: cleanInquiryId, isDeleted: { $ne: true } },
+          { inquiryId: inquiryId.trim(), isDeleted: { $ne: true } },
+          { inquiryId: cleanInquiryId }
+        ]
+      });
+      if (!existing && !isOct25) {
+        try {
+          existing = await getOct25Database().Registration.findOne({
+            $or: [
+              { inquiryId: cleanInquiryId, isDeleted: { $ne: true } },
+              { inquiryId: inquiryId.trim(), isDeleted: { $ne: true } },
+              { inquiryId: cleanInquiryId }
+            ]
+          });
+          if (existing) isOct25 = true;
+        } catch {}
+      }
+    }
+
     if (!existing) return res.status(404).json({ error: 'Registration not found.' });
+    if (existing.programId === 'prog-25oct-mega-seminar-2026' || existing.programDate === '25-10-2026' || existing.inquiryId?.startsWith('EKDL-')) {
+      isOct25 = true;
+    }
 
     const couplePhotoFile = req.files && req.files['couplePhoto'] ? req.files['couplePhoto'][0] : null;
     if (!couplePhotoFile) {
       return res.status(400).json({ error: 'Please select a couple photo to upload.' });
     }
 
-    const base64Data = `data:${couplePhotoFile.mimetype};base64,${couplePhotoFile.buffer.toString('base64')}`;
-    const couplePhotoUrl = await storageService.upload({
-      data: base64Data,
-      folder: 'couplePhotos',
-      filename: `${existing.inquiryId}_couple`
-    });
+    let photoNormalUrl = `/api/media/${existing.inquiryId}/couple-photo?preset=normal`;
+    let photoThumbUrl = `/api/media/${existing.inquiryId}/couple-photo?preset=thumb`;
 
-    existing.couplePhoto = couplePhotoUrl;
-    existing.photoThumbnailUrl = couplePhotoUrl;
+    try {
+      const opaqueMediaId = crypto.randomBytes(16).toString('hex');
+      const eventKey = existing.programId?.startsWith('prog-')
+        ? (existing.inquiryId.split('-')[0] || 'EK06')
+        : (existing.programId || 'EK06');
+      const baseKey = `prod/events/${eventKey}/registrations/${existing.inquiryId}/couple/${opaqueMediaId}`;
+      const thumbKey = `${baseKey}/thumb.webp`;
+      const normalKey = `${baseKey}/normal.webp`;
+      const largeKey = `${baseKey}/large.webp`;
+
+      const [thumbBuf, normBuf, largeBuf] = await Promise.all([
+        sharp(couplePhotoFile.buffer).rotate().resize(240, null, { withoutEnlargement: true }).webp({ quality: 80, effort: 4 }).toBuffer(),
+        sharp(couplePhotoFile.buffer).rotate().resize(720, null, { withoutEnlargement: true }).webp({ quality: 82, effort: 4 }).toBuffer(),
+        sharp(couplePhotoFile.buffer).rotate().resize(1200, null, { withoutEnlargement: true }).webp({ quality: 85, effort: 4 }).toBuffer()
+      ]);
+
+      await Promise.all([
+        r2Provider.putObject({ bucket: r2Provider.privateBucket, key: thumbKey, body: thumbBuf, contentType: 'image/webp', cacheControl: 'private, max-age=3600, no-transform' }),
+        r2Provider.putObject({ bucket: r2Provider.privateBucket, key: normalKey, body: normBuf, contentType: 'image/webp', cacheControl: 'private, max-age=3600, no-transform' }),
+        r2Provider.putObject({ bucket: r2Provider.privateBucket, key: largeKey, body: largeBuf, contentType: 'image/webp', cacheControl: 'private, max-age=3600, no-transform' })
+      ]);
+
+      const publicPhotoUrl = r2Provider.getPublicUrl(normalKey);
+      existing.mediaProvider = 'R2';
+      existing.r2Media = {
+        status: 'R2_PRIMARY',
+        bucket: r2Provider.privateBucket,
+        isPrivate: true,
+        key: normalKey,
+        thumbKey,
+        normalKey,
+        largeKey,
+        thumbUrl: publicPhotoUrl,
+        normalUrl: publicPhotoUrl,
+        largeUrl: publicPhotoUrl,
+        verifiedAt: new Date()
+      };
+      existing.couplePhoto = photoNormalUrl;
+      existing.photoThumbnailUrl = photoThumbUrl;
+    } catch (uploadErr) {
+      console.error(`[uploadCouplePhotoPublic] Private R2 upload failed for ${existing.inquiryId}, falling back to storage:`, uploadErr.message);
+      try {
+        const base64Data = `data:${couplePhotoFile.mimetype || 'image/jpeg'};base64,${couplePhotoFile.buffer.toString('base64')}`;
+        const couplePhotoUrl = await storageService.upload({
+          data: base64Data,
+          folder: 'couplePhotos',
+          filename: `${existing.inquiryId}_couple`
+        });
+        existing.couplePhoto = couplePhotoUrl;
+        existing.photoThumbnailUrl = couplePhotoUrl;
+        const rawKey = couplePhotoUrl.replace(/^https?:\/\/[^/]+\//, '');
+        existing.mediaProvider = 'R2';
+        existing.r2Media = {
+          status: 'R2_PRIMARY',
+          bucket: r2Provider.publicBucket,
+          isPrivate: false,
+          key: rawKey,
+          thumbKey: rawKey,
+          normalKey: rawKey,
+          largeKey: rawKey,
+          verifiedAt: new Date()
+        };
+      } catch (storageErr) {
+        console.error(`[uploadCouplePhotoPublic] Storage upload fallback failed for ${existing.inquiryId}:`, storageErr.message);
+      }
+    }
+
     existing.invitationHash = null;
     existing.invitationCardUrl = null;
     if (existing.frameExportStatus === 'EXPORTED') {
@@ -281,12 +365,45 @@ export const uploadCouplePhotoPublic = async (req, res) => {
     }
     await existing.save();
 
+    if (isOct25) {
+      try {
+        await Registration.updateOne(
+          { inquiryId: existing.inquiryId },
+          {
+            $set: {
+              couplePhoto: existing.couplePhoto,
+              photoThumbnailUrl: existing.photoThumbnailUrl,
+              mediaProvider: existing.mediaProvider,
+              r2Media: existing.r2Media,
+              invitationHash: null,
+              invitationCardUrl: null,
+              frameExportStatus: existing.frameExportStatus
+            }
+          }
+        );
+      } catch (mirrorErr) {
+        console.warn(`[uploadCouplePhotoPublic] Primary mirror notice:`, mirrorErr.message);
+      }
+    }
+
+    invalidateRegistrationMediaCache(existing.inquiryId);
+    warmRegistrationMediaCache([existing.toObject ? existing.toObject() : existing]);
     clearSubmissionsCache();
+
+    Promise.resolve().then(async () => {
+      try {
+        const eventObj = await eventService.getEventBySlug(existing.programId);
+        await invitationCardService.ensureInvitationCard(existing, eventObj);
+      } catch (e) {
+        console.warn(`[uploadCouplePhotoPublic] Card regen notice:`, e.message);
+      }
+    });
 
     return res.status(200).json({
       success: true,
       message: 'Couple photo uploaded successfully.',
-      couplePhoto: couplePhotoUrl,
+      couplePhoto: existing.couplePhoto,
+      photoThumbnailUrl: existing.photoThumbnailUrl,
       inquiryId: existing.inquiryId
     });
   } catch (err) {

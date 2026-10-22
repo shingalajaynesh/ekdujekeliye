@@ -12,6 +12,7 @@ import {
   QrCodeIcon
 } from '../../../components/Icons';
 import { formatToDDMMYYYY } from '../../../utils/dateFormat';
+import { compressImage } from '@/features/event-registration/utils/imageCompression';
 import toast from 'react-hot-toast';
 
 interface EditRegistrationModalProps {
@@ -78,6 +79,8 @@ export const EditRegistrationModal: React.FC<EditRegistrationModalProps> = ({
   const [photoPreview, setPhotoPreview] = useState<string | null>(
     submission.photoThumbnailUrl || submission.couplePhoto || null
   );
+  const [compressingPhoto, setCompressingPhoto] = useState(false);
+  const [photoInfo, setPhotoInfo] = useState<string | null>(null);
 
   const [saving, setSaving] = useState(false);
 
@@ -134,21 +137,41 @@ https://www.ekdujekeliye.in/invitation/${submission.inquiryId}
     return `https://wa.me/91${digits}?text=${encodeURIComponent(text)}`;
   };
 
-
-  const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      if (file.size > 15 * 1024 * 1024) {
-        toast.error('Image is too large. Please select a photo under 15MB.');
+      if (!file.type.startsWith('image/')) {
+        toast.error('Please select an image file (JPG, PNG, WEBP).');
         return;
       }
-      setPhotoFile(file);
+      if (file.size > 20 * 1024 * 1024) {
+        toast.error('Image is too large. Please select a photo under 20MB.');
+        return;
+      }
+
       setPhotoPreview(URL.createObjectURL(file));
+
+      try {
+        setCompressingPhoto(true);
+        const compressed = await compressImage(file, 1200, 1200, 0.82);
+        setPhotoFile(compressed);
+        const originalMb = (file.size / (1024 * 1024)).toFixed(1);
+        const compressedKb = Math.round(compressed.size / 1024);
+        setPhotoInfo(`${compressedKb} KB (optimized from ${originalMb} MB)`);
+      } catch (err) {
+        console.warn('Photo compression fallback:', err);
+        setPhotoFile(file);
+        setPhotoInfo(`${Math.round(file.size / 1024)} KB`);
+      } finally {
+        setCompressingPhoto(false);
+      }
     }
   };
 
   const handleRemoveNewPhoto = () => {
     setPhotoFile(null);
+    setPhotoInfo(null);
+    setCompressingPhoto(false);
     setPhotoPreview(submission.photoThumbnailUrl || submission.couplePhoto || null);
   };
 
@@ -333,9 +356,14 @@ https://www.ekdujekeliye.in/invitation/${submission.inquiryId}
                 <span className="text-[11px] font-bold text-stone-800 uppercase tracking-wider">
                   Couple Photo
                 </span>
-                {photoFile && (
+                {compressingPhoto && (
+                  <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold animate-pulse">
+                    ⚡ Optimizing Photo...
+                  </span>
+                )}
+                {!compressingPhoto && photoFile && (
                   <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-                    New File Selected
+                    ✓ Ready {photoInfo ? `(${photoInfo})` : ''}
                   </span>
                 )}
               </div>
@@ -602,14 +630,16 @@ https://www.ekdujekeliye.in/invitation/${submission.inquiryId}
             </button>
             <button
               type="submit"
-              disabled={saving}
-              className="px-5 py-2.5 bg-rose-700 hover:bg-rose-800 active:bg-rose-900 text-white font-extrabold rounded-xl text-xs shadow-md shadow-rose-700/20 transition-all cursor-pointer flex items-center gap-1.5"
+              disabled={saving || compressingPhoto}
+              className="px-5 py-2.5 bg-rose-700 hover:bg-rose-800 active:bg-rose-900 disabled:opacity-60 text-white font-extrabold rounded-xl text-xs shadow-md shadow-rose-700/20 transition-all cursor-pointer flex items-center gap-1.5"
             >
               {saving ? (
                 <>
                   <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                   <span>Saving...</span>
                 </>
+              ) : compressingPhoto ? (
+                <span>Optimizing Photo...</span>
               ) : (
                 <span>Save Changes</span>
               )}
