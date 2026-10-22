@@ -607,6 +607,19 @@ export class RegistrationService {
             $or: [{ code: targetTrackingRef }, { code: explicitRef }],
             status: 'ACTIVE'
           }).lean();
+
+          if (!trackingLink) {
+            try {
+              const octDb = getOct25Database();
+              const OctTrackingLink = octDb.connection?.models?.TrackingLink || octDb.TrackingLink;
+              if (OctTrackingLink) {
+                trackingLink = await OctTrackingLink.findOne({
+                  $or: [{ code: targetTrackingRef }, { code: explicitRef }],
+                  status: 'ACTIVE'
+                }).lean();
+              }
+            } catch (e) {}
+          }
         }
 
         // 2. Check Team 100 Member (both explicit and promo)
@@ -689,6 +702,11 @@ export class RegistrationService {
         (selectedZone.id?.includes('heartbeat') && allowedTiers.some(t => t.includes('heartbeat')));
       if (!isAllowedTier) {
         throw new Error(`આ ટ્રેકિંગ લિંક (${trackingLink.name}) માટે પસંદ કરેલ બેઠક શ્રેણી (${selectedZone.name || 'Tier'}) માન્ય નથી. કૃપા કરીને આ લિંક પર ઉપલબ્ધ બેઠક શ્રેણી પસંદ કરો.`);
+      }
+
+      // If tracking link specifies an authorized campaign price for this target zone, apply it
+      if (Number(trackingLink.targetPrice) > 0 && (selectedZone.id === trackingLink.targetZoneId || allowedTiers.length === 1)) {
+        amount = Number(trackingLink.targetPrice);
       }
     }
 

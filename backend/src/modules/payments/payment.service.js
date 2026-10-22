@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { razorpayService, getRazorpayKeyId } from '../../integrations/razorpay/razorpay.service.js';
 import { Registration } from '../../models/Registration.js';
+import { TrackingLink } from '../../models/TrackingLink.js';
 import { Event } from '../../models/Event.js';
 import { Payment } from '../../models/Payment.js';
 import { WebhookEvent } from '../../models/WebhookEvent.js';
@@ -52,7 +53,8 @@ export class PaymentService {
     const isOct25 = Boolean(
       cleanInquiryId.startsWith('OCT25') ||
       cleanInquiryId.startsWith('EDKL-25OCT') ||
-      cleanInquiryId.includes('25OCT')
+      cleanInquiryId.includes('25OCT') ||
+      cleanInquiryId.startsWith('EKDL-')
     );
 
     let submission = null;
@@ -88,26 +90,25 @@ export class PaymentService {
       };
     }
 
-    let event = await Event.findOne({
+    const isMegaEvent = isOct25 || submission.programId === 'prog-25oct-mega-seminar-2026' || (submission.programId && submission.programId.includes('25oct'));
+    const { Event: TargetEventModel } = resolveModelsForEvent(isMegaEvent ? 'prog-25oct-mega-seminar-2026' : submission.programId);
+
+    let event = await TargetEventModel.findOne({
       $or: [
         { id: submission.programId },
         { slug: submission.programId },
         { date: submission.programDate }
       ]
-    }).lean() || await eventService.getEventBySlug(submission.programId);
+    }).lean();
 
     if (!event) {
-      try {
-        event = await getOct25Database().Event.findOne({
-          $or: [
-            { id: submission.programId },
-            { slug: submission.programId },
-            { date: submission.programDate }
-          ]
-        }).lean();
-      } catch {
-        event = null;
-      }
+      event = await Event.findOne({
+        $or: [
+          { id: submission.programId },
+          { slug: submission.programId },
+          { date: submission.programDate }
+        ]
+      }).lean() || await eventService.getEventBySlug(submission.programId);
     }
 
     if (!event) {
@@ -123,7 +124,30 @@ export class PaymentService {
       zoneId: submission.zoneId
     });
 
-    const amountInr = authoritativeAmount;
+    let amountInr = authoritativeAmount;
+
+    // Server-Authoritative Discount Check for Verified Tracking Campaigns & Promos
+    if (submission.trackingLinkId || submission.trackingLinkCode) {
+      try {
+        const TrackModel = isOct25 ? (getOct25Database().TrackingLink || TrackingLink) : TrackingLink;
+        const query = submission.trackingLinkId
+          ? { _id: submission.trackingLinkId }
+          : { code: submission.trackingLinkCode };
+        const track = await TrackModel.findOne(query).lean() || await TrackingLink.findOne(query).lean();
+        if (track && track.status === 'ACTIVE' && Number(track.targetPrice) > 0) {
+          const allowedTiers = track.allowedTiers && track.allowedTiers.length > 0
+            ? track.allowedTiers
+            : [track.targetZoneId || 'zone-heartbeat'];
+          if (track.targetZoneId === submission.zoneId || allowedTiers.includes(submission.zoneId)) {
+            amountInr = Number(track.targetPrice);
+          }
+        }
+      } catch (trackErr) {
+        console.warn('[PaymentService] Error verifying tracking link discount:', trackErr.message);
+      }
+    } else if (submission.promoCode?.code && submission.payment?.amount && Number(submission.payment.amount) < authoritativeAmount) {
+      amountInr = Number(submission.payment.amount);
+    }
 
     // Guard: Temporary Early Registration Mode (Payment Disabled at Event Level)
     if (event.isPaymentEnabled === false || event.earlyRegistrationMode === true) {

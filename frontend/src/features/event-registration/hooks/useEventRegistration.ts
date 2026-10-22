@@ -268,7 +268,17 @@ export function useEventRegistration() {
     ? (event.zones.find(z => z.id === selectedZoneId || (selectedZoneId === 'zone-heartbeat' && z.id.includes('heartbeat'))) || null)
     : null;
   const basePrice = selectedZone ? selectedZone.price : (event?.price !== undefined ? event.price : 1500);
-  const discountAmount = appliedPromo?.discountAmount || 0;
+
+  const isTrackingTier = Boolean(
+    trackingLinkInfo &&
+    trackingLinkInfo.targetPrice &&
+    (trackingLinkInfo.targetZoneId === selectedZoneId || !trackingLinkInfo.allowedTiers || trackingLinkInfo.allowedTiers.includes(selectedZoneId || ''))
+  );
+  const trackingDiscount = (isTrackingTier && trackingLinkInfo?.targetPrice && basePrice > trackingLinkInfo.targetPrice)
+    ? (basePrice - trackingLinkInfo.targetPrice)
+    : 0;
+
+  const discountAmount = appliedPromo?.discountAmount || trackingDiscount;
   const effectivePrice = Math.max(0, basePrice - discountAmount);
 
   // Validate and apply promo code
