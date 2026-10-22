@@ -2,6 +2,7 @@ import { TrackingLink } from '../../models/TrackingLink.js';
 import { Registration } from '../../models/Registration.js';
 import { Event } from '../../models/Event.js';
 import { Team100Member } from '../../models/Team100Member.js';
+import { FreeSeatLink } from '../../models/FreeSeatLink.js';
 import { eventService } from '../events/event.service.js';
 import { resolveModelsForEvent, getOct25Database } from '../../db/megaEventDb.js';
 
@@ -15,8 +16,19 @@ export const TRACKING_ALIASES = {
   'CALLING': 'EKDL',
   'CALLINGEKDL': 'EKDL',
   'EKDLCALLING': 'EKDL',
-  'CALLINGTEAM': 'EKDL'
+  'CALLINGTEAM': 'EKDL',
+  'MILANGHADIYA': 'MILAN',
+  'JIGRAA': 'MILAN',
+  'JIGRAAEVENT': 'MILAN'
 };
+
+export const CANONICAL_MEGA_TIERS = [
+  { id: 'zone-forever-love', name: 'Forever Love', price: 4999 },
+  { id: 'zone-beloved', name: 'Beloved', price: 3499 },
+  { id: 'zone-pure-love', name: 'Pure Love', price: 2999 },
+  { id: 'zone-warm-hug', name: 'Warm Hug', price: 1499 },
+  { id: 'zone-heartbeat', name: 'Heartbeat (હાર્ટબીટ પાસ)', price: 999 }
+];
 
 export function getCodeAliases(code) {
   const norm = String(code || '').trim().toUpperCase();
@@ -174,6 +186,7 @@ export async function getAdminTrackingLinks(req, res) {
 
       return {
         ...link,
+        allowedTiers: link.allowedTiers && link.allowedTiers.length > 0 ? link.allowedTiers : [link.targetZoneId || 'zone-heartbeat'],
         registeredCount: agg.confirmedCount,
         inquiriesCount: agg.totalCount,
         totalRevenue: agg.confirmedRevenue
@@ -206,6 +219,7 @@ export async function createTrackingLink(req, res) {
       phone,
       programId: rawProgramId = 'prog-25oct-mega-seminar-2026',
       targetZoneId = 'zone-heartbeat',
+      allowedTiers: rawAllowedTiers,
       notes = ''
     } = req.body;
 
@@ -230,11 +244,19 @@ export async function createTrackingLink(req, res) {
     }
 
     const programConfig = await getProgramConfig(programId);
-    const targetZone = programConfig?.seatingZones?.find(z => z.id === targetZoneId) || {
-      id: 'zone-heartbeat',
-      name: 'Heartbeat (હાર્ટબીટ પાસ)',
-      price: 999
-    };
+    const availableZones = programConfig?.seatingZones || programConfig?.zones || CANONICAL_MEGA_TIERS;
+
+    const cleanAllowedTiers = Array.isArray(rawAllowedTiers) && rawAllowedTiers.length > 0
+      ? rawAllowedTiers.filter(Boolean)
+      : [targetZoneId || 'zone-heartbeat'];
+
+    const primaryZoneId = cleanAllowedTiers[0] || targetZoneId || 'zone-heartbeat';
+    const targetZone = availableZones?.find(z => z.id === primaryZoneId) ||
+      CANONICAL_MEGA_TIERS.find(z => z.id === primaryZoneId) || {
+        id: 'zone-heartbeat',
+        name: 'Heartbeat (હાર્ટબીટ પાસ)',
+        price: 999
+      };
 
     const newLink = await TrackingLink.create({
       name: name.trim(),
@@ -245,6 +267,7 @@ export async function createTrackingLink(req, res) {
       targetZoneId: targetZone.id,
       targetZoneName: targetZone.name,
       targetPrice: targetZone.price || 999,
+      allowedTiers: cleanAllowedTiers,
       paymentMode: 'ONLINE_ONLY',
       notes: notes.trim(),
       status: 'ACTIVE',
@@ -281,7 +304,7 @@ export async function createTrackingLink(req, res) {
 export async function updateTrackingLink(req, res) {
   try {
     const { id } = req.params;
-    const { name, phone, status, notes, targetZoneId } = req.body;
+    const { name, phone, status, notes, targetZoneId, allowedTiers } = req.body;
 
     let link = await TrackingLink.findById(id);
     let octLink = null;
@@ -301,9 +324,16 @@ export async function updateTrackingLink(req, res) {
     if (status) link.status = status;
     if (notes !== undefined) link.notes = notes.trim();
 
-    if (targetZoneId && targetZoneId !== link.targetZoneId) {
+    if (Array.isArray(allowedTiers)) {
+      link.allowedTiers = allowedTiers.filter(Boolean);
+    }
+
+    const effectiveZoneId = targetZoneId || (link.allowedTiers && link.allowedTiers.length > 0 ? link.allowedTiers[0] : link.targetZoneId);
+    if (effectiveZoneId) {
       const programConfig = await getProgramConfig(link.programId);
-      const targetZone = programConfig?.seatingZones?.find(z => z.id === targetZoneId);
+      const availableZones = programConfig?.seatingZones || programConfig?.zones || CANONICAL_MEGA_TIERS;
+      const targetZone = availableZones?.find(z => z.id === effectiveZoneId) ||
+        CANONICAL_MEGA_TIERS.find(z => z.id === effectiveZoneId);
       if (targetZone) {
         link.targetZoneId = targetZone.id;
         link.targetZoneName = targetZone.name;
@@ -432,6 +462,37 @@ export async function resolveTrackingCode(req, res) {
 
     const code = TRACKING_ALIASES[rawCode] || rawCode;
 
+    // Check FreeSeatLink first (handles 100% free passes transferred from Team 100 or created in Free Seats)
+    let freeSeat = null;
+    try {
+      freeSeat = await FreeSeatLink.findOne({
+        $or: [
+          { code: rawCode.toLowerCase() },
+          { code: code.toLowerCase() },
+          { code: rawCode.toUpperCase() },
+          { code: code.toUpperCase() }
+        ],
+        status: 'ACTIVE'
+      }).lean();
+    } catch (e) {}
+
+    if (freeSeat) {
+      return res.json({
+        success: true,
+        isFreeSeat: true,
+        redirectUrl: `/free-pass?code=${encodeURIComponent(freeSeat.code)}`,
+        freeSeat: {
+          id: freeSeat._id,
+          code: freeSeat.code,
+          name: freeSeat.name,
+          targetZoneId: freeSeat.targetZoneId,
+          targetZoneName: freeSeat.targetZoneName,
+          targetPrice: freeSeat.targetPrice,
+          gate: freeSeat.gate
+        }
+      });
+    }
+
     let link = await TrackingLink.findOne({
       $or: [{ code }, { code: rawCode }],
       status: 'ACTIVE'
@@ -488,6 +549,7 @@ export async function resolveTrackingCode(req, res) {
         targetZoneId: link.targetZoneId || 'zone-heartbeat',
         targetZoneName: link.targetZoneName || 'Heartbeat (હાર્ટબીટ પાસ)',
         targetPrice: link.targetPrice || 999,
+        allowedTiers: link.allowedTiers && link.allowedTiers.length > 0 ? link.allowedTiers : [link.targetZoneId || 'zone-heartbeat'],
         paymentMode: link.paymentMode || 'ONLINE_ONLY',
         programId: link.programId || 'prog-25oct-mega-seminar-2026'
       }
@@ -527,6 +589,19 @@ export async function getPublicTrackingStats(req, res) {
       } catch (e) {}
     }
 
+    let freeSeat = null;
+    try {
+      freeSeat = await FreeSeatLink.findOne({
+        $or: [
+          { code: rawCode.toLowerCase() },
+          { code: code.toLowerCase() },
+          { code: rawCode.toUpperCase() },
+          { code: code.toUpperCase() }
+        ],
+        status: 'ACTIVE'
+      });
+    } catch (e) {}
+
     let member = null;
     try {
       member = await Team100Member.findOne({
@@ -540,16 +615,33 @@ export async function getPublicTrackingStats(req, res) {
       }).lean();
     } catch (e) {}
 
-    if (!link && !member) {
+    if (!link && !member && !freeSeat) {
       return res.status(404).json({
         success: false,
         error: `Tracking link "${rawCode}" was not found or is currently inactive.`
       });
     }
 
-    const isCashQuota = Boolean(member || link?.paymentMode === 'CASH_QUOTA');
+    const isFreeSeat = Boolean(freeSeat || link?.paymentMode === 'FREE_SEAT');
+    const isCashQuota = !isFreeSeat && Boolean(member || link?.paymentMode === 'CASH_QUOTA');
 
-    if (!link && member) {
+    if (!link && freeSeat) {
+      link = {
+        _id: freeSeat._id,
+        name: freeSeat.name,
+        code: freeSeat.code.toUpperCase(),
+        programId: freeSeat.programId || 'prog-25oct-mega-seminar-2026',
+        programName: 'Ek Duje Ke Liye World Record Couple Seminar',
+        targetZoneId: freeSeat.targetZoneId || 'zone-heartbeat',
+        targetZoneName: freeSeat.targetZoneName || 'Heartbeat (હાર્ટબીટ પાસ)',
+        targetPrice: freeSeat.targetPrice || 999,
+        paymentMode: 'FREE_SEAT',
+        clickCount: freeSeat.clickCount || 0,
+        quota: freeSeat.maxSeats || 20,
+        isFreeSeat: true,
+        freeSeatCode: freeSeat.code
+      };
+    } else if (!link && member) {
       link = {
         _id: member._id,
         name: member.name || member.referralCode,
@@ -568,9 +660,11 @@ export async function getPublicTrackingStats(req, res) {
       link.quota = member.allocatedSeats || member.targetCount || member.quota || link.quota || 200;
     }
 
-    // Increment click count asynchronously if it's a real TrackingLink document
+    // Increment click count asynchronously if it's a real TrackingLink or FreeSeatLink document
     if (link && link._id && typeof link.save === 'function') {
       TrackingLink.updateOne({ _id: link._id }, { $inc: { clickCount: 1 } }).exec();
+    } else if (freeSeat && freeSeat._id && typeof freeSeat.save === 'function') {
+      FreeSeatLink.updateOne({ _id: freeSeat._id }, { $inc: { clickCount: 1 } }).exec();
     }
 
     // Query confirmed registrations using TargetReg
@@ -595,6 +689,14 @@ export async function getPublicTrackingStats(req, res) {
     if (member?.name) {
       regOrConditions.push({ team100MemberName: member.name });
     }
+    if (freeSeat) {
+      regOrConditions.push(
+        { freeSeatLinkId: freeSeat._id },
+        { freeSeatLinkCode: freeSeat.code },
+        { freeSeatLinkCode: freeSeat.code.toLowerCase() },
+        { freeSeatLinkCode: freeSeat.code.toUpperCase() }
+      );
+    }
 
     const confirmedRegs = await TargetReg.find({
       isDeleted: { $ne: true },
@@ -611,12 +713,12 @@ export async function getPublicTrackingStats(req, res) {
       ]
     })
       .sort({ createdAt: -1 })
-      .select('inquiryId husbandName wifeName surname phoneNumber createdAt zoneName payment status')
+      .select('inquiryId husbandName wifeName surname phoneNumber createdAt zoneName payment status freeSeatLinkCode')
       .lean();
 
     const confirmedCount = confirmedRegs.length;
-    const totalRevenue = confirmedCount * (link.targetPrice || 999);
-    const quota = member?.allocatedSeats || member?.targetCount || member?.quota || link.quota || null;
+    const totalRevenue = isFreeSeat ? 0 : confirmedRegs.reduce((sum, r) => sum + (r.payment?.amount || r.zonePrice || link.targetPrice || 0), 0);
+    const quota = freeSeat?.maxSeats || member?.allocatedSeats || member?.targetCount || member?.quota || link.quota || null;
     const remainingSeats = quota ? Math.max(0, quota - confirmedCount) : null;
 
     // Full identifiable couple registrations for partner registration table
@@ -627,7 +729,8 @@ export async function getPublicTrackingStats(req, res) {
       const couple = `${h} & ${w} ${s}`.trim() || 'Respected Couple';
 
       const phone = r.phoneNumber ? String(r.phoneNumber).trim() : '';
-      const isCash = isCashQuota || r.payment?.provider === 'cash' || (!r.payment?.provider && r.status === 'approved');
+      const isFree = isFreeSeat || r.payment?.provider === 'free_complimentary' || r.freeSeatLinkCode;
+      const isCash = !isFree && (isCashQuota || r.payment?.provider === 'cash' || (!r.payment?.provider && r.status === 'approved'));
 
       return {
         sr: idx + 1,
@@ -637,10 +740,14 @@ export async function getPublicTrackingStats(req, res) {
         maskedPhone: phone,
         registeredAt: r.createdAt,
         zoneName: r.zoneName || link.targetZoneName || 'Heartbeat (હાર્ટબીટ પાસ)',
-        paymentMode: isCash ? 'Cash Quota' : (r.payment?.provider === 'razorpay' ? 'Razorpay Online' : (r.payment?.provider || 'Razorpay Online')),
+        paymentMode: isFree ? '100% Free Complimentary Pass' : (isCash ? 'Cash Quota' : (r.payment?.provider === 'razorpay' ? 'Razorpay Online' : (r.payment?.provider || 'Razorpay Online'))),
         status: r.status === 'approved' ? 'Confirmed' : (r.status || 'Confirmed')
       };
     });
+
+    const regUrl = isFreeSeat
+      ? `https://www.ekdujekeliye.in/free-pass?code=${encodeURIComponent(freeSeat ? freeSeat.code : link.code)}`
+      : `https://www.ekdujekeliye.in/event/${link.programId}?ref=${link.code}&tier=${link.targetZoneId}`;
 
     return res.json({
       success: true,
@@ -652,8 +759,12 @@ export async function getPublicTrackingStats(req, res) {
         targetZoneId: link.targetZoneId,
         targetZoneName: link.targetZoneName,
         targetPrice: link.targetPrice || 999,
-        paymentMode: isCashQuota ? 'CASH_QUOTA' : (link.paymentMode || 'ONLINE_ONLY'),
+        allowedTiers: link.allowedTiers && link.allowedTiers.length > 0 ? link.allowedTiers : [link.targetZoneId || 'zone-heartbeat'],
+        paymentMode: isFreeSeat ? 'FREE_SEAT' : (isCashQuota ? 'CASH_QUOTA' : (link.paymentMode || 'ONLINE_ONLY')),
         isCashQuota,
+        isFreeSeat,
+        registrationUrl: regUrl,
+        freePassUrl: isFreeSeat ? regUrl : null,
         confirmedCount,
         quota,
         remainingSeats,

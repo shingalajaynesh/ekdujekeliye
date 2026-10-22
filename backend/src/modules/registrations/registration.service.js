@@ -659,6 +659,18 @@ export class RegistrationService {
       throw new Error(`The selected seating tier (${selectedZone?.name || 'Tier'}) is not currently enabled for Ambassador ${teamMember.name}. Please select an enabled tier.`);
     }
 
+    // Verify if selected seating tier is allowed for this tracking link
+    if (trackingLink && selectedZone) {
+      const allowedTiers = trackingLink.allowedTiers && trackingLink.allowedTiers.length > 0
+        ? trackingLink.allowedTiers
+        : [trackingLink.targetZoneId || 'zone-heartbeat'];
+      const isAllowedTier = allowedTiers.includes(selectedZone.id) ||
+        (selectedZone.id?.includes('heartbeat') && allowedTiers.some(t => t.includes('heartbeat')));
+      if (!isAllowedTier) {
+        throw new Error(`આ ટ્રેકિંગ લિંક (${trackingLink.name}) માટે પસંદ કરેલ બેઠક શ્રેણી (${selectedZone.name || 'Tier'}) માન્ય નથી. કૃપા કરીને આ લિંક પર ઉપલબ્ધ બેઠક શ્રેણી પસંદ કરો.`);
+      }
+    }
+
     // Public Housefull Policy: Heartbeat tier (₹999) is declared Housefull for public direct registrations,
     // and is available exclusively via Team 100 Ambassador referral links or Authorized Tracking Links.
     const isHeartbeatZone = selectedZone && (

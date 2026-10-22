@@ -41,6 +41,10 @@ const TrackingLinkSchema = new mongoose.Schema({
     type: Number,
     default: 999
   },
+  allowedTiers: {
+    type: [String],
+    default: []
+  },
   paymentMode: {
     type: String,
     enum: ['ONLINE_ONLY'],
