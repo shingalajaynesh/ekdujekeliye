@@ -668,8 +668,12 @@ export async function getPublicTrackingStats(req, res) {
       FreeSeatLink.updateOne({ _id: freeSeat._id }, { $inc: { clickCount: 1 } }).exec();
     }
 
-    // Query confirmed registrations using TargetReg
-    const { Registration: TargetReg } = resolveModelsForEvent(link.programId);
+    // Query confirmed registrations using TargetReg and resolve event details
+    const { Registration: TargetReg, Event: TargetEvent } = resolveModelsForEvent(link.programId);
+    let event = null;
+    if (TargetEvent) {
+      event = await TargetEvent.findOne({ $or: [{ id: link.programId }, { slug: link.programId }] }).lean();
+    }
 
     const codeAliases = Array.from(new Set([
       ...getCodeAliases(code),
@@ -757,7 +761,11 @@ export async function getPublicTrackingStats(req, res) {
         name: link.name,
         code: link.code,
         programId: link.programId,
-        programName: link.programName,
+        programName: event?.name || link.programName || 'Ek Duje Ke Liye - World Record Couple Seminar',
+        programDate: event?.date || '2026-10-25',
+        programTime: event?.time || '1:30 PM',
+        venue: event?.venue || 'Pandit Dindayal Upadhyay Indoor Stadium, Athwalines, Surat',
+        city: event?.city || 'Surat',
         targetZoneId: link.targetZoneId,
         targetZoneName: link.targetZoneName,
         targetPrice: typeof link.targetPrice === 'number' ? link.targetPrice : (isFreeSeat ? 0 : 999),
