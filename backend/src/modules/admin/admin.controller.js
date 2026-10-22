@@ -969,21 +969,67 @@ export const getAdminDashboardSummary = async (req, res) => {
       : null;
 
     let tierStats = [];
+    const KNOWN_MEGA_ZONES = {
+      'zone-forever-love': { price: 4999, capacity: 250, name: 'Forever Love' },
+      'zone-beloved': { price: 3499, capacity: 150, name: 'Beloved' },
+      'zone-pure-love': { price: 2999, capacity: 624, name: 'Pure Love' },
+      'zone-warm-hug': { price: 1499, capacity: 1110, name: 'Warm Hug' },
+      'zone-heartbeat': { price: 999, capacity: 918, name: 'Heartbeat' },
+      'zone-vvip-guest': { price: 0, capacity: 50, name: 'Special VVIP Guest (સ્પેશિયલ VVIP ગેસ્ટ)' }
+    };
+
     if (configuredZones) {
       const mappedZoneNames = new Set();
+      // Pre-seed all configured zone identifiers and variations
+      configuredZones.forEach((z) => {
+        if (z.id) {
+          mappedZoneNames.add(z.id);
+          mappedZoneNames.add(z.id.toLowerCase());
+        }
+        if (z.name) {
+          mappedZoneNames.add(z.name);
+          mappedZoneNames.add(z.name.toLowerCase());
+          const clean = z.name.replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
+          if (clean) mappedZoneNames.add(clean);
+        }
+      });
+
       tierStats = configuredZones.map((z) => {
-        mappedZoneNames.add(z.id);
-        if (z.name) mappedZoneNames.add(z.name);
+        const cleanZoneName = (z.name || '').replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
 
-        const found = (tierAggList || []).find(
-          (t) => (t.zoneId && t.zoneId === z.id) || (t._id && (t._id === z.name || t._id.toLowerCase() === z.name.toLowerCase()))
-        );
+        // Aggregate ALL matching buckets for this configured zone (instead of picking only the first)
+        const matches = (tierAggList || []).filter((t) => {
+          if (t.zoneId && (t.zoneId === z.id || t.zoneId.toLowerCase() === z.id.toLowerCase())) {
+            return true;
+          }
+          if (t._id) {
+            const tClean = String(t._id).replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
+            if (tClean === cleanZoneName || t._id.toLowerCase() === z.name.toLowerCase() || t._id.toLowerCase().includes(cleanZoneName)) {
+              return true;
+            }
+          }
+          return false;
+        });
 
-        const tot = found ? (found.total || 0) : 0;
-        const app = found ? (found.approved || 0) : 0;
-        const pend = found ? (found.pending || 0) : 0;
-        const rej = found ? (found.rejected || 0) : 0;
-        const pres = found ? (found.present || 0) : 0;
+        // Mark all matched identifiers to prevent duplicate unconfigured entries
+        matches.forEach((m) => {
+          if (m._id) {
+            mappedZoneNames.add(m._id);
+            mappedZoneNames.add(String(m._id).toLowerCase());
+            const mClean = String(m._id).replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
+            if (mClean) mappedZoneNames.add(mClean);
+          }
+          if (m.zoneId) {
+            mappedZoneNames.add(m.zoneId);
+            mappedZoneNames.add(String(m.zoneId).toLowerCase());
+          }
+        });
+
+        const tot = matches.reduce((sum, m) => sum + (m.total || 0), 0);
+        const app = matches.reduce((sum, m) => sum + (m.approved || 0), 0);
+        const pend = matches.reduce((sum, m) => sum + (m.pending || 0), 0);
+        const rej = matches.reduce((sum, m) => sum + (m.rejected || 0), 0);
+        const pres = matches.reduce((sum, m) => sum + (m.present || 0), 0);
         const cap = z.capacity || 0;
         const fillPct = cap > 0 ? Math.min(100, Math.round((app / cap) * 100)) : (tot > 0 ? 100 : 0);
         const attRate = app > 0 ? parseFloat(((pres / app) * 100).toFixed(1)) : 0;
@@ -1004,9 +1050,23 @@ export const getAdminDashboardSummary = async (req, res) => {
         };
       });
 
-      // Include unconfigured registered zones if they exist
+      // Include unconfigured registered zones only if they truly don't belong to any configured zone
       (tierAggList || []).forEach((t) => {
-        if (!mappedZoneNames.has(t._id) && (!t.zoneId || !mappedZoneNames.has(t.zoneId))) {
+        const tId = t._id;
+        const tIdLower = String(t._id || '').toLowerCase();
+        const tClean = String(t._id || '').replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
+        const tZoneId = t.zoneId;
+
+        const isMapped = mappedZoneNames.has(tId) ||
+          mappedZoneNames.has(tIdLower) ||
+          mappedZoneNames.has(tClean) ||
+          (tZoneId && (mappedZoneNames.has(tZoneId) || mappedZoneNames.has(String(tZoneId).toLowerCase()))) ||
+          configuredZones.some((z) => {
+            const zClean = (z.name || '').replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
+            return (tZoneId && z.id === tZoneId) || (zClean && tIdLower.includes(zClean));
+          });
+
+        if (!isMapped) {
           const tot = t.total || 0;
           const app = t.approved || 0;
           const pend = t.pending || 0;
@@ -1036,17 +1096,30 @@ export const getAdminDashboardSummary = async (req, res) => {
           const pend = t.pending || 0;
           const rej = t.rejected || 0;
           const pres = t.present || 0;
+
+          // Lookup known tier metadata if available
+          const matchedKnown = (t.zoneId && KNOWN_MEGA_ZONES[t.zoneId]) ||
+            Object.values(KNOWN_MEGA_ZONES).find((kz) => {
+              const kzClean = kz.name.replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
+              const tClean = String(t._id || '').replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
+              return kzClean === tClean || kz.name.toLowerCase() === String(t._id || '').toLowerCase();
+            });
+
+          const tierPrice = matchedKnown ? matchedKnown.price : (selectedEventObj?.price || 1500);
+          const tierCapacity = matchedKnown ? matchedKnown.capacity : eventCapacity;
+          const tierName = matchedKnown ? matchedKnown.name : (t._id || 'General');
+
           return {
             id: t.zoneId || t._id,
-            name: t._id || 'General',
-            price: selectedEventObj?.price || 1500,
-            capacity: eventCapacity,
+            name: tierName,
+            price: tierPrice,
+            capacity: tierCapacity,
             total: tot,
             approved: app,
             pending: pend,
             rejected: rej,
             present: pres,
-            fillPercentage: eventCapacity > 0 ? Math.min(100, Math.round((app / eventCapacity) * 100)) : (tot > 0 ? 100 : 0),
+            fillPercentage: tierCapacity > 0 ? Math.min(100, Math.round((app / tierCapacity) * 100)) : (tot > 0 ? 100 : 0),
             attendanceRate: app > 0 ? parseFloat(((pres / app) * 100).toFixed(1)) : 0,
             isHighestDemand: false
           };

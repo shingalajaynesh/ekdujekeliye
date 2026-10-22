@@ -36,6 +36,7 @@ Every task reads:
 | `14-refactoring-and-migrations.md` | Safe restructuring phases | Move/rename/refactor/migrate |
 | `15-operational-scripts.md` | Production scripts and destructive operations | `backend/scripts` work |
 | `16-code-restructure-manifest.md` | Project-specific file split and rename destination | During structural refactor phases |
+| `18-ticket-tier-and-zone-canonicalization.md` | Ticket tiers, seating zones, and capacity distribution | Any tier, zone, or capacity change |
 
 ## Rule precedence
 

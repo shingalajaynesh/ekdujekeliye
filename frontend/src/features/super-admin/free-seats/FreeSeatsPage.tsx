@@ -856,11 +856,11 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab }) => {
                   >
                     <option value="">-- ડિફોલ્ટ બેઠક શ્રેણી પસંદ કરો --</option>
                     {(currentEventForModal?.zones || (currentEventForModal as any)?.seatingZones || [
-                      { id: 'zone-heartbeat', name: 'Heartbeat (હાર્ટબીટ પાસ)', price: 999, gate: 'Gate C/D' },
-                      { id: 'zone-warm-hug', name: 'Warm Hug (વોર્મ હગ પાસ)', price: 1499, gate: 'Gate A' },
-                      { id: 'zone-pure-love', name: 'Pure Love (પ્યોર લવ પાસ)', price: 2999, gate: 'Gate B' },
-                      { id: 'zone-beloved', name: 'Beloved (બીલવ્ડ પાસ)', price: 3499, gate: 'VIP Gate' },
-                      { id: 'zone-forever-love', name: 'Forever Love (ફોરેવર લવ પાસ)', price: 4999, gate: 'VVIP Gate' }
+                      { id: 'zone-heartbeat', name: 'Heartbeat', price: 999, gate: 'Gate C / Gate D' },
+                      { id: 'zone-warm-hug', name: 'Warm Hug', price: 1499, gate: 'Gate C1 - C2' },
+                      { id: 'zone-pure-love', name: 'Pure Love', price: 2999, gate: 'Gate B1' },
+                      { id: 'zone-beloved', name: 'Beloved', price: 3499, gate: 'Gate B1' },
+                      { id: 'zone-forever-love', name: 'Forever Love', price: 4999, gate: 'Gate B1' }
                     ]).map((z: any) => (
                       <option key={z.id} value={z.id}>
                         {z.name} — ₹{z.price} (ગેટ: {z.gate || 'Main'})
@@ -878,7 +878,7 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab }) => {
                       નિયત બેઠક શ્રેણી (Locked Tier)
                     </span>
                     <span className="text-xs font-extrabold text-purple-950">
-                      Pure Love (પ્યોર લવ પાસ) — ₹2,999 (ગેટ: Gate B)
+                      Pure Love — ₹2,999 (ગેટ: Gate B1)
                     </span>
                   </div>
                   <span className="text-[10px] font-black uppercase text-purple-700 bg-purple-200 px-2 py-0.5 rounded-full">

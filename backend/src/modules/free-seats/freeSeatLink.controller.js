@@ -165,9 +165,9 @@ export const createFreeSeatLink = async (req, res) => {
       if (!selectedZone) {
         selectedZone = {
           id: 'zone-pure-love',
-          name: 'Pure Love (પ્યોર લવ પાસ)',
+          name: 'Pure Love',
           price: 2999,
-          gate: 'Gate B'
+          gate: 'Gate B1'
         };
       }
     } else {
@@ -768,6 +768,19 @@ export const submitFreeSeatRegistration = async (req, res) => {
         targetGate = match.gate || targetGate;
       }
     }
+
+    // Canonicalize targetZoneName so database fields never store Gujarati parentheticals
+    const cleanCanonicalZoneName = (name, zoneId) => {
+      const zId = (zoneId || '').toLowerCase();
+      if (zId === 'zone-forever-love' || name?.includes('Forever Love')) return 'Forever Love';
+      if (zId === 'zone-beloved' || name?.includes('Beloved')) return 'Beloved';
+      if (zId === 'zone-pure-love' || name?.includes('Pure Love')) return 'Pure Love';
+      if (zId === 'zone-warm-hug' || name?.includes('Warm Hug')) return 'Warm Hug';
+      if (zId === 'zone-heartbeat' || name?.includes('Heartbeat')) return 'Heartbeat';
+      if (zId === 'zone-vvip-guest' || name?.includes('Special VVIP Guest')) return 'Special VVIP Guest (સ્પેશિયલ VVIP ગેસ્ટ)';
+      return (name || '').replace(/\s*\([^)]*\)/g, '').trim() || name;
+    };
+    targetZoneName = cleanCanonicalZoneName(targetZoneName, targetZoneId);
 
     // Generate unique Inquiry ID with Tier Prefix (e.g. EKDL-VVIP-xx, EKDL-FL-xxx, EKDL-BL-xxx, EKDL-PL-xxx, EKDL-WH-xxx, EKDL-HB-xxxx)
     const resolveTierPrefix = () => {
