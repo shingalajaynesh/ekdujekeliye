@@ -60,6 +60,14 @@ export class RegistrationService {
       zoneId
     });
 
+    // Guard: Prevent public booking of private/VVIP-only tiers
+    if (selectedZone && (selectedZone.isPublic === false || selectedZone.id === 'zone-vvip-guest' || selectedZone.id?.toLowerCase().includes('vvip'))) {
+      const err = new Error('Special VVIP Guest registrations are private by invitation only and cannot be booked through public registration.');
+      err.status = 403;
+      err.code = 'PRIVATE_ZONE';
+      throw err;
+    }
+
     // Cutoff Guard: Close public registration once event has started
     if (program.date && program.date.toUpperCase() !== 'TBD') {
       const eventStartAt = communicationSchedulerService.parseEventDateTime(program.date, program.time || '8:30 PM');
@@ -378,7 +386,8 @@ export class RegistrationService {
               if (program.isMegaEvent || program.hasZones) {
                 const zoneId = (selectedZone.id || '').toLowerCase();
                 let newTierCode = 'GN';
-                if (zoneId.includes('forever-love')) newTierCode = 'FL';
+                if (zoneId.includes('vvip') || (selectedZone.name || '').toLowerCase().includes('vvip')) newTierCode = 'VVIP';
+                else if (zoneId.includes('forever-love')) newTierCode = 'FL';
                 else if (zoneId.includes('beloved')) newTierCode = 'BL';
                 else if (zoneId.includes('pure-love')) newTierCode = 'PL';
                 else if (zoneId.includes('warm-hug')) newTierCode = 'WH';
@@ -392,7 +401,7 @@ export class RegistrationService {
 
                 if (currentTierCode && currentTierCode !== newTierCode) {
                   const counterKey = `inquiryNumber_${program.id}_${newTierCode}`;
-                  const padLength = selectedZone.capacity && selectedZone.capacity >= 1000 ? 4 : 3;
+                  const padLength = newTierCode === 'VVIP' ? 2 : (selectedZone.capacity && selectedZone.capacity >= 1000 ? 4 : 3);
 
                   for (let attempt = 0; attempt < 50; attempt++) {
                     const counterVal = await getNextSequence(counterKey);
@@ -434,7 +443,7 @@ export class RegistrationService {
       if (selectedZone && (program.isMegaEvent || program.hasZones)) {
         const zoneId = (selectedZone.id || '').toLowerCase();
         let tierCode = 'GN';
-        if (zoneId.includes('vvip')) tierCode = 'VVIP';
+        if (zoneId.includes('vvip') || (selectedZone.name || '').toLowerCase().includes('vvip')) tierCode = 'VVIP';
         else if (zoneId.includes('forever-love')) tierCode = 'FL';
         else if (zoneId.includes('beloved')) tierCode = 'BL';
         else if (zoneId.includes('pure-love')) tierCode = 'PL';

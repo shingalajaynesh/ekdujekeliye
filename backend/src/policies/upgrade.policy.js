@@ -197,6 +197,7 @@ export function resolveTierCode(zone) {
   const zoneId = (zone.id || '').toLowerCase();
   const zoneName = (zone.name || '').toLowerCase();
 
+  if (zoneId.includes('vvip') || zoneName.includes('vvip')) return 'VVIP';
   if (zoneId.includes('forever-love') || zoneName.includes('forever love')) return 'FL';
   if (zoneId.includes('beloved') || zoneName.includes('beloved')) return 'BL';
   if (zoneId.includes('pure-love') || zoneName.includes('pure love')) return 'PL';
