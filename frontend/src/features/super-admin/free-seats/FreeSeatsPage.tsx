@@ -22,6 +22,7 @@ import {
   TicketIcon
 } from '../../../components/Icons';
 import { freeSeatsApi } from '../../../services/admin/freeSeatsApi';
+import { getOptimizedPhotoUrl } from '@/utils/mediaPresets';
 import {
   FreeSeatLinkItem,
   FreeSeatStats,
@@ -31,13 +32,18 @@ import {
 } from '../../../types/freeSeats';
 import { formatToDDMMYYYY } from '@/utils/dateFormat';
 
-export const FreeSeatsPage: React.FC = () => {
+interface FreeSeatsPageProps {
+  initialTab?: 'ALL' | 'VVIP_GUEST' | 'INFLUENCER' | 'GUEST_2999' | 'GUEST_CUSTOM_TIER';
+}
+
+export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab }) => {
   const { programs, selectedProgramId: globalProgramId } = useAdmin();
   const [selectedProgramId, setSelectedProgramId] = useState<string>(globalProgramId || 'all');
 
   const [links, setLinks] = useState<FreeSeatLinkItem[]>([]);
   const [stats, setStats] = useState<FreeSeatStats>({
     totalLinks: 0,
+    vvipGuestLinks: 0,
     influencer2999Links: 0,
     guest2999Links: 0,
     guestCustomLinks: 0,
@@ -47,7 +53,15 @@ export const FreeSeatsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeTab, setActiveTab] = useState<'ALL' | 'INFLUENCER' | 'GUEST_2999' | 'GUEST_CUSTOM_TIER'>('ALL');
+  const [activeTab, setActiveTab] = useState<'ALL' | 'VVIP_GUEST' | 'INFLUENCER' | 'GUEST_2999' | 'GUEST_CUSTOM_TIER'>(initialTab || 'ALL');
+  const [isGeneratingVvipBatch, setIsGeneratingVvipBatch] = useState(false);
+  const [reviewPhoto, setReviewPhoto] = useState<{ url: string; coupleName: string; inquiryId: string } | null>(null);
+
+  useEffect(() => {
+    if (initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [initialTab]);
 
   // Create Modal state
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -92,6 +106,7 @@ export const FreeSeatsPage: React.FC = () => {
         setLinks(res.links || []);
         setStats(res.stats || {
           totalLinks: 0,
+          vvipGuestLinks: 0,
           influencer2999Links: 0,
           guest2999Links: 0,
           guestCustomLinks: 0,
@@ -231,9 +246,10 @@ export const FreeSeatsPage: React.FC = () => {
   // Filtered links
   const filteredLinks = useMemo(() => {
     return links.filter((l) => {
-      if (activeTab !== 'ALL' && l.linkType !== activeTab) {
-        return false;
-      }
+      if (activeTab === 'VVIP_GUEST' && l.linkType !== 'VVIP_GUEST' && l.code !== 'vvip') return false;
+      if (activeTab === 'INFLUENCER' && l.linkType !== 'INFLUENCER') return false;
+      if (activeTab === 'GUEST_2999' && l.linkType !== 'GUEST_2999') return false;
+      if (activeTab === 'GUEST_CUSTOM_TIER' && l.linkType !== 'GUEST_CUSTOM_TIER' && l.linkType !== 'GUEST_ANY_TIER') return false;
       if (!searchQuery.trim()) return true;
       const q = searchQuery.toLowerCase();
       return (
@@ -280,6 +296,21 @@ export const FreeSeatsPage: React.FC = () => {
             </button>
 
             <button
+              type="button"
+              onClick={() => {
+                const origin = typeof window !== 'undefined' ? window.location.origin : 'https://www.ekdujekeliye.in';
+                const url = `${origin}/free-pass?code=vvip`;
+                navigator.clipboard.writeText(url);
+                toast.success('👑 ૧૦૦% ફ્રી Special VVIP લિંક કૉપિ થઈ ગઈ છે: /free-pass?code=vvip', { icon: '👑' });
+                setActiveTab('VVIP_GUEST');
+              }}
+              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-300 hover:from-amber-300 hover:to-amber-200 active:scale-98 text-stone-950 text-xs font-black flex items-center gap-2 shadow-lg transition-all cursor-pointer"
+            >
+              <span>👑</span>
+              <span>Special VVIP Link (/vvip)</span>
+            </button>
+
+            <button
               onClick={() => setIsCreateModalOpen(true)}
               className="px-5 py-2.5 rounded-xl bg-white hover:bg-amber-50 active:scale-98 text-rose-700 text-xs font-black flex items-center gap-2 shadow-lg transition-all cursor-pointer"
             >
@@ -321,8 +352,24 @@ export const FreeSeatsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* 4 Metric Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* 5 Metric Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        {/* Card 0: Special VVIP 50 */}
+        <div className="bg-gradient-to-br from-amber-500/15 via-amber-50 to-white p-4 sm:p-5 rounded-2xl border border-amber-300 shadow-xs space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-black uppercase tracking-wider text-amber-900 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-200">
+              Special VVIP
+            </span>
+            <span className="text-base">👑</span>
+          </div>
+          <div className="text-2xl sm:text-3xl font-black text-amber-950 font-mono">
+            {stats.vvipGuestLinks || 0}
+          </div>
+          <p className="text-[11px] text-amber-800 font-medium">
+            ૫૦ બેઠકો સ્પેશિયલ VVIP ક્વોટા
+          </p>
+        </div>
+
         {/* Card 1: Influencer 2999 */}
         <div className="bg-gradient-to-br from-purple-500/10 via-purple-50 to-white p-4 sm:p-5 rounded-2xl border border-purple-200 shadow-xs space-y-2">
           <div className="flex items-center justify-between">
@@ -402,6 +449,19 @@ export const FreeSeatsPage: React.FC = () => {
             બધી લિંક્સ ({links.length})
           </button>
           <button
+            onClick={() => setActiveTab('VVIP_GUEST')}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+              activeTab === 'VVIP_GUEST'
+                ? 'bg-amber-500 text-stone-950 shadow-xs'
+                : 'text-amber-800 hover:bg-amber-50'
+            }`}
+          >
+            <span>👑 Special VVIP (50)</span>
+            <span className="px-1.5 py-0.2 rounded-md bg-white/40 text-[10px]">
+              {stats.vvipGuestLinks || 0}
+            </span>
+          </button>
+          <button
             onClick={() => setActiveTab('INFLUENCER')}
             className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap ${
               activeTab === 'INFLUENCER'
@@ -429,7 +489,7 @@ export const FreeSeatsPage: React.FC = () => {
                 : 'text-blue-700 hover:bg-blue-50'
             }`}
           >
-            ગેસ્ટ લિંક (Any Tier) ({stats.guestCustomLinks})
+            ગેસ્ટ લિંક (Free Tier ₹999 / Custom) ({stats.guestCustomLinks})
           </button>
         </div>
 
@@ -503,7 +563,11 @@ export const FreeSeatsPage: React.FC = () => {
                       </td>
 
                       <td className="py-3.5 px-4">
-                        {link.linkType === 'INFLUENCER' ? (
+                        {(link.linkType === 'VVIP_GUEST' || link.code === 'vvip') ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-950 border border-amber-300">
+                            👑 Special VVIP (50)
+                          </span>
+                        ) : link.linkType === 'INFLUENCER' ? (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-purple-100 text-purple-800 border border-purple-200">
                             Influencer (2999)
                           </span>
@@ -511,9 +575,17 @@ export const FreeSeatsPage: React.FC = () => {
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-200">
                             Guest (2999)
                           </span>
+                        ) : (link.allowAnyTier || link.linkType === 'GUEST_ANY_TIER') ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-100 text-indigo-900 border border-indigo-200">
+                            Guest (Any Tier Free)
+                          </span>
+                        ) : link.targetPrice === 999 ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-900 border border-emerald-300">
+                            Free Tier (₹999)
+                          </span>
                         ) : (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-100 text-blue-900 border border-blue-200">
-                            Guest (Any Tier)
+                            Guest (Custom)
                           </span>
                         )}
                       </td>
@@ -521,10 +593,10 @@ export const FreeSeatsPage: React.FC = () => {
                       <td className="py-3.5 px-4">
                         <div className="space-y-0.5">
                           <div className="font-bold text-slate-900">
-                            {link.targetZoneName}
+                            {link.allowAnyTier || link.linkType === 'GUEST_ANY_TIER' ? 'Any Tier Pass (પસંદગીનું ટાયર)' : link.targetZoneName}
                           </div>
                           <div className="text-[10px] text-slate-500 flex items-center gap-1.5 font-medium">
-                            <span>₹{link.targetPrice}</span>
+                            <span>{link.allowAnyTier || link.linkType === 'GUEST_ANY_TIER' ? '₹0 (Any Tier Free)' : `₹${link.targetPrice}`}</span>
                             <span>•</span>
                             <span>ગેટ: {link.gate || 'Main'}</span>
                           </div>
@@ -722,6 +794,28 @@ export const FreeSeatsPage: React.FC = () => {
                     </span>
                     <span className={`text-[9px] ${newLinkType === 'GUEST_CUSTOM_TIER' ? 'text-blue-200' : 'text-slate-400'}`}>
                       999, 1499, 2999, etc.
+                    </span>
+                  </button>
+
+                  {/* Option 4: Special VVIP Guest (50 Seats) */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewLinkType('VVIP_GUEST');
+                      setNewMaxSeats(1);
+                    }}
+                    className={`p-3 rounded-2xl border text-left flex flex-col justify-between gap-1 transition-all cursor-pointer ${
+                      newLinkType === 'VVIP_GUEST'
+                        ? 'bg-amber-600 text-white border-amber-700 shadow-md ring-2 ring-amber-600/20'
+                        : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+                    }`}
+                  >
+                    <span className="text-xs font-black">👑 4. Special VVIP</span>
+                    <span className={`text-[10px] font-bold ${newLinkType === 'VVIP_GUEST' ? 'text-amber-100' : 'text-amber-700'}`}>
+                      50 Quota
+                    </span>
+                    <span className={`text-[9px] ${newLinkType === 'VVIP_GUEST' ? 'text-amber-200' : 'text-slate-400'}`}>
+                      Gate B Special VVIP
                     </span>
                   </button>
                 </div>
@@ -942,22 +1036,53 @@ export const FreeSeatsPage: React.FC = () => {
                       key={reg.inquiryId}
                       className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 flex items-center justify-between gap-3 hover:bg-slate-100/70 transition-colors"
                     >
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs font-extrabold text-rose-700 bg-rose-100 px-2 py-0.5 rounded-md">
-                            {reg.inquiryId}
-                          </span>
-                          <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded-md">
-                            પાસ કન્ફર્મ
-                          </span>
-                        </div>
-                        <div className="font-extrabold text-slate-900 text-sm">
-                          {reg.coupleName}
-                        </div>
-                        <div className="text-[11px] text-slate-500 flex items-center gap-2 font-medium">
-                          <span>📞 {reg.phone}</span>
-                          <span>•</span>
-                          <span>ગેટ: {reg.gate}</span>
+                      <div className="flex items-center gap-3">
+                        {reg.couplePhoto && reg.couplePhoto !== '/sample_couple.png' ? (
+                          <button
+                            type="button"
+                            onClick={() => setReviewPhoto({ url: reg.couplePhoto!, coupleName: reg.coupleName, inquiryId: reg.inquiryId })}
+                            className="w-12 h-12 rounded-xl overflow-hidden border border-slate-300 shrink-0 hover:ring-2 hover:ring-rose-500 cursor-pointer relative group bg-stone-100"
+                            title="કપલ ફોટો રીવ્યુ કરો (Click to Review Photo)"
+                          >
+                            <img
+                              src={getOptimizedPhotoUrl(reg.couplePhoto, 'thumbnail')}
+                              alt={reg.coupleName}
+                              className="w-full h-full object-cover"
+                              loading="lazy"
+                              onError={(e) => {
+                                const target = e.currentTarget;
+                                if (reg.couplePhoto && !target.src.includes('preset=normal')) {
+                                  target.src = getOptimizedPhotoUrl(reg.couplePhoto, 'normal');
+                                }
+                              }}
+                            />
+                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-xs font-bold transition-opacity">
+                              🔍
+                            </div>
+                          </button>
+                        ) : (
+                          <div className="w-12 h-12 rounded-xl bg-slate-200 flex items-center justify-center text-slate-400 text-[10px] font-bold shrink-0 text-center leading-tight">
+                            No Photo
+                          </div>
+                        )}
+
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-xs font-extrabold text-rose-700 bg-rose-100 px-2 py-0.5 rounded-md">
+                              {reg.inquiryId}
+                            </span>
+                            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded-md">
+                              પાસ કન્ફર્મ
+                            </span>
+                          </div>
+                          <div className="font-extrabold text-slate-900 text-sm">
+                            {reg.coupleName}
+                          </div>
+                          <div className="text-[11px] text-slate-500 flex items-center gap-2 font-medium">
+                            <span>📞 {reg.phone}</span>
+                            <span>•</span>
+                            <span>ગેટ: {reg.gate}</span>
+                          </div>
                         </div>
                       </div>
 
@@ -966,7 +1091,7 @@ export const FreeSeatsPage: React.FC = () => {
                           {formatToDDMMYYYY(reg.registeredAt)}
                         </span>
                         <a
-                          href={`/pass?id=${encodeURIComponent(reg.inquiryId)}`}
+                          href={`/pass/${encodeURIComponent(reg.inquiryId)}`}
                           target="_blank"
                           rel="noreferrer"
                           className="inline-flex items-center gap-1 text-[11px] font-extrabold text-rose-600 hover:text-rose-700 hover:underline"
@@ -979,6 +1104,60 @@ export const FreeSeatsPage: React.FC = () => {
                   ))}
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Couple Photo Review Modal */}
+      {reviewPhoto && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in">
+          <div className="relative max-w-lg w-full bg-stone-900 border border-stone-700 rounded-3xl overflow-hidden shadow-2xl p-5 text-white space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-black tracking-tight">{reviewPhoto.coupleName}</h3>
+                <span className="text-xs font-mono text-amber-400 font-extrabold">{reviewPhoto.inquiryId}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReviewPhoto(null)}
+                className="w-8 h-8 rounded-full bg-stone-800 hover:bg-stone-700 flex items-center justify-center text-stone-300 hover:text-white cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="relative aspect-4/3 w-full rounded-2xl overflow-hidden bg-stone-950 border border-stone-800 flex items-center justify-center">
+              <img
+                src={getOptimizedPhotoUrl(reviewPhoto.url, 'large')}
+                alt={reviewPhoto.coupleName}
+                className="w-full h-full object-contain"
+                onError={(e) => {
+                  const target = e.currentTarget;
+                  if (reviewPhoto.url && !target.src.includes('preset=normal')) {
+                    target.src = getOptimizedPhotoUrl(reviewPhoto.url, 'normal');
+                  }
+                }}
+              />
+            </div>
+
+            <div className="flex items-center justify-between pt-2">
+              <a
+                href={`/pass/${encodeURIComponent(reviewPhoto.inquiryId)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white text-xs font-black flex items-center gap-2 shadow-md cursor-pointer"
+              >
+                <span>ડિજિટલ પાસ જુઓ (View Pass)</span>
+                <ExternalLinkIcon className="w-3.5 h-3.5" />
+              </a>
+              <button
+                type="button"
+                onClick={() => setReviewPhoto(null)}
+                className="px-4 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-300 text-xs font-bold cursor-pointer"
+              >
+                બંધ કરો (Close)
+              </button>
             </div>
           </div>
         </div>

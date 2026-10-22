@@ -425,7 +425,9 @@ export const getPrivateCouplePhoto = async (req, res) => {
     // allowing standard browser <img> tags, invitations, passes, and canvas exports to render smoothly with CORS.
 
     // 1. Resolve registration media from in-memory cache or MongoDB
-    let regData = regMediaCache.get(registrationId);
+    const regIdStr = String(registrationId || '').trim();
+    const regIdUpper = regIdStr.toUpperCase();
+    let regData = regMediaCache.get(regIdStr) || regMediaCache.get(regIdUpper);
     if (regData?.notFound) {
       if (sampleCoupleBuffer) {
         res.setHeader('Content-Type', 'image/png');
@@ -437,10 +439,11 @@ export const getPrivateCouplePhoto = async (req, res) => {
     }
 
     if (!regData || Date.now() > regData.expiresAt) {
-      const isObjectId = /^[0-9a-fA-F]{24}$/.test(registrationId);
+      const isObjectId = /^[0-9a-fA-F]{24}$/.test(regIdStr);
+      const idPattern = new RegExp(`^${regIdStr.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&')}$`, 'i');
       const query = isObjectId
-        ? { $or: [{ inquiryId: registrationId }, { _id: registrationId }] }
-        : { inquiryId: registrationId };
+        ? { $or: [{ inquiryId: idPattern }, { _id: regIdStr }] }
+        : { inquiryId: idPattern };
 
       let regDoc = await Registration.findOne(query).select('r2Media couplePhoto inquiryId').lean();
       if (!regDoc) {
@@ -448,14 +451,18 @@ export const getPrivateCouplePhoto = async (req, res) => {
           regDoc = await getOct25Database().Registration.findOne(query).select('r2Media couplePhoto inquiryId').lean();
         } catch {}
       }
-      if (!regDoc && (String(registrationId).startsWith('EKDL-') || String(registrationId).startsWith('EDKL-'))) {
+      if (!regDoc && (regIdUpper.startsWith('EKDL-') || regIdUpper.startsWith('EDKL-') || regIdUpper.startsWith('EK'))) {
         try {
           regDoc = await getOct25Database('ekdujekeliye_oct25').Registration.findOne(query).select('r2Media couplePhoto inquiryId').lean();
         } catch {}
       }
       if (!regDoc) {
-        // Cache negative lookup so subsequent browser requests don't repeatedly scan MongoDB
-        regMediaCache.set(registrationId, { notFound: true, expiresAt: Date.now() + REG_CACHE_TTL_MS });
+        // Cache negative lookup for max 60s so newly registered couples don't get locked out
+        const shortNegativeTtl = 60 * 1000;
+        regMediaCache.set(regIdStr, { notFound: true, expiresAt: Date.now() + shortNegativeTtl });
+        if (regIdUpper !== regIdStr) {
+          regMediaCache.set(regIdUpper, { notFound: true, expiresAt: Date.now() + shortNegativeTtl });
+        }
         if (sampleCoupleBuffer) {
           res.setHeader('Content-Type', 'image/png');
           res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
@@ -470,9 +477,10 @@ export const getPrivateCouplePhoto = async (req, res) => {
         couplePhoto: regDoc.couplePhoto || null,
         expiresAt: Date.now() + REG_CACHE_TTL_MS
       };
-      regMediaCache.set(registrationId, regData);
-      if (regDoc.inquiryId && regDoc.inquiryId !== registrationId) {
+      regMediaCache.set(regIdStr, regData);
+      if (regDoc.inquiryId) {
         regMediaCache.set(regDoc.inquiryId, regData);
+        regMediaCache.set(regDoc.inquiryId.toUpperCase(), regData);
       }
     }
 

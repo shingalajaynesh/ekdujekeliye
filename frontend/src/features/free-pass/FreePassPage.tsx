@@ -17,6 +17,7 @@ import { freeSeatsApi } from '../../services/admin/freeSeatsApi';
 import { FreeSeatResolvedLink } from '../../types/freeSeats';
 import { formatToDDMMYYYY } from '@/utils/dateFormat';
 import { API_BASE_URL } from '@/config';
+import { compressImage } from '../event-registration/utils/imageCompression';
 
 function FreePassContent() {
   const searchParams = useSearchParams();
@@ -25,6 +26,7 @@ function FreePassContent() {
   const [loading, setLoading] = useState(true);
   const [linkInfo, setLinkInfo] = useState<FreeSeatResolvedLink | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [selectedZoneId, setSelectedZoneId] = useState<string>('');
 
   // Form Fields
   const [husbandName, setHusbandName] = useState('');
@@ -37,6 +39,7 @@ function FreePassContent() {
   const [anniversaryDate, setAnniversaryDate] = useState('');
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [compressingPhoto, setCompressingPhoto] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [submittedData, setSubmittedData] = useState<any | null>(null);
@@ -56,6 +59,11 @@ function FreePassContent() {
         const res = await freeSeatsApi.resolveLink(rawCode);
         if (res.found) {
           setLinkInfo(res);
+          if (res.allowAnyTier && res.availableZones && res.availableZones.length > 0) {
+            setSelectedZoneId(res.availableZones[0].id);
+          } else {
+            setSelectedZoneId(res.targetZoneId);
+          }
         } else {
           setError(res.error || 'આ લિંક અમાન્ય છે અથવા સમાપ્ત થઈ ગઈ છે.');
         }
@@ -69,13 +77,32 @@ function FreePassContent() {
     checkLink();
   }, [rawCode]);
 
-  // Handle Photo Selection
-  const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Handle Photo Selection with automatic client-side canvas compression
+  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
-      const file = e.target.files[0];
-      setPhotoFile(file);
-      setPhotoPreview(URL.createObjectURL(file));
+      const original = e.target.files[0];
+      setCompressingPhoto(true);
+      try {
+        const compressed = await compressImage(original, 1200, 1200, 0.82);
+        setPhotoFile(compressed);
+        if (photoPreview) URL.revokeObjectURL(photoPreview);
+        setPhotoPreview(URL.createObjectURL(compressed));
+      } catch {
+        setPhotoFile(original);
+        if (photoPreview) URL.revokeObjectURL(photoPreview);
+        setPhotoPreview(URL.createObjectURL(original));
+      } finally {
+        setCompressingPhoto(false);
+      }
     }
+  };
+
+  const handleRemovePhoto = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (photoPreview) URL.revokeObjectURL(photoPreview);
+    setPhotoFile(null);
+    setPhotoPreview(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   // Submit Free Pass Form
@@ -97,6 +124,9 @@ function FreePassContent() {
     try {
       const formData = new FormData();
       formData.append('code', rawCode);
+      if (selectedZoneId) {
+        formData.append('zoneId', selectedZoneId);
+      }
       formData.append('husbandName', husbandName.trim());
       formData.append('wifeName', wifeName.trim());
       formData.append('surname', surname.trim());
@@ -283,7 +313,7 @@ function FreePassContent() {
 
             <div className="flex flex-col sm:flex-row gap-3 pt-2">
               <a
-                href={`/pass?id=${encodeURIComponent(submittedData.inquiryId)}`}
+                href={`/pass/${encodeURIComponent(submittedData.inquiryId)}`}
                 target="_blank"
                 rel="noreferrer"
                 className="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-rose-600 to-purple-600 hover:from-rose-700 hover:to-purple-700 text-white font-black text-xs shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
@@ -302,12 +332,14 @@ function FreePassContent() {
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-black uppercase tracking-wider">
                   <SparklesIcon className="w-3.5 h-3.5 text-amber-600" />
                   <span>
-                    {linkInfo.category === 'INFLUENCER' ? 'Official Influencer Invitation' : 'Special Guest Invitation'}
+                    {linkInfo.category === 'VVIP'
+                      ? '👑 Special VVIP Guest Invitation'
+                      : (linkInfo.category === 'INFLUENCER' ? 'Official Influencer Invitation' : 'Special Guest Invitation')}
                   </span>
                 </div>
 
                 <span className="text-[10px] font-black uppercase tracking-wider text-purple-900 bg-purple-100 px-3 py-1 rounded-full border border-purple-200">
-                  {linkInfo.targetZoneName} (₹{linkInfo.targetPrice}) — 100% Free
+                  {linkInfo.allowAnyTier ? 'Any Tier Pass (પસંદગીનું ટાયર)' : linkInfo.targetZoneName} {(!linkInfo.allowAnyTier && linkInfo.targetPrice > 0) ? `(₹${linkInfo.targetPrice})` : ''} — 100% Free
                 </span>
               </div>
 
@@ -341,6 +373,67 @@ function FreePassContent() {
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-4">
+                {/* Dynamic Tier Selection for Any-Tier Complimentary Pass */}
+                {linkInfo.allowAnyTier && linkInfo.availableZones && linkInfo.availableZones.length > 0 && (
+                  <div className="space-y-3 p-4 sm:p-5 bg-gradient-to-br from-amber-50/80 via-white to-purple-50/80 rounded-2xl border-2 border-amber-300 shadow-sm">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <SparklesIcon className="w-4 h-4 text-amber-600" />
+                        <h4 className="text-xs font-black text-stone-900 uppercase tracking-wider">
+                          પસંદગીની બેઠક શ્રેણી પસંદ કરો (Select Pass Tier) *
+                        </h4>
+                      </div>
+                      <span className="text-[10px] font-black text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-300">
+                        100% Free
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-stone-600 font-medium">
+                      આ સ્પેશિયલ પાસ લિંક પર તમે કોઈપણ ટાયર સંપૂર્ણપણે નિઃશુલ્ક (₹0 Free) પસંદ કરી શકો છો:
+                    </p>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                      {linkInfo.availableZones.map((z) => {
+                        const isSelected = selectedZoneId === z.id;
+                        return (
+                          <div
+                            key={z.id}
+                            onClick={() => setSelectedZoneId(z.id)}
+                            className={`p-3 rounded-xl border-2 transition-all cursor-pointer flex items-center justify-between gap-2.5 ${
+                              isSelected
+                                ? 'bg-amber-500/10 border-amber-500 ring-2 ring-amber-500/20 shadow-sm'
+                                : 'bg-white border-stone-200 hover:border-stone-300'
+                            }`}
+                          >
+                            <div className="space-y-0.5 min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <div className={`w-3.5 h-3.5 rounded-full border-2 shrink-0 flex items-center justify-center ${
+                                  isSelected ? 'border-amber-600 bg-amber-600' : 'border-stone-400'
+                                }`}>
+                                  {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
+                                </div>
+                                <span className="text-xs font-black text-stone-900 truncate">
+                                  {z.name}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2 text-[10px] font-bold text-stone-500 pl-5">
+                                {z.gate && <span>ગેટ: {z.gate}</span>}
+                              </div>
+                            </div>
+
+                            <div className="text-right shrink-0">
+                              <span className="text-[10px] line-through text-stone-400 block font-bold">
+                                ₹{z.price}
+                              </span>
+                              <span className="text-xs font-black text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                                ₹0 FREE
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
                 {/* Husband & Wife Names */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
@@ -441,22 +534,42 @@ function FreePassContent() {
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp,image/heic,image/*"
                     onChange={handlePhotoSelect}
                     className="hidden"
                   />
                   <div
-                    onClick={() => fileInputRef.current?.click()}
+                    onClick={() => !compressingPhoto && fileInputRef.current?.click()}
                     className="p-4 border-2 border-dashed border-stone-300 hover:border-rose-400 rounded-2xl bg-stone-50/50 hover:bg-stone-50 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-2"
                   >
-                    {photoPreview ? (
-                      <div className="space-y-2">
-                        <img
-                          src={photoPreview}
-                          alt="Couple Preview"
-                          className="w-24 h-24 object-cover rounded-2xl mx-auto border-2 border-white shadow-md"
-                        />
-                        <span className="text-[11px] font-extrabold text-rose-600 block">
+                    {compressingPhoto ? (
+                      <div className="py-4 space-y-2 text-center">
+                        <div className="w-8 h-8 border-2 border-rose-600 border-t-transparent rounded-full animate-spin mx-auto" />
+                        <span className="text-xs font-bold text-stone-600 block">
+                          ફોટો ઓપ્ટિમાઇઝ થઈ રહ્યો છે... (Optimizing Image)
+                        </span>
+                      </div>
+                    ) : photoPreview ? (
+                      <div className="space-y-2 relative">
+                        <div className="relative inline-block">
+                          <img
+                            src={photoPreview}
+                            alt="Couple Preview"
+                            className="w-24 h-24 object-cover rounded-2xl mx-auto border-2 border-white shadow-md"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleRemovePhoto}
+                            className="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-stone-900 text-white text-xs font-bold flex items-center justify-center hover:bg-rose-600 shadow-md cursor-pointer transition-colors"
+                            title="ફોટો હટાવો"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                        <div className="text-[11px] font-extrabold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200 inline-block">
+                          ✓ ફોટો રેડી {photoFile ? `(${Math.round(photoFile.size / 1024)} KB)` : ''}
+                        </div>
+                        <span className="text-[10px] font-bold text-rose-600 block hover:underline">
                           ફોટો બદલવા માટે ક્લિક કરો
                         </span>
                       </div>
@@ -479,7 +592,7 @@ function FreePassContent() {
                 <div className="pt-2">
                   <button
                     type="submit"
-                    disabled={submitting}
+                    disabled={submitting || compressingPhoto}
                     className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-rose-600 via-rose-700 to-purple-700 hover:from-rose-700 hover:to-purple-800 text-white text-sm font-black shadow-xl transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
                   >
                     {submitting ? (
@@ -487,6 +600,8 @@ function FreePassContent() {
                         <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                         <span>પાસ જનરેટ થઈ રહ્યો છે...</span>
                       </>
+                    ) : compressingPhoto ? (
+                      <span>ફોટો તૈયાર થઈ રહ્યો છે...</span>
                     ) : (
                       <span>કન્ફર્મ કરો અને ફ્રી પાસ મેળવો (Claim Free Pass)</span>
                     )}

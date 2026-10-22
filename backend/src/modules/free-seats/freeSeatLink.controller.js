@@ -13,6 +13,8 @@ import { communicationSchedulerService } from '../../services/communicationSched
 import { resolveModelsForEvent, getOct25Database } from '../../db/megaEventDb.js';
 import { eventService } from '../events/event.service.js';
 import { env } from '../../config/env.js';
+import { formatToDDMMYYYY } from '../../utils/dateFormat.js';
+import { warmRegistrationMediaCache, invalidateRegistrationMediaCache } from '../media/media.controller.js';
 
 /**
  * Super Admin: Get all Free Seat links with real-time registration counts and metrics
@@ -25,14 +27,23 @@ export const getAdminFreeSeatLinks = async (req, res) => {
 
     let links = await FreeSeatLink.find(query).sort({ createdAt: -1 }).lean();
 
-    // Secondary DB fallback for mega event if needed
-    if (links.length === 0 && programId && (programId.includes('25oct') || programId.includes('mega'))) {
-      try {
-        const octDb = getOct25Database();
+    // Also merge from Oct25 database if configured to ensure full visibility
+    try {
+      const octDb = getOct25Database();
+      if (octDb && octDb.FreeSeatLink) {
         const octLinks = await octDb.FreeSeatLink.find(query).sort({ createdAt: -1 }).lean();
-        if (octLinks.length > 0) links = octLinks;
-      } catch (e) {}
-    }
+        if (octLinks && octLinks.length > 0) {
+          const existingCodes = new Set(links.map(l => (l.code || '').toLowerCase()));
+          for (const ol of octLinks) {
+            const c = (ol.code || '').toLowerCase();
+            if (!existingCodes.has(c)) {
+              links.push(ol);
+              existingCodes.add(c);
+            }
+          }
+        }
+      }
+    } catch (e) {}
 
     const targetProgramId = programId && programId !== 'all' ? programId : 'prog-25oct-mega-seminar-2026';
     const { Registration: TargetReg } = resolveModelsForEvent(targetProgramId);
@@ -73,9 +84,11 @@ export const getAdminFreeSeatLinks = async (req, res) => {
     }));
 
     const totalLinks = enrichedLinks.length;
+    const vvipItem = enrichedLinks.find(l => l.linkType === 'VVIP_GUEST' || l.code === 'vvip');
+    const vvipGuestLinks = vvipItem ? (vvipItem.maxSeats || 50) : enrichedLinks.filter(l => l.linkType === 'VVIP_GUEST').length;
     const influencer2999Links = enrichedLinks.filter(l => l.linkType === 'INFLUENCER').length;
     const guest2999Links = enrichedLinks.filter(l => l.linkType === 'GUEST_2999').length;
-    const guestCustomLinks = enrichedLinks.filter(l => l.linkType === 'GUEST_CUSTOM_TIER').length;
+    const guestCustomLinks = enrichedLinks.filter(l => l.linkType === 'GUEST_CUSTOM_TIER' || l.linkType === 'GUEST_ANY_TIER').length;
     const totalClaimedSeats = enrichedLinks.reduce((sum, l) => sum + (l.usedSeats || 0), 0);
 
     return res.json({
@@ -83,6 +96,7 @@ export const getAdminFreeSeatLinks = async (req, res) => {
       links: enrichedLinks,
       stats: {
         totalLinks,
+        vvipGuestLinks,
         influencer2999Links,
         guest2999Links,
         guestCustomLinks,
@@ -128,13 +142,24 @@ export const createFreeSeatLink = async (req, res) => {
       return res.status(404).json({ success: false, error: 'Selected event not found.' });
     }
 
-    const category = linkType === 'INFLUENCER' ? 'INFLUENCER' : 'GUEST';
+    const category = linkType === 'VVIP_GUEST' ? 'VVIP' : (linkType === 'INFLUENCER' ? 'INFLUENCER' : 'GUEST');
 
     // Resolve Zone & Tier Pricing
     let selectedZone = null;
     const eventZones = event.zones || event.seatingZones || [];
 
-    if (linkType === 'INFLUENCER' || linkType === 'GUEST_2999') {
+    if (linkType === 'VVIP_GUEST') {
+      // Special VVIP Guest (Gate B Special VVIP Entrance, ₹0)
+      selectedZone = eventZones.find(z => z.id === 'zone-vvip-guest' || z.id.includes('vvip'));
+      if (!selectedZone) {
+        selectedZone = {
+          id: 'zone-vvip-guest',
+          name: 'Special VVIP Guest (સ્પેશિયલ VVIP ગેસ્ટ)',
+          price: 0,
+          gate: 'Gate B (Special VVIP Entrance)'
+        };
+      }
+    } else if (linkType === 'INFLUENCER' || linkType === 'GUEST_2999') {
       // Must fall under 2999 Tier (Pure Love)
       selectedZone = eventZones.find(z => z.price === 2999 || (z.id && z.id.includes('pure-love')));
       if (!selectedZone) {
@@ -166,7 +191,7 @@ export const createFreeSeatLink = async (req, res) => {
     // Generate clean slug code
     let cleanCode = (code || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-');
     if (!cleanCode) {
-      const prefix = linkType === 'INFLUENCER' ? 'inf' : 'guest';
+      const prefix = linkType === 'VVIP_GUEST' ? 'vvip' : (linkType === 'INFLUENCER' ? 'inf' : 'guest');
       const tierShort = selectedZone.price || 'free';
       cleanCode = `${prefix}-${tierShort}-${Math.random().toString(36).substring(2, 7)}`;
     }
@@ -223,6 +248,87 @@ export const createFreeSeatLink = async (req, res) => {
   } catch (err) {
     console.error('[createFreeSeatLink] Error:', err);
     return res.status(500).json({ success: false, error: 'Failed to create free seat link.', details: err.message });
+  }
+};
+
+/**
+ * Super Admin: Batch generate up to 50 Special VVIP Guest invitation links
+ * POST /api/admin/free-seats/batch-vvip
+ */
+export const createBatchVvipLinks = async (req, res) => {
+  try {
+    const { programId = 'prog-25oct-mega-seminar-2026', count = 50 } = req.body;
+    const { Event: TargetEvent } = resolveModelsForEvent(programId);
+    let event = null;
+    if (TargetEvent) {
+      event = await TargetEvent.findOne({
+        $or: [{ id: programId }, { slug: programId }]
+      }).lean();
+    }
+    if (!event) {
+      event = await eventService.getEventBySlug(programId) || await Event.findOne({
+        $or: [{ id: programId }, { slug: programId }]
+      }).lean();
+    }
+
+    if (!event) {
+      return res.status(404).json({ success: false, error: 'Selected event not found.' });
+    }
+
+    // Clean up any old batch entries
+    await FreeSeatLink.deleteMany({ code: /^vvip-\d+/i });
+    try {
+      const octDb = getOct25Database();
+      await octDb.FreeSeatLink.deleteMany({ code: /^vvip-\d+/i });
+    } catch (e) {}
+
+    let vvipLink = await FreeSeatLink.findOne({ code: 'vvip' });
+    if (!vvipLink) {
+      vvipLink = new FreeSeatLink({
+        name: 'Special VVIP Guest Pass (૫૦ સીટ્સ)',
+        code: 'vvip',
+        linkType: 'VVIP_GUEST',
+        category: 'VVIP',
+        programId: event.id,
+        programName: event.name || 'Ek Duje Ke Liye World Record Couple Seminar',
+        programDate: event.date || '2026-10-25',
+        targetZoneId: 'zone-vvip-guest',
+        targetZoneName: 'Special VVIP Guest (Gate B)',
+        targetPrice: 0,
+        gate: 'Gate B (Special VVIP Entrance)',
+        maxSeats: Number(count) || 50,
+        usedSeats: 0,
+        status: 'ACTIVE',
+        notes: 'Special VVIP Guest Complimentary Pass (50 Seats Single Link)',
+        createdBy: 'superadmin'
+      });
+      await vvipLink.save();
+    } else {
+      vvipLink.maxSeats = Number(count) || 50;
+      vvipLink.targetZoneId = 'zone-vvip-guest';
+      vvipLink.targetZoneName = 'Special VVIP Guest (Gate B)';
+      vvipLink.gate = 'Gate B (Special VVIP Entrance)';
+      vvipLink.status = 'ACTIVE';
+      await vvipLink.save();
+    }
+
+    try {
+      const octDb = getOct25Database();
+      await octDb.FreeSeatLink.findOneAndUpdate(
+        { code: 'vvip' },
+        { $set: vvipLink.toObject() },
+        { upsert: true }
+      );
+    } catch (e) {}
+
+    return res.json({
+      success: true,
+      message: 'Successfully ensured single /vvip link with 50 seats.',
+      link: vvipLink
+    });
+  } catch (err) {
+    console.error('[createBatchVvipLinks] Error:', err);
+    return res.status(500).json({ success: false, error: 'Failed to ensure VVIP link.', details: err.message });
   }
 };
 
@@ -321,33 +427,62 @@ export const getFreeSeatLinkRegistrations = async (req, res) => {
     }
 
     const { Registration: TargetReg } = resolveModelsForEvent(link.programId);
-    const registrations = await TargetReg.find({
+    const codePattern = new RegExp(`^${link.code.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&')}$`, 'i');
+    const query = {
       isDeleted: { $ne: true },
       $or: [
-        { freeSeatLinkCode: link.code },
+        { freeSeatLinkCode: codePattern },
         { freeSeatLinkId: link._id },
-        { vipLinkCode: link.code }
+        { vipLinkCode: codePattern }
       ]
-    })
+    };
+
+    let registrations = await TargetReg.find(query)
       .sort({ createdAt: -1 })
-      .select('inquiryId husbandName wifeName surname phoneNumber zoneName zonePrice gate status payment couplePhoto createdAt')
+      .select('inquiryId husbandName wifeName surname phoneNumber zoneName zonePrice gate status payment couplePhoto r2Media createdAt')
       .lean();
+
+    if (TargetReg !== Registration) {
+      try {
+        const primRegs = await Registration.find(query)
+          .sort({ createdAt: -1 })
+          .select('inquiryId husbandName wifeName surname phoneNumber zoneName zonePrice gate status payment couplePhoto r2Media createdAt')
+          .lean();
+        if (primRegs && primRegs.length > 0) {
+          const seenIds = new Set(registrations.map(r => r.inquiryId));
+          for (const pr of primRegs) {
+            if (!seenIds.has(pr.inquiryId)) {
+              seenIds.add(pr.inquiryId);
+              registrations.push(pr);
+            }
+          }
+        }
+      } catch (e) {}
+    }
 
     return res.json({
       success: true,
       link,
-      registrations: registrations.map(reg => ({
-        inquiryId: reg.inquiryId,
-        coupleName: `${reg.husbandName || ''} & ${reg.wifeName || ''} ${reg.surname || ''}`.trim(),
-        phone: reg.phoneNumber,
-        zoneName: reg.zoneName || link.targetZoneName,
-        gate: reg.gate || link.gate || 'Main Gate',
-        amount: 0,
-        status: reg.status,
-        couplePhoto: reg.couplePhoto || '/sample_couple.png',
-        paymentStatus: reg.payment?.status || 'captured',
-        registeredAt: reg.createdAt
-      }))
+      registrations: registrations.map(reg => {
+        const hasValidPhoto = reg.couplePhoto && reg.couplePhoto !== '/sample_couple.png' && !reg.couplePhoto.includes('sample_couple.png');
+        const resolvedPhoto = hasValidPhoto
+          ? reg.couplePhoto
+          : (reg.r2Media?.normalUrl || (reg.r2Media?.key ? `/api/media/${reg.inquiryId}/couple-photo?preset=normal` : null));
+
+        return {
+          inquiryId: reg.inquiryId,
+          coupleName: `${reg.husbandName || ''} & ${reg.wifeName || ''} ${reg.surname || ''}`.trim(),
+          phone: reg.phoneNumber,
+          zoneName: reg.zoneName || link.targetZoneName,
+          gate: reg.gate || link.gate || 'Main Gate',
+          amount: 0,
+          status: reg.status,
+          couplePhoto: resolvedPhoto || null,
+          hasPhoto: Boolean(resolvedPhoto),
+          paymentStatus: reg.payment?.status || 'captured',
+          registeredAt: reg.createdAt
+        };
+      })
     });
   } catch (err) {
     console.error('[getFreeSeatLinkRegistrations] Error:', err);
@@ -388,7 +523,7 @@ export const resolveFreeSeatCode = async (req, res) => {
       });
     }
 
-    const { Registration: TargetReg } = resolveModelsForEvent(link.programId);
+    const { Registration: TargetReg, Event: TargetEvent } = resolveModelsForEvent(link.programId);
     let liveCount = await TargetReg.countDocuments({
       $or: [
         { freeSeatLinkCode: link.code },
@@ -410,10 +545,18 @@ export const resolveFreeSeatCode = async (req, res) => {
       liveCount = Math.max(liveCount, primCount);
     }
 
-    // Resolve event details
-    let event = await eventService.getEventBySlug(link.programId) || await Event.findOne({
-      $or: [{ id: link.programId }, { slug: link.programId }]
-    }).lean();
+    // Resolve authoritative event details directly from target event model
+    let event = null;
+    if (TargetEvent) {
+      event = await TargetEvent.findOne({
+        $or: [{ id: link.programId }, { slug: link.programId }]
+      }).lean();
+    }
+    if (!event) {
+      event = await eventService.getEventBySlug(link.programId) || await Event.findOne({
+        $or: [{ id: link.programId }, { slug: link.programId }]
+      }).lean();
+    }
 
     const isLinkCapacityExceeded = link.maxSeats > 0 && liveCount >= link.maxSeats;
     let effectiveStatus = link.status;
@@ -422,6 +565,37 @@ export const resolveFreeSeatCode = async (req, res) => {
     }
 
     const isOpen = effectiveStatus === 'ACTIVE' && !isLinkCapacityExceeded;
+    const isAnyTierAllowed = Boolean(link.allowAnyTier || link.linkType === 'GUEST_ANY_TIER' || link.code === 'freeguest');
+
+    // Build available seating tiers
+    let availableZones = [];
+    const rawZones = [
+      ...((event?.seatingZones && Array.isArray(event.seatingZones)) ? event.seatingZones : []),
+      ...((event?.zones && Array.isArray(event.zones)) ? event.zones : [])
+    ];
+
+    if (rawZones.length > 0) {
+      const seenZoneIds = new Set();
+      for (const z of rawZones) {
+        if (!seenZoneIds.has(z.id)) {
+          seenZoneIds.add(z.id);
+          availableZones.push({
+            id: z.id,
+            name: z.name,
+            price: z.price || 0,
+            gate: z.gate || ''
+          });
+        }
+      }
+    } else {
+      availableZones = [
+        { id: 'zone-forever-love', name: 'Forever Love (ફોરેવર લવ પાસ)', price: 4999, gate: 'Gate B1' },
+        { id: 'zone-beloved', name: 'Beloved (બિલવ્ડ પાસ)', price: 3499, gate: 'Gate B1' },
+        { id: 'zone-pure-love', name: 'Pure Love (પ્યોર લવ પાસ)', price: 2999, gate: 'Gate B1' },
+        { id: 'zone-warm-hug', name: 'Warm Hug (વોર્મ હગ પાસ)', price: 1499, gate: 'Gate C1 - C2' },
+        { id: 'zone-heartbeat', name: 'Heartbeat (હાર્ટબીટ પાસ)', price: 999, gate: 'Gate C / Gate D' }
+      ];
+    }
 
     return res.json({
       found: true,
@@ -432,15 +606,17 @@ export const resolveFreeSeatCode = async (req, res) => {
       linkType: link.linkType,
       category: link.category,
       programId: link.programId,
-      programName: event?.name || link.programName || 'Ek Duje Ke Liye',
-      programDate: event?.date || link.programDate || '',
-      programTime: event?.time || '8:30 PM',
-      venue: event?.venue || '',
-      city: event?.city || '',
+      programName: event?.name || link.programName || 'Ek Duje Ke Liye - World Record Couple Seminar',
+      programDate: event?.date || link.programDate || '2026-10-25',
+      programTime: event?.time || link.programTime || '1:30 PM',
+      venue: event?.venue || link.venue || 'Pandit Dindayal Upadhyay Indoor Stadium, Athwalines, Surat',
+      city: event?.city || link.city || 'Surat',
       targetZoneId: link.targetZoneId,
       targetZoneName: link.targetZoneName,
       targetPrice: link.targetPrice,
       gate: link.gate || 'Main Gate',
+      allowAnyTier: isAnyTierAllowed,
+      availableZones,
       maxSeats: link.maxSeats,
       usedSeats: liveCount,
       remainingSeats: link.maxSeats > 0 ? Math.max(0, link.maxSeats - liveCount) : null,
@@ -492,16 +668,23 @@ export const submitFreeSeatRegistration = async (req, res) => {
       });
     }
 
-    // Resolve event
-    let event = await eventService.getEventBySlug(link.programId) || await Event.findOne({
-      $or: [{ id: link.programId }, { slug: link.programId }]
-    }).lean();
+    // Resolve authoritative event directly from target event model
+    const { Registration: RegModel, Event: TargetEvent } = resolveModelsForEvent(link.programId);
+    let event = null;
+    if (TargetEvent) {
+      event = await TargetEvent.findOne({
+        $or: [{ id: link.programId }, { slug: link.programId }]
+      }).lean();
+    }
+    if (!event) {
+      event = await eventService.getEventBySlug(link.programId) || await Event.findOne({
+        $or: [{ id: link.programId }, { slug: link.programId }]
+      }).lean();
+    }
 
     if (!event) {
       return res.status(400).json({ error: 'Event slot for this link was not found.' });
     }
-
-    const { Registration: RegModel } = resolveModelsForEvent(event);
 
     // Live capacity verification
     const liveCount = await RegModel.countDocuments({
@@ -523,6 +706,26 @@ export const submitFreeSeatRegistration = async (req, res) => {
       });
     }
 
+    // Global VVIP capacity check (maximum 50 couples)
+    if (link.linkType === 'VVIP_GUEST' || link.targetZoneId === 'zone-vvip-guest') {
+      const vvipLiveCount = await RegModel.countDocuments({
+        $or: [
+          { zoneId: 'zone-vvip-guest' },
+          { inquiryId: /^EKDL-VVIP-/i }
+        ],
+        isDeleted: { $ne: true },
+        status: { $ne: 'rejected' }
+      });
+      if (vvipLiveCount >= 50) {
+        link.status = 'HOUSEFULL';
+        await link.save().catch(() => {});
+        return res.status(403).json({
+          error: 'HOUSEFULL: Special VVIP Guest નો તમામ ૫૦ બેઠકોનો ક્વોટા પૂર્ણ થઈ ગયો છે (VVIP Quota Full: 50/50).',
+          housefull: true
+        });
+      }
+    }
+
     // Duplicate check for mobile on this event
     const existing = await RegModel.findOne({
       phoneNumber: { $in: [cleanPhone, `91${cleanPhone}`, `+91${cleanPhone}`] },
@@ -540,14 +743,42 @@ export const submitFreeSeatRegistration = async (req, res) => {
       });
     }
 
-    // Generate unique Inquiry ID with Tier Prefix (e.g. EKDL-PL-xxx, EKDL-WH-xxx)
+    // Determine target zone and tier (Support dynamic selection if any tier is allowed)
+    const isAnyTierAllowed = Boolean(link.allowAnyTier || link.linkType === 'GUEST_ANY_TIER' || link.code === 'freeguest');
+    let targetZoneId = link.targetZoneId;
+    let targetZoneName = link.targetZoneName;
+    let targetPrice = link.targetPrice;
+    let targetGate = link.gate || 'Main Gate';
+
+    if (isAnyTierAllowed && req.body.zoneId) {
+      const allZones = [
+        ...((event?.seatingZones && Array.isArray(event.seatingZones)) ? event.seatingZones : []),
+        ...((event?.zones && Array.isArray(event.zones)) ? event.zones : []),
+        { id: 'zone-forever-love', name: 'Forever Love (ફોરેવર લવ પાસ)', price: 4999, gate: 'Gate B1' },
+        { id: 'zone-beloved', name: 'Beloved (બિલવ્ડ પાસ)', price: 3499, gate: 'Gate B1' },
+        { id: 'zone-pure-love', name: 'Pure Love (પ્યોર લવ પાસ)', price: 2999, gate: 'Gate B1' },
+        { id: 'zone-warm-hug', name: 'Warm Hug (વોર્મ હગ પાસ)', price: 1499, gate: 'Gate C1 - C2' },
+        { id: 'zone-heartbeat', name: 'Heartbeat (હાર્ટબીટ પાસ)', price: 999, gate: 'Gate C / Gate D' }
+      ];
+      const match = allZones.find(z => z.id === req.body.zoneId || z.name === req.body.zoneId);
+      if (match) {
+        targetZoneId = match.id;
+        targetZoneName = match.name;
+        targetPrice = match.price || 0;
+        targetGate = match.gate || targetGate;
+      }
+    }
+
+    // Generate unique Inquiry ID with Tier Prefix (e.g. EKDL-VVIP-xx, EKDL-FL-xxx, EKDL-BL-xxx, EKDL-PL-xxx, EKDL-WH-xxx, EKDL-HB-xxxx)
     const resolveTierPrefix = () => {
-      const zoneId = (link.targetZoneId || '').toLowerCase();
-      if (zoneId.includes('forever-love')) return 'FL';
-      if (zoneId.includes('beloved')) return 'BL';
-      if (zoneId.includes('pure-love') || link.targetPrice === 2999) return 'PL';
-      if (zoneId.includes('warm-hug') || link.targetPrice === 1499) return 'WH';
-      if (zoneId.includes('heartbeat') || link.targetPrice === 999) return 'HB';
+      const zoneId = (targetZoneId || '').toLowerCase();
+      const linkType = (link.linkType || '').toUpperCase();
+      if (zoneId.includes('vvip') || linkType.includes('VVIP')) return 'VVIP';
+      if (zoneId.includes('forever-love') || targetPrice >= 4999) return 'FL';
+      if (zoneId.includes('beloved') || targetPrice >= 3499) return 'BL';
+      if (zoneId.includes('pure-love') || targetPrice === 2999) return 'PL';
+      if (zoneId.includes('warm-hug') || targetPrice === 1499) return 'WH';
+      if (zoneId.includes('heartbeat') || targetPrice === 999) return 'HB';
       return 'GN';
     };
 
@@ -556,9 +787,10 @@ export const submitFreeSeatRegistration = async (req, res) => {
 
     if (event.isMegaEvent || event.hasZones) {
       const counterKey = `inquiryNumber_${event.id}_${tierCode}`;
+      const padLength = tierCode === 'VVIP' ? 2 : ((tierCode === 'HB' || link.targetPrice === 999) ? 4 : 3);
       for (let attempt = 0; attempt < 50; attempt++) {
         const counterVal = await getNextSequence(counterKey);
-        const candidateId = `EKDL-${tierCode}-${String(counterVal).padStart(3, '0')}`;
+        const candidateId = `EKDL-${tierCode}-${String(counterVal).padStart(padLength, '0')}`;
         const exists = await RegModel.findOne({ inquiryId: candidateId }).select('_id').lean();
         if (!exists) {
           inquiryId = candidateId;
@@ -587,7 +819,7 @@ export const submitFreeSeatRegistration = async (req, res) => {
     // Upload Couple Photo if provided
     let couplePhotoUrl = '/sample_couple.png';
     let r2MediaData = null;
-    const couplePhotoFile = req.files && req.files['couplePhoto'] ? req.files['couplePhoto'][0] : null;
+    const couplePhotoFile = (req.files && (req.files['couplePhoto']?.[0] || req.files['photo']?.[0])) || req.file || null;
 
     if (couplePhotoFile && couplePhotoFile.buffer) {
       try {
@@ -626,7 +858,18 @@ export const submitFreeSeatRegistration = async (req, res) => {
         };
         couplePhotoUrl = `/api/media/${inquiryId}/couple-photo?preset=normal`;
       } catch (uploadErr) {
-        console.error(`[submitFreeSeatRegistration] R2 upload error for ${inquiryId}:`, uploadErr.message);
+        console.error(`[submitFreeSeatRegistration] R2 upload error for ${inquiryId}, attempting storage fallback:`, uploadErr.message);
+        try {
+          const base64Data = `data:${couplePhotoFile.mimetype || 'image/jpeg'};base64,${couplePhotoFile.buffer.toString('base64')}`;
+          const fallbackUrl = await storageService.upload({
+            data: base64Data,
+            folder: 'couplePhotos',
+            filename: `${inquiryId}_couple`
+          });
+          if (fallbackUrl) couplePhotoUrl = fallbackUrl;
+        } catch (storageErr) {
+          console.error(`[submitFreeSeatRegistration] Fallback storage upload failed for ${inquiryId}:`, storageErr.message);
+        }
       }
     }
 
@@ -659,28 +902,28 @@ export const submitFreeSeatRegistration = async (req, res) => {
       whatsappOptIn: req.body.whatsappOptIn !== false && req.body.whatsappOptIn !== 'false',
       whatsappOptInAt: new Date(),
       whatsappConsentSource: 'free_seat_form',
-      isVip: true,
+      isVip: targetPrice >= 2999 || targetZoneId.includes('vvip') || targetZoneId.includes('pure-love'),
       freeSeatLinkId: link._id,
       freeSeatLinkCode: link.code,
       freeSeatLinkName: link.name,
       freeSeatType: link.category,
       vipLinkCode: link.code,
       vipLinkName: link.name,
-      vipCategory: link.category === 'INFLUENCER' ? 'INFLUENCER' : 'VIP_GUEST',
-      zoneId: link.targetZoneId,
-      zoneName: link.targetZoneName,
-      zonePrice: link.targetPrice || 2999,
-      gate: link.gate || 'Main Gate',
+      vipCategory: link.category === 'INFLUENCER' ? 'INFLUENCER' : (targetPrice >= 2999 ? 'VIP_GUEST' : 'GUEST'),
+      zoneId: targetZoneId,
+      zoneName: targetZoneName,
+      zonePrice: targetPrice,
+      gate: targetGate,
       programId: event.id,
       programName: event.name,
       programDate: event.date,
-      programTime: event.time || '8:30 PM',
+      programTime: event.time || '1:30 PM',
       couplePhoto: couplePhotoUrl,
       mediaProvider: r2MediaData ? 'R2' : 'CLOUDINARY',
       ...(r2MediaData ? { r2Media: r2MediaData } : {}),
       status: 'approved',
       payment: {
-        provider: 'free',
+        provider: 'free_complimentary',
         status: 'captured',
         amount: 0,
         currency: 'INR',
@@ -699,6 +942,12 @@ export const submitFreeSeatRegistration = async (req, res) => {
       ).catch(() => {});
     }
 
+    // Invalidate and prime media cache immediately
+    try {
+      invalidateRegistrationMediaCache(reg.inquiryId);
+      warmRegistrationMediaCache([reg.toObject ? reg.toObject() : reg]);
+    } catch (cacheErr) {}
+
     // Increment usedSeats on link
     link.usedSeats = (link.usedSeats || 0) + 1;
     if (link.maxSeats > 0 && link.usedSeats >= link.maxSeats) {
@@ -707,20 +956,27 @@ export const submitFreeSeatRegistration = async (req, res) => {
     await link.save().catch(() => {});
 
     // Ensure cryptographic QR pass and send WhatsApp confirmation
-    qrPassService.ensurePass(reg, event)
-      .then(async () => {
-        const customerName = `${cleanHusband} & ${cleanWife}`.trim();
-        let headerImageUrl = reg.couplePhoto || 'https://www.ekdujekeliye.in/sample_couple.png';
+    try {
+      await qrPassService.ensurePass(reg, event);
+    } catch (passErr) {
+      console.warn('[FreeSeatRegistration] Pass generation warning:', passErr.message);
+    }
 
-        try {
-          const cardRes = await invitationCardService.ensureInvitationCardImage(reg, event);
-          if (cardRes && cardRes.cardUrl) {
-            headerImageUrl = cardRes.cardUrl;
-          }
-        } catch (cardErr) {
-          console.warn('[FreeSeatRegistration] Invitation card warning:', cardErr.message);
+    (async () => {
+      const customerName = `${cleanHusband} & ${cleanWife}`.trim();
+      let headerImageUrl = reg.couplePhoto || 'https://www.ekdujekeliye.in/sample_couple.png';
+
+      try {
+        const cardRes = await invitationCardService.ensureInvitationCardImage(reg, event);
+        if (cardRes && cardRes.cardUrl) {
+          headerImageUrl = cardRes.cardUrl;
         }
+      } catch (cardErr) {
+        console.warn('[FreeSeatRegistration] Invitation card warning:', cardErr.message);
+      }
 
+      let waSent = false;
+      try {
         await sendUtilityTemplate({
           recipientPhone: cleanPhone,
           templateKey: 'edkl_personal_invitation_24h_v2',
@@ -728,9 +984,9 @@ export const submitFreeSeatRegistration = async (req, res) => {
           variables: {
             customerName,
             eventName: event.name || 'Ek Duje Ke Liye Seminar',
-            eventDate: event.date || 'TBD',
+            eventDate: formatToDDMMYYYY(event.date) || '25-10-2026',
             eventTime: event.time || '8:30 PM',
-            venue: event.venue || 'Surat',
+            venue: event.venue || 'Sardar Smruti Bhavan, Surat',
             registrationId: inquiryId,
             inquiryId,
             headerImageUrl
@@ -741,10 +997,43 @@ export const submitFreeSeatRegistration = async (req, res) => {
           inquiryId,
           trigger: 'free_seat_invitation'
         });
+        waSent = true;
+      } catch (invErr) {
+        console.warn('[FreeSeatRegistration] Invitation template notice, attempting pass fallback:', invErr.message);
+      }
 
+      if (!waSent) {
+        try {
+          await sendUtilityTemplate({
+            recipientPhone: cleanPhone,
+            templateKey: 'edkl_payment_confirmed_pass_v1',
+            languageCode: 'en_US',
+            variables: {
+              customerName,
+              eventName: event.name || 'Ek Duje Ke Liye - World Record Couple Seminar',
+              eventDate: formatToDDMMYYYY(event.date) || '25-10-2026',
+              eventTime: event.time || '1:30 PM',
+              venue: event.venue || 'Pandit Dindayal Upadhyay Indoor Stadium, Athwalines, Surat',
+              registrationId: inquiryId,
+              inquiryId
+            },
+            idempotencyKey: `FREE_SEAT_CONFIRMED:${reg._id}:${inquiryId}`,
+            registrationId: reg._id,
+            eventId: event.id,
+            inquiryId,
+            trigger: 'free_seat_invitation_fallback'
+          });
+        } catch (passSendErr) {
+          console.warn('[FreeSeatRegistration] WhatsApp pass fallback notice:', passSendErr.message);
+        }
+      }
+
+      try {
         await communicationSchedulerService.scheduleRegistrationLifecycle(reg, event);
-      })
-      .catch((err) => console.warn('[FreeSeatRegistration] Pass or WhatsApp error:', err.message));
+      } catch (lcErr) {
+        console.warn('[FreeSeatRegistration] Lifecycle schedule notice:', lcErr.message);
+      }
+    })().catch((err) => console.warn('[FreeSeatRegistration] WhatsApp async dispatch notice:', err.message));
 
     return res.json({
       success: true,
