@@ -322,10 +322,13 @@ export const renderInvitationCard = async (
     const finalH = drawH * safeZoom;
 
     // Center photo inside the hole
+    // For vertical portrait photos (imgAspect < 0.9), faces naturally sit in the upper 20%-35% of the frame.
+    // Apply automatic portrait face centering shift so heads and faces are never cut off by default.
+    const defaultPortraitShiftY = imgAspect < 0.9 ? Math.round(drawH * 0.20) : 0;
     const holeCenterX = hX + hW / 2;
     const holeCenterY = hY + hH / 2;
     const finalX = holeCenterX - finalW / 2 + (userOffsetX || 0);
-    const finalY = holeCenterY - finalH / 2 + (userOffsetY || 0);
+    const finalY = holeCenterY - finalH / 2 + defaultPortraitShiftY + (userOffsetY || 0);
 
     // 1. Draw photo under the hole with circular clip for 25-Oct circular frame
     ctx.save();

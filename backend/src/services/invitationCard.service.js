@@ -492,8 +492,9 @@ export class InvitationCardService {
 
         const finalW = Math.round(drawW * userZoom);
         const finalH = Math.round(drawH * userZoom);
+        const defaultPortraitShiftY = imgAspect < 0.9 ? Math.round(drawH * 0.20) : 0;
         const finalX = Math.round(holeCenterX - finalW / 2 + userOffsetX);
-        const finalY = Math.round(holeCenterY - finalH / 2 + userOffsetY);
+        const finalY = Math.round(holeCenterY - finalH / 2 + defaultPortraitShiftY + userOffsetY);
 
         const resizedPhoto = await sharp(photoBuf)
           .resize(finalW, finalH, { fit: 'fill' })
