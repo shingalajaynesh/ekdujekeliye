@@ -151,8 +151,12 @@ export function usePersonalizedInvitation() {
         }
       );
       if (res.ok) {
-        setSaveSuccessMessage('Photo framing position saved!');
-        setTimeout(() => setSaveSuccessMessage(''), 4000);
+        const data = await res.json().catch(() => ({}));
+        if (data?.cardUrl) {
+          setSubmission((prev) => prev ? { ...prev, invitationCardUrl: data.cardUrl } : null);
+        }
+        setSaveSuccessMessage('Photo framing position saved & updated for WhatsApp!');
+        setTimeout(() => setSaveSuccessMessage(''), 4500);
       }
     } catch (e) {
       console.error('Failed to save adjustment:', e);

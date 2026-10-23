@@ -8,6 +8,8 @@ import { formatToDDMMYYYY } from '../../utils/dateFormat.js';
 import { getOct25Database } from '../../db/megaEventDb.js';
 import { verifySessionToken, createSessionToken } from '../auth/auth.service.js';
 import { AuditLog } from '../../models/AuditLog.js';
+import { invitationCardService } from '../../services/invitationCard.service.js';
+import { WhatsappMessage } from '../../models/WhatsappMessage.js';
 
 /**
  * Get Digital Pass Details by Inquiry ID
@@ -473,6 +475,44 @@ export async function adjustPhotoPosition(req, res) {
     };
 
     let updated = false;
+    let targetReg = null;
+
+    // Check Oct25 database first if applicable
+    if (cleanInquiryId.startsWith('EKDL-')) {
+      try {
+        const oct25Db = getOct25Database('ekdujekeliye_oct25');
+        if (oct25Db?.Registration) {
+          const octReg = await oct25Db.Registration.findOne({ inquiryId: cleanInquiryId });
+          if (octReg) {
+            if (octReg.frameExportStatus === 'EXPORTED') {
+              octReg.frameExportStatus = 'MODIFIED';
+            }
+            Object.assign(octReg, updateFields);
+            await octReg.save();
+            targetReg = octReg;
+            updated = true;
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (!targetReg) {
+      try {
+        const oct25Db = getOct25Database();
+        if (oct25Db?.Registration) {
+          const octReg = await oct25Db.Registration.findOne({ inquiryId: cleanInquiryId });
+          if (octReg) {
+            if (octReg.frameExportStatus === 'EXPORTED') {
+              octReg.frameExportStatus = 'MODIFIED';
+            }
+            Object.assign(octReg, updateFields);
+            await octReg.save();
+            targetReg = octReg;
+            updated = true;
+          }
+        }
+      } catch (_) {}
+    }
 
     // Check primary database
     const reg = await Registration.findOne({ inquiryId: cleanInquiryId });
@@ -482,33 +522,46 @@ export async function adjustPhotoPosition(req, res) {
       }
       Object.assign(reg, updateFields);
       await reg.save();
+      if (!targetReg) targetReg = reg;
       updated = true;
     }
 
-    // Also check Oct25 database if applicable
-    try {
-      const { getOct25Database } = await import('../../db/megaEventDb.js');
-      const oct25Db = getOct25Database();
-      if (oct25Db?.Registration) {
-        const octReg = await oct25Db.Registration.findOne({ inquiryId: cleanInquiryId });
-        if (octReg) {
-          if (octReg.frameExportStatus === 'EXPORTED') {
-            octReg.frameExportStatus = 'MODIFIED';
-          }
-          Object.assign(octReg, updateFields);
-          await octReg.save();
-          updated = true;
-        }
-      }
-    } catch (_) {}
-
-    if (!updated) {
+    if (!updated || !targetReg) {
       return res.status(404).json({ error: 'Registration not found' });
+    }
+
+    // Immediately re-render official invitation card image with updated photo framing & upload to R2
+    let updatedCardUrl = null;
+    try {
+      const cardRes = await invitationCardService.ensureInvitationCardImage(targetReg);
+      if (cardRes && cardRes.cardUrl) {
+        updatedCardUrl = cardRes.cardUrl;
+        targetReg.invitationCardUrl = updatedCardUrl;
+        await targetReg.save();
+
+        // Update queued WhatsApp messages so subsequent milestone sends have the adjusted image
+        await WhatsappMessage.updateMany(
+          {
+            inquiryId: cleanInquiryId,
+            messageType: 'invitation',
+            status: { $in: ['QUEUED', 'SENDING'] }
+          },
+          {
+            $set: {
+              'templateParameters.headerImageUrl': updatedCardUrl,
+              mediaUrl: updatedCardUrl
+            }
+          }
+        );
+      }
+    } catch (cardErr) {
+      console.warn(`[adjustPhotoPosition] Background card re-render warning for ${cleanInquiryId}:`, cardErr.message);
     }
 
     return res.json({
       success: true,
       message: 'Photo framing position saved successfully!',
+      cardUrl: updatedCardUrl || targetReg.invitationCardUrl || null,
       photoZoom: updateFields.photoZoom,
       photoOffsetX: updateFields.photoOffsetX,
       photoOffsetY: updateFields.photoOffsetY

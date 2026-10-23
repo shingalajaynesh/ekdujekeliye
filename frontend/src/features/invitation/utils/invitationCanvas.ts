@@ -146,6 +146,56 @@ export const drawProceduralCard = (
   coupleImg.src = coupleImgSrc;
 };
 
+export const CIRCULAR_TEMPLATE_25OCT_URL =
+  'https://pub-b443f0b5d5cd4f0e854c148656b56760.r2.dev/event-assets/event_cardTemplate_prog-25oct-mega-seminar-2026_1792743140126.png';
+
+// In-Memory image cache for instantaneous 60fps adjustments
+const imageElementCache = new Map<string, HTMLImageElement>();
+const pendingLoads = new Map<string, Promise<HTMLImageElement>>();
+
+export function getCachedImage(src: string): Promise<HTMLImageElement> {
+  if (imageElementCache.has(src)) {
+    const cached = imageElementCache.get(src)!;
+    if (cached.complete && cached.naturalWidth > 0) {
+      return Promise.resolve(cached);
+    }
+  }
+
+  if (pendingLoads.has(src)) {
+    return pendingLoads.get(src)!;
+  }
+
+  const promise = new Promise<HTMLImageElement>((resolve, reject) => {
+    const img = new Image();
+    if (src.startsWith('http')) {
+      img.crossOrigin = 'anonymous';
+    }
+
+    let retried = false;
+    img.onload = () => {
+      imageElementCache.set(src, img);
+      pendingLoads.delete(src);
+      resolve(img);
+    };
+
+    img.onerror = () => {
+      if (!retried && src.startsWith('http')) {
+        retried = true;
+        img.removeAttribute('crossOrigin');
+        img.src = src + (src.includes('?') ? '&' : '?') + 'nocache=' + Date.now();
+      } else {
+        pendingLoads.delete(src);
+        reject(new Error(`Failed to load image: ${src}`));
+      }
+    };
+
+    img.src = src;
+  });
+
+  pendingLoads.set(src, promise);
+  return promise;
+}
+
 /**
  * Resolves template image URL reliably (local asset, R2, or remote)
  */
@@ -165,11 +215,14 @@ export function resolveTemplateUrl(sub: SubmissionData): string {
     rawTemplate.includes('25oct');
 
   if (is25OctEvent) {
-    return '/images/invitation_25oct.png';
+    if (rawTemplate && rawTemplate.startsWith('http') && !rawTemplate.includes('card_template.png')) {
+      return rawTemplate;
+    }
+    return CIRCULAR_TEMPLATE_25OCT_URL;
   }
 
   if (!rawTemplate || rawTemplate.includes('card_template.png')) {
-    return '/images/invitation_25oct.png';
+    return CIRCULAR_TEMPLATE_25OCT_URL;
   }
 
   if (
@@ -190,47 +243,42 @@ export function resolveTemplateUrl(sub: SubmissionData): string {
 /**
  * Render custom template card with hole cutout and perfectly fitted couple photo
  */
-export const renderInvitationCard = (
+export const renderInvitationCard = async (
   canvas: HTMLCanvasElement,
   sub: SubmissionData,
   userZoom: number = 1.0,
   userOffsetY: number = 0,
   userOffsetX: number = 0,
-  onComplete: (dataUrl?: string, useDirect?: boolean) => void
+  onComplete?: (dataUrl?: string, useDirect?: boolean) => void
 ) => {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  canvas.width = 576;
-  canvas.height = 1024;
+  if (canvas.width !== 576 || canvas.height !== 1024) {
+    canvas.width = 576;
+    canvas.height = 1024;
+  }
 
   const templateImgSrc = resolveTemplateUrl(sub);
-
   if (!templateImgSrc) {
-    drawProceduralCard(canvas, ctx, sub, userZoom, userOffsetY, userOffsetX, onComplete);
+    drawProceduralCard(canvas, ctx, sub, userZoom, userOffsetY, userOffsetX, onComplete || (() => {}));
     return;
   }
 
-  const templateImg = new Image();
-  if (templateImgSrc.startsWith('http')) {
-    templateImg.crossOrigin = 'anonymous';
-  }
+  const photoPath = sub.couplePhoto || '/sample_couple.png';
+  const coupleImgSrc =
+    photoPath.startsWith('data:') || photoPath.startsWith('http')
+      ? photoPath
+      : photoPath.startsWith('/')
+        ? photoPath
+        : `${API_BASE_URL}${photoPath}`;
 
-  let templateRetried = false;
-  templateImg.onerror = () => {
-    if (!templateRetried && templateImgSrc.startsWith('http')) {
-      templateRetried = true;
-      templateImg.removeAttribute('crossOrigin');
-      templateImg.src =
-        templateImgSrc + (templateImgSrc.includes('?') ? '&' : '?') + 'nocache=' + Date.now();
-    } else if (templateImgSrc !== '/images/invitation_25oct.png') {
-      templateImg.src = '/images/invitation_25oct.png';
-    } else {
-      drawProceduralCard(canvas, ctx, sub, userZoom, userOffsetY, userOffsetX, onComplete);
-    }
-  };
+  try {
+    const [templateImg, coupleImg] = await Promise.all([
+      getCachedImage(templateImgSrc).catch(() => getCachedImage(CIRCULAR_TEMPLATE_25OCT_URL)),
+      getCachedImage(coupleImgSrc).catch(() => getCachedImage('/sample_couple.png'))
+    ]);
 
-  templateImg.onload = () => {
     // Determine hole coordinates:
     // For 25 Oct World Record (576x1024), transparent circular cutout is at [68, 83, 440, 440]
     const is25Oct =
@@ -243,103 +291,67 @@ export const renderInvitationCard = (
     const hW = is25Oct ? 440 : (sub.program?.heartWidth ?? sub.heartWidth ?? 305);
     const hH = is25Oct ? 440 : (sub.program?.heartHeight ?? sub.heartHeight ?? 305);
 
-    // Prepare couple photo
-    const coupleImg = new Image();
-    const photoPath = sub.couplePhoto || '/sample_couple.png';
-    const coupleImgSrc =
-      photoPath.startsWith('data:') || photoPath.startsWith('http')
-        ? photoPath
-        : photoPath.startsWith('/')
-          ? photoPath
-          : `${API_BASE_URL}${photoPath}`;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    if (coupleImgSrc.startsWith('http')) {
-      coupleImg.crossOrigin = 'anonymous';
+    const imgW = coupleImg.naturalWidth || coupleImg.width || 1;
+    const imgH = coupleImg.naturalHeight || coupleImg.height || 1;
+    const imgAspect = imgW / imgH;
+    const holeAspect = hW / hH;
+
+    // Base cover scale calculation:
+    // Ensure the photo completely fills the hole in both dimensions with zero gaps
+    let drawW = hW;
+    let drawH = hH;
+
+    if (imgAspect > holeAspect) {
+      drawH = hH;
+      drawW = hH * imgAspect;
+    } else {
+      drawW = hW;
+      drawH = hW / imgAspect;
     }
 
-    const drawFinalCard = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // Baseline 6% bleed around the hole for crisp edge antialiasing
+    const bleedFactor = 1.06;
+    drawW *= bleedFactor;
+    drawH *= bleedFactor;
 
-      const imgW = coupleImg.naturalWidth || coupleImg.width || 1;
-      const imgH = coupleImg.naturalHeight || coupleImg.height || 1;
-      const imgAspect = imgW / imgH;
-      const holeAspect = hW / hH;
+    // Safe zoom: normal zoom is 1.0; clamped to at least 0.85
+    const safeZoom = Math.max(0.85, userZoom || 1.0);
+    const finalW = drawW * safeZoom;
+    const finalH = drawH * safeZoom;
 
-      // Base cover scale calculation:
-      // Ensure the photo completely fills the hole in both dimensions with zero gaps
-      let drawW = hW;
-      let drawH = hH;
+    // Center photo inside the hole
+    const holeCenterX = hX + hW / 2;
+    const holeCenterY = hY + hH / 2;
+    const finalX = holeCenterX - finalW / 2 + (userOffsetX || 0);
+    const finalY = holeCenterY - finalH / 2 + (userOffsetY || 0);
 
-      if (imgAspect > holeAspect) {
-        drawH = hH;
-        drawW = hH * imgAspect;
-      } else {
-        drawW = hW;
-        drawH = hW / imgAspect;
-      }
+    // 1. Draw photo under the hole with circular clip for 25-Oct circular frame
+    ctx.save();
+    ctx.beginPath();
+    if (is25Oct) {
+      const radius = (hW / 2) + 2;
+      ctx.arc(holeCenterX, holeCenterY, radius, 0, Math.PI * 2);
+    } else {
+      ctx.rect(hX - 35, hY - 35, hW + 70, hH + 70);
+    }
+    ctx.clip();
+    ctx.drawImage(coupleImg, finalX, finalY, finalW, finalH);
+    ctx.restore();
 
-      // Add a baseline 6% bleed around the hole so rounded corners and soft glows
-      // never expose any white/empty border around the photo
-      const bleedFactor = 1.06;
-      drawW *= bleedFactor;
-      drawH *= bleedFactor;
+    // 2. Draw template frame overlay on top
+    ctx.drawImage(templateImg, 0, 0, canvas.width, canvas.height);
 
-      // Safe zoom: normal zoom is 1.0 (full cover fit); clamped to at least 0.85
-      const safeZoom = Math.max(0.85, userZoom || 1.0);
-      const finalW = drawW * safeZoom;
-      const finalH = drawH * safeZoom;
+    // 3. Draw CPL Number / Inquiry ID in gold
+    drawTextDetails(ctx, sub);
 
-      // Center photo inside the hole
-      const holeCenterX = hX + hW / 2;
-      const holeCenterY = hY + hH / 2;
-      const finalX = holeCenterX - finalW / 2 + (userOffsetX || 0);
-      const finalY = holeCenterY - finalH / 2 + (userOffsetY || 0);
-
-      // 1. Draw photo under the hole with circular clip for 25-Oct or generous bleed clipping box
-      ctx.save();
-      ctx.beginPath();
-      if (is25Oct) {
-        const radius = (hW / 2) + 6;
-        ctx.arc(holeCenterX, holeCenterY, radius, 0, Math.PI * 2);
-      } else {
-        ctx.rect(hX - 35, hY - 35, hW + 70, hH + 70);
-      }
-      ctx.clip();
-      ctx.drawImage(coupleImg, finalX, finalY, finalW, finalH);
-      ctx.restore();
-
-      // 2. Draw template frame overlay on top
-      ctx.drawImage(templateImg, 0, 0, canvas.width, canvas.height);
-
-      // 3. Draw CPL Number / Inquiry ID in gold
-      drawTextDetails(ctx, sub);
-
-      // 4. Complete render
-      try {
-        const dataUrl = canvas.toDataURL('image/png', 0.98);
-        onComplete(dataUrl, false);
-      } catch {
-        onComplete(undefined, true);
-      }
-    };
-
-    coupleImg.onload = () => drawFinalCard();
-
-    let coupleRetried = false;
-    coupleImg.onerror = () => {
-      if (!coupleRetried && coupleImgSrc.startsWith('http')) {
-        coupleRetried = true;
-        coupleImg.removeAttribute('crossOrigin');
-        coupleImg.src =
-          coupleImgSrc + (coupleImgSrc.includes('?') ? '&' : '?') + 'nocache=' + Date.now();
-      } else {
-        // Fall back to sample couple photo
-        coupleImg.src = '/sample_couple.png';
-      }
-    };
-
-    coupleImg.src = coupleImgSrc;
-  };
-
-  templateImg.src = templateImgSrc;
+    // 4. Complete render
+    if (onComplete) {
+      onComplete(undefined, true);
+    }
+  } catch (err) {
+    console.warn('[renderInvitationCard] Failed to render with images, using procedural fallback:', err);
+    drawProceduralCard(canvas, ctx, sub, userZoom, userOffsetY, userOffsetX, onComplete || (() => {}));
+  }
 };

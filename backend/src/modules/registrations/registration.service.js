@@ -1033,6 +1033,7 @@ export class RegistrationService {
 
     // 5. Fresh DB lookup: If program was resolved but cardTemplate is null/empty, fetch fresh template from DB
     if (!program?.cardTemplate && !program?.cardTemplateUrl) {
+      const isMega = submission.programId === 'prog-25oct-mega-seminar-2026' || String(submission.inquiryId).startsWith('EKDL-');
       const searchConditions = [];
       if (submission.programId) searchConditions.push({ id: submission.programId });
       if (submission.programDate && submission.programDate !== 'TBD') searchConditions.push({ date: submission.programDate });
@@ -1040,7 +1041,20 @@ export class RegistrationService {
       if (program?.date) searchConditions.push({ date: program.date });
 
       if (searchConditions.length > 0) {
-        const freshEvent = await Event.findOne({ $or: searchConditions }).lean();
+        let freshEvent = null;
+        if (isMega) {
+          try {
+            freshEvent = await getOct25Database('ekdujekeliye_oct25').Event.findOne({ $or: searchConditions }).lean();
+          } catch (_) {}
+          if (!freshEvent) {
+            try {
+              freshEvent = await getOct25Database().Event.findOne({ $or: searchConditions }).lean();
+            } catch (_) {}
+          }
+        }
+        if (!freshEvent) {
+          freshEvent = await Event.findOne({ $or: searchConditions }).lean();
+        }
         if (freshEvent && (freshEvent.cardTemplate || freshEvent.cardTemplateUrl)) {
           program = { ...(program || {}), ...freshEvent };
         }

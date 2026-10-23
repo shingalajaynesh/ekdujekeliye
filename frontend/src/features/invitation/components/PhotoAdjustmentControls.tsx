@@ -184,8 +184,8 @@ export function PhotoAdjustmentControls({
           </div>
           <input
             type="range"
-            min="-180"
-            max="180"
+            min="-280"
+            max="280"
             step="2"
             value={userOffsetX}
             onChange={(e) => {
@@ -243,8 +243,8 @@ export function PhotoAdjustmentControls({
           </div>
           <input
             type="range"
-            min="-180"
-            max="180"
+            min="-280"
+            max="280"
             step="2"
             value={userOffsetY}
             onChange={(e) => {

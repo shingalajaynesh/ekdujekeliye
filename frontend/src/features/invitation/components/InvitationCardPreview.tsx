@@ -55,8 +55,8 @@ export function InvitationCardPreview({
     const factor = 1.6;
     const newX = Math.round(dragStartRef.current.initialX + deltaX * factor);
     const newY = Math.round(dragStartRef.current.initialY + deltaY * factor);
-    setUserOffsetX(Math.max(-180, Math.min(180, newX)));
-    setUserOffsetY(Math.max(-180, Math.min(180, newY)));
+    setUserOffsetX(Math.max(-280, Math.min(280, newX)));
+    setUserOffsetY(Math.max(-280, Math.min(280, newY)));
   };
 
   const handleMouseUp = () => {
@@ -84,8 +84,8 @@ export function InvitationCardPreview({
     const factor = 1.6;
     const newX = Math.round(dragStartRef.current.initialX + deltaX * factor);
     const newY = Math.round(dragStartRef.current.initialY + deltaY * factor);
-    setUserOffsetX(Math.max(-180, Math.min(180, newX)));
-    setUserOffsetY(Math.max(-180, Math.min(180, newY)));
+    setUserOffsetX(Math.max(-280, Math.min(280, newX)));
+    setUserOffsetY(Math.max(-280, Math.min(280, newY)));
   };
 
   const handleTouchEnd = () => {
@@ -126,25 +126,14 @@ export function InvitationCardPreview({
           </div>
         )}
 
+        {/* Live Canvas: Hardware accelerated for silky-smooth 60fps adjustment */}
         <canvas
           ref={setCanvasRef}
-          className={useCanvasDirectly && hasAdjusted ? 'w-full h-full object-contain mx-auto block bg-stone-950 pointer-events-none' : 'hidden'}
+          className={hasAdjusted || !submission?.invitationCardUrl ? 'w-full h-full object-contain mx-auto block bg-stone-950 pointer-events-none' : 'hidden'}
         />
 
-        {hasAdjusted ? (
-          canvasDataUrl ? (
-            <img
-              src={canvasDataUrl}
-              alt="Personalized Invitation Card"
-              draggable={false}
-              className="w-full h-full object-contain mx-auto block bg-stone-950 pointer-events-none"
-            />
-          ) : (
-            <div className="w-full h-full animate-pulse bg-stone-950 flex items-center justify-center text-xs text-stone-400 pointer-events-none">
-              Updating card preview...
-            </div>
-          )
-        ) : submission?.invitationCardUrl ? (
+        {/* Static pre-rendered image shown before user adjusts */}
+        {!hasAdjusted && submission?.invitationCardUrl && (
           <img
             src={
               submission.invitationCardUrl.startsWith('http')
@@ -155,27 +144,10 @@ export function InvitationCardPreview({
             loading="eager"
             draggable={false}
             onLoad={() => setImageLoaded(true)}
-            className={`w-full h-full object-contain mx-auto block bg-stone-950 transition-opacity duration-300 pointer-events-none ${
-              imageLoaded ? 'opacity-100' : 'opacity-0'
-            }`}
-          />
-        ) : canvasDataUrl ? (
-          <img
-            src={canvasDataUrl}
-            alt="Personalized Invitation Card"
-            draggable={false}
-            onLoad={() => setImageLoaded(true)}
-            className={`w-full h-full object-contain mx-auto block bg-stone-950 transition-opacity duration-300 pointer-events-none ${
-              imageLoaded ? 'opacity-100' : 'opacity-0'
-            }`}
-          />
-        ) : (
-          <img
-            src={`${API_BASE_URL}/api/invitations/${encodeURIComponent(submission.inquiryId)}/card.jpg`}
-            alt="Personalized Invitation Card"
-            loading="eager"
-            draggable={false}
-            onLoad={() => setImageLoaded(true)}
+            onError={() => {
+              setImageLoaded(true);
+              setHasAdjusted?.(true);
+            }}
             className={`w-full h-full object-contain mx-auto block bg-stone-950 transition-opacity duration-300 pointer-events-none ${
               imageLoaded ? 'opacity-100' : 'opacity-0'
             }`}

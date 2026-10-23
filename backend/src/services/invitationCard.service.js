@@ -459,36 +459,118 @@ export class InvitationCardService {
       }
     }
 
-    // 3. Resize couple photo to cover the heart area
-    let resizedPhotoBuf = null;
+    // 3. Sizing, zoom, offset, and circular clipping mask
+    let photoLayer = null;
+    const holeCenterX = Math.round(hX + hW / 2);
+    const holeCenterY = Math.round(hY + hH / 2);
+
     if (photoBuf) {
       try {
-        resizedPhotoBuf = await sharp(photoBuf)
-          .resize(hW, hH, { fit: 'cover', position: 'center' })
+        const meta = await sharp(photoBuf).metadata();
+        const imgW = meta.width || 1;
+        const imgH = meta.height || 1;
+        const imgAspect = imgW / imgH;
+        const holeAspect = hW / hH;
+
+        let drawW = hW;
+        let drawH = hH;
+        if (imgAspect > holeAspect) {
+          drawH = hH;
+          drawW = Math.round(hH * imgAspect);
+        } else {
+          drawW = hW;
+          drawH = Math.round(hW / imgAspect);
+        }
+
+        const bleedFactor = 1.06;
+        drawW = Math.round(drawW * bleedFactor);
+        drawH = Math.round(drawH * bleedFactor);
+
+        const userZoom = Math.max(0.85, Number(registration.photoZoom) || 1.0);
+        const userOffsetX = Number(registration.photoOffsetX) || 0;
+        const userOffsetY = Number(registration.photoOffsetY) || 0;
+
+        const finalW = Math.round(drawW * userZoom);
+        const finalH = Math.round(drawH * userZoom);
+        const finalX = Math.round(holeCenterX - finalW / 2 + userOffsetX);
+        const finalY = Math.round(holeCenterY - finalH / 2 + userOffsetY);
+
+        const resizedPhoto = await sharp(photoBuf)
+          .resize(finalW, finalH, { fit: 'fill' })
           .toBuffer();
+
+        // Handle boundaries when photo extends outside the 576x1024 canvas
+        let srcLeft = 0;
+        let srcTop = 0;
+        let dstLeft = finalX;
+        let dstTop = finalY;
+        let cropWidth = finalW;
+        let cropHeight = finalH;
+
+        if (dstLeft < 0) {
+          srcLeft = -dstLeft;
+          cropWidth = Math.max(1, finalW - srcLeft);
+          dstLeft = 0;
+        }
+        if (dstTop < 0) {
+          srcTop = -dstTop;
+          cropHeight = Math.max(1, finalH - srcTop);
+          dstTop = 0;
+        }
+        if (dstLeft + cropWidth > width) {
+          cropWidth = Math.max(1, width - dstLeft);
+        }
+        if (dstTop + cropHeight > height) {
+          cropHeight = Math.max(1, height - dstTop);
+        }
+
+        let croppedPhoto = resizedPhoto;
+        if (srcLeft > 0 || srcTop > 0 || cropWidth < finalW || cropHeight < finalH) {
+          croppedPhoto = await sharp(resizedPhoto)
+            .extract({ left: srcLeft, top: srcTop, width: cropWidth, height: cropHeight })
+            .toBuffer();
+        }
+
+        if (is25OctEvent) {
+          const circleMaskSvg = Buffer.from(`
+            <svg width="${width}" height="${height}">
+              <circle cx="${holeCenterX}" cy="${holeCenterY}" r="${Math.round(hW / 2) + 2}" fill="#ffffff"/>
+            </svg>
+          `);
+
+          photoLayer = await sharp({
+            create: { width, height, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } }
+          })
+            .composite([
+              { input: croppedPhoto, left: dstLeft, top: dstTop },
+              { input: circleMaskSvg, blend: 'dest-in' }
+            ])
+            .png()
+            .toBuffer();
+        } else {
+          photoLayer = await sharp({
+            create: { width, height, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } }
+          })
+            .composite([
+              { input: croppedPhoto, left: dstLeft, top: dstTop }
+            ])
+            .png()
+            .toBuffer();
+        }
       } catch (err) {
-        console.warn(`[InvitationCardService] Error resizing couple photo for ${inquiryId}, falling back to sample photo:`, err.message);
-        try {
-          const p1 = path.resolve(process.cwd(), 'public', 'sample_couple.png');
-          const p2 = path.resolve(process.cwd(), '..', 'frontend', 'public', 'sample_couple.png');
-          const localPhoto = fs.existsSync(p1) ? p1 : fs.existsSync(p2) ? p2 : null;
-          if (localPhoto) {
-            resizedPhotoBuf = await sharp(localPhoto)
-              .resize(hW, hH, { fit: 'cover', position: 'center' })
-              .toBuffer();
-          }
-        } catch (_) {}
+        console.warn(`[InvitationCardService] Error processing couple photo for ${inquiryId}:`, err.message);
       }
     }
-    if (!resizedPhotoBuf) {
-      resizedPhotoBuf = await sharp({
-        create: { width: hW, height: hH, channels: 4, background: { r: 255, g: 241, b: 242, alpha: 1 } }
+
+    if (!photoLayer) {
+      photoLayer = await sharp({
+        create: { width, height, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } }
       }).png().toBuffer();
     }
 
     // 4. Gold CPL text overlay
     const textX = Math.round(hX + hW / 2);
-    const textY = Math.max(32, hY - 18);
+    const textY = is25OctEvent ? 65 : Math.max(32, hY - 18);
     const fontSize = is25OctEvent ? 24 : 28;
     const strokeWidth = is25OctEvent ? 4 : 5;
 
@@ -521,9 +603,9 @@ export class InvitationCardService {
     `;
     const textBuf = Buffer.from(textSvg);
 
-    // 5. Composite layers
+    // 5. Composite layers: Masked Photo -> Template Overlay -> Text
     const layers = [
-      { input: resizedPhotoBuf, left: hX, top: hY }
+      { input: photoLayer, left: 0, top: 0 }
     ];
     if (transparentTemplateBuf) {
       layers.push({ input: transparentTemplateBuf, left: 0, top: 0 });
