@@ -283,7 +283,57 @@ export const CORE_TEMPLATES = {
     ]
   },
 
-  // Core 4: 24-Hour / Catch-Up Personalized Invitation with IMAGE HEADER (Evergreen wording, NO "tomorrow")
+  // Core 3b: 48-Hour Pass Reminder with Circular Invitation Header & Gate Number
+  edkl_48h_pass_reminder_v3: {
+    key: 'edkl_48h_pass_reminder_v3',
+    metaName: 'edkl_48h_pass_reminder_v3',
+    category: 'UTILITY',
+    section: 'CORE',
+    language: 'en_US',
+    purpose: '48-hour event reminder with circular invitation photo header, venue map link, gate number and digital pass link',
+    trigger: 'scheduled_48h_pass_reminder',
+    headerType: 'IMAGE',
+    bodyVariables: ['customerName', 'eventName', 'eventDate', 'eventTime', 'venue', 'gateNo', 'registrationId'],
+    buttonVariables: ['inquiryId'],
+    requiredVariables: ['customerName', 'eventName', 'eventDate', 'eventTime', 'venue', 'gateNo', 'registrationId', 'inquiryId'],
+    components: [
+      {
+        type: 'HEADER',
+        format: 'IMAGE',
+        example: {
+          header_handle: ['https://www.ekdujekeliye.in/sample_couple.png']
+        }
+      },
+      {
+        type: 'BODY',
+        text: 'નમસ્તે {{1}},\n\n{{2}} માટે હવે માત્ર 48 કલાક બાકી છે!\n(Your Ek Duje Ke Liye event is in 48 hours!)\n\n🗓️ તારીખ (Date): {{3}}\n⏰ સમય (Time): {{4}}\n📍 સ્થળ (Venue): {{5}}\n🗺️ લોકેશન (Location Map): https://maps.google.com/?q=Pandit+Dindayal+Upadhyay+Indoor+Stadium+Surat\n🚪 પ્રવેશ ગેટ (Gate No): {{6}}\n🎫 Registration ID: {{7}}\n\nકૃપા કરીને પ્રવેશ સમયે તમારો Digital QR Pass તૈયાર રાખશો.\n(Please keep your Digital QR Pass ready at entry.)\n\nઆભાર,\nએક દુજે કે લિયે (Ek Duje Ke Liye)',
+        example: {
+          body_text: [
+            [
+              'Jaynesh & Pooja',
+              'Ek Duje Ke Liye - World Record Couple Seminar',
+              '25-10-2026',
+              '1:30 PM',
+              'Pandit Dindayal Upadhyay Indoor Stadium, Athwalines, Surat',
+              'Gate C / Gate D',
+              'EKDL-WH-0979'
+            ]
+          ]
+        }
+      },
+      {
+        type: 'BUTTONS',
+        buttons: [
+          {
+            type: 'URL',
+            text: 'View Digital Pass',
+            url: 'https://www.ekdujekeliye.in/pass/{{1}}',
+            example: ['EKDL-WH-0979']
+          }
+        ]
+      }
+    ]
+  },
   edkl_personal_invitation_24h_v2: {
     key: 'edkl_personal_invitation_24h_v2',
     metaName: 'edkl_personal_invitation_24h_v2',
@@ -870,7 +920,7 @@ export function validateTemplateVariables(templateKey, providedVariables = {}) {
   }
 
   // Auto-fill smart aliases for reminder, pass delivery & invitation
-  if (templateKey === 'edkl_event_pass_reminder_v2' || templateKey === 'edkl_personal_invitation_24h_v2' || templateKey === 'edkl_payment_confirmed_pass_v1') {
+  if (templateKey === 'edkl_event_pass_reminder_v2' || templateKey === 'edkl_48h_pass_reminder_v3' || templateKey === 'edkl_personal_invitation_24h_v2' || templateKey === 'edkl_payment_confirmed_pass_v1') {
     if (!providedVariables.inquiryId && providedVariables.registrationId) {
       providedVariables.inquiryId = providedVariables.registrationId;
     }
