@@ -32,8 +32,8 @@ export class InvitationCardService {
     const eventTime = event?.time || registration.programTime || '';
     const venue = event?.venue || '';
     const template = event?.cardTemplate || event?.cardTemplateUrl || registration?.cardTemplate || '';
-    const heartCoords = `${event?.heartX ?? 157}_${event?.heartY ?? 91}_${event?.heartWidth ?? 260}_${event?.heartHeight ?? 312}_${event?.photoZoom ?? 0.55}_${event?.photoOffsetY ?? 0}`;
-    const designVersion = 'v2_official_heart_template';
+    const heartCoords = `${event?.heartX ?? 68}_${event?.heartY ?? 83}_${event?.heartWidth ?? 440}_${event?.heartHeight ?? 440}_${event?.photoZoom ?? 1.0}_${event?.photoOffsetY ?? 0}`;
+    const designVersion = 'v3_official_25oct_circle_template';
 
     return crypto
       .createHash('sha256')
@@ -236,6 +236,11 @@ export class InvitationCardService {
           reg = await getOct25Database().Registration.findOne({ inquiryId: { $regex: new RegExp(`^${registrationOrInquiryId}$`, 'i') } });
         } catch {}
       }
+      if (!reg) {
+        try {
+          reg = await getOct25Database('ekdujekeliye_oct25').Registration.findOne({ inquiryId: { $regex: new RegExp(`^${registrationOrInquiryId}$`, 'i') } });
+        } catch {}
+      }
     }
     if (!reg) return null;
 
@@ -244,17 +249,30 @@ export class InvitationCardService {
       event = await eventService.getEventBySlug(reg.programId);
     }
     if (!event?.cardTemplate && !event?.cardTemplateUrl) {
-      const searchConditions = [
-        { id: reg.programId },
-        { slug: reg.programId },
-        ...(reg.programDate && reg.programDate !== 'TBD' ? [{ date: reg.programDate }] : [])
-      ];
-      let fresh = await Event.findOne({ $or: searchConditions }).lean();
-      if (!fresh) {
+      const isMega = reg.programId === 'prog-25oct-mega-seminar-2026' || String(reg.inquiryId).startsWith('EKDL-');
+      const searchConditions = [];
+      if (reg.programId) searchConditions.push({ id: reg.programId }, { slug: reg.programId });
+      if (event?.id) searchConditions.push({ id: event.id });
+      if (event?.slug) searchConditions.push({ slug: event.slug });
+
+      let fresh = null;
+      if (isMega) {
         try {
-          fresh = await getOct25Database().Event.findOne({ $or: searchConditions }).lean();
+          fresh = await getOct25Database('ekdujekeliye_oct25').Event.findOne({ $or: searchConditions }).lean();
         } catch {}
+        if (!fresh) {
+          try {
+            fresh = await getOct25Database().Event.findOne({ $or: searchConditions }).lean();
+          } catch {}
+        }
+      } else {
+        fresh = await Event.findOne({ $or: searchConditions }).lean();
       }
+
+      if (!fresh && reg.programDate && reg.programDate !== 'TBD') {
+        fresh = await Event.findOne({ date: reg.programDate }).lean();
+      }
+
       if (fresh && (fresh.cardTemplate || fresh.cardTemplateUrl)) {
         event = { ...(event || {}), ...fresh };
       }
@@ -330,10 +348,11 @@ export class InvitationCardService {
     const height = 1024;
     const inquiryId = registration.inquiryId || 'EDKL';
 
-    const hX = event?.heartX ?? 157;
-    const hY = event?.heartY ?? 91;
-    const hW = event?.heartWidth ?? 260;
-    const hH = event?.heartHeight ?? 312;
+    const is25OctEvent = String(event?.slug || event?.id || registration.programId || '').includes('25oct') || inquiryId.startsWith('EKDL-');
+    const hX = event?.heartX ?? (is25OctEvent ? 68 : 157);
+    const hY = event?.heartY ?? (is25OctEvent ? 83 : 91);
+    const hW = event?.heartWidth ?? (is25OctEvent ? 440 : 260);
+    const hH = event?.heartHeight ?? (is25OctEvent ? 440 : 312);
 
     // 1. Resolve and prepare template image with transparent heart cutout (In-Memory Cached)
     const tplUrl = event?.cardTemplateUrl || event?.cardTemplate || '';
@@ -369,15 +388,30 @@ export class InvitationCardService {
             .raw()
             .toBuffer({ resolveWithObject: true });
 
-          // Cut out the white/cream heart area so couple photo shows through cleanly
-          for (let y = hY; y < hY + hH && y < height; y++) {
-            for (let x = hX; x < hX + hW && x < width; x++) {
+          // Check if template already has native transparent pixels in cutout area
+          let hasNativeAlpha = false;
+          for (let y = hY; y < hY + hH && y < height; y += 10) {
+            for (let x = hX; x < hX + hW && x < width; x += 10) {
               const idx = (y * width + x) * 4;
-              const r = tplPixels[idx];
-              const g = tplPixels[idx + 1];
-              const b = tplPixels[idx + 2];
-              if (r > 215 && g > 215 && b > 215) {
-                tplPixels[idx + 3] = 0; // Transparent
+              if (tplPixels[idx + 3] < 128) {
+                hasNativeAlpha = true;
+                break;
+              }
+            }
+            if (hasNativeAlpha) break;
+          }
+
+          // If no native alpha (legacy solid template), cut out the white/cream heart area
+          if (!hasNativeAlpha) {
+            for (let y = hY; y < hY + hH && y < height; y++) {
+              for (let x = hX; x < hX + hW && x < width; x++) {
+                const idx = (y * width + x) * 4;
+                const r = tplPixels[idx];
+                const g = tplPixels[idx + 1];
+                const b = tplPixels[idx + 2];
+                if (r > 215 && g > 215 && b > 215) {
+                  tplPixels[idx + 3] = 0; // Transparent
+                }
               }
             }
           }
@@ -455,6 +489,8 @@ export class InvitationCardService {
     // 4. Gold CPL text overlay
     const textX = Math.round(hX + hW / 2);
     const textY = Math.max(32, hY - 18);
+    const fontSize = is25OctEvent ? 24 : 28;
+    const strokeWidth = is25OctEvent ? 4 : 5;
 
     const textSvg = `
       <svg width="${width}" height="${height}">
@@ -464,10 +500,10 @@ export class InvitationCardService {
           text-anchor="middle"
           dominant-baseline="middle"
           font-family="sans-serif"
-          font-size="28"
+          font-size="${fontSize}"
           font-weight="900"
           stroke="#000000"
-          stroke-width="5"
+          stroke-width="${strokeWidth}"
           stroke-linejoin="round"
           fill="#D4AF37"
         >${inquiryId}</text>
@@ -477,7 +513,7 @@ export class InvitationCardService {
           text-anchor="middle"
           dominant-baseline="middle"
           font-family="sans-serif"
-          font-size="28"
+          font-size="${fontSize}"
           font-weight="900"
           fill="#D4AF37"
         >${inquiryId}</text>
@@ -520,23 +556,40 @@ export class InvitationCardService {
           reg = await getOct25Database().Registration.findOne({ inquiryId: { $regex: new RegExp(`^${registrationOrInquiryId}$`, 'i') } });
         } catch {}
       }
+      if (!reg) {
+        try {
+          reg = await getOct25Database('ekdujekeliye_oct25').Registration.findOne({ inquiryId: { $regex: new RegExp(`^${registrationOrInquiryId}$`, 'i') } });
+        } catch {}
+      }
     }
     if (!reg) return null;
 
     let event = eventParam;
     if (!event || (!event.cardTemplate && !event.cardTemplateUrl)) {
+      const isMega = reg.programId === 'prog-25oct-mega-seminar-2026' || String(reg.inquiryId).startsWith('EKDL-');
       const searchConditions = [];
       if (reg.programId) searchConditions.push({ id: reg.programId }, { slug: reg.programId });
-      if (reg.programDate && reg.programDate !== 'TBD') searchConditions.push({ date: reg.programDate });
       if (event?.id) searchConditions.push({ id: event.id });
       if (event?.slug) searchConditions.push({ slug: event.slug });
 
-      let freshEvent = await Event.findOne({ $or: searchConditions }).lean();
-      if (!freshEvent) {
+      let freshEvent = null;
+      if (isMega) {
         try {
-          freshEvent = await getOct25Database().Event.findOne({ $or: searchConditions }).lean();
+          freshEvent = await getOct25Database('ekdujekeliye_oct25').Event.findOne({ $or: searchConditions }).lean();
         } catch {}
+        if (!freshEvent) {
+          try {
+            freshEvent = await getOct25Database().Event.findOne({ $or: searchConditions }).lean();
+          } catch {}
+        }
+      } else {
+        freshEvent = await Event.findOne({ $or: searchConditions }).lean();
       }
+
+      if (!freshEvent && reg.programDate && reg.programDate !== 'TBD') {
+        freshEvent = await Event.findOne({ date: reg.programDate }).lean();
+      }
+
       if (freshEvent) {
         event = { ...(event || {}), ...freshEvent };
       }

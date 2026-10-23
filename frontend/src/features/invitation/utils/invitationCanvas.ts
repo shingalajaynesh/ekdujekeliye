@@ -7,21 +7,29 @@ import { API_BASE_URL } from '../../../config';
  */
 export const drawTextDetails = (ctx: CanvasRenderingContext2D, sub: SubmissionData) => {
   ctx.save();
-  const hX = sub.program?.heartX ?? sub.heartX ?? 135;
-  const hY = sub.program?.heartY ?? sub.heartY ?? 91;
-  const hW = sub.program?.heartWidth ?? sub.heartWidth ?? 305;
+  const is25Oct =
+    sub.program?.id === 'prog-25oct-mega-seminar-2026' ||
+    sub.programId === 'prog-25oct-mega-seminar-2026' ||
+    (sub.program?.name && /25 October|World Record/i.test(sub.program.name)) ||
+    sub.inquiryId?.startsWith('EKDL-');
+
+  const hX = is25Oct ? 68 : (sub.program?.heartX ?? sub.heartX ?? 135);
+  const hY = is25Oct ? 83 : (sub.program?.heartY ?? sub.heartY ?? 91);
+  const hW = is25Oct ? 440 : (sub.program?.heartWidth ?? sub.heartWidth ?? 305);
 
   const textX = hX + hW / 2;
-  const textY = Math.max(32, hY - 20);
+  const textY = is25Oct ? 65 : Math.max(32, hY - 20);
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
   // Dark outline for crisp contrast
   ctx.strokeStyle = '#000000';
-  ctx.lineWidth = 6;
+  ctx.lineWidth = is25Oct ? 4 : 6;
   ctx.lineJoin = 'round';
-  ctx.font = 'bold 28px "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif';
+  ctx.font = is25Oct
+    ? 'bold 24px "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif'
+    : 'bold 28px "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif';
   ctx.strokeText(sub.inquiryId, textX, textY);
 
   // Gold text fill with gradient sheen
@@ -224,16 +232,16 @@ export const renderInvitationCard = (
 
   templateImg.onload = () => {
     // Determine hole coordinates:
-    // For 25 Oct World Record (576x1024), transparent cutout is at [135, 91, 305, 305]
+    // For 25 Oct World Record (576x1024), transparent circular cutout is at [68, 83, 440, 440]
     const is25Oct =
       templateImgSrc.includes('25oct') ||
       sub.program?.id === 'prog-25oct-mega-seminar-2026' ||
       sub.inquiryId?.startsWith('EKDL-');
 
-    const hX = is25Oct ? 135 : (sub.program?.heartX ?? sub.heartX ?? 135);
-    const hY = is25Oct ? 91 : (sub.program?.heartY ?? sub.heartY ?? 91);
-    const hW = is25Oct ? 305 : (sub.program?.heartWidth ?? sub.heartWidth ?? 305);
-    const hH = is25Oct ? 305 : (sub.program?.heartHeight ?? sub.heartHeight ?? 305);
+    const hX = is25Oct ? 68 : (sub.program?.heartX ?? sub.heartX ?? 135);
+    const hY = is25Oct ? 83 : (sub.program?.heartY ?? sub.heartY ?? 91);
+    const hW = is25Oct ? 440 : (sub.program?.heartWidth ?? sub.heartWidth ?? 305);
+    const hH = is25Oct ? 440 : (sub.program?.heartHeight ?? sub.heartHeight ?? 305);
 
     // Prepare couple photo
     const coupleImg = new Image();
@@ -287,11 +295,15 @@ export const renderInvitationCard = (
       const finalX = holeCenterX - finalW / 2 + (userOffsetX || 0);
       const finalY = holeCenterY - finalH / 2 + (userOffsetY || 0);
 
-      // 1. Draw photo under the hole with a generous bleed clipping box
-      // (Bleed of 40px ensures seamless fit behind feathered edges without spilling into text below)
+      // 1. Draw photo under the hole with circular clip for 25-Oct or generous bleed clipping box
       ctx.save();
       ctx.beginPath();
-      ctx.rect(hX - 35, hY - 35, hW + 70, hH + 70);
+      if (is25Oct) {
+        const radius = (hW / 2) + 6;
+        ctx.arc(holeCenterX, holeCenterY, radius, 0, Math.PI * 2);
+      } else {
+        ctx.rect(hX - 35, hY - 35, hW + 70, hH + 70);
+      }
       ctx.clip();
       ctx.drawImage(coupleImg, finalX, finalY, finalW, finalH);
       ctx.restore();
