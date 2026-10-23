@@ -350,7 +350,7 @@ export const EventModePanel: React.FC<EventModePanelProps> = ({
                         newZones[index] = { ...newZones[index], gate: e.target.value };
                         setFormData((prev) => ({ ...prev, zones: newZones }));
                       }}
-                      placeholder="e.g. Gate B1"
+                      placeholder="e.g. Gate C1 - C2 or Gate C / Gate D"
                       className="w-full px-2.5 py-1.5 bg-stone-50 border border-stone-300 rounded-lg text-xs font-semibold text-stone-900 focus:outline-none focus:border-rose-500"
                     />
                   </div>

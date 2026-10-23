@@ -31,11 +31,11 @@ import { formatToDDMMYYYY } from '../../../utils/dateFormat';
 import toast from 'react-hot-toast';
 
 export const CANONICAL_5_TIERS = [
-  { tierId: 'zone-heartbeat', tierName: 'Heartbeat', tierPrice: 999, prefix: '9', defaultActive: true, gate: 'Gate C / D' },
-  { tierId: 'zone-warm-hug', tierName: 'Warm Hug', tierPrice: 1499, prefix: '14', defaultActive: false, gate: 'Gate C1 - C2' },
-  { tierId: 'zone-pure-love', tierName: 'Pure Love', tierPrice: 2999, prefix: '29', defaultActive: false, gate: 'Gate B1' },
-  { tierId: 'zone-beloved', tierName: 'Beloved', tierPrice: 3499, prefix: '34', defaultActive: false, gate: 'Gate B1' },
-  { tierId: 'zone-forever-love', tierName: 'Forever Love', tierPrice: 4999, prefix: '49', defaultActive: false, gate: 'Gate A VIP' }
+  { tierId: 'zone-heartbeat', tierName: 'Heartbeat', tierPrice: 999, prefix: '9', defaultActive: true, gate: 'Gate C / Gate D' },
+  { tierId: 'zone-warm-hug', tierName: 'Warm Hug', tierPrice: 1499, prefix: '14', defaultActive: false, gate: 'Gate C / Gate D' },
+  { tierId: 'zone-pure-love', tierName: 'Pure Love', tierPrice: 2999, prefix: '29', defaultActive: false, gate: 'Gate C1 - C2' },
+  { tierId: 'zone-beloved', tierName: 'Beloved', tierPrice: 3499, prefix: '34', defaultActive: false, gate: 'Gate C1 - C2' },
+  { tierId: 'zone-forever-love', tierName: 'Forever Love', tierPrice: 4999, prefix: '49', defaultActive: false, gate: 'Gate C1 - C2' }
 ];
 
 const formatSubmissionTime = (dateStr?: string): string => {

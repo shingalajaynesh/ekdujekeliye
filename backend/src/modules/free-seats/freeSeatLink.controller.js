@@ -156,7 +156,7 @@ export const createFreeSeatLink = async (req, res) => {
           id: 'zone-vvip-guest',
           name: 'Special VVIP Guest (સ્પેશિયલ VVIP ગેસ્ટ)',
           price: 0,
-          gate: 'Gate B (Special VVIP Entrance)'
+          gate: 'Gate B'
         };
       }
     } else if (linkType === 'INFLUENCER' || linkType === 'GUEST_2999') {
@@ -167,7 +167,7 @@ export const createFreeSeatLink = async (req, res) => {
           id: 'zone-pure-love',
           name: 'Pure Love',
           price: 2999,
-          gate: 'Gate B1'
+          gate: 'Gate C1 - C2'
         };
       }
     } else {
@@ -295,7 +295,7 @@ export const createBatchVvipLinks = async (req, res) => {
         targetZoneId: 'zone-vvip-guest',
         targetZoneName: 'Special VVIP Guest (Gate B)',
         targetPrice: 0,
-        gate: 'Gate B (Special VVIP Entrance)',
+        gate: 'Gate B',
         maxSeats: Number(count) || 50,
         usedSeats: 0,
         status: 'ACTIVE',
@@ -307,7 +307,7 @@ export const createBatchVvipLinks = async (req, res) => {
       vvipLink.maxSeats = Number(count) || 50;
       vvipLink.targetZoneId = 'zone-vvip-guest';
       vvipLink.targetZoneName = 'Special VVIP Guest (Gate B)';
-      vvipLink.gate = 'Gate B (Special VVIP Entrance)';
+      vvipLink.gate = 'Gate B';
       vvipLink.status = 'ACTIVE';
       await vvipLink.save();
     }
@@ -389,11 +389,11 @@ export const updateFreeSeatLink = async (req, res) => {
         ...((event?.seatingZones && Array.isArray(event.seatingZones)) ? event.seatingZones : []),
         ...((event?.zones && Array.isArray(event.zones)) ? event.zones : []),
         { id: 'zone-heartbeat', name: 'Heartbeat', price: 999, gate: 'Gate C / Gate D' },
-        { id: 'zone-warm-hug', name: 'Warm Hug', price: 1499, gate: 'Gate C1 - C2' },
-        { id: 'zone-pure-love', name: 'Pure Love', price: 2999, gate: 'Gate B1' },
-        { id: 'zone-beloved', name: 'Beloved', price: 3499, gate: 'Gate B1' },
-        { id: 'zone-forever-love', name: 'Forever Love', price: 4999, gate: 'Gate B1' },
-        { id: 'zone-vvip-guest', name: 'Special VVIP Guest', price: 0, gate: 'Gate B (Special VVIP Entrance)' }
+        { id: 'zone-warm-hug', name: 'Warm Hug', price: 1499, gate: 'Gate C / Gate D' },
+        { id: 'zone-pure-love', name: 'Pure Love', price: 2999, gate: 'Gate C1 - C2' },
+        { id: 'zone-beloved', name: 'Beloved', price: 3499, gate: 'Gate C1 - C2' },
+        { id: 'zone-forever-love', name: 'Forever Love', price: 4999, gate: 'Gate C1 - C2' },
+        { id: 'zone-vvip-guest', name: 'Special VVIP Guest', price: 0, gate: 'Gate B' }
       ];
 
       const effectiveLinkType = linkType || link.linkType;
@@ -664,10 +664,10 @@ export const resolveFreeSeatCode = async (req, res) => {
       }
     } else {
       availableZones = [
-        { id: 'zone-forever-love', name: 'Forever Love (ફોરેવર લવ પાસ)', price: 4999, gate: 'Gate B1' },
-        { id: 'zone-beloved', name: 'Beloved (બિલવ્ડ પાસ)', price: 3499, gate: 'Gate B1' },
-        { id: 'zone-pure-love', name: 'Pure Love (પ્યોર લવ પાસ)', price: 2999, gate: 'Gate B1' },
-        { id: 'zone-warm-hug', name: 'Warm Hug (વોર્મ હગ પાસ)', price: 1499, gate: 'Gate C1 - C2' },
+        { id: 'zone-forever-love', name: 'Forever Love (ફોરેવર લવ પાસ)', price: 4999, gate: 'Gate C1 - C2' },
+        { id: 'zone-beloved', name: 'Beloved (બિલવ્ડ પાસ)', price: 3499, gate: 'Gate C1 - C2' },
+        { id: 'zone-pure-love', name: 'Pure Love (પ્યોર લવ પાસ)', price: 2999, gate: 'Gate C1 - C2' },
+        { id: 'zone-warm-hug', name: 'Warm Hug (વોર્મ હગ પાસ)', price: 1499, gate: 'Gate C / Gate D' },
         { id: 'zone-heartbeat', name: 'Heartbeat (હાર્ટબીટ પાસ)', price: 999, gate: 'Gate C / Gate D' }
       ];
     }
@@ -829,10 +829,10 @@ export const submitFreeSeatRegistration = async (req, res) => {
       const allZones = [
         ...((event?.seatingZones && Array.isArray(event.seatingZones)) ? event.seatingZones : []),
         ...((event?.zones && Array.isArray(event.zones)) ? event.zones : []),
-        { id: 'zone-forever-love', name: 'Forever Love (ફોરેવર લવ પાસ)', price: 4999, gate: 'Gate B1' },
-        { id: 'zone-beloved', name: 'Beloved (બિલવ્ડ પાસ)', price: 3499, gate: 'Gate B1' },
-        { id: 'zone-pure-love', name: 'Pure Love (પ્યોર લવ પાસ)', price: 2999, gate: 'Gate B1' },
-        { id: 'zone-warm-hug', name: 'Warm Hug (વોર્મ હગ પાસ)', price: 1499, gate: 'Gate C1 - C2' },
+        { id: 'zone-forever-love', name: 'Forever Love (ફોરેવર લવ પાસ)', price: 4999, gate: 'Gate C1 - C2' },
+        { id: 'zone-beloved', name: 'Beloved (બિલવ્ડ પાસ)', price: 3499, gate: 'Gate C1 - C2' },
+        { id: 'zone-pure-love', name: 'Pure Love (પ્યોર લવ પાસ)', price: 2999, gate: 'Gate C1 - C2' },
+        { id: 'zone-warm-hug', name: 'Warm Hug (વોર્મ હગ પાસ)', price: 1499, gate: 'Gate C / Gate D' },
         { id: 'zone-heartbeat', name: 'Heartbeat (હાર્ટબીટ પાસ)', price: 999, gate: 'Gate C / Gate D' }
       ];
       const match = allZones.find(z => z.id === req.body.zoneId || z.name === req.body.zoneId);

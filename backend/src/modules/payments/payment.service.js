@@ -1314,17 +1314,8 @@ export class PaymentService {
 
     const RegModel = isOct25 ? getOct25Database().Registration : Registration;
 
-    // Dynamic gate assignment if applicable
+    // Authoritative gate assignment from canonical zone
     let assignedGate = targetZone.gate || submission.gate || null;
-    if (targetZone.id === 'zone-heartbeat' || targetZone.name?.toLowerCase().includes('heartbeat')) {
-      const countGateC = await RegModel.countDocuments({
-        programId: event.id,
-        zoneId: targetZone.id,
-        gate: 'Gate C',
-        status: { $ne: 'rejected' }
-      });
-      assignedGate = countGateC < 700 ? 'Gate C' : 'Gate D';
-    }
 
     submission.zoneId = targetZone.id;
     submission.zoneName = targetZone.name;
@@ -1579,17 +1570,8 @@ export class PaymentService {
       ).catch(() => {});
     }
 
-    // Dynamic Gate Assignment
+    // Authoritative Gate Assignment
     let assignedGate = targetZone.gate || submission.gate || null;
-    if (targetZone.id === 'zone-heartbeat' || targetZone.name?.toLowerCase().includes('heartbeat')) {
-      const countGateC = await RegModel.countDocuments({
-        programId: event.id,
-        zoneId: targetZone.id,
-        gate: 'Gate C',
-        status: { $ne: 'rejected' }
-      });
-      assignedGate = countGateC < 700 ? 'Gate C' : 'Gate D';
-    }
 
     // 5. Update Registration State
     const previousAmount = Number(submission.payment?.amount || submission.zonePrice || 0);
@@ -1793,17 +1775,8 @@ export class PaymentService {
 
     const deltaAmount = isPaid ? (waiveDelta ? 0 : Math.max(0, targetPrice - currentPaid)) : targetPrice;
 
-    // Dynamic Gate Assignment
+    // Authoritative Gate Assignment
     let assignedGate = targetZone.gate || submission.gate || null;
-    if (targetZone.id === 'zone-heartbeat' || targetZone.name?.toLowerCase().includes('heartbeat')) {
-      const countGateC = await RegModel.countDocuments({
-        programId: event.id,
-        zoneId: targetZone.id,
-        gate: 'Gate C',
-        status: { $ne: 'rejected' }
-      });
-      assignedGate = countGateC < 700 ? 'Gate C' : 'Gate D';
-    }
 
     const fromZoneId = submission.zoneId;
     const fromZoneName = currentZone?.name || submission.zoneName || 'Previous Tier';

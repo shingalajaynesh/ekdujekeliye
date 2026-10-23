@@ -442,7 +442,7 @@ flowchart TD
    - Registrations transition atomically from `PENDING_PAYMENT` to `APPROVED` / `PAID`.
    - The zone's `bookedCouples` count is incremented atomically using MongoDB's `$inc` operator, preventing overbooking race conditions during high-volume flash registrations.
 5. **Tamper-Proof Digital Pass Generation:**
-   - When payment succeeds, `qrPassService` generates a signed digital pass with an embedded HMAC-SHA256 signature containing `inquiryId`, couple names, event date, designated gate (e.g. `Gate B1`), and zone tier.
+   - When payment succeeds, `qrPassService` generates a signed digital pass with an embedded HMAC-SHA256 signature containing `inquiryId`, couple names, event date, designated gate (e.g. `Gate C1 - C2`), and zone tier.
    - The pass can be verified offline by gate scanners using the platform's public key without requiring live stadium internet access.
 6. **Instant Multi-Channel WhatsApp Delivery:**
    - The pass link and confirmation details are instantly dispatched to both partners via Meta Cloud API using utility-approved templates, backed by delivery, read, and failure tracking.

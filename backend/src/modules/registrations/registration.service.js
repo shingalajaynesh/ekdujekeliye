@@ -366,11 +366,7 @@ export class RegistrationService {
                 filename: `${existingByCouple.inquiryId}_couple`
               });
             }
-            const assignedGate = existingByCouple.gate && !existingByCouple.gate.includes('/')
-              ? existingByCouple.gate
-              : (selectedZone && (selectedZone.id === 'zone-heartbeat' || selectedZone.name?.toLowerCase().includes('heartbeat'))
-                ? ((await RegModel.countDocuments({ programId: program.id, zoneId: selectedZone.id, gate: 'Gate C', status: { $ne: 'rejected' } })) < 700 ? 'Gate C' : 'Gate D')
-                : (selectedZone?.gate || existingByCouple.gate || null));
+            const assignedGate = selectedZone?.gate || existingByCouple.gate || null;
 
             existingByCouple.gate = assignedGate;
             if (selectedZone) {
@@ -564,21 +560,8 @@ export class RegistrationService {
       }
     }
 
-    // Automatic gate assignment: Heartbeat splits 50% between Gate C (first 700) and Gate D (remaining)
+    // Authoritative gate assignment directly from configured event zone
     let assignedGate = selectedZone?.gate || null;
-    if (selectedZone) {
-      if (selectedZone.id === 'zone-heartbeat' || selectedZone.name?.toLowerCase().includes('heartbeat')) {
-        const countGateC = await RegModel.countDocuments({
-          programId: program.id,
-          zoneId: selectedZone.id,
-          gate: 'Gate C',
-          status: { $ne: 'rejected' }
-        });
-        assignedGate = countGateC < 700 ? 'Gate C' : 'Gate D';
-      } else if (selectedZone.gate) {
-        assignedGate = selectedZone.gate;
-      }
-    }
 
     let teamMember = null;
     let trackingLink = null;

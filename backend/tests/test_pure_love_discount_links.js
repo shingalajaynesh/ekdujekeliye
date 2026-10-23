@@ -4,7 +4,7 @@
  * Verifies end-to-end functionality for the 3 discounted Pure Love links:
  * - Link resolution
  * - Promo validation
- * - Registration creation with ₹1,999 price lock and Gate B1
+ * - Registration creation with ₹1,999 price lock and Gate C1 - C2
  * - Payment service order creation for ₹1,999 (not 2,999)
  * - Zero harm to non-discounted registrations
  */
@@ -92,7 +92,7 @@ async function test() {
   assert.strictEqual(savedReg.zoneName, 'Pure Love', 'Must be Pure Love');
   assert.strictEqual(savedReg.zonePrice, 1999, 'zonePrice must be 1999');
   assert.strictEqual(savedReg.payment?.amount, 1999, 'payment.amount must be 1999');
-  assert.strictEqual(savedReg.gate, 'Gate B1', 'Gate must be Gate B1 per Rule 18');
+  assert.strictEqual(savedReg.gate, 'Gate C1 - C2', 'Gate must be Gate C1 - C2 per Rule 18');
   assert.strictEqual(savedReg.trackingLinkCode, 'HARDIK-PL', 'trackingLinkCode must be HARDIK-PL');
   console.log(`✓ Registration attributes verified: zonePrice=₹${savedReg.zonePrice}, amount=₹${savedReg.payment.amount}, gate=${savedReg.gate}, trackingCode=${savedReg.trackingLinkCode}`);
 
