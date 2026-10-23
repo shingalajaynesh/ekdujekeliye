@@ -339,9 +339,20 @@ export const createBatchVvipLinks = async (req, res) => {
 export const updateFreeSeatLink = async (req, res) => {
   try {
     const { id } = req.params;
-    const { name, status, maxSeats, notes } = req.body;
+    const { name, status, maxSeats, notes, targetZoneId, linkType, allowAnyTier } = req.body;
 
     let link = await FreeSeatLink.findById(id);
+    let fromOctDb = false;
+    if (!link) {
+      try {
+        const octDb = getOct25Database();
+        if (octDb && octDb.FreeSeatLink) {
+          link = await octDb.FreeSeatLink.findById(id);
+          if (link) fromOctDb = true;
+        }
+      } catch (e) {}
+    }
+
     if (!link) {
       return res.status(404).json({ success: false, error: 'Free seat link not found.' });
     }
@@ -351,19 +362,83 @@ export const updateFreeSeatLink = async (req, res) => {
     if (maxSeats !== undefined) link.maxSeats = Math.max(0, parseInt(maxSeats, 10) || 0);
     if (notes !== undefined) link.notes = notes.trim();
 
+    if (linkType) {
+      link.linkType = linkType;
+      link.category = linkType === 'VVIP_GUEST' ? 'VVIP' : (linkType === 'INFLUENCER' ? 'INFLUENCER' : 'GUEST');
+    }
+
+    if (allowAnyTier !== undefined) {
+      link.allowAnyTier = Boolean(allowAnyTier);
+    }
+
+    if (targetZoneId || (linkType && (linkType === 'VVIP_GUEST' || linkType === 'INFLUENCER' || linkType === 'GUEST_2999'))) {
+      const { Event: TargetEvent } = resolveModelsForEvent(link.programId);
+      let event = null;
+      if (TargetEvent) {
+        event = await TargetEvent.findOne({
+          $or: [{ id: link.programId }, { slug: link.programId }]
+        }).lean();
+      }
+      if (!event) {
+        event = await eventService.getEventBySlug(link.programId) || await Event.findOne({
+          $or: [{ id: link.programId }, { slug: link.programId }]
+        }).lean();
+      }
+
+      const eventZones = [
+        ...((event?.seatingZones && Array.isArray(event.seatingZones)) ? event.seatingZones : []),
+        ...((event?.zones && Array.isArray(event.zones)) ? event.zones : []),
+        { id: 'zone-heartbeat', name: 'Heartbeat', price: 999, gate: 'Gate C / Gate D' },
+        { id: 'zone-warm-hug', name: 'Warm Hug', price: 1499, gate: 'Gate C1 - C2' },
+        { id: 'zone-pure-love', name: 'Pure Love', price: 2999, gate: 'Gate B1' },
+        { id: 'zone-beloved', name: 'Beloved', price: 3499, gate: 'Gate B1' },
+        { id: 'zone-forever-love', name: 'Forever Love', price: 4999, gate: 'Gate B1' },
+        { id: 'zone-vvip-guest', name: 'Special VVIP Guest', price: 0, gate: 'Gate B (Special VVIP Entrance)' }
+      ];
+
+      const effectiveLinkType = linkType || link.linkType;
+      const effectiveZoneId = targetZoneId || link.targetZoneId;
+
+      let selectedZone = null;
+      if (effectiveLinkType === 'VVIP_GUEST') {
+        selectedZone = eventZones.find(z => z.id === 'zone-vvip-guest' || (z.id && z.id.includes('vvip')));
+      } else if (effectiveLinkType === 'INFLUENCER' || effectiveLinkType === 'GUEST_2999') {
+        selectedZone = eventZones.find(z => z.price === 2999 || (z.id && z.id.includes('pure-love')));
+      } else if (effectiveZoneId) {
+        selectedZone = eventZones.find(z => z.id === effectiveZoneId);
+      }
+
+      if (selectedZone) {
+        link.targetZoneId = selectedZone.id;
+        link.targetZoneName = selectedZone.name;
+        link.targetPrice = selectedZone.price;
+        link.gate = selectedZone.gate || link.gate || 'Main Gate';
+      }
+    }
+
     await link.save();
 
-    // Mirror update
+    // Mirror update across databases
     try {
-      if (env.OCT25_DB_NAME) {
-        const octDb = getOct25Database();
-        await octDb.FreeSeatLink.findOneAndUpdate(
+      if (fromOctDb) {
+        await FreeSeatLink.findOneAndUpdate(
           { code: link.code },
-          { $set: link.toObject() },
+          { $set: link.toObject ? link.toObject() : link },
           { upsert: true }
         );
+      } else if (env.OCT25_DB_NAME) {
+        const octDb = getOct25Database();
+        if (octDb && octDb.FreeSeatLink) {
+          await octDb.FreeSeatLink.findOneAndUpdate(
+            { code: link.code },
+            { $set: link.toObject ? link.toObject() : link },
+            { upsert: true }
+          );
+        }
       }
-    } catch (e) {}
+    } catch (e) {
+      console.warn('[updateFreeSeatLink] Mirror warning:', e.message);
+    }
 
     return res.json({
       success: true,

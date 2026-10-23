@@ -79,6 +79,10 @@ export const freeSeatsApi = {
     status?: FreeSeatStatus;
     maxSeats?: number;
     notes?: string;
+    targetZoneId?: string;
+    linkType?: FreeSeatLinkType;
+    allowAnyTier?: boolean;
+    allowedTiers?: string[];
   }): Promise<SingleFreeSeatApiResponse> {
     return apiClient<SingleFreeSeatApiResponse>(`/api/admin/free-seats/${id}`, {
       method: 'PUT',
