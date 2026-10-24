@@ -21,6 +21,22 @@ export function createStaffSessionToken(role = 'STAFF') {
   return `${payload}.${signStaffSessionPayload(payload)}`;
 }
 
+export function createGarudaStationToken({ stationNumber, eventId, gate, operatorName, operatorPhone }) {
+  const payload = Buffer.from(JSON.stringify({
+    role: 'STAFF',
+    subRole: 'GARUDA_SECURITY',
+    stationNumber: Number(stationNumber),
+    eventId,
+    gate: gate || 'Gate 1',
+    operatorName: operatorName || 'Security Guard',
+    operatorPhone: operatorPhone || '',
+    exp: Math.floor(Date.now() / 1000) + (24 * 60 * 60), // 24 hours valid for event
+    nonce: crypto.randomBytes(16).toString('hex')
+  })).toString('base64url');
+  return `${payload}.${signStaffSessionPayload(payload)}`;
+}
+
+
 function extractToken(req) {
   const authHeader = req.headers.authorization;
   const bearerToken = authHeader ? authHeader.replace(/^Bearer\s+/i, '').trim() : '';

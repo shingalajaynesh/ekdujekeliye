@@ -24,13 +24,12 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
           <h1 className="text-base sm:text-xl md:text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2 flex-wrap leading-tight">
             <span>{isSuperAdmin ? 'EDKL EventOS' : 'Ek Duje Ke Liye'}</span>
             <span
-              className={`text-[9px] sm:text-[10px] px-2 py-0.5 border font-extrabold rounded-md uppercase tracking-wider flex-shrink-0 ${
-                isSuperAdmin
+              className={`text-[9px] sm:text-[10px] px-2 py-0.5 border font-extrabold rounded-md uppercase tracking-wider flex-shrink-0 ${isSuperAdmin
                   ? 'bg-purple-50 border-purple-200 text-purple-700'
                   : role === 'staff'
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                  : 'bg-rose-50 border-rose-200 text-rose-700'
-              }`}
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                    : 'bg-rose-50 border-rose-200 text-rose-700'
+                }`}
             >
               {isSuperAdmin ? 'KRISHNA' : role === 'staff' ? 'KARNA' : 'VIDURA'}
             </span>
@@ -39,8 +38,8 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
             {isSuperAdmin
               ? 'Global Management & Financial Command Center'
               : role === 'staff'
-              ? 'Mega Event Gate, VIP & On-Spot Operations'
-              : 'Daily Event Operations & Registration Management'}
+                ? 'Mega Event Gate, VIP & On-Spot Operations'
+                : 'Daily Event Operations & Registration Management'}
           </p>
         </div>
       </div>

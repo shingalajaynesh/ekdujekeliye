@@ -15,6 +15,9 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [torchSupported, setTorchSupported] = useState<boolean>(false);
   const [torchOn, setTorchOn] = useState<boolean>(false);
+  const [zoomSupported, setZoomSupported] = useState<boolean>(false);
+  const [zoom, setZoomState] = useState<number>(1);
+  const [zoomRange, setZoomRange] = useState<{ min: number; max: number; step: number }>({ min: 1, max: 2, step: 0.1 });
   const [isScanningCooldown, setIsScanningCooldown] = useState<boolean>(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -24,7 +27,7 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
   const barcodeDetectorRef = useRef<any>(null);
   const loopTimerRef = useRef<any>(null);
 
-  // Dedicated offscreen 380x380 canvas to eliminate per-frame GC churn
+  // Dedicated offscreen 600x600 canvas to eliminate per-frame GC churn and maximize long-distance QR clarity
   const offscreenCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const offscreenCtxRef = useRef<CanvasRenderingContext2D | null>(null);
   const isFrameBusyRef = useRef<boolean>(false);
@@ -47,8 +50,8 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
 
     if (typeof document !== 'undefined') {
       const offCanvas = document.createElement('canvas');
-      offCanvas.width = 380;
-      offCanvas.height = 380;
+      offCanvas.width = 600;
+      offCanvas.height = 600;
       offscreenCanvasRef.current = offCanvas;
       offscreenCtxRef.current = offCanvas.getContext('2d', { willReadFrequently: true });
     }
@@ -160,6 +163,16 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
         const track = stream.getVideoTracks()[0];
         const capabilities = track.getCapabilities ? (track.getCapabilities() as any) : {};
         setTorchSupported(Boolean(capabilities.torch));
+        if (capabilities.zoom) {
+          setZoomSupported(true);
+          setZoomRange({
+            min: capabilities.zoom.min || 1,
+            max: capabilities.zoom.max || 3,
+            step: capabilities.zoom.step || 0.1
+          });
+        } else {
+          setZoomSupported(false);
+        }
       } else {
         setCameraActive(true);
       }
@@ -167,6 +180,22 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
       console.error('Camera startup error:', err);
       setCameraError(err.message || 'Failed to start video stream.');
       setCameraActive(false);
+    }
+  };
+
+  const applyZoom = async (targetZoom: number) => {
+    if (!streamRef.current) return;
+    try {
+      const track = streamRef.current.getVideoTracks()[0];
+      const clamped = Math.min(zoomRange.max, Math.max(zoomRange.min, targetZoom));
+      if (zoomSupported) {
+        await (track as any).applyConstraints({
+          advanced: [{ zoom: clamped }]
+        });
+      }
+      setZoomState(clamped);
+    } catch (e) {
+      console.warn('[Scanner] Zoom apply error:', e);
     }
   };
 
@@ -271,17 +300,17 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
       const tick = ++frameTickCountRef.current;
 
       if (tick % 8 === 0) {
-        ctx.drawImage(video, 0, 0, vw, vh, 0, 0, 380, 380);
+        ctx.drawImage(video, 0, 0, vw, vh, 0, 0, 600, 600);
       } else {
         const minDim = Math.min(vw, vh);
-        const cropSize = Math.floor(minDim * 0.74);
+        const cropSize = Math.floor(minDim * 0.85);
         const sx = Math.floor((vw - cropSize) / 2);
         const sy = Math.floor((vh - cropSize) / 2);
-        ctx.drawImage(video, sx, sy, cropSize, cropSize, 0, 0, 380, 380);
+        ctx.drawImage(video, sx, sy, cropSize, cropSize, 0, 0, 600, 600);
       }
 
-      const imageData = ctx.getImageData(0, 0, 380, 380);
-      const code = jsQR(imageData.data, 380, 380, {
+      const imageData = ctx.getImageData(0, 0, 600, 600);
+      const code = jsQR(imageData.data, 600, 600, {
         inversionAttempts: tick % 8 === 0 ? 'attemptBoth' : 'dontInvert'
       });
 
@@ -360,6 +389,10 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
     facingMode,
     torchSupported,
     torchOn,
+    zoom,
+    zoomSupported,
+    zoomRange,
+    applyZoom,
     isScanningCooldown,
     videoRef,
     canvasRef,

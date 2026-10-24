@@ -41,7 +41,13 @@ export async function apiClient<T = any>(endpoint: string, options: RequestOptio
   let activeAuth = authPassword || '';
   if (!activeAuth && typeof window !== 'undefined') {
     const pathname = window.location.pathname || '';
-    const isKarnaPortal = pathname.startsWith('/0703/karna') || pathname.startsWith('/0703/staff') || pathname.startsWith('/staff') || pathname.startsWith('/karna');
+    const isKarnaPortal =
+      pathname.startsWith('/0703/karna') ||
+      pathname.startsWith('/0703/staff') ||
+      pathname.startsWith('/staff') ||
+      pathname.startsWith('/karna') ||
+      pathname.startsWith('/0703/garuda') ||
+      pathname.startsWith('/garuda');
     const isKrishnaPortal = pathname.startsWith('/1177/krishna') || pathname.startsWith('/krishna') || pathname.startsWith('/super-admin');
     const isViduraPortal = pathname.startsWith('/0703/vidura') || pathname.startsWith('/0703/admin') || pathname.startsWith('/admin') || pathname.startsWith('/vidura');
 

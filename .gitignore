@@ -25,6 +25,7 @@ build/
 [Pp][Dd][Ff]/
 audit-output/
 output/
+Ek_Duje_Ke_Liye_*.html
 
 # CSV & Spreadsheet files & directories
 CSV/
@@ -109,6 +110,8 @@ backups/
 backend/backups/
 *.json.gz
 manifest_*.json
+snapshot_*.json
+broadcast_state_*.json
 *.dump
 *.sql
 *.sqlite

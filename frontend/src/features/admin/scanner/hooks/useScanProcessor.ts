@@ -18,6 +18,7 @@ interface UseScanProcessorProps {
   activeEventId: string;
   deviceId: string;
   selectedGate?: string;
+  stationNumber?: number | null;
   isOnline: boolean;
   currentProgram?: Program;
   preparedEvent: PreparedEventData | null;
@@ -31,6 +32,7 @@ export function useScanProcessor({
   activeEventId,
   deviceId,
   selectedGate,
+  stationNumber,
   isOnline,
   currentProgram,
   preparedEvent,
@@ -123,6 +125,8 @@ export function useScanProcessor({
           qrToken,
           eventId: activeEventId,
           deviceId,
+          stationNumber: stationNumber !== null && stationNumber !== undefined ? stationNumber : undefined,
+          gate: selectedGate || undefined,
           deviceSequence: currentSeq,
           scannedAtDevice: new Date().toISOString()
         }),
@@ -147,7 +151,7 @@ export function useScanProcessor({
         title: res.status >= 500 ? 'SERVER ERROR' : 'SCAN FAILED',
         message: data.error || data.message || `Server responded with error ${res.status}. Please try again.`,
         scannedByDevice: deviceId,
-        scannedByOperator: 'Gate Staff',
+        scannedByOperator: 'Security Guard',
         timestamp: new Date().toLocaleTimeString()
       });
       return;
@@ -179,7 +183,11 @@ export function useScanProcessor({
         phoneNumber: data.phoneNumber,
         slotName: currentProgram?.name,
         scannedByDevice: data.scannedByDevice || deviceId,
-        scannedByOperator: data.scannedByOperator || 'Gate Staff',
+        scannedByOperator: data.scannedByOperator || 'Security Guard',
+        stationNumber: data.stationNumber ?? stationNumber,
+        stationGate: data.stationGate || selectedGate,
+        stationAdmittedCount: data.stationAdmittedCount,
+        stationQuota: data.stationQuota,
         timestamp: new Date().toLocaleTimeString()
       });
       if (data.liveStats) {
@@ -207,9 +215,44 @@ export function useScanProcessor({
         gate: data.gate,
         phoneNumber: data.phoneNumber,
         scannedByDevice: data.scannedByDevice || 'Gate Scanner',
-        scannedByOperator: data.scannedByOperator || 'Gate Staff',
+        scannedByOperator: data.scannedByOperator || 'Security Guard',
         firstScannedAt: data.firstScannedAt,
         scanCount: data.scanCount || 2,
+        stationNumber: data.currentStationNumber ?? stationNumber,
+        stationGate: data.currentStationGate || selectedGate,
+        timestamp: new Date().toLocaleTimeString()
+      });
+    } else if (data.result === 'TIER_MISMATCH') {
+      playScanFeedback('INVALID');
+      setLatestResult({
+        type: 'TIER_MISMATCH',
+        title: 'WRONG GATE — TIER MISMATCH',
+        message: data.message || `Pass is for ${data.attendeeTier || 'another tier'}. Direct attendee to ${data.assignedGate || 'their assigned gate'}.`,
+        passId: data.passId,
+        inquiryId: data.inquiryId,
+        coupleName: data.coupleName,
+        couplePhoto: data.couplePhoto,
+        isVip: data.isVip,
+        attendeeTier: data.attendeeTier,
+        assignedGate: data.assignedGate,
+        stationNumber: data.stationNumber ?? stationNumber,
+        stationGate: data.stationGate || selectedGate,
+        scannedByDevice: deviceId,
+        scannedByOperator: 'Security Guard',
+        timestamp: new Date().toLocaleTimeString()
+      });
+    } else if (data.result === 'QUOTA_EXCEEDED') {
+      playScanFeedback('INVALID');
+      setLatestResult({
+        type: 'QUOTA_EXCEEDED',
+        title: 'SCANNER QUOTA REACHED',
+        message: data.message || `Scanner capacity limit reached (${data.quota}/${data.quota}). Direct attendee to adjacent gate.`,
+        stationNumber: data.stationNumber ?? stationNumber,
+        stationGate: data.stationGate || selectedGate,
+        stationQuota: data.quota,
+        stationAdmittedCount: data.admittedCount,
+        scannedByDevice: deviceId,
+        scannedByOperator: 'Security Guard',
         timestamp: new Date().toLocaleTimeString()
       });
     } else if (data.result === 'WRONG_EVENT') {
@@ -230,7 +273,7 @@ export function useScanProcessor({
         gate: data.gate,
         phoneNumber: data.phoneNumber,
         scannedByDevice: deviceId,
-        scannedByOperator: 'Gate Staff',
+        scannedByOperator: 'Security Guard',
         timestamp: new Date().toLocaleTimeString()
       });
     } else if (data.result === 'REVOKED') {
@@ -442,7 +485,9 @@ export function useScanProcessor({
         body: JSON.stringify({
           identifier: manualCode.trim(),
           eventId: activeEventId,
-          deviceId
+          deviceId,
+          stationNumber: stationNumber || undefined,
+          gate: selectedGate || undefined
         })
       });
 
@@ -454,6 +499,9 @@ export function useScanProcessor({
 
       if (data.result === 'VALID') {
         playScanFeedback('VALID');
+        if (data.passId) {
+          recordAdmittedPass(data.passId);
+        }
         setLatestResult({
           type: 'VALID',
           title: 'MANUAL ENTRY APPROVED',
@@ -472,6 +520,10 @@ export function useScanProcessor({
           slotName: currentProgram?.name,
           scannedByDevice: data.scannedByDevice || deviceId,
           scannedByOperator: data.scannedByOperator || 'Admin',
+          stationNumber: data.stationNumber || stationNumber || null,
+          stationGate: data.stationGate || selectedGate || null,
+          stationAdmittedCount: data.stationAdmittedCount,
+          stationQuota: data.stationQuota,
           timestamp: new Date().toLocaleTimeString()
         });
         setManualCode('');
@@ -480,6 +532,55 @@ export function useScanProcessor({
         } else {
           fetchServerStats();
         }
+      } else if (data.result === 'TIER_MISMATCH') {
+        playScanFeedback('INVALID');
+        setLatestResult({
+          type: 'TIER_MISMATCH',
+          title: 'WRONG GATE / TIER MISMATCH',
+          message: data.message || 'Attendee belongs to a different gate.',
+          passId: data.passId,
+          inquiryId: data.inquiryId,
+          coupleName: data.coupleName,
+          couplePhoto: data.couplePhoto,
+          isVip: data.isVip,
+          attendeeTier: data.attendeeTier,
+          assignedGate: data.assignedGate,
+          stationGate: data.stationGate || selectedGate,
+          stationNumber: data.stationNumber || stationNumber,
+          gate: data.assignedGate,
+          phoneNumber: data.phoneNumber,
+          scannedByDevice: deviceId,
+          scannedByOperator: 'Gate Staff',
+          timestamp: new Date().toLocaleTimeString()
+        });
+      } else if (data.result === 'QUOTA_EXCEEDED') {
+        playScanFeedback('INVALID');
+        setLatestResult({
+          type: 'QUOTA_EXCEEDED',
+          title: 'SCANNER CAPACITY REACHED',
+          message: data.message || 'Scanner station has reached capacity limit.',
+          stationNumber: data.stationNumber || stationNumber,
+          stationQuota: data.quota,
+          scannedByDevice: deviceId,
+          timestamp: new Date().toLocaleTimeString()
+        });
+      } else if (data.result === 'WRONG_EVENT') {
+        playScanFeedback('INVALID');
+        setLatestResult({
+          type: 'WRONG_EVENT',
+          title: 'OLD SEMINAR / WRONG BATCH',
+          message: data.message || 'This pass was registered for a different seminar.',
+          passId: data.passId,
+          inquiryId: data.inquiryId,
+          coupleName: data.coupleName,
+          couplePhoto: data.couplePhoto,
+          isVip: data.isVip,
+          phoneNumber: data.phoneNumber,
+          registeredForEvent: data.registeredForEvent,
+          registeredForDate: data.registeredForDate,
+          scannedByDevice: deviceId,
+          timestamp: new Date().toLocaleTimeString()
+        });
       } else if (data.result === 'ALREADY_SCANNED') {
         playScanFeedback('ALREADY_SCANNED');
         setLatestResult({
@@ -507,7 +608,7 @@ export function useScanProcessor({
         setLatestResult({
           type: 'INVALID_SIGNATURE',
           title: 'REGISTRATION NOT FOUND',
-          message: data.message || 'No matching Registration No or Pass ID found.',
+          message: data.message || 'No matching Registration No, Phone, or Pass ID found.',
           scannedByDevice: deviceId,
           scannedByOperator: 'Admin',
           timestamp: new Date().toLocaleTimeString()

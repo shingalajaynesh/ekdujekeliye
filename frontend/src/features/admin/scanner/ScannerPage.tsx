@@ -108,6 +108,9 @@ export const ScannerPage: React.FC = () => {
         facingMode={camera.facingMode}
         torchSupported={camera.torchSupported}
         torchOn={camera.torchOn}
+        zoom={camera.zoom}
+        zoomSupported={camera.zoomSupported}
+        onSetZoom={camera.applyZoom}
         isScanningCooldown={camera.isScanningCooldown}
         onToggleFacingMode={camera.handleToggleFacingMode}
         onToggleTorch={camera.toggleTorch}

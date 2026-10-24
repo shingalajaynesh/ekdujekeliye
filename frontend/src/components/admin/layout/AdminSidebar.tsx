@@ -76,7 +76,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       try {
         const raw = safeLocalStorage.getItem('edkl_current_user') || safeSessionStorage.getItem('edkl_current_user');
         if (raw) return JSON.parse(raw).features;
-      } catch {}
+      } catch { }
     }
     return null;
   })();
@@ -84,8 +84,8 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   let navigationItems = isSuperAdmin
     ? SUPER_ADMIN_NAVIGATION
     : role === 'staff'
-    ? STAFF_ADMIN_NAVIGATION
-    : NORMAL_ADMIN_NAVIGATION;
+      ? STAFF_ADMIN_NAVIGATION
+      : NORMAL_ADMIN_NAVIGATION;
 
   // Granular Plug & Play Switchboard Filtering for non-superadmin accounts
   if (!isSuperAdmin) {
@@ -147,9 +147,8 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   return (
     <>
       <aside
-        className={`fixed top-0 left-0 bottom-0 w-[280px] max-w-[85vw] lg:w-64 bg-white border-r border-slate-200 flex flex-col justify-between z-50 transition-transform duration-300 ease-in-out shadow-2xl lg:shadow-none ${
-          mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-        }`}
+        className={`fixed top-0 left-0 bottom-0 w-[280px] max-w-[85vw] lg:w-64 bg-white border-r border-slate-200 flex flex-col justify-between z-50 transition-transform duration-300 ease-in-out shadow-2xl lg:shadow-none ${mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+          }`}
       >
         <div className="p-4 sm:p-5 space-y-5 flex flex-col h-full overflow-hidden">
           {/* Logo Brand & Mobile Close Button */}
@@ -194,13 +193,12 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                     setMobileOpen(false);
                   }}
                   title={item.label}
-                  className={`w-full h-11 flex items-center gap-3 px-3.5 rounded-xl text-xs font-bold transition-all cursor-pointer min-w-0 ${
-                    isActive
+                  className={`w-full h-11 flex items-center gap-3 px-3.5 rounded-xl text-xs font-bold transition-all cursor-pointer min-w-0 ${isActive
                       ? isSuperAdmin
                         ? 'bg-purple-50 border border-purple-200 text-purple-900 shadow-xs'
                         : 'bg-rose-50 border border-rose-200 text-rose-800 shadow-xs'
                       : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent'
-                  }`}
+                    }`}
                 >
                   <IconComp className={`w-4 h-4 flex-shrink-0 ${isSuperAdmin ? (isActive ? 'text-purple-700' : 'text-purple-600') : (isActive ? 'text-rose-700' : 'text-rose-600')}`} />
                   <span className="truncate whitespace-nowrap text-left flex-1">{item.label}</span>
@@ -230,39 +228,38 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
 
           const formattedPhone = userPhone
             ? (() => {
-                const digits = String(userPhone).replace(/\D/g, '').slice(-10);
-                return digits.length === 10
-                  ? `+91 ${digits.slice(0, 5)} ${digits.slice(5)}`
-                  : String(userPhone);
-              })()
+              const digits = String(userPhone).replace(/\D/g, '').slice(-10);
+              return digits.length === 10
+                ? `+91 ${digits.slice(0, 5)} ${digits.slice(5)}`
+                : String(userPhone);
+            })()
             : null;
 
           const roleTitle = isSuperAdmin || role === 'superadmin'
             ? 'Krishna'
             : role === 'staff'
-            ? 'Karna'
-            : 'Vidura';
+              ? 'Karna'
+              : 'Vidura';
 
           const avatarInitials = isMobileLogin && userName
             ? userName
-                .split(' ')
-                .filter(Boolean)
-                .slice(0, 2)
-                .map((w: string) => w[0].toUpperCase())
-                .join('') || (isSuperAdmin ? 'KR' : role === 'staff' ? 'KA' : 'VI')
+              .split(' ')
+              .filter(Boolean)
+              .slice(0, 2)
+              .map((w: string) => w[0].toUpperCase())
+              .join('') || (isSuperAdmin ? 'KR' : role === 'staff' ? 'KA' : 'VI')
             : (isSuperAdmin ? 'KR' : role === 'staff' ? 'KA' : 'VI');
 
           return (
             <div className="p-3.5 sm:p-4 border-t border-slate-200 space-y-2.5 bg-slate-50/70">
               <div className="flex items-start gap-2.5">
                 <div
-                  className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs flex-shrink-0 shadow-2xs mt-0.5 ${
-                    isSuperAdmin
+                  className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs flex-shrink-0 shadow-2xs mt-0.5 ${isSuperAdmin
                       ? 'bg-purple-100 border border-purple-300 text-purple-800'
                       : role === 'staff'
-                      ? 'bg-emerald-100 border border-emerald-300 text-emerald-800'
-                      : 'bg-rose-100 border border-rose-200 text-rose-700'
-                  }`}
+                        ? 'bg-emerald-100 border border-emerald-300 text-emerald-800'
+                        : 'bg-rose-100 border border-rose-200 text-rose-700'
+                    }`}
                 >
                   {avatarInitials}
                 </div>
@@ -272,13 +269,12 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                       {userName || roleTitle}
                     </p>
                     <span
-                      className={`text-[9px] font-black uppercase px-1.5 py-0.2 rounded border ${
-                        isSuperAdmin
+                      className={`text-[9px] font-black uppercase px-1.5 py-0.2 rounded border ${isSuperAdmin
                           ? 'bg-purple-100 border-purple-200 text-purple-700'
                           : role === 'staff'
-                          ? 'bg-emerald-100 border-emerald-200 text-emerald-700'
-                          : 'bg-rose-100 border-rose-200 text-rose-700'
-                      }`}
+                            ? 'bg-emerald-100 border-emerald-200 text-emerald-700'
+                            : 'bg-rose-100 border-rose-200 text-rose-700'
+                        }`}
                     >
                       {isSuperAdmin ? 'Krishna' : role === 'staff' ? 'Karna' : 'Vidura'}
                     </span>

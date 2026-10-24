@@ -5,7 +5,7 @@ import { AdminProvider, useAdmin } from '../admin/context/AdminContext';
 import { AdminLogin } from '../admin/auth/AdminLogin';
 import { AdminLayout } from '../../components/admin/layout/AdminLayout';
 import { SuperAdminDashboard } from './dashboard/SuperAdminDashboard';
-import { ScannerPage } from '../admin/scanner/ScannerPage';
+import { ScannerManagementPage } from './scanner/ScannerManagementPage';
 import { EventsPage } from '../admin/events/EventsPage';
 import { RegistrationsPage } from '../admin/registrations/RegistrationsPage';
 import { VipPassesPage } from '../admin/vip-passes/VipPassesPage';
@@ -297,8 +297,8 @@ const SuperAdminAppContent = () => {
           <SuperAdminDashboard />
         </div>
       )}
-      {/* Scanner accesses device hardware camera; mount strictly when active to release camera stream on tab switch */}
-      {activeSection === 'scanner' && <ScannerPage />}
+      {/* Garuda Scanner Fleet Management Hub */}
+      {activeSection === 'scanner' && <ScannerManagementPage />}
       {visitedSections.has('programs') && (
         <div className={activeSection === 'programs' ? 'block' : 'hidden'}>
           <EventsPage />

@@ -8,6 +8,8 @@ const ScanRecordSchema = new mongoose.Schema({
   inquiryId: { type: String, index: true },
   deviceId: { type: String, required: true, index: true },
   operatorUserId: { type: String, default: 'admin' },
+  operatorName: { type: String },
+  operatorPhone: { type: String },
   mode: {
     type: String,
     enum: ['ONLINE', 'OFFLINE_SYNC'],
@@ -16,10 +18,12 @@ const ScanRecordSchema = new mongoose.Schema({
   },
   result: {
     type: String,
-    enum: ['ACCEPTED', 'DUPLICATE', 'WRONG_EVENT', 'INVALID_SIGNATURE', 'REVOKED', 'CONFLICT', 'UNKNOWN_PASS'],
+    enum: ['ACCEPTED', 'DUPLICATE', 'WRONG_EVENT', 'INVALID_SIGNATURE', 'REVOKED', 'CONFLICT', 'UNKNOWN_PASS', 'QUOTA_EXCEEDED', 'TIER_MISMATCH'],
     required: true,
     index: true
   },
+  stationNumber: { type: Number, index: true },
+  gate: { type: String },
   scanLocalId: { type: String },
   deviceSequence: { type: Number, default: 1 },
   scannedAtDevice: { type: Date, default: Date.now },

@@ -49,13 +49,12 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
                 {isSuperAdmin ? 'EDKL EventOS' : 'Ek Duje Ke Liye'}
               </span>
               <span
-                className={`text-[9px] px-1.5 py-0.5 border font-extrabold rounded-md uppercase tracking-wider flex-shrink-0 ${
-                  isSuperAdmin
+                className={`text-[9px] px-1.5 py-0.5 border font-extrabold rounded-md uppercase tracking-wider flex-shrink-0 ${isSuperAdmin
                     ? 'bg-purple-50 border-purple-200 text-purple-700'
                     : role === 'staff'
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                    : 'bg-rose-50 border-rose-200 text-rose-700'
-                }`}
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                      : 'bg-rose-50 border-rose-200 text-rose-700'
+                  }`}
               >
                 {isSuperAdmin ? 'Krishna' : role === 'staff' ? 'Karna' : 'Vidura'}
               </span>

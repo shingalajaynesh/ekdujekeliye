@@ -424,11 +424,10 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
             <button
               type="button"
               onClick={() => { setAuthChannel('phone'); setOtpStep(false); }}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
-                authChannel === 'phone'
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${authChannel === 'phone'
                   ? 'bg-white text-emerald-800 shadow-xs border border-emerald-100/80 font-black'
                   : 'text-stone-500 hover:text-stone-900'
-              }`}
+                }`}
             >
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               <span>WhatsApp OTP</span>
@@ -436,11 +435,10 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
             <button
               type="button"
               onClick={() => { setAuthChannel('emailPassword'); }}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
-                authChannel === 'emailPassword'
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${authChannel === 'emailPassword'
                   ? 'bg-white text-rose-800 shadow-xs border border-rose-100/80 font-black'
                   : 'text-stone-500 hover:text-stone-900'
-              }`}
+                }`}
             >
               <span className="w-2 h-2 rounded-full bg-rose-600" />
               <span>Email & Password</span>

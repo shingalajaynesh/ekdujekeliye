@@ -31,7 +31,7 @@ export const ScanResultCard: React.FC<ScanResultCardProps> = ({
   return (
     <div
       onClick={onDismiss}
-      className={`rounded-3xl p-5 border shadow-2xl transition-all animate-in fade-in-50 duration-200 relative overflow-hidden bg-white cursor-pointer ${
+      className={`rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 border shadow-xl transition-all animate-in fade-in-50 duration-200 relative overflow-hidden bg-white cursor-pointer ${
         latestResult.type === 'VALID' || latestResult.type === 'VALID_OFFLINE'
           ? 'border-emerald-400 text-emerald-950 ring-4 ring-emerald-500/10'
           : latestResult.type === 'ALREADY_SCANNED'
@@ -41,19 +41,19 @@ export const ScanResultCard: React.FC<ScanResultCardProps> = ({
       title="Tap anywhere to dismiss and scan next attendee"
     >
       {/* Top Status Banner */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-3">
+      <div className="flex items-start justify-between gap-2.5">
+        <div className="flex items-center gap-2.5 min-w-0">
           {latestResult.type === 'VALID' || latestResult.type === 'VALID_OFFLINE' ? (
-            <div className="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center flex-shrink-0 shadow-md">
-              <CheckCircleIcon className="w-7 h-7" />
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-emerald-600 text-white flex items-center justify-center flex-shrink-0 shadow-xs">
+              <CheckCircleIcon className="w-6 h-6 sm:w-7 sm:h-7" />
             </div>
           ) : latestResult.type === 'ALREADY_SCANNED' ? (
-            <div className="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center flex-shrink-0 shadow-md">
-              <AlertTriangleIcon className="w-7 h-7" />
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-amber-500 text-white flex items-center justify-center flex-shrink-0 shadow-xs">
+              <AlertTriangleIcon className="w-6 h-6 sm:w-7 sm:h-7" />
             </div>
           ) : (
-            <div className="w-12 h-12 rounded-2xl bg-rose-600 text-white flex items-center justify-center flex-shrink-0 shadow-md">
-              <AlertTriangleIcon className="w-7 h-7" />
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-rose-600 text-white flex items-center justify-center flex-shrink-0 shadow-xs">
+              <AlertTriangleIcon className="w-6 h-6 sm:w-7 sm:h-7" />
             </div>
           )}
 
@@ -75,6 +75,10 @@ export const ScanResultCard: React.FC<ScanResultCardProps> = ({
                   ? 'Old Seminar / Wrong Batch'
                   : latestResult.type === 'ALREADY_SCANNED'
                   ? 'Duplicate Entry'
+                  : latestResult.type === 'TIER_MISMATCH'
+                  ? 'Wrong Gate / Tier Mismatch'
+                  : latestResult.type === 'QUOTA_EXCEEDED'
+                  ? 'Scanner Limit Reached'
                   : latestResult.type}
               </span>
             </div>
@@ -95,6 +99,36 @@ export const ScanResultCard: React.FC<ScanResultCardProps> = ({
         </button>
       </div>
 
+      {/* Directional Action Box for Security Guard during Tier Mismatch */}
+      {latestResult.type === 'TIER_MISMATCH' && (
+        <div className="mt-3 p-3 bg-rose-50 border-2 border-rose-300 rounded-2xl text-xs space-y-1">
+          <span className="text-[10px] uppercase font-black tracking-wider text-rose-800 block">
+            Direct Attendee To:
+          </span>
+          <div className="text-sm sm:text-base font-black text-rose-950 flex items-center gap-1.5 flex-wrap">
+            <span>🚪 {latestResult.assignedGate || 'Designated Gate'}</span>
+            {latestResult.attendeeTier && (
+              <span className="text-xs bg-rose-200 text-rose-900 px-2 py-0.5 rounded-md font-bold">
+                {latestResult.attendeeTier}
+              </span>
+            )}
+          </div>
+          {latestResult.stationGate && (
+            <p className="text-[10px] text-rose-700 font-medium">
+              This scanner station is restricted to: {latestResult.stationGate}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* Quota Exceeded Box */}
+      {latestResult.type === 'QUOTA_EXCEEDED' && (
+        <div className="mt-3 p-3 bg-rose-50 border-2 border-rose-300 rounded-2xl text-xs space-y-0.5 text-rose-950 font-bold">
+          <span className="block text-rose-900 text-[10px] uppercase tracking-wider font-black">Capacity Limit:</span>
+          <span>Station #{latestResult.stationNumber} reached maximum limit ({latestResult.stationQuota}/{latestResult.stationQuota}). Direct attendee to supervisor or adjacent gate.</span>
+        </div>
+      )}
+
       {/* Attendee Details & Couple Photo Thumbnail */}
       {(latestResult.coupleName || latestResult.inquiryId || latestResult.passId) && (
         <div className="mt-4 pt-3.5 border-t border-stone-100">
@@ -110,7 +144,7 @@ export const ScanResultCard: React.FC<ScanResultCardProps> = ({
               }}
               title={latestResult.couplePhoto ? "Tap to inspect enlarged photo" : undefined}
             >
-              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden border-2 border-stone-200 shadow-md bg-stone-100 flex items-center justify-center relative">
+              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl sm:rounded-2xl overflow-hidden border border-stone-200 shadow-sm bg-stone-100 flex items-center justify-center relative">
                 <img
                   key={latestResult.passId || latestResult.inquiryId || latestResult.couplePhoto || 'photo'}
                   src={photoError || !latestResult.couplePhoto ? '/sample_couple.png' : resolveDisplayImageUrl(latestResult.couplePhoto, 'normal')}

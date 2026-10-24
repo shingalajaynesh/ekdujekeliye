@@ -1,0 +1,446 @@
+'use client';
+
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { API_BASE_URL } from '../../config';
+import { useScannerCamera } from '../admin/scanner/hooks/useScannerCamera';
+import { useScanProcessor } from '../admin/scanner/hooks/useScanProcessor';
+import { useScannerStats } from '../admin/scanner/hooks/useScannerStats';
+import { CameraViewport } from '../admin/scanner/components/CameraViewport';
+import { ScanResultCard } from '../admin/scanner/components/ScanResultCard';
+import { ExpandedPhotoModal } from '../admin/scanner/components/ExpandedPhotoModal';
+import { ManualEntryForm } from '../admin/scanner/components/ManualEntryForm';
+import { ScannerStationData } from '../admin/scanner/types';
+import { ShieldCheckIcon, RadioIcon, CameraIcon, RefreshCwIcon, LockIcon, UserIcon, PhoneIcon } from '../../components/Icons';
+
+export const GarudaScannerApp: React.FC = () => {
+  const searchParams = useSearchParams();
+
+  // 1. URL Query Parameters
+  const paramPhone = searchParams.get('phone') || searchParams.get('mobile');
+  const paramEvent = searchParams.get('event') || searchParams.get('eventId');
+
+  // Active Event
+  const [activeEventId, setActiveEventId] = useState<string>(() => {
+    return paramEvent || 'prog-25oct-mega-seminar-2026';
+  });
+
+  // Guard & Station States from Storage
+  const [stationNumber, setStationNumber] = useState<number | null>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('edkl_garuda_station');
+      if (saved && !isNaN(Number(saved))) return Number(saved);
+    }
+    return null;
+  });
+
+  const [currentStation, setCurrentStation] = useState<ScannerStationData | null>(null);
+  const [operatorName, setOperatorName] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('edkl_garuda_operator_name') || '';
+    }
+    return '';
+  });
+  const [operatorPhone, setOperatorPhone] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('edkl_garuda_operator_phone') || '';
+    }
+    return '';
+  });
+
+  // Login Form States (Mobile + PIN only)
+  const [inputMobile, setInputMobile] = useState<string>(() => {
+    if (paramPhone) return paramPhone.replace(/\D/g, '').slice(-10);
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('edkl_garuda_guard_mobile') || '';
+    }
+    return '';
+  });
+  const [inputPin, setInputPin] = useState<string>('');
+  const [loginError, setLoginError] = useState<string>('');
+  const [loginLoading, setLoginLoading] = useState<boolean>(false);
+
+  // Fetch Station Details once authenticated
+  const loadStationDetails = useCallback(async () => {
+    if (!stationNumber) return;
+    try {
+      const savedToken = typeof window !== 'undefined'
+        ? localStorage.getItem('edkl_garuda_token') || sessionStorage.getItem('staffPassword') || localStorage.getItem('edkl_karna_token') || ''
+        : '';
+
+      const res = await fetch(`${API_BASE_URL}/api/admin/scanner/stations?eventId=${encodeURIComponent(activeEventId)}`, {
+        headers: savedToken ? { Authorization: `Bearer ${savedToken}` } : {}
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        if (data.stations && Array.isArray(data.stations)) {
+          const found = data.stations.find((s: ScannerStationData) => s.stationNumber === stationNumber);
+          if (found) {
+            setCurrentStation(found);
+            if (found.operatorName && !operatorName) setOperatorName(found.operatorName);
+            if (found.operatorPhone && !operatorPhone) setOperatorPhone(found.operatorPhone);
+          }
+        }
+      }
+    } catch (_) {
+    }
+  }, [activeEventId, stationNumber, operatorName, operatorPhone]);
+
+  useEffect(() => {
+    loadStationDetails();
+  }, [loadStationDetails]);
+
+  // Handle Guard Station Login via Mobile Number + PIN ONLY
+  const handleStationLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError('');
+
+    const cleanPhone = inputMobile.replace(/\D/g, '').slice(-10);
+    if (!cleanPhone || cleanPhone.length !== 10) {
+      setLoginError('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+    const cleanPin = inputPin.trim();
+    if (!cleanPin) {
+      setLoginError('Please enter the 4-digit Station Security PIN.');
+      return;
+    }
+
+    setLoginLoading(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/admin/scanner/stations/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          eventId: activeEventId,
+          mobile: cleanPhone,
+          pin: cleanPin,
+          deviceId: `GARUDA-GUARD-${cleanPhone}`
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setLoginError(data.error || 'Authentication failed. Please verify your mobile number and PIN.');
+        return;
+      }
+
+      const stNum = data.station?.stationNumber;
+      if (!stNum) {
+        setLoginError('Station details could not be resolved for this account.');
+        return;
+      }
+
+      // Store authenticated session
+      if (typeof window !== 'undefined') {
+        sessionStorage.setItem('staffPassword', data.token);
+        localStorage.setItem('edkl_garuda_token', data.token);
+        localStorage.setItem('edkl_karna_token', data.token);
+        localStorage.setItem('edkl_garuda_station', String(stNum));
+        localStorage.setItem('edkl_garuda_guard_mobile', cleanPhone);
+        if (data.station?.operatorName) {
+          localStorage.setItem('edkl_garuda_operator_name', data.station.operatorName);
+        }
+        if (data.station?.operatorPhone) {
+          localStorage.setItem('edkl_garuda_operator_phone', data.station.operatorPhone);
+        }
+      }
+
+      setStationNumber(stNum);
+      setCurrentStation(data.station);
+      if (data.station?.operatorName) setOperatorName(data.station.operatorName);
+      if (data.station?.operatorPhone) setOperatorPhone(data.station.operatorPhone);
+    } catch (err: any) {
+      setLoginError(err.message || 'Network error while authenticating station.');
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
+  const handleLogoutStation = () => {
+    if (confirm('Disconnect from this station and return to login?')) {
+      setStationNumber(null);
+      setCurrentStation(null);
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('edkl_garuda_station');
+        localStorage.removeItem('edkl_garuda_token');
+        localStorage.removeItem('edkl_karna_token');
+        sessionStorage.removeItem('staffPassword');
+      }
+    }
+  };
+
+  // Scanner Stats & Sync Hook
+  const {
+    deviceId,
+    isOnline,
+    preparedEvent,
+    refreshLocalStats,
+    fetchServerStats,
+    setServerStats
+  } = useScannerStats(activeEventId);
+
+  // Scan Processing Engine Hook
+  const {
+    latestResult,
+    setLatestResult,
+    photoError,
+    setPhotoError,
+    showPhotoModal,
+    setShowPhotoModal,
+    manualCode,
+    setManualCode,
+    manualLoading,
+    handleQrDetected,
+    handleManualSubmit
+  } = useScanProcessor({
+    activeEventId,
+    deviceId: `GARUDA-${stationNumber ? String(stationNumber).padStart(2, '0') : 'INIT'}-${operatorPhone || 'SEC'}`,
+    selectedGate: currentStation?.gate || 'Gate Entrance',
+    stationNumber,
+    isOnline,
+    preparedEvent,
+    refreshLocalStats,
+    fetchServerStats,
+    setServerStats,
+    recordAdmittedPass: (passId: string) => camera.recordAdmittedPass(passId)
+  });
+
+  // Camera Engine with Hardware Zoom Controls
+  const camera = useScannerCamera({
+    onQrDetected: handleQrDetected,
+    isBlocked: Boolean(latestResult)
+  });
+
+  // Auto-scroll ref for scan result card
+  const resultCardRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (latestResult && resultCardRef.current) {
+      resultCardRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [latestResult]);
+
+  // Calculate live count from result if available
+  const admittedDisplay = latestResult?.stationAdmittedCount ?? currentStation?.admittedCount ?? 0;
+  const quotaDisplay = currentStation?.quota ?? 0;
+
+  // Render Secure Station Login Screen if no station is authenticated
+  if (!stationNumber) {
+    return (
+      <div className="min-h-[100dvh] bg-[#FAF9F6] text-stone-900 flex flex-col justify-between pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] px-[max(1rem,env(safe-area-inset-left))] px-[max(1rem,env(safe-area-inset-right))] font-sans">
+        <div className="max-w-md mx-auto w-full space-y-5 pt-2 sm:pt-6">
+          {/* Header */}
+          <div className="text-center space-y-1.5">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl sm:rounded-3xl bg-rose-600 text-white flex items-center justify-center mx-auto shadow-md">
+              <ShieldCheckIcon className="w-8 h-8 sm:w-9 sm:h-9" />
+            </div>
+            <h1 className="text-xl sm:text-2xl font-black tracking-tight uppercase">GARUDA GATE SECURITY</h1>
+            <p className="text-xs text-stone-600 font-medium">
+              Oct 25 Mega Event Entrance Authentication
+            </p>
+          </div>
+
+          {/* Secure Station Authentication Card */}
+          <div className="bg-white border border-stone-200/90 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-xs space-y-4 sm:space-y-5">
+            <div className="border-b border-stone-100 pb-2.5">
+              <span className="text-xs font-black text-stone-800 uppercase tracking-wider block">
+                Security Guard Station Unlock
+              </span>
+              <p className="text-[11px] text-stone-500 mt-0.5">
+                Enter your registered mobile number and 4-digit security PIN to unlock this scanner.
+              </p>
+            </div>
+
+            {loginError && (
+              <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs font-bold text-rose-800 flex items-start gap-2">
+                <span className="mt-0.5">⚠️</span>
+                <span className="flex-1">{loginError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleStationLogin} className="space-y-3.5">
+              {/* Guard Mobile Number */}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-black text-stone-700 uppercase tracking-wider block">
+                    1. Guard Mobile Number:
+                  </label>
+                  <span className="text-[10px] text-stone-400 font-bold">10 digits</span>
+                </div>
+                <div className="relative">
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={10}
+                    autoComplete="tel"
+                    required
+                    value={inputMobile}
+                    onChange={(e) => setInputMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                    placeholder="e.g. 9825012345"
+                    className="w-full bg-stone-50 border border-stone-300 rounded-xl px-3.5 py-2.5 text-base sm:text-sm font-black text-stone-900 tracking-wider focus:bg-white focus:outline-rose-600 font-mono"
+                  />
+                </div>
+              </div>
+
+              {/* Station Security PIN */}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-black text-stone-700 uppercase tracking-wider block">
+                    2. Station Security PIN:
+                  </label>
+                  <span className="text-[10px] text-stone-400 font-bold">4-digit PIN</span>
+                </div>
+                <div className="relative">
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={6}
+                    autoComplete="one-time-code"
+                    required
+                    value={inputPin}
+                    onChange={(e) => setInputPin(e.target.value)}
+                    placeholder="e.g. 3179"
+                    className="w-full bg-stone-50 border border-stone-300 rounded-xl px-3.5 py-2.5 text-base sm:text-sm font-black text-stone-900 tracking-widest focus:bg-white focus:outline-rose-600 font-mono"
+                  />
+                </div>
+              </div>
+
+              {/* Submit Button */}
+              <button
+                type="submit"
+                disabled={loginLoading}
+                className="w-full min-h-[44px] py-3 bg-stone-950 hover:bg-stone-850 disabled:opacity-50 text-white font-black rounded-xl text-xs uppercase tracking-wider transition-all cursor-pointer shadow-sm mt-2 flex items-center justify-center"
+              >
+                {loginLoading ? 'Verifying Guard Access...' : 'Unlock Gate Scanner'}
+              </button>
+            </form>
+          </div>
+
+          {/* Quick Help Tip */}
+          <div className="bg-stone-100/70 border border-stone-200/60 rounded-2xl p-3 text-center text-xs text-stone-500 font-medium">
+            💡 Security guards can pair via QR code from the Super Admin screen or enter their registered mobile number and PIN.
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="text-center text-[10px] text-stone-400 font-bold uppercase tracking-widest pt-3 pb-1">
+          Ek Duje Ke Liye &bull; Security Gate Terminal
+        </div>
+      </div>
+    );
+  }
+
+  // Active Viewfinder Screen for Authenticated Security Guards
+  return (
+    <div className="min-h-[100dvh] bg-[#FAF9F6] text-stone-900 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] px-[max(0.75rem,env(safe-area-inset-left))] px-[max(0.75rem,env(safe-area-inset-right))] flex flex-col items-center font-sans">
+      <div className="w-full max-w-md mx-auto space-y-2.5 sm:space-y-3.5 pb-6">
+        {/* Top Security Header with Station and Guard Identity */}
+        <div className="bg-white border border-stone-200/90 rounded-2xl px-3.5 py-2 sm:px-4 sm:py-2.5 shadow-xs flex items-center justify-between">
+          <div className="flex items-center gap-2 min-w-0">
+            <span
+              className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${
+                isOnline ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'
+              }`}
+            />
+            <div className="flex flex-col min-w-0">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="font-black text-xs uppercase tracking-tight text-stone-950 whitespace-nowrap">
+                  GARUDA #{String(stationNumber).padStart(2, '0')}
+                </span>
+                <span className="text-[10px] font-extrabold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200/60 whitespace-nowrap">
+                  {currentStation?.gate || 'Gate Entrance'}
+                </span>
+              </div>
+              <span className="text-[10px] font-bold text-stone-500 truncate max-w-[130px] xs:max-w-[180px]">
+                {currentStation?.name || 'Gate Scanner'}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <div className="text-right">
+              <span className="text-[9px] text-stone-400 font-bold block uppercase tracking-wider">
+                Admitted
+              </span>
+              <span className="text-sm font-black font-mono text-stone-950 leading-none">
+                {admittedDisplay}
+                {quotaDisplay > 0 && (
+                  <span className="text-stone-400 text-xs font-normal"> / {quotaDisplay}</span>
+                )}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleLogoutStation}
+              className="p-1.5 text-stone-400 hover:text-rose-600 rounded-lg hover:bg-stone-100 transition-colors cursor-pointer"
+              title="Logout / Switch Station"
+              aria-label="Logout / Switch Station"
+            >
+              <RefreshCwIcon className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Precision Camera Viewfinder with Hardware Zoom Toggle */}
+        <CameraViewport
+          videoRef={camera.videoRef}
+          canvasRef={camera.canvasRef}
+          fileInputRef={camera.fileInputRef}
+          cameraActive={camera.cameraActive}
+          cameraError={camera.cameraError}
+          facingMode={camera.facingMode}
+          torchSupported={camera.torchSupported}
+          torchOn={camera.torchOn}
+          zoom={camera.zoom}
+          zoomSupported={camera.zoomSupported}
+          onSetZoom={camera.applyZoom}
+          isScanningCooldown={camera.isScanningCooldown}
+          onToggleFacingMode={camera.handleToggleFacingMode}
+          onToggleTorch={camera.toggleTorch}
+          onImageFileSelected={camera.handleImageFileSelected}
+          onStartCamera={camera.startCamera}
+          onStopCamera={camera.stopCamera}
+        />
+
+        {/* Real-Time Scan Result Card (Green / Yellow / Red Alerts) */}
+        {latestResult && (
+          <div ref={resultCardRef} className="scroll-mt-3">
+            <ScanResultCard
+              latestResult={latestResult}
+              photoError={photoError}
+              setPhotoError={setPhotoError}
+              onShowPhotoModal={() => setShowPhotoModal(true)}
+              onDismiss={() => setLatestResult(null)}
+              deviceId={`GARUDA-${String(stationNumber).padStart(2, '0')}`}
+            />
+          </div>
+        )}
+
+        {/* Enlarged Photo Modal for Identity Verification */}
+        <ExpandedPhotoModal
+          isOpen={showPhotoModal}
+          couplePhoto={latestResult?.couplePhoto}
+          coupleName={latestResult?.coupleName}
+          inquiryId={latestResult?.inquiryId}
+          passId={latestResult?.passId}
+          photoError={photoError}
+          onClose={() => setShowPhotoModal(false)}
+        />
+
+        {/* Manual ID Verification Backup Form */}
+        <ManualEntryForm
+          manualCode={manualCode}
+          setManualCode={setManualCode}
+          manualLoading={manualLoading}
+          onSubmit={handleManualSubmit}
+        />
+      </div>
+    </div>
+  );
+};
+
+export default GarudaScannerApp;

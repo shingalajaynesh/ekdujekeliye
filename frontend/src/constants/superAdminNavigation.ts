@@ -15,8 +15,9 @@ export const SUPER_ADMIN_NAVIGATION: SuperAdminNavItem[] = [
   },
   {
     id: 'scanner',
-    label: 'Gate Scanner',
-    iconName: 'CameraIcon'
+    label: 'Garuda Fleet',
+    gujaratiLabel: 'ગરુડ સિક્યોરિટી ફ્લીટ',
+    iconName: 'ShieldCheckIcon'
   },
   {
     id: 'programs',
