@@ -1781,7 +1781,11 @@ export class PaymentService {
 
     const isPaid = submission.payment?.status === 'captured' || submission.status === 'approved';
     const currentZone = event.zones.find(z => z.id === submission.zoneId) || null;
-    const currentPaid = isPaid ? Number(submission.payment?.amount || submission.zonePrice || currentZone?.price || 0) : 0;
+    const currentPaid = isPaid
+      ? (submission.payment?.amount !== undefined && submission.payment?.amount !== null
+          ? Number(submission.payment.amount)
+          : Number(submission.zonePrice || currentZone?.price || 0))
+      : 0;
     const currentBasePrice = currentZone ? Number(currentZone.price) : Number(submission.zonePrice || 0);
     const targetPrice = Number(targetZone.price);
 

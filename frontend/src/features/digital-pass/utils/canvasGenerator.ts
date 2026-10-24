@@ -149,7 +149,13 @@ async function generateMegaEventTicketCanvas(
   ctx.fillText('DESIGNATED ENTRANCE', cardX + 28, blockY + 32);
 
   ctx.fillStyle = theme.canvas.gateColor;
-  ctx.font = '900 26px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  if (gateText.length > 20) {
+    ctx.font = '900 17px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  } else if (gateText.length > 14) {
+    ctx.font = '900 21px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  } else {
+    ctx.font = '900 26px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  }
   ctx.fillText(gateText, cardX + 28, blockY + 68);
 
   // Vertical Separator

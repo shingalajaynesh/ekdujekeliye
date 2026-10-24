@@ -402,7 +402,7 @@ export async function getPassDetails(req, res) {
     const zoneName = submission.zoneName || zoneObj?.name || null;
     const zonePrice = submission.zonePrice || zoneObj?.price || null;
     const zoneBadge = zoneObj?.badge || null;
-    const zoneGate = submission.gate || zoneObj?.gate || null;
+    const zoneGate = submission.assignedGate || submission.gate || zoneObj?.gate || null;
     const amenities = zoneObj?.amenities || [];
 
     return res.json({

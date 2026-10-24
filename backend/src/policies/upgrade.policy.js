@@ -61,7 +61,9 @@ export function validateUpgradeEligibility({ event, registration, targetZoneId }
 
   // Resolve what was actually paid or authoritative current price
   const currentPaid = isPaid
-    ? Number(registration.payment?.amount || registration.zonePrice || currentZone?.price || 0)
+    ? (registration.payment?.amount !== undefined && registration.payment?.amount !== null
+        ? Number(registration.payment.amount)
+        : Number(registration.zonePrice || currentZone?.price || 0))
     : 0;
 
   const currentBasePrice = currentZone
@@ -116,7 +118,9 @@ export function getAvailableUpgradeOptions({ event, registration }) {
 
   const isPaid = registration.payment?.status === 'captured' || registration.status === 'approved';
   const currentPaid = isPaid
-    ? Number(registration.payment?.amount || registration.zonePrice || 0)
+    ? (registration.payment?.amount !== undefined && registration.payment?.amount !== null
+        ? Number(registration.payment.amount)
+        : Number(registration.zonePrice || 0))
     : 0;
 
   const currentZone = event.zones.find(z => z.id === registration.zoneId) || null;
