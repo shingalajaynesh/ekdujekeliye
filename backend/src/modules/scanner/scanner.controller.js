@@ -1698,12 +1698,16 @@ export async function getScannerStations(req, res) {
 export async function createScannerStation(req, res) {
   try {
     const { eventId, stationNumber, name, gate, allowedTiers, quota, operatorName, operatorPhone, pin } = req.body;
-    if (!eventId || !stationNumber) {
-      return res.status(400).json({ error: 'eventId and stationNumber are required.' });
+    let targetEventId = eventId;
+    if (!targetEventId || targetEventId === 'all') {
+      targetEventId = 'prog-25oct-mega-seminar-2026';
+    }
+    if (!stationNumber) {
+      return res.status(400).json({ error: 'stationNumber is required.' });
     }
 
-    const event = await eventService.getEventBySlug(eventId);
-    const canonicalEventId = event?.id || eventId;
+    const event = await eventService.getEventBySlug(targetEventId);
+    const canonicalEventId = event?.id || targetEventId;
     const num = Number(stationNumber);
     const cleanOperatorPhone = operatorPhone ? String(operatorPhone).replace(/\D/g, '').slice(-10) : '';
     if (!cleanOperatorPhone || cleanOperatorPhone.length !== 10) {
@@ -1726,13 +1730,13 @@ export async function createScannerStation(req, res) {
           status: 'ACTIVE'
         }
       },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
     );
 
     return res.json({ success: true, station });
   } catch (err) {
     console.error('[createScannerStation Error]:', err);
-    return res.status(500).json({ error: 'Failed to create scanner station.' });
+    return res.status(500).json({ error: err.message || 'Failed to create scanner station.' });
   }
 }
 
@@ -1812,12 +1816,16 @@ export async function updateScannerStation(req, res) {
     const { stationNumber } = req.params;
     const { eventId, name, gate, allowedTiers, quota, status, operatorName, operatorPhone, pin, regeneratePin } = req.body;
 
-    if (!eventId || !stationNumber) {
-      return res.status(400).json({ error: 'eventId and stationNumber are required.' });
+    let targetEventId = eventId;
+    if (!targetEventId || targetEventId === 'all') {
+      targetEventId = 'prog-25oct-mega-seminar-2026';
+    }
+    if (!stationNumber) {
+      return res.status(400).json({ error: 'stationNumber is required.' });
     }
 
-    const event = await eventService.getEventBySlug(eventId);
-    const validEventIds = Array.from(new Set([eventId, event?.id, event?.slug, event?.date].filter(Boolean)));
+    const event = await eventService.getEventBySlug(targetEventId);
+    const validEventIds = Array.from(new Set([targetEventId, event?.id, event?.slug, event?.date, 'prog-25oct-mega-seminar-2026'].filter(Boolean)));
     const num = Number(stationNumber);
 
     const updateFields = {};
@@ -1846,7 +1854,7 @@ export async function updateScannerStation(req, res) {
     const station = await ScannerStation.findOneAndUpdate(
       { eventId: { $in: validEventIds }, stationNumber: num },
       { $set: updateFields },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!station) {
@@ -1856,7 +1864,7 @@ export async function updateScannerStation(req, res) {
     return res.json({ success: true, station });
   } catch (err) {
     console.error('[updateScannerStation Error]:', err);
-    return res.status(500).json({ error: 'Failed to update scanner station.' });
+    return res.status(500).json({ error: err.message || 'Failed to update scanner station.' });
   }
 }
 

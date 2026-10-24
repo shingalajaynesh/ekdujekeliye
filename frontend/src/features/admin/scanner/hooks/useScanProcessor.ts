@@ -26,6 +26,7 @@ interface UseScanProcessorProps {
   fetchServerStats: () => Promise<void>;
   setServerStats: React.Dispatch<React.SetStateAction<ServerGateStats | null>>;
   recordAdmittedPass: (passId: string) => void;
+  onPassAdmitted?: (newStationCount?: number, result?: ScanDisplayResult) => void;
 }
 
 export function useScanProcessor({
@@ -39,7 +40,8 @@ export function useScanProcessor({
   refreshLocalStats,
   fetchServerStats,
   setServerStats,
-  recordAdmittedPass
+  recordAdmittedPass,
+  onPassAdmitted
 }: UseScanProcessorProps) {
   const [latestResult, setLatestResult] = useState<ScanDisplayResult | null>(null);
   const [photoError, setPhotoError] = useState<boolean>(false);
@@ -166,7 +168,7 @@ export function useScanProcessor({
         recordAdmittedPass(data.passId);
       }
       playScanFeedback('VALID');
-      setLatestResult({
+      const validResult: ScanDisplayResult = {
         type: 'VALID',
         title: 'ENTRY APPROVED',
         message: data.message || 'Pass verified and attendance marked.',
@@ -189,7 +191,11 @@ export function useScanProcessor({
         stationAdmittedCount: data.stationAdmittedCount,
         stationQuota: data.stationQuota,
         timestamp: new Date().toLocaleTimeString()
-      });
+      };
+      setLatestResult(validResult);
+      if (onPassAdmitted) {
+        onPassAdmitted(data.stationAdmittedCount, validResult);
+      }
       if (data.liveStats) {
         setServerStats(data.liveStats);
       } else {
@@ -502,7 +508,7 @@ export function useScanProcessor({
         if (data.passId) {
           recordAdmittedPass(data.passId);
         }
-        setLatestResult({
+        const manualValidResult: ScanDisplayResult = {
           type: 'VALID',
           title: 'MANUAL ENTRY APPROVED',
           message: data.message || 'Pass verified and attendance marked in database.',
@@ -525,7 +531,11 @@ export function useScanProcessor({
           stationAdmittedCount: data.stationAdmittedCount,
           stationQuota: data.stationQuota,
           timestamp: new Date().toLocaleTimeString()
-        });
+        };
+        setLatestResult(manualValidResult);
+        if (onPassAdmitted) {
+          onPassAdmitted(data.stationAdmittedCount, manualValidResult);
+        }
         setManualCode('');
         if (data.liveStats) {
           setServerStats(data.liveStats);

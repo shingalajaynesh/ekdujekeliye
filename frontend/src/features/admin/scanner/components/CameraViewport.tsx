@@ -54,6 +54,12 @@ export const CameraViewport: React.FC<CameraViewportProps> = ({
   onStartCamera,
   onStopCamera
 }) => {
+  React.useEffect(() => {
+    if (!cameraActive && onStartCamera) {
+      onStartCamera();
+    }
+  }, []);
+
   return (
     <div className="w-full bg-white border border-stone-200/90 rounded-2xl sm:rounded-3xl overflow-hidden shadow-xs relative flex flex-col p-3 sm:p-4">
       {/* Hidden Canvas for QR decoding fallback */}
@@ -156,7 +162,7 @@ export const CameraViewport: React.FC<CameraViewportProps> = ({
       <div className="relative w-full aspect-[4/3] xs:aspect-square max-h-[35vh] sm:max-h-[320px] my-1 flex items-center justify-center bg-stone-950 rounded-2xl overflow-hidden border border-stone-300/80 shadow-inner">
         <video
           ref={videoRef}
-          className={`w-full h-full object-cover rounded-2xl ${cameraActive ? 'block' : 'hidden'}`}
+          className={`w-full h-full object-cover rounded-2xl transition-opacity duration-200 ${cameraActive ? 'opacity-100' : 'opacity-0'}`}
           playsInline
           muted
           autoPlay

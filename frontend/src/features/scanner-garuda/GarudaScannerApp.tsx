@@ -10,7 +10,7 @@ import { CameraViewport } from '../admin/scanner/components/CameraViewport';
 import { ScanResultCard } from '../admin/scanner/components/ScanResultCard';
 import { ExpandedPhotoModal } from '../admin/scanner/components/ExpandedPhotoModal';
 import { ManualEntryForm } from '../admin/scanner/components/ManualEntryForm';
-import { ScannerStationData } from '../admin/scanner/types';
+import { ScannerStationData, ScanDisplayResult } from '../admin/scanner/types';
 import { ShieldCheckIcon, RadioIcon, CameraIcon, RefreshCwIcon, LockIcon, UserIcon, PhoneIcon } from '../../components/Icons';
 
 export const GarudaScannerApp: React.FC = () => {
@@ -181,6 +181,50 @@ export const GarudaScannerApp: React.FC = () => {
     setServerStats
   } = useScannerStats(activeEventId);
 
+  // Real-Time Station Admitted Counter State (Guarantees count never reverts on result dismiss)
+  const [liveAdmittedCount, setLiveAdmittedCount] = useState<number>(0);
+
+  // Sync initial admitted count from station
+  useEffect(() => {
+    if (currentStation && typeof currentStation.admittedCount === 'number') {
+      setLiveAdmittedCount((prev) => Math.max(prev, currentStation.admittedCount));
+    }
+  }, [currentStation]);
+
+  // Real-time Recent Gate Admissions List (Persisted in localStorage)
+  const [recentScans, setRecentScans] = useState<ScanDisplayResult[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('edkl_garuda_recent_scans');
+        return saved ? JSON.parse(saved) : [];
+      } catch (_) {
+        return [];
+      }
+    }
+    return [];
+  });
+
+  const handlePassAdmitted = useCallback((newCount?: number, result?: ScanDisplayResult) => {
+    setLiveAdmittedCount((prev) => {
+      const updated = typeof newCount === 'number' && newCount > prev ? newCount : prev + 1;
+      setCurrentStation((st) => (st ? { ...st, admittedCount: updated } : null));
+      return updated;
+    });
+
+    if (result && result.type === 'VALID') {
+      setRecentScans((prev) => {
+        const filtered = prev.filter((s) => s.passId !== result.passId && s.inquiryId !== result.inquiryId);
+        const nextList = [result, ...filtered].slice(0, 10);
+        if (typeof window !== 'undefined') {
+          try {
+            localStorage.setItem('edkl_garuda_recent_scans', JSON.stringify(nextList));
+          } catch (_) {}
+        }
+        return nextList;
+      });
+    }
+  }, []);
+
   // Scan Processing Engine Hook
   const {
     latestResult,
@@ -204,7 +248,8 @@ export const GarudaScannerApp: React.FC = () => {
     refreshLocalStats,
     fetchServerStats,
     setServerStats,
-    recordAdmittedPass: (passId: string) => camera.recordAdmittedPass(passId)
+    recordAdmittedPass: (passId: string) => camera.recordAdmittedPass(passId),
+    onPassAdmitted: handlePassAdmitted
   });
 
   // Camera Engine with Hardware Zoom Controls
@@ -222,8 +267,6 @@ export const GarudaScannerApp: React.FC = () => {
     }
   }, [latestResult]);
 
-  // Calculate live count from result if available
-  const admittedDisplay = latestResult?.stationAdmittedCount ?? currentStation?.admittedCount ?? 0;
   const quotaDisplay = currentStation?.quota ?? 0;
 
   // Render Secure Station Login Screen if no station is authenticated
@@ -367,7 +410,7 @@ export const GarudaScannerApp: React.FC = () => {
                 Admitted
               </span>
               <span className="text-sm font-black font-mono text-stone-950 leading-none">
-                {admittedDisplay}
+                {liveAdmittedCount}
                 {quotaDisplay > 0 && (
                   <span className="text-stone-400 text-xs font-normal"> / {quotaDisplay}</span>
                 )}
@@ -438,6 +481,66 @@ export const GarudaScannerApp: React.FC = () => {
           manualLoading={manualLoading}
           onSubmit={handleManualSubmit}
         />
+
+        {/* Recent Gate Admissions (Bottom Live Scans Feed) */}
+        {recentScans.length > 0 && (
+          <div className="bg-white border border-stone-200/90 rounded-2xl p-3.5 sm:p-4 shadow-xs space-y-2.5">
+            <div className="flex items-center justify-between border-b border-stone-100 pb-2">
+              <div className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <h3 className="text-xs font-black text-stone-900 uppercase tracking-wider">
+                  Recent Gate Admissions ({recentScans.length})
+                </h3>
+              </div>
+              <span className="text-[10px] text-stone-400 font-bold">Latest First</span>
+            </div>
+
+            <div className="space-y-2 max-h-[220px] overflow-y-auto divide-y divide-stone-100">
+              {recentScans.map((scan, idx) => (
+                <div key={scan.passId || scan.inquiryId || idx} className="pt-2 first:pt-0 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {scan.couplePhoto ? (
+                      <img
+                        src={scan.couplePhoto}
+                        alt="Couple"
+                        className="w-8 h-8 rounded-full object-cover border border-stone-200 flex-shrink-0"
+                      />
+                    ) : (
+                      <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center text-xs font-black flex-shrink-0">
+                        ✓
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <span className="text-xs font-black text-stone-900 truncate block">
+                        {scan.coupleName || 'Couple Guest'}
+                      </span>
+                      <div className="flex items-center gap-1.5 text-[10px] text-stone-500">
+                        <span className="font-mono font-bold text-stone-700">
+                          {scan.inquiryId || scan.passId}
+                        </span>
+                        {scan.zoneName && (
+                          <>
+                            <span>•</span>
+                            <span className="text-rose-700 font-bold truncate max-w-[100px]">{scan.zoneName}</span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col items-end flex-shrink-0">
+                    <span className="text-[10px] font-black text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200/60">
+                      ADMITTED
+                    </span>
+                    <span className="text-[9px] text-stone-400 font-mono mt-0.5">
+                      {scan.timestamp}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

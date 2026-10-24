@@ -60,6 +60,8 @@ const PRESET_GATES = [
   'VIP Gate'
 ];
 
+import { safeLocalStorage, safeSessionStorage } from '../../../utils/safeStorage';
+
 function getFleetAuthHeaders(): Record<string, string> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json'
@@ -67,26 +69,26 @@ function getFleetAuthHeaders(): Record<string, string> {
   if (typeof window === 'undefined') return headers;
 
   const token =
-    localStorage.getItem('edkl_krishna_token') ||
-    sessionStorage.getItem('edkl_krishna_token') ||
-    localStorage.getItem('edkl_superadmin_token') ||
-    sessionStorage.getItem('edkl_superadmin_token') ||
-    localStorage.getItem('edkl_vidura_token') ||
-    sessionStorage.getItem('edkl_vidura_token') ||
-    localStorage.getItem('edkl_karna_token') ||
-    sessionStorage.getItem('edkl_karna_token') ||
-    sessionStorage.getItem('krishnaPassword') ||
-    localStorage.getItem('krishnaPassword') ||
-    sessionStorage.getItem('superAdminPassword') ||
-    localStorage.getItem('superAdminPassword') ||
-    sessionStorage.getItem('adminPassword') ||
-    localStorage.getItem('adminPassword') ||
-    sessionStorage.getItem('staffPassword') ||
-    localStorage.getItem('staffPassword') ||
+    safeLocalStorage.getItem('edkl_krishna_token') ||
+    safeSessionStorage.getItem('edkl_krishna_token') ||
+    safeLocalStorage.getItem('edkl_superadmin_token') ||
+    safeSessionStorage.getItem('edkl_superadmin_token') ||
+    safeLocalStorage.getItem('edkl_vidura_token') ||
+    safeSessionStorage.getItem('edkl_vidura_token') ||
+    safeLocalStorage.getItem('edkl_karna_token') ||
+    safeSessionStorage.getItem('edkl_karna_token') ||
+    safeSessionStorage.getItem('krishnaPassword') ||
+    safeLocalStorage.getItem('krishnaPassword') ||
+    safeSessionStorage.getItem('superAdminPassword') ||
+    safeLocalStorage.getItem('superAdminPassword') ||
+    safeSessionStorage.getItem('adminPassword') ||
+    safeLocalStorage.getItem('adminPassword') ||
+    safeSessionStorage.getItem('staffPassword') ||
+    safeLocalStorage.getItem('staffPassword') ||
     '';
 
   if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
+    headers['Authorization'] = token.startsWith('Bearer ') ? token : `Bearer ${token}`;
   }
   return headers;
 }
@@ -336,8 +338,16 @@ export const ScannerManagementPage: React.FC = () => {
           setShowAddModal(false);
           loadFleet();
         } else {
-          const errData = await res.json().catch(() => ({}));
-          toast.error(errData.error || errData.message || 'Failed to update station.');
+          let errorMsg = '';
+          try {
+            const errData = await res.json();
+            errorMsg = errData.error || errData.message;
+          } catch (_) {
+            try {
+              errorMsg = await res.text();
+            } catch (__) {}
+          }
+          toast.error(errorMsg || `Failed to update station (HTTP ${res.status}).`);
         }
       } else {
         // Create
@@ -346,7 +356,7 @@ export const ScannerManagementPage: React.FC = () => {
           headers: getFleetAuthHeaders(),
           credentials: 'include',
           body: JSON.stringify({
-            eventId: activeEventId,
+            eventId: activeEventId || 'prog-25oct-mega-seminar-2026',
             stationNumber: num,
             name: formName || `Scanner ${String(num).padStart(2, '0')}`,
             gate: formGate,
@@ -363,8 +373,16 @@ export const ScannerManagementPage: React.FC = () => {
           setShowAddModal(false);
           loadFleet();
         } else {
-          const errData = await res.json().catch(() => ({}));
-          toast.error(errData.error || errData.message || 'Failed to create station.');
+          let errorMsg = '';
+          try {
+            const errData = await res.json();
+            errorMsg = errData.error || errData.message;
+          } catch (_) {
+            try {
+              errorMsg = await res.text();
+            } catch (__) {}
+          }
+          toast.error(errorMsg || `Failed to create station (HTTP ${res.status}).`);
         }
       }
     } catch (err: any) {
