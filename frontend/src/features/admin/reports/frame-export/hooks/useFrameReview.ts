@@ -174,7 +174,7 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
       }
     ];
 
-    // Canonical 5 tiers for 25 Oct Mega Seminar
+    // Canonical 6 tiers for 25 Oct Mega Seminar
     CANONICAL_25OCT_TIERS.forEach((tier) => {
       items.push({
         id: tier.id,

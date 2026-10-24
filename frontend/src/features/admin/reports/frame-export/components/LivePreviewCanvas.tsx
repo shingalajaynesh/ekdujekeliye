@@ -3,8 +3,7 @@ import { Submission } from '../../../../../types';
 import {
   loadSafeCanvasImage,
   getOptimizedPhotoUrl,
-  getCachedImage,
-  setCachedImage
+  getCachedImage
 } from '../services/canvasUtils';
 
 interface LivePreviewCanvasProps {
@@ -169,3 +168,5 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = React.memo(({
     </div>
   );
 });
+
+LivePreviewCanvas.displayName = 'LivePreviewCanvas';

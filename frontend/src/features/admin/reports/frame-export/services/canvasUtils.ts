@@ -114,6 +114,15 @@ export const CANONICAL_25OCT_TIERS = [
     hasPhotoFrame: false,
     accentColor: 'from-slate-600 to-slate-800',
     borderClass: 'border-slate-300 bg-slate-50/80 text-slate-800'
+  },
+  {
+    id: 'zone-vvip-guest',
+    name: 'Special VVIP Guest (સ્પેશિયલ VVIP ગેસ્ટ)',
+    price: 0,
+    badge: '👑 Special VVIP Guest',
+    hasPhotoFrame: true,
+    accentColor: 'from-amber-600 to-rose-600',
+    borderClass: 'border-amber-300 bg-amber-50/90 text-amber-950'
   }
 ];
 
@@ -124,6 +133,7 @@ export const normalizeTierKey = (zoneId?: string, zoneName?: string): string => 
   if (combined.includes('pure')) return 'zone-pure-love';
   if (combined.includes('warm')) return 'zone-warm-hug';
   if (combined.includes('heartbeat') || combined.includes('હાર્ટબીટ')) return 'zone-heartbeat';
+  if (combined.includes('vvip') || combined.includes('સ્પેશિયલ')) return 'zone-vvip-guest';
   if (zoneId) return zoneId.trim().toLowerCase();
   if (zoneName) return zoneName.trim().toLowerCase().replace(/\s+/g, '-');
   return 'general';
@@ -131,7 +141,12 @@ export const normalizeTierKey = (zoneId?: string, zoneName?: string): string => 
 
 export const isPhotoFrameTier = (zoneId?: string, zoneName?: string): boolean => {
   const key = normalizeTierKey(zoneId, zoneName);
-  return key === 'zone-forever-love' || key === 'zone-beloved' || key === 'zone-pure-love';
+  return (
+    key === 'zone-forever-love' ||
+    key === 'zone-beloved' ||
+    key === 'zone-pure-love' ||
+    key === 'zone-vvip-guest'
+  );
 };
 
 export const getTierDisplayInfo = (sub: { zoneId?: string; zoneName?: string; zonePrice?: number }) => {

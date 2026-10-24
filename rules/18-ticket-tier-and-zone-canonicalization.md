@@ -41,3 +41,18 @@ The authoritative 6 tiers for the 25 October 2026 seminar are strictly:
 1. **Multi-Record Aggregation**: When calculating `tierStats` on the admin dashboard, backend controllers must match and aggregate registrations by `zoneId` (or normalized zone name), summing all records under the corresponding configured zone.
 2. **Never Orphan by Variant**: An inquiry whose `zoneName` has casing or translation variants must NOT spawn an unconfigured "phantom tier" with fallback capacity (1,000) or fallback price (₹1,500).
 3. **Strict Deduplication**: Exactly 6 tiers must be rendered on the executive dashboard for the 25 October 2026 event.
+
+---
+
+## 5. Photo Frame Eligibility & Export Canonicalization
+
+1. **6 Canonical Tiers in Export Tools**: All pass and photo frame export tools (e.g. `frontend/src/features/admin/reports/frame-export/`) must recognize all 6 canonical tiers. No canonical tier may fall through to `"Custom Tier"`.
+2. **Photo Frame Matrix for 25 October 2026**:
+   - `zone-forever-love` (₹4,999): **Eligible** (`hasPhotoFrame: true`)
+   - `zone-beloved` (₹3,499): **Eligible** (`hasPhotoFrame: true`)
+   - `zone-pure-love` (₹2,999): **Eligible** (`hasPhotoFrame: true`)
+   - `zone-vvip-guest` (₹0): **Eligible** (`hasPhotoFrame: true` — Special VVIP Guest courtesy frames)
+   - `zone-warm-hug` (₹1,499): **Ineligible** (`hasPhotoFrame: false`)
+   - `zone-heartbeat` (₹999): **Ineligible** (`hasPhotoFrame: false`)
+3. **Cohort Aggregation**: The "Photo Frame Included" filter must sum all eligible tiers (Forever Love + Beloved + Pure Love + Special VVIP Guest).
+

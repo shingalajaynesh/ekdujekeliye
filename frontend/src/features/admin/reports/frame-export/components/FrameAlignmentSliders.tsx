@@ -253,3 +253,5 @@ export const FrameAlignmentSliders: React.FC<FrameAlignmentSlidersProps> = React
     </div>
   );
 });
+
+FrameAlignmentSliders.displayName = 'FrameAlignmentSliders';

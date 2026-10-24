@@ -284,3 +284,5 @@ export const FrameCard: React.FC<FrameCardProps> = React.memo(({
   );
 });
 
+FrameCard.displayName = 'FrameCard';
+

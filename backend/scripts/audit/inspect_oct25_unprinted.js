@@ -10,7 +10,8 @@ async function testUnprinted() {
   const tiers = [
     { key: 'zone-forever-love', label: 'Forever Love', zipCount: 89 },
     { key: 'zone-beloved', label: 'Beloved', zipCount: 99 },
-    { key: 'zone-pure-love', label: 'Pure Love', zipCount: 114 }
+    { key: 'zone-pure-love', label: 'Pure Love', zipCount: 114 },
+    { key: 'zone-vvip-guest', label: 'Special VVIP Guest', zipCount: 1 }
   ];
 
   for (const tier of tiers) {
