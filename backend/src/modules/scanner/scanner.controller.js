@@ -1528,6 +1528,10 @@ export async function getScannerStats(req, res) {
  */
 export async function handleResetScannerAttendance(req, res) {
   try {
+    if (req.user?.role !== 'SUPER_ADMIN') {
+      return res.status(403).json({ error: 'Access denied: Krishna (Super Admin) authority required to reset scanner status.' });
+    }
+
     const { eventId } = req.body;
     if (!eventId) {
       return res.status(400).json({ error: 'eventId is required in request body.' });
@@ -1542,7 +1546,14 @@ export async function handleResetScannerAttendance(req, res) {
       ]
     });
 
-    const eventIds = [eventId, event?.id, event?.slug, event?.date].filter(Boolean);
+    const isMega = event?.isMegaEvent || eventId.includes('mega') || eventId.includes('25oct') || eventId.includes('october') || eventId.includes('25-10') || eventId.includes('10-25') || eventId === 'seminar-surat-2026' || eventId === 'couple-seminar-25-october-2026';
+    const eventIds = Array.from(new Set([
+      eventId,
+      event?.id,
+      event?.slug,
+      event?.date,
+      ...(isMega ? ['prog-25oct-mega-seminar-2026', 'couple-seminar-25-october-2026', 'seminar-surat-2026', '25-10-2026', '2026-10-25'] : [])
+    ].filter(Boolean)));
 
     // 1. Reset Attendance on Registrations
     const eventDateVariants = getDateVariants(event?.date);

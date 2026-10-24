@@ -94,9 +94,23 @@ function getFleetAuthHeaders(): Record<string, string> {
 }
 
 export const ScannerManagementPage: React.FC = () => {
-  const { programs, selectedProgramId, setSelectedProgramId } = useAdmin();
+  const { programs, selectedProgramId, setSelectedProgramId, role } = useAdmin();
   const activeEventId = selectedProgramId !== 'all' ? selectedProgramId : programs[0]?.id || 'prog-25oct-mega-seminar-2026';
   const currentProgram = programs.find((p) => p.id === activeEventId) || programs[0];
+
+  const isKrishna =
+    role === 'superadmin' ||
+    (typeof window !== 'undefined' &&
+      Boolean(
+        safeLocalStorage.getItem('edkl_krishna_token') ||
+        safeSessionStorage.getItem('edkl_krishna_token') ||
+        safeLocalStorage.getItem('edkl_superadmin_token') ||
+        safeSessionStorage.getItem('edkl_superadmin_token') ||
+        safeSessionStorage.getItem('krishnaPassword') ||
+        safeLocalStorage.getItem('krishnaPassword') ||
+        safeSessionStorage.getItem('superAdminPassword') ||
+        safeLocalStorage.getItem('superAdminPassword')
+      ));
 
   const [stations, setStations] = useState<ScannerStationData[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -109,6 +123,8 @@ export const ScannerManagementPage: React.FC = () => {
   const [showBatchModal, setShowBatchModal] = useState<boolean>(false);
   const [showPairModal, setShowPairModal] = useState<boolean>(false);
   const [showTestCamera, setShowTestCamera] = useState<boolean>(false);
+  const [showResetModal, setShowResetModal] = useState<boolean>(false);
+  const [resetting, setResetting] = useState<boolean>(false);
 
   // Pairing Modal State
   const [pairingStation, setPairingStation] = useState<ScannerStationData | null>(null);
@@ -134,6 +150,8 @@ export const ScannerManagementPage: React.FC = () => {
         setShowAddModal(false);
         setShowPairModal(false);
         setShowBatchModal(false);
+        setShowTestCamera(false);
+        setShowResetModal(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -508,6 +526,37 @@ export const ScannerManagementPage: React.FC = () => {
     setFormTiers(updated);
   };
 
+  // Handle Reset All Pass & Scanner Status (Krishna Only)
+  const handleResetAllStatus = async () => {
+    if (!activeEventId) return;
+    setResetting(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/admin/scanner/reset`, {
+        method: 'POST',
+        headers: getFleetAuthHeaders(),
+        credentials: 'include',
+        body: JSON.stringify({ eventId: activeEventId })
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to reset scanner status');
+      }
+
+      toast.success(
+        `Reset complete: ${data.passesReset ?? 0} passes and ${data.stationsReset ?? 0} stations reset to clean status. Registrations remain intact!`
+      );
+      setShowResetModal(false);
+      loadFleet();
+      loadLiveFeed();
+    } catch (err: any) {
+      console.error('[handleResetAllStatus error]:', err);
+      toast.error(err.message || 'Failed to reset scanner status');
+    } finally {
+      setResetting(false);
+    }
+  };
+
   // Filtered Stations
   const filteredStations = useMemo(() => {
     return stations.filter(st => {
@@ -544,6 +593,21 @@ export const ScannerManagementPage: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
+            {isKrishna && (
+              <button
+                type="button"
+                onClick={() => setShowResetModal(true)}
+                className="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white font-extrabold rounded-xl text-xs flex items-center gap-1.5 transition-all shadow-xs cursor-pointer border border-rose-700 hover:shadow-md"
+                title="Reset all scanned pass statuses and station counters for this event (Krishna Only)"
+              >
+                <AlertTriangleIcon className="w-3.5 h-3.5 text-white" />
+                <span>Reset All Pass Status</span>
+                <span className="text-[10px] bg-rose-800/90 px-1.5 py-0.5 rounded font-black uppercase tracking-wider text-rose-100 ml-1 border border-rose-500/40">
+                  Krishna Only
+                </span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={handleOpenAdd}
@@ -1326,6 +1390,91 @@ export const ScannerManagementPage: React.FC = () => {
             </div>
 
             <ScannerPage />
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 5: Reset Scanner & Pass Status Confirmation (Krishna Only) */}
+      {showResetModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs overflow-y-auto"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !resetting) setShowResetModal(false);
+          }}
+        >
+          <div className="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-stone-200 space-y-4 animate-in fade-in-50 duration-150 my-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+              <div className="flex items-center gap-2 text-rose-600">
+                <AlertTriangleIcon className="w-5 h-5 flex-shrink-0" />
+                <h3 className="font-black text-sm tracking-wide text-stone-900 uppercase">
+                  Reset All Pass &amp; Scanner Status
+                </h3>
+              </div>
+              <button
+                type="button"
+                disabled={resetting}
+                onClick={() => setShowResetModal(false)}
+                className="p-1 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition-all cursor-pointer"
+              >
+                <XIcon className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs text-stone-600">
+              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 space-y-1 text-amber-900">
+                <p className="font-bold flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-amber-500" />
+                  Target Event: {currentProgram?.name || activeEventId}
+                </p>
+                <p className="text-[11px] text-amber-800">
+                  This reset strictly applies to this selected event and returns all passes to clean unadmitted status.
+                </p>
+              </div>
+
+              <div className="bg-stone-50 border border-stone-200 rounded-2xl p-3.5 space-y-2">
+                <p className="font-bold text-stone-800 uppercase tracking-wider text-[11px]">
+                  What will be reset:
+                </p>
+                <ul className="space-y-1 list-disc list-inside text-[11px] text-stone-600">
+                  <li>All passes reset to <strong>unmarked</strong> (scan count zeroed, first scan timestamp cleared)</li>
+                  <li>All scanner stations reset to <strong>0 admitted, 0 duplicates</strong></li>
+                  <li>Cross-gate live admission ticker logs cleared</li>
+                </ul>
+              </div>
+
+              <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-3 text-emerald-900 font-semibold text-[11px]">
+                ✓ Safe Operational Guarantee: Attendee registrations, inquiry IDs, tickets, and mobile numbers will <strong>NOT</strong> be deleted. Only gate scanner attendance markers are reset.
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-stone-100">
+              <button
+                type="button"
+                disabled={resetting}
+                onClick={() => setShowResetModal(false)}
+                className="px-4 py-2 border border-stone-200 text-stone-600 font-bold rounded-xl text-xs hover:bg-stone-50 transition-all cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={resetting}
+                onClick={handleResetAllStatus}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-extrabold rounded-xl text-xs flex items-center gap-1.5 transition-all shadow-xs cursor-pointer disabled:opacity-50"
+              >
+                {resetting ? (
+                  <>
+                    <RefreshCwIcon className="w-3.5 h-3.5 animate-spin" />
+                    <span>Resetting Status...</span>
+                  </>
+                ) : (
+                  <>
+                    <AlertTriangleIcon className="w-3.5 h-3.5" />
+                    <span>Yes, Reset Status</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       )}
