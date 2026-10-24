@@ -14,7 +14,6 @@ export const TRACKING_ALIASES = {
   'JAYDEEPBHAIVEKARIYA': 'JAYDEEP',
   'JAYDEEPBHAI': 'JAYDEEP',
   'CALLING': 'EKDL',
-  'CALLINGEKDL': 'EKDL',
   'EKDLCALLING': 'EKDL',
   'CALLINGTEAM': 'EKDL',
   'MILANGHADIYA': 'MILAN',
@@ -278,9 +277,12 @@ export async function createTrackingLink(req, res) {
     try {
       const octDb = getOct25Database();
       const OctTrackingLink = octDb.connection.models.TrackingLink || octDb.connection.model('TrackingLink', TrackingLink.schema, 'tracking_links');
+      const syncData = newLink.toObject ? newLink.toObject() : { ...newLink };
+      delete syncData._id;
+      delete syncData.__v;
       await OctTrackingLink.findOneAndUpdate(
         { code: cleanCode },
-        { $set: newLink.toObject() },
+        { $set: syncData },
         { upsert: true }
       );
     } catch (e) {
@@ -343,16 +345,21 @@ export async function updateTrackingLink(req, res) {
 
     await link.save();
 
-    // Mirror to octDb if available
+    // Mirror to octDb if available (strip immutable _id)
     try {
       const octDb = getOct25Database();
       const OctTrackingLink = octDb.connection.models.TrackingLink || octDb.connection.model('TrackingLink', TrackingLink.schema, 'tracking_links');
+      const syncData = link.toObject ? link.toObject() : { ...link };
+      delete syncData._id;
+      delete syncData.__v;
       await OctTrackingLink.findOneAndUpdate(
         { code: link.code },
-        { $set: link.toObject() },
+        { $set: syncData },
         { upsert: true }
       );
-    } catch (e) {}
+    } catch (e) {
+      console.warn('[updateTrackingLink] oct25 sync error:', e.message);
+    }
 
     return res.json({
       success: true,
@@ -376,9 +383,16 @@ export async function deleteTrackingLink(req, res) {
     try {
       const octDb = getOct25Database();
       const OctTrackingLink = octDb.connection.models.TrackingLink || octDb.connection.model('TrackingLink', TrackingLink.schema, 'tracking_links');
-      const octDeleted = await OctTrackingLink.findByIdAndDelete(id);
+      const octDeleted = await OctTrackingLink.findOneAndDelete({
+        $or: [
+          ...(id ? [{ _id: id }] : []),
+          ...(deleted?.code ? [{ code: deleted.code }] : [])
+        ]
+      });
       if (!deleted && octDeleted) deleted = octDeleted;
-    } catch (e) {}
+    } catch (e) {
+      console.warn('[deleteTrackingLink] oct25 delete error:', e.message);
+    }
 
     if (!deleted) {
       return res.status(404).json({ success: false, error: 'Tracking link not found' });
