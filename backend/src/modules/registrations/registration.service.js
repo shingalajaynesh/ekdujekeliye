@@ -578,9 +578,11 @@ export class RegistrationService {
           'JAYDEEPBHAIVEKARIYA': 'JAYDEEP',
           'JAYDEEPBHAI': 'JAYDEEP',
           'CALLING': 'EKDL',
-          'CALLINGEKDL': 'EKDL',
           'EKDLCALLING': 'EKDL',
-          'CALLINGTEAM': 'EKDL'
+          'CALLINGTEAM': 'EKDL',
+          'MILANGHADIYA': 'MILAN',
+          'JIGRAA': 'MILAN',
+          'JIGRAAEVENT': 'MILAN'
         };
 
         // 1. Check if ref matches an active TrackingLink (Super Admin Online-Only Campaign Links)

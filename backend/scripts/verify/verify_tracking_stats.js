@@ -41,9 +41,11 @@ async function testStats(rawCode) {
     'JAYDEEPBHAIVEKARIYA': 'JAYDEEP',
     'JAYDEEPBHAI': 'JAYDEEP',
     'CALLING': 'EKDL',
-    'CALLINGEKDL': 'EKDL',
     'EKDLCALLING': 'EKDL',
-    'CALLINGTEAM': 'EKDL'
+    'CALLINGTEAM': 'EKDL',
+    'MILANGHADIYA': 'MILAN',
+    'JIGRAA': 'MILAN',
+    'JIGRAAEVENT': 'MILAN'
   };
   const code = TRACKING_ALIASES[rawCode] || rawCode;
 

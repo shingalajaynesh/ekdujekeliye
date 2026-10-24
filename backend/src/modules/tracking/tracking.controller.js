@@ -492,6 +492,20 @@ export async function resolveTrackingCode(req, res) {
     } catch (e) {}
 
     if (freeSeat) {
+      if (freeSeat._id) {
+        FreeSeatLink.updateOne({ _id: freeSeat._id }, { $inc: { clickCount: 1 } }).exec().catch(() => {});
+        try {
+          const octDb = getOct25Database();
+          const OctFreeSeatLink = octDb.connection?.models?.FreeSeatLink || octDb.connection?.model('FreeSeatLink', FreeSeatLink.schema, 'free_seat_links');
+          if (OctFreeSeatLink) {
+            OctFreeSeatLink.updateOne(
+              { $or: [{ _id: freeSeat._id }, { code: freeSeat.code }] },
+              { $inc: { clickCount: 1 } }
+            ).exec().catch(() => {});
+          }
+        } catch (e) {}
+      }
+
       return res.json({
         success: true,
         isFreeSeat: true,
@@ -552,6 +566,21 @@ export async function resolveTrackingCode(req, res) {
         isTrackingLink: false,
         error: 'Tracking link not found or inactive'
       });
+    }
+
+    // Increment click count asynchronously on campaign link resolution
+    if (link && link._id) {
+      TrackingLink.updateOne({ _id: link._id }, { $inc: { clickCount: 1 } }).exec().catch(() => {});
+      try {
+        const octDb = getOct25Database();
+        const OctTrackingLink = octDb.connection?.models?.TrackingLink || octDb.connection?.model('TrackingLink', TrackingLink.schema, 'tracking_links');
+        if (OctTrackingLink) {
+          OctTrackingLink.updateOne(
+            { $or: [{ _id: link._id }, { code: link.code }] },
+            { $inc: { clickCount: 1 } }
+          ).exec().catch(() => {});
+        }
+      } catch (e) {}
     }
 
     return res.json({
@@ -675,11 +704,31 @@ export async function getPublicTrackingStats(req, res) {
       link.quota = member.allocatedSeats || member.targetCount || member.quota || link.quota || 200;
     }
 
-    // Increment click count asynchronously if it's a real TrackingLink or FreeSeatLink document
-    if (link && link._id && typeof link.save === 'function') {
-      TrackingLink.updateOne({ _id: link._id }, { $inc: { clickCount: 1 } }).exec();
-    } else if (freeSeat && freeSeat._id && typeof freeSeat.save === 'function') {
-      FreeSeatLink.updateOne({ _id: freeSeat._id }, { $inc: { clickCount: 1 } }).exec();
+    // Increment click count asynchronously in both primary and octDb
+    if (link && link._id) {
+      TrackingLink.updateOne({ _id: link._id }, { $inc: { clickCount: 1 } }).exec().catch(() => {});
+      try {
+        const octDb = getOct25Database();
+        const OctTrackingLink = octDb.connection?.models?.TrackingLink || octDb.connection?.model('TrackingLink', TrackingLink.schema, 'tracking_links');
+        if (OctTrackingLink) {
+          OctTrackingLink.updateOne(
+            { $or: [{ _id: link._id }, { code: link.code }] },
+            { $inc: { clickCount: 1 } }
+          ).exec().catch(() => {});
+        }
+      } catch (e) {}
+    } else if (freeSeat && freeSeat._id) {
+      FreeSeatLink.updateOne({ _id: freeSeat._id }, { $inc: { clickCount: 1 } }).exec().catch(() => {});
+      try {
+        const octDb = getOct25Database();
+        const OctFreeSeatLink = octDb.connection?.models?.FreeSeatLink || octDb.connection?.model('FreeSeatLink', FreeSeatLink.schema, 'free_seat_links');
+        if (OctFreeSeatLink) {
+          OctFreeSeatLink.updateOne(
+            { $or: [{ _id: freeSeat._id }, { code: freeSeat.code }] },
+            { $inc: { clickCount: 1 } }
+          ).exec().catch(() => {});
+        }
+      } catch (e) {}
     }
 
     // Query confirmed registrations using TargetReg and resolve event details
@@ -765,9 +814,12 @@ export async function getPublicTrackingStats(req, res) {
       };
     });
 
+    const hasMultipleTiers = Boolean(link.allowedTiers && link.allowedTiers.length > 1);
     const regUrl = isFreeSeat
       ? `https://www.ekdujekeliye.in/free-pass?code=${encodeURIComponent(freeSeat ? freeSeat.code : link.code)}`
-      : `https://www.ekdujekeliye.in/event/${link.programId}?ref=${link.code}&tier=${link.targetZoneId}`;
+      : hasMultipleTiers
+        ? `https://www.ekdujekeliye.in/event/${link.programId}?ref=${encodeURIComponent(link.code)}`
+        : `https://www.ekdujekeliye.in/event/${link.programId}?ref=${encodeURIComponent(link.code)}&tier=${encodeURIComponent(link.targetZoneId || 'zone-heartbeat')}`;
 
     return res.json({
       success: true,

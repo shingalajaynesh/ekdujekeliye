@@ -72,14 +72,15 @@ export function PublicTrackingPage({ code: propCode }: PublicTrackingPageProps) 
 
   const isFreeSeat = Boolean(partner?.isFreeSeat || partner?.paymentMode === 'FREE_SEAT');
   const isCashQuota = !isFreeSeat && Boolean(partner?.isCashQuota || partner?.paymentMode === 'CASH_QUOTA');
+  const hasMultipleTiers = Boolean(partner?.allowedTiers && partner.allowedTiers.length > 1);
 
   const registrationUrl = typeof window !== 'undefined' && partner
     ? (isFreeSeat
         ? `${window.location.origin}/free-pass?code=${encodeURIComponent(partner.code)}`
-        : partner.registrationUrl || `${window.location.origin}/event/${partner.programId}?ref=${encodeURIComponent(partner.code)}&tier=${encodeURIComponent(partner.targetZoneId || 'zone-heartbeat')}`)
+        : partner.registrationUrl || `${window.location.origin}/event/${partner.programId}?ref=${encodeURIComponent(partner.code)}${hasMultipleTiers ? '' : `&tier=${encodeURIComponent(partner.targetZoneId || 'zone-heartbeat')}`}`)
     : (partner?.isFreeSeat
         ? `https://www.ekdujekeliye.in/free-pass?code=${encodeURIComponent(code)}`
-        : `https://www.ekdujekeliye.in/event/prog-25oct-mega-seminar-2026?ref=${encodeURIComponent(code)}&tier=zone-heartbeat`);
+        : `https://www.ekdujekeliye.in/event/prog-25oct-mega-seminar-2026?ref=${encodeURIComponent(code)}${hasMultipleTiers ? '' : '&tier=zone-heartbeat'}`);
 
   const trackUrl = typeof window !== 'undefined'
     ? `${window.location.origin}/track/${encodeURIComponent(partner?.code || code)}`
@@ -102,8 +103,8 @@ export function PublicTrackingPage({ code: propCode }: PublicTrackingPageProps) 
     const text = isFreeSeat
       ? `નમસ્તે! હું ${partner.name}.\n\nએક દુજે કે લિયે વિશ્વ રેકોર્ડ કપલ સેમિનાર (25 Oct 2026, સુરત) માટે મારી ખાસ ફ્રી કોમ્પ્લીમેન્ટરી ${partner.targetZoneName || 'હાર્ટબીટ'} પાસ (100% Free Pass) લિંક:\n${registrationUrl}\n\nઆ લિંક દ્વારા તમારો ફ્રી કપલ પાસ તાત્કાલિક મેળવો.`
       : (isCashQuota
-          ? `નમસ્તે! હું ${partner.name} (Team 100).\n\nએક દુજે કે લિયે વિશ્વ રેકોર્ડ કપલ સેમિનાર (25 Oct 2026, સુરત) માટે મારી ખાસ ${partner.targetZoneName || 'હાર્ટબીટ'} પાસ (₹${partner.targetPrice || 999}) લિંક:\n${registrationUrl}\n\nઆ લિંક દ્વારા તમારું અધિકૃત કપલ રજીસ્ટ્રેશન તાત્કાલિક કન્ફર્મ કરો.`
-          : `નમસ્તે! હું ${partner.name}.\n\nએક દુજે કે લિયે વિશ્વ રેકોર્ડ કપલ સેમિનાર (25 Oct 2026, સુરત) માટે મારી ખાસ ${partner.targetZoneName || 'હાર્ટબીટ'} પાસ (₹${partner.targetPrice || 999}) લિંક:\n${registrationUrl}\n\nઆ લિંક દ્વારા તમારું ઓનલાઇન રજીસ્ટ્રેશન કન્ફર્મ કરો.`);
+          ? `નમસ્તે! હું ${partner.name} (Team 100).\n\nએક દુજે કે લિયે વિશ્વ રેકોર્ડ કપલ સેમિનાર (25 Oct 2026, સુરત) માટે મારી ખાસ ${hasMultipleTiers ? 'વિશેષ કપલ પાસ' : (partner.targetZoneName || 'હાર્ટબીટ પાસ')} (${hasMultipleTiers ? '₹999+' : `₹${partner.targetPrice || 999}`}) લિંક:\n${registrationUrl}\n\nઆ લિંક દ્વારા તમારું અધિકૃત કપલ રજીસ્ટ્રેશન તાત્કાલિક કન્ફર્મ કરો.`
+          : `નમસ્તે! હું ${partner.name}.\n\nએક દુજે કે લિયે વિશ્વ રેકોર્ડ કપલ સેમિનાર (25 Oct 2026, સુરત) માટે મારી ખાસ ${hasMultipleTiers ? 'વિશેષ કપલ પાસ' : (partner.targetZoneName || 'હાર્ટબીટ પાસ')} (${hasMultipleTiers ? '₹999+' : `₹${partner.targetPrice || 999}`}) લિંક:\n${registrationUrl}\n\nઆ લિંક દ્વારા તમારું ઓનલાઇન રજીસ્ટ્રેશન કન્ફર્મ કરો.`);
     const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
     window.open(url, '_blank');
   };
@@ -305,12 +306,16 @@ export function PublicTrackingPage({ code: propCode }: PublicTrackingPageProps) 
             <div className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight pt-1 font-mono">
               {isFreeSeat ? (
                 <span className="text-emerald-700">100% FREE</span>
+              ) : hasMultipleTiers ? (
+                <span className="text-rose-700 text-xl sm:text-2xl">₹999 / ₹1,499</span>
               ) : (
                 `₹${partner.targetPrice || 999}`
               )}
             </div>
             <span className="text-[11px] font-bold text-slate-600 block truncate pt-1">
-              {partner.targetZoneName || 'હાર્ટબીટ પાસ'} {isFreeSeat && `(₹${partner.targetPrice || 999} Value)`}
+              {hasMultipleTiers
+                ? 'Warm Hug (₹1,499) & Heartbeat (₹999)'
+                : `${partner.targetZoneName || 'હાર્ટબીટ પાસ'} ${isFreeSeat ? `(₹${partner.targetPrice || 999} Value)` : ''}`}
             </span>
           </div>
 
@@ -398,7 +403,9 @@ export function PublicTrackingPage({ code: propCode }: PublicTrackingPageProps) 
                   ? <>કપલ્સ સીધા <strong>{partner.targetZoneName || 'હાર્ટબીટ પાસ (₹999)'}</strong> માં {partner.name} ના કોમ્પ્લીમેન્ટરી ક્વોટા હેઠળ ૧૦૦% ફ્રી પાસ મેળવશે.</>
                   : isCashQuota
                     ? <>કપલ્સ સીધા <strong>{partner.targetZoneName || 'હાર્ટબીટ પાસ (₹999)'}</strong> માં {partner.name} ના અધિકૃત રોકડ ક્વોટા હેઠળ રજીસ્ટ્રેશન કરશે.</>
-                    : <>કપલ્સ સીધા <strong>{partner.targetZoneName || 'હાર્ટબીટ પાસ (₹999)'}</strong> માં Razorpay દ્વારા ઓનલાઇન રજીસ્ટ્રેશન કરશે.</>}
+                    : hasMultipleTiers
+                      ? <>કપલ્સ સીધા <strong>વૉર્મ હગ (₹1,499) અથવા હાર્ટબીટ પાસ (₹999)</strong> માં Razorpay દ્વારા ઓનલાઇન રજીસ્ટ્રેશન કરશે.</>
+                      : <>કપલ્સ સીધા <strong>{partner.targetZoneName || 'હાર્ટબીટ પાસ (₹999)'}</strong> માં Razorpay દ્વારા ઓનલાઇન રજીસ્ટ્રેશન કરશે.</>}
               </p>
             </div>
 
