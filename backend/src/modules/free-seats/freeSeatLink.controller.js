@@ -25,6 +25,22 @@ export const getAdminFreeSeatLinks = async (req, res) => {
     const { programId } = req.query;
     const query = programId && programId !== 'all' ? { programId } : {};
 
+    const userRole = req.user?.role;
+    if (userRole === 'EVENT_ADMIN') {
+      const hiddenEvents = await Event.find({ visibleToAdmin: false }).select('id slug date').lean();
+      if (hiddenEvents && hiddenEvents.length > 0) {
+        const hiddenIds = hiddenEvents.flatMap(e => [e.id, e.slug, e.date].filter(Boolean));
+        if (programId && programId !== 'all') {
+          const isHidden = hiddenEvents.some(e => e.id === programId || e.slug === programId || e.date === programId);
+          if (isHidden) {
+            return res.json({ success: true, links: [], stats: { totalLinks: 0, vvipGuestLinks: 0, influencer2999Links: 0, guest2999Links: 0, guestCustomLinks: 0, totalClaimedSeats: 0 } });
+          }
+        } else {
+          query.programId = { $nin: hiddenIds };
+        }
+      }
+    }
+
     let links = await FreeSeatLink.find(query).sort({ createdAt: -1 }).lean();
 
     // Also merge from Oct25 database if configured to ensure full visibility
@@ -115,6 +131,10 @@ export const getAdminFreeSeatLinks = async (req, res) => {
  */
 export const createFreeSeatLink = async (req, res) => {
   try {
+    if (req.user?.role !== 'SUPER_ADMIN') {
+      return res.status(403).json({ success: false, error: 'Forbidden: Only Super Administrator can create free seat links. Vidura operations have read-only access.' });
+    }
+
     const {
       name,
       code,
@@ -257,6 +277,10 @@ export const createFreeSeatLink = async (req, res) => {
  */
 export const createBatchVvipLinks = async (req, res) => {
   try {
+    if (req.user?.role !== 'SUPER_ADMIN') {
+      return res.status(403).json({ success: false, error: 'Forbidden: Only Super Administrator can generate VVIP links.' });
+    }
+
     const { programId = 'prog-25oct-mega-seminar-2026', count = 50 } = req.body;
     const { Event: TargetEvent } = resolveModelsForEvent(programId);
     let event = null;
@@ -338,6 +362,10 @@ export const createBatchVvipLinks = async (req, res) => {
  */
 export const updateFreeSeatLink = async (req, res) => {
   try {
+    if (req.user?.role !== 'SUPER_ADMIN') {
+      return res.status(403).json({ success: false, error: 'Forbidden: Only Super Administrator can update free seat links. Vidura operations have read-only access.' });
+    }
+
     const { id } = req.params;
     const { name, status, maxSeats, notes, targetZoneId, linkType, allowAnyTier } = req.body;
 
@@ -457,6 +485,10 @@ export const updateFreeSeatLink = async (req, res) => {
  */
 export const deleteFreeSeatLink = async (req, res) => {
   try {
+    if (req.user?.role !== 'SUPER_ADMIN') {
+      return res.status(403).json({ success: false, error: 'Forbidden: Only Super Administrator can delete free seat links.' });
+    }
+
     const { id } = req.params;
     const link = await FreeSeatLink.findByIdAndDelete(id);
 
@@ -499,6 +531,16 @@ export const getFreeSeatLinkRegistrations = async (req, res) => {
 
     if (!link) {
       return res.status(404).json({ success: false, error: 'Free seat link not found.' });
+    }
+
+    if (req.user?.role === 'EVENT_ADMIN') {
+      const hiddenEvents = await Event.find({ visibleToAdmin: false }).select('id slug date').lean();
+      if (hiddenEvents && hiddenEvents.length > 0) {
+        const isHidden = hiddenEvents.some(e => e.id === link.programId || e.slug === link.programId || e.date === link.programId);
+        if (isHidden) {
+          return res.status(403).json({ success: false, error: 'Access denied: You are not authorized to view registrations for this event.' });
+        }
+      }
     }
 
     const { Registration: TargetReg } = resolveModelsForEvent(link.programId);
@@ -1114,9 +1156,9 @@ export const submitFreeSeatRegistration = async (req, res) => {
       mediaProvider: r2MediaData ? 'R2' : 'CLOUDINARY',
       ...(r2MediaData ? { r2Media: r2MediaData } : {}),
       status: 'approved',
-      ticketingPlatform: link.code === 'tickevent' ? 'tickevent' : (link.code === 'fastticket' ? 'fastticket' : (link.code === 'fastigo' ? 'fastigo' : null)),
+      ticketingPlatform: link.code === 'tickevent' ? 'tickevent' : (link.code === 'fastticket' ? 'fastticket' : (link.code === 'fastigo' ? 'fastigo' : (link.code === 'hisurat' ? 'hisurat' : null))),
       payment: {
-        provider: link.code === 'tickevent' ? 'tickevent' : (link.code === 'fastticket' ? 'fastticket' : (link.code === 'fastigo' ? 'fastigo' : 'free_complimentary')),
+        provider: link.code === 'tickevent' ? 'tickevent' : (link.code === 'fastticket' ? 'fastticket' : (link.code === 'fastigo' ? 'fastigo' : (link.code === 'hisurat' ? 'hisurat' : 'free_complimentary'))),
         status: 'captured',
         amount: 0,
         currency: 'INR',

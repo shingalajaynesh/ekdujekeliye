@@ -12,7 +12,8 @@ export type NormalAdminSection =
   | 'whatsapp_broadcast'
   | 'feedback'
   | 'activities'
-  | 'settings';
+  | 'settings'
+  | 'free_seats';
 
 export interface AdminNavItem {
   id: NormalAdminSection;
@@ -46,6 +47,12 @@ export const NORMAL_ADMIN_NAVIGATION: AdminNavItem[] = [
     id: 'vip_passes',
     label: 'VIP Passes',
     iconName: 'AwardIcon'
+  },
+  {
+    id: 'free_seats',
+    label: 'Free Seats Links',
+    gujaratiLabel: 'ફ્રી સીટ્સ (ગેસ્ટ & ઇન્ફ્લુએન્સર)',
+    iconName: 'SparklesIcon'
   },
   {
     id: 'team100',

@@ -52,6 +52,7 @@ export async function createStaffUser({ name, phone, email = '', role = 'STAFF',
     scanner: true,
     registrations: true,
     vip_passes: role === 'EVENT_ADMIN' || role === 'SUPER_ADMIN',
+    free_seats: role === 'EVENT_ADMIN' || role === 'SUPER_ADMIN',
     whatsapp: role === 'EVENT_ADMIN' || role === 'SUPER_ADMIN',
     whatsapp_inbox: role === 'EVENT_ADMIN' || role === 'SUPER_ADMIN',
     whatsapp_broadcast: role === 'SUPER_ADMIN',
@@ -96,7 +97,7 @@ export async function updateStaffFeatures(userId, featuresUpdate) {
   if (!user) throw new Error('Staff user not found.');
 
   // Merge feature flags
-  const allowedKeys = ['scanner', 'registrations', 'vip_passes', 'whatsapp', 'whatsapp_inbox', 'whatsapp_broadcast', 'finance', 'feedback', 'activities', 'settings'];
+  const allowedKeys = ['scanner', 'registrations', 'vip_passes', 'free_seats', 'whatsapp', 'whatsapp_inbox', 'whatsapp_broadcast', 'finance', 'feedback', 'activities', 'settings'];
   for (const key of allowedKeys) {
     if (key in featuresUpdate) {
       user.features[key] = Boolean(featuresUpdate[key]);

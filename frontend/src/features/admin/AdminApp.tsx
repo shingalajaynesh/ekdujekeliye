@@ -21,6 +21,7 @@ import { FinancePage } from './finance/FinancePage';
 import { FeedbackDashboardPage } from '../super-admin/feedback/FeedbackDashboardPage';
 import { WhatsAppBroadcastPage } from '../super-admin/whatsapp/WhatsAppBroadcastPage';
 import { ActivitiesManagementPage } from '../super-admin/activities/ActivitiesManagementPage';
+import { FreeSeatsPage } from '../super-admin/free-seats/FreeSeatsPage';
 import { AdminSection } from '../../types';
 
 interface AdminAppProps {
@@ -240,6 +241,11 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
       {visitedSections.has('vip_passes') && (
         <div className={activeSection === 'vip_passes' ? 'block' : 'hidden'}>
           <VipPassesPage />
+        </div>
+      )}
+      {visitedSections.has('free_seats') && (
+        <div className={activeSection === 'free_seats' ? 'block' : 'hidden'}>
+          <FreeSeatsPage readOnly={role !== 'superadmin'} />
         </div>
       )}
       {visitedSections.has('team100') && (

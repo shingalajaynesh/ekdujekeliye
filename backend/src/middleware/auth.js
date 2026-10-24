@@ -231,6 +231,7 @@ export const requireFeature = (featureName) => async (req, res, next) => {
       scanner: true,
       registrations: true,
       vip_passes: true,
+      free_seats: true,
       whatsapp: true,
       whatsapp_inbox: true,
       feedback: true,

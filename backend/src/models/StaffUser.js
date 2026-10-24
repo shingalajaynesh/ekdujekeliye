@@ -43,6 +43,7 @@ const StaffUserSchema = new mongoose.Schema({
     scanner: { type: Boolean, default: true },
     registrations: { type: Boolean, default: true },
     vip_passes: { type: Boolean, default: false },
+    free_seats: { type: Boolean, default: false },
     whatsapp: { type: Boolean, default: false },
     whatsapp_inbox: { type: Boolean, default: false },
     whatsapp_broadcast: { type: Boolean, default: false },

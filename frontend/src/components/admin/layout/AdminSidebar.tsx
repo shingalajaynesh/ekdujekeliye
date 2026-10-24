@@ -124,6 +124,8 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           return userFeatures.whatsapp === true;
         case 'vip_passes':
           return userFeatures.vip_passes === true;
+        case 'free_seats':
+          return userFeatures.free_seats === true;
         default:
           return false;
       }

@@ -35,10 +35,12 @@ import { formatToDDMMYYYY } from '@/utils/dateFormat';
 
 interface FreeSeatsPageProps {
   initialTab?: 'ALL' | 'VVIP_GUEST' | 'INFLUENCER' | 'GUEST_2999' | 'GUEST_CUSTOM_TIER';
+  readOnly?: boolean;
 }
 
-export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab }) => {
-  const { programs, selectedProgramId: globalProgramId } = useAdmin();
+export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOnly: propReadOnly }) => {
+  const { programs, selectedProgramId: globalProgramId, role } = useAdmin();
+  const isReadOnly = propReadOnly !== undefined ? propReadOnly : role !== 'superadmin';
   const [selectedProgramId, setSelectedProgramId] = useState<string>(globalProgramId || 'all');
 
   const [links, setLinks] = useState<FreeSeatLinkItem[]>([]);
@@ -142,6 +144,10 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab }) => {
   // Handle Create Link
   const handleCreateLink = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnly) {
+      toast.error('Read-only mode: Vidura accounts cannot create links.');
+      return;
+    }
     if (!newName.trim()) {
       toast.error('કૃપા કરીને નામ દાખલ કરો (Name is required).');
       return;
@@ -197,6 +203,10 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab }) => {
   // Save Edit Changes
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnly) {
+      toast.error('Read-only mode: Vidura accounts cannot edit links.');
+      return;
+    }
     if (!editingLink) return;
 
     if (!editName.trim()) {
@@ -232,6 +242,10 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab }) => {
 
   // Toggle Link status (ACTIVE / CLOSED)
   const handleToggleStatus = async (link: FreeSeatLinkItem) => {
+    if (isReadOnly) {
+      toast.error('Read-only mode: Vidura accounts cannot change link status.');
+      return;
+    }
     const nextStatus = link.status === 'ACTIVE' ? 'CLOSED' : 'ACTIVE';
     try {
       const res = await freeSeatsApi.updateLink(link._id, { status: nextStatus });
@@ -246,6 +260,10 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab }) => {
 
   // Delete Link
   const handleDeleteLink = async (link: FreeSeatLinkItem) => {
+    if (isReadOnly) {
+      toast.error('Read-only mode: Vidura accounts cannot delete links.');
+      return;
+    }
     if (!confirm(`Are you sure you want to delete free seat link "${link.code}"?`)) {
       return;
     }
@@ -298,7 +316,8 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab }) => {
     const url = `${origin}/free-pass?code=${encodeURIComponent(link.code)}`;
     const trackUrl = `${origin}/track/${encodeURIComponent(link.code.toUpperCase())}`;
     const tierText = link.targetZoneName || 'હાર્ટબીટ પાસ';
-    const text = `નમસ્તે! હું ${link.name}.\n\nએક દુજે કે લિયે વિશ્વ રેકોર્ડ કપલ સેમિનાર (25 Oct 2026, સુરત) માટે મારી ખાસ *કોમ્પ્લિમેન્ટરી ૧૦૦% ફ્રી પાસ (${tierText})* લિંક દ્વારા આપનું રજીસ્ટ્રેશન તાત્કાલિક કન્ફર્મ કરો:\n\n👉 ફ્રી પાસ મેળવવા માટે લિંક: ${url}\n\n📊 લાઇવ ટ્રેકિંગ સ્કોરબોર્ડ: ${trackUrl}`;
+    const trackText = !isReadOnly ? `\n\n📊 લાઇવ ટ્રેકિંગ સ્કોરબોર્ડ: ${trackUrl}` : '';
+    const text = `નમસ્તે! હું ${link.name}.\n\nએક દુજે કે લિયે વિશ્વ રેકોર્ડ કપલ સેમિનાર (25 Oct 2026, સુરત) માટે મારી ખાસ *કોમ્પ્લિમેન્ટરી ૧૦૦% ફ્રી પાસ (${tierText})* લિંક દ્વારા આપનું રજીસ્ટ્રેશન તાત્કાલિક કન્ફર્મ કરો:\n\n👉 ફ્રી પાસ મેળવવા માટે લિંક: ${url}${trackText}`;
     const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
     window.open(waUrl, '_blank');
   };
@@ -336,6 +355,12 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab }) => {
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-xs font-bold uppercase tracking-wider text-amber-100">
               <SparklesIcon className="w-4 h-4 text-amber-300" />
               <span>Complimentary Pass System (ફ્રી સીટ્સ)</span>
+              {isReadOnly && (
+                <span className="ml-2 px-2.5 py-0.5 rounded-full bg-black/40 border border-white/25 text-amber-200 text-[10px] font-extrabold normal-case flex items-center gap-1 shadow-xs">
+                  <span>👁️</span>
+                  <span>Read-Only Mode (વાંચન-માત્ર મોડ)</span>
+                </span>
+              )}
             </div>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
               Free Seats & Guest Links Manager
@@ -370,13 +395,15 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab }) => {
               <span>Special VVIP Link (/vvip)</span>
             </button>
 
-            <button
-              onClick={() => setIsCreateModalOpen(true)}
-              className="px-5 py-2.5 rounded-xl bg-white hover:bg-amber-50 active:scale-98 text-rose-700 text-xs font-black flex items-center gap-2 shadow-lg transition-all cursor-pointer"
-            >
-              <PlusIcon className="w-4 h-4" />
-              <span>નવી ફ્રી લિંક બનાવો</span>
-            </button>
+            {!isReadOnly && (
+              <button
+                onClick={() => setIsCreateModalOpen(true)}
+                className="px-5 py-2.5 rounded-xl bg-white hover:bg-amber-50 active:scale-98 text-rose-700 text-xs font-black flex items-center gap-2 shadow-lg transition-all cursor-pointer"
+              >
+                <PlusIcon className="w-4 h-4" />
+                <span>નવી ફ્રી લિંક બનાવો</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -689,18 +716,31 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab }) => {
                       </td>
 
                       <td className="py-3.5 px-4">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleStatus(link)}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold cursor-pointer transition-all ${
-                            link.status === 'ACTIVE' && !isFull
-                              ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
-                              : 'bg-rose-100 text-rose-800 hover:bg-rose-200'
-                          }`}
-                        >
-                          <span className={`w-1.5 h-1.5 rounded-full ${link.status === 'ACTIVE' && !isFull ? 'bg-emerald-600' : 'bg-rose-600'}`} />
-                          <span>{link.status === 'ACTIVE' && !isFull ? 'ACTIVE' : link.status === 'HOUSEFULL' || isFull ? 'HOUSEFULL' : 'CLOSED'}</span>
-                        </button>
+                        {isReadOnly ? (
+                          <div
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold select-none ${
+                              link.status === 'ACTIVE' && !isFull
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-rose-100 text-rose-800'
+                            }`}
+                          >
+                            <span className={`w-1.5 h-1.5 rounded-full ${link.status === 'ACTIVE' && !isFull ? 'bg-emerald-600' : 'bg-rose-600'}`} />
+                            <span>{link.status === 'ACTIVE' && !isFull ? 'ACTIVE' : link.status === 'HOUSEFULL' || isFull ? 'HOUSEFULL' : 'CLOSED'}</span>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleStatus(link)}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold cursor-pointer transition-all ${
+                              link.status === 'ACTIVE' && !isFull
+                                ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                                : 'bg-rose-100 text-rose-800 hover:bg-rose-200'
+                            }`}
+                          >
+                            <span className={`w-1.5 h-1.5 rounded-full ${link.status === 'ACTIVE' && !isFull ? 'bg-emerald-600' : 'bg-rose-600'}`} />
+                            <span>{link.status === 'ACTIVE' && !isFull ? 'ACTIVE' : link.status === 'HOUSEFULL' || isFull ? 'HOUSEFULL' : 'CLOSED'}</span>
+                          </button>
+                        )}
                       </td>
 
                       <td className="py-3.5 px-4 text-right">
@@ -715,16 +755,18 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab }) => {
                             <CopyIcon className="w-4 h-4" />
                           </button>
 
-                          {/* Copy / Open Public Scoreboard */}
-                          <a
-                            href={`/track/${encodeURIComponent(link.code.toUpperCase())}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            title="Open Public Tracking Scoreboard (/track/...)"
-                            className="p-1.5 text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
-                          >
-                            <ExternalLinkIcon className="w-4 h-4" />
-                          </a>
+                          {/* Copy / Open Public Scoreboard - Super Admin only */}
+                          {!isReadOnly && (
+                            <a
+                              href={`/track/${encodeURIComponent(link.code.toUpperCase())}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title="Open Public Tracking Scoreboard (/track/...)"
+                              className="p-1.5 text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
+                            >
+                              <ExternalLinkIcon className="w-4 h-4" />
+                            </a>
+                          )}
 
                           {/* Share on WhatsApp */}
                           <button
@@ -736,15 +778,17 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab }) => {
                             <Share2Icon className="w-4 h-4" />
                           </button>
 
-                          {/* Edit Link */}
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEditModal(link)}
-                            title="Edit Link (નામ, સીટ્સ, સ્ટેટસ, ટિયર)"
-                            className="p-1.5 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
-                          >
-                            <EditIcon className="w-4 h-4" />
-                          </button>
+                          {/* Edit Link - Super Admin only */}
+                          {!isReadOnly && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditModal(link)}
+                              title="Edit Link (નામ, સીટ્સ, સ્ટેટસ, ટિયર)"
+                              className="p-1.5 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
+                            >
+                              <EditIcon className="w-4 h-4" />
+                            </button>
+                          )}
 
                           {/* View Registrations */}
                           <button
@@ -757,15 +801,17 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab }) => {
                             <span>કપલ્સ ({used})</span>
                           </button>
 
-                          {/* Delete Link */}
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteLink(link)}
-                            title="Delete Link"
-                            className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
-                          >
-                            <Trash2Icon className="w-4 h-4" />
-                          </button>
+                          {/* Delete Link - Super Admin only */}
+                          {!isReadOnly && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteLink(link)}
+                              title="Delete Link"
+                              className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                            >
+                              <Trash2Icon className="w-4 h-4" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

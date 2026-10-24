@@ -26,7 +26,8 @@ import {
   ActivityIcon,
   SettingsIcon,
   KeyIcon,
-  FingerprintIcon
+  FingerprintIcon,
+  SparklesIcon
 } from '../../../components/Icons';
 import { clearApiClientCache } from '../../../services/apiClient';
 import { safeSessionStorage } from '../../../utils/safeStorage';
@@ -37,6 +38,7 @@ type FeatureKey =
   | 'scanner'
   | 'registrations'
   | 'vip_passes'
+  | 'free_seats'
   | 'whatsapp'
   | 'whatsapp_inbox'
   | 'whatsapp_broadcast'
@@ -49,6 +51,7 @@ const ALL_FEATURES: { key: FeatureKey; label: string; icon: React.FC<{ className
   { key: 'scanner', label: 'Gate Scanner', icon: CameraIcon, category: 'Check-in' },
   { key: 'registrations', label: 'Registration Desk', icon: UsersIcon, category: 'Check-in' },
   { key: 'vip_passes', label: 'VIP Passes & Entry', icon: CrownIcon, category: 'Check-in' },
+  { key: 'free_seats', label: 'Free Seats Links (Read-Only)', icon: SparklesIcon, category: 'Check-in' },
   { key: 'whatsapp', label: 'WhatsApp Status', icon: MessageCircleIcon, category: 'Communications' },
   { key: 'whatsapp_inbox', label: 'Support Inbox', icon: MessageSquareIcon, category: 'Communications' },
   { key: 'whatsapp_broadcast', label: 'Broadcast Campaigns', icon: SendIcon, category: 'Communications' },
@@ -82,6 +85,7 @@ export const StaffManagementPage: React.FC = () => {
     scanner: true,
     registrations: true,
     vip_passes: false,
+    free_seats: false,
     whatsapp: false,
     whatsapp_inbox: false,
     whatsapp_broadcast: false,
