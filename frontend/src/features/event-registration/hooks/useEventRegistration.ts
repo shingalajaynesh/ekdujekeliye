@@ -219,8 +219,19 @@ export function useEventRegistration() {
       // For active ambassador or tracking link visitors, Heartbeat (₹999) and Warm Hug (₹1,499) remain active.
       const isAmbassadorAttendee = Boolean((referralCode && !ambassadorError) || trackingLinkInfo);
 
-      const publicDefaultZone = event.zones.find(z => z.id === 'zone-pure-love' || z.price === 2999)
-        || event.zones.find(z => z.id !== 'zone-heartbeat' && z.price !== 999 && z.id !== 'zone-warm-hug' && z.price !== 1499)
+      const availablePublicTiers = (event.zones || []).filter(z => {
+        if (!z || z.price <= 0 || (z as any).isPublic === false) return false;
+        if (z.id?.toLowerCase().includes('vvip')) return false;
+        const isLocked = !isAmbassadorAttendee && (z.id.includes('heartbeat') || z.price === 999 || z.id.includes('warm-hug') || z.price === 1499);
+        if (isLocked) return false;
+        const isFull = Boolean(z.capacity && (z.bookedCouples || 0) >= z.capacity) || (z as any).status === 'housefull';
+        return !isFull;
+      }).sort((a, b) => a.price - b.price);
+
+      const publicDefaultZone = availablePublicTiers[0]
+        || event.zones.find(z => z.id === 'zone-pure-love' || z.price === 2999)
+        || event.zones.find(z => z.id === 'zone-beloved' || z.price === 3499)
+        || event.zones.find(z => z.id === 'zone-forever-love' || z.price === 4999)
         || event.zones[0];
 
       const ambassadorDefaultZone = event.zones.find(z => z.id === 'zone-heartbeat' || z.id.includes('heartbeat') || z.price === 999)
@@ -778,8 +789,19 @@ export function useEventRegistration() {
 
       // Ensure a valid zoneId is provided if the event has zones
       const isAmbassadorAttendee = Boolean(referralCode && !ambassadorError);
-      const publicDefaultZone = event.zones?.find(z => z.id === 'zone-pure-love' || z.price === 2999)
-        || event.zones?.find(z => z.id !== 'zone-heartbeat' && z.price !== 999 && z.id !== 'zone-warm-hug' && z.price !== 1499);
+      const availablePublicTiers = (event.zones || []).filter(z => {
+        if (!z || z.price <= 0 || (z as any).isPublic === false) return false;
+        if (z.id?.toLowerCase().includes('vvip')) return false;
+        const isLocked = !isAmbassadorAttendee && (z.id.includes('heartbeat') || z.price === 999 || z.id.includes('warm-hug') || z.price === 1499);
+        if (isLocked) return false;
+        const isFull = Boolean(z.capacity && (z.bookedCouples || 0) >= z.capacity) || (z as any).status === 'housefull';
+        return !isFull;
+      }).sort((a, b) => a.price - b.price);
+
+      const publicDefaultZone = availablePublicTiers[0]
+        || event.zones?.find(z => z.id === 'zone-pure-love' || z.price === 2999)
+        || event.zones?.find(z => z.id === 'zone-beloved' || z.price === 3499)
+        || event.zones?.find(z => z.id === 'zone-forever-love' || z.price === 4999);
       const baseZone = (isAmbassadorAttendee
         ? (event.zones?.find(z => z.id === 'zone-heartbeat' || z.id.includes('heartbeat') || z.price === 999) ||
            event.zones?.find(z => z.id === 'zone-warm-hug' || z.price === 1499))

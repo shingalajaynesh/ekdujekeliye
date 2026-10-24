@@ -13,28 +13,31 @@ import { formatIndianDate } from '../../../utils/dateFormat';
 import { Program } from '../types';
 import { WorldRecordSealIcon } from '../../../components/WorldRecordSealIcon';
 import { safeSessionStorage } from '../../../utils/safeStorage';
+import { resolveEventPricing } from '../utils/eventPricing';
 
 interface EventCardProps {
   prog: Program;
 }
 
 export function EventCard({ prog }: EventCardProps) {
+  const { startingPrice, isTierHousefull, isAllHousefull: zonesAllHousefull } = resolveEventPricing(prog);
   const isExternal = prog.registrationMode === 'external';
   const isCompleted = prog.status === 'completed';
-  const isHousefull = prog.status === 'housefull' || prog.isHousefull === true;
+  const isHousefull = prog.status === 'housefull' || prog.isHousefull === true || zonesAllHousefull;
   const isClosed = prog.status === 'registration_closed' || prog.isClosed === true || prog.isInquiryClosed === true;
   const isTba = prog.status === 'date_tba';
   const isEarlyReg = Boolean(prog.earlyRegistrationMode || prog.isPaymentEnabled === false);
-  const eventPrice = prog.price !== undefined ? prog.price : 1500;
 
   const displayZones = React.useMemo(() => {
     if (!prog.zones || prog.zones.length === 0) return [];
-    if (!prog.isMegaEvent) return prog.zones;
 
     const items: typeof prog.zones = [];
     const seen = new Set<string>();
 
     for (const z of prog.zones) {
+      if (!z || z.price <= 0 || (z as any).isPublic === false || z.id?.toLowerCase().includes('vvip')) {
+        continue;
+      }
       const id = z.id.startsWith('zone-heartbeat') ? 'zone-heartbeat' : z.id;
       if (!seen.has(id)) {
         seen.add(id);
@@ -46,7 +49,7 @@ export function EventCard({ prog }: EventCardProps) {
       }
     }
     return items;
-  }, [prog.zones, prog.isMegaEvent]);
+  }, [prog.zones]);
 
   let statusLabel = 'UPCOMING';
   let statusClass = 'bg-emerald-50 text-emerald-800 border-emerald-200';
@@ -130,22 +133,21 @@ export function EventCard({ prog }: EventCardProps) {
             </span>
             <div className="flex flex-wrap gap-1 sm:gap-1.5">
               {displayZones.map((z) => {
-                const isClosedPublic = z.id === 'zone-heartbeat' || z.id.includes('heartbeat') || z.price === 999 ||
-                                       z.id === 'zone-warm-hug' || z.id.includes('warm-hug') || z.price === 1499;
+                const isFull = isTierHousefull(z);
                 return (
                   <span
                     key={z.id}
                     className={`px-2 py-0.5 sm:px-2 sm:py-1 rounded-lg text-[10px] sm:text-[11px] font-semibold border ${
-                      isClosedPublic
+                      isFull
                         ? 'bg-stone-100 text-stone-500 border-stone-200'
                         : 'bg-stone-50 border-stone-200 text-stone-800'
                     }`}
                   >
-                    <span className={isClosedPublic ? 'line-through opacity-70' : ''}>{z.name}</span>{' '}
-                    <span className={isClosedPublic ? 'line-through text-stone-400' : 'font-bold text-rose-700'}>
+                    <span className={isFull ? 'line-through opacity-70' : ''}>{z.name}</span>{' '}
+                    <span className={isFull ? 'line-through text-stone-400' : 'font-bold text-rose-700'}>
                       ₹{z.price}
                     </span>
-                    {isClosedPublic && (
+                    {isFull && (
                       <span className="ml-1 text-[9px] font-extrabold text-rose-700 bg-rose-50 px-1 py-0.2 rounded border border-rose-200">
                         Housefull
                       </span>
@@ -185,13 +187,7 @@ export function EventCard({ prog }: EventCardProps) {
               {prog.hasZones && prog.zones && prog.zones.length > 0 ? 'Couple Passes From' : 'Couple Pass'}
             </span>
             <span className="text-xl sm:text-2xl font-extrabold text-stone-900">
-              ₹{prog.hasZones && prog.zones && prog.zones.length > 0
-                ? Math.min(
-                    ...(prog.zones.filter(z => !z.id.includes('heartbeat') && z.price !== 999 && !z.id.includes('warm-hug') && z.price !== 1499).map(z => z.price).length > 0
-                      ? prog.zones.filter(z => !z.id.includes('heartbeat') && z.price !== 999 && !z.id.includes('warm-hug') && z.price !== 1499).map(z => z.price)
-                      : prog.zones.map(z => z.price))
-                  )
-                : eventPrice}
+              ₹{startingPrice.toLocaleString('en-IN')}
             </span>
           </div>
 

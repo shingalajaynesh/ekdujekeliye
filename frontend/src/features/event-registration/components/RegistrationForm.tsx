@@ -382,11 +382,22 @@ function MegaEventRegistrationForm({
     const pool = displayZones.length > 0 ? displayZones : cleanZones;
     if (!pool || pool.length === 0) return null;
     const isAmbassador = Boolean(ambassadorInfo || trackingLinkInfo);
-    const publicDefault = pool.find((z) => z.id === 'zone-pure-love' || z.price === 2999)
-      || pool.find((z) => z.id !== 'zone-heartbeat' && z.price !== 999 && z.id !== 'zone-warm-hug' && z.price !== 1499)
+
+    const availablePublic = pool.filter(z => {
+      const isLocked = !isAmbassador && (z.id.includes('heartbeat') || z.price === 999 || z.id.includes('warm-hug') || z.price === 1499);
+      if (isLocked) return false;
+      const isFull = Boolean(z.capacity && (z.bookedCouples || 0) >= z.capacity) || (z as any).status === 'housefull';
+      return !isFull;
+    }).sort((a, b) => a.price - b.price);
+
+    const publicDefault = availablePublic[0]
+      || pool.find((z) => z.id === 'zone-pure-love' || z.price === 2999)
+      || pool.find((z) => z.id === 'zone-beloved' || z.price === 3499)
+      || pool.find((z) => z.id === 'zone-forever-love' || z.price === 4999)
       || pool[0];
-    const ambassadorDefault = pool.find((z) => z.id === 'zone-heartbeat' || z.price === 999)
-      || pool.find((z) => z.id === 'zone-warm-hug' || z.price === 1499)
+
+    const ambassadorDefault = pool.find((z) => (z.id === 'zone-heartbeat' || z.price === 999) && ((z.bookedCouples || 0) < (z.capacity || 9999)))
+      || pool.find((z) => (z.id === 'zone-warm-hug' || z.price === 1499) && ((z.bookedCouples || 0) < (z.capacity || 9999)))
       || publicDefault;
     const baseZone = isAmbassador ? ambassadorDefault : publicDefault;
     return pool.find((z) => z.id === selectedZoneId || (z.id === 'zone-heartbeat' && selectedZoneId?.startsWith('zone-heartbeat'))) || baseZone;
@@ -402,9 +413,20 @@ function MegaEventRegistrationForm({
       const isHeartbeatAllowed = poolToUse.some(z => z.id === 'zone-heartbeat' || z.price === 999);
       const isWarmHugAllowed = poolToUse.some(z => z.id === 'zone-warm-hug' || z.price === 1499);
       const isAmbassador = Boolean(ambassadorInfo || trackingLinkInfo);
-      const publicDefault = poolToUse.find((z) => (z.id === 'zone-pure-love' || z.price === 2999) && (z.bookedCouples || 0) < (z.capacity || 9999))
-        || poolToUse.find((z) => z.id !== 'zone-heartbeat' && z.price !== 999 && z.id !== 'zone-warm-hug' && z.price !== 1499 && (z.bookedCouples || 0) < (z.capacity || 9999))
+
+      const availablePublic = poolToUse.filter(z => {
+        const isLocked = !isAmbassador && (z.id.includes('heartbeat') || z.price === 999 || z.id.includes('warm-hug') || z.price === 1499);
+        if (isLocked) return false;
+        const isFull = Boolean(z.capacity && (z.bookedCouples || 0) >= z.capacity) || (z as any).status === 'housefull';
+        return !isFull;
+      }).sort((a, b) => a.price - b.price);
+
+      const publicDefault = availablePublic[0]
+        || poolToUse.find((z) => (z.id === 'zone-pure-love' || z.price === 2999) && (z.bookedCouples || 0) < (z.capacity || 9999))
+        || poolToUse.find((z) => (z.id === 'zone-beloved' || z.price === 3499) && (z.bookedCouples || 0) < (z.capacity || 9999))
+        || poolToUse.find((z) => (z.id === 'zone-forever-love' || z.price === 4999) && (z.bookedCouples || 0) < (z.capacity || 9999))
         || poolToUse[0];
+
       const ambassadorDefault = (isHeartbeatAllowed && poolToUse.find((z) => (z.id === 'zone-heartbeat' || z.price === 999) && (z.bookedCouples || 0) < (z.capacity || 9999)))
         || (isWarmHugAllowed && poolToUse.find((z) => (z.id === 'zone-warm-hug' || z.price === 1499) && (z.bookedCouples || 0) < (z.capacity || 9999)))
         || publicDefault;

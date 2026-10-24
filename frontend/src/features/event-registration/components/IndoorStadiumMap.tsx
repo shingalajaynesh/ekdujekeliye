@@ -158,7 +158,18 @@ export function IndoorStadiumMap({
 
   // Determine currently active tier key from selectedZoneId
   const activeTierKey = useMemo<CanonicalTier>(() => {
-    if (!selectedZoneId) return isAmbassador ? 'heartbeat' : 'pure-love';
+    if (!selectedZoneId) {
+      if (isAmbassador) return 'heartbeat';
+      const pl = tierZoneMap['pure-love'];
+      const bl = tierZoneMap['beloved'];
+      const fl = tierZoneMap['forever-love'];
+      const isPlFull = Boolean(pl?.capacity && (pl.bookedCouples || 0) >= pl.capacity);
+      const isBlFull = Boolean(bl?.capacity && (bl.bookedCouples || 0) >= bl.capacity);
+      if (!isPlFull && pl) return 'pure-love';
+      if (!isBlFull && bl) return 'beloved';
+      if (fl) return 'forever-love';
+      return 'pure-love';
+    }
     for (const [key, zone] of Object.entries(tierZoneMap)) {
       if (zone && zone.id === selectedZoneId) {
         return key as CanonicalTier;
