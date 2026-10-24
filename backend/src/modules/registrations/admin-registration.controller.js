@@ -59,6 +59,36 @@ export const approveRegistration = async (req, res) => {
 
     const finalAmount = sub.isVip ? 0 : (sub.payment?.amount || sub.zonePrice || (event?.price || 1500));
 
+    // Zone capacity guard for approving registrations
+    if (sub.status !== 'approved' && sub.zoneId && event?.zones && Array.isArray(event.zones)) {
+      const targetZone = event.zones.find((z) => z.id === sub.zoneId);
+      if (targetZone && targetZone.capacity > 0) {
+        const cleanZoneName = (targetZone.name || '').replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
+        const RegModelToUse = resolveModelsForEvent(event).Registration;
+        const currentZoneBooked = await RegModelToUse.countDocuments({
+          $or: [
+            { programId: { $in: [event.id, event.slug, event.date, sub.programId].filter(Boolean) } },
+            ...(event.date ? [{ programDate: event.date }] : [])
+          ],
+          status: 'approved',
+          isDeleted: { $ne: true },
+          $or: [
+            { zoneId: targetZone.id },
+            { zoneName: new RegExp(cleanZoneName, 'i') }
+          ]
+        });
+
+        if (currentZoneBooked >= targetZone.capacity && !req.body?.forceOverride) {
+          return res.status(400).json({
+            error: `Capacity exceeded: Zone "${targetZone.name}" is already at full capacity (${currentZoneBooked}/${targetZone.capacity}). Registration cannot be approved into a full zone.`,
+            code: 'ZONE_CAPACITY_EXCEEDED',
+            currentCount: currentZoneBooked,
+            capacity: targetZone.capacity
+          });
+        }
+      }
+    }
+
     // Validate and check duplicate UTR if provided
     let cleanUtr = utr ? String(utr).trim().toUpperCase() : null;
     let verifiedGateway = null;
@@ -471,7 +501,15 @@ export const adminCreateRegistration = async (req, res) => {
     wifeName,
     surname,
     phoneNumber,
+    husbandEmail,
+    wifeMobile,
+    wifeEmail,
+    anniversaryDate,
     programId,
+    zoneId,
+    ticketingPlatform,
+    externalOrderId,
+    externalTicketId,
     status = 'pending',
     paymentStatus = 'pending',
     paymentAmount,
@@ -489,6 +527,8 @@ export const adminCreateRegistration = async (req, res) => {
   if (!cleanPhone || cleanPhone.length !== 10) {
     return res.status(400).json({ error: 'Please enter a valid 10-digit mobile number.' });
   }
+
+  const cleanWifePhone = wifeMobile ? String(wifeMobile).replace(/\D/g, '').slice(-10) : null;
 
   try {
     let program = await eventService.getEventBySlug(programId) || await Event.findOne({
@@ -527,27 +567,81 @@ export const adminCreateRegistration = async (req, res) => {
       });
     }
 
-    // Generate Standard Sequence Inquiry ID (e.g. EK06-560 or CPL-xxx)
-    const seqPad = String(program.sequenceNumber || 1).padStart(2, '0');
-    const counterKey = program.sequenceNumber ? `inquiryNumber_${program.id}` : 'inquiryNumber';
+    // Resolve Seating Tier if multi-tier or zoneId is provided
+    const allZones = [
+      ...((program?.seatingZones && Array.isArray(program.seatingZones)) ? program.seatingZones : []),
+      ...((program?.zones && Array.isArray(program.zones)) ? program.zones : []),
+      { id: 'zone-forever-love', name: 'Forever Love', price: 4999, gate: 'Gate C1 - C2' },
+      { id: 'zone-beloved', name: 'Beloved', price: 3499, gate: 'Gate C1 - C2' },
+      { id: 'zone-pure-love', name: 'Pure Love', price: 2999, gate: 'Gate C1 - C2' },
+      { id: 'zone-warm-hug', name: 'Warm Hug', price: 1499, gate: 'Gate C / Gate D' },
+      { id: 'zone-heartbeat', name: 'Heartbeat', price: 999, gate: 'Gate C / Gate D' },
+      { id: 'zone-vvip-guest', name: 'Special VVIP Guest (સ્પેશિયલ VVIP ગેસ્ટ)', price: 0, gate: 'Gate B' }
+    ];
+
+    let selectedZone = null;
+    if (zoneId) {
+      selectedZone = allZones.find(z => z.id === zoneId || z.name?.toLowerCase() === String(zoneId).toLowerCase());
+    }
+
+    const cleanCanonicalZoneName = (name, zId) => {
+      const zid = (zId || '').toLowerCase();
+      if (zid === 'zone-forever-love' || name?.includes('Forever Love')) return 'Forever Love';
+      if (zid === 'zone-beloved' || name?.includes('Beloved')) return 'Beloved';
+      if (zid === 'zone-pure-love' || name?.includes('Pure Love')) return 'Pure Love';
+      if (zid === 'zone-warm-hug' || name?.includes('Warm Hug')) return 'Warm Hug';
+      if (zid === 'zone-heartbeat' || name?.includes('Heartbeat')) return 'Heartbeat';
+      if (zid === 'zone-vvip-guest' || name?.includes('Special VVIP Guest')) return 'Special VVIP Guest (સ્પેશિયલ VVIP ગેસ્ટ)';
+      return (name || '').replace(/\s*\([^)]*\)/g, '').trim() || name;
+    };
 
     let inquiryId = '';
-    for (let attempt = 0; attempt < 50; attempt++) {
-      const counterVal = await getNextSequence(counterKey);
-      const candidateId = program.sequenceNumber
-        ? `EK${seqPad}-${String(counterVal).padStart(2, '0')}`
-        : `CPL-${counterVal}`;
+    if (program.isMegaEvent || program.hasZones || selectedZone) {
+      const resolveTierPrefix = () => {
+        const zid = (selectedZone?.id || zoneId || '').toLowerCase();
+        if (zid.includes('vvip')) return 'VVIP';
+        if (zid.includes('forever-love') || selectedZone?.price >= 4999) return 'FL';
+        if (zid.includes('beloved') || selectedZone?.price >= 3499) return 'BL';
+        if (zid.includes('pure-love') || selectedZone?.price === 2999) return 'PL';
+        if (zid.includes('warm-hug') || selectedZone?.price === 1499) return 'WH';
+        if (zid.includes('heartbeat') || selectedZone?.price === 999) return 'HB';
+        return 'GN';
+      };
 
-      const exists = await RegModel.findOne({ inquiryId: candidateId }).select('_id').lean();
-      if (!exists) {
-        inquiryId = candidateId;
-        break;
+      const tierCode = resolveTierPrefix();
+      const counterKey = `inquiryNumber_${program.id}_${tierCode}`;
+      const padLength = tierCode === 'VVIP' ? 2 : (tierCode === 'HB' ? 4 : 3);
+
+      for (let attempt = 0; attempt < 50; attempt++) {
+        const counterVal = await getNextSequence(counterKey);
+        const candidateId = `EKDL-${tierCode}-${String(counterVal).padStart(padLength, '0')}`;
+        const exists = await RegModel.findOne({ inquiryId: candidateId }).select('_id').lean();
+        if (!exists) {
+          inquiryId = candidateId;
+          break;
+        }
+      }
+    } else {
+      const seqPad = String(program.sequenceNumber || 1).padStart(2, '0');
+      const counterKey = program.sequenceNumber ? `inquiryNumber_${program.id}` : 'inquiryNumber';
+
+      for (let attempt = 0; attempt < 50; attempt++) {
+        const counterVal = await getNextSequence(counterKey);
+        const candidateId = program.sequenceNumber
+          ? `EK${seqPad}-${String(counterVal).padStart(2, '0')}`
+          : `CPL-${counterVal}`;
+
+        const exists = await RegModel.findOne({ inquiryId: candidateId }).select('_id').lean();
+        if (!exists) {
+          inquiryId = candidateId;
+          break;
+        }
       }
     }
 
     if (!inquiryId) {
       const rand = crypto.randomBytes(3).toString('hex').toUpperCase();
-      inquiryId = program.sequenceNumber ? `EK${seqPad}-${rand}` : `CPL-${rand}`;
+      inquiryId = `EKDL-${rand}`;
     }
 
     let couplePhotoUrl = '/sample_couple.png';
@@ -591,25 +685,49 @@ export const adminCreateRegistration = async (req, res) => {
       }
     }
 
-    const isPaid = paymentStatus === 'captured' || status === 'approved';
+    const isPartner = ticketingPlatform === 'tickevent' || ticketingPlatform === 'fastticket';
+    const resolvedProvider = isPartner ? ticketingPlatform : (paymentProvider || 'manual');
+    const isPaid = isPartner || paymentStatus === 'captured' || status === 'approved';
     const finalStatus = isPaid ? 'approved' : (status === 'rejected' ? 'rejected' : 'pending');
     const finalPaymentStatus = isPaid ? 'captured' : 'pending';
-    const amount = Number(paymentAmount) || (program.price !== undefined ? Number(program.price) : 1500);
+    const amount = Number(paymentAmount) || (selectedZone?.price !== undefined ? selectedZone.price : (program.price !== undefined ? Number(program.price) : 1500));
+
+    const cleanHusband = husbandName.trim();
+    const cleanWife = wifeName.trim();
+    const cleanSurname = surname.trim();
 
     const sub = new RegModel({
       inquiryId,
       customerToken: crypto.randomBytes(16).toString('hex'),
-      husbandName: husbandName.trim(),
-      wifeName: wifeName.trim(),
-      surname: surname.trim(),
+      husbandName: cleanHusband,
+      wifeName: cleanWife,
+      surname: cleanSurname,
       phoneNumber: cleanPhone,
+      husband: {
+        name: cleanHusband,
+        phone: cleanPhone,
+        mobile: cleanPhone,
+        email: husbandEmail ? String(husbandEmail).trim().toLowerCase() : null
+      },
+      wife: {
+        name: cleanWife,
+        phone: cleanWifePhone,
+        mobile: cleanWifePhone,
+        email: wifeEmail ? String(wifeEmail).trim().toLowerCase() : null
+      },
+      anniversaryDate: anniversaryDate ? String(anniversaryDate).trim() : null,
+      primaryContact: 'husband',
       whatsappOptIn: Boolean(whatsappOptIn !== false),
       whatsappOptInAt: new Date(),
-      whatsappConsentSource: 'admin_direct',
+      whatsappConsentSource: isPartner ? `${ticketingPlatform}_import` : 'admin_direct',
       whatsappMarketingOptIn: false,
       whatsappOptOutAt: null,
       whatsappOptOutReason: '',
-      isVip: false,
+      isVip: selectedZone?.price >= 2999 || selectedZone?.id === 'zone-vvip-guest',
+      zoneId: selectedZone?.id || null,
+      zoneName: selectedZone ? cleanCanonicalZoneName(selectedZone.name, selectedZone.id) : null,
+      zonePrice: selectedZone?.price !== undefined ? selectedZone.price : null,
+      gate: selectedZone?.gate || 'Main Gate',
       programId: program.id,
       programName: program.name,
       programDate: program.date,
@@ -621,11 +739,16 @@ export const adminCreateRegistration = async (req, res) => {
       mediaProvider: r2MediaData ? 'R2' : 'CLOUDINARY',
       ...(r2MediaData ? { r2Media: r2MediaData } : {}),
       status: finalStatus,
+      ticketingPlatform: isPartner ? ticketingPlatform : null,
+      externalOrderId: externalOrderId ? String(externalOrderId).trim() : null,
+      externalTicketId: externalTicketId ? String(externalTicketId).trim() : null,
       payment: {
-        provider: paymentProvider || 'manual',
+        provider: resolvedProvider,
         status: finalPaymentStatus,
         amount,
         currency: 'INR',
+        orderId: externalOrderId ? String(externalOrderId).trim() : undefined,
+        paymentId: externalTicketId ? String(externalTicketId).trim() : undefined,
         attempts: 1,
         paidAt: isPaid ? new Date() : null,
         createdAt: new Date()
@@ -636,6 +759,16 @@ export const adminCreateRegistration = async (req, res) => {
     });
 
     await sub.save();
+
+    // Mirror to primary registration collection if separate
+    if (RegModel !== Registration) {
+      await Registration.findOneAndUpdate(
+        { inquiryId: sub.inquiryId },
+        { $set: sub.toObject ? sub.toObject() : { ...sub } },
+        { upsert: true, new: true }
+      ).catch(() => {});
+    }
+
     clearSubmissionsCache();
 
     // If marked paid/captured, ensure digital pass is issued and schedule communication lifecycle

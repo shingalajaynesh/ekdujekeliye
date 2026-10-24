@@ -60,7 +60,8 @@ function FreePassContent() {
         if (res.found) {
           setLinkInfo(res);
           if (res.allowAnyTier && res.availableZones && res.availableZones.length > 0) {
-            setSelectedZoneId(res.availableZones[0].id);
+            const firstAvailable = res.availableZones.find((z) => !z.isSoldOut);
+            setSelectedZoneId(firstAvailable ? firstAvailable.id : res.availableZones[0].id);
           } else {
             setSelectedZoneId(res.targetZoneId);
           }
@@ -118,6 +119,14 @@ function FreePassContent() {
     if (!cleanPhone || cleanPhone.length !== 10) {
       toast.error('કૃપા કરીને સાચો 10-આંકડાનો મોબાઇલ નંબર દાખલ કરો.');
       return;
+    }
+
+    if (selectedZoneId && linkInfo?.availableZones) {
+      const chosen = linkInfo.availableZones.find((z) => z.id === selectedZoneId);
+      if (chosen?.isSoldOut) {
+        toast.error(`"${chosen.name}" ઝોનની તમામ બેઠકો પૂર્ણ થઈ ગયેલ છે (Housefull). કૃપા કરીને અન્ય બેઠક શ્રેણી પસંદ કરો.`);
+        return;
+      }
     }
 
     setSubmitting(true);
@@ -394,39 +403,59 @@ function FreePassContent() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                       {linkInfo.availableZones.map((z) => {
                         const isSelected = selectedZoneId === z.id;
+                        const isSoldOut = Boolean(z.isSoldOut);
                         return (
                           <div
                             key={z.id}
-                            onClick={() => setSelectedZoneId(z.id)}
-                            className={`p-3 rounded-xl border-2 transition-all cursor-pointer flex items-center justify-between gap-2.5 ${
-                              isSelected
-                                ? 'bg-amber-500/10 border-amber-500 ring-2 ring-amber-500/20 shadow-sm'
-                                : 'bg-white border-stone-200 hover:border-stone-300'
+                            onClick={() => {
+                              if (isSoldOut) {
+                                toast.error(`"${z.name}" ઝોન સંપૂર્ણ ભરાઈ ગયેલ છે (Housefull).`);
+                                return;
+                              }
+                              setSelectedZoneId(z.id);
+                            }}
+                            className={`p-3 rounded-xl border-2 transition-all flex items-center justify-between gap-2.5 ${
+                              isSoldOut
+                                ? 'bg-stone-100 border-stone-200 opacity-60 cursor-not-allowed'
+                                : isSelected
+                                ? 'bg-amber-500/10 border-amber-500 ring-2 ring-amber-500/20 shadow-sm cursor-pointer'
+                                : 'bg-white border-stone-200 hover:border-stone-300 cursor-pointer'
                             }`}
                           >
                             <div className="space-y-0.5 min-w-0">
                               <div className="flex items-center gap-1.5">
                                 <div className={`w-3.5 h-3.5 rounded-full border-2 shrink-0 flex items-center justify-center ${
-                                  isSelected ? 'border-amber-600 bg-amber-600' : 'border-stone-400'
+                                  isSoldOut
+                                    ? 'border-stone-300 bg-stone-200'
+                                    : isSelected ? 'border-amber-600 bg-amber-600' : 'border-stone-400'
                                 }`}>
-                                  {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
+                                  {!isSoldOut && isSelected && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
                                 </div>
-                                <span className="text-xs font-black text-stone-900 truncate">
+                                <span className={`text-xs font-black truncate ${isSoldOut ? 'text-stone-400 line-through' : 'text-stone-900'}`}>
                                   {z.name}
                                 </span>
                               </div>
                               <div className="flex items-center gap-2 text-[10px] font-bold text-stone-500 pl-5">
                                 {z.gate && <span>ગેટ: {z.gate}</span>}
+                                {isSoldOut && <span className="text-rose-600 font-black">Housefull (પૂર્ણ)</span>}
                               </div>
                             </div>
 
                             <div className="text-right shrink-0">
-                              <span className="text-[10px] line-through text-stone-400 block font-bold">
-                                ₹{z.price}
-                              </span>
-                              <span className="text-xs font-black text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
-                                ₹0 FREE
-                              </span>
+                              {isSoldOut ? (
+                                <span className="text-[10px] font-black text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
+                                  FULL
+                                </span>
+                              ) : (
+                                <>
+                                  <span className="text-[10px] line-through text-stone-400 block font-bold">
+                                    ₹{z.price}
+                                  </span>
+                                  <span className="text-xs font-black text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                                    ₹0 FREE
+                                  </span>
+                                </>
+                              )}
                             </div>
                           </div>
                         );

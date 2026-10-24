@@ -639,11 +639,10 @@ export const resolveFreeSeatCode = async (req, res) => {
       effectiveStatus = 'HOUSEFULL';
     }
 
-    const isOpen = effectiveStatus === 'ACTIVE' && !isLinkCapacityExceeded;
     const isAnyTierAllowed = Boolean(link.allowAnyTier || link.linkType === 'GUEST_ANY_TIER' || link.code === 'freeguest');
 
     // Build available seating tiers
-    let availableZones = [];
+    let rawCandidateZones = [];
     const rawZones = [
       ...((event?.seatingZones && Array.isArray(event.seatingZones)) ? event.seatingZones : []),
       ...((event?.zones && Array.isArray(event.zones)) ? event.zones : [])
@@ -654,22 +653,95 @@ export const resolveFreeSeatCode = async (req, res) => {
       for (const z of rawZones) {
         if (!seenZoneIds.has(z.id)) {
           seenZoneIds.add(z.id);
-          availableZones.push({
+          rawCandidateZones.push({
             id: z.id,
             name: z.name,
             price: z.price || 0,
-            gate: z.gate || ''
+            gate: z.gate || '',
+            capacity: Number(z.capacity || 0),
+            bookedCouples: Number(z.bookedCouples || 0)
           });
         }
       }
     } else {
-      availableZones = [
-        { id: 'zone-forever-love', name: 'Forever Love (ફોરેવર લવ પાસ)', price: 4999, gate: 'Gate C1 - C2' },
-        { id: 'zone-beloved', name: 'Beloved (બિલવ્ડ પાસ)', price: 3499, gate: 'Gate C1 - C2' },
-        { id: 'zone-pure-love', name: 'Pure Love (પ્યોર લવ પાસ)', price: 2999, gate: 'Gate C1 - C2' },
-        { id: 'zone-warm-hug', name: 'Warm Hug (વોર્મ હગ પાસ)', price: 1499, gate: 'Gate C / Gate D' },
-        { id: 'zone-heartbeat', name: 'Heartbeat (હાર્ટબીટ પાસ)', price: 999, gate: 'Gate C / Gate D' }
+      rawCandidateZones = [
+        { id: 'zone-forever-love', name: 'Forever Love (ફોરેવર લવ પાસ)', price: 4999, gate: 'Gate C1 - C2', capacity: 200, bookedCouples: 0 },
+        { id: 'zone-beloved', name: 'Beloved (બિલવ્ડ પાસ)', price: 3499, gate: 'Gate C1 - C2', capacity: 200, bookedCouples: 0 },
+        { id: 'zone-pure-love', name: 'Pure Love (પ્યોર લવ પાસ)', price: 2999, gate: 'Gate C1 - C2', capacity: 624, bookedCouples: 0 },
+        { id: 'zone-warm-hug', name: 'Warm Hug (વોર્મ હગ પાસ)', price: 1499, gate: 'Gate C / Gate D', capacity: 1110, bookedCouples: 0 },
+        { id: 'zone-heartbeat', name: 'Heartbeat (હાર્ટબીટ પાસ)', price: 999, gate: 'Gate C / Gate D', capacity: 918, bookedCouples: 0 }
       ];
+    }
+
+    // Query live authoritative bookings per zone from TargetReg
+    const progMatch = {
+      $or: [
+        { programId: { $in: [event?.id, event?.slug, event?.date, link.programId].filter(Boolean) } },
+        ...(event?.date ? [{ programDate: event.date }] : [])
+      ],
+      isDeleted: { $ne: true },
+      status: 'approved'
+    };
+
+    const zoneAgg = await TargetReg.aggregate([
+      { $match: progMatch },
+      {
+        $group: {
+          _id: { $ifNull: ['$zoneId', '$zoneName'] },
+          count: { $sum: 1 }
+        }
+      }
+    ]).catch(() => []);
+
+    const zoneCountMap = new Map();
+    (zoneAgg || []).forEach((item) => {
+      if (item._id) {
+        zoneCountMap.set(String(item._id).toLowerCase(), item.count);
+        const clean = String(item._id).replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
+        if (clean) zoneCountMap.set(clean, item.count);
+      }
+    });
+
+    const availableZones = rawCandidateZones.map((z) => {
+      const zIdLower = (z.id || '').toLowerCase();
+      const zClean = (z.name || '').replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
+      const booked = zoneCountMap.get(zIdLower) || zoneCountMap.get(zClean) || Number(z.bookedCouples || 0);
+      const cap = Number(z.capacity || 0);
+      const isSoldOut = cap > 0 && booked >= cap;
+      const remaining = cap > 0 ? Math.max(0, cap - booked) : null;
+      return {
+        id: z.id,
+        name: z.name,
+        price: z.price || 0,
+        gate: z.gate || '',
+        capacity: cap,
+        bookedCouples: booked,
+        remainingSeats: remaining,
+        isSoldOut
+      };
+    });
+
+    // Determine target zone sold-out status for dedicated links
+    let isTargetZoneSoldOut = false;
+    if (!isAnyTierAllowed && link.targetZoneId) {
+      const targetedZone = availableZones.find((z) => z.id === link.targetZoneId);
+      if (targetedZone && targetedZone.isSoldOut) {
+        isTargetZoneSoldOut = true;
+        effectiveStatus = 'HOUSEFULL';
+      }
+    }
+
+    // For any-tier links, check if all tiers are sold out
+    const allTiersSoldOut = isAnyTierAllowed && availableZones.length > 0 && availableZones.every((z) => z.isSoldOut);
+    if (allTiersSoldOut) {
+      effectiveStatus = 'HOUSEFULL';
+    }
+
+    const isOpen = effectiveStatus === 'ACTIVE' && !isLinkCapacityExceeded && !isTargetZoneSoldOut && !allTiersSoldOut;
+
+    let housefullMessage = 'આ લિંક પર ઉપલબ્ધ તમામ બેઠકો પૂર્ણ થઈ ગયેલ છે (Housefull).';
+    if (isTargetZoneSoldOut) {
+      housefullMessage = `આ બેઠક શ્રેણી (${link.targetZoneName}) ની તમામ બેઠકો પૂર્ણ (Housefull) થઈ ગઈ છે.`;
     }
 
     return res.json({
@@ -697,7 +769,7 @@ export const resolveFreeSeatCode = async (req, res) => {
       remainingSeats: link.maxSeats > 0 ? Math.max(0, link.maxSeats - liveCount) : null,
       message: isOpen
         ? (link.category === 'INFLUENCER' ? 'ઇન્ફ્લુએન્સર ફ્રી પાસ રજીસ્ટ્રેશન ખુલ્લું છે.' : 'ગેસ્ટ કોમ્પ્લિમેન્ટરી પાસ રજીસ્ટ્રેશન ખુલ્લું છે.')
-        : 'આ લિંક પર ઉપલબ્ધ તમામ બેઠકો પૂર્ણ થઈ ગયેલ છે (Housefull).'
+        : housefullMessage
     });
   } catch (err) {
     console.error('[resolveFreeSeatCode] Error:', err);
@@ -857,6 +929,38 @@ export const submitFreeSeatRegistration = async (req, res) => {
     };
     targetZoneName = cleanCanonicalZoneName(targetZoneName, targetZoneId);
 
+    // Strict Zone Capacity Guard: Verify target zone capacity from active registrations
+    const allEventZones = [
+      ...((event?.zones && Array.isArray(event.zones)) ? event.zones : []),
+      ...((event?.seatingZones && Array.isArray(event.seatingZones)) ? event.seatingZones : [])
+    ];
+    const targetZoneObj = allEventZones.find((z) => z.id === targetZoneId || z.name === targetZoneName);
+    const targetZoneCapacity = Number(targetZoneObj?.capacity || 0);
+
+    if (targetZoneCapacity > 0) {
+      const cleanTargetZone = (targetZoneName || '').replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
+      const currentBookedInZone = await RegModel.countDocuments({
+        $or: [
+          { programId: { $in: [event.id, event.slug, event.date].filter(Boolean) } },
+          ...(event.date ? [{ programDate: event.date }] : [])
+        ],
+        isDeleted: { $ne: true },
+        status: 'approved',
+        $or: [
+          { zoneId: targetZoneId },
+          { zoneName: new RegExp(cleanTargetZone, 'i') }
+        ]
+      });
+
+      if (currentBookedInZone >= targetZoneCapacity) {
+        return res.status(400).json({
+          error: `HOUSEFULL: "${targetZoneName}" ઝોનની તમામ ${targetZoneCapacity} બેઠકો પૂર્ણ થઈ ગયેલ છે. આ ઝોન માટે હવે ફ્રી પાસ રજીસ્ટ્રેશન શક્ય નથી (Selected zone has reached full capacity).`,
+          housefull: true,
+          zoneId: targetZoneId
+        });
+      }
+    }
+
     // Generate unique Inquiry ID with Tier Prefix (e.g. EKDL-VVIP-xx, EKDL-FL-xxx, EKDL-BL-xxx, EKDL-PL-xxx, EKDL-WH-xxx, EKDL-HB-xxxx)
     const resolveTierPrefix = () => {
       const zoneId = (targetZoneId || '').toLowerCase();
@@ -1010,8 +1114,9 @@ export const submitFreeSeatRegistration = async (req, res) => {
       mediaProvider: r2MediaData ? 'R2' : 'CLOUDINARY',
       ...(r2MediaData ? { r2Media: r2MediaData } : {}),
       status: 'approved',
+      ticketingPlatform: link.code === 'tickevent' ? 'tickevent' : (link.code === 'fastticket' ? 'fastticket' : null),
       payment: {
-        provider: 'free_complimentary',
+        provider: link.code === 'tickevent' ? 'tickevent' : (link.code === 'fastticket' ? 'fastticket' : 'free_complimentary'),
         status: 'captured',
         amount: 0,
         currency: 'INR',
@@ -1042,6 +1147,21 @@ export const submitFreeSeatRegistration = async (req, res) => {
       link.status = 'HOUSEFULL';
     }
     await link.save().catch(() => {});
+
+    // Atomically update event zone counters
+    if (event?._id && targetZoneId && TargetEvent) {
+      await TargetEvent.updateOne(
+        {
+          _id: event._id,
+          'zones.id': targetZoneId,
+          'zones.bookedInquiryIds': { $ne: inquiryId }
+        },
+        {
+          $inc: { 'zones.$.bookedCouples': 1, bookingsCount: 1 },
+          $addToSet: { 'zones.$.bookedInquiryIds': inquiryId }
+        }
+      ).catch(() => {});
+    }
 
     // Ensure cryptographic QR pass and send WhatsApp confirmation
     try {

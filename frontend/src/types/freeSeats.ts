@@ -7,6 +7,10 @@ export interface FreeSeatZoneOption {
   name: string;
   price: number;
   gate?: string;
+  capacity?: number;
+  bookedCouples?: number;
+  remainingSeats?: number | null;
+  isSoldOut?: boolean;
 }
 
 export interface FreeSeatLinkItem {
