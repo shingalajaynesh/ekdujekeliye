@@ -902,11 +902,9 @@ export const ScannerManagementPage: React.FC = () => {
                     <span className="text-[10px] font-bold text-stone-700 bg-stone-100 px-2 py-0.5 rounded border border-stone-200">
                       {item.stationNumber ? `Station #${item.stationNumber} • ` : ''}{item.gate || 'Gate'}
                     </span>
-                    {item.operatorName && (
-                      <span className="text-[9px] text-stone-400 font-medium">
-                        by {item.operatorName} {item.operatorPhone ? `(${item.operatorPhone})` : ''}
-                      </span>
-                    )}
+                    <span className="text-[9px] text-stone-500 font-semibold mt-0.5">
+                      Guard: {item.operatorName || 'Security Guard'}{item.operatorPhone ? ` (${item.operatorPhone})` : ''}
+                    </span>
                   </div>
                   <span className="text-[10px] font-mono text-stone-400">
                     {item.timestamp ? new Date(item.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : ''}

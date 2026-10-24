@@ -14,6 +14,27 @@ import { verifyQrTokenOffline } from '../../../../services/offlineCrypto';
 import { playScanFeedback } from '../../../../services/scannerFeedback';
 import { ScanDisplayResult, ServerGateStats } from '../types';
 
+function getScannerAuthToken(): string {
+  if (typeof window === 'undefined') return '';
+  const token =
+    localStorage.getItem('edkl_garuda_token') ||
+    sessionStorage.getItem('edkl_garuda_token') ||
+    sessionStorage.getItem('staffPassword') ||
+    localStorage.getItem('staffPassword') ||
+    sessionStorage.getItem('adminPassword') ||
+    localStorage.getItem('adminPassword') ||
+    localStorage.getItem('edkl_staff_token') ||
+    sessionStorage.getItem('edkl_staff_token') ||
+    localStorage.getItem('edkl_krishna_token') ||
+    sessionStorage.getItem('edkl_krishna_token') ||
+    localStorage.getItem('edkl_karna_token') ||
+    sessionStorage.getItem('edkl_karna_token') ||
+    localStorage.getItem('edkl_vidura_token') ||
+    sessionStorage.getItem('edkl_vidura_token') ||
+    '';
+  return token.startsWith('Bearer ') ? token : `Bearer ${token}`;
+}
+
 interface UseScanProcessorProps {
   activeEventId: string;
   deviceId: string;
@@ -82,10 +103,10 @@ export function useScanProcessor({
     let isSubscribed = true;
     const fetchDeltas = async () => {
       try {
-        const savedPass = sessionStorage.getItem('staffPassword') || sessionStorage.getItem('adminPassword') || '';
+        const authHeader = getScannerAuthToken();
         const sinceTs = lastDeltaTimeRef.current;
         const res = await fetch(`${API_BASE_URL}/api/admin/scanner/deltas?eventId=${encodeURIComponent(activeEventId)}&since=${sinceTs}`, {
-          headers: { Authorization: `Bearer ${savedPass}` }
+          headers: { Authorization: authHeader }
         });
         if (res.ok) {
           const data = await res.json();
@@ -108,7 +129,7 @@ export function useScanProcessor({
   }, [isOnline, activeEventId]);
 
   const processOnlineScan = useCallback(async (qrToken: string) => {
-    const savedPass = sessionStorage.getItem('staffPassword') || sessionStorage.getItem('adminPassword') || '';
+    const authHeader = getScannerAuthToken();
     const currentSeq = sequenceRef.current++;
 
     // 600ms aggressive timeout so scanners never spin or stall queue on sluggish 4G
@@ -121,7 +142,7 @@ export function useScanProcessor({
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${savedPass}`
+          Authorization: authHeader
         },
         body: JSON.stringify({
           qrToken,
@@ -481,12 +502,12 @@ export function useScanProcessor({
 
     setManualLoading(true);
     try {
-      const savedPass = sessionStorage.getItem('staffPassword') || sessionStorage.getItem('adminPassword') || '';
+      const authHeader = getScannerAuthToken();
       const res = await fetch(`${API_BASE_URL}/api/admin/scanner/manual`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${savedPass}`
+          Authorization: authHeader
         },
         body: JSON.stringify({
           identifier: manualCode.trim(),

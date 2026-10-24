@@ -374,9 +374,11 @@ export async function handleOnlineScan(req, res) {
               registrationId: candidatePass.registrationId,
               inquiryId: candidatePass.inquiryId,
               deviceId,
-              stationNumber: currentStation.stationNumber,
-              gate: currentStation.gate,
+              stationNumber: currentStation?.stationNumber || req.user?.stationNumber || null,
+              gate: currentStation?.gate || req.user?.gate || null,
               operatorUserId,
+              operatorName: currentStation?.operatorName || req.user?.operatorName || 'Security Guard',
+              operatorPhone: currentStation?.operatorPhone || req.user?.operatorPhone || '',
               mode: 'ONLINE',
               result: 'TIER_MISMATCH',
               deviceSequence,
@@ -469,9 +471,11 @@ export async function handleOnlineScan(req, res) {
         registrationId: updatedPass.registrationId,
         inquiryId: updatedPass.inquiryId,
         deviceId,
-        stationNumber: currentStation?.stationNumber || null,
-        gate: currentStation?.gate || reg?.gate || null,
+        stationNumber: currentStation?.stationNumber || req.user?.stationNumber || null,
+        gate: currentStation?.gate || reg?.gate || req.user?.gate || null,
         operatorUserId,
+        operatorName: currentStation?.operatorName || req.user?.operatorName || 'Security Guard',
+        operatorPhone: currentStation?.operatorPhone || req.user?.operatorPhone || '',
         mode: 'ONLINE',
         result: 'ACCEPTED',
         deviceSequence,
@@ -719,9 +723,11 @@ export async function handleOnlineScan(req, res) {
         registrationId: currentPass.registrationId,
         inquiryId: currentPass.inquiryId,
         deviceId,
-        stationNumber: currentStation?.stationNumber || null,
-        gate: currentStation?.gate || currentPass.firstScannedBy?.gate || null,
+        stationNumber: currentStation?.stationNumber || req.user?.stationNumber || null,
+        gate: currentStation?.gate || currentPass.firstScannedBy?.gate || req.user?.gate || null,
         operatorUserId,
+        operatorName: currentStation?.operatorName || req.user?.operatorName || 'Security Guard',
+        operatorPhone: currentStation?.operatorPhone || req.user?.operatorPhone || '',
         mode: 'ONLINE',
         result: 'DUPLICATE',
         deviceSequence,
@@ -1426,10 +1432,12 @@ export async function handleManualAttendance(req, res) {
       passId: pass.passId,
       registrationId: pass.registrationId,
       inquiryId: pass.inquiryId,
-      deviceId,
-      stationNumber: currentStation?.stationNumber || null,
-      gate: currentStation?.gate || reg?.gate || null,
+      deviceId: deviceId || 'MANUAL',
+      stationNumber: currentStation?.stationNumber || req.user?.stationNumber || null,
+      gate: currentStation?.gate || reg?.gate || req.user?.gate || null,
       operatorUserId: req.user?.username || 'admin',
+      operatorName: currentStation?.operatorName || req.user?.operatorName || req.user?.username || 'Coordinator',
+      operatorPhone: currentStation?.operatorPhone || req.user?.operatorPhone || '',
       mode: 'MANUAL',
       result: 'ACCEPTED',
       deviceSequence: 0,
@@ -2045,38 +2053,129 @@ export async function handleStationLogin(req, res) {
 export async function getScannerLiveFeed(req, res) {
   try {
     const { eventId } = req.query;
-    if (!eventId) {
-      return res.status(400).json({ error: 'eventId is required.' });
+
+    let queryFilter = {};
+    if (eventId && eventId !== 'all') {
+      const event = await eventService.getEventBySlug(eventId);
+      const isMega = event?.isMegaEvent || eventId.includes('mega') || eventId.includes('25oct') || eventId === 'seminar-surat-2026';
+      const validEventIds = Array.from(new Set([
+        eventId,
+        event?.id,
+        event?.slug,
+        event?.date,
+        ...(isMega ? ['prog-25oct-mega-seminar-2026', 'seminar-surat-2026', '25-10-2026', '2026-10-25'] : [])
+      ].filter(Boolean)));
+      queryFilter = { eventId: { $in: validEventIds } };
     }
 
-    const event = await eventService.getEventBySlug(eventId);
-    const validEventIds = Array.from(new Set([eventId, event?.id, event?.slug, event?.date].filter(Boolean)));
-
-    const recentScans = await ScanRecord.find({ eventId: { $in: validEventIds } })
-      .sort({ receivedAtServer: -1 })
+    const recentScans = await ScanRecord.find(queryFilter)
+      .sort({ receivedAtServer: -1, createdAt: -1 })
       .limit(25)
       .populate('registrationId', 'husbandName wifeName surname zoneName gate isVip tierCode')
       .lean();
 
-    const feed = recentScans.map(s => {
-      const reg = s.registrationId;
-      const coupleName = reg ? `${reg.husbandName || ''} & ${reg.wifeName || ''} ${reg.surname || ''}`.trim() : 'Guest Attendee';
-      return {
-        scanId: s.scanId,
-        passId: s.passId,
-        inquiryId: s.inquiryId,
-        result: s.result,
-        deviceId: s.deviceId,
-        stationNumber: s.stationNumber || null,
-        gate: s.gate || reg?.gate || 'Gate Entrance',
-        operatorName: s.operatorName || 'Security Guard',
-        operatorPhone: s.operatorPhone || '',
-        zoneName: reg?.zoneName || null,
-        isVip: Boolean(reg?.isVip),
-        coupleName,
-        timestamp: s.receivedAtServer || s.createdAt
-      };
-    });
+    // Map stations for instant guard/station resolution
+    const stations = await ScannerStation.find().lean();
+    const stationMap = new Map();
+    for (const st of stations) {
+      if (st.stationNumber) {
+        stationMap.set(st.stationNumber, st);
+      }
+    }
+
+    let feed = [];
+    if (recentScans && recentScans.length > 0) {
+      // Find missing registration details if populate didn't match directly
+      const missingInquiryIds = recentScans
+        .filter(s => !s.registrationId || typeof s.registrationId !== 'object' || !s.registrationId.husbandName)
+        .map(s => s.inquiryId)
+        .filter(Boolean);
+
+      let fallbackRegMap = new Map();
+      if (missingInquiryIds.length > 0) {
+        try {
+          const fallbackRegs = await Registration.find({ inquiryId: { $in: missingInquiryIds } })
+            .select('inquiryId husbandName wifeName surname zoneName gate isVip tierCode')
+            .lean();
+          for (const r of fallbackRegs) {
+            fallbackRegMap.set(r.inquiryId, r);
+          }
+        } catch (_) {}
+      }
+
+      feed = recentScans.map(s => {
+        const reg = (s.registrationId && typeof s.registrationId === 'object' && s.registrationId.husbandName)
+          ? s.registrationId
+          : (s.inquiryId ? fallbackRegMap.get(s.inquiryId) : null);
+
+        const coupleName = reg
+          ? `${reg.husbandName || ''} & ${reg.wifeName || ''} ${reg.surname || ''}`.trim()
+          : (s.inquiryId ? `Couple (${s.inquiryId})` : 'Attendee');
+
+        const station = s.stationNumber ? stationMap.get(s.stationNumber) : null;
+        const operatorName = s.operatorName || station?.operatorName || 'Security Guard';
+        const operatorPhone = s.operatorPhone || station?.operatorPhone || '';
+        const gate = s.gate || station?.gate || reg?.gate || 'Gate Entrance';
+
+        return {
+          scanId: s.scanId,
+          passId: s.passId,
+          inquiryId: s.inquiryId,
+          result: s.result || 'ACCEPTED',
+          deviceId: s.deviceId,
+          stationNumber: s.stationNumber || station?.stationNumber || null,
+          gate,
+          operatorName,
+          operatorPhone,
+          zoneName: reg?.zoneName || null,
+          isVip: Boolean(reg?.isVip),
+          coupleName,
+          timestamp: s.receivedAtServer || s.createdAt || s.scannedAtDevice
+        };
+      });
+    } else {
+      // Fallback: Check Pass documents with firstScannedAt to display admitted passes
+      const passFilter = (eventId && eventId !== 'all') ? queryFilter : {};
+      const scannedPasses = await Pass.find({
+        ...passFilter,
+        firstScannedAt: { $ne: null }
+      })
+        .sort({ firstScannedAt: -1, updatedAt: -1 })
+        .limit(25)
+        .populate('registrationId', 'husbandName wifeName surname zoneName gate isVip tierCode')
+        .lean();
+
+      if (scannedPasses && scannedPasses.length > 0) {
+        feed = scannedPasses.map(p => {
+          const reg = p.registrationId;
+          const coupleName = reg && reg.husbandName
+            ? `${reg.husbandName || ''} & ${reg.wifeName || ''} ${reg.surname || ''}`.trim()
+            : (p.inquiryId ? `Couple (${p.inquiryId})` : 'Attendee');
+
+          const stNum = p.firstScannedBy?.stationNumber || null;
+          const station = stNum ? stationMap.get(stNum) : (stations.length > 0 ? stations[0] : null);
+          const operatorName = station?.operatorName || p.firstScannedBy?.operatorUserId || 'Security Guard';
+          const operatorPhone = station?.operatorPhone || '';
+          const gate = p.firstScannedBy?.gate || station?.gate || reg?.gate || 'Gate Entrance';
+
+          return {
+            scanId: `PASS_${p.passId}`,
+            passId: p.passId,
+            inquiryId: p.inquiryId,
+            result: 'ACCEPTED',
+            deviceId: p.firstScannedBy?.deviceId || 'GATE-SCANNER',
+            stationNumber: stNum || station?.stationNumber || 1,
+            gate,
+            operatorName,
+            operatorPhone,
+            zoneName: reg?.zoneName || null,
+            isVip: Boolean(reg?.isVip),
+            coupleName,
+            timestamp: p.firstScannedAt || p.updatedAt
+          };
+        });
+      }
+    }
 
     return res.json({
       success: true,

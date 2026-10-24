@@ -12,7 +12,7 @@ const ScanRecordSchema = new mongoose.Schema({
   operatorPhone: { type: String },
   mode: {
     type: String,
-    enum: ['ONLINE', 'OFFLINE_SYNC'],
+    enum: ['ONLINE', 'OFFLINE_SYNC', 'MANUAL'],
     required: true,
     index: true
   },
