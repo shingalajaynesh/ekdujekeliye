@@ -40,7 +40,7 @@ export const AddRegistrationModal: React.FC<AddRegistrationModalProps> = ({
     defaultProgramId || (programs.length > 0 ? programs[0].id : 'prog-25oct-mega-seminar-2026')
   );
   const [selectedZoneId, setSelectedZoneId] = useState<string>('zone-heartbeat');
-  const [ticketingPlatform, setTicketingPlatform] = useState<'direct' | 'tickevent' | 'fastticket' | 'fastigo'>('direct');
+  const [ticketingPlatform, setTicketingPlatform] = useState<'direct' | 'tickevent' | 'fastticket' | 'fastigo' | 'hisurat'>('direct');
   const [externalOrderId, setExternalOrderId] = useState('');
   const [externalTicketId, setExternalTicketId] = useState('');
   const [husbandEmail, setHusbandEmail] = useState('');
@@ -112,7 +112,7 @@ export const AddRegistrationModal: React.FC<AddRegistrationModalProps> = ({
     }
 
     try {
-      const isPartner = ticketingPlatform === 'tickevent' || ticketingPlatform === 'fastticket' || ticketingPlatform === 'fastigo';
+      const isPartner = ticketingPlatform === 'tickevent' || ticketingPlatform === 'fastticket' || ticketingPlatform === 'fastigo' || ticketingPlatform === 'hisurat';
       const effectivePaymentStatus = isPartner ? 'captured' : paymentStatus;
 
       const formData = new FormData();
@@ -395,7 +395,7 @@ https://www.ekdujekeliye.in/invitation/${createdResult.inquiryId}
                 <label className="block text-xs font-black text-slate-700 mb-1.5">
                   Registration Source / Ticketing Platform *
                 </label>
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                   <button
                     type="button"
                     onClick={() => {
@@ -451,15 +451,29 @@ https://www.ekdujekeliye.in/invitation/${createdResult.inquiryId}
                   >
                     Fastigo
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTicketingPlatform('hisurat');
+                      setPaymentStatus('captured');
+                    }}
+                    className={`py-2 px-2.5 rounded-xl border text-center font-bold text-xs cursor-pointer transition-all ${
+                      ticketingPlatform === 'hisurat'
+                        ? 'border-amber-600 bg-amber-50 text-amber-900 ring-2 ring-amber-500/20'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    HiSurat
+                  </button>
                 </div>
               </div>
 
-              {/* External Partner Ticket Info (if TicketEvent or FastTicket) */}
+              {/* External Partner Ticket Info (if TicketEvent, FastTicket, Fastigo, or HiSurat) */}
               {ticketingPlatform !== 'direct' && (
                 <div className="p-3 bg-indigo-50/60 border border-indigo-200 rounded-xl space-y-2.5">
                   <div className="flex items-center gap-1.5 text-indigo-900 text-[11px] font-black">
                     <SparklesIcon className="w-3.5 h-3.5 text-indigo-600" />
-                    <span>External Partner ({ticketingPlatform === 'tickevent' ? 'TicketEvent' : (ticketingPlatform === 'fastticket' ? 'FastTicket' : 'Fastigo')}) Verified Order</span>
+                    <span>External Partner ({ticketingPlatform === 'tickevent' ? 'TicketEvent' : (ticketingPlatform === 'fastticket' ? 'FastTicket' : (ticketingPlatform === 'fastigo' ? 'Fastigo' : 'HiSurat'))}) Verified Order</span>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
@@ -671,7 +685,7 @@ https://www.ekdujekeliye.in/invitation/${createdResult.inquiryId}
                   <div className="p-3 rounded-xl border border-emerald-300 bg-emerald-50 flex items-center justify-between">
                     <div>
                       <span className="text-xs font-black text-emerald-900 block">
-                        ● Paid Externally ({ticketingPlatform === 'tickevent' ? 'TicketEvent' : (ticketingPlatform === 'fastticket' ? 'FastTicket' : 'Fastigo')})
+                        ● Paid Externally ({ticketingPlatform === 'tickevent' ? 'TicketEvent' : (ticketingPlatform === 'fastticket' ? 'FastTicket' : (ticketingPlatform === 'fastigo' ? 'Fastigo' : 'HiSurat'))})
                       </span>
                       <span className="text-[10px] text-emerald-700">
                         Payment was captured on external platform. Pass will be issued immediately.

@@ -7,6 +7,7 @@ import { EventSchema } from '../src/models/Event.js';
 import { RegistrationSchema } from '../src/models/Registration.js';
 import { CounterSchema } from '../src/models/Counter.js';
 import { PassSchema } from '../src/models/Pass.js';
+import { FreeSeatLinkSchema } from '../src/models/FreeSeatLink.js';
 import { signPassPayload } from '../src/modules/passes/qrPass.service.js';
 import { invitationCardService } from '../src/services/invitationCard.service.js';
 import { sendUtilityTemplate } from '../src/integrations/whatsapp/whatsapp.service.js';
@@ -78,6 +79,8 @@ async function main() {
   const CounterModel = primaryDb.model('Counter', CounterSchema);
   const PassModel = primaryDb.model('Pass', PassSchema);
   const OctPassModel = octDb.model('Pass', PassSchema);
+  const FreeSeatModel = octDb.model('FreeSeatLink', FreeSeatLinkSchema);
+  const PriFreeSeatModel = primaryDb.model('FreeSeatLink', FreeSeatLinkSchema);
 
   const targetProgramId = 'prog-25oct-mega-seminar-2026';
   const event = await EventModel.findOne({ id: targetProgramId }).lean() || await PriEventModel.findOne({ id: targetProgramId }).lean();
@@ -93,21 +96,21 @@ async function main() {
 
   for (let i = 0; i < rawRecords.length; i++) {
     const row = rawRecords[i];
-    const ticketNo = row['Ticket Number'];
-    const orderNo = row['Order Number'];
-    const tierName = row['Tier Name'];
-    const tierPriceStr = row['Tier Price (₹)'] || row['Tier Price'] || '0';
+    const ticketNo = row['Ticket Number'] || row['ticketNumber'] || row['Ticket #'];
+    const orderNo = row['Order Number'] || row['orderNumber'] || row['Order # / Ref'] || row['Order #'];
+    const tierName = row['Tier Name'] || row['tierName'];
+    const tierPriceStr = row['Tier Price (₹)'] || row['Tier Price'] || row['tierPrice'] || '0';
     const tierPrice = parseFloat(tierPriceStr) || 0;
-    const husbandName = (row['Husband Name'] || '').trim();
-    const wifeName = (row['Wife Name'] || '').trim();
-    const surname = (row['Family Surname'] || '').trim();
-    const rawHPhone = row['Husband Phone'] || row['Contact Phone'] || '';
+    const husbandName = (row['Husband Name'] || row['husbandName'] || '').trim();
+    const wifeName = (row['Wife Name'] || row['wifeName'] || '').trim();
+    const surname = (row['Family Surname'] || row['familySurname'] || '').trim();
+    const rawHPhone = row['Husband Phone'] || row['husbandPhone'] || row['Mobile Number'] || row['Contact Phone'] || '';
     const cleanHPhone = String(rawHPhone).replace(/\D/g, '').slice(-10);
-    const rawWPhone = row['Wife Phone'] || '';
+    const rawWPhone = row['Wife Phone'] || row['wifePhone'] || '';
     const cleanWPhone = rawWPhone ? String(rawWPhone).replace(/\D/g, '').slice(-10) : null;
-    const hEmail = (row['Husband Email'] || row['Contact Email'] || '').trim().toLowerCase() || null;
-    const anniversary = (row['Anniversary Date'] || '').trim() || null;
-    const couplePhoto = row['Couple Photo Link'] || '/sample_couple.png';
+    const hEmail = (row['Husband Email'] || row['husbandEmail'] || row['Contact Email'] || row['Email Address'] || '').trim().toLowerCase() || null;
+    const anniversary = (row['Anniversary Date'] || row['anniversaryDate'] || '').trim() || null;
+    const couplePhoto = row['Couple Photo Link'] || row['couplePhotoUrl'] || '/sample_couple.png';
 
     console.log(`[${i + 1}/${rawRecords.length}] Inspecting: ${husbandName} & ${wifeName} ${surname} (${cleanHPhone}) | Ticket: ${ticketNo} | Tier: ${tierName}`);
 
@@ -174,13 +177,13 @@ async function main() {
       canonicalZoneName = 'Warm Hug';
       gate = 'Gate C / Gate D';
       tierCode = 'WH';
-      padLength = 3;
+      padLength = 4;
     } else if (lowerTier.includes('heartbeat')) {
       zoneId = 'zone-heartbeat';
       canonicalZoneName = 'Heartbeat';
       gate = 'Gate C / Gate D';
       tierCode = 'HB';
-      padLength = 3;
+      padLength = 4;
     }
 
     if (isDryRun) {
@@ -267,6 +270,10 @@ async function main() {
       externalOrderId: orderNo,
       externalTicketId: ticketNo,
       freeSeatLinkCode: 'tickevent',
+      freeSeatLinkName: 'TicketEvent Confirmed Pass (Any Tier)',
+      vipLinkCode: 'tickevent',
+      vipLinkName: 'TicketEvent Confirmed Pass (Any Tier)',
+      vipCategory: tierPrice >= 2999 ? 'VIP_GUEST' : undefined,
       payment: {
         provider: 'tickevent',
         status: 'captured',
@@ -394,6 +401,25 @@ async function main() {
     TicketNo: r.ticketNo,
     Status: r.status
   })));
+
+  // Sync tickevent free seat link count
+  const tickeventCount = await RegModel.countDocuments({
+    $or: [
+      { ticketingPlatform: 'tickevent' },
+      { freeSeatLinkCode: 'tickevent' }
+    ],
+    isDeleted: { $ne: true }
+  });
+
+  await FreeSeatModel.updateOne(
+    { code: 'tickevent' },
+    { $set: { usedSeats: tickeventCount } }
+  );
+  await PriFreeSeatModel.updateOne(
+    { code: 'tickevent' },
+    { $set: { usedSeats: tickeventCount } }
+  );
+  console.log(`Synced tickevent usedSeats -> ${tickeventCount}`);
 
   await conn.close();
   console.log('Database connection closed. Operation complete.');

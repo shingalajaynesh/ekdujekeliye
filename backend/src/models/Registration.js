@@ -42,7 +42,7 @@ const RegistrationSchema = new mongoose.Schema({
   },
   isVip: { type: Boolean, default: false },
   payment: {
-    provider: { type: String, enum: ['razorpay', 'phonepe', 'legacy_upi', 'cash', 'free', 'manual_invite', 'manual', 'manual_upi', 'free_complimentary', 'tickevent', 'fastticket', 'fastigo'], default: 'razorpay' },
+    provider: { type: String, enum: ['razorpay', 'phonepe', 'legacy_upi', 'cash', 'free', 'manual_invite', 'manual', 'manual_upi', 'free_complimentary', 'tickevent', 'fastticket', 'fastigo', 'hisurat'], default: 'razorpay' },
     status: { type: String, enum: ['created', 'pending', 'captured', 'failed', 'refunded'], default: 'pending' },
     amount: { type: Number, default: 1500 },
     currency: { type: String, default: 'INR' },
@@ -266,7 +266,7 @@ RegistrationSchema.pre('validate', function() {
   }
   if (this.payment && this.payment.provider) {
     const rawProvider = String(this.payment.provider).trim().toLowerCase();
-    const validProviders = ['razorpay', 'phonepe', 'legacy_upi', 'cash', 'free', 'manual_invite', 'manual', 'manual_upi', 'free_complimentary', 'tickevent', 'fastticket', 'fastigo'];
+    const validProviders = ['razorpay', 'phonepe', 'legacy_upi', 'cash', 'free', 'manual_invite', 'manual', 'manual_upi', 'free_complimentary', 'tickevent', 'fastticket', 'fastigo', 'hisurat'];
     if (validProviders.includes(rawProvider)) {
       this.payment.provider = rawProvider;
     } else {

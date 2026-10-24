@@ -184,8 +184,10 @@ export const AdminProvider = ({
     return 'admin';
   });
   const [activeSection, setActiveSectionState] = useState<AdminSection>(() => {
+    const fromUrl = parseSectionFromUrl();
+    if (fromUrl) return fromUrl;
     if (initialSection) return initialSection;
-    return parseSectionFromUrl() || 'dashboard';
+    return 'dashboard';
   });
 
   const setActiveSection = useCallback((sec: AdminSection) => {

@@ -89,6 +89,31 @@ async function main() {
       status: 'ACTIVE',
       notes: 'Fastigo External Ticketing Partner Any Tier Pass Link',
       createdBy: 'superadmin'
+    },
+    {
+      code: 'hisurat',
+      name: 'HiSurat Confirmed Pass (Any Tier)',
+      category: 'GUEST',
+      linkType: 'GUEST_ANY_TIER',
+      allowAnyTier: true,
+      allowedTiers: [
+        'zone-forever-love',
+        'zone-beloved',
+        'zone-pure-love',
+        'zone-warm-hug',
+        'zone-heartbeat'
+      ],
+      targetZoneId: 'zone-heartbeat',
+      targetZoneName: 'Heartbeat',
+      targetPrice: 999,
+      gate: 'Gate C / Gate D',
+      programId: 'prog-25oct-mega-seminar-2026',
+      programName: 'Ek Duje Ke Liye World Record Couple Seminar',
+      programDate: '2026-10-25',
+      maxSeats: 0,
+      status: 'ACTIVE',
+      notes: 'HiSurat External Ticketing Partner Any Tier Pass Link',
+      createdBy: 'superadmin'
     }
   ];
 
