@@ -390,7 +390,32 @@ export const submitVipRequest = async (req, res) => {
     // Resolve assigned zone from VIP link if bound to a specific tier
     let assignedZone = null;
     if (vipLink.targetZoneId && program?.zones && Array.isArray(program.zones)) {
-      assignedZone = program.zones.find(z => z.id === vipLink.targetZoneId);
+      assignedZone = program.zones.find((z) => z.id === vipLink.targetZoneId);
+      if (assignedZone && assignedZone.capacity > 0) {
+        const cleanZoneName = (assignedZone.name || '').replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
+        const { Registration: RegModelCheck } = resolveModelsForEvent(program);
+        const zoneLiveBooked = await RegModelCheck.countDocuments({
+          $or: [
+            { programId: { $in: [program.id, program.slug, program.date].filter(Boolean) } },
+            ...(program.date ? [{ programDate: program.date }] : [])
+          ],
+          status: 'approved',
+          isDeleted: { $ne: true },
+          $or: [
+            { zoneId: assignedZone.id },
+            { zoneName: new RegExp(cleanZoneName, 'i') }
+          ]
+        });
+        if (zoneLiveBooked >= assignedZone.capacity) {
+          vipLink.status = 'HOUSEFULL';
+          await vipLink.save().catch(() => {});
+          return res.status(403).json({
+            error: `HOUSEFULL: "${assignedZone.name}" ઝોનની તમામ ${assignedZone.capacity} બેઠકો પૂર્ણ થઈ ગયેલ છે (Zone is completely full).`,
+            housefull: true,
+            status: 'HOUSEFULL'
+          });
+        }
+      }
     }
 
     const { Registration: RegModel } = resolveModelsForEvent(program);

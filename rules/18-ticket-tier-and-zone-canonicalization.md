@@ -15,14 +15,14 @@ The authoritative 6 tiers for the 25 October 2026 seminar are strictly:
 
 | Zone ID | Canonical Name | Price (₹) | Capacity | Gate Assignment |
 |---|---|---|---|---|
-| `zone-forever-love` | `Forever Love` | ₹4,999 | 250 | Gate C1 - C2 |
-| `zone-beloved` | `Beloved` | ₹3,499 | 150 | Gate C1 - C2 |
+| `zone-forever-love` | `Forever Love` | ₹4,999 | 200 | Gate C1 - C2 |
+| `zone-beloved` | `Beloved` | ₹3,499 | 200 | Gate C1 - C2 |
 | `zone-pure-love` | `Pure Love` | ₹2,999 | 624 | Gate C1 - C2 |
 | `zone-warm-hug` | `Warm Hug` | ₹1,499 | 1,110 | Gate C / Gate D |
 | `zone-heartbeat` | `Heartbeat` | ₹999 | 918 | Gate C / Gate D |
 | `zone-vvip-guest` | `Special VVIP Guest (સ્પેશિયલ VVIP ગેસ્ટ)` | ₹0 | 50 | Gate B |
 
-**Total Grand Capacity**: 250 + 150 + 624 + 1,110 + 918 + 50 = **3,102 couples** (Exactly 6 tiers).
+**Total Grand Capacity**: 200 + 200 + 624 + 1,110 + 918 + 50 = **3,102 couples** (Exactly 6 tiers).
 
 ---
 

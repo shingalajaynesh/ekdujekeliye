@@ -42,13 +42,14 @@ const RegistrationSchema = new mongoose.Schema({
   },
   isVip: { type: Boolean, default: false },
   payment: {
-    provider: { type: String, enum: ['razorpay', 'phonepe', 'legacy_upi', 'cash', 'free', 'manual_invite', 'manual', 'manual_upi'], default: 'razorpay' },
+    provider: { type: String, enum: ['razorpay', 'phonepe', 'legacy_upi', 'cash', 'free', 'manual_invite', 'manual', 'manual_upi', 'free_complimentary', 'tickevent', 'fastticket'], default: 'razorpay' },
     status: { type: String, enum: ['created', 'pending', 'captured', 'failed', 'refunded'], default: 'pending' },
     amount: { type: Number, default: 1500 },
     currency: { type: String, default: 'INR' },
     razorpayOrderId: { type: String },
     razorpayPaymentId: { type: String },
     razorpaySignature: { type: String },
+    orderId: { type: String },
     paymentId: { type: String },
     utr: { type: String },
     method: { type: String },
@@ -56,6 +57,9 @@ const RegistrationSchema = new mongoose.Schema({
     paidAt: { type: Date },
     createdAt: { type: Date, default: Date.now }
   },
+  ticketingPlatform: { type: String, default: null, index: true },
+  externalOrderId: { type: String, default: null, index: true },
+  externalTicketId: { type: String, default: null, index: true },
   promoCode: {
     code: { type: String, default: null },
     discountAmount: { type: Number, default: 0 },
@@ -262,7 +266,7 @@ RegistrationSchema.pre('validate', function() {
   }
   if (this.payment && this.payment.provider) {
     const rawProvider = String(this.payment.provider).trim().toLowerCase();
-    const validProviders = ['razorpay', 'phonepe', 'legacy_upi', 'cash', 'free', 'manual_invite', 'manual', 'manual_upi'];
+    const validProviders = ['razorpay', 'phonepe', 'legacy_upi', 'cash', 'free', 'manual_invite', 'manual', 'manual_upi', 'free_complimentary', 'tickevent', 'fastticket'];
     if (validProviders.includes(rawProvider)) {
       this.payment.provider = rawProvider;
     } else {

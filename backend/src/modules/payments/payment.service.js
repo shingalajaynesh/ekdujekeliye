@@ -204,6 +204,35 @@ export class PaymentService {
       throw err;
     }
 
+    // Guard: Zone-level capacity guard for multi-tier events
+    if (submission.zoneId && event.zones && Array.isArray(event.zones)) {
+      const targetZone = event.zones.find((z) => z.id === submission.zoneId);
+      if (targetZone && targetZone.capacity > 0) {
+        const cleanZoneName = (targetZone.name || '').replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
+        const zoneApproved = await RegModelToUse.countDocuments({
+          $or: [
+            { programId: { $in: progIdentifiers } },
+            ...(submission.programDate ? [{ programDate: submission.programDate }] : []),
+            ...(event.date ? [{ programDate: event.date }] : [])
+          ],
+          status: 'approved',
+          isDeleted: { $ne: true },
+          $or: [
+            { zoneId: targetZone.id },
+            { zoneName: new RegExp(cleanZoneName, 'i') }
+          ]
+        });
+        if (zoneApproved >= targetZone.capacity) {
+          const err = new Error(
+            `આ ઝોન "${targetZone.name}" ની તમામ બેઠકો પૂર્ણ (Housefull) થઈ ગઈ છે. હવે પેમેન્ટ સ્વીકારવામાં આવતું નથી. (Selected zone is completely full. Online payment is closed.)`
+          );
+          err.status = 400;
+          err.code = 'ZONE_HOUSEFULL';
+          throw err;
+        }
+      }
+    }
+
     const existingOrderId = submission.payment?.razorpayOrderId;
     let order = null;
 

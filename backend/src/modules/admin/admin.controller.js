@@ -985,8 +985,8 @@ export const getAdminDashboardSummary = async (req, res) => {
 
     let tierStats = [];
     const KNOWN_MEGA_ZONES = {
-      'zone-forever-love': { price: 4999, capacity: 250, name: 'Forever Love' },
-      'zone-beloved': { price: 3499, capacity: 150, name: 'Beloved' },
+      'zone-forever-love': { price: 4999, capacity: 200, name: 'Forever Love' },
+      'zone-beloved': { price: 3499, capacity: 200, name: 'Beloved' },
       'zone-pure-love': { price: 2999, capacity: 624, name: 'Pure Love' },
       'zone-warm-hug': { price: 1499, capacity: 1110, name: 'Warm Hug' },
       'zone-heartbeat': { price: 999, capacity: 918, name: 'Heartbeat' },

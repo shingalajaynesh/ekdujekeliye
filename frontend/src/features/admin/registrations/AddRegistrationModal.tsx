@@ -37,10 +37,18 @@ export const AddRegistrationModal: React.FC<AddRegistrationModalProps> = ({
   const [surname, setSurname] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [programId, setProgramId] = useState(
-    defaultProgramId || (programs.length > 0 ? programs[0].id : 'prog-2026-09-07')
+    defaultProgramId || (programs.length > 0 ? programs[0].id : 'prog-25oct-mega-seminar-2026')
   );
+  const [selectedZoneId, setSelectedZoneId] = useState<string>('zone-heartbeat');
+  const [ticketingPlatform, setTicketingPlatform] = useState<'direct' | 'tickevent' | 'fastticket'>('direct');
+  const [externalOrderId, setExternalOrderId] = useState('');
+  const [externalTicketId, setExternalTicketId] = useState('');
+  const [husbandEmail, setHusbandEmail] = useState('');
+  const [wifeMobile, setWifeMobile] = useState('');
+  const [wifeEmail, setWifeEmail] = useState('');
+  const [anniversaryDate, setAnniversaryDate] = useState('');
   const [paymentStatus, setPaymentStatus] = useState<'pending' | 'captured'>('pending');
-  const [paymentAmount, setPaymentAmount] = useState<number>(1500);
+  const [paymentAmount, setPaymentAmount] = useState<number>(999);
   const [couplePhoto, setCouplePhoto] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
 
@@ -104,7 +112,8 @@ export const AddRegistrationModal: React.FC<AddRegistrationModalProps> = ({
     }
 
     try {
-      setSubmitting(true);
+      const isPartner = ticketingPlatform === 'tickevent' || ticketingPlatform === 'fastticket';
+      const effectivePaymentStatus = isPartner ? 'captured' : paymentStatus;
 
       const formData = new FormData();
       formData.append('husbandName', husbandName.trim());
@@ -112,10 +121,18 @@ export const AddRegistrationModal: React.FC<AddRegistrationModalProps> = ({
       formData.append('surname', surname.trim());
       formData.append('phoneNumber', cleanPhone);
       formData.append('programId', programId);
-      formData.append('status', paymentStatus === 'captured' ? 'approved' : 'pending');
-      formData.append('paymentStatus', paymentStatus);
-      formData.append('paymentAmount', String(paymentAmount || 1500));
-      formData.append('paymentProvider', 'manual');
+      formData.append('zoneId', selectedZoneId);
+      formData.append('ticketingPlatform', ticketingPlatform);
+      if (husbandEmail.trim()) formData.append('husbandEmail', husbandEmail.trim());
+      if (wifeMobile.trim()) formData.append('wifeMobile', wifeMobile.trim().replace(/\D/g, '').slice(-10));
+      if (wifeEmail.trim()) formData.append('wifeEmail', wifeEmail.trim());
+      if (anniversaryDate.trim()) formData.append('anniversaryDate', anniversaryDate.trim());
+      if (externalOrderId.trim()) formData.append('externalOrderId', externalOrderId.trim());
+      if (externalTicketId.trim()) formData.append('externalTicketId', externalTicketId.trim());
+      formData.append('status', effectivePaymentStatus === 'captured' ? 'approved' : 'pending');
+      formData.append('paymentStatus', effectivePaymentStatus);
+      formData.append('paymentAmount', String(paymentAmount));
+      formData.append('paymentProvider', isPartner ? ticketingPlatform : 'manual');
       formData.append('whatsappOptIn', 'true');
 
       if (couplePhoto) {
@@ -207,8 +224,14 @@ https://www.ekdujekeliye.in/invitation/${createdResult.inquiryId}
     setWifeName('');
     setSurname('');
     setPhoneNumber('');
+    setHusbandEmail('');
+    setWifeMobile('');
+    setWifeEmail('');
+    setAnniversaryDate('');
+    setExternalOrderId('');
+    setExternalTicketId('');
     setPaymentStatus('pending');
-    setPaymentAmount(1500);
+    setPaymentAmount(999);
     setCouplePhoto(null);
     setPhotoPreview(null);
     setError(null);
@@ -356,19 +379,144 @@ https://www.ekdujekeliye.in/invitation/${createdResult.inquiryId}
                   value={programId}
                   onChange={(e) => {
                     setProgramId(e.target.value);
-                    const selected = programs.find((p) => p.id === e.target.value);
-                    if (selected && selected.price !== undefined) {
-                      setPaymentAmount(selected.price);
-                    }
                   }}
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:bg-white focus:outline-none focus:border-rose-500 cursor-pointer"
                 >
                   {programs.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name} ({formatToDDMMYYYY(p.date) || 'TBD'}) — ₹{p.price || 1500}
+                      {p.name} ({formatToDDMMYYYY(p.date) || 'TBD'})
                     </option>
                   ))}
                 </select>
+              </div>
+
+              {/* Ticketing Platform Selector */}
+              <div>
+                <label className="block text-xs font-black text-slate-700 mb-1.5">
+                  Registration Source / Ticketing Platform *
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTicketingPlatform('direct');
+                    }}
+                    className={`py-2 px-3 rounded-xl border text-center font-bold text-xs cursor-pointer transition-all ${
+                      ticketingPlatform === 'direct'
+                        ? 'border-rose-600 bg-rose-50 text-rose-800 ring-2 ring-rose-500/20'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    Direct / Offline
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTicketingPlatform('tickevent');
+                      setPaymentStatus('captured');
+                    }}
+                    className={`py-2 px-3 rounded-xl border text-center font-bold text-xs cursor-pointer transition-all ${
+                      ticketingPlatform === 'tickevent'
+                        ? 'border-indigo-600 bg-indigo-50 text-indigo-900 ring-2 ring-indigo-500/20'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    TicketEvent
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTicketingPlatform('fastticket');
+                      setPaymentStatus('captured');
+                    }}
+                    className={`py-2 px-3 rounded-xl border text-center font-bold text-xs cursor-pointer transition-all ${
+                      ticketingPlatform === 'fastticket'
+                        ? 'border-cyan-600 bg-cyan-50 text-cyan-900 ring-2 ring-cyan-500/20'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    FastTicket
+                  </button>
+                </div>
+              </div>
+
+              {/* External Partner Ticket Info (if TicketEvent or FastTicket) */}
+              {ticketingPlatform !== 'direct' && (
+                <div className="p-3 bg-indigo-50/60 border border-indigo-200 rounded-xl space-y-2.5">
+                  <div className="flex items-center gap-1.5 text-indigo-900 text-[11px] font-black">
+                    <SparklesIcon className="w-3.5 h-3.5 text-indigo-600" />
+                    <span>External Partner ({ticketingPlatform === 'tickevent' ? 'TicketEvent' : 'FastTicket'}) Verified Order</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[10px] font-bold text-indigo-800 mb-0.5">
+                        External Order Number
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. TE-EDK-2026-496DB4"
+                        value={externalOrderId}
+                        onChange={(e) => setExternalOrderId(e.target.value)}
+                        className="w-full px-2.5 py-1.5 bg-white border border-indigo-200 rounded-lg text-xs font-mono text-slate-800 focus:outline-none focus:border-indigo-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-indigo-800 mb-0.5">
+                        External Ticket Number
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. TKT-EDK-26-5635ED"
+                        value={externalTicketId}
+                        onChange={(e) => setExternalTicketId(e.target.value)}
+                        className="w-full px-2.5 py-1.5 bg-white border border-indigo-200 rounded-lg text-xs font-mono text-slate-800 focus:outline-none focus:border-indigo-500"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Seating Tier Selector */}
+              <div>
+                <label className="block text-xs font-black text-slate-700 mb-1.5">
+                  Select Seating Tier / Zone *
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { id: 'zone-heartbeat', name: 'Heartbeat', price: 999, gate: 'Gate C/D' },
+                    { id: 'zone-warm-hug', name: 'Warm Hug', price: 1499, gate: 'Gate C/D' },
+                    { id: 'zone-pure-love', name: 'Pure Love', price: 2999, gate: 'Gate C1/C2' },
+                    { id: 'zone-beloved', name: 'Beloved', price: 3499, gate: 'Gate C1/C2' },
+                    { id: 'zone-forever-love', name: 'Forever Love', price: 4999, gate: 'Gate C1/C2' },
+                    { id: 'zone-vvip-guest', name: 'VVIP Guest', price: 0, gate: 'Gate B' }
+                  ].map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedZoneId(t.id);
+                        setPaymentAmount(t.price);
+                      }}
+                      className={`p-2 rounded-xl border text-left cursor-pointer transition-all ${
+                        selectedZoneId === t.id
+                          ? 'border-rose-600 bg-rose-50/80 shadow-xs ring-2 ring-rose-500/20'
+                          : 'border-slate-200 bg-white hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="text-[11px] font-black text-slate-800 leading-tight">
+                        {t.name}
+                      </div>
+                      <div className="flex items-center justify-between mt-1">
+                        <span className="text-[11px] font-extrabold text-rose-700">
+                          {t.price > 0 ? `₹${t.price}` : 'Complimentary'}
+                        </span>
+                        <span className="text-[9px] font-semibold text-slate-400">
+                          {t.gate}
+                        </span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {/* Couple Names */}
@@ -380,7 +528,7 @@ https://www.ekdujekeliye.in/invitation/${createdResult.inquiryId}
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Sunny"
+                    placeholder="e.g. Hariprasad"
                     value={husbandName}
                     onChange={(e) => setHusbandName(e.target.value)}
                     className="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:bg-white focus:outline-none focus:border-rose-500"
@@ -393,7 +541,7 @@ https://www.ekdujekeliye.in/invitation/${createdResult.inquiryId}
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Dhruvi"
+                    placeholder="e.g. Hetal"
                     value={wifeName}
                     onChange={(e) => setWifeName(e.target.value)}
                     className="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:bg-white focus:outline-none focus:border-rose-500"
@@ -401,7 +549,7 @@ https://www.ekdujekeliye.in/invitation/${createdResult.inquiryId}
                 </div>
               </div>
 
-              {/* Surname & Mobile */}
+              {/* Surname & Primary Mobile */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-black text-slate-700 mb-1">
@@ -410,7 +558,7 @@ https://www.ekdujekeliye.in/invitation/${createdResult.inquiryId}
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Dankhara"
+                    placeholder="e.g. Patel"
                     value={surname}
                     onChange={(e) => setSurname(e.target.value)}
                     className="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:bg-white focus:outline-none focus:border-rose-500"
@@ -419,7 +567,7 @@ https://www.ekdujekeliye.in/invitation/${createdResult.inquiryId}
 
                 <div>
                   <label className="block text-xs font-black text-slate-700 mb-1">
-                    Mobile Number *
+                    Husband / Primary Mobile *
                   </label>
                   <div className="relative flex items-center">
                     <span className="absolute left-3 text-xs font-black text-slate-400">
@@ -428,7 +576,7 @@ https://www.ekdujekeliye.in/invitation/${createdResult.inquiryId}
                     <input
                       type="tel"
                       required
-                      placeholder="9624030012"
+                      placeholder="9662406681"
                       value={phoneNumber}
                       onChange={(e) => setPhoneNumber(e.target.value.replace(/\D/g, '').slice(0, 10))}
                       className="w-full pl-10 pr-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:bg-white focus:outline-none focus:border-rose-500"
@@ -442,52 +590,126 @@ https://www.ekdujekeliye.in/invitation/${createdResult.inquiryId}
                 </div>
               </div>
 
+              {/* Additional Contact & Anniversary */}
+              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2.5">
+                <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 block">
+                  Additional Details (Optional)
+                </span>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-0.5">
+                      Husband Email
+                    </label>
+                    <input
+                      type="email"
+                      placeholder="husband@example.com"
+                      value={husbandEmail}
+                      onChange={(e) => setHusbandEmail(e.target.value)}
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-800 focus:outline-none focus:border-rose-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-0.5">
+                      Wife Mobile
+                    </label>
+                    <input
+                      type="tel"
+                      placeholder="Wife 10-digit phone"
+                      value={wifeMobile}
+                      onChange={(e) => setWifeMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-800 focus:outline-none focus:border-rose-500"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-0.5">
+                      Wife Email
+                    </label>
+                    <input
+                      type="email"
+                      placeholder="wife@example.com"
+                      value={wifeEmail}
+                      onChange={(e) => setWifeEmail(e.target.value)}
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-800 focus:outline-none focus:border-rose-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-0.5">
+                      Anniversary Date
+                    </label>
+                    <input
+                      type="date"
+                      value={anniversaryDate}
+                      onChange={(e) => setAnniversaryDate(e.target.value)}
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-800 focus:outline-none focus:border-rose-500"
+                    />
+                  </div>
+                </div>
+              </div>
+
               {/* Payment Collection Type Selector */}
               <div>
                 <label className="block text-xs font-black text-slate-700 mb-1.5">
                   Payment Collection Status *
                 </label>
-                <div className="grid grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setPaymentStatus('pending')}
-                    className={`p-3 rounded-2xl border text-left cursor-pointer transition-all ${
-                      paymentStatus === 'pending'
-                        ? 'border-amber-500 bg-amber-50/70 shadow-xs ring-2 ring-amber-500/20'
-                        : 'border-slate-200 bg-white hover:bg-slate-50'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs font-black text-amber-900">
-                        Pending / Uncaptured
+                {ticketingPlatform !== 'direct' ? (
+                  <div className="p-3 rounded-xl border border-emerald-300 bg-emerald-50 flex items-center justify-between">
+                    <div>
+                      <span className="text-xs font-black text-emerald-900 block">
+                        ● Paid Externally ({ticketingPlatform === 'tickevent' ? 'TicketEvent' : 'FastTicket'})
                       </span>
-                      <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+                      <span className="text-[10px] text-emerald-700">
+                        Payment was captured on external platform. Pass will be issued immediately.
+                      </span>
                     </div>
-                    <p className="text-[10px] text-amber-800 leading-tight">
-                      To collect amount. Gives link so couple can pay via online UPI/Card or cash.
-                    </p>
-                  </button>
+                    <span className="px-2 py-0.5 bg-emerald-600 text-white rounded-md text-[10px] font-black uppercase">
+                      CAPTURED
+                    </span>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setPaymentStatus('pending')}
+                      className={`p-3 rounded-2xl border text-left cursor-pointer transition-all ${
+                        paymentStatus === 'pending'
+                          ? 'border-amber-500 bg-amber-50/70 shadow-xs ring-2 ring-amber-500/20'
+                          : 'border-slate-200 bg-white hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-xs font-black text-amber-900">
+                          Pending / Uncaptured
+                        </span>
+                        <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+                      </div>
+                      <p className="text-[10px] text-amber-800 leading-tight">
+                        To collect amount. Gives link so couple can pay via online UPI/Card.
+                      </p>
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={() => setPaymentStatus('captured')}
-                    className={`p-3 rounded-2xl border text-left cursor-pointer transition-all ${
-                      paymentStatus === 'captured'
-                        ? 'border-emerald-500 bg-emerald-50/70 shadow-xs ring-2 ring-emerald-500/20'
-                        : 'border-slate-200 bg-white hover:bg-slate-50'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs font-black text-emerald-900">
-                        Paid / Captured
-                      </span>
-                      <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                    </div>
-                    <p className="text-[10px] text-emerald-800 leading-tight">
-                      Amount already collected. Pass will be confirmed immediately.
-                    </p>
-                  </button>
-                </div>
+                    <button
+                      type="button"
+                      onClick={() => setPaymentStatus('captured')}
+                      className={`p-3 rounded-2xl border text-left cursor-pointer transition-all ${
+                        paymentStatus === 'captured'
+                          ? 'border-emerald-500 bg-emerald-50/70 shadow-xs ring-2 ring-emerald-500/20'
+                          : 'border-slate-200 bg-white hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-xs font-black text-emerald-900">
+                          Paid / Captured
+                        </span>
+                        <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                      </div>
+                      <p className="text-[10px] text-emerald-800 leading-tight">
+                        Amount collected offline. Pass will be confirmed immediately.
+                      </p>
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Amount */}
