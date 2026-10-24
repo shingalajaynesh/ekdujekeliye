@@ -13,16 +13,16 @@ Under no circumstances should non-canonical, localized, or decorated strings (e.
 
 The authoritative 6 tiers for the 25 October 2026 seminar are strictly:
 
-| Zone ID | Canonical Name | Price (₹) | Capacity | Gate Assignment |
-|---|---|---|---|---|
-| `zone-forever-love` | `Forever Love` | ₹4,999 | 200 | Gate C1 - C2 |
-| `zone-beloved` | `Beloved` | ₹3,499 | 200 | Gate C1 - C2 |
-| `zone-pure-love` | `Pure Love` | ₹2,999 | 624 | Gate C1 - C2 |
-| `zone-warm-hug` | `Warm Hug` | ₹1,499 | 1,110 | Gate C / Gate D |
-| `zone-heartbeat` | `Heartbeat` | ₹999 | 918 | Gate C / Gate D |
-| `zone-vvip-guest` | `Special VVIP Guest (સ્પેશિયલ VVIP ગેસ્ટ)` | ₹0 | 50 | Gate B |
+| Zone ID | Canonical Name | Price (₹) | Capacity | Gate Assignment | Status Policy |
+|---|---|---|---|---|---|
+| `zone-forever-love` | `Forever Love` | ₹4,999 | 200 | Gate C1 - C2 | Open for all |
+| `zone-beloved` | `Beloved` | ₹3,499 | 200 | Gate C1 - C2 | Open for all |
+| `zone-pure-love` | `Pure Love` | ₹2,999 | 624 | Gate C1 - C2 | Open for all |
+| `zone-warm-hug` | `Warm Hug` | ₹1,499 | 930 | Gate C / Gate D | **100% HOUSEFULL** (Locked for all links) |
+| `zone-heartbeat` | `Heartbeat` | ₹999 | 889 | Gate C / Gate D | **Exclusively open for YARITU** (Housefull for all other links) |
+| `zone-vvip-guest` | `Special VVIP Guest (સ્પેશિયલ VVIP ગેસ્ટ)` | ₹0 | 45 | Gate B | **100% HOUSEFULL** (Locked for all links) |
 
-**Total Grand Capacity**: 200 + 200 + 624 + 1,110 + 918 + 50 = **3,102 couples** (Exactly 6 tiers).
+**Total Grand Capacity**: 200 + 200 + 624 + 930 + 889 + 45 = **2,888 couples** (Dynamic Hall Capacity).
 
 ---
 

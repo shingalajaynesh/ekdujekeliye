@@ -965,7 +965,17 @@ export const getAdminDashboardSummary = async (req, res) => {
     });
 
     const s = statsList[0] || { total: 0, approved: 0, pending: 0, inquiry: 0, rejected: 0, present: 0, vipTotal: 0, vipApproved: 0, regularTotal: 0, regularApproved: 0, missingPhotos: 0 };
-    const eventCapacity = selectedEventObj?.capacity || 1000;
+
+    // Dynamic Ticket Tier Statistics construction
+    const configuredZones = (selectedEventObj?.zones && Array.isArray(selectedEventObj.zones) && selectedEventObj.zones.length > 0)
+      ? selectedEventObj.zones
+      : null;
+
+    const dynamicZoneCapacitySum = (configuredZones && configuredZones.length > 0)
+      ? configuredZones.reduce((sum, z) => sum + (Number(z.capacity) || 0), 0)
+      : 0;
+
+    const eventCapacity = dynamicZoneCapacitySum > 0 ? dynamicZoneCapacitySum : (selectedEventObj?.capacity || 1000);
     const isCapacityReached = eventCapacity > 0 && s.approved >= eventCapacity;
     const isHousefull = isCapacityReached;
     const isClosed = selectedEventObj?.status === 'registration_closed';
@@ -978,19 +988,14 @@ export const getAdminDashboardSummary = async (req, res) => {
       eventStatus = (eventCapacity > 0 && (s.approved / eventCapacity >= 0.85)) ? 'few_seats' : 'upcoming';
     }
 
-    // Dynamic Ticket Tier Statistics construction
-    const configuredZones = (selectedEventObj?.zones && Array.isArray(selectedEventObj.zones) && selectedEventObj.zones.length > 0)
-      ? selectedEventObj.zones
-      : null;
-
     let tierStats = [];
     const KNOWN_MEGA_ZONES = {
       'zone-forever-love': { price: 4999, capacity: 200, name: 'Forever Love' },
       'zone-beloved': { price: 3499, capacity: 200, name: 'Beloved' },
       'zone-pure-love': { price: 2999, capacity: 624, name: 'Pure Love' },
-      'zone-warm-hug': { price: 1499, capacity: 1110, name: 'Warm Hug' },
-      'zone-heartbeat': { price: 999, capacity: 918, name: 'Heartbeat' },
-      'zone-vvip-guest': { price: 0, capacity: 50, name: 'Special VVIP Guest (સ્પેશિયલ VVIP ગેસ્ટ)' }
+      'zone-warm-hug': { price: 1499, capacity: 930, name: 'Warm Hug' },
+      'zone-heartbeat': { price: 999, capacity: 889, name: 'Heartbeat' },
+      'zone-vvip-guest': { price: 0, capacity: 45, name: 'Special VVIP Guest (સ્પેશિયલ VVIP ગેસ્ટ)' }
     };
 
     if (configuredZones) {

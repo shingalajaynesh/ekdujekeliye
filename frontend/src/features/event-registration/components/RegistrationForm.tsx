@@ -381,11 +381,20 @@ function MegaEventRegistrationForm({
   const selectedZoneObj = useMemo(() => {
     const pool = displayZones.length > 0 ? displayZones : cleanZones;
     if (!pool || pool.length === 0) return null;
-    const isAmbassador = Boolean(ambassadorInfo || trackingLinkInfo);
+    const isYarituAmbassador = Boolean(
+      ambassadorInfo?.referralCode === 'YARITU' ||
+      (ambassadorInfo as any)?.code === 'YARITU' ||
+      trackingLinkInfo?.code === 'YARITU' ||
+      (typeof window !== 'undefined' && ['YARITU', 'YARRITU', 'GJ05', 'GJ-05'].includes((new URLSearchParams(window.location.search).get('ref') || '').toUpperCase()))
+    );
 
     const availablePublic = pool.filter(z => {
-      const isLocked = !isAmbassador && (z.id.includes('heartbeat') || z.price === 999 || z.id.includes('warm-hug') || z.price === 1499);
-      if (isLocked) return false;
+      const isHeartbeatZone = z.id.includes('heartbeat') || z.price === 999;
+      const isWarmHugZone = z.id.includes('warm-hug') || z.price === 1499;
+      // Warm Hug (₹1,499) is 100% housefull for everyone
+      if (isWarmHugZone) return false;
+      // Heartbeat (₹999) is housefull for everyone except Ambassador YARITU
+      if (isHeartbeatZone && !isYarituAmbassador) return false;
       const isFull = Boolean(z.capacity && (z.bookedCouples || 0) >= z.capacity) || (z as any).status === 'housefull';
       return !isFull;
     }).sort((a, b) => a.price - b.price);
@@ -396,10 +405,10 @@ function MegaEventRegistrationForm({
       || pool.find((z) => z.id === 'zone-forever-love' || z.price === 4999)
       || pool[0];
 
-    const ambassadorDefault = pool.find((z) => (z.id === 'zone-heartbeat' || z.price === 999) && ((z.bookedCouples || 0) < (z.capacity || 9999)))
-      || pool.find((z) => (z.id === 'zone-warm-hug' || z.price === 1499) && ((z.bookedCouples || 0) < (z.capacity || 9999)))
-      || publicDefault;
-    const baseZone = isAmbassador ? ambassadorDefault : publicDefault;
+    const ambassadorDefault = isYarituAmbassador
+      ? (pool.find((z) => (z.id === 'zone-heartbeat' || z.price === 999) && ((z.bookedCouples || 0) < (z.capacity || 889))) || publicDefault)
+      : publicDefault;
+    const baseZone = isYarituAmbassador ? ambassadorDefault : publicDefault;
     return pool.find((z) => z.id === selectedZoneId || (z.id === 'zone-heartbeat' && selectedZoneId?.startsWith('zone-heartbeat'))) || baseZone;
   }, [cleanZones, displayZones, selectedZoneId, ambassadorInfo, trackingLinkInfo]);
 
@@ -410,13 +419,19 @@ function MegaEventRegistrationForm({
   const goToDetails = () => {
     if (!selectedZoneId && displayZones && displayZones.length > 0 && setSelectedZoneId) {
       const poolToUse = displayZones;
-      const isHeartbeatAllowed = poolToUse.some(z => z.id === 'zone-heartbeat' || z.price === 999);
-      const isWarmHugAllowed = poolToUse.some(z => z.id === 'zone-warm-hug' || z.price === 1499);
-      const isAmbassador = Boolean(ambassadorInfo || trackingLinkInfo);
+      const isYarituAmbassador = Boolean(
+        ambassadorInfo?.referralCode === 'YARITU' ||
+        (ambassadorInfo as any)?.code === 'YARITU' ||
+        trackingLinkInfo?.code === 'YARITU' ||
+        (typeof window !== 'undefined' && ['YARITU', 'YARRITU', 'GJ05', 'GJ-05'].includes((new URLSearchParams(window.location.search).get('ref') || '').toUpperCase()))
+      );
+      const isHeartbeatAllowed = isYarituAmbassador && poolToUse.some(z => z.id === 'zone-heartbeat' || z.price === 999);
 
       const availablePublic = poolToUse.filter(z => {
-        const isLocked = !isAmbassador && (z.id.includes('heartbeat') || z.price === 999 || z.id.includes('warm-hug') || z.price === 1499);
-        if (isLocked) return false;
+        const isHeartbeatZone = z.id.includes('heartbeat') || z.price === 999;
+        const isWarmHugZone = z.id.includes('warm-hug') || z.price === 1499;
+        if (isWarmHugZone) return false;
+        if (isHeartbeatZone && !isYarituAmbassador) return false;
         const isFull = Boolean(z.capacity && (z.bookedCouples || 0) >= z.capacity) || (z as any).status === 'housefull';
         return !isFull;
       }).sort((a, b) => a.price - b.price);
@@ -427,10 +442,8 @@ function MegaEventRegistrationForm({
         || poolToUse.find((z) => (z.id === 'zone-forever-love' || z.price === 4999) && (z.bookedCouples || 0) < (z.capacity || 9999))
         || poolToUse[0];
 
-      const ambassadorDefault = (isHeartbeatAllowed && poolToUse.find((z) => (z.id === 'zone-heartbeat' || z.price === 999) && (z.bookedCouples || 0) < (z.capacity || 9999)))
-        || (isWarmHugAllowed && poolToUse.find((z) => (z.id === 'zone-warm-hug' || z.price === 1499) && (z.bookedCouples || 0) < (z.capacity || 9999)))
+      const defaultZone = (isHeartbeatAllowed && poolToUse.find((z) => (z.id === 'zone-heartbeat' || z.price === 999) && (z.bookedCouples || 0) < (z.capacity || 889)))
         || publicDefault;
-      const defaultZone = isAmbassador ? ambassadorDefault : publicDefault;
       if (defaultZone) setSelectedZoneId(defaultZone.id);
     }
     setStep('details');
@@ -642,11 +655,17 @@ function MegaEventRegistrationForm({
             <div className={`grid gap-5 items-stretch ${displayZones.length === 1 ? 'grid-cols-1 max-w-xl mx-auto' : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'}`}>
               {displayZones.map((zone) => {
                 const isSelected = selectedZoneId === zone.id || (zone.id === 'zone-heartbeat' && selectedZoneId?.startsWith('zone-heartbeat'));
-                const isAmbassador = Boolean(ambassadorInfo || trackingLinkInfo);
                 const isHeartbeatZone = zone.id === 'zone-heartbeat' || zone.id.includes('heartbeat') || zone.price === 999;
                 const isWarmHugZone = zone.id === 'zone-warm-hug' || zone.id.includes('warm-hug') || zone.price === 1499;
-                const isPublicTierLocked = !isAmbassador && (isHeartbeatZone || isWarmHugZone);
-                const isFull = isPublicTierLocked || Boolean(zone.capacity && (zone.bookedCouples || 0) >= zone.capacity);
+                const isYarituAmbassador = Boolean(
+                  ambassadorInfo?.referralCode === 'YARITU' ||
+                  (ambassadorInfo as any)?.code === 'YARITU' ||
+                  trackingLinkInfo?.code === 'YARITU' ||
+                  (typeof window !== 'undefined' && ['YARITU', 'YARRITU', 'GJ05', 'GJ-05'].includes((new URLSearchParams(window.location.search).get('ref') || '').toUpperCase()))
+                );
+                // Warm Hug is strictly housefull for everyone; Heartbeat is housefull for everyone except YARITU
+                const isTierPolicyLocked = isWarmHugZone || (isHeartbeatZone && !isYarituAmbassador);
+                const isFull = isTierPolicyLocked || Boolean(zone.capacity && (zone.bookedCouples || 0) >= zone.capacity) || (zone as any).status === 'housefull';
 
                 const handleTierClick = () => {
                   if (isFull) return;
@@ -695,7 +714,7 @@ function MegaEventRegistrationForm({
                               </span>
                             </div>
                           )}
-                          {isPublicTierLocked && (
+                          {(isTierPolicyLocked || isFull) && (
                             <div className="pl-7 mt-1">
                               <span className="text-[10px] font-extrabold text-rose-800 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md inline-flex items-center gap-1">
                                 <span>🔒</span>
@@ -765,10 +784,8 @@ function MegaEventRegistrationForm({
                             : 'bg-stone-100 text-stone-700 hover:bg-stone-200 cursor-pointer'
                         }`}
                       >
-                        {isPublicTierLocked
+                        {isTierPolicyLocked || isFull
                           ? '🔒 Housefull / Sold Out'
-                          : isFull
-                          ? '🔒 Housefull'
                           : isSelected
                           ? '✓ Selected Tier'
                           : 'Select This Tier'}

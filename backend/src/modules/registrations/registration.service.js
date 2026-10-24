@@ -240,10 +240,23 @@ export class RegistrationService {
       }
 
       if (selectedZone && selectedZone.capacity > 0) {
+        const zoneIdentifiers = Array.from(new Set([
+          selectedZone.id,
+          selectedZone.id?.toLowerCase(),
+          selectedZone.name,
+          ...(selectedZone.id === 'zone-heartbeat' || selectedZone.id?.includes('heartbeat') ? ['zone-heartbeat', 'zone-heartbeat-c', 'zone-heartbeat-d'] : []),
+          ...(selectedZone.id === 'zone-warm-hug' || selectedZone.id?.includes('warm-hug') ? ['zone-warm-hug', 'zone-warm-hug-c', 'zone-warm-hug-d'] : [])
+        ])).filter(Boolean);
+
         const activeZoneCount = await RegModel.countDocuments({
           $and: [
             eventFilter,
-            { zoneId: selectedZone.id },
+            {
+              $or: [
+                { zoneId: { $in: zoneIdentifiers } },
+                { zoneName: new RegExp(`^${selectedZone.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }
+              ]
+            },
             { isDeleted: { $ne: true } },
             {
               $or: [
@@ -256,7 +269,7 @@ export class RegistrationService {
           ]
         });
         if (activeZoneCount >= selectedZone.capacity) {
-          const err = new Error(`Zone "${selectedZone.name}" is already at full capacity.`);
+          const err = new Error(`Zone "${selectedZone.name}" is already at full capacity (${activeZoneCount}/${selectedZone.capacity} Housefull).`);
           err.status = 400;
           err.code = 'ZONE_FULL';
           throw err;
@@ -695,22 +708,39 @@ export class RegistrationService {
       }
     }
 
-    // Public Housefull Policy: Heartbeat tier (₹999) and Warm Hug tier (₹1,499) are declared Housefull / Sold Out for public direct registrations,
-    // and is available exclusively via Team 100 Ambassador referral links or Authorized Tracking Links.
-    const isHeartbeatZone = selectedZone && (
-      selectedZone.id === 'zone-heartbeat' ||
-      selectedZone.id?.startsWith('zone-heartbeat') ||
-      selectedZone.name?.toLowerCase().includes('heartbeat') ||
-      selectedZone.price === 999
-    );
+    // 1. Warm Hug tier (₹1,499) is strictly 100% HOUSEFULL for ALL links (public, ambassador, tracking)
     const isWarmHugZone = selectedZone && (
       selectedZone.id === 'zone-warm-hug' ||
       selectedZone.id?.startsWith('zone-warm-hug') ||
       selectedZone.name?.toLowerCase().includes('warm hug') ||
       selectedZone.price === 1499
     );
-    if (!teamMember && !trackingLink && (isHeartbeatZone || isWarmHugZone)) {
-      throw new Error(`હાર્ટબીટ (₹999) અને વૉર્મ હગ (₹1,499) પાસ સામાન્ય પબ્લિક રજીસ્ટ્રેશન માટે હાઉસફુલ / સોલ્ડ આઉટ છે. આ પાસ ફક્ત ટીમ 100 એમ્બેસેડર અથવા અધિકૃત ટ્રેકિંગ લિંક દ્વારા જ ઉપલબ્ધ છે. કૃપા કરીને અન્ય બેઠક શ્રેણી (પ્યોર લવ ₹2,999+) પસંદ કરો. (Heartbeat ₹999 and Warm Hug ₹1,499 passes are housefull / sold out for public registration. Available exclusively via Team 100 Ambassador or Tracking links. Please select Pure Love ₹2,999+).`);
+    if (isWarmHugZone) {
+      const err = new Error('વૉર્મ હગ (₹1,499) પાસ સંપૂર્ણપણે હાઉસફુલ / સોલ્ડ આઉટ થઈ ગયેલ છે. આ શ્રેણીમાં હવે કોઈ નવી એન્ટ્રી સ્વીકાર્ય નથી. કૃપા કરીને અન્ય બેઠક શ્રેણી (પ્યોર લવ ₹2,999+) પસંદ કરો. (Warm Hug ₹1,499 passes are completely housefull/sold out).');
+      err.status = 400;
+      err.code = 'ZONE_FULL';
+      throw err;
+    }
+
+    // 2. Heartbeat tier (₹999) is strictly HOUSEFULL for public and other links; exclusively open ONLY for Ambassador YARITU
+    const isHeartbeatZone = selectedZone && (
+      selectedZone.id === 'zone-heartbeat' ||
+      selectedZone.id?.startsWith('zone-heartbeat') ||
+      selectedZone.name?.toLowerCase().includes('heartbeat') ||
+      selectedZone.price === 999
+    );
+    if (isHeartbeatZone) {
+      const isYarituAmbassador = teamMember && (
+        teamMember.referralCode === 'YARITU' ||
+        teamMember.referralCode === 'YARRITU' ||
+        teamMember.name === 'YARITU'
+      );
+      if (!isYarituAmbassador) {
+        const err = new Error('હાર્ટબીટ (₹999) પાસ સામાન્ય પબ્લિક અને અન્ય લિંક માટે સંપૂર્ણપણે હાઉસફુલ થઈ ગયેલ છે. આ પાસ ફક્ત અધિકૃત એમ્બેસેડર લિંક દ્વારા જ ઉપલબ્ધ છે. કૃપા કરીને અન્ય બેઠક શ્રેણી (પ્યોર લવ ₹2,999+) પસંદ કરો. (Heartbeat ₹999 passes are housefull. Not available through this link. Please select Pure Love ₹2,999+).');
+        err.status = 400;
+        err.code = 'ZONE_FULL';
+        throw err;
+      }
     }
 
     // Option C: Quota-Guaranteed Auto-Allocation for Team 100 Cash Registrations

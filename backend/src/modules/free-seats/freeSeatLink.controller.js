@@ -905,11 +905,12 @@ export const submitFreeSeatRegistration = async (req, res) => {
         isDeleted: { $ne: true },
         status: { $ne: 'rejected' }
       });
-      if (vvipLiveCount >= 50) {
+      const vvipCap = Number(link.maxSeats && link.maxSeats > 0 ? link.maxSeats : 45);
+      if (vvipLiveCount >= vvipCap) {
         link.status = 'HOUSEFULL';
         await link.save().catch(() => {});
         return res.status(403).json({
-          error: 'HOUSEFULL: Special VVIP Guest નો તમામ ૫૦ બેઠકોનો ક્વોટા પૂર્ણ થઈ ગયો છે (VVIP Quota Full: 50/50).',
+          error: `HOUSEFULL: Special VVIP Guest નો તમામ ${vvipCap} બેઠકોનો ક્વોટા પૂર્ણ થઈ ગયો છે (VVIP Quota Full: ${vvipCap}/${vvipCap}).`,
           housefull: true
         });
       }
