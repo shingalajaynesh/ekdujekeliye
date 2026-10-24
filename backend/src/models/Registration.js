@@ -314,5 +314,10 @@ export function hasMarketingWhatsappConsent(registration) {
 
 export { RegistrationSchema };
 export const Registration = mongoose.models.Submission || mongoose.model('Submission', RegistrationSchema);
+if (!mongoose.models.Registration) {
+  try {
+    mongoose.model('Registration', RegistrationSchema);
+  } catch (_) {}
+}
 export const Submission = Registration;
 export default Registration;

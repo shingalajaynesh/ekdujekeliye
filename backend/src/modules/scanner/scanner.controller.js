@@ -2101,13 +2101,13 @@ export async function getScannerLiveFeed(req, res) {
     let queryFilter = {};
     if (eventId && eventId !== 'all') {
       const event = await eventService.getEventBySlug(eventId);
-      const isMega = event?.isMegaEvent || eventId.includes('mega') || eventId.includes('25oct') || eventId === 'seminar-surat-2026';
+      const isMega = event?.isMegaEvent || eventId.includes('mega') || eventId.includes('25oct') || eventId.includes('october') || eventId.includes('25-10') || eventId.includes('10-25') || eventId === 'seminar-surat-2026' || eventId === 'couple-seminar-25-october-2026';
       const validEventIds = Array.from(new Set([
         eventId,
         event?.id,
         event?.slug,
         event?.date,
-        ...(isMega ? ['prog-25oct-mega-seminar-2026', 'seminar-surat-2026', '25-10-2026', '2026-10-25'] : [])
+        ...(isMega ? ['prog-25oct-mega-seminar-2026', 'couple-seminar-25-october-2026', 'seminar-surat-2026', '25-10-2026', '2026-10-25'] : [])
       ].filter(Boolean)));
       queryFilter = { eventId: { $in: validEventIds } };
     }
@@ -2115,7 +2115,6 @@ export async function getScannerLiveFeed(req, res) {
     const recentScans = await ScanRecord.find(queryFilter)
       .sort({ receivedAtServer: -1, createdAt: -1 })
       .limit(25)
-      .populate('registrationId', 'husbandName wifeName surname zoneName gate isVip tierCode')
       .lean();
 
     // Map stations for instant guard/station resolution
@@ -2129,9 +2128,8 @@ export async function getScannerLiveFeed(req, res) {
 
     let feed = [];
     if (recentScans && recentScans.length > 0) {
-      // Find missing registration details if populate didn't match directly
+      // Find missing registration details via multi-database helper
       const missingInquiryIds = recentScans
-        .filter(s => !s.registrationId || typeof s.registrationId !== 'object' || !s.registrationId.husbandName)
         .map(s => s.inquiryId)
         .filter(Boolean);
 
@@ -2150,9 +2148,7 @@ export async function getScannerLiveFeed(req, res) {
       }
 
       feed = recentScans.map(s => {
-        const reg = (s.registrationId && typeof s.registrationId === 'object' && s.registrationId.husbandName)
-          ? s.registrationId
-          : (s.inquiryId ? fallbackRegMap.get(s.inquiryId) : null);
+        const reg = s.inquiryId ? fallbackRegMap.get(s.inquiryId) : null;
 
         const coupleName = reg
           ? `${reg.husbandName || ''} & ${reg.wifeName || ''} ${reg.surname || ''}`.trim()
@@ -2179,7 +2175,9 @@ export async function getScannerLiveFeed(req, res) {
           timestamp: s.receivedAtServer || s.createdAt || s.scannedAtDevice
         };
       });
-    } else {
+    }
+
+    if (!feed || feed.length === 0) {
       // Fallback: Check Pass documents with firstScannedAt to display admitted passes
       const passFilter = (eventId && eventId !== 'all') ? queryFilter : {};
       const scannedPasses = await Pass.find({
@@ -2188,12 +2186,26 @@ export async function getScannerLiveFeed(req, res) {
       })
         .sort({ firstScannedAt: -1, updatedAt: -1 })
         .limit(25)
-        .populate('registrationId', 'husbandName wifeName surname zoneName gate isVip tierCode')
         .lean();
 
       if (scannedPasses && scannedPasses.length > 0) {
+        const passInquiryIds = scannedPasses.map(p => p.inquiryId).filter(Boolean);
+        let passRegMap = new Map();
+        if (passInquiryIds.length > 0) {
+          try {
+            const passRegs = await findRegistrationsByQuery(
+              { inquiryId: { $in: passInquiryIds } },
+              eventId,
+              'inquiryId husbandName wifeName surname zoneName gate isVip tierCode'
+            );
+            for (const r of passRegs) {
+              passRegMap.set(r.inquiryId, r);
+            }
+          } catch (_) {}
+        }
+
         feed = scannedPasses.map(p => {
-          const reg = p.registrationId;
+          const reg = p.inquiryId ? passRegMap.get(p.inquiryId) : null;
           const coupleName = reg && reg.husbandName
             ? `${reg.husbandName || ''} & ${reg.wifeName || ''} ${reg.surname || ''}`.trim()
             : (p.inquiryId ? `Couple (${p.inquiryId})` : 'Attendee');
