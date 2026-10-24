@@ -11,6 +11,7 @@ import {
 } from '../../../components/Icons';
 import type { Program } from '../types';
 import { WorldRecordSealIcon } from '../../../components/WorldRecordSealIcon';
+import { resolveEventPricing } from '../utils/eventPricing';
 
 interface GuinnessRecordModalProps {
   isOpen: boolean;
@@ -71,13 +72,14 @@ export function GuinnessRecordModal({ isOpen, onClose, event }: GuinnessRecordMo
     ? event.recordAttemptLogoUrl
     : '';
 
-  const publicAvailableZones = event?.zones && event.zones.length > 0
-    ? event.zones.filter((z) => !z.id.includes('heartbeat') && z.price !== 999)
-    : [];
+  const { startingPrice: lowestPrice, isTierHousefull } = resolveEventPricing(event);
+  const pureLoveZone = event?.zones?.find(z => z.id === 'zone-pure-love' || z.price === 2999);
+  const belovedZone = event?.zones?.find(z => z.id === 'zone-beloved' || z.price === 3499);
+  const foreverLoveZone = event?.zones?.find(z => z.id === 'zone-forever-love' || z.price === 4999);
 
-  const lowestPrice = publicAvailableZones.length > 0
-    ? Math.min(...publicAvailableZones.map((z) => z.price))
-    : (event?.price && event.price !== 999 ? event.price : 1499);
+  const isPureLoveFull = pureLoveZone ? isTierHousefull(pureLoveZone) : false;
+  const isBelovedFull = belovedZone ? isTierHousefull(belovedZone) : false;
+  const isForeverLoveFull = foreverLoveZone ? isTierHousefull(foreverLoveZone) : false;
 
   const modalContent = (
     <div
@@ -216,17 +218,50 @@ export function GuinnessRecordModal({ isOpen, onClose, event }: GuinnessRecordMo
               <span className="text-[9px] sm:text-[10px] text-stone-500 font-medium">Limited couple allocation</span>
             </div>
             <div className="flex flex-wrap gap-1 sm:gap-1.5 text-[10px] sm:text-[11px]">
-              <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 bg-white border border-stone-300 rounded-lg font-bold text-stone-900">
-                Forever Love <strong className="text-rose-600">₹4,999</strong>
+              <span className={`px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg font-bold border ${
+                isForeverLoveFull
+                  ? 'bg-stone-100 border-stone-200 text-stone-500'
+                  : 'bg-white border-stone-300 text-stone-900'
+              }`}>
+                <span className={isForeverLoveFull ? 'line-through opacity-70' : ''}>Forever Love</span>{' '}
+                <strong className={isForeverLoveFull ? 'line-through text-stone-400' : 'text-rose-600'}>₹4,999</strong>
+                {isForeverLoveFull && (
+                  <span className="ml-1 text-[9px] font-extrabold text-rose-700 bg-rose-50 px-1 py-0.2 rounded border border-rose-200">
+                    Housefull
+                  </span>
+                )}
               </span>
-              <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 bg-white border border-stone-300 rounded-lg font-bold text-stone-900">
-                Beloved <strong className="text-rose-600">₹3,499</strong>
+              <span className={`px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg font-bold border ${
+                isBelovedFull
+                  ? 'bg-stone-100 border-stone-200 text-stone-500'
+                  : 'bg-white border-stone-300 text-stone-900'
+              }`}>
+                <span className={isBelovedFull ? 'line-through opacity-70' : ''}>Beloved</span>{' '}
+                <strong className={isBelovedFull ? 'line-through text-stone-400' : 'text-rose-600'}>₹3,499</strong>
+                {isBelovedFull && (
+                  <span className="ml-1 text-[9px] font-extrabold text-rose-700 bg-rose-50 px-1 py-0.2 rounded border border-rose-200">
+                    Housefull
+                  </span>
+                )}
               </span>
-              <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 bg-white border border-stone-300 rounded-lg font-bold text-stone-900">
-                Pure Love <strong className="text-rose-600">₹2,999</strong>
+              <span className={`px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg font-bold border ${
+                isPureLoveFull
+                  ? 'bg-stone-100 border-stone-200 text-stone-500'
+                  : 'bg-white border-stone-300 text-stone-900'
+              }`}>
+                <span className={isPureLoveFull ? 'line-through opacity-70' : ''}>Pure Love</span>{' '}
+                <strong className={isPureLoveFull ? 'line-through text-stone-400' : 'text-rose-600'}>₹2,999</strong>
+                {isPureLoveFull && (
+                  <span className="ml-1 text-[9px] font-extrabold text-rose-700 bg-rose-50 px-1 py-0.2 rounded border border-rose-200">
+                    Housefull
+                  </span>
+                )}
               </span>
-              <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 bg-white border border-stone-300 rounded-lg font-bold text-stone-900">
-                Warm Hug <strong className="text-rose-600">₹1,499</strong>
+              <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 bg-stone-100 border border-stone-200 rounded-lg font-semibold text-stone-500">
+                <span className="line-through opacity-70">Warm Hug</span> <span className="line-through text-stone-400">₹1,499</span>
+                <span className="ml-1 text-[9px] font-extrabold text-rose-700 bg-rose-50 px-1 py-0.2 rounded border border-rose-200">
+                  Housefull
+                </span>
               </span>
               <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 bg-stone-100 border border-stone-200 rounded-lg font-semibold text-stone-500">
                 <span className="line-through opacity-70">Heartbeat</span> <span className="line-through text-stone-400">₹999</span>

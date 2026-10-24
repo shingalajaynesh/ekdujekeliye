@@ -382,10 +382,12 @@ function MegaEventRegistrationForm({
     const pool = displayZones.length > 0 ? displayZones : cleanZones;
     if (!pool || pool.length === 0) return null;
     const isAmbassador = Boolean(ambassadorInfo || trackingLinkInfo);
-    const publicDefault = pool.find((z) => z.id === 'zone-warm-hug' || z.price === 1499)
-      || pool.find((z) => z.id !== 'zone-heartbeat' && z.price !== 999)
+    const publicDefault = pool.find((z) => z.id === 'zone-pure-love' || z.price === 2999)
+      || pool.find((z) => z.id !== 'zone-heartbeat' && z.price !== 999 && z.id !== 'zone-warm-hug' && z.price !== 1499)
       || pool[0];
-    const ambassadorDefault = pool.find((z) => z.id === 'zone-heartbeat' || z.price === 999) || publicDefault;
+    const ambassadorDefault = pool.find((z) => z.id === 'zone-heartbeat' || z.price === 999)
+      || pool.find((z) => z.id === 'zone-warm-hug' || z.price === 1499)
+      || publicDefault;
     const baseZone = isAmbassador ? ambassadorDefault : publicDefault;
     return pool.find((z) => z.id === selectedZoneId || (z.id === 'zone-heartbeat' && selectedZoneId?.startsWith('zone-heartbeat'))) || baseZone;
   }, [cleanZones, displayZones, selectedZoneId, ambassadorInfo, trackingLinkInfo]);
@@ -398,12 +400,15 @@ function MegaEventRegistrationForm({
     if (!selectedZoneId && displayZones && displayZones.length > 0 && setSelectedZoneId) {
       const poolToUse = displayZones;
       const isHeartbeatAllowed = poolToUse.some(z => z.id === 'zone-heartbeat' || z.price === 999);
+      const isWarmHugAllowed = poolToUse.some(z => z.id === 'zone-warm-hug' || z.price === 1499);
       const isAmbassador = Boolean(ambassadorInfo || trackingLinkInfo);
-      const defaultZone = (isAmbassador && isHeartbeatAllowed)
-        ? poolToUse.find((z) => (z.id === 'zone-heartbeat' || z.price === 999) && (z.bookedCouples || 0) < (z.capacity || 9999))
-        : (poolToUse.find((z) => (z.id === 'zone-warm-hug' || z.price === 1499) && (z.bookedCouples || 0) < (z.capacity || 9999))
-            || poolToUse.find((z) => z.id !== 'zone-heartbeat' && (z.bookedCouples || 0) < (z.capacity || 9999))
-            || poolToUse[0]);
+      const publicDefault = poolToUse.find((z) => (z.id === 'zone-pure-love' || z.price === 2999) && (z.bookedCouples || 0) < (z.capacity || 9999))
+        || poolToUse.find((z) => z.id !== 'zone-heartbeat' && z.price !== 999 && z.id !== 'zone-warm-hug' && z.price !== 1499 && (z.bookedCouples || 0) < (z.capacity || 9999))
+        || poolToUse[0];
+      const ambassadorDefault = (isHeartbeatAllowed && poolToUse.find((z) => (z.id === 'zone-heartbeat' || z.price === 999) && (z.bookedCouples || 0) < (z.capacity || 9999)))
+        || (isWarmHugAllowed && poolToUse.find((z) => (z.id === 'zone-warm-hug' || z.price === 1499) && (z.bookedCouples || 0) < (z.capacity || 9999)))
+        || publicDefault;
+      const defaultZone = isAmbassador ? ambassadorDefault : publicDefault;
       if (defaultZone) setSelectedZoneId(defaultZone.id);
     }
     setStep('details');
@@ -617,8 +622,9 @@ function MegaEventRegistrationForm({
                 const isSelected = selectedZoneId === zone.id || (zone.id === 'zone-heartbeat' && selectedZoneId?.startsWith('zone-heartbeat'));
                 const isAmbassador = Boolean(ambassadorInfo || trackingLinkInfo);
                 const isHeartbeatZone = zone.id === 'zone-heartbeat' || zone.id.includes('heartbeat') || zone.price === 999;
-                const isPublicHeartbeatLocked = !isAmbassador && isHeartbeatZone;
-                const isFull = isPublicHeartbeatLocked || Boolean(zone.capacity && (zone.bookedCouples || 0) >= zone.capacity);
+                const isWarmHugZone = zone.id === 'zone-warm-hug' || zone.id.includes('warm-hug') || zone.price === 1499;
+                const isPublicTierLocked = !isAmbassador && (isHeartbeatZone || isWarmHugZone);
+                const isFull = isPublicTierLocked || Boolean(zone.capacity && (zone.bookedCouples || 0) >= zone.capacity);
 
                 const handleTierClick = () => {
                   if (isFull) return;
@@ -667,11 +673,11 @@ function MegaEventRegistrationForm({
                               </span>
                             </div>
                           )}
-                          {isPublicHeartbeatLocked && (
+                          {isPublicTierLocked && (
                             <div className="pl-7 mt-1">
                               <span className="text-[10px] font-extrabold text-rose-800 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md inline-flex items-center gap-1">
                                 <span>🔒</span>
-                                <span>Housefull / Team 100 Exclusive</span>
+                                <span>Housefull / Sold Out</span>
                               </span>
                             </div>
                           )}
@@ -737,7 +743,7 @@ function MegaEventRegistrationForm({
                             : 'bg-stone-100 text-stone-700 hover:bg-stone-200 cursor-pointer'
                         }`}
                       >
-                        {isPublicHeartbeatLocked
+                        {isPublicTierLocked
                           ? '🔒 Housefull / Sold Out'
                           : isFull
                           ? '🔒 Housefull'

@@ -158,7 +158,7 @@ export function IndoorStadiumMap({
 
   // Determine currently active tier key from selectedZoneId
   const activeTierKey = useMemo<CanonicalTier>(() => {
-    if (!selectedZoneId) return isAmbassador ? 'heartbeat' : 'warm-hug';
+    if (!selectedZoneId) return isAmbassador ? 'heartbeat' : 'pure-love';
     for (const [key, zone] of Object.entries(tierZoneMap)) {
       if (zone && zone.id === selectedZoneId) {
         return key as CanonicalTier;
@@ -170,7 +170,7 @@ export function IndoorStadiumMap({
     if (lowerId.includes('pure-love')) return 'pure-love';
     if (lowerId.includes('beloved')) return 'beloved';
     if (lowerId.includes('forever-love')) return 'forever-love';
-    return isAmbassador ? 'heartbeat' : 'warm-hug';
+    return isAmbassador ? 'heartbeat' : 'pure-love';
   }, [selectedZoneId, tierZoneMap, isAmbassador]);
 
   // Inspected tier for HUD details
@@ -181,7 +181,7 @@ export function IndoorStadiumMap({
   const handleSectorClick = (tierKey: CanonicalTier) => {
     const targetZone = tierZoneMap[tierKey];
     if (targetZone) {
-      const isLocked = !isAmbassador && tierKey === 'heartbeat';
+      const isLocked = !isAmbassador && (tierKey === 'heartbeat' || tierKey === 'warm-hug');
       const isFull = isLocked || Boolean(targetZone.capacity && (targetZone.bookedCouples || 0) >= targetZone.capacity);
       if (isFull) return;
       onSelectZone(targetZone.id);
@@ -193,7 +193,7 @@ export function IndoorStadiumMap({
     const isHovered = hoveredTier === tierKey;
     const config = TIER_CONFIGS[tierKey];
     const zone = tierZoneMap[tierKey];
-    const isLocked = !isAmbassador && tierKey === 'heartbeat';
+    const isLocked = !isAmbassador && (tierKey === 'heartbeat' || tierKey === 'warm-hug');
     const isFull = !zone || isLocked || Boolean(zone?.capacity && (zone?.bookedCouples || 0) >= (zone?.capacity || 0));
 
     return {
@@ -237,8 +237,8 @@ export function IndoorStadiumMap({
               <span className="text-xs sm:text-sm font-black text-stone-900 truncate">
                 {displayZone?.name || displayConfig.defaultName}
               </span>
-              <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${!displayZone ? 'bg-stone-100 text-stone-500 border-stone-200' : (!isAmbassador && displayTierKey === 'heartbeat' ? 'bg-rose-50 text-rose-800 border-rose-200' : `${displayConfig.badgeBg} ${displayConfig.badgeText} ${displayConfig.badgeBorder}`)}`}>
-                {!displayZone ? '🔒 Not Available in this Link' : (!isAmbassador && displayTierKey === 'heartbeat' ? '🔒 Housefull / Team 100 Exclusive' : (displayZone?.badge || displayConfig.defaultBadge))}
+              <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${!displayZone ? 'bg-stone-100 text-stone-500 border-stone-200' : (!isAmbassador && (displayTierKey === 'heartbeat' || displayTierKey === 'warm-hug') ? 'bg-rose-50 text-rose-800 border-rose-200' : `${displayConfig.badgeBg} ${displayConfig.badgeText} ${displayConfig.badgeBorder}`)}`}>
+                {!displayZone ? '🔒 Not Available in this Link' : (!isAmbassador && (displayTierKey === 'heartbeat' || displayTierKey === 'warm-hug') ? '🔒 Housefull / Sold Out' : (displayZone?.badge || displayConfig.defaultBadge))}
               </span>
             </div>
             <div className="text-[11px] text-stone-600 font-bold">
@@ -727,29 +727,40 @@ export function IndoorStadiumMap({
             const config = TIER_CONFIGS[key];
             const zone = tierZoneMap[key];
             const isSelected = activeTierKey === key;
+            const isLocked = !isAmbassador && (key === 'heartbeat' || key === 'warm-hug');
+            const isFull = !zone || isLocked || Boolean(zone?.capacity && (zone?.bookedCouples || 0) >= (zone?.capacity || 0));
 
             return (
               <button
                 key={key}
                 type="button"
+                disabled={isFull}
                 onClick={() => handleSectorClick(key)}
-                className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-2.5 ${
-                  isSelected
-                    ? 'bg-white border-stone-900 ring-2 ring-stone-900/10 shadow-xs'
-                    : 'bg-white border-stone-200 hover:border-stone-400'
+                className={`p-2.5 rounded-xl border text-left transition-all flex items-center gap-2.5 ${
+                  isFull
+                    ? 'bg-stone-100 border-stone-200 opacity-60 cursor-not-allowed'
+                    : isSelected
+                    ? 'bg-white border-stone-900 ring-2 ring-stone-900/10 shadow-xs cursor-pointer'
+                    : 'bg-white border-stone-200 hover:border-stone-400 cursor-pointer'
                 }`}
               >
                 <span
                   className="w-4 h-4 rounded-full flex-shrink-0 border border-black/10"
-                  style={{ backgroundColor: config.solidFill }}
+                  style={{ backgroundColor: isFull ? '#94A3B8' : config.solidFill }}
                 />
                 <div className="min-w-0">
-                  <span className="font-extrabold text-stone-900 block truncate text-[11px]">
+                  <span className={`font-extrabold block truncate text-[11px] ${isFull ? 'line-through text-stone-500' : 'text-stone-900'}`}>
                     {zone?.name || config.defaultName}
                   </span>
-                  <span className="text-[10px] text-stone-500 font-bold block">
-                    {zone ? `₹${zone.price.toLocaleString('en-IN')}` : 'Pass'}
-                  </span>
+                  {isFull ? (
+                    <span className="text-[9px] font-extrabold text-rose-700 bg-rose-50 px-1 py-0.2 rounded border border-rose-200 inline-block mt-0.5">
+                      Housefull
+                    </span>
+                  ) : (
+                    <span className="text-[10px] text-stone-500 font-bold block">
+                      {zone ? `₹${zone.price.toLocaleString('en-IN')}` : 'Pass'}
+                    </span>
+                  )}
                 </div>
               </button>
             );

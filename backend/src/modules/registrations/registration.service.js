@@ -693,7 +693,7 @@ export class RegistrationService {
       }
     }
 
-    // Public Housefull Policy: Heartbeat tier (₹999) is declared Housefull for public direct registrations,
+    // Public Housefull Policy: Heartbeat tier (₹999) and Warm Hug tier (₹1,499) are declared Housefull / Sold Out for public direct registrations,
     // and is available exclusively via Team 100 Ambassador referral links or Authorized Tracking Links.
     const isHeartbeatZone = selectedZone && (
       selectedZone.id === 'zone-heartbeat' ||
@@ -701,8 +701,14 @@ export class RegistrationService {
       selectedZone.name?.toLowerCase().includes('heartbeat') ||
       selectedZone.price === 999
     );
-    if (!teamMember && !trackingLink && isHeartbeatZone) {
-      throw new Error(`હાર્ટબીટ પાસ (₹999) સામાન્ય પબ્લિક રજીસ્ટ્રેશન માટે હાઉસફુલ છે. આ પાસ ફક્ત ટીમ 100 એમ્બેસેડર અથવા અધિકૃત ટ્રેકિંગ લિંક દ્વારા જ ઉપલબ્ધ છે. કૃપા કરીને અન્ય બેઠક શ્રેણી (₹1,499+) પસંદ કરો. (Heartbeat pass ₹999 is housefull for public registration. Available exclusively via Team 100 Ambassador or Tracking links).`);
+    const isWarmHugZone = selectedZone && (
+      selectedZone.id === 'zone-warm-hug' ||
+      selectedZone.id?.startsWith('zone-warm-hug') ||
+      selectedZone.name?.toLowerCase().includes('warm hug') ||
+      selectedZone.price === 1499
+    );
+    if (!teamMember && !trackingLink && (isHeartbeatZone || isWarmHugZone)) {
+      throw new Error(`હાર્ટબીટ (₹999) અને વૉર્મ હગ (₹1,499) પાસ સામાન્ય પબ્લિક રજીસ્ટ્રેશન માટે હાઉસફુલ / સોલ્ડ આઉટ છે. આ પાસ ફક્ત ટીમ 100 એમ્બેસેડર અથવા અધિકૃત ટ્રેકિંગ લિંક દ્વારા જ ઉપલબ્ધ છે. કૃપા કરીને અન્ય બેઠક શ્રેણી (પ્યોર લવ ₹2,999+) પસંદ કરો. (Heartbeat ₹999 and Warm Hug ₹1,499 passes are housefull / sold out for public registration. Available exclusively via Team 100 Ambassador or Tracking links. Please select Pure Love ₹2,999+).`);
     }
 
     // Option C: Quota-Guaranteed Auto-Allocation for Team 100 Cash Registrations

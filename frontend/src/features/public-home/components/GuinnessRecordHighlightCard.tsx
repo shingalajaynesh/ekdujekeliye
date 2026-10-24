@@ -14,6 +14,7 @@ import type { Program } from '../types';
 import { GuinnessCountdownTimer } from '../../../components/GuinnessCountdownTimer';
 import { WorldRecordSealIcon } from '../../../components/WorldRecordSealIcon';
 import { safeSessionStorage } from '../../../utils/safeStorage';
+import { resolveEventPricing } from '../utils/eventPricing';
 
 interface GuinnessRecordHighlightCardProps {
   event: Program;
@@ -37,13 +38,7 @@ export function GuinnessRecordHighlightCard({
     }
   };
 
-  const publicAvailableZones = event.zones && event.zones.length > 0
-    ? event.zones.filter((z) => !z.id.includes('heartbeat') && z.price !== 999)
-    : [];
-
-  const lowestPrice = publicAvailableZones.length > 0
-    ? Math.min(...publicAvailableZones.map((z) => z.price))
-    : (event.price && event.price !== 999 ? event.price : 1499);
+  const { startingPrice: lowestPrice } = resolveEventPricing(event);
 
   return (
     <div className="relative bg-white border-2 border-stone-200 rounded-2xl sm:rounded-3xl p-4 sm:p-7 md:p-9 shadow-md sm:shadow-lg shadow-stone-200/50 text-left transition-all hover:border-rose-300 hover:shadow-xl">

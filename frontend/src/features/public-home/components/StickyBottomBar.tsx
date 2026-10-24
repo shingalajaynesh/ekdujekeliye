@@ -3,6 +3,7 @@
 import React from 'react';
 import { TicketIcon } from '../../../components/Icons';
 import { Program } from '../types';
+import { resolveEventPricing } from '../utils/eventPricing';
 
 interface StickyBottomBarProps {
   showStickyBar: boolean;
@@ -17,13 +18,7 @@ export function StickyBottomBar({
 }: StickyBottomBarProps) {
   const targetProgram = programs.find((p) => p.isRecordAttempt || p.isGuinnessAttempt || p.isMegaEvent || p.slug === 'couple-seminar-25-october-2026') || programs[0];
 
-  const publicAvailableZones = targetProgram?.hasZones && targetProgram.zones
-    ? targetProgram.zones.filter((z) => !z.id.includes('heartbeat') && z.price !== 999)
-    : [];
-
-  const currentPrice = publicAvailableZones.length > 0
-    ? Math.min(...publicAvailableZones.map((z) => z.price))
-    : (targetProgram?.price && targetProgram.price !== 999 ? targetProgram.price : 1499);
+  const { startingPrice: currentPrice, isAllHousefull } = resolveEventPricing(targetProgram);
 
   return (
     <div
@@ -47,10 +42,15 @@ export function StickyBottomBar({
 
       <button
         onClick={scrollToEvents}
-        className="px-5 py-2.5 min-h-[42px] bg-gradient-to-r from-rose-600 via-rose-500 to-amber-600 hover:from-rose-700 hover:to-amber-700 active:scale-95 text-white font-extrabold text-xs uppercase tracking-wider rounded-xl transition-all shadow-lg shadow-rose-600/30 text-center inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+        disabled={isAllHousefull}
+        className={`px-5 py-2.5 min-h-[42px] font-extrabold text-xs uppercase tracking-wider rounded-xl transition-all text-center inline-flex items-center justify-center gap-2 whitespace-nowrap ${
+          isAllHousefull
+            ? 'bg-stone-300 text-stone-600 cursor-not-allowed shadow-none'
+            : 'bg-gradient-to-r from-rose-600 via-rose-500 to-amber-600 hover:from-rose-700 hover:to-amber-700 active:scale-95 text-white shadow-lg shadow-rose-600/30 cursor-pointer'
+        }`}
       >
-        <TicketIcon className="w-4 h-4 text-white flex-shrink-0" />
-        <span>Book Pass</span>
+        <TicketIcon className="w-4 h-4 flex-shrink-0" />
+        <span>{isAllHousefull ? 'Housefull' : 'Book Pass'}</span>
       </button>
     </div>
   );

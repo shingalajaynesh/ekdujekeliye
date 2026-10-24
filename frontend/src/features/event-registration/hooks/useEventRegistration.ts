@@ -214,16 +214,17 @@ export function useEventRegistration() {
 
   useEffect(() => {
     if (event?.hasZones && event.zones && event.zones.length > 0) {
-      // For general public visitors without referral, Heartbeat (₹999) is housefull.
-      // The default public tier is Warm Hug (₹1,499).
-      // For active ambassador or tracking link visitors, Heartbeat (₹999) remains active.
+      // For general public visitors without referral, Heartbeat (₹999) and Warm Hug (₹1,499) are housefull / sold out.
+      // The default public tier is Pure Love (₹2,999).
+      // For active ambassador or tracking link visitors, Heartbeat (₹999) and Warm Hug (₹1,499) remain active.
       const isAmbassadorAttendee = Boolean((referralCode && !ambassadorError) || trackingLinkInfo);
 
-      const publicDefaultZone = event.zones.find(z => z.id === 'zone-warm-hug' || z.price === 1499)
-        || event.zones.find(z => z.id !== 'zone-heartbeat' && z.price !== 999)
+      const publicDefaultZone = event.zones.find(z => z.id === 'zone-pure-love' || z.price === 2999)
+        || event.zones.find(z => z.id !== 'zone-heartbeat' && z.price !== 999 && z.id !== 'zone-warm-hug' && z.price !== 1499)
         || event.zones[0];
 
       const ambassadorDefaultZone = event.zones.find(z => z.id === 'zone-heartbeat' || z.id.includes('heartbeat') || z.price === 999)
+        || event.zones.find(z => z.id === 'zone-warm-hug' || z.price === 1499)
         || publicDefaultZone;
 
       const baseZone = isAmbassadorAttendee ? ambassadorDefaultZone : publicDefaultZone;
@@ -232,11 +233,13 @@ export function useEventRegistration() {
         const urlParams = new URLSearchParams(window.location.search);
         const tierParam = urlParams.get('tier');
         if (tierParam) {
-          const isHeartbeatParam = tierParam === 'zone-heartbeat' || tierParam.toLowerCase().includes('heartbeat');
-          // If public visitor has tier=zone-heartbeat in URL, ignore it since it is housefull for public
-          if (!isHeartbeatParam || isAmbassadorAttendee) {
+          const isClosedPublicParam = tierParam === 'zone-heartbeat' || tierParam.toLowerCase().includes('heartbeat') ||
+            tierParam === 'zone-warm-hug' || tierParam.toLowerCase().includes('warm-hug');
+          // If public visitor has tier=zone-heartbeat or zone-warm-hug in URL, ignore it since both are housefull for public
+          if (!isClosedPublicParam || isAmbassadorAttendee) {
             const match = event.zones.find(z => z.id === tierParam || z.id.replace(/-[cd]$/, '') === tierParam) ||
-              (tierParam.toLowerCase().includes('heartbeat') ? event.zones.find(z => z.id.includes('heartbeat')) : null);
+              (tierParam.toLowerCase().includes('heartbeat') ? event.zones.find(z => z.id.includes('heartbeat')) : null) ||
+              (tierParam.toLowerCase().includes('warm-hug') ? event.zones.find(z => z.id.includes('warm-hug')) : null);
             if (match) {
               if (selectedZoneId !== match.id) {
                 setSelectedZoneId(match.id);
@@ -250,8 +253,10 @@ export function useEventRegistration() {
       if (!selectedZoneId) {
         setSelectedZoneId(baseZone.id);
       } else {
-        // If currently selected zone is Heartbeat but user is public without ambassador, switch to public default (₹1499)
-        if (!isAmbassadorAttendee && (selectedZoneId === 'zone-heartbeat' || selectedZoneId.includes('heartbeat'))) {
+        // If currently selected zone is Heartbeat or Warm Hug but user is public without ambassador, switch to public default (Pure Love ₹2,999)
+        const isSelectedClosedPublic = selectedZoneId === 'zone-heartbeat' || selectedZoneId.includes('heartbeat') ||
+          selectedZoneId === 'zone-warm-hug' || selectedZoneId.includes('warm-hug');
+        if (!isAmbassadorAttendee && isSelectedClosedPublic) {
           setSelectedZoneId(publicDefaultZone.id);
           return;
         }
@@ -773,10 +778,11 @@ export function useEventRegistration() {
 
       // Ensure a valid zoneId is provided if the event has zones
       const isAmbassadorAttendee = Boolean(referralCode && !ambassadorError);
-      const publicDefaultZone = event.zones?.find(z => z.id === 'zone-warm-hug' || z.price === 1499)
-        || event.zones?.find(z => z.id !== 'zone-heartbeat' && z.price !== 999);
+      const publicDefaultZone = event.zones?.find(z => z.id === 'zone-pure-love' || z.price === 2999)
+        || event.zones?.find(z => z.id !== 'zone-heartbeat' && z.price !== 999 && z.id !== 'zone-warm-hug' && z.price !== 1499);
       const baseZone = (isAmbassadorAttendee
-        ? event.zones?.find(z => z.id === 'zone-heartbeat' || z.id.includes('heartbeat') || z.price === 999)
+        ? (event.zones?.find(z => z.id === 'zone-heartbeat' || z.id.includes('heartbeat') || z.price === 999) ||
+           event.zones?.find(z => z.id === 'zone-warm-hug' || z.price === 1499))
         : publicDefaultZone) || event.zones?.[0];
       const zoneToSend = selectedZoneId || baseZone?.id || '';
       if (zoneToSend) {
