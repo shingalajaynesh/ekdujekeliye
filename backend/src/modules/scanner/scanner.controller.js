@@ -1603,6 +1603,24 @@ export async function handleResetScannerAttendance(req, res) {
       ]
     });
 
+    // 3b. Reset Scanner Stations
+    const stationResult = await ScannerStation.updateMany(
+      {
+        $or: [
+          { eventId: { $in: eventIds } },
+          ...(event?.date ? [{ eventDate: event.date }] : [])
+        ]
+      },
+      {
+        $set: {
+          admittedCount: 0,
+          duplicateCount: 0,
+          lastScannedPassId: null,
+          lastActiveAt: null
+        }
+      }
+    );
+
     // 4. Invalidate Cache
     invalidateLiveAttendanceStatsCache();
 
@@ -1610,9 +1628,10 @@ export async function handleResetScannerAttendance(req, res) {
 
     return res.json({
       success: true,
-      message: 'Scanner attendance and scan records successfully reset.',
+      message: 'Scanner attendance, scanner stations, and scan records successfully reset.',
       registrationsReset: regResult.modifiedCount,
       passesReset: passResult.modifiedCount,
+      stationsReset: stationResult.modifiedCount,
       scansDeleted: scanResult.deletedCount,
       stats
     });
