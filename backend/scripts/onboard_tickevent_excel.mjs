@@ -1,15 +1,37 @@
-import { env } from '../src/config/env.js';
+import fs from 'fs';
+import path from 'path';
 import mongoose from 'mongoose';
 import crypto from 'crypto';
 import { execSync } from 'child_process';
-import { Event } from '../src/models/Event.js';
-import { Registration } from '../src/models/Registration.js';
-import { getNextSequence } from '../src/models/Counter.js';
-import { qrPassService } from '../src/modules/passes/qrPass.service.js';
+import { EventSchema } from '../src/models/Event.js';
+import { RegistrationSchema } from '../src/models/Registration.js';
+import { CounterSchema } from '../src/models/Counter.js';
+import { PassSchema } from '../src/models/Pass.js';
+import { signPassPayload } from '../src/modules/passes/qrPass.service.js';
 import { invitationCardService } from '../src/services/invitationCard.service.js';
 import { sendUtilityTemplate } from '../src/integrations/whatsapp/whatsapp.service.js';
-import { resolveModelsForEvent, getOct25Database } from '../src/db/megaEventDb.js';
 import { formatToDDMMYYYY } from '../src/utils/dateFormat.js';
+
+// Load candidate .env safely
+const candidatePaths = [
+  path.resolve(process.cwd(), '.env'),
+  path.resolve(process.cwd(), 'backend', '.env')
+];
+let envContent = '';
+for (const envPath of candidatePaths) {
+  if (fs.existsSync(envPath)) {
+    envContent = fs.readFileSync(envPath, 'utf-8');
+    break;
+  }
+}
+const env = {};
+envContent.split('\n').forEach(line => {
+  const trimmed = line.trim();
+  if (trimmed && !trimmed.startsWith('#') && trimmed.includes('=')) {
+    const idx = trimmed.indexOf('=');
+    env[trimmed.substring(0, idx).trim()] = trimmed.substring(idx + 1).trim();
+  }
+});
 
 const isProd = process.argv.includes('--prod');
 const isDryRun = process.argv.includes('--dry-run');
@@ -19,8 +41,8 @@ const defaultExcelPath = 'C:\\Users\\jayne\\Downloads\\Ek_Duje_Ke_Liye_Confirmed
 const fileArg = process.argv.find(a => a.startsWith('--file='));
 const excelPath = fileArg ? fileArg.split('=')[1] : defaultExcelPath;
 
-async function extractExcelRecords(path) {
-  const output = execSync(`python scripts/read_tickevent_excel.py "${path}"`, {
+async function extractExcelRecords(filePath) {
+  const output = execSync(`python scripts/read_tickevent_excel.py "${filePath}"`, {
     encoding: 'utf-8',
     maxBuffer: 15 * 1024 * 1024
   });
@@ -35,18 +57,30 @@ async function main() {
   console.log(`[Onboard TicketEvent] Excel File: ${excelPath}`);
   console.log('====================================================\n');
 
-  const mongoUri = isProd ? env.PROD_MONGO_URI : env.MONGO_URI;
+  const mongoUri = isProd ? (env.PROD_MONGO_URI || process.env.PROD_MONGO_URI) : (env.MONGO_URI || process.env.MONGO_URI);
   if (!mongoUri) {
     throw new Error('Database URI is not configured.');
   }
 
-  await mongoose.connect(mongoUri);
-  console.log('Connected to MongoDB.\n');
+  const conn = await mongoose.createConnection(mongoUri, { family: 4 }).asPromise();
+  console.log(`Connected to Cluster: ${conn.host}\n`);
+
+  const primaryDb = conn.useDb(isProd ? 'ekdujekeliye' : 'ekdujekeliye_test');
+  const octDb = conn.useDb(isProd ? 'ekdujekeliye_oct25' : 'ekdujekeliye_test_oct25');
+
+  console.log(`Primary Database: ${primaryDb.name}`);
+  console.log(`Dedicated Event Database: ${octDb.name}\n`);
+
+  const RegModel = octDb.model('Submission', RegistrationSchema);
+  const PriRegModel = primaryDb.model('Submission', RegistrationSchema);
+  const EventModel = octDb.model('Program', EventSchema);
+  const PriEventModel = primaryDb.model('Program', EventSchema);
+  const CounterModel = primaryDb.model('Counter', CounterSchema);
+  const PassModel = primaryDb.model('Pass', PassSchema);
+  const OctPassModel = octDb.model('Pass', PassSchema);
 
   const targetProgramId = 'prog-25oct-mega-seminar-2026';
-  const { Registration: RegModel, Event: EventModel } = resolveModelsForEvent(targetProgramId);
-
-  const event = await EventModel.findOne({ id: targetProgramId }).lean() || await Event.findOne({ id: targetProgramId }).lean();
+  const event = await EventModel.findOne({ id: targetProgramId }).lean() || await PriEventModel.findOne({ id: targetProgramId }).lean();
   if (!event) {
     throw new Error(`Target event ${targetProgramId} not found in database!`);
   }
@@ -77,8 +111,16 @@ async function main() {
 
     console.log(`[${i + 1}/${rawRecords.length}] Inspecting: ${husbandName} & ${wifeName} ${surname} (${cleanHPhone}) | Ticket: ${ticketNo} | Tier: ${tierName}`);
 
-    // Check duplicate
+    // Check duplicate in Oct25 DB or Primary DB
     const existing = await RegModel.findOne({
+      $or: [
+        { phoneNumber: cleanHPhone },
+        { 'husband.phone': cleanHPhone },
+        { externalTicketId: ticketNo },
+        { 'payment.paymentId': ticketNo }
+      ],
+      isDeleted: { $ne: true }
+    }).lean() || await PriRegModel.findOne({
       $or: [
         { phoneNumber: cleanHPhone },
         { 'husband.phone': cleanHPhone },
@@ -106,7 +148,7 @@ async function main() {
     let canonicalZoneName = 'Heartbeat';
     let gate = 'Gate C / Gate D';
     let tierCode = 'HB';
-    let padLength = 4;
+    let padLength = 3;
 
     const lowerTier = tierName.toLowerCase();
     if (lowerTier.includes('forever')) {
@@ -138,7 +180,7 @@ async function main() {
       canonicalZoneName = 'Heartbeat';
       gate = 'Gate C / Gate D';
       tierCode = 'HB';
-      padLength = 4;
+      padLength = 3;
     }
 
     if (isDryRun) {
@@ -154,14 +196,23 @@ async function main() {
       continue;
     }
 
-    // Generate unique Inquiry ID
+    // Generate unique Inquiry ID atomically using primary Counter collection
     const counterKey = `inquiryNumber_${event.id}_${tierCode}`;
     let inquiryId = '';
     for (let attempt = 0; attempt < 50; attempt++) {
-      const counterVal = await getNextSequence(counterKey);
+      const counterDoc = await CounterModel.findOneAndUpdate(
+        { $or: [{ _id: counterKey }, { name: counterKey }] },
+        {
+          $inc: { seq: 1 },
+          $set: { name: counterKey }
+        },
+        { returnDocument: 'after', upsert: true }
+      );
+      const counterVal = counterDoc.seq;
       const candidateId = `EKDL-${tierCode}-${String(counterVal).padStart(padLength, '0')}`;
-      const duplicate = await RegModel.findOne({ inquiryId: candidateId }).select('_id').lean();
-      if (!duplicate) {
+      const duplicateOct = await RegModel.findOne({ inquiryId: candidateId }).select('_id').lean();
+      const duplicatePri = await PriRegModel.findOne({ inquiryId: candidateId }).select('_id').lean();
+      if (!duplicateOct && !duplicatePri) {
         inquiryId = candidateId;
         break;
       }
@@ -232,34 +283,54 @@ async function main() {
 
     await regDoc.save();
 
-    // Mirror to Primary collection if needed
-    if (RegModel !== Registration) {
-      await Registration.findOneAndUpdate(
-        { inquiryId: regDoc.inquiryId },
-        { $set: regDoc.toObject ? regDoc.toObject() : { ...regDoc } },
-        { upsert: true, new: true }
-      ).catch(() => {});
-    }
+    // Mirror to Primary DB collection
+    await PriRegModel.findOneAndUpdate(
+      { inquiryId: regDoc.inquiryId },
+      { $set: regDoc.toObject ? regDoc.toObject() : { ...regDoc } },
+      { upsert: true, returnDocument: 'after' }
+    ).catch(err => console.warn(`   ⚠️ Primary mirror notice:`, err.message));
 
-    // Mirror to Oct25 database if configured
-    try {
-      const octDb = getOct25Database();
-      if (octDb && octDb.Registration && octDb.Registration !== RegModel) {
-        await octDb.Registration.findOneAndUpdate(
-          { inquiryId: regDoc.inquiryId },
-          { $set: regDoc.toObject ? regDoc.toObject() : { ...regDoc } },
-          { upsert: true, new: true }
-        ).catch(() => {});
-      }
-    } catch (e) {}
+    // Issue cryptographic pass in Primary DB (where scanners / passes live) and Oct DB
+    const passId = `EDKL-P-${crypto.randomBytes(7).toString('hex').toUpperCase()}`;
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    const passPayload = {
+      v: 1,
+      eventId: event.id,
+      passId,
+      version: 1,
+      issuedAt: nowSeconds,
+      keyId: 'edkl-k1'
+    };
+    const qrToken = signPassPayload(passPayload);
 
-    // Issue cryptographic pass
-    try {
-      await qrPassService.ensurePass(regDoc, event);
-      console.log(`   ✓ Pass generated: https://www.ekdujekeliye.in/pass/${inquiryId}`);
-    } catch (passErr) {
-      console.warn(`   ⚠️ Pass notice for ${inquiryId}:`, passErr.message);
-    }
+    const passData = {
+      passId,
+      eventId: event.id,
+      registrationId: regDoc._id,
+      inquiryId,
+      version: 1,
+      qrVersion: 1,
+      status: 'ACTIVE',
+      qrToken,
+      keyId: 'edkl-k1',
+      firstScannedAt: null,
+      firstScannedBy: null,
+      lastScannedAt: null,
+      scanCount: 0,
+      issuedAt: new Date()
+    };
+
+    await PassModel.findOneAndUpdate(
+      { inquiryId, eventId: event.id },
+      { $set: passData },
+      { upsert: true, returnDocument: 'after' }
+    );
+    await OctPassModel.findOneAndUpdate(
+      { inquiryId, eventId: event.id },
+      { $set: passData },
+      { upsert: true, returnDocument: 'after' }
+    );
+    console.log(`   ✓ Pass generated: https://www.ekdujekeliye.in/pass/${inquiryId}`);
 
     // Generate personalized invitation card
     let headerImageUrl = couplePhoto;
@@ -324,8 +395,8 @@ async function main() {
     Status: r.status
   })));
 
-  await mongoose.disconnect();
-  console.log('Database disconnected. Operation complete.');
+  await conn.close();
+  console.log('Database connection closed. Operation complete.');
 }
 
 main().catch(err => {

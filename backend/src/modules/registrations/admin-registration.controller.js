@@ -685,7 +685,7 @@ export const adminCreateRegistration = async (req, res) => {
       }
     }
 
-    const isPartner = ticketingPlatform === 'tickevent' || ticketingPlatform === 'fastticket';
+    const isPartner = ticketingPlatform === 'tickevent' || ticketingPlatform === 'fastticket' || ticketingPlatform === 'fastigo';
     const resolvedProvider = isPartner ? ticketingPlatform : (paymentProvider || 'manual');
     const isPaid = isPartner || paymentStatus === 'captured' || status === 'approved';
     const finalStatus = isPaid ? 'approved' : (status === 'rejected' ? 'rejected' : 'pending');

@@ -40,7 +40,7 @@ export const AddRegistrationModal: React.FC<AddRegistrationModalProps> = ({
     defaultProgramId || (programs.length > 0 ? programs[0].id : 'prog-25oct-mega-seminar-2026')
   );
   const [selectedZoneId, setSelectedZoneId] = useState<string>('zone-heartbeat');
-  const [ticketingPlatform, setTicketingPlatform] = useState<'direct' | 'tickevent' | 'fastticket'>('direct');
+  const [ticketingPlatform, setTicketingPlatform] = useState<'direct' | 'tickevent' | 'fastticket' | 'fastigo'>('direct');
   const [externalOrderId, setExternalOrderId] = useState('');
   const [externalTicketId, setExternalTicketId] = useState('');
   const [husbandEmail, setHusbandEmail] = useState('');
@@ -112,7 +112,7 @@ export const AddRegistrationModal: React.FC<AddRegistrationModalProps> = ({
     }
 
     try {
-      const isPartner = ticketingPlatform === 'tickevent' || ticketingPlatform === 'fastticket';
+      const isPartner = ticketingPlatform === 'tickevent' || ticketingPlatform === 'fastticket' || ticketingPlatform === 'fastigo';
       const effectivePaymentStatus = isPartner ? 'captured' : paymentStatus;
 
       const formData = new FormData();
@@ -395,13 +395,13 @@ https://www.ekdujekeliye.in/invitation/${createdResult.inquiryId}
                 <label className="block text-xs font-black text-slate-700 mb-1.5">
                   Registration Source / Ticketing Platform *
                 </label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-4 gap-2">
                   <button
                     type="button"
                     onClick={() => {
                       setTicketingPlatform('direct');
                     }}
-                    className={`py-2 px-3 rounded-xl border text-center font-bold text-xs cursor-pointer transition-all ${
+                    className={`py-2 px-2.5 rounded-xl border text-center font-bold text-xs cursor-pointer transition-all ${
                       ticketingPlatform === 'direct'
                         ? 'border-rose-600 bg-rose-50 text-rose-800 ring-2 ring-rose-500/20'
                         : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
@@ -415,7 +415,7 @@ https://www.ekdujekeliye.in/invitation/${createdResult.inquiryId}
                       setTicketingPlatform('tickevent');
                       setPaymentStatus('captured');
                     }}
-                    className={`py-2 px-3 rounded-xl border text-center font-bold text-xs cursor-pointer transition-all ${
+                    className={`py-2 px-2.5 rounded-xl border text-center font-bold text-xs cursor-pointer transition-all ${
                       ticketingPlatform === 'tickevent'
                         ? 'border-indigo-600 bg-indigo-50 text-indigo-900 ring-2 ring-indigo-500/20'
                         : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
@@ -429,13 +429,27 @@ https://www.ekdujekeliye.in/invitation/${createdResult.inquiryId}
                       setTicketingPlatform('fastticket');
                       setPaymentStatus('captured');
                     }}
-                    className={`py-2 px-3 rounded-xl border text-center font-bold text-xs cursor-pointer transition-all ${
+                    className={`py-2 px-2.5 rounded-xl border text-center font-bold text-xs cursor-pointer transition-all ${
                       ticketingPlatform === 'fastticket'
                         ? 'border-cyan-600 bg-cyan-50 text-cyan-900 ring-2 ring-cyan-500/20'
                         : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                     }`}
                   >
                     FastTicket
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTicketingPlatform('fastigo');
+                      setPaymentStatus('captured');
+                    }}
+                    className={`py-2 px-2.5 rounded-xl border text-center font-bold text-xs cursor-pointer transition-all ${
+                      ticketingPlatform === 'fastigo'
+                        ? 'border-emerald-600 bg-emerald-50 text-emerald-900 ring-2 ring-emerald-500/20'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    Fastigo
                   </button>
                 </div>
               </div>
@@ -445,7 +459,7 @@ https://www.ekdujekeliye.in/invitation/${createdResult.inquiryId}
                 <div className="p-3 bg-indigo-50/60 border border-indigo-200 rounded-xl space-y-2.5">
                   <div className="flex items-center gap-1.5 text-indigo-900 text-[11px] font-black">
                     <SparklesIcon className="w-3.5 h-3.5 text-indigo-600" />
-                    <span>External Partner ({ticketingPlatform === 'tickevent' ? 'TicketEvent' : 'FastTicket'}) Verified Order</span>
+                    <span>External Partner ({ticketingPlatform === 'tickevent' ? 'TicketEvent' : (ticketingPlatform === 'fastticket' ? 'FastTicket' : 'Fastigo')}) Verified Order</span>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
@@ -657,7 +671,7 @@ https://www.ekdujekeliye.in/invitation/${createdResult.inquiryId}
                   <div className="p-3 rounded-xl border border-emerald-300 bg-emerald-50 flex items-center justify-between">
                     <div>
                       <span className="text-xs font-black text-emerald-900 block">
-                        ● Paid Externally ({ticketingPlatform === 'tickevent' ? 'TicketEvent' : 'FastTicket'})
+                        ● Paid Externally ({ticketingPlatform === 'tickevent' ? 'TicketEvent' : (ticketingPlatform === 'fastticket' ? 'FastTicket' : 'Fastigo')})
                       </span>
                       <span className="text-[10px] text-emerald-700">
                         Payment was captured on external platform. Pass will be issued immediately.

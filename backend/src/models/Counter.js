@@ -9,6 +9,7 @@ const CounterSchema = new mongoose.Schema({
   autoIndex: false
 });
 
+export { CounterSchema };
 export const Counter = mongoose.models.Counter || mongoose.model('Counter', CounterSchema);
 
 export const getNextSequence = async (name) => {

@@ -51,6 +51,8 @@ const PassSchema = new mongoose.Schema({
   firstScannedBy: {
     deviceId: { type: String },
     operatorUserId: { type: String },
+    gate: { type: String },
+    override: { type: Boolean, default: false },
     mode: { type: String, enum: ['ONLINE', 'OFFLINE_SYNC'] }
   },
   lastScannedAt: {
@@ -80,4 +82,5 @@ PassSchema.index({ eventId: 1, status: 1 });
 PassSchema.index({ eventId: 1, firstScannedAt: 1, status: 1 });
 PassSchema.index({ eventId: 1, lastScannedAt: -1 });
 
+export { PassSchema };
 export const Pass = mongoose.models.Pass || mongoose.model('Pass', PassSchema);

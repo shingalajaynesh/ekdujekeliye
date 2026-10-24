@@ -1114,9 +1114,9 @@ export const submitFreeSeatRegistration = async (req, res) => {
       mediaProvider: r2MediaData ? 'R2' : 'CLOUDINARY',
       ...(r2MediaData ? { r2Media: r2MediaData } : {}),
       status: 'approved',
-      ticketingPlatform: link.code === 'tickevent' ? 'tickevent' : (link.code === 'fastticket' ? 'fastticket' : null),
+      ticketingPlatform: link.code === 'tickevent' ? 'tickevent' : (link.code === 'fastticket' ? 'fastticket' : (link.code === 'fastigo' ? 'fastigo' : null)),
       payment: {
-        provider: link.code === 'tickevent' ? 'tickevent' : (link.code === 'fastticket' ? 'fastticket' : 'free_complimentary'),
+        provider: link.code === 'tickevent' ? 'tickevent' : (link.code === 'fastticket' ? 'fastticket' : (link.code === 'fastigo' ? 'fastigo' : 'free_complimentary')),
         status: 'captured',
         amount: 0,
         currency: 'INR',
