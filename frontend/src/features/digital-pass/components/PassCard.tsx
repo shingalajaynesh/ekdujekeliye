@@ -10,7 +10,8 @@ import {
   CalendarIcon,
   ClockIcon,
   MapPinIcon,
-  SparklesIcon
+  SparklesIcon,
+  AlertTriangleIcon
 } from '../../../components/Icons';
 
 interface PassCardProps {
@@ -18,27 +19,151 @@ interface PassCardProps {
   qrDataUrl: string;
 }
 
-function LiveSecurityWatermark() {
-  const [timeStr, setTimeStr] = React.useState<string>('');
+function usePassSecurityStatus(pass: PassData) {
+  const [now, setNow] = React.useState<number>(() => Date.now());
 
   React.useEffect(() => {
-    const updateTime = () => {
-      const now = new Date();
-      setTimeStr(
-        new Intl.DateTimeFormat('en-IN', {
-          timeZone: 'Asia/Kolkata',
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-          hour12: true
-        }).format(now)
-      );
-    };
-    updateTime();
-    const interval = setInterval(updateTime, 1000);
+    const interval = setInterval(() => {
+      setNow(Date.now());
+    }, 1000);
     return () => clearInterval(interval);
   }, []);
 
+  const isScanned = Boolean(
+    pass.isScanned ||
+    pass.scannedAt ||
+    pass.firstScannedAt ||
+    pass.status === 'USED' ||
+    pass.attendance === 'present' ||
+    pass.attendance === 'PRESENT'
+  );
+
+  const scannedAtRaw = pass.scannedAt || pass.firstScannedAt;
+  const scannedTimeMs = scannedAtRaw ? new Date(scannedAtRaw).getTime() : 0;
+  const elapsedSeconds = scannedTimeMs > 0 ? Math.max(0, Math.floor((now - scannedTimeMs) / 1000)) : 0;
+
+  // Live IST ticking clock for unscanned passes
+  const liveClockStr = new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: true
+  }).format(new Date(now));
+
+  // Full admitted time (e.g., 08:35:12 PM)
+  const admittedTimeStr = scannedTimeMs > 0
+    ? new Intl.DateTimeFormat('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: true
+      }).format(new Date(scannedTimeMs))
+    : '';
+
+  // Short admitted time (e.g., 8:35 PM)
+  const admittedTimeShort = scannedTimeMs > 0
+    ? new Intl.DateTimeFormat('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true
+      }).format(new Date(scannedTimeMs))
+    : '';
+
+  // Elapsed string
+  let elapsedLabel = '';
+  if (elapsedSeconds < 60) {
+    elapsedLabel = `${elapsedSeconds}s ago`;
+  } else if (elapsedSeconds < 3600) {
+    const mins = Math.floor(elapsedSeconds / 60);
+    const secs = elapsedSeconds % 60;
+    elapsedLabel = `${mins}m ${secs}s ago`;
+  } else {
+    const hrs = Math.floor(elapsedSeconds / 3600);
+    const mins = Math.floor((elapsedSeconds % 3600) / 60);
+    elapsedLabel = `${hrs}h ${mins}m ago`;
+  }
+
+  const scanCount = pass.scanCount || (isScanned ? 1 : 0);
+  // Yellow/Amber timer: recently scanned (< 600s / 10 mins) AND first scan
+  // Red alert timer: >= 600s (10+ mins) OR scanCount > 1
+  const isRecentScan = isScanned && elapsedSeconds < 600 && scanCount <= 1;
+  const isExpiredOrDuplicate = isScanned && !isRecentScan;
+
+  return {
+    isScanned,
+    isRecentScan,
+    isExpiredOrDuplicate,
+    elapsedSeconds,
+    elapsedLabel,
+    liveClockStr,
+    admittedTimeStr,
+    admittedTimeShort,
+    scanCount,
+    gate: pass.scannedGate || pass.gate || 'Gate'
+  };
+}
+
+function LiveSecurityWatermark({ pass }: { pass: PassData }) {
+  const status = usePassSecurityStatus(pass);
+
+  // 1. RED ALERT STATE: Pass already used (> 10m ago or re-scanned)
+  if (status.isExpiredOrDuplicate) {
+    return (
+      <div className="w-full bg-gradient-to-r from-rose-50 via-red-50 to-rose-100 border-2 border-rose-500 rounded-xl px-3 py-2 flex flex-col gap-1.5 shadow-sm mb-3 text-left">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-1.5">
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-500 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-600"></span>
+            </span>
+            <span className="text-[10px] font-black uppercase tracking-wider text-rose-950">
+              ⛔ PASS ALREADY USED {status.scanCount > 1 ? `(${status.scanCount}X)` : ''}
+            </span>
+          </div>
+          <div className="flex items-center gap-1 font-mono text-[11px] font-black text-white bg-rose-600 px-2 py-0.5 rounded-md border border-rose-700 shadow-2xs">
+            <ClockIcon className="w-3 h-3 text-white" />
+            <span>{status.elapsedLabel}</span>
+          </div>
+        </div>
+        <div className="flex items-center justify-between text-[9px] font-bold text-rose-800 border-t border-rose-200/80 pt-1">
+          <span>Admitted at {status.admittedTimeStr || status.admittedTimeShort}</span>
+          <span className="uppercase tracking-wider text-rose-700">Do Not Re-Admit</span>
+        </div>
+      </div>
+    );
+  }
+
+  // 2. YELLOW / AMBER STATE: Recently admitted (< 10 mins ago)
+  if (status.isRecentScan) {
+    return (
+      <div className="w-full bg-gradient-to-r from-amber-50 via-yellow-50 to-amber-100 border-2 border-amber-400 rounded-xl px-3 py-2 flex flex-col gap-1.5 shadow-sm mb-3 text-left">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-1.5">
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500"></span>
+            </span>
+            <span className="text-[10px] font-black uppercase tracking-wider text-amber-950">
+              ✓ GATE ENTRY COMPLETED
+            </span>
+          </div>
+          <div className="flex items-center gap-1 font-mono text-[11px] font-black text-amber-950 bg-amber-300/90 px-2 py-0.5 rounded-md border border-amber-400 shadow-2xs">
+            <ClockIcon className="w-3 h-3 text-amber-800" />
+            <span>{status.elapsedLabel}</span>
+          </div>
+        </div>
+        <div className="flex items-center justify-between text-[9px] font-bold text-amber-900 border-t border-amber-200/80 pt-1">
+          <span>Admitted at {status.admittedTimeStr || status.admittedTimeShort}</span>
+          <span className="uppercase tracking-wider text-amber-800">Gate {status.gate}</span>
+        </div>
+      </div>
+    );
+  }
+
+  // 3. GREEN STATE: Unscanned live official pass
   return (
     <div className="w-full bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 border border-emerald-300/80 rounded-xl px-3 py-1.5 flex items-center justify-between shadow-xs mb-3">
       <div className="flex items-center gap-1.5">
@@ -52,8 +177,66 @@ function LiveSecurityWatermark() {
       </div>
       <div className="flex items-center gap-1 font-mono text-[11px] font-black text-emerald-800 bg-white px-2 py-0.5 rounded-md border border-emerald-200 shadow-2xs">
         <ClockIcon className="w-3 h-3 text-emerald-600" />
-        <span>{timeStr || 'LIVE SECURE'}</span>
+        <span>{status.liveClockStr || 'LIVE SECURE'}</span>
       </div>
+    </div>
+  );
+}
+
+function LuxuryPassStatusPill({ pass }: { pass: PassData }) {
+  const status = usePassSecurityStatus(pass);
+
+  if (status.isExpiredOrDuplicate) {
+    return (
+      <div className="mt-3.5 inline-flex items-center gap-1.5 bg-gradient-to-r from-rose-600 via-red-600 to-rose-700 text-white px-3.5 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border border-rose-400 shadow-md animate-pulse">
+        <AlertTriangleIcon className="w-3.5 h-3.5 text-white flex-shrink-0" />
+        <span>⛔ Pass Already Used &bull; {status.admittedTimeShort || 'Scanned'}</span>
+      </div>
+    );
+  }
+
+  if (status.isRecentScan) {
+    return (
+      <div className="mt-3.5 inline-flex items-center gap-1.5 bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-stone-950 px-3.5 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border border-amber-300 shadow-md">
+        <CheckCircleIcon className="w-3.5 h-3.5 text-stone-950 flex-shrink-0" />
+        <span>✓ Gate Admitted &bull; {status.admittedTimeShort} ({status.elapsedLabel})</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-3.5 inline-flex items-center gap-1.5 bg-emerald-600/90 text-white px-3.5 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border border-emerald-400/40 shadow-xs">
+      <CheckCircleIcon className="w-3.5 h-3.5 text-white flex-shrink-0" />
+      <span>Official Admission Confirmed</span>
+    </div>
+  );
+}
+
+function ClassicPassStatusPill({ pass }: { pass: PassData }) {
+  const status = usePassSecurityStatus(pass);
+
+  if (status.isExpiredOrDuplicate) {
+    return (
+      <div className="inline-flex items-center gap-1.5 bg-gradient-to-r from-rose-600 via-red-600 to-rose-700 text-white px-3.5 py-1 rounded-full text-[11px] font-black tracking-wide uppercase shadow-md border border-rose-400 animate-pulse">
+        <AlertTriangleIcon className="w-3.5 h-3.5 text-white flex-shrink-0" />
+        <span>⛔ PASS ALREADY USED &bull; {status.admittedTimeShort || 'SCANNED'}</span>
+      </div>
+    );
+  }
+
+  if (status.isRecentScan) {
+    return (
+      <div className="inline-flex items-center gap-1.5 bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-stone-950 px-3.5 py-1 rounded-full text-[11px] font-black tracking-wide uppercase shadow-md border border-amber-300">
+        <CheckCircleIcon className="w-3.5 h-3.5 text-stone-950 flex-shrink-0" />
+        <span>✓ GATE ADMITTED &bull; {status.admittedTimeShort} ({status.elapsedLabel})</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="inline-flex items-center gap-1 bg-emerald-500 text-white px-3 py-1 rounded-full text-[11px] font-extrabold tracking-wide uppercase shadow-xs">
+      <CheckCircleIcon className="w-3.5 h-3.5 text-white flex-shrink-0" />
+      <span>ENTRY APPROVED</span>
     </div>
   );
 }
@@ -109,10 +292,7 @@ function LuxuryEventTicketStub({ pass, qrDataUrl }: PassCardProps) {
         </p>
 
         {/* Status Confirmation Pill */}
-        <div className="mt-3.5 inline-flex items-center gap-1.5 bg-emerald-600/90 text-white px-3.5 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border border-emerald-400/40 shadow-xs">
-          <CheckCircleIcon className="w-3.5 h-3.5 text-white" />
-          <span>Official Admission Confirmed</span>
-        </div>
+        <LuxuryPassStatusPill pass={pass} />
       </div>
 
       {/* Decorative Category Metallic Foil Trim Bar */}
@@ -226,7 +406,7 @@ function LuxuryEventTicketStub({ pass, qrDataUrl }: PassCardProps) {
         {/* Scannable Gate Check-in QR Code Card */}
         <div className="bg-white p-4 rounded-2xl border border-stone-200/90 shadow-sm flex flex-col items-center text-center">
           {/* Live Dynamic Security Watermark to Prevent Shared Screenshot Fraud */}
-          <LiveSecurityWatermark />
+          <LiveSecurityWatermark pass={pass} />
 
           {qrDataUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -297,10 +477,7 @@ function ClassicPassCard({ pass, qrDataUrl }: PassCardProps) {
 
         {/* Top Status Banner */}
         <div className="flex items-center justify-center gap-2 mt-3">
-          <div className="inline-flex items-center gap-1 bg-emerald-500 text-white px-3 py-1 rounded-full text-[11px] font-extrabold tracking-wide uppercase shadow-xs">
-            <CheckCircleIcon className="w-3.5 h-3.5" />
-            <span>ENTRY APPROVED</span>
-          </div>
+          <ClassicPassStatusPill pass={pass} />
         </div>
       </div>
 
@@ -359,6 +536,8 @@ function ClassicPassCard({ pass, qrDataUrl }: PassCardProps) {
 
         {/* Large, Reliable Gate QR Code */}
         <div className="bg-white p-3.5 rounded-2xl border-2 border-stone-900/10 shadow-sm flex flex-col items-center w-full">
+          {/* Live Dynamic Security Watermark */}
+          <LiveSecurityWatermark pass={pass} />
           {qrDataUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img

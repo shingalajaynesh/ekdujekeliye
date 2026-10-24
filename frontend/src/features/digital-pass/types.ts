@@ -22,6 +22,14 @@ export interface PassData {
   recordTitle?: string;
   isGuinnessAttempt?: boolean;
   issuedAt?: string;
+  isScanned?: boolean;
+  attendance?: string;
+  scannedAt?: string | null;
+  firstScannedAt?: string | null;
+  lastScannedAt?: string | null;
+  scannedGate?: string | null;
+  scannedStation?: string | number | null;
+  scanCount?: number;
 }
 
 export interface UpgradeOption {

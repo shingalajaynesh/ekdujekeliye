@@ -395,7 +395,9 @@ export async function getPassDetails(req, res) {
       } catch (_) {}
     }
 
-    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
 
     // Resolve zone / tier information if present
     const zoneObj = event?.zones?.find(z => z.id === submission.zoneId);
@@ -404,6 +406,18 @@ export async function getPassDetails(req, res) {
     const zoneBadge = zoneObj?.badge || null;
     const zoneGate = submission.assignedGate || submission.gate || zoneObj?.gate || null;
     const amenities = zoneObj?.amenities || [];
+
+    // Real-time scan verification details
+    const isScanned = Boolean(
+      pass.firstScannedAt ||
+      pass.status === 'USED' ||
+      submission.attendance === 'present' ||
+      submission.attendance === 'PRESENT'
+    );
+    const scannedAtDate = pass.firstScannedAt || submission.attendanceAt || submission.attendedAt || null;
+    const scannedAt = scannedAtDate ? new Date(scannedAtDate).toISOString() : null;
+    const scannedGate = pass.firstScannedBy?.gate || submission.assignedGate || submission.gate || zoneGate || null;
+    const scanCount = pass.scanCount || (isScanned ? 1 : 0);
 
     return res.json({
       sessionToken: issuedSessionToken || undefined,
@@ -433,7 +447,16 @@ export async function getPassDetails(req, res) {
       isRecordAttempt: Boolean(event?.isRecordAttempt || event?.isGuinnessAttempt),
       recordTitle: event?.recordTitle || 'World Record Attempt',
       isGuinnessAttempt: Boolean(event?.isRecordAttempt || event?.isGuinnessAttempt),
-      issuedAt: pass.issuedAt
+      issuedAt: pass.issuedAt,
+      // Real-time gate scan verification fields
+      isScanned,
+      attendance: submission.attendance || (isScanned ? 'present' : 'absent'),
+      scannedAt,
+      firstScannedAt: scannedAt,
+      lastScannedAt: pass.lastScannedAt ? new Date(pass.lastScannedAt).toISOString() : null,
+      scannedGate,
+      scannedStation: pass.firstScannedBy?.stationNumber || null,
+      scanCount
     });
   } catch (err) {
     console.error('[Pass Controller] Error fetching pass details:', err);

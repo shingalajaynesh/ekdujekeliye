@@ -60,14 +60,14 @@ export function useDigitalPass() {
     }
   }, [pass?.qrToken, qrDataUrl]);
 
-  const loadPass = useCallback(async () => {
+  const loadPass = useCallback(async (isSilent = false) => {
     if (!inquiryId) return;
 
     try {
-      if (!pass) {
-        setLoading(true);
+      if (!isSilent) {
+        setLoading((prev) => (!pass ? true : prev));
+        setError(null);
       }
-      setError(null);
 
       const searchParams = typeof window !== 'undefined' ? window.location.search : '';
 
@@ -92,37 +92,60 @@ export function useDigitalPass() {
 
       const res = await fetch(`${API_BASE_URL}/api/passes/${encodeURIComponent(inquiryId)}${searchParams}`, {
         headers,
-        credentials: 'include'
+        credentials: 'include',
+        cache: 'no-store'
       });
       const data = await res.json();
 
       if (res.status === 401 && data.requiresAuth) {
-        if (storedToken) {
-          safeLocalStorage.removeItem('edkl_attendee_token');
+        if (!isSilent) {
+          if (storedToken) {
+            safeLocalStorage.removeItem('edkl_attendee_token');
+          }
+          router.replace(`/login?redirect=${encodeURIComponent(window.location.pathname + searchParams)}`);
         }
-        router.replace(`/login?redirect=${encodeURIComponent(window.location.pathname + searchParams)}`);
         return;
       }
 
       // If payment is pending, redirect smoothly to payment completion rather than looping or showing an error
       if (res.status === 403 && (data.requiresPayment || data.status === 'pending' || (data.error && data.error.includes('Payment')))) {
-        const targetPaymentUrl = data.paymentUrl || `/payment/${encodeURIComponent(inquiryId)}`;
-        router.replace(targetPaymentUrl);
+        if (!isSilent) {
+          const targetPaymentUrl = data.paymentUrl || `/payment/${encodeURIComponent(inquiryId)}`;
+          router.replace(targetPaymentUrl);
+        }
         return;
       }
 
       if (!res.ok) {
-        throw new Error(data.error || 'Unable to load digital entry pass.');
+        if (!isSilent) {
+          throw new Error(data.error || 'Unable to load digital entry pass.');
+        }
+        return;
       }
 
-      setPass(data);
-      safeLocalStorage.setItem(`edkl_pass_${(data.inquiryId || inquiryId).toLowerCase()}`, JSON.stringify(data));
-      trackViewPass({
-        inquiry_id: data.inquiryId || inquiryId,
-        event_id: data.programId || data.eventId,
-        event_name: data.programName || data.eventName,
-        ticket_tier: data.zoneName || data.tier
+      setPass((prevPass) => {
+        if (
+          prevPass &&
+          prevPass.isScanned === data.isScanned &&
+          prevPass.scannedAt === data.scannedAt &&
+          prevPass.scanCount === data.scanCount &&
+          prevPass.status === data.status &&
+          prevPass.gate === data.gate
+        ) {
+          return prevPass;
+        }
+        return data;
       });
+
+      safeLocalStorage.setItem(`edkl_pass_${(data.inquiryId || inquiryId).toLowerCase()}`, JSON.stringify(data));
+      if (!isSilent) {
+        trackViewPass({
+          inquiry_id: data.inquiryId || inquiryId,
+          event_id: data.programId || data.eventId,
+          event_name: data.programName || data.eventName,
+          ticket_tier: data.zoneName || data.tier
+        });
+      }
 
       // Save returned session token so invitation card, quizzes, and gallery open seamlessly!
       if (data.sessionToken) {
@@ -131,7 +154,7 @@ export function useDigitalPass() {
 
       // Generate high-resolution, high-contrast QR Code data URL
       if (data.qrToken) {
-        const url = await QRCode.toDataURL(data.qrToken, {
+        QRCode.toDataURL(data.qrToken, {
           width: 480,
           margin: 2,
           color: {
@@ -139,22 +162,52 @@ export function useDigitalPass() {
             light: '#ffffff'
           },
           errorCorrectionLevel: 'M'
-        });
-        setQrDataUrl(url);
+        }).then((url) => {
+          setQrDataUrl((prev) => (prev === url ? prev : url));
+        }).catch(() => {});
       }
     } catch (err: any) {
       // If network fails (e.g. offline on 4G in stadium), preserve previously cached pass seamlessly
-      if (!pass) {
+      if (!isSilent && !pass) {
         setError(err.message || 'Failed to load pass.');
       }
     } finally {
-      setLoading(false);
+      if (!isSilent) {
+        setLoading(false);
+      }
     }
-  }, [inquiryId, router]);
+  }, [inquiryId, router, pass]);
 
+  // Initial load
   useEffect(() => {
-    loadPass();
+    loadPass(false);
   }, [loadPass]);
+
+  // Real-time admission auto-refresh: Polls every 3.5s so when scanned at gate entrance,
+  // the pass instantaneously transitions from green live clock to yellow/red admitted timer!
+  useEffect(() => {
+    if (!inquiryId) return;
+
+    const pollTimer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      loadPass(true);
+    }, 3500);
+
+    const handleVisibilityOrFocus = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        loadPass(true);
+      }
+    };
+
+    window.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    window.addEventListener('focus', handleVisibilityOrFocus);
+
+    return () => {
+      clearInterval(pollTimer);
+      window.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+    };
+  }, [inquiryId, loadPass]);
 
   /**
    * Helper to trigger direct browser file download using Blob URL or string
