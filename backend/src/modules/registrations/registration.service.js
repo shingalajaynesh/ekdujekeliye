@@ -1035,6 +1035,22 @@ export class RegistrationService {
       }
     }
 
+    if (!submission) {
+      try {
+        submission = await getOct25Database('ekdujekeliye_oct25').Registration.findOne({
+          $or: [
+            { inquiryId: formattedId },
+            { inquiryId: formattedId.toUpperCase() },
+            { previousInquiryId: formattedId },
+            { previousInquiryId: formattedId.toUpperCase() }
+          ],
+          isDeleted: { $ne: true }
+        }).lean();
+      } catch {
+        submission = null;
+      }
+    }
+
     if (!submission) return null;
 
     let program = null;

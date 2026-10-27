@@ -237,6 +237,14 @@ export class EventService {
       event = await Event.findOne({ $or: orConditions }).lean();
     }
 
+    if (!event) {
+      try {
+        event = await getOct25Database('ekdujekeliye_oct25').Event.findOne({ $or: orConditions }).lean();
+      } catch {
+        event = null;
+      }
+    }
+
     if (!event && !isOct25Query) {
       try {
         event = await getOct25Database().Event.findOne({ $or: orConditions }).lean();

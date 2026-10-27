@@ -20,9 +20,9 @@ The authoritative 6 tiers for the 25 October 2026 seminar are strictly:
 | `zone-pure-love` | `Pure Love` | ₹2,999 | 624 | Gate C1 - C2 | Open for all |
 | `zone-warm-hug` | `Warm Hug` | ₹1,499 | 930 | Gate C / Gate D | **100% HOUSEFULL** (Locked for all links) |
 | `zone-heartbeat` | `Heartbeat` | ₹999 | 889 | Gate C / Gate D | **Exclusively open for YARITU** (Housefull for all other links) |
-| `zone-vvip-guest` | `Special VVIP Guest (સ્પેશિયલ VVIP ગેસ્ટ)` | ₹0 | 45 | Gate B | **100% HOUSEFULL** (Locked for all links) |
+| `zone-vvip-guest` | `Special VVIP Guest (સ્પેશિયલ VVIP ગેસ્ટ)` | ₹0 | 48 | Gate B | **100% HOUSEFULL** (Locked for all links) |
 
-**Total Grand Capacity**: 200 + 200 + 624 + 930 + 889 + 45 = **2,888 couples** (Dynamic Hall Capacity).
+**Total Grand Capacity**: 200 + 200 + 624 + 930 + 889 + 48 = **2,891 couples** (Dynamic Hall Capacity).
 
 ---
 

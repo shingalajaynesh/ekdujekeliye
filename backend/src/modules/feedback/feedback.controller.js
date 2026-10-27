@@ -5,6 +5,42 @@ import { Registration } from '../../models/Registration.js';
 import { Pass } from '../../models/Pass.js';
 import { Event } from '../../models/Event.js';
 import { eventService } from '../events/event.service.js';
+import { getOct25Database } from '../../db/megaEventDb.js';
+
+/**
+ * Cross-database lookup for registration by inquiryId or customerToken
+ */
+async function findRegistrationByTokenOrInquiry(rawClean) {
+  if (!rawClean) return null;
+  const upper = rawClean.toUpperCase();
+  const query = {
+    $or: [
+      { inquiryId: upper },
+      { customerToken: rawClean }
+    ],
+    isDeleted: { $ne: true }
+  };
+
+  // 1. Try Primary DB Registration model
+  try {
+    const reg = await Registration.findOne(query);
+    if (reg) return reg;
+  } catch (_) {}
+
+  // 2. Try Oct25 Dedicated DB Registration model
+  try {
+    const octReg = await getOct25Database().Registration.findOne(query);
+    if (octReg) return octReg;
+  } catch (_) {}
+
+  // 3. Try Production Oct25 Dedicated DB if separated
+  try {
+    const octProdReg = await getOct25Database('ekdujekeliye_oct25').Registration.findOne(query);
+    if (octProdReg) return octProdReg;
+  } catch (_) {}
+
+  return null;
+}
 
 /**
  * Get feedback form details by secure token
@@ -20,14 +56,8 @@ export async function getFeedbackForm(req, res) {
     });
 
     if (!feedback) {
-      // Automatic lookup via Registration inquiryId or customerToken
-      const reg = await Registration.findOne({
-        $or: [
-          { inquiryId: rawClean.toUpperCase() },
-          { customerToken: rawClean }
-        ],
-        isDeleted: { $ne: true }
-      });
+      // Automatic cross-database lookup via Registration inquiryId or customerToken
+      const reg = await findRegistrationByTokenOrInquiry(rawClean);
 
       if (!reg) {
         return res.status(404).json({ error: 'Feedback form not found or link has expired.' });
@@ -90,12 +120,7 @@ export async function submitFeedback(req, res) {
     });
 
     if (!feedback) {
-      const reg = await Registration.findOne({
-        $or: [
-          { inquiryId: rawClean.toUpperCase() },
-          { customerToken: rawClean }
-        ]
-      });
+      const reg = await findRegistrationByTokenOrInquiry(rawClean);
       if (reg) {
         const coupleName = `${reg.husbandName || ''} & ${reg.wifeName || ''} ${reg.surname || ''}`.trim();
         feedback = await ensureFeedbackToken(reg.inquiryId, reg.programId, coupleName);

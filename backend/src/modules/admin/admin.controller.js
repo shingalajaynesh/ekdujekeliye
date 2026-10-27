@@ -995,7 +995,7 @@ export const getAdminDashboardSummary = async (req, res) => {
       'zone-pure-love': { price: 2999, capacity: 624, name: 'Pure Love' },
       'zone-warm-hug': { price: 1499, capacity: 930, name: 'Warm Hug' },
       'zone-heartbeat': { price: 999, capacity: 889, name: 'Heartbeat' },
-      'zone-vvip-guest': { price: 0, capacity: 45, name: 'Special VVIP Guest (સ્પેશિયલ VVIP ગેસ્ટ)' }
+      'zone-vvip-guest': { price: 0, capacity: 48, name: 'Special VVIP Guest (સ્પેશિયલ VVIP ગેસ્ટ)' }
     };
 
     if (configuredZones) {

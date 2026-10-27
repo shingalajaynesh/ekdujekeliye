@@ -905,7 +905,7 @@ export const submitFreeSeatRegistration = async (req, res) => {
         isDeleted: { $ne: true },
         status: { $ne: 'rejected' }
       });
-      const vvipCap = Number(link.maxSeats && link.maxSeats > 0 ? link.maxSeats : 45);
+      const vvipCap = Number(link.maxSeats && link.maxSeats > 0 ? link.maxSeats : 48);
       if (vvipLiveCount >= vvipCap) {
         link.status = 'HOUSEFULL';
         await link.save().catch(() => {});

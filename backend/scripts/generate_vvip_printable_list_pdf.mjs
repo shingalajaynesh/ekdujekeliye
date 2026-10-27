@@ -75,7 +75,7 @@ function buildHtml(subs, eventData, isMasked = false) {
   <style>
     @page {
       size: A4 portrait;
-      margin: 4.5mm 6mm 4.5mm 6mm;
+      margin: 4mm 6mm 4mm 6mm;
     }
     * {
       box-sizing: border-box;
@@ -86,15 +86,15 @@ function buildHtml(subs, eventData, isMasked = false) {
       margin: 0;
       padding: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Nirmala UI", Roboto, Arial, sans-serif;
-      font-size: 8.8px;
-      line-height: 1.12;
+      font-size: 8.5px;
+      line-height: 1.1;
       color: #000;
       background: #fff;
     }
     .header {
       border-bottom: 1.5px solid #000;
       padding-bottom: 2px;
-      margin-bottom: 3px;
+      margin-bottom: 2px;
     }
     .header-top {
       display: flex;
@@ -102,7 +102,7 @@ function buildHtml(subs, eventData, isMasked = false) {
       align-items: baseline;
     }
     .title {
-      font-size: 13.5px;
+      font-size: 13px;
       font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.5px;
@@ -110,7 +110,7 @@ function buildHtml(subs, eventData, isMasked = false) {
     }
     .badge-tier {
       display: inline-block;
-      font-size: 9.5px;
+      font-size: 9px;
       font-weight: 700;
       border: 1.2px solid #000;
       padding: 1px 5px;
@@ -120,9 +120,9 @@ function buildHtml(subs, eventData, isMasked = false) {
     .meta-grid {
       display: flex;
       flex-wrap: wrap;
-      gap: 3px 14px;
+      gap: 2px 14px;
       margin-top: 2px;
-      font-size: 8.5px;
+      font-size: 8.2px;
       color: #222;
     }
     .meta-item strong {
@@ -135,14 +135,14 @@ function buildHtml(subs, eventData, isMasked = false) {
       background: #f4f4f4;
       border: 1px solid #ccc;
       padding: 1.5px 5px;
-      margin-bottom: 3px;
-      font-size: 8px;
+      margin-bottom: 2.5px;
+      font-size: 7.8px;
       font-weight: 600;
     }
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 8.2px;
+      font-size: 8px;
     }
     thead {
       display: table-header-group;
@@ -155,30 +155,31 @@ function buildHtml(subs, eventData, isMasked = false) {
       color: #000;
       font-weight: 700;
       text-align: left;
-      padding: 2.2px 3.5px;
-      border: 1px solid #333;
-      font-size: 8px;
+      padding: 2px 3px;
+      border: 0.8px solid #333;
+      font-size: 7.8px;
       text-transform: uppercase;
       letter-spacing: 0.2px;
     }
     td {
-      padding: 1.6px 3.5px;
-      border: 1px solid #444;
+      padding: 1.3px 3px;
+      border: 0.8px solid #444;
       vertical-align: middle;
+      font-size: 8px;
     }
     tbody tr:nth-child(even) {
       background-color: #fafafa;
     }
     .col-sr {
-      width: 20px;
+      width: 18px;
       text-align: center;
       font-weight: 600;
     }
     .col-token {
-      width: 82px;
+      width: 80px;
       white-space: nowrap;
       font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-      font-size: 8.2px;
+      font-size: 8px;
     }
     .col-name {
       width: 110px;
@@ -188,33 +189,33 @@ function buildHtml(subs, eventData, isMasked = false) {
       width: 85px;
     }
     .col-phone {
-      width: 78px;
+      width: 76px;
       white-space: nowrap;
       font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-      font-size: 8.2px;
+      font-size: 8px;
     }
     .col-gate {
-      width: 46px;
+      width: 44px;
       text-align: center;
       font-weight: 600;
     }
     .col-check {
-      width: 42px;
+      width: 40px;
       text-align: center;
     }
     .checkbox {
       display: inline-block;
-      width: 10px;
-      height: 10px;
+      width: 9px;
+      height: 9px;
       border: 1px solid #000;
       background: #fff;
       vertical-align: middle;
     }
     .footer {
-      margin-top: 3px;
+      margin-top: 2.5px;
       display: flex;
       justify-content: space-between;
-      font-size: 7.5px;
+      font-size: 7.2px;
       color: #555;
       border-top: 1px solid #ccc;
       padding-top: 1.5px;
