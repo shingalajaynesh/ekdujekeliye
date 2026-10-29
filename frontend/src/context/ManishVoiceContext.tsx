@@ -34,8 +34,12 @@ const isMegaEventRoute = (path: string | null): boolean => {
   );
 };
 
+// Master flag: Temporarily disable Manish Vaghasiya greeting audio across all pages per user request
+export const IS_MANISH_VOICE_DISABLED = true;
+
 // Check if route is eligible for Manishji voice greeting
 const isEligibleRoute = (path: string | null): boolean => {
+  if (IS_MANISH_VOICE_DISABLED) return false;
   if (!path) return false;
   const p = cleanPath(path);
   return p === '/' || isMegaEventRoute(p);
@@ -54,6 +58,7 @@ export function ManishVoiceProvider({ children }: { children: React.ReactNode })
 
   // Initialize persistent HTMLAudioElement once on client
   useEffect(() => {
+    if (IS_MANISH_VOICE_DISABLED) return;
     if (typeof window === 'undefined') return;
 
     const audio = new Audio('/audio/manish_greeting.mp3');
@@ -106,6 +111,7 @@ export function ManishVoiceProvider({ children }: { children: React.ReactNode })
 
   // Universal interaction play trigger
   const tryPlay = useCallback((resetToBeginning = false) => {
+    if (IS_MANISH_VOICE_DISABLED) return;
     const audio = audioRef.current;
     if (!audio) return;
 
@@ -144,6 +150,7 @@ export function ManishVoiceProvider({ children }: { children: React.ReactNode })
 
   // Route change and navigation detection effect
   useEffect(() => {
+    if (IS_MANISH_VOICE_DISABLED) return;
     const audio = audioRef.current;
     if (!audio) return;
 
@@ -256,6 +263,7 @@ export function ManishVoiceProvider({ children }: { children: React.ReactNode })
   }, [pathname, tryPlay]);
 
   const togglePlayback = useCallback(() => {
+    if (IS_MANISH_VOICE_DISABLED) return;
     const audio = audioRef.current;
     if (!audio) return;
 
@@ -283,6 +291,7 @@ export function ManishVoiceProvider({ children }: { children: React.ReactNode })
   }, [isPlaying]);
 
   const playVoice = useCallback((fromBeginning = false) => {
+    if (IS_MANISH_VOICE_DISABLED) return;
     const audio = audioRef.current;
     if (!audio) return;
 
@@ -302,6 +311,7 @@ export function ManishVoiceProvider({ children }: { children: React.ReactNode })
   }, []);
 
   const pauseVoice = useCallback(() => {
+    if (IS_MANISH_VOICE_DISABLED) return;
     const audio = audioRef.current;
     if (!audio) return;
     hasManuallyPausedRef.current = true;

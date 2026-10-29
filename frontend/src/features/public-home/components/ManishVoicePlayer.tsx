@@ -2,13 +2,16 @@
 
 import React from 'react';
 import { PlayIcon, PauseIcon, Volume2Icon } from '../../../components/Icons';
-import { useManishVoice } from '../../../context/ManishVoiceContext';
+import { useManishVoice, IS_MANISH_VOICE_DISABLED } from '../../../context/ManishVoiceContext';
 
 interface ManishVoicePlayerProps {
   className?: string;
 }
 
 function ManishVoicePlayerBase({ className = '' }: ManishVoicePlayerProps) {
+  if (IS_MANISH_VOICE_DISABLED) {
+    return null;
+  }
   const { isPlaying, audioError, togglePlayback } = useManishVoice();
 
   return (
