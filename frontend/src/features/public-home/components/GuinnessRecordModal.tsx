@@ -67,7 +67,7 @@ export function GuinnessRecordModal({ isOpen, onClose, event }: GuinnessRecordMo
 
   if (!isOpen || !mounted) return null;
 
-  const eventHref = event ? `/event/${event.slug || event.id}` : '/event/couple-seminar-25-october-2026';
+  const eventHref = event ? `/event/${event.slug || event.id}` : '#events';
   const customLogoUrl = event?.recordAttemptLogoUrl && !event.recordAttemptLogoUrl.includes('guinness')
     ? event.recordAttemptLogoUrl
     : '';

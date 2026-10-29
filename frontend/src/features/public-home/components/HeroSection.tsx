@@ -9,9 +9,7 @@ import {
   CheckIcon
 } from '../../../components/Icons';
 import { ManishVoicePlayer } from './ManishVoicePlayer';
-import { GuinnessCountdownTimer } from '../../../components/GuinnessCountdownTimer';
 import { WorldRecordSealIcon } from '../../../components/WorldRecordSealIcon';
-import { safeSessionStorage } from '../../../utils/safeStorage';
 
 interface HeroSectionProps {
   scrollToEvents: (e?: React.MouseEvent) => void;
@@ -34,8 +32,7 @@ export function HeroSection({ scrollToEvents }: HeroSectionProps) {
               className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-300 text-amber-950 text-[11px] sm:text-xs font-extrabold uppercase tracking-wider shadow-2xs hover:bg-amber-100 transition-all cursor-pointer"
             >
               <WorldRecordSealIcon className="w-4 h-4 flex-shrink-0" size={16} />
-              <span className="inline sm:hidden">Official World Record Couple Seminar</span>
-              <span className="hidden sm:inline">Official World Record Couple Seminar</span>
+              <span>Gujarat's Landmark Couple Seminar</span>
             </a>
           </div>
 
@@ -49,7 +46,7 @@ export function HeroSection({ scrollToEvents }: HeroSectionProps) {
 
           {/* Subtitle */}
           <p className="text-stone-600 text-sm sm:text-base md:text-lg leading-relaxed max-w-2xl mx-auto lg:mx-0 font-normal">
-            પતિ-પત્ની વચ્ચે ઊંડો પ્રેમ, અખૂટ વિશ્વાસ અને મધુર સંવાદ કેળવવા માટેનો વિશિષ્ટ સેમિનાર led by <strong>Mr. Manish Vaghasiya</strong>. ગુજરાતના 6 મોટા શહેરોમાં 23+ સફળ સેમિનાર પછી, હવે સુરતમાં ઐતિહાસિક વર્લ્ડ રેકોર્ડ ગ્રાન્ડ ફિનાલે!
+            પતિ-પત્ની વચ્ચે ઊંડો પ્રેમ, અખૂટ વિશ્વાસ અને મધુર સંવાદ કેળવવા માટેનો વિશિષ્ટ સેમિનાર led by <strong>Mr. Manish Vaghasiya</strong>. ગુજરાતભરમાં 24+ સફળ હાઉસફુલ સેમિનારોમાં હજારો કપલ્સે લીધો લાભ.
           </p>
 
           {/* Host Audio Greeting Capsule */}
@@ -57,54 +54,22 @@ export function HeroSection({ scrollToEvents }: HeroSectionProps) {
             <ManishVoicePlayer />
           </div>
 
-          {/* World Record Live Love Countdown Timer */}
-          <div className="pt-1">
-            <GuinnessCountdownTimer variant="hero" />
-          </div>
-
           {/* Primary Action Buttons */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-3 sm:gap-4 pt-1 w-full sm:w-auto">
-            <Link
-              href="/event/couple-seminar-25-october-2026"
-              prefetch={true}
-              onMouseEnter={() => {
-                if (typeof window === 'undefined') return;
-                const cached = safeSessionStorage.getItem('edkl_events');
-                if (cached) {
-                  try {
-                    const list = JSON.parse(cached);
-                    const mega = list.find((p: any) => p.slug === 'couple-seminar-25-october-2026' || p.isMegaEvent);
-                    if (mega) {
-                      safeSessionStorage.setItem('edkl_event_couple-seminar-25-october-2026', JSON.stringify(mega));
-                    }
-                  } catch (_) {}
-                }
-              }}
-              onTouchStart={() => {
-                if (typeof window === 'undefined') return;
-                const cached = safeSessionStorage.getItem('edkl_events');
-                if (cached) {
-                  try {
-                    const list = JSON.parse(cached);
-                    const mega = list.find((p: any) => p.slug === 'couple-seminar-25-october-2026' || p.isMegaEvent);
-                    if (mega) {
-                      safeSessionStorage.setItem('edkl_event_couple-seminar-25-october-2026', JSON.stringify(mega));
-                    }
-                  } catch (_) {}
-                }
-              }}
+            <button
+              onClick={scrollToEvents}
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 sm:px-8 py-3.5 sm:py-4 min-h-[48px] bg-rose-600 hover:bg-rose-700 text-white font-extrabold rounded-2xl transition-all shadow-xl shadow-rose-600/25 text-xs sm:text-sm uppercase tracking-wider transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer text-center"
             >
               <TicketIcon className="w-4 h-4 flex-shrink-0" />
-              <span>Book Grand Finale Passes (25 Oct) &rarr;</span>
-            </Link>
-            <button
-              onClick={scrollToEvents}
+              <span>Explore Upcoming Seminars &rarr;</span>
+            </button>
+            <Link
+              href="/links"
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 sm:px-8 py-3.5 sm:py-4 min-h-[48px] bg-white hover:bg-stone-50 border border-stone-300 text-stone-700 font-bold rounded-2xl transition-all text-xs sm:text-sm shadow-2xs text-center cursor-pointer"
             >
-              <span>Explore All Seminars</span>
-              <ArrowDownIcon className="w-4 h-4 text-stone-500 flex-shrink-0" />
-            </button>
+              <span>Official Links &amp; Passes</span>
+              <ArrowDownIcon className="w-4 h-4 text-stone-500 flex-shrink-0 -rotate-90" />
+            </Link>
           </div>
 
           {/* Badges / Guarantees */}
@@ -146,7 +111,7 @@ export function HeroSection({ scrollToEvents }: HeroSectionProps) {
                   Keynote Host &amp; Guide
                 </span>
                 <span className="text-[10px] font-extrabold text-amber-900 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
-                  23+ Seminars Delivered
+                  24+ Seminars Delivered
                 </span>
               </div>
               <span className="text-base sm:text-lg font-black text-stone-900 block">

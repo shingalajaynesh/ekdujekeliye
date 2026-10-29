@@ -55,13 +55,13 @@ export function TourArchiveModal({ isOpen, onClose }: TourArchiveModalProps) {
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-800 text-[11px] font-bold uppercase tracking-wider mb-1.5">
               <span>Verified Tour Archive</span>
               <span>&bull;</span>
-              <span>23 Housefull Seminars</span>
+              <span>24 Housefull Seminars</span>
             </div>
             <h3 className="text-xl sm:text-2xl font-black text-stone-900 tracking-tight">
               The Journey Across Gujarat
             </h3>
             <p className="text-xs sm:text-sm text-stone-600 font-medium mt-0.5">
-              All 23 verified seminars delivered before our historic Surat World Record attempt.
+              All 24 verified landmark seminars delivered across Gujarat with 100% housefull participation.
             </p>
           </div>
 
@@ -151,7 +151,7 @@ export function TourArchiveModal({ isOpen, onClose }: TourArchiveModalProps) {
         {/* Modal Footer */}
         <div className="p-4 sm:p-5 border-t border-stone-200 bg-stone-50 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
           <div className="text-xs text-stone-600">
-            <strong>Next Grand Milestone:</strong> World Record Attempt on 25 Oct 2026 at Pandit Dindayal Upadhyay Indoor Stadium, Athwalines, Surat.
+            <strong>Upcoming Seminars:</strong> New city sessions including Jamnagar (04 Dec) announced.
           </div>
           <button
             onClick={onClose}

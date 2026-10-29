@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { TicketIcon } from '../../../components/Icons';
 import { Program } from '../types';
 import { EventCard } from './EventCard';
@@ -31,7 +32,7 @@ export function UpcomingEventsSection({
   const realPrograms = programs.filter(isReal);
   const cities = ['All', ...Array.from(new Set(realPrograms.map(p => p.city).filter((c): c is string => Boolean(c))))];
 
-  const megaEvent = realPrograms.find((p) => p.isRecordAttempt || p.isGuinnessAttempt || p.isMegaEvent || p.slug === 'couple-seminar-25-october-2026');
+  const megaEvent = realPrograms.find((p) => p.isRecordAttempt || p.isGuinnessAttempt || p.isMegaEvent);
   const showMegaHighlight = Boolean(megaEvent && (selectedCity === 'All' || selectedCity === megaEvent?.city));
   const displayedPrograms = (selectedCity === 'All' ? realPrograms : realPrograms.filter(p => p.city === selectedCity))
     .filter(p => !showMegaHighlight || (p.id !== megaEvent?.id && p.slug !== megaEvent?.slug));
@@ -101,12 +102,21 @@ export function UpcomingEventsSection({
             </div>
           </div>
         ) : !showMegaHighlight && programs.length === 0 ? (
-          <div className="bg-white border border-stone-200 rounded-2xl sm:rounded-3xl p-8 sm:p-12 text-center max-w-lg mx-auto space-y-3 shadow-md">
+          <div className="bg-white border border-stone-200 rounded-2xl sm:rounded-3xl p-8 sm:p-12 text-center max-w-lg mx-auto space-y-4 shadow-md">
             <TicketIcon className="w-8 h-8 text-rose-600 mx-auto" />
-            <h3 className="text-lg sm:text-xl font-bold text-stone-900">New Seminar Dates Coming Soon</h3>
+            <h3 className="text-lg sm:text-xl font-bold text-stone-900">Upcoming Seminars Announced</h3>
             <p className="text-xs text-stone-600 leading-relaxed font-medium">
-              New seminar dates will be announced soon. Follow our official channels for instant updates.
+              Registrations are now open for <strong>Jamnagar (04 December)</strong> and upcoming sessions across Gujarat.
             </p>
+            <div className="pt-2">
+              <Link
+                href="/links"
+                className="inline-flex items-center gap-2 px-6 py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-md transition-all hover:scale-105 active:scale-95 cursor-pointer"
+              >
+                <span>View Jamnagar &amp; Official Passes</span>
+                <span>&rarr;</span>
+              </Link>
+            </div>
           </div>
         ) : null}
 

@@ -30,11 +30,12 @@ export const GUJARAT_TOUR_SEMINARS: CompletedTourSeminar[] = [
   { id: 'tour-20', city: 'Rajkot', dateDisplay: '21 & 22 Sep 2026', venueName: 'Rajkot Premier Hall', organizerNote: 'With JK Studio', statusText: 'Housefull • Verified' },
   { id: 'tour-21', city: 'Ahmedabad', dateDisplay: '25 Sep 2026', venueName: 'Ahmedabad Grand Auditorium', organizerNote: 'With Brother Event', statusText: 'Housefull • Verified' },
   { id: 'tour-22', city: 'Vadodara', dateDisplay: '27 Sep 2026', venueName: 'Vadodara Executive Session', statusText: 'Housefull • Verified' },
-  { id: 'tour-23', city: 'Surat', dateDisplay: '29 Sep 2026', venueName: 'Surat Pre-Finale Couple Assembly', statusText: 'Housefull • Verified' }
+  { id: 'tour-23', city: 'Surat', dateDisplay: '29 Sep 2026', venueName: 'Surat Pre-Finale Couple Assembly', statusText: 'Housefull • Verified' },
+  { id: 'tour-24', city: 'Surat', dateDisplay: '25 Oct 2026', venueName: 'Pandit Dindayal Upadhyay Indoor Stadium, Surat', organizerNote: 'Historic Couple Grand Finale', statusText: 'Housefull • Celebrated' }
 ];
 
 export const TOUR_CITIES_SUMMARY = [
-  { city: 'Surat', count: 11 },
+  { city: 'Surat', count: 12 },
   { city: 'Rajkot', count: 4 },
   { city: 'Ahmedabad', count: 3 },
   { city: 'Vadodara', count: 2 },

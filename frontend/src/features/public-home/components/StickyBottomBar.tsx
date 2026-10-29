@@ -16,7 +16,7 @@ export function StickyBottomBar({
   programs,
   scrollToEvents
 }: StickyBottomBarProps) {
-  const targetProgram = programs.find((p) => p.isRecordAttempt || p.isGuinnessAttempt || p.isMegaEvent || p.slug === 'couple-seminar-25-october-2026') || programs[0];
+  const targetProgram = programs.find((p) => p.isRecordAttempt || p.isGuinnessAttempt || p.isMegaEvent) || programs[0];
 
   const { startingPrice: currentPrice, isAllHousefull } = resolveEventPricing(targetProgram);
 
