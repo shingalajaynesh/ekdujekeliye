@@ -27,6 +27,7 @@ interface RegistrationZone {
 
 interface RegistrationFormProps {
   isClosed: boolean;
+  isCompleted?: boolean;
   isEarlyReg: boolean;
   price: number;
   submitting: boolean;
@@ -213,6 +214,7 @@ const FastBufferedInput = React.memo(function FastBufferedInput({
 // ============================================================================
 function MegaEventRegistrationForm({
   isClosed,
+  isCompleted,
   isEarlyReg,
   price,
   submitting,
@@ -563,21 +565,36 @@ function MegaEventRegistrationForm({
       )}
 
       {isClosed ? (
-        <div className="p-6 bg-stone-50 border border-stone-200 rounded-2xl text-center space-y-3">
-          <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center mx-auto text-xl font-black">
-            🔒
+        <div className="p-8 bg-stone-50 border border-stone-200 rounded-3xl text-center space-y-4 max-w-xl mx-auto shadow-sm">
+          <div className="w-14 h-14 rounded-full bg-stone-200 text-stone-700 flex items-center justify-center mx-auto text-2xl font-black">
+            {isCompleted ? '🏛️' : '🔒'}
           </div>
-          <h3 className="text-base font-bold text-stone-900">
-            {ambassadorInfo ? 'Ambassador Pass Quota Full / Housefull' : 'Registration Closed / Housefull'}
+          <h3 className="text-lg font-black text-stone-900">
+            {isCompleted
+              ? 'Event Concluded / કાર્યક્રમ સંપન્ન થયો'
+              : (ambassadorInfo ? 'Ambassador Pass Quota Full / Housefull' : 'Registration Closed / Housefull')}
           </h3>
-          <p className="text-xs text-stone-600 leading-relaxed font-medium">
-            {ambassadorInfo
-              ? `આ એમ્બેસેડર (${ambassadorInfo.name}) માટે ફાળવેલ તમામ બેઠકો પૂર્ણ (Housefull) થઈ ગઈ છે. કૃપા કરીને એમ્બેસેડર અથવા આયોજકનો સંપર્ક કરો.`
-              : 'Online registrations for this seminar are currently full. Please explore other upcoming dates on our homepage.'}
+          <p className="text-xs sm:text-sm text-stone-600 leading-relaxed font-medium">
+            {isCompleted
+              ? 'આ મેગા સેમિનાર સફળતાપૂર્વક સંપન્ન થઈ ગયેલ છે અને નવા રજીસ્ટ્રેશન બંધ કરવામાં આવ્યા છે. આગામી સેમિનારમાં ભાગ લેવા માટે કૃપા કરીને નીચે આપેલ બટન પર ક્લિક કરો. (This seminar has successfully concluded. Public registrations are closed. Explore our upcoming seminars in Jamnagar and other cities).'
+              : (ambassadorInfo
+                  ? `આ એમ્બેસેડર (${ambassadorInfo.name}) માટે ફાળવેલ તમામ બેઠકો પૂર્ણ (Housefull) થઈ ગઈ છે. કૃપા કરીને એમ્બેસેડર અથવા આયોજકનો સંપર્ક કરો.`
+                  : 'Online registrations for this seminar are currently full. Please explore other upcoming dates on our homepage.')}
           </p>
-          <Link href="/" className="inline-block text-xs font-bold text-rose-700 hover:underline pt-2">
-            View Other Upcoming Events &rarr;
-          </Link>
+          <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <Link
+              href="/links"
+              className="w-full sm:w-auto px-6 py-3 bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white text-xs font-bold rounded-2xl transition-all shadow-md shadow-rose-600/20"
+            >
+              આગામી સેમિનાર જુઓ (View Upcoming Events) &rarr;
+            </Link>
+            <Link
+              href="/"
+              className="w-full sm:w-auto px-5 py-3 bg-white border border-stone-300 hover:bg-stone-100 text-stone-700 text-xs font-bold rounded-2xl transition-all"
+            >
+              મુખ્ય પેજ (Home)
+            </Link>
+          </div>
         </div>
       ) : step === 'tier' ? (
         /* ================================================================== */
@@ -1252,6 +1269,7 @@ function MegaEventRegistrationForm({
 // ============================================================================
 function ClassicRegistrationForm({
   isClosed,
+  isCompleted,
   isEarlyReg,
   price,
   submitting,
@@ -1323,14 +1341,29 @@ function ClassicRegistrationForm({
       </div>
 
       {isClosed ? (
-        <div className="p-6 bg-red-50 border border-red-200 rounded-2xl text-center space-y-3">
-          <h3 className="text-lg font-bold text-red-700">Registration Closed / Housefull</h3>
+        <div className="p-6 bg-stone-50 border border-stone-200 rounded-2xl text-center space-y-3">
+          <div className="w-12 h-12 rounded-full bg-stone-200 text-stone-700 flex items-center justify-center mx-auto text-xl font-black">
+            {isCompleted ? '🏛️' : '🔒'}
+          </div>
+          <h3 className="text-lg font-bold text-stone-900">
+            {isCompleted ? 'Event Concluded / કાર્યક્રમ સંપન્ન થયો' : 'Registration Closed / Housefull'}
+          </h3>
           <p className="text-xs text-stone-600 leading-relaxed font-medium">
-            Online registrations for this batch are currently full. Please explore other upcoming dates on our homepage.
+            {isCompleted
+              ? 'આ કાર્યક્રમ સફળતાપૂર્વક સંપન્ન થઈ ગયેલ છે અને રજીસ્ટ્રેશન બંધ છે (This event has concluded. Registrations are closed).'
+              : 'Online registrations for this batch are currently full. Please explore other upcoming dates on our homepage.'}
           </p>
-          <Link href="/" className="inline-block text-xs font-bold text-rose-700 hover:underline pt-2">
-            View Other Upcoming Events →
-          </Link>
+          <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <Link
+              href="/links"
+              className="inline-block px-5 py-2.5 bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white text-xs font-bold rounded-xl transition-all shadow-md shadow-rose-600/20"
+            >
+              આગામી સેમિનાર જુઓ (View Upcoming Events) &rarr;
+            </Link>
+            <Link href="/" className="inline-block px-4 py-2.5 bg-white border border-stone-300 text-xs font-bold text-stone-700 rounded-xl hover:bg-stone-50 transition-all">
+              મુખ્ય પેજ (Home)
+            </Link>
+          </div>
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-5">

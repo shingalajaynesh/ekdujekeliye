@@ -238,28 +238,36 @@ function FreePassContent() {
             </Link>
           </div>
         ) : !linkInfo.isOpen ? (
-          /* Housefull Screen */
-          <div className="bg-white rounded-3xl p-8 sm:p-12 border border-rose-200 shadow-xl text-center space-y-5 max-w-md mx-auto">
-            <div className="w-16 h-16 rounded-3xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto border border-rose-200">
+          /* Housefull or Concluded Screen */
+          <div className="bg-white rounded-3xl p-8 sm:p-12 border border-stone-200 shadow-xl text-center space-y-5 max-w-md mx-auto">
+            <div className="w-16 h-16 rounded-3xl bg-stone-100 text-stone-700 flex items-center justify-center mx-auto border border-stone-200">
               <TicketIcon className="w-8 h-8" />
             </div>
             <div className="space-y-2">
-              <span className="text-[10px] font-black uppercase tracking-wider text-rose-700 bg-rose-100 px-3 py-1 rounded-full">
-                HOUSEFULL
+              <span className={`text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full ${linkInfo.status === 'CLOSED' ? 'text-stone-800 bg-stone-200' : 'text-rose-700 bg-rose-100'}`}>
+                {linkInfo.status === 'CLOSED' ? 'CLOSED • સંપન્ન' : 'HOUSEFULL'}
               </span>
               <h2 className="text-xl font-black text-stone-900 mt-2">
-                તમામ ફ્રી બેઠકો પૂર્ણ થઈ ગયેલ છે
+                {linkInfo.status === 'CLOSED' ? 'કાર્યક્રમ સંપન્ન થયો / રજીસ્ટ્રેશન બંધ' : 'તમામ ફ્રી બેઠકો પૂર્ણ થઈ ગયેલ છે'}
               </h2>
               <p className="text-xs text-stone-600 font-medium leading-relaxed">
-                આ લિંક ({linkInfo.name}) પર ફાળવેલ તમામ કોમ્પ્લિમેન્ટરી બેઠકો પૂર્ણ થઈ ગઈ છે. વધુ માહિતી માટે આયોજક ટીમનો સંપર્ક કરો.
+                {linkInfo.message || (linkInfo.status === 'CLOSED'
+                  ? 'આ કાર્યક્રમ સંપન્ન થઈ ગયેલ છે અને રજીસ્ટ્રેશન બંધ કરવામાં આવ્યા છે. આગામી સેમિનાર માટે નીચેની લિંક તપાસો.'
+                  : `આ લિંક (${linkInfo.name}) પર ફાળવેલ તમામ કોમ્પ્લિમેન્ટરી બેઠકો પૂર્ણ થઈ ગઈ છે. વધુ માહિતી માટે આયોજક ટીમનો સંપર્ક કરો.`)}
               </p>
             </div>
-            <div className="pt-2">
+            <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2">
               <Link
-                href="/register"
-                className="inline-flex px-6 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-black hover:bg-rose-700 transition-all cursor-pointer shadow-md"
+                href="/links"
+                className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-stone-900 text-white text-xs font-black hover:bg-stone-800 transition-all cursor-pointer shadow-md"
               >
-                સામાન્ય રજીસ્ટ્રેશન તપાસો
+                આગામી સેમિનાર જુઓ &rarr;
+              </Link>
+              <Link
+                href="/"
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-white border border-stone-300 text-stone-700 text-xs font-bold hover:bg-stone-50 transition-all cursor-pointer"
+              >
+                મુખ્ય પેજ
               </Link>
             </div>
           </div>

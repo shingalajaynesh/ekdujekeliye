@@ -675,9 +675,21 @@ export const resolveFreeSeatCode = async (req, res) => {
       }).lean();
     }
 
+    const isEventClosed = Boolean(
+      event && (
+        event.status === 'completed' ||
+        event.status === 'archived' ||
+        event.status === 'registration_closed' ||
+        event.isInquiryClosed === true ||
+        event.isRegistrationOpen === false
+      )
+    );
+
     const isLinkCapacityExceeded = link.maxSeats > 0 && liveCount >= link.maxSeats;
     let effectiveStatus = link.status;
-    if (effectiveStatus === 'ACTIVE' && isLinkCapacityExceeded) {
+    if (isEventClosed || effectiveStatus === 'CLOSED') {
+      effectiveStatus = 'CLOSED';
+    } else if (effectiveStatus === 'ACTIVE' && isLinkCapacityExceeded) {
       effectiveStatus = 'HOUSEFULL';
     }
 
@@ -782,7 +794,9 @@ export const resolveFreeSeatCode = async (req, res) => {
     const isOpen = effectiveStatus === 'ACTIVE' && !isLinkCapacityExceeded && !isTargetZoneSoldOut && !allTiersSoldOut;
 
     let housefullMessage = 'આ લિંક પર ઉપલબ્ધ તમામ બેઠકો પૂર્ણ થઈ ગયેલ છે (Housefull).';
-    if (isTargetZoneSoldOut) {
+    if (isEventClosed || effectiveStatus === 'CLOSED') {
+      housefullMessage = 'આ કાર્યક્રમ સંપન્ન થઈ ગયેલ છે અને રજીસ્ટ્રેશન બંધ છે (This event has concluded. Registrations are closed).';
+    } else if (isTargetZoneSoldOut) {
       housefullMessage = `આ બેઠક શ્રેણી (${link.targetZoneName}) ની તમામ બેઠકો પૂર્ણ (Housefull) થઈ ગઈ છે.`;
     }
 
@@ -873,6 +887,20 @@ export const submitFreeSeatRegistration = async (req, res) => {
 
     if (!event) {
       return res.status(400).json({ error: 'Event slot for this link was not found.' });
+    }
+
+    const isEventClosed = Boolean(
+      event.status === 'completed' ||
+      event.status === 'archived' ||
+      event.status === 'registration_closed' ||
+      event.isInquiryClosed === true ||
+      event.isRegistrationOpen === false
+    );
+
+    if (link.status === 'CLOSED' || isEventClosed) {
+      return res.status(400).json({
+        error: 'આ કાર્યક્રમ સંપન્ન થઈ ગયેલ છે અને રજીસ્ટ્રેશન બંધ છે (This event has concluded. Registrations are closed).'
+      });
     }
 
     // Live capacity verification

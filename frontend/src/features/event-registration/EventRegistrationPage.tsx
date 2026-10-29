@@ -117,11 +117,18 @@ export function EventRegistrationPage() {
 
   const isAmbassadorInactiveOrDeleted = Boolean(!isAmbassadorLoading && referralCode && ambassadorError);
 
+  const isEventCompleted = event.status === 'completed' || event.status === 'archived' || (event as any).isCompleted === true;
+
   const isClosed =
     event.status === 'housefull' ||
     event.isHousefull === true ||
     event.status === 'registration_closed' ||
+    event.status === 'completed' ||
+    event.status === 'archived' ||
     event.isInquiryClosed === true ||
+    event.isRegistrationOpen === false ||
+    (event as any).isClosed === true ||
+    isEventCompleted ||
     isAmbassadorHousefull;
 
   const isEarlyReg = Boolean(event.earlyRegistrationMode || event.isPaymentEnabled === false);
@@ -133,6 +140,7 @@ export function EventRegistrationPage() {
 
       <main className={`flex-grow mx-auto px-4 sm:px-6 py-8 sm:py-10 w-full z-10 ${event.isMegaEvent ? 'max-w-7xl' : 'max-w-5xl'}`}>
         {(event.isRecordAttempt || event.isGuinnessAttempt || event.slug === 'couple-seminar-25-october-2026' || event.isMegaEvent) &&
+          !isEventCompleted &&
           paymentStatus !== 'success' &&
           paymentStatus !== 'early_received' && (
             <div className="mb-6 sm:mb-8 space-y-4">
@@ -142,6 +150,30 @@ export function EventRegistrationPage() {
               <GuinnessCountdownTimer variant="event-page" />
             </div>
           )}
+
+        {isEventCompleted && paymentStatus !== 'success' && paymentStatus !== 'early_received' && (
+          <div className="mb-6 p-6 sm:p-8 bg-amber-50 border-2 border-amber-300 rounded-3xl text-center space-y-3 shadow-sm">
+            <div className="inline-flex items-center gap-2 px-3 py-1 bg-amber-100 text-amber-800 text-xs font-bold rounded-full uppercase tracking-wider">
+              <span>🏛️</span>
+              <span>Event Concluded / કાર્યક્રમ સંપન્ન થયો</span>
+            </div>
+            <h2 className="text-xl sm:text-2xl font-black text-stone-900">
+              {event.name}
+            </h2>
+            <p className="text-xs sm:text-sm text-stone-700 max-w-2xl mx-auto font-medium leading-relaxed">
+              આ મેગા સેમિનાર ૨૫ ઓક્ટોબર ૨૦૨૬ ના રોજ પંડિત દિનદયાળ ઉપાધ્યાય ઇન્ડોર સ્ટેડિયમ, સુરત ખાતે સફળતાપૂર્વક સંપન્ન થઈ ગયેલ છે. આ કાર્યક્રમના નવા રજીસ્ટ્રેશન હવે બંધ છે. આગામી કાર્યક્રમો માટે નીચે આપેલ બટન પર ક્લિક કરો.
+            </p>
+            <div className="pt-2">
+              <Link
+                href="/links"
+                className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white text-xs font-bold rounded-2xl transition-all shadow-md shadow-rose-600/25"
+              >
+                <span>આગામી સેમિનાર જુઓ (View Upcoming Seminars)</span>
+                <span>&rarr;</span>
+              </Link>
+            </div>
+          </div>
+        )}
 
         {paymentStatus === 'early_received' && createdInquiryId && (
           <EarlyRegistrationSuccessView
@@ -229,6 +261,7 @@ export function EventRegistrationPage() {
                 {!event.isMegaEvent && <EventDetailsCard event={event} isEarlyReg={isEarlyReg} price={price} />}
                 <RegistrationForm
                   isClosed={isClosed}
+                  isCompleted={isEventCompleted}
                   isEarlyReg={isEarlyReg}
                   price={price}
                   submitting={submitting}

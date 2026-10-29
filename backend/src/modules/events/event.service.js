@@ -254,10 +254,15 @@ export class EventService {
     }
     if (!event) return null;
 
+    const isCompleted = event.status === 'completed' || event.status === 'archived';
+    const isRegistrationDisabled = event.isRegistrationOpen === false || event.isInquiryClosed === true;
+    const isClosed = event.status === 'registration_closed' || isCompleted || isRegistrationDisabled;
+
     const mapped = {
       ...event,
       isHousefull: event.status === 'housefull',
-      isClosed: event.status === 'registration_closed' || event.isInquiryClosed === true
+      isClosed,
+      isCompleted
     };
 
     // Cache result with 300-second (5 mins) TTL for instant 0ms subsequent access

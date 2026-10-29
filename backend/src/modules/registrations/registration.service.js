@@ -229,11 +229,16 @@ export class RegistrationService {
       });
 
       const isCapacityReached = capacity > 0 && activeCount >= capacity;
-      if (program.status === 'registration_closed' || program.isInquiryClosed === true || isCapacityReached) {
+      const isConcluded = program.status === 'completed' || program.status === 'archived';
+      const isRegistrationClosed = program.status === 'registration_closed' || program.isInquiryClosed === true || program.isRegistrationOpen === false;
+
+      if (isConcluded || isRegistrationClosed || isCapacityReached) {
         const err = new Error(
-          program.status === 'registration_closed' || program.isInquiryClosed === true
-            ? 'Registrations for this program slot are currently closed.'
-            : 'Housefull: This program slot is currently at full capacity.'
+          isConcluded
+            ? 'This event has concluded. Registrations are closed.'
+            : isRegistrationClosed
+              ? 'Registrations for this program slot are currently closed.'
+              : 'Housefull: This program slot is currently at full capacity.'
         );
         err.status = 400;
         throw err;

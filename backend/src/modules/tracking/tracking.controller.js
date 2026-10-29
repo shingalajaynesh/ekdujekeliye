@@ -492,6 +492,34 @@ export async function resolveTrackingCode(req, res) {
     } catch (e) {}
 
     if (freeSeat) {
+      let freeSeatEvent = null;
+      try {
+        const { Event: TargetEvent } = resolveModelsForEvent(freeSeat.programId);
+        if (TargetEvent) {
+          freeSeatEvent = await TargetEvent.findOne({
+            $or: [{ id: freeSeat.programId }, { slug: freeSeat.programId }]
+          }).lean();
+        }
+      } catch (e) {}
+
+      const isFreeSeatEventClosed = freeSeatEvent && (
+        freeSeatEvent.status === 'completed' ||
+        freeSeatEvent.status === 'archived' ||
+        freeSeatEvent.status === 'registration_closed' ||
+        freeSeatEvent.isInquiryClosed === true ||
+        freeSeatEvent.isRegistrationOpen === false
+      );
+
+      if (freeSeat.status === 'CLOSED' || isFreeSeatEventClosed) {
+        return res.json({
+          success: false,
+          isFreeSeat: true,
+          isOpen: false,
+          isClosed: true,
+          error: 'આ કાર્યક્રમ સંપન્ન થઈ ગયેલ છે અને રજીસ્ટ્રેશન બંધ છે (This event has concluded. Registrations are closed).'
+        });
+      }
+
       if (freeSeat._id) {
         FreeSeatLink.updateOne({ _id: freeSeat._id }, { $inc: { clickCount: 1 } }).exec().catch(() => {});
         try {
@@ -565,6 +593,34 @@ export async function resolveTrackingCode(req, res) {
         success: false,
         isTrackingLink: false,
         error: 'Tracking link not found or inactive'
+      });
+    }
+
+    let linkEvent = null;
+    try {
+      const { Event: TargetEvent } = resolveModelsForEvent(link.programId);
+      if (TargetEvent) {
+        linkEvent = await TargetEvent.findOne({
+          $or: [{ id: link.programId }, { slug: link.programId }]
+        }).lean();
+      }
+    } catch (e) {}
+
+    const isLinkEventClosed = linkEvent && (
+      linkEvent.status === 'completed' ||
+      linkEvent.status === 'archived' ||
+      linkEvent.status === 'registration_closed' ||
+      linkEvent.isInquiryClosed === true ||
+      linkEvent.isRegistrationOpen === false
+    );
+
+    if (link.status === 'INACTIVE' || isLinkEventClosed) {
+      return res.json({
+        success: false,
+        isTrackingLink: true,
+        isOpen: false,
+        isClosed: true,
+        error: 'આ કાર્યક્રમ સંપન્ન થઈ ગયેલ છે અને રજીસ્ટ્રેશન બંધ છે (This event has concluded. Registrations are closed).'
       });
     }
 

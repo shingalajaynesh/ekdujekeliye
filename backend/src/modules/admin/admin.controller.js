@@ -919,7 +919,7 @@ export const getAdminDashboardSummary = async (req, res) => {
 
       const combinedTierMap = new Map();
       [...(primTierAgg || []), ...(octTierAgg || [])].forEach((t) => {
-        const key = t._id || 'General';
+        const key = t._id || t.zoneId || 'Unassigned';
         const existing = combinedTierMap.get(key) || { _id: key, zoneId: t.zoneId, total: 0, approved: 0, pending: 0, rejected: 0, present: 0 };
         existing.total += (t.total || 0);
         existing.approved += (t.approved || 0);
@@ -1070,44 +1070,52 @@ export const getAdminDashboardSummary = async (req, res) => {
         };
       });
 
-      // Include unconfigured registered zones only if they truly don't belong to any configured zone
-      (tierAggList || []).forEach((t) => {
-        const tId = t._id;
-        const tIdLower = String(t._id || '').toLowerCase();
-        const tClean = String(t._id || '').replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
-        const tZoneId = t.zoneId;
+      // Per Rule 18 Section 4: Strict Deduplication for configured multi-tier events (Mega Seminar)
+      // Exactly the canonical configured tiers must be rendered on the executive dashboard.
+      // Phantom tiers like 'General' or unmapped variants must never be appended.
+      const isMega = Boolean(selectedEventObj?.isMegaEvent || selectedEventObj?.id === 'prog-25oct-mega-seminar-2026');
+      if (!isMega) {
+        (tierAggList || []).forEach((t) => {
+          const tId = t._id;
+          const tIdLower = String(t._id || '').toLowerCase();
+          const tClean = String(t._id || '').replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
+          const tZoneId = t.zoneId;
 
-        const isMapped = mappedZoneNames.has(tId) ||
-          mappedZoneNames.has(tIdLower) ||
-          mappedZoneNames.has(tClean) ||
-          (tZoneId && (mappedZoneNames.has(tZoneId) || mappedZoneNames.has(String(tZoneId).toLowerCase()))) ||
-          configuredZones.some((z) => {
-            const zClean = (z.name || '').replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
-            return (tZoneId && z.id === tZoneId) || (zClean && tIdLower.includes(zClean));
-          });
+          const isMapped = !tId ||
+            tId === 'General' ||
+            tId === 'Unassigned' ||
+            mappedZoneNames.has(tId) ||
+            mappedZoneNames.has(tIdLower) ||
+            mappedZoneNames.has(tClean) ||
+            (tZoneId && (mappedZoneNames.has(tZoneId) || mappedZoneNames.has(String(tZoneId).toLowerCase()))) ||
+            configuredZones.some((z) => {
+              const zClean = (z.name || '').replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
+              return (tZoneId && z.id === tZoneId) || (zClean && tIdLower.includes(zClean));
+            });
 
-        if (!isMapped) {
-          const tot = t.total || 0;
-          const app = t.approved || 0;
-          const pend = t.pending || 0;
-          const rej = t.rejected || 0;
-          const pres = t.present || 0;
-          tierStats.push({
-            id: t.zoneId || t._id,
-            name: t._id || 'Other',
-            price: 0,
-            capacity: 0,
-            total: tot,
-            approved: app,
-            pending: pend,
-            rejected: rej,
-            present: pres,
-            fillPercentage: tot > 0 ? 100 : 0,
-            attendanceRate: app > 0 ? parseFloat(((pres / app) * 100).toFixed(1)) : 0,
-            isHighestDemand: false
-          });
-        }
-      });
+          if (!isMapped) {
+            const tot = t.total || 0;
+            const app = t.approved || 0;
+            const pend = t.pending || 0;
+            const rej = t.rejected || 0;
+            const pres = t.present || 0;
+            tierStats.push({
+              id: t.zoneId || t._id,
+              name: t._id || 'Other',
+              price: 0,
+              capacity: 0,
+              total: tot,
+              approved: app,
+              pending: pend,
+              rejected: rej,
+              present: pres,
+              fillPercentage: tot > 0 ? 100 : 0,
+              attendanceRate: app > 0 ? parseFloat(((pres / app) * 100).toFixed(1)) : 0,
+              isHighestDemand: false
+            });
+          }
+        });
+      }
     } else {
       if (tierAggList && tierAggList.length > 0) {
         tierStats = tierAggList.map((t) => {
