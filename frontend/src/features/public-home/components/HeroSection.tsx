@@ -30,7 +30,7 @@ export function HeroSection({ scrollToEvents }: HeroSectionProps) {
               <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
               <span className="font-extrabold text-rose-800">નવું પુસ્તક:</span>
               <span className="text-stone-700 font-medium">'એક દૂજે કે લિયે' દાંપત્ય જીવન માર્ગદર્શિકા</span>
-              <span className="text-rose-700 font-bold group-hover:translate-x-0.5 transition-transform">&rarr; ₹249</span>
+              <span className="text-rose-700 font-bold group-hover:translate-x-0.5 transition-transform">&rarr; ₹199</span>
             </a>
           </div>
 

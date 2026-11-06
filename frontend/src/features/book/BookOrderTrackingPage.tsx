@@ -173,7 +173,7 @@ export const BookOrderTrackingPage: React.FC = () => {
                   </span>
                 </div>
                 <div className="text-rose-700 font-bold">
-                  કુલ રકમ: ₹{order.totalAmount} ({order.quantity} નકલ)
+                  કુલ ચૂકવેલ રકમ: ₹{order.totalAmount}
                 </div>
               </div>
             </div>

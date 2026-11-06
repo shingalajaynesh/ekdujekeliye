@@ -36,7 +36,6 @@ export const bookWhatsAppService = {
           `📋 ઓર્ડર વિગતો (Order Details):`,
           `• Order ID: ${orderId}`,
           `• પુસ્તક (Book): એક દૂજે કે લિયે (${quantity} નકલ)`,
-          `• કુરિયર (Delivery): ₹50 (Flat Courier)`,
           `• કુલ ચૂકવવાપાત્ર (Total): ₹${totalAmount}`,
           ``,
           `તમારો ઓર્ડર કન્ફર્મ કરવા અને સુરક્ષિત હોમ ડિલિવરી મેળવવા માટે નીચેની લિંક પર ક્લિક કરીને ચૂકવણી પૂર્ણ કરો:`,

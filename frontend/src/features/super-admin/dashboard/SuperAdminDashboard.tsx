@@ -145,7 +145,7 @@ export const SuperAdminDashboard = () => {
                 'એક દૂજે કે લિયે' પુસ્તક ઓર્ડર &bull; Book Orders
               </span>
               <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-extrabold uppercase tracking-wider">
-                ₹249 Nationwide
+                ₹199
               </span>
             </div>
             <p className="text-xs text-stone-500 font-medium mt-0.5">

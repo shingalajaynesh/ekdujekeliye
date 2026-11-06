@@ -58,7 +58,7 @@ export const NORMAL_ADMIN_NAVIGATION: AdminNavItem[] = [
   {
     id: 'book_orders',
     label: 'Book Orders',
-    gujaratiLabel: 'પુસ્તક ઓર્ડર્સ (₹249)',
+    gujaratiLabel: 'પુસ્તક ઓર્ડર્સ',
     iconName: 'BookOpenIcon'
   },
   {

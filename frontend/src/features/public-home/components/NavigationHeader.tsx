@@ -191,7 +191,7 @@ export function NavigationHeader({
               <span className="flex items-center gap-2">
                 <span>📖 'એક દૂજે કે લિયે' પુસ્તક</span>
               </span>
-              <span className="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-bold border border-amber-300">₹249</span>
+              <span className="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-bold border border-amber-300">₹199</span>
             </a>
             <Link
               href="/dashboard"

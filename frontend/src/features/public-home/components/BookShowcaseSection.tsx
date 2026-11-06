@@ -110,9 +110,9 @@ export const BookShowcaseSection: React.FC = () => {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <div className="flex items-baseline gap-2">
-                    <span className="text-2xl sm:text-3xl font-black text-rose-700">₹249</span>
+                    <span className="text-2xl sm:text-3xl font-black text-rose-700">₹199</span>
                     <span className="text-xs text-stone-500 font-medium">
-                      (₹199 પુસ્તક + માત્ર ₹50 કુરિયર ચાર્જ)
+                      (હાર્ડકોપી પુસ્તક &bull; મર્યાદિત નકલો)
                     </span>
                   </div>
                   <p className="text-xs text-stone-600 font-medium mt-0.5">
@@ -139,7 +139,7 @@ export const BookShowcaseSection: React.FC = () => {
                   onClick={() => setIsCheckoutOpen(true)}
                   className="flex-1 py-3 px-6 bg-gradient-to-r from-[#BE123C] to-[#E11D48] hover:from-[#E11D48] hover:to-[#F43F5E] text-white font-extrabold text-sm sm:text-base rounded-xl shadow-md hover:shadow-lg transition-all text-center cursor-pointer transform active:scale-98"
                 >
-                  ઓર્ડર કરો &bull; Order Now (₹249)
+                  ઓર્ડર કરો &bull; Order Now (₹199)
                 </button>
 
                 <Link

@@ -62,7 +62,7 @@ export const BookLandingPage: React.FC = () => {
               onClick={() => setIsCheckoutOpen(true)}
               className="px-4 sm:px-5 py-2 bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-700 hover:to-rose-800 text-white font-extrabold text-xs sm:text-sm rounded-xl shadow-xs transition-all cursor-pointer transform active:scale-95"
             >
-              ઓર્ડર કરો (₹249)
+              ઓર્ડર કરો (₹199)
             </button>
           </div>
         </div>
@@ -114,14 +114,14 @@ export const BookLandingPage: React.FC = () => {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <div className="flex items-baseline gap-2.5">
-                    <span className="text-3xl sm:text-4xl font-black text-rose-700">₹249</span>
+                    <span className="text-3xl sm:text-4xl font-black text-rose-700">₹199</span>
                     <span className="text-xs sm:text-sm text-stone-500 font-semibold line-through">₹299</span>
                     <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold uppercase">
-                      કુરિયર ચાર્જ સહિત
+                      વિશેષ છૂટ
                     </span>
                   </div>
                   <p className="text-xs text-stone-600 font-medium mt-1">
-                    પુસ્તકની કિંમત ₹199 + માત્ર ₹50 કુરિયર &bull; સમગ્ર ભારતમાં 2-4 દિવસમાં સુરક્ષિત ડિલિવરી
+                    પુસ્તકની કિંમત માત્ર ₹199 &bull; સમગ્ર ભારતમાં 2-4 દિવસમાં સુરક્ષિત હોમ ડિલિવરી
                   </p>
                 </div>
 
@@ -143,7 +143,7 @@ export const BookLandingPage: React.FC = () => {
                   onClick={() => setIsCheckoutOpen(true)}
                   className="w-full py-3.5 px-6 bg-gradient-to-r from-[#BE123C] to-[#E11D48] hover:from-[#E11D48] hover:to-[#F43F5E] text-white font-extrabold text-sm sm:text-base rounded-xl shadow-md hover:shadow-lg transition-all text-center cursor-pointer transform active:scale-98"
                 >
-                  ઓર્ડર કરો &bull; Order Your Copy Now (₹249)
+                  ઓર્ડર કરો &bull; Order Your Copy Now (₹199)
                 </button>
               </div>
             </div>
