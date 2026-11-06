@@ -8,9 +8,10 @@ import { DatabaseStats } from '../../../types';
 import { ExecutiveOperationsDashboard } from '../../admin/dashboard/components/ExecutiveOperationsDashboard';
 import { PassViewAuditTelemetry } from './PassViewAuditTelemetry';
 import { formatToDDMMYYYY } from '../../../utils/dateFormat';
+import { BookOpenIcon, ChevronRightIcon } from '../../../components/Icons';
 
 export const SuperAdminDashboard = () => {
-  const { selectedProgramId, programs } = useAdmin();
+  const { selectedProgramId, programs, setActiveSection } = useAdmin();
   const [totalInquiries, setTotalInquiries] = useState<number>(0);
   const [approvedCount, setApprovedCount] = useState<number>(0);
   const [pendingCount, setPendingCount] = useState<number>(0);
@@ -131,6 +132,37 @@ export const SuperAdminDashboard = () => {
           </div>
         </div>
       )}
+
+      {/* Book Orders Fulfillment Quick Access Card */}
+      <div className="p-4 sm:p-5 bg-white border border-stone-200/90 rounded-2xl shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 flex items-center justify-center shrink-0">
+            <BookOpenIcon className="w-5 h-5 text-rose-700" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-extrabold text-stone-900 tracking-tight">
+                'એક દૂજે કે લિયે' પુસ્તક ઓર્ડર &bull; Book Orders
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-extrabold uppercase tracking-wider">
+                ₹249 Nationwide
+              </span>
+            </div>
+            <p className="text-xs text-stone-500 font-medium mt-0.5">
+              પુસ્તક ખરીદી, ડિલિવરી એડ્રેસ, કુરિયર ટ્રેકિંગ (AWB) અને વ્હોટ્સએપ ડિસ્પેચ મેનેજમેન્ટ
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setActiveSection('book_orders')}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 active:scale-95 text-white font-bold text-xs shadow-xs transition-all cursor-pointer shrink-0"
+        >
+          <span>Manage Book Orders</span>
+          <ChevronRightIcon className="w-3.5 h-3.5" />
+        </button>
+      </div>
 
       {/* Executive Operations Command & Analytics Dashboard */}
       <ExecutiveOperationsDashboard

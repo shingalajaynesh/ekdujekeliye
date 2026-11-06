@@ -28,6 +28,7 @@ import { BioLinksManagerPage } from './bio-links/BioLinksManagerPage';
 import { EventCardsManagerPage } from './event-cards/EventCardsManagerPage';
 import { OrganizerAgreementsPage } from './organizer-agreements/OrganizerAgreementsPage';
 import { FreeSeatsPage } from './free-seats/FreeSeatsPage';
+import { BookOrdersPage } from '../admin/book-orders/BookOrdersPage';
 import { BatchExportModal } from '../admin/reports/BatchExportModal';
 import { settingsApi } from '../../services/admin/settingsApi';
 import { apiClient } from '../../services/apiClient';
@@ -332,6 +333,11 @@ const SuperAdminAppContent = () => {
       {visitedSections.has('free_seats') && (
         <div className={activeSection === 'free_seats' ? 'block' : 'hidden'}>
           <FreeSeatsPage />
+        </div>
+      )}
+      {visitedSections.has('book_orders') && (
+        <div className={activeSection === 'book_orders' ? 'block' : 'hidden'}>
+          <BookOrdersPage />
         </div>
       )}
       {visitedSections.has('vvip_guests') && (

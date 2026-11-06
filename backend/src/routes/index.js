@@ -29,6 +29,7 @@ import { team100PublicRouter, team100AdminRouter } from '../modules/team100/team
 import { organizerAgreementPublicRouter, organizerAgreementAdminRouter } from '../modules/organizer-agreement/organizerAgreement.routes.js';
 import { trackingPublicRouter, trackingAdminRouter } from '../modules/tracking/tracking.routes.js';
 import { freeSeatPublicRouter, freeSeatAdminRouter } from '../modules/free-seats/freeSeatLink.routes.js';
+import { bookPublicRouter, bookAdminRouter } from '../modules/book/book.routes.js';
 
 // Legacy Routes & Backward-Compatible Aliases
 import { legacyRouter } from './legacy.routes.js';
@@ -145,4 +146,9 @@ rootRouter.use('/api/super-admin/organizer-agreements', organizerAgreementAdminR
 // ============================================================================
 // 3. Backward Compatibility & Legacy Aliases
 // ============================================================================
+// Book Selling & Fulfillment System (Public, Admin & Super Admin)
+rootRouter.use('/api/book', bookPublicRouter);
+rootRouter.use('/api/admin/book-orders', bookAdminRouter);
+rootRouter.use('/api/super-admin/book-orders', bookAdminRouter);
+
 rootRouter.use(legacyRouter);

@@ -1,0 +1,168 @@
+import { bookService } from './book.service.js';
+import { BookOrder } from '../../models/BookOrder.js';
+
+export const bookController = {
+  /**
+   * Public: Get book catalog metadata & pricing
+   */
+  async getCatalog(req, res) {
+    try {
+      const data = bookService.getCatalog();
+      return res.status(200).json(data);
+    } catch (err) {
+      console.error('[BookController getCatalog Error]:', err);
+      return res.status(500).json({ success: false, error: err.message });
+    }
+  },
+
+  /**
+   * Public: Create draft book order and Razorpay order
+   */
+  async createOrder(req, res) {
+    try {
+      const result = await bookService.createOrder(req.body);
+      return res.status(201).json(result);
+    } catch (err) {
+      console.error('[BookController createOrder Error]:', err);
+      return res.status(400).json({ success: false, error: err.message });
+    }
+  },
+
+  /**
+   * Public: Verify payment signature and capture order
+   */
+  async verifyPayment(req, res) {
+    try {
+      const result = await bookService.verifyPayment(req.body);
+      return res.status(200).json(result);
+    } catch (err) {
+      console.error('[BookController verifyPayment Error]:', err);
+      return res.status(400).json({ success: false, error: err.message });
+    }
+  },
+
+  /**
+   * Public: Live tracking lookup by orderId
+   */
+  async getOrderTracking(req, res) {
+    try {
+      const { orderId } = req.params;
+      const result = await bookService.getOrderTracking(orderId);
+      if (!result.success) {
+        return res.status(404).json(result);
+      }
+      return res.status(200).json(result);
+    } catch (err) {
+      console.error('[BookController getOrderTracking Error]:', err);
+      return res.status(500).json({ success: false, error: err.message });
+    }
+  },
+
+  /**
+   * Admin: List & search book orders
+   */
+  async getAdminOrders(req, res) {
+    try {
+      const { status, search, page, limit } = req.query;
+      const role = String(req.user?.role || '').toLowerCase();
+      const isSuperAdmin = role === 'super_admin' || role === 'superadmin';
+      const result = await bookService.getAdminOrders({ status, search, page, limit, isSuperAdmin });
+      return res.status(200).json(result);
+    } catch (err) {
+      console.error('[BookController getAdminOrders Error]:', err);
+      return res.status(500).json({ success: false, error: err.message });
+    }
+  },
+
+  /**
+   * Admin: Get single order by ID
+   */
+  async getAdminOrderById(req, res) {
+    try {
+      const { orderId } = req.params;
+      const order = await BookOrder.findOne({ orderId }).lean();
+      if (!order) {
+        return res.status(404).json({ success: false, error: 'Order not found' });
+      }
+      return res.status(200).json({ success: true, order });
+    } catch (err) {
+      console.error('[BookController getAdminOrderById Error]:', err);
+      return res.status(500).json({ success: false, error: err.message });
+    }
+  },
+
+  /**
+   * Admin: Update fulfillment (mark shipped, assign courier, AWB, notes)
+   */
+  async fulfillOrder(req, res) {
+    try {
+      const { orderId } = req.params;
+      const result = await bookService.fulfillOrder(orderId, req.body);
+      return res.status(200).json(result);
+    } catch (err) {
+      console.error('[BookController fulfillOrder Error]:', err);
+      return res.status(400).json({ success: false, error: err.message });
+    }
+  },
+
+  /**
+   * Public: Submit book feedback / review
+   */
+  async submitFeedback(req, res) {
+    try {
+      const result = await bookService.submitFeedback(req.body);
+      return res.status(201).json(result);
+    } catch (err) {
+      console.error('[BookController submitFeedback Error]:', err);
+      return res.status(400).json({ success: false, error: err.message });
+    }
+  },
+
+  /**
+   * Public: Get public approved testimonials
+   */
+  async getPublicFeedbacks(req, res) {
+    try {
+      const { limit } = req.query;
+      const result = await bookService.getPublicFeedbacks(limit);
+      return res.status(200).json(result);
+    } catch (err) {
+      console.error('[BookController getPublicFeedbacks Error]:', err);
+      return res.status(500).json({ success: false, error: err.message });
+    }
+  },
+
+  /**
+   * Admin: Trigger manual WhatsApp notification
+   */
+  async sendManualWhatsApp(req, res) {
+    try {
+      const { orderId } = req.params;
+      const { type } = req.body;
+      const result = await bookService.sendManualWhatsApp(orderId, type);
+      return res.status(200).json(result);
+    } catch (err) {
+      console.error('[BookController sendManualWhatsApp Error]:', err);
+      return res.status(400).json({ success: false, error: err.message });
+    }
+  },
+
+  /**
+   * Admin: Export orders to CSV
+   */
+  async exportOrders(req, res) {
+    try {
+      const { status } = req.query;
+      const csvData = await bookService.exportOrdersToCsv({ status });
+      const filename = `book_orders_${new Date().toISOString().slice(0, 10)}.csv`;
+
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      return res.status(200).send(csvData);
+    } catch (err) {
+      console.error('[BookController exportOrders Error]:', err);
+      return res.status(500).json({ success: false, error: err.message });
+    }
+  }
+};
+

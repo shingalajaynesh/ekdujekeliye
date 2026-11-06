@@ -1,0 +1,194 @@
+import crypto from 'crypto';
+import { env, normalizePhoneNumber } from '../../config/env.js';
+import { WhatsappMessage } from '../../models/WhatsappMessage.js';
+import { sendFreeTextMessage } from '../../integrations/whatsapp/whatsapp.service.js';
+
+function maskPhoneNumber(phone) {
+  if (!phone || phone.length < 5) return '***';
+  return String(phone).slice(0, 3) + '****' + String(phone).slice(-3);
+}
+
+export const bookWhatsAppService = {
+  /**
+   * Build bilingual Gujarati + English message text
+   */
+  buildMessageText(type, order) {
+    const customerName = order.customerName || 'સાથી';
+    const orderId = order.orderId;
+    const totalAmount = order.pricing?.totalAmount || 249;
+    const quantity = order.pricing?.quantity || 1;
+    const city = order.shippingAddress?.city || 'તમારું શહેર';
+    const state = order.shippingAddress?.state || 'Gujarat';
+    const pincode = order.shippingAddress?.pincode || '';
+    const courierName = order.fulfillment?.courierName || 'Shree Maruti Courier';
+    const trackingNumber = order.fulfillment?.trackingNumber || '';
+    const trackingUrl = order.fulfillment?.trackingUrl || `https://ekdujekeliye.com/book/track/${orderId}`;
+    const feedbackUrl = `https://ekdujekeliye.com/book/feedback?orderId=${orderId}`;
+
+    switch (type) {
+      case 'PAYMENT_PENDING':
+        return [
+          `નમસ્તે ${customerName}! 🙏`,
+          ``,
+          `'એક દૂજે કે લિયે' પુસ્તક ખરીદવા માટે તમારી વિગતો પ્રાપ્ત થઈ છે, પરંતુ ઓર્ડર પેમેન્ટ હજુ બાકી છે.`,
+          `(We received your details for 'Ek Duje Ke Liye' book, but your payment of ₹${totalAmount} is currently pending.)`,
+          ``,
+          `📋 ઓર્ડર વિગતો (Order Details):`,
+          `• Order ID: ${orderId}`,
+          `• પુસ્તક (Book): એક દૂજે કે લિયે (${quantity} નકલ)`,
+          `• કુરિયર (Delivery): ₹50 (Flat Courier)`,
+          `• કુલ ચૂકવવાપાત્ર (Total): ₹${totalAmount}`,
+          ``,
+          `તમારો ઓર્ડર કન્ફર્મ કરવા અને સુરક્ષિત હોમ ડિલિવરી મેળવવા માટે નીચેની લિંક પર ક્લિક કરીને ચૂકવણી પૂર્ણ કરો:`,
+          `(To confirm your order and receive doorstep delivery, please complete your payment via the link below):`,
+          `👉 https://ekdujekeliye.com/book/track/${orderId}`,
+          ``,
+          `સહાય હેલ્પલાઇન (Support): +91 88666 32835`,
+          `એક દૂજે કે લિયે (Ek Duje Ke Liye)`
+        ].join('\n');
+
+      case 'ORDER_CONFIRMED':
+        return [
+          `નમસ્તે ${customerName}! 🎉`,
+          ``,
+          `અભિનંદન! 'એક દૂજે કે લિયે' પુસ્તકનો તમારો ઓર્ડર સફળતાપૂર્વક સ્વીકારાઈ ગયો છે.`,
+          `(Congratulations! Your order for 'Ek Duje Ke Liye' book has been successfully confirmed.)`,
+          ``,
+          `📋 ઓર્ડર વિગતો (Order Summary):`,
+          `• Order ID: ${orderId}`,
+          `• કુલ ચૂકવેલ રકમ (Amount Paid): ₹${totalAmount} (Prepaid via Razorpay)`,
+          `• ડિલિવરી સરનામું (Address): ${city}, ${state} - ${pincode}`,
+          ``,
+          `તમારું પુસ્તક વોટરપ્રૂફ પેકિંગ સાથે આગામી 24 કલાકમાં કુરિયર દ્વારા રવાના કરવામાં આવશે.`,
+          `(Your book is being securely packed and will be dispatched via courier within 24 hours.)`,
+          ``,
+          `🔍 લાઈવ ટ્રેકિંગ (Live Order Tracking):`,
+          `👉 https://ekdujekeliye.com/book/track/${orderId}`,
+          ``,
+          `આભાર (Thank You),`,
+          `એક દૂજે કે લિયે (Ek Duje Ke Liye)`
+        ].join('\n');
+
+      case 'ORDER_DISPATCHED':
+        return [
+          `નમસ્તે ${customerName}! 🚚`,
+          ``,
+          `ખુશખબર! તમારા 'એક દૂજે કે લિયે' પુસ્તકનો ઓર્ડર કુરિયર દ્વારા રવાના (Shipped) કરી દેવામાં આવ્યો છે.`,
+          `(Great news! Your book order #${orderId} has been dispatched and is on its way to you.)`,
+          ``,
+          `📦 શિપિંગ વિગતો (Shipping Details):`,
+          `• Order ID: ${orderId}`,
+          `• કુરિયર પાર્ટનર (Courier): ${courierName}`,
+          `• ટ્રેકિંગ નંબર (AWB No): ${trackingNumber || 'જનરેટ થઈ રહ્યો છે'}`,
+          `• અંદાજિત સમય (Est. Delivery): 2-3 દિવસ (Business Days)`,
+          ``,
+          `🌐 લાઈવ કુરિયર ટ્રેકિંગ (Track Shipment):`,
+          `👉 ${trackingUrl}`,
+          ``,
+          `કુરિયર એક્ઝિક્યુટિવ તમારા આપેલા મોબાઈલ નંબર પર સંપર્ક કરશે.`,
+          `(The courier delivery executive will contact you on your phone upon arrival.)`,
+          ``,
+          `એક દૂજે કે લિયે (Ek Duje Ke Liye)`
+        ].join('\n');
+
+      case 'ORDER_DELIVERED':
+        return [
+          `નમસ્તે ${customerName}! 📖✨`,
+          ``,
+          `તમારા સરનામે 'એક દૂજે કે લિયે' પુસ્તક સફળતાપૂર્વક ડિલિવર થઈ ગયું છે.`,
+          `(Your 'Ek Duje Ke Liye' book has been successfully delivered to your doorstep.)`,
+          ``,
+          `આશા છે કે આ પુસ્તક તમારા દાંપત્ય જીવનમાં પ્રેમ, સમજણ અને આત્મીયતાનો નવો રંગ ભરશે.`,
+          `(We hope this book brings new love, romance, and deep trust into your married life.)`,
+          ``,
+          `⭐ તમારો કિંમતી પ્રતિભાવ (Share Your Feedback):`,
+          `પુસ્તક વિશે તમારો રિવ્યુ અમારા માટે અત્યંત મૂલ્યવાન છે. કૃપા કરીને ૧ મિનિટ ફાળવીને તમારો પ્રતિભાવ આપો:`,
+          `(Please take 1 minute to share your review and feedback with us):`,
+          `👉 ${feedbackUrl}`,
+          ``,
+          `શુભેચ્છાઓ સહિત (Warm Regards),`,
+          `મનીષ વઘાસિયા (માનસ) & ટીમ એક દૂજે કે લિયે`
+        ].join('\n');
+
+      default:
+        throw new Error(`Unknown book WhatsApp message type: ${type}`);
+    }
+  },
+
+  /**
+   * Dispatch a bilingual WhatsApp message for a book order
+   */
+  async sendMessage(type, order, { forced = false } = {}) {
+    if (!order || !order.phone) {
+      console.warn(`[Book WhatsApp] Skipped send: missing phone number on order ${order?.orderId}`);
+      return { success: false, reason: 'MISSING_PHONE' };
+    }
+
+    const normalizedPhone = normalizePhoneNumber(order.phone);
+    if (!normalizedPhone || normalizedPhone.length < 10) {
+      return { success: false, reason: 'INVALID_PHONE' };
+    }
+
+    // Check if already sent (unless forced)
+    if (!forced) {
+      if (type === 'PAYMENT_PENDING' && order.whatsapp?.paymentReminderSent) {
+        return { success: true, alreadySent: true };
+      }
+      if (type === 'ORDER_CONFIRMED' && order.whatsapp?.orderConfirmationSent) {
+        return { success: true, alreadySent: true };
+      }
+      if (type === 'ORDER_DISPATCHED' && order.whatsapp?.shippingUpdateSent) {
+        return { success: true, alreadySent: true };
+      }
+      if (type === 'ORDER_DELIVERED' && order.whatsapp?.deliveryFeedbackSent) {
+        return { success: true, alreadySent: true };
+      }
+    }
+
+    const text = this.buildMessageText(type, order);
+    const idempotencyKey = `book_wa:${type}:${order.orderId}:${Date.now()}`;
+
+    try {
+      // Dispatch using sendFreeTextMessage which handles both test/mock mode and live Meta Graph API
+      const result = await sendFreeTextMessage({
+        recipientPhone: normalizedPhone,
+        text,
+        inquiryId: order.orderId,
+        adminName: 'Ek Duje Ke Liye Book Center',
+        executionSource: 'BOOK_ORDER_LIFECYCLE',
+        providerMode: env.WHATSAPP_MODE === 'production' ? 'META' : 'MOCK'
+      });
+
+      // Update flag on order document
+      if (!order.whatsapp) order.whatsapp = {};
+      if (type === 'PAYMENT_PENDING') {
+        order.whatsapp.paymentReminderSent = true;
+        order.whatsapp.paymentReminderSentAt = new Date();
+      } else if (type === 'ORDER_CONFIRMED') {
+        order.whatsapp.orderConfirmationSent = true;
+        order.whatsapp.orderConfirmationSentAt = new Date();
+      } else if (type === 'ORDER_DISPATCHED') {
+        order.whatsapp.shippingUpdateSent = true;
+        order.whatsapp.shippingUpdateSentAt = new Date();
+      } else if (type === 'ORDER_DELIVERED') {
+        order.whatsapp.deliveryFeedbackSent = true;
+        order.whatsapp.deliveryFeedbackSentAt = new Date();
+      }
+      await order.save();
+
+      return {
+        success: true,
+        type,
+        orderId: order.orderId,
+        recipient: maskPhoneNumber(normalizedPhone),
+        result
+      };
+    } catch (err) {
+      console.error(`[Book WhatsApp Dispatch Error] ${type} for ${order.orderId}:`, err.message);
+      return {
+        success: false,
+        error: err.message
+      };
+    }
+  }
+};

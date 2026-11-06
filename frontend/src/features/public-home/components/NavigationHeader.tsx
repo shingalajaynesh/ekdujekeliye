@@ -92,6 +92,10 @@ export function NavigationHeader({
           {/* Desktop Nav Links */}
           <div className="hidden lg:flex items-center gap-6 xl:gap-8 text-sm font-semibold text-stone-600">
             <a href="#events" className="hover:text-rose-600 transition-colors whitespace-nowrap">Upcoming Events</a>
+            <a href="#book-section" className="hover:text-rose-600 transition-colors whitespace-nowrap inline-flex items-center gap-1.5">
+              <span>પુસ્તક (Book)</span>
+              <span className="px-1.5 py-0.5 bg-amber-100 text-amber-800 text-[10px] font-extrabold rounded-full border border-amber-300">નવું</span>
+            </a>
             <a href="#experience" className="hover:text-rose-600 transition-colors whitespace-nowrap">The Experience</a>
             <a href="#about" className="hover:text-rose-600 transition-colors whitespace-nowrap">About Host</a>
             <a href="#gallery" className="hover:text-rose-600 transition-colors whitespace-nowrap">Gallery</a>
@@ -179,6 +183,16 @@ export function NavigationHeader({
             >
               Upcoming Events
             </button>
+            <a
+              href="#book-section"
+              onClick={() => setMobileMenuOpen(false)}
+              className="text-stone-700 hover:text-rose-600 py-1 font-bold flex items-center justify-between"
+            >
+              <span className="flex items-center gap-2">
+                <span>📖 'એક દૂજે કે લિયે' પુસ્તક</span>
+              </span>
+              <span className="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-bold border border-amber-300">₹249</span>
+            </a>
             <Link
               href="/dashboard"
               onClick={() => setMobileMenuOpen(false)}

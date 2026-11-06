@@ -59,6 +59,12 @@ export const SUPER_ADMIN_NAVIGATION: SuperAdminNavItem[] = [
     iconName: 'SparklesIcon'
   },
   {
+    id: 'book_orders',
+    label: 'Book Orders',
+    gujaratiLabel: 'પુસ્તક ઓર્ડર્સ (₹249)',
+    iconName: 'BookOpenIcon'
+  },
+  {
     id: 'vvip_guests',
     label: 'Special VVIP (50)',
     gujaratiLabel: 'સ્પેશિયલ VVIP ગેસ્ટ (૫૦)',

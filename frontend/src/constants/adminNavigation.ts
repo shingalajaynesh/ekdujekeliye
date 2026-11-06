@@ -13,7 +13,8 @@ export type NormalAdminSection =
   | 'feedback'
   | 'activities'
   | 'settings'
-  | 'free_seats';
+  | 'free_seats'
+  | 'book_orders';
 
 export interface AdminNavItem {
   id: NormalAdminSection;
@@ -53,6 +54,12 @@ export const NORMAL_ADMIN_NAVIGATION: AdminNavItem[] = [
     label: 'Free Seats Links',
     gujaratiLabel: 'ફ્રી સીટ્સ (ગેસ્ટ & ઇન્ફ્લુએન્સર)',
     iconName: 'SparklesIcon'
+  },
+  {
+    id: 'book_orders',
+    label: 'Book Orders',
+    gujaratiLabel: 'પુસ્તક ઓર્ડર્સ (₹249)',
+    iconName: 'BookOpenIcon'
   },
   {
     id: 'team100',

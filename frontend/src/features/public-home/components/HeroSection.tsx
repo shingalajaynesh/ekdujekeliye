@@ -21,6 +21,19 @@ export function HeroSection({ scrollToEvents }: HeroSectionProps) {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
 
         <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
+          {/* New Book Announcement Ribbon */}
+          <div className="flex justify-center lg:justify-start">
+            <a
+              href="#book-section"
+              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-50 border border-amber-300 hover:border-rose-300 text-stone-900 transition-all text-xs font-semibold shadow-2xs group"
+            >
+              <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+              <span className="font-extrabold text-rose-800">નવું પુસ્તક:</span>
+              <span className="text-stone-700 font-medium">'એક દૂજે કે લિયે' દાંપત્ય જીવન માર્ગદર્શિકા</span>
+              <span className="text-rose-700 font-bold group-hover:translate-x-0.5 transition-transform">&rarr; ₹249</span>
+            </a>
+          </div>
+
           {/* Top Badges */}
           <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2 max-w-full">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 border border-rose-200/80 text-rose-800 text-[11px] sm:text-xs font-bold uppercase tracking-wider shadow-2xs">

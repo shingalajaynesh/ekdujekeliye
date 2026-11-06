@@ -22,6 +22,7 @@ import { FeedbackDashboardPage } from '../super-admin/feedback/FeedbackDashboard
 import { WhatsAppBroadcastPage } from '../super-admin/whatsapp/WhatsAppBroadcastPage';
 import { ActivitiesManagementPage } from '../super-admin/activities/ActivitiesManagementPage';
 import { FreeSeatsPage } from '../super-admin/free-seats/FreeSeatsPage';
+import { BookOrdersPage } from './book-orders/BookOrdersPage';
 import { AdminSection } from '../../types';
 
 interface AdminAppProps {
@@ -246,6 +247,11 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
       {visitedSections.has('free_seats') && (
         <div className={activeSection === 'free_seats' ? 'block' : 'hidden'}>
           <FreeSeatsPage readOnly={role !== 'superadmin'} />
+        </div>
+      )}
+      {visitedSections.has('book_orders') && (
+        <div className={activeSection === 'book_orders' ? 'block' : 'hidden'}>
+          <BookOrdersPage />
         </div>
       )}
       {visitedSections.has('team100') && (

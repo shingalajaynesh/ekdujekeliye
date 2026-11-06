@@ -30,7 +30,8 @@ import {
   TrophyIcon,
   FileTextIcon,
   SparklesIcon,
-  CrownIcon
+  CrownIcon,
+  BookOpenIcon
 } from '../../Icons';
 
 interface AdminSidebarProps {
@@ -61,7 +62,8 @@ const iconMap: Record<string, React.FC<{ className?: string }>> = {
   ImageIcon,
   FileTextIcon,
   SparklesIcon,
-  CrownIcon
+  CrownIcon,
+  BookOpenIcon
 };
 
 export const AdminSidebar: React.FC<AdminSidebarProps> = ({
@@ -91,7 +93,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   if (!isSuperAdmin) {
     navigationItems = navigationItems.filter((item) => {
       // Unrestricted general operational items
-      if (['dashboard', 'programs', 'team100', 'event_cards'].includes(item.id)) {
+      if (['dashboard', 'programs', 'team100', 'event_cards', 'book_orders'].includes(item.id)) {
         return true;
       }
 

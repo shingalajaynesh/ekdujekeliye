@@ -6,6 +6,7 @@ import { NavigationHeader } from './components/NavigationHeader';
 import { HeroSection } from './components/HeroSection';
 import { GujaratTourMilestoneSection } from './components/GujaratTourMilestoneSection';
 import { UpcomingEventsSection } from './components/UpcomingEventsSection';
+import { BookShowcaseSection } from './components/BookShowcaseSection';
 import { CoupleConnectionQuizSection } from './components/CoupleConnectionQuizSection';
 import { TheExperienceSection } from './components/TheExperienceSection';
 import { RegistrationStepsSection } from './components/RegistrationStepsSection';
@@ -74,6 +75,9 @@ export default function PublicHomePage() {
         selectedCity={selectedCity}
         setSelectedCity={setSelectedCity}
       />
+
+      {/* 4.5 Dedicated Book Showcase Section */}
+      <BookShowcaseSection />
 
       {/* 5. The 4 Pillars Experience */}
       <TheExperienceSection />
