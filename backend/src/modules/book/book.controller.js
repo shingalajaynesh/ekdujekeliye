@@ -1,4 +1,5 @@
 import { bookService } from './book.service.js';
+import { bookWhatsAppService } from './bookWhatsApp.service.js';
 import { BookOrder } from '../../models/BookOrder.js';
 
 export const bookController = {
@@ -140,10 +141,45 @@ export const bookController = {
       const { orderId } = req.params;
       const { type } = req.body;
       const result = await bookService.sendManualWhatsApp(orderId, type);
-      return res.status(200).json(result);
+      if (!result.success) {
+        return res.status(200).json({
+          success: false,
+          message: result.error || result.reason || 'WhatsApp મોકલવામાં સમસ્યા આવી.',
+          code: result.code
+        });
+      }
+      return res.status(200).json({
+        success: true,
+        message: 'WhatsApp મેસેજ સફળતાપૂર્વક રવાના થયો!',
+        data: result
+      });
     } catch (err) {
       console.error('[BookController sendManualWhatsApp Error]:', err);
-      return res.status(400).json({ success: false, error: err.message });
+      return res.status(400).json({
+        success: false,
+        message: err.message || 'WhatsApp મોકલવામાં સમસ્યા આવી.',
+        error: err.message
+      });
+    }
+  },
+
+  /**
+   * Admin: Get precomputed WhatsApp text and wa.me URL
+   */
+  async getWhatsAppPreview(req, res) {
+    try {
+      const { orderId } = req.params;
+      const { type = 'ORDER_CONFIRMED' } = req.query;
+      const order = await BookOrder.findOne({ orderId: String(orderId).trim().toUpperCase() });
+      if (!order) {
+        return res.status(404).json({ success: false, message: 'Order not found' });
+      }
+      const text = bookWhatsAppService.buildMessageText(type, order);
+      const url = bookWhatsAppService.getWhatsAppWebUrl(type, order);
+      return res.status(200).json({ success: true, type, text, url });
+    } catch (err) {
+      console.error('[BookController getWhatsAppPreview Error]:', err);
+      return res.status(400).json({ success: false, message: err.message });
     }
   },
 

@@ -23,4 +23,5 @@ bookAdminRouter.get('/orders/export', requireAuth, bookController.exportOrders);
 bookAdminRouter.get('/orders/:orderId', requireAuth, bookController.getAdminOrderById);
 bookAdminRouter.patch('/orders/:orderId/fulfill', requireAuth, bookController.fulfillOrder);
 bookAdminRouter.post('/orders/:orderId/whatsapp', requireAuth, bookController.sendManualWhatsApp);
+bookAdminRouter.get('/orders/:orderId/whatsapp-preview', requireAuth, bookController.getWhatsAppPreview);
 

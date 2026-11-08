@@ -81,6 +81,16 @@ export interface BookOrder {
     dispatchedSent?: boolean;
     deliveredSent?: boolean;
   };
+  whatsapp?: {
+    paymentReminderSent?: boolean;
+    paymentReminderSentAt?: string;
+    orderConfirmationSent?: boolean;
+    orderConfirmationSentAt?: string;
+    shippingUpdateSent?: boolean;
+    shippingUpdateSentAt?: string;
+    deliveryFeedbackSent?: boolean;
+    deliveryFeedbackSentAt?: string;
+  };
   createdAt: string;
   updatedAt: string;
 }

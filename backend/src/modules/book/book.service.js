@@ -440,7 +440,8 @@ export const bookService = {
    * Admin: Trigger manual WhatsApp message for an order
    */
   async sendManualWhatsApp(orderId, messageType) {
-    const order = await BookOrder.findOne({ orderId });
+    const cleanOrderId = String(orderId || '').trim().toUpperCase();
+    const order = await BookOrder.findOne({ orderId: cleanOrderId });
     if (!order) {
       throw new Error(`Order ${orderId} not found`);
     }

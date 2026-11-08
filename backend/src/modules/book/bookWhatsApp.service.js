@@ -115,17 +115,28 @@ export const bookWhatsAppService = {
   },
 
   /**
+   * Get direct 1-click wa.me URL for an order with full pre-filled text
+   */
+  getWhatsAppWebUrl(type, order) {
+    if (!order || !order.phone) return null;
+    const cleanPhone = String(order.phone).replace(/\D/g, '').slice(-10);
+    if (!cleanPhone || cleanPhone.length < 10) return null;
+    const text = this.buildMessageText(type, order);
+    return `https://wa.me/91${cleanPhone}?text=${encodeURIComponent(text)}`;
+  },
+
+  /**
    * Dispatch a bilingual WhatsApp message for a book order
    */
   async sendMessage(type, order, { forced = false } = {}) {
     if (!order || !order.phone) {
       console.warn(`[Book WhatsApp] Skipped send: missing phone number on order ${order?.orderId}`);
-      return { success: false, reason: 'MISSING_PHONE' };
+      return { success: false, reason: 'MISSING_PHONE', error: 'ગ્રાહકનો મોબાઈલ નંબર ઉપલબ્ધ નથી.' };
     }
 
     const normalizedPhone = normalizePhoneNumber(order.phone);
     if (!normalizedPhone || normalizedPhone.length < 10) {
-      return { success: false, reason: 'INVALID_PHONE' };
+      return { success: false, reason: 'INVALID_PHONE', error: 'અમાન્ય મોબાઈલ નંબર (+91 10 અંક જરૂરી).' };
     }
 
     // Check if already sent (unless forced)
@@ -158,7 +169,23 @@ export const bookWhatsAppService = {
         providerMode: env.WHATSAPP_MODE === 'production' ? 'META' : 'MOCK'
       });
 
-      // Update flag on order document
+      if (!result.success) {
+        console.warn(`[Book WhatsApp] Dispatch failed for ${order.orderId}:`, result.error, result.code);
+        let userFriendlyError = result.error || 'WhatsApp મોકલવામાં સમસ્યા આવી.';
+        if (result.code === '131047' || (result.error && result.error.includes('24 hours'))) {
+          userFriendlyError = 'Meta WhatsApp ની 24 કલાકની સમય મર્યાદા (Customer Window Expired). કૃપા કરીને wa.me લિંક પરથી સીધો મેસેજ મોકલો.';
+        } else if (result.code === '190' || (result.error && result.error.includes('token'))) {
+          userFriendlyError = 'Meta WhatsApp Access Token એક્સપાયર થયેલ છે. કૃપા કરીને wa.me લિંક વાપરો.';
+        }
+        return {
+          success: false,
+          error: userFriendlyError,
+          code: result.code,
+          rawError: result.error
+        };
+      }
+
+      // Update flag on order document ONLY WHEN DISPATCH SUCCEEDED
       if (!order.whatsapp) order.whatsapp = {};
       if (type === 'PAYMENT_PENDING') {
         order.whatsapp.paymentReminderSent = true;
@@ -186,7 +213,7 @@ export const bookWhatsAppService = {
       console.error(`[Book WhatsApp Dispatch Error] ${type} for ${order.orderId}:`, err.message);
       return {
         success: false,
-        error: err.message
+        error: err.message || 'WhatsApp મોકલવામાં સમસ્યા આવી.'
       };
     }
   }

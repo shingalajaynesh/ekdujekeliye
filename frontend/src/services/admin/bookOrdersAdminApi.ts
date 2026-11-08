@@ -72,10 +72,19 @@ export const bookOrdersAdminApi = {
   /**
    * Send manual WhatsApp notification (PAYMENT_PENDING, ORDER_CONFIRMED, ORDER_DISPATCHED, ORDER_DELIVERED)
    */
-  async sendManualWhatsApp(orderId: string, type: string): Promise<{ success: boolean; message?: string }> {
+  async sendManualWhatsApp(orderId: string, type: string): Promise<{ success: boolean; message?: string; error?: string }> {
     return apiClient(`/api/admin/book-orders/orders/${encodeURIComponent(orderId)}/whatsapp`, {
       method: 'POST',
       body: JSON.stringify({ type })
+    });
+  },
+
+  /**
+   * Preview WhatsApp message text and wa.me URL
+   */
+  async getWhatsAppPreview(orderId: string, type: string): Promise<{ success: boolean; type: string; text: string; url: string }> {
+    return apiClient(`/api/admin/book-orders/orders/${encodeURIComponent(orderId)}/whatsapp-preview?type=${encodeURIComponent(type)}`, {
+      skipCache: true
     });
   },
 
