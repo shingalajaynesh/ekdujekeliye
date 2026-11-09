@@ -229,7 +229,7 @@ export const bookService = {
 
     const order = await BookOrder.findOne({
       orderId: String(orderId).trim().toUpperCase()
-    }).select('orderId customerName shippingAddress pricing fulfillment payment.status payment.capturedAt feedback createdAt');
+    }).select('orderId customerName phone shippingAddress pricing fulfillment payment.status payment.capturedAt feedback createdAt');
 
     if (!order) {
       return { success: false, error: 'Order not found' };
@@ -237,12 +237,20 @@ export const bookService = {
 
     // First name only for privacy
     const firstName = order.customerName.split(' ')[0] || order.customerName;
+    const destinationAddress = [
+      order.shippingAddress?.addressLine1,
+      order.shippingAddress?.addressLine2,
+      order.shippingAddress?.landmark ? `(Near ${order.shippingAddress.landmark})` : ''
+    ].filter(Boolean).join(', ');
 
     return {
       success: true,
       order: {
         orderId: order.orderId,
         firstName,
+        customerName: order.customerName,
+        phone: order.phone,
+        destinationAddress,
         destinationCity: order.shippingAddress.city,
         destinationState: order.shippingAddress.state,
         pincode: order.shippingAddress.pincode,
@@ -260,6 +268,63 @@ export const bookService = {
           shippedAt: order.fulfillment.shippedAt,
           deliveredAt: order.fulfillment.deliveredAt
         }
+      }
+    };
+  },
+
+  /**
+   * Public: Resume or initialize Razorpay checkout for an existing draft order
+   */
+  async initiatePayment(orderId) {
+    if (!orderId) {
+      throw new Error('Order ID is required');
+    }
+
+    const cleanOrderId = String(orderId).trim().toUpperCase();
+    const order = await BookOrder.findOne({ orderId: cleanOrderId });
+    if (!order) {
+      throw new Error(`Book order with ID ${orderId} not found`);
+    }
+
+    if (order.payment.status === 'captured') {
+      return {
+        success: true,
+        alreadyPaid: true,
+        orderId: order.orderId,
+        trackingUrl: `/book/track/${order.orderId}`
+      };
+    }
+
+    // Check if existing Razorpay order exists or create fresh
+    let razorpayOrderId = order.payment.razorpayOrderId;
+    if (!razorpayOrderId) {
+      const razorpayOrder = await createRazorpayOrder({
+        inquiryId: order.orderId,
+        amount: order.pricing.totalAmount,
+        currency: 'INR',
+        notes: {
+          orderId: order.orderId,
+          type: 'book_order_retry',
+          customerName: order.customerName,
+          phone: order.phone
+        }
+      });
+      razorpayOrderId = razorpayOrder.id;
+      order.payment.razorpayOrderId = razorpayOrderId;
+      await order.save();
+    }
+
+    return {
+      success: true,
+      orderId: order.orderId,
+      razorpayOrderId,
+      amount: order.pricing.totalAmount,
+      currency: 'INR',
+      keyId: getRazorpayKeyId(),
+      customer: {
+        name: order.customerName,
+        phone: order.phone,
+        email: order.email || ''
       }
     };
   },

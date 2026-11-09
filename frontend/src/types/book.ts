@@ -120,6 +120,9 @@ export interface BookFeedbackSubmission {
 export interface BookOrderTrackingView {
   orderId: string;
   firstName: string;
+  customerName?: string;
+  phone?: string;
+  destinationAddress?: string;
   destinationCity: string;
   destinationState: string;
   pincode: string;
@@ -128,6 +131,7 @@ export interface BookOrderTrackingView {
   paymentStatus: string;
   paidAt?: string;
   createdAt: string;
+  hasFeedback?: boolean;
   fulfillment: {
     status: 'pending_packing' | 'packed' | 'shipped' | 'delivered' | 'cancelled';
     courierName?: string;

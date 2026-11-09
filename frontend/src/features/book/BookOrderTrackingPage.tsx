@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { bookApi } from '../../services/bookApi';
 import { BookOrderTrackingView } from '../../types/book';
+import { loadRazorpayScript } from '../../components/RazorpayModal';
 import {
   CheckCircleIcon,
   TruckIcon,
@@ -25,6 +26,15 @@ export const BookOrderTrackingPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [order, setOrder] = useState<BookOrderTrackingView | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Online Payment Retry States
+  const [paying, setPaying] = useState(false);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Preload Razorpay Checkout SDK
+    loadRazorpayScript().catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!orderId) {
@@ -60,12 +70,99 @@ export const BookOrderTrackingPage: React.FC = () => {
     };
   }, [orderId]);
 
+  const isPendingPayment = order ? (order.paymentStatus === 'created' || order.paymentStatus === 'pending') : false;
+
+  const handlePayNow = async () => {
+    if (!order) return;
+    setPaying(true);
+    setPaymentError(null);
+
+    try {
+      const scriptLoaded = await loadRazorpayScript();
+      if (!scriptLoaded) {
+        throw new Error('Payment gateway failed to load. Check your internet connection.');
+      }
+
+      const res = await bookApi.retryPayment(order.orderId);
+      if (!res.success) {
+        throw new Error(res.error || 'Failed to initialize payment.');
+      }
+
+      if (res.alreadyPaid) {
+        setOrder((prev) => (prev ? { ...prev, paymentStatus: 'captured', paidAt: new Date().toISOString() } : null));
+        setPaying(false);
+        return;
+      }
+
+      if (!res.keyId || !res.razorpayOrderId) {
+        throw new Error('Incomplete payment details from gateway.');
+      }
+
+      const options = {
+        key: res.keyId,
+        amount: (res.amount || order.totalAmount) * 100, // paise
+        currency: res.currency || 'INR',
+        name: 'Ek Duje Ke Liye',
+        description: `પુસ્તક ઓર્ડર (#${order.orderId}) - ${order.quantity} નકલ`,
+        image: '/images/book/front-cover.jpg',
+        order_id: res.razorpayOrderId,
+        prefill: {
+          name: res.customer?.name || order.customerName || order.firstName,
+          contact: res.customer?.phone || order.phone || '',
+          email: res.customer?.email || ''
+        },
+        theme: {
+          color: '#BE123C'
+        },
+        handler: async (response: any) => {
+          try {
+            setPaying(true);
+            const verifyRes = await bookApi.verifyPayment({
+              orderId: order.orderId,
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature
+            });
+
+            if (verifyRes.success) {
+              setOrder((prev) => (prev ? { ...prev, paymentStatus: 'captured', paidAt: new Date().toISOString() } : null));
+            } else {
+              setPaymentError('Payment verification pending. Please check WhatsApp for confirmation.');
+            }
+          } catch (verErr: any) {
+            setPaymentError(verErr.message || 'Payment confirmation failed. If debited, your order is safe.');
+          } finally {
+            setPaying(false);
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            setPaying(false);
+          }
+        }
+      };
+
+      const rzp = new (window as any).Razorpay(options);
+      rzp.on('payment.failed', (failRes: any) => {
+        setPaymentError(failRes.error?.description || 'Payment was cancelled or failed.');
+        setPaying(false);
+      });
+      rzp.open();
+    } catch (err: any) {
+      setPaymentError(err.message || 'Something went wrong. Please try again.');
+      setPaying(false);
+    }
+  };
+
   const getStepStatus = (step: 'payment' | 'packing' | 'shipped' | 'delivered') => {
     if (!order) return 'upcoming';
     const status = order.fulfillment.status;
 
     if (step === 'payment') {
       return order.paymentStatus === 'captured' ? 'completed' : 'current';
+    }
+    if (isPendingPayment) {
+      return 'upcoming';
     }
     if (step === 'packing') {
       if (['packed', 'shipped', 'delivered'].includes(status)) return 'completed';
@@ -130,17 +227,31 @@ export const BookOrderTrackingPage: React.FC = () => {
           </div>
         ) : (
           <>
-            {/* Top Success Badge & Order Header */}
+            {/* Top Badge & Order Header */}
             <div className="p-6 bg-white border border-stone-200/90 rounded-3xl shadow-xs space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-100 pb-4">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold uppercase tracking-wider">
-                      ઓર્ડર કન્ફર્મ
-                    </span>
+                    {isPendingPayment ? (
+                      <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-extrabold uppercase tracking-wider inline-flex items-center gap-1.5">
+                        <ClockIcon className="w-3.5 h-3.5 text-amber-700" />
+                        <span>પેમેન્ટ બાકી (Checkout Draft)</span>
+                      </span>
+                    ) : (
+                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold uppercase tracking-wider inline-flex items-center gap-1">
+                        <CheckCircleIcon className="w-3.5 h-3.5 text-emerald-700" />
+                        <span>ઓર્ડર કન્ફર્મ</span>
+                      </span>
+                    )}
                     <span className="text-xs text-stone-400 font-mono">
                       {order.paidAt
                         ? new Date(order.paidAt).toLocaleDateString('en-IN', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric'
+                          })
+                        : order.createdAt
+                        ? new Date(order.createdAt).toLocaleDateString('en-IN', {
                             day: 'numeric',
                             month: 'short',
                             year: 'numeric'
@@ -151,8 +262,10 @@ export const BookOrderTrackingPage: React.FC = () => {
                   <h1 className="text-xl sm:text-2xl font-black text-stone-900 mt-1">
                     નમસ્તે, {order.firstName}!
                   </h1>
-                  <p className="text-xs sm:text-sm text-stone-500 font-medium">
-                    તમારા 'એક દૂજે કે લિયે' પુસ્તકનો ઓર્ડર સફળતાપૂર્વક સ્વીકારાયો છે.
+                  <p className="text-xs sm:text-sm text-stone-600 font-medium">
+                    {isPendingPayment
+                      ? "તમારા 'એક દૂજે કે લિયે' પુસ્તકનો ઓર્ડર કન્ફર્મ કરવા અને સુરક્ષિત હોમ ડિલિવરી મેળવવા નીચે ચૂકવણી પૂર્ણ કરો."
+                      : "તમારા 'એક દૂજે કે લિયે' પુસ્તકનો ઓર્ડર સફળતાપૂર્વક સ્વીકારાયો છે."}
                   </p>
                 </div>
 
@@ -172,28 +285,113 @@ export const BookOrderTrackingPage: React.FC = () => {
                     ડિલિવરી સ્થળ: <strong>{order.destinationCity}</strong>, {order.destinationState} ({order.pincode})
                   </span>
                 </div>
-                <div className="text-rose-700 font-bold">
-                  કુલ ચૂકવેલ રકમ: ₹{order.totalAmount}
+                <div className={isPendingPayment ? 'text-amber-800 font-extrabold' : 'text-rose-700 font-bold'}>
+                  {isPendingPayment
+                    ? `કુલ ચૂકવવાપાત્ર રકમ: ₹${order.totalAmount} (બાકી)`
+                    : `કુલ ચૂકવેલ રકમ: ₹${order.totalAmount}`}
                 </div>
               </div>
             </div>
 
+            {/* Pending Payment Action Card (Prominent Call to Action) */}
+            {isPendingPayment && (
+              <div className="p-6 bg-gradient-to-br from-amber-50/90 via-rose-50/30 to-white border-2 border-amber-300 rounded-3xl shadow-sm space-y-4">
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-xs font-bold text-lg">
+                    ₹
+                  </div>
+                  <div className="space-y-1">
+                    <h2 className="text-base sm:text-lg font-black text-stone-900">
+                      ઓર્ડર કન્ફર્મ કરવા માટે ₹{order.totalAmount} ની ચૂકવણી પૂર્ણ કરો
+                    </h2>
+                    <p className="text-xs text-stone-600 leading-relaxed font-gujarati">
+                      તમારું ડિલિવરી સરનામું સફળતાપૂર્વક નોંધાઈ ચૂક્યું છે. પુસ્તકની હોમ ડિલિવરી મેળવવા માટે નીચે આપેલા બટન પર ક્લિક કરીને Razorpay (UPI, GPay, PhonePe, Paytm કે કાર્ડ) દ્વારા ₹{order.totalAmount} ની ચૂકવણી પૂર્ણ કરો.
+                    </p>
+                  </div>
+                </div>
+
+                {paymentError && (
+                  <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 font-semibold flex items-center gap-2">
+                    <AlertTriangleIcon className="w-4 h-4 shrink-0" />
+                    <span>{paymentError}</span>
+                  </div>
+                )}
+
+                {/* Price breakdown pill */}
+                <div className="p-3.5 bg-white/95 rounded-2xl border border-stone-200/80 space-y-2 text-xs">
+                  <div className="flex justify-between items-center text-stone-600">
+                    <span>પુસ્તક ('એક દૂજે કે લિયે' x {order.quantity} નકલ):</span>
+                    <span className="font-bold text-stone-900">₹{order.quantity * 199}</span>
+                  </div>
+                  <div className="flex justify-between items-center text-stone-600">
+                    <span>કુરિયર અને વોટરપ્રૂફ પેકિંગ:</span>
+                    <span className="font-bold text-stone-900">₹50</span>
+                  </div>
+                  <div className="border-t border-dashed border-stone-200 pt-2 flex justify-between items-center text-sm font-extrabold text-stone-900">
+                    <span>કુલ ચૂકવવાપાત્ર રકમ (Total):</span>
+                    <span className="text-base text-rose-700 font-black">₹{order.totalAmount}</span>
+                  </div>
+                </div>
+
+                {/* Pay Now Button */}
+                <div className="space-y-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={paying}
+                    onClick={handlePayNow}
+                    className="w-full py-3.5 px-6 bg-gradient-to-r from-rose-700 via-rose-600 to-amber-600 hover:from-rose-800 hover:to-amber-700 text-white font-extrabold text-sm sm:text-base rounded-2xl shadow-md transition-all hover:scale-[1.01] active:scale-98 cursor-pointer flex items-center justify-center gap-2.5 disabled:opacity-60"
+                  >
+                    {paying ? (
+                      <>
+                        <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                        <span>પેમેન્ટ ગેટવે ખુલી રહ્યો છે...</span>
+                      </>
+                    ) : (
+                      <>
+                        <ShieldCheckIcon className="w-5 h-5" />
+                        <span>હમણાં ચૂકવણી કરો &bull; ₹{order.totalAmount} (Pay Now)</span>
+                      </>
+                    )}
+                  </button>
+                  <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-stone-500 font-medium">
+                    <span>🔒 100% સુરક્ષિત Razorpay Checkout</span>
+                    <span>&bull;</span>
+                    <span>UPI, GPay, PhonePe, Paytm, Cards, NetBanking</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Live Progress Stepper */}
             <div className="p-6 bg-white border border-stone-200/90 rounded-3xl shadow-xs space-y-6">
               <h2 className="text-sm font-bold text-stone-900 uppercase tracking-wider">
-                લાઈવ ઓર્ડર પ્રગતિ (Tracking Timeline)
+                {isPendingPayment ? 'ઓર્ડર પ્રક્રિયા (Next Steps)' : 'લાઈવ ઓર્ડર પ્રગતિ (Tracking Timeline)'}
               </h2>
 
               <div className="space-y-6 relative before:absolute before:left-[19px] before:top-3 before:bottom-3 before:w-0.5 before:bg-stone-200">
-                {/* Step 1: Payment Captured */}
+                {/* Step 1: Payment Captured or Pending */}
                 <div className="flex items-start gap-4 relative">
-                  <div className="w-10 h-10 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0 z-10 shadow-xs">
-                    <CheckCircleIcon className="w-5 h-5" />
+                  <div
+                    className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 z-10 shadow-xs ${
+                      !isPendingPayment
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-amber-500 text-white ring-4 ring-amber-100'
+                    }`}
+                  >
+                    {!isPendingPayment ? (
+                      <CheckCircleIcon className="w-5 h-5" />
+                    ) : (
+                      <ClockIcon className="w-5 h-5" />
+                    )}
                   </div>
                   <div className="pt-1">
-                    <h3 className="text-sm font-bold text-stone-900">ઓર્ડર સ્વીકૃત અને પેમેન્ટ સફળ</h3>
+                    <h3 className="text-sm font-bold text-stone-900">
+                      {!isPendingPayment ? 'ઓર્ડર સ્વીકૃત અને પેમેન્ટ સફળ' : 'ઓર્ડર વિગતો નોંધાઈ (પેમેન્ટ બાકી)'}
+                    </h3>
                     <p className="text-xs text-stone-500 mt-0.5">
-                      Razorpay દ્વારા સુરક્ષિત વ્યવહાર પૂર્ણ થયો છે. ઓર્ડર પેકિંગ લાઇન માટે તૈયાર છે.
+                      {!isPendingPayment
+                        ? 'Razorpay દ્વારા સુરક્ષિત વ્યવહાર પૂર્ણ થયો છે. ઓર્ડર પેકિંગ લાઇન માટે તૈયાર છે.'
+                        : "તમારો ઓર્ડર ડ્રાફ્ટ તરીકે સચવાયેલ છે. ઉપર આપેલા 'હમણાં ચૂકવણી કરો' બટન પરથી ચૂકવણી પૂર્ણ કરો."}
                     </p>
                   </div>
                 </div>
@@ -214,7 +412,9 @@ export const BookOrderTrackingPage: React.FC = () => {
                   <div className="pt-1">
                     <h3 className="text-sm font-bold text-stone-900">સુરક્ષિત પેકિંગ</h3>
                     <p className="text-xs text-stone-500 mt-0.5">
-                      પુસ્તકને બબલ રેપ અને વોટરપ્રૂફ કવરમાં સુરક્ષિત રીતે પેક કરવામાં આવી રહ્યું છે.
+                      {!isPendingPayment
+                        ? 'પુસ્તકને બબલ રેપ અને વોટરપ્રૂફ કવરમાં સુરક્ષિત રીતે પેક કરવામાં આવી રહ્યું છે.'
+                        : 'પેમેન્ટ પૂર્ણ થયા પછી વોટરપ્રૂફ કવરમાં પુસ્તક પેક કરવામાં આવશે.'}
                     </p>
                   </div>
                 </div>
@@ -262,7 +462,9 @@ export const BookOrderTrackingPage: React.FC = () => {
                       </div>
                     ) : (
                       <p className="text-xs text-stone-500 mt-0.5">
-                        આગામી 24 કલાકમાં કુરિયર રવાના થશે અને તમને WhatsApp પર ટ્રેકિંગ નંબર મળશે.
+                        {!isPendingPayment
+                          ? 'આગામી 24 કલાકમાં કુરિયર રવાના થશે અને તમને WhatsApp પર ટ્રેકિંગ નંબર મળશે.'
+                          : 'પેકિંગ પૂર્ણ થયા પછી કુરિયર દ્વારા રવાના કરાશે.'}
                       </p>
                     )}
                   </div>

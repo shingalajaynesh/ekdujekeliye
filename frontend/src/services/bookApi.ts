@@ -44,6 +44,31 @@ export const bookApi = {
   },
 
   /**
+   * Resume or initialize Razorpay payment for an existing draft book order
+   */
+  async retryPayment(orderId: string): Promise<{
+    success: boolean;
+    alreadyPaid?: boolean;
+    orderId: string;
+    razorpayOrderId?: string;
+    amount?: number;
+    currency?: string;
+    keyId?: string;
+    customer?: {
+      name: string;
+      phone: string;
+      email?: string;
+    };
+    trackingUrl?: string;
+    error?: string;
+  }> {
+    return apiClient('/api/book/checkout/retry-payment', {
+      method: 'POST',
+      body: JSON.stringify({ orderId })
+    });
+  },
+
+  /**
    * Verify Razorpay payment signature
    */
   async verifyPayment(payload: {

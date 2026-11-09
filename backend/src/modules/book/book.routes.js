@@ -10,6 +10,7 @@ export const bookAdminRouter = express.Router();
 // ============================================================================
 bookPublicRouter.get('/catalog', bookController.getCatalog);
 bookPublicRouter.post('/checkout/create-order', bookController.createOrder);
+bookPublicRouter.post('/checkout/retry-payment', bookController.initiatePayment);
 bookPublicRouter.post('/checkout/verify', bookController.verifyPayment);
 bookPublicRouter.get('/track/:orderId', bookController.getOrderTracking);
 bookPublicRouter.post('/feedback', bookController.submitFeedback);

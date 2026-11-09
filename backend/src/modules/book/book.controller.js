@@ -30,6 +30,20 @@ export const bookController = {
   },
 
   /**
+   * Public: Initiate or resume Razorpay checkout for an existing draft order
+   */
+  async initiatePayment(req, res) {
+    try {
+      const { orderId } = req.body;
+      const result = await bookService.initiatePayment(orderId);
+      return res.status(200).json(result);
+    } catch (err) {
+      console.error('[BookController initiatePayment Error]:', err);
+      return res.status(400).json({ success: false, error: err.message });
+    }
+  },
+
+  /**
    * Public: Verify payment signature and capture order
    */
   async verifyPayment(req, res) {
