@@ -4,21 +4,6 @@ import crypto from 'crypto';
 
 const DEFAULT_LINKS = [
   {
-    id: 'link_ekdujekeliye_book',
-    title: "'એક દૂજે કે લિયે' પુસ્તક (હાર્ડકોપી • ₹199)",
-    subtitle: 'દાંપત્ય જીવન પર સોનેરી સમજ આપતું પુસ્તક - ઓલ ઇન્ડિયા ડિલિવરી',
-    url: '/book',
-    badge: '₹199 Bestseller',
-    icon: 'Sparkles',
-    thumbnailUrl: '/images/book/front-cover.jpg',
-    group: 'વિશેષ પ્રકાશન (Featured Book)',
-    city: 'All',
-    isActive: true,
-    isHighlighted: true,
-    order: -1,
-    clickCount: 0
-  },
-  {
     id: 'link_event_cards',
     title: 'Personalized Couple Event Cards',
     subtitle: 'Generate your free custom couple invitation card',
@@ -105,9 +90,9 @@ export async function getOrCreateBioLinkDoc() {
 export async function getPublicBioLinks() {
   const doc = await getOrCreateBioLinkDoc();
 
-  // Return active links ordered by order field
+  // Return active links ordered by order field (excluding book links)
   const activeLinks = (doc.links || [])
-    .filter(link => link.isActive)
+    .filter(link => link.isActive && link.id !== 'link_ekdujekeliye_book' && link.url !== '/book')
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
   return {

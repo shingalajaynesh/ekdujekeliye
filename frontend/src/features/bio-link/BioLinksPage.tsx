@@ -19,11 +19,8 @@ import {
   InstagramIcon,
   WhatsappIcon,
   YoutubeIcon,
-  XIcon,
-  BookOpenIcon,
-  TruckIcon
+  XIcon
 } from '../../components/Icons';
-import { BookCheckoutDrawer } from '../book/components/BookCheckoutDrawer';
 import { bioLinkApi } from '../../services/bioLinkApi';
 import { BioLinkItem, BioLinkPublicData } from '../../types/bioLink';
 import toast from 'react-hot-toast';
@@ -78,7 +75,6 @@ export function BioLinksPage({ initialData }: BioLinksPageProps = {}) {
   const [loading, setLoading] = useState<boolean>(!initialData && (!data.links || data.links.length === 0));
   const [copiedLink, setCopiedLink] = useState<string | null>(null);
   const [shareModalItem, setShareModalItem] = useState<{ title: string; url: string } | null>(null);
-  const [isBookDrawerOpen, setIsBookDrawerOpen] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -281,75 +277,6 @@ export function BioLinksPage({ initialData }: BioLinksPageProps = {}) {
           )}
         </div>
 
-        {/* VIP Featured Book Spotlight Card (Mobile-First High Conversion) */}
-        <div className="w-full mb-5 p-4 sm:p-5 rounded-3xl bg-gradient-to-br from-white via-rose-50/50 to-amber-50/50 border-2 border-rose-200/90 shadow-[0_8px_30px_rgb(0,0,0,0.06)] relative overflow-hidden group">
-          {/* Top Shimmer Badge & Edition */}
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-amber-500 to-rose-600 text-white text-[10px] sm:text-[11px] font-extrabold tracking-wider uppercase shadow-2xs">
-              <SparklesIcon className="w-3 h-3 text-amber-200" />
-              <span>વિશેષ પ્રકાશન • BESTSELLER</span>
-            </span>
-            <span className="text-[11px] font-extrabold text-rose-800 bg-rose-100/80 border border-rose-200 px-2.5 py-0.5 rounded-full">
-              હાર્ડકોપી પુસ્તક
-            </span>
-          </div>
-
-          {/* Book Presentation: Thumbnail + Editorial Details */}
-          <div className="flex items-center gap-3.5 sm:gap-4">
-            {/* Realistic Book Cover Thumbnail */}
-            <div className="relative w-20 sm:w-24 aspect-[2/3] shrink-0 rounded-lg overflow-hidden shadow-md border border-stone-200/80 bg-stone-100 group-hover:scale-105 transition-transform duration-300">
-              <img
-                src="/images/book/front-cover.jpg"
-                alt="એક દૂજે કે લિયે પુસ્તક"
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent pointer-events-none" />
-            </div>
-
-            {/* Book Details */}
-            <div className="flex-1 min-w-0">
-              <h2 className="text-base sm:text-lg font-black text-[#362630] leading-snug tracking-tight">
-                'એક દૂજે કે લિયે' પુસ્તક
-              </h2>
-              <p className="text-xs sm:text-[13px] text-stone-600 font-medium line-clamp-2 mt-0.5">
-                દાંપત્ય જીવન પર સોનેરી સમજ આપતું પુસ્તક
-              </p>
-              <p className="text-[11px] text-stone-500 font-semibold mt-0.5">
-                લેખક: મનીષ વઘાસિયા (માનસ)
-              </p>
-
-              {/* Price & Delivery Badge (Strictly ₹199, zero mention of ₹50 courier fee) */}
-              <div className="flex items-baseline gap-2 mt-1.5">
-                <span className="text-xl sm:text-2xl font-black text-rose-700">₹199</span>
-                <span className="text-[11px] text-emerald-800 font-bold bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md inline-flex items-center gap-1">
-                  <TruckIcon className="w-3 h-3 text-emerald-600" />
-                  <span>ઓલ ઇન્ડિયા ડિલિવરી</span>
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* 1-Tap Instant Checkout Button */}
-          <div className="mt-4 pt-3 border-t border-rose-100 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setIsBookDrawerOpen(true)}
-              className="w-full flex-1 py-3 px-4 rounded-full bg-gradient-to-r from-rose-600 via-rose-700 to-rose-800 hover:from-rose-700 hover:to-rose-900 text-white font-extrabold text-sm shadow-md hover:shadow-lg active:scale-98 transition-all flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <BookOpenIcon className="w-4 h-4 text-rose-200" />
-              <span>પુસ્તક ઓર્ડર કરો (₹199)</span>
-              <span className="text-rose-200">&rarr;</span>
-            </button>
-
-            <Link
-              href="/book"
-              className="py-2.5 px-3 rounded-full bg-white/90 hover:bg-white text-stone-700 text-xs font-bold text-center border border-stone-200 transition-colors shadow-2xs hover:text-rose-700"
-            >
-              વિગતવાર વાંચો
-            </Link>
-          </div>
-        </div>
-
         {/* Vertical Stack of Linktree Rounded-Full Pill Buttons or Skeleton */}
         {loading && activeLinks.length === 0 ? (
           <div className="w-full space-y-3.5 sm:space-y-4">
@@ -483,12 +410,6 @@ export function BioLinksPage({ initialData }: BioLinksPageProps = {}) {
           </div>
         </div>
       )}
-
-      {/* Central Book Checkout Drawer */}
-      <BookCheckoutDrawer
-        isOpen={isBookDrawerOpen}
-        onClose={() => setIsBookDrawerOpen(false)}
-      />
     </div>
   );
 }
