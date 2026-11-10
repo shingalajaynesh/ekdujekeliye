@@ -61,22 +61,49 @@ export const bookOrdersAdminApi = {
   },
 
   /**
-   * Fetch all unprinted orders globally (up to 500) for batch printing
+   * Fetch all unprinted orders globally (up to 500) for batch printing.
+   * Has resilient backward-compatible fallback if backend does not yet recognize status=unprinted.
    */
   async getAllUnprintedOrders(params: {
     dateRange?: string;
     startDate?: string;
     endDate?: string;
   } = {}): Promise<BookOrder[]> {
-    const res = await this.getOrders({
-      status: 'unprinted',
-      dateRange: params.dateRange,
-      startDate: params.startDate,
-      endDate: params.endDate,
-      page: 1,
-      limit: 500
-    });
-    return res.orders || [];
+    try {
+      const res = await this.getOrders({
+        status: 'unprinted',
+        dateRange: params.dateRange,
+        startDate: params.startDate,
+        endDate: params.endDate,
+        page: 1,
+        limit: 500
+      });
+      if (res.orders && res.orders.length > 0) {
+        return res.orders;
+      }
+    } catch (e) {
+      // Fallback below
+    }
+
+    // Resilient fallback: Query captured needs_dispatch orders and filter unprinted locally
+    try {
+      const fallbackRes = await this.getOrders({
+        status: 'needs_dispatch',
+        dateRange: params.dateRange,
+        startDate: params.startDate,
+        endDate: params.endDate,
+        page: 1,
+        limit: 500
+      });
+      return (fallbackRes.orders || []).filter(
+        (o) =>
+          o.payment.status === 'captured' &&
+          !o.fulfillment?.isPrinted &&
+          !['shipped', 'delivered', 'cancelled'].includes(o.fulfillment?.status || '')
+      );
+    } catch (e) {
+      return [];
+    }
   },
 
   /**

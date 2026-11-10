@@ -888,16 +888,25 @@ export const BookOrdersPage: React.FC = () => {
       const origin = typeof window !== 'undefined' ? window.location.origin : '';
 
       if (printScope === 'selected') {
-        targetOrders = selectedOrdersObjects;
+        targetOrders = selectedOrdersObjects.filter((o) => o.payment.status === 'captured');
       } else if (printScope === 'unprinted') {
-        targetOrders = await bookOrdersAdminApi.getAllUnprintedOrders({
-          dateRange: dateRange !== 'all' ? dateRange : undefined,
-          startDate: startDate || undefined,
-          endDate: endDate || undefined
-        });
+        try {
+          targetOrders = await bookOrdersAdminApi.getAllUnprintedOrders({
+            dateRange: dateRange !== 'all' ? dateRange : undefined,
+            startDate: startDate || undefined,
+            endDate: endDate || undefined
+          });
+        } catch (e) {
+          targetOrders = [];
+        }
+
+        // Resilient fallback: If API returned empty, use page unprinted orders
+        if (!targetOrders || targetOrders.length === 0) {
+          targetOrders = pagePaidUnprintedOrders;
+        }
       } else {
-        // current_page
-        targetOrders = data?.orders || [];
+        // current_page - ONLY paid captured orders! Never unpaid drafts!
+        targetOrders = allPagePaidOrders;
       }
 
       if (!targetOrders || targetOrders.length === 0) {
@@ -1066,16 +1075,23 @@ export const BookOrdersPage: React.FC = () => {
     }
   };
 
-  // Checkbox Selection
+  // Checkbox Selection - Focus on paid orders eligible for packaging and shipping
   const allPageOrders = data?.orders || [];
-  const allPageIds = allPageOrders.map((o) => o.orderId);
-  const isAllPageSelected = allPageIds.length > 0 && allPageIds.every((id) => selectedOrderIds.includes(id));
+  const allPagePaidOrders = useMemo(() => {
+    return allPageOrders.filter((o) => o.payment.status === 'captured');
+  }, [allPageOrders]);
+  const allPagePaidIds = useMemo(() => {
+    return allPagePaidOrders.map((o) => o.orderId);
+  }, [allPagePaidOrders]);
+
+  const isAllPageSelected =
+    allPagePaidIds.length > 0 && allPagePaidIds.every((id) => selectedOrderIds.includes(id));
 
   const handleSelectAllOnPage = () => {
     if (isAllPageSelected) {
-      setSelectedOrderIds((prev) => prev.filter((id) => !allPageIds.includes(id)));
+      setSelectedOrderIds((prev) => prev.filter((id) => !allPagePaidIds.includes(id)));
     } else {
-      setSelectedOrderIds((prev) => Array.from(new Set([...prev, ...allPageIds])));
+      setSelectedOrderIds((prev) => Array.from(new Set([...prev, ...allPagePaidIds])));
     }
   };
 
@@ -1090,16 +1106,44 @@ export const BookOrdersPage: React.FC = () => {
     return data.orders.filter((o) => selectedOrderIds.includes(o.orderId));
   }, [data?.orders, selectedOrderIds]);
 
-  const stats = data?.stats || {
-    totalOrders: 0,
-    totalCapturedOrders: 0,
-    paymentPending: 0,
-    unprinted: 0,
-    printed: 0,
-    totalRevenue: undefined,
-    needsDispatch: 0,
-    shipped: 0,
-    delivered: 0
+  // Dynamically compute unprinted and printed counts if backend has not yet updated stats
+  const pagePaidUnprintedOrders = useMemo(() => {
+    return allPagePaidOrders.filter(
+      (o) =>
+        !o.fulfillment?.isPrinted &&
+        !['shipped', 'delivered', 'cancelled'].includes(o.fulfillment?.status || '')
+    );
+  }, [allPagePaidOrders]);
+
+  const pagePaidPrintedOrders = useMemo(() => {
+    return allPagePaidOrders.filter((o) => Boolean(o.fulfillment?.isPrinted));
+  }, [allPagePaidOrders]);
+
+  const rawStats = data?.stats;
+  const effectiveUnprintedCount =
+    typeof rawStats?.unprinted === 'number' && rawStats.unprinted > 0
+      ? rawStats.unprinted
+      : rawStats?.needsDispatch && rawStats.needsDispatch > 0
+      ? Math.max(0, rawStats.needsDispatch - (rawStats?.printed || 0))
+      : pagePaidUnprintedOrders.length;
+
+  const effectivePrintedCount =
+    typeof rawStats?.printed === 'number' && rawStats.printed > 0
+      ? rawStats.printed
+      : rawStats?.needsDispatch && rawStats.needsDispatch > 0
+      ? Math.max(0, (rawStats.totalCapturedOrders || allPagePaidOrders.length) - effectiveUnprintedCount)
+      : pagePaidPrintedOrders.length;
+
+  const stats = {
+    totalOrders: rawStats?.totalOrders ?? allPageOrders.length,
+    totalCapturedOrders: rawStats?.totalCapturedOrders ?? allPagePaidOrders.length,
+    paymentPending: rawStats?.paymentPending ?? Math.max(0, allPageOrders.length - allPagePaidOrders.length),
+    unprinted: effectiveUnprintedCount,
+    printed: effectivePrintedCount,
+    totalRevenue: rawStats?.totalRevenue,
+    needsDispatch: rawStats?.needsDispatch ?? effectiveUnprintedCount,
+    shipped: rawStats?.shipped ?? 0,
+    delivered: rawStats?.delivered ?? 0
   };
 
   // Calculation for Modal
@@ -1107,8 +1151,8 @@ export const BookOrdersPage: React.FC = () => {
     printScope === 'selected'
       ? selectedOrderIds.length
       : printScope === 'unprinted'
-      ? stats.unprinted || 0
-      : data?.orders?.length || 0;
+      ? effectiveUnprintedCount
+      : allPagePaidOrders.length;
 
   const modalPagesNeeded =
     printLayout === '4'
@@ -1162,7 +1206,13 @@ export const BookOrdersPage: React.FC = () => {
           <button
             type="button"
             onClick={() => {
-              setPrintScope(selectedOrderIds.length > 0 ? 'selected' : 'unprinted');
+              if (selectedOrderIds.length > 0) {
+                setPrintScope('selected');
+              } else if (effectiveUnprintedCount > 0) {
+                setPrintScope('unprinted');
+              } else {
+                setPrintScope('current_page');
+              }
               setIsPrintHubOpen(true);
             }}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold shadow-xs transition-all cursor-pointer min-h-[36px]"
@@ -1742,10 +1792,11 @@ export const BookOrdersPage: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => setPrintOrder(order)}
-                                className="p-1.5 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-xl transition-colors cursor-pointer"
+                                className="px-2.5 py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-[11px] rounded-xl transition-all cursor-pointer inline-flex items-center gap-1 border border-stone-200"
                                 title="Print Shipping Label (A4 / Slip Preview)"
                               >
-                                <PrinterIcon className="w-4 h-4" />
+                                <PrinterIcon className="w-3.5 h-3.5 text-stone-600" />
+                                <span>સ્લિપ</span>
                               </button>
 
                               <a
@@ -1820,7 +1871,7 @@ export const BookOrdersPage: React.FC = () => {
                   >
                     <span className="font-bold block text-xs">પસંદ કરેલા ઓર્ડર</span>
                     <span className="text-[11px] font-mono mt-0.5 block font-bold">
-                      {selectedOrderIds.length} ઓર્ડર
+                      {selectedOrderIds.length > 0 ? `${selectedOrderIds.length} ઓર્ડર` : '0 પસંદ (નીચેથી પસંદ કરો)'}
                     </span>
                   </button>
 
@@ -1848,9 +1899,9 @@ export const BookOrdersPage: React.FC = () => {
                         : 'border-stone-200 bg-white hover:border-stone-300 text-stone-700'
                     }`}
                   >
-                    <span className="font-bold block text-xs">વર્તમાન પેજ</span>
+                    <span className="font-bold block text-xs">વર્તમાન પેજ (પેઇડ)</span>
                     <span className="text-[11px] font-mono mt-0.5 block font-bold text-stone-600">
-                      {data?.orders?.length || 0} ઓર્ડર
+                      {allPagePaidOrders.length} ઓર્ડર
                     </span>
                   </button>
                 </div>
@@ -1991,7 +2042,13 @@ export const BookOrdersPage: React.FC = () => {
                   className="px-5 py-2.5 bg-rose-700 hover:bg-rose-800 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer inline-flex items-center gap-2 transition-all disabled:opacity-50"
                 >
                   <PrinterIcon className="w-4 h-4" />
-                  <span>{isPreparingPrint ? 'તૈયાર થઈ રહ્યું છે...' : 'પ્રિન્ટ / PDF ડાઉનલોડ'}</span>
+                  <span>
+                    {isPreparingPrint
+                      ? 'તૈયાર થઈ રહ્યું છે...'
+                      : modalTargetCount > 0
+                      ? `પ્રિન્ટ / PDF ડાઉનલોડ (${modalTargetCount} સ્લિપ • ${modalPagesNeeded} પેજ)`
+                      : 'પ્રિન્ટ / PDF ડાઉનલોડ'}
+                  </span>
                 </button>
               </div>
             </div>
