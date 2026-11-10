@@ -332,11 +332,65 @@ export const bookService = {
   /**
    * Admin: List book orders with filters & summary statistics
    */
-  async getAdminOrders({ status, search, page = 1, limit = 25, isSuperAdmin = false }) {
+  async getAdminOrders({ status, search, dateRange, startDate, endDate, page = 1, limit = 25, isSuperAdmin = false }) {
     const query = {};
 
+    // Canonical IST Date Range Filter
+    if (startDate || endDate || (dateRange && dateRange !== 'all')) {
+      const dateCondition = {};
+      const now = new Date();
+      const istToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
+      const startOfToday = new Date(`${istToday}T00:00:00+05:30`);
+      const endOfToday = new Date(`${istToday}T23:59:59.999+05:30`);
+
+      if (dateRange === 'today') {
+        dateCondition.$gte = startOfToday;
+        dateCondition.$lte = endOfToday;
+      } else if (dateRange === 'yesterday') {
+        const yesterday = new Date(startOfToday.getTime() - 24 * 60 * 60 * 1000);
+        const istYesterday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(yesterday);
+        dateCondition.$gte = new Date(`${istYesterday}T00:00:00+05:30`);
+        dateCondition.$lte = new Date(`${istYesterday}T23:59:59.999+05:30`);
+      } else if (dateRange === '7d' || dateRange === 'last_7_days') {
+        const past7 = new Date(startOfToday.getTime() - 6 * 24 * 60 * 60 * 1000);
+        const istPast7 = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(past7);
+        dateCondition.$gte = new Date(`${istPast7}T00:00:00+05:30`);
+        dateCondition.$lte = endOfToday;
+      } else if (dateRange === '30d' || dateRange === 'last_30_days') {
+        const past30 = new Date(startOfToday.getTime() - 29 * 24 * 60 * 60 * 1000);
+        const istPast30 = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(past30);
+        dateCondition.$gte = new Date(`${istPast30}T00:00:00+05:30`);
+        dateCondition.$lte = endOfToday;
+      } else if (dateRange === 'this_month') {
+        const [year, month] = istToday.split('-');
+        dateCondition.$gte = new Date(`${year}-${month}-01T00:00:00+05:30`);
+        dateCondition.$lte = endOfToday;
+      } else if (startDate || endDate) {
+        if (startDate) {
+          const sDate = String(startDate).split('T')[0];
+          dateCondition.$gte = new Date(`${sDate}T00:00:00+05:30`);
+        }
+        if (endDate) {
+          const eDate = String(endDate).split('T')[0];
+          dateCondition.$lte = new Date(`${eDate}T23:59:59.999+05:30`);
+        }
+      }
+
+      if (Object.keys(dateCondition).length > 0) {
+        query.createdAt = dateCondition;
+      }
+    }
+
     if (status && status !== 'all') {
-      if (status === 'needs_dispatch') {
+      if (status === 'unprinted') {
+        // Ready for packing slips: captured payment, not yet printed, and not already shipped/cancelled
+        query['payment.status'] = 'captured';
+        query['fulfillment.isPrinted'] = { $ne: true };
+        query['fulfillment.status'] = { $in: ['pending_packing', 'packed'] };
+      } else if (status === 'printed') {
+        query['payment.status'] = 'captured';
+        query['fulfillment.isPrinted'] = true;
+      } else if (status === 'needs_dispatch') {
         query['payment.status'] = 'captured';
         query['fulfillment.status'] = { $in: ['pending_packing', 'packed'] };
       } else if (status === 'shipped') {
@@ -365,65 +419,101 @@ export const bookService = {
       ];
     }
 
-    const skip = (Math.max(1, parseInt(page, 10)) - 1) * Math.min(100, Math.max(1, parseInt(limit, 10)));
-    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10)));
+    const skip = (Math.max(1, parseInt(page, 10)) - 1) * Math.min(1000, Math.max(1, parseInt(limit, 10)));
+    const limitNum = Math.min(1000, Math.max(1, parseInt(limit, 10)));
+
+    // Aggregate stats respecting the active date range filter if specified
+    const statsPipeline = [];
+    if (query.createdAt) {
+      statsPipeline.push({ $match: { createdAt: query.createdAt } });
+    }
+    statsPipeline.push({
+      $group: {
+        _id: null,
+        totalOrders: { $sum: 1 },
+        totalCapturedOrders: {
+          $sum: { $cond: [{ $eq: ['$payment.status', 'captured'] }, 1, 0] }
+        },
+        paymentPending: {
+          $sum: { $cond: [{ $eq: ['$payment.status', 'created'] }, 1, 0] }
+        },
+        unprinted: {
+          $sum: {
+            $cond: [
+              {
+                $and: [
+                  { $eq: ['$payment.status', 'captured'] },
+                  { $ne: ['$fulfillment.isPrinted', true] },
+                  { $in: ['$fulfillment.status', ['pending_packing', 'packed']] }
+                ]
+              },
+              1,
+              0
+            ]
+          }
+        },
+        printed: {
+          $sum: {
+            $cond: [
+              {
+                $and: [
+                  { $eq: ['$payment.status', 'captured'] },
+                  { $eq: ['$fulfillment.isPrinted', true] }
+                ]
+              },
+              1,
+              0
+            ]
+          }
+        },
+        totalRevenue: {
+          $sum: {
+            $cond: [
+              { $eq: ['$payment.status', 'captured'] },
+              '$pricing.totalAmount',
+              0
+            ]
+          }
+        },
+        needsDispatch: {
+          $sum: {
+            $cond: [
+              {
+                $and: [
+                  { $eq: ['$payment.status', 'captured'] },
+                  { $in: ['$fulfillment.status', ['pending_packing', 'packed']] }
+                ]
+              },
+              1,
+              0
+            ]
+          }
+        },
+        shipped: {
+          $sum: {
+            $cond: [{ $eq: ['$fulfillment.status', 'shipped'] }, 1, 0]
+          }
+        },
+        delivered: {
+          $sum: {
+            $cond: [{ $eq: ['$fulfillment.status', 'delivered'] }, 1, 0]
+          }
+        }
+      }
+    });
 
     const [orders, total, stats] = await Promise.all([
       BookOrder.find(query).sort({ createdAt: -1 }).skip(skip).limit(limitNum).lean(),
       BookOrder.countDocuments(query),
-      BookOrder.aggregate([
-        {
-          $group: {
-            _id: null,
-            totalOrders: { $sum: 1 },
-            totalCapturedOrders: {
-              $sum: { $cond: [{ $eq: ['$payment.status', 'captured'] }, 1, 0] }
-            },
-            paymentPending: {
-              $sum: { $cond: [{ $eq: ['$payment.status', 'created'] }, 1, 0] }
-            },
-            totalRevenue: {
-              $sum: {
-                $cond: [
-                  { $eq: ['$payment.status', 'captured'] },
-                  '$pricing.totalAmount',
-                  0
-                ]
-              }
-            },
-            needsDispatch: {
-              $sum: {
-                $cond: [
-                  {
-                    $and: [
-                      { $eq: ['$payment.status', 'captured'] },
-                      { $in: ['$fulfillment.status', ['pending_packing', 'packed']] }
-                    ]
-                  },
-                  1,
-                  0
-                ]
-              }
-            },
-            shipped: {
-              $sum: {
-                $cond: [{ $eq: ['$fulfillment.status', 'shipped'] }, 1, 0]
-              }
-            },
-            delivered: {
-              $sum: {
-                $cond: [{ $eq: ['$fulfillment.status', 'delivered'] }, 1, 0]
-              }
-            }
-          }
-        }
-      ])
+      BookOrder.aggregate(statsPipeline)
     ]);
 
     const statSummary = stats[0] || {
       totalOrders: 0,
       totalCapturedOrders: 0,
       paymentPending: 0,
+      unprinted: 0,
+      printed: 0,
       totalRevenue: 0,
       needsDispatch: 0,
       shipped: 0,
@@ -597,12 +687,88 @@ export const bookService = {
   },
 
   /**
+   * Admin: Update shipping slip print status for one or multiple orders
+   */
+  async updatePrintStatus(orderIds, isPrinted) {
+    if (!Array.isArray(orderIds) || orderIds.length === 0) {
+      throw new Error('At least one orderId is required');
+    }
+    const cleanIds = orderIds.map(id => String(id).trim().toUpperCase());
+    const updateData = {
+      'fulfillment.isPrinted': Boolean(isPrinted),
+      'fulfillment.printedAt': isPrinted ? new Date() : null
+    };
+    const result = await BookOrder.updateMany(
+      { orderId: { $in: cleanIds } },
+      { $set: updateData }
+    );
+    return {
+      success: true,
+      modifiedCount: result.modifiedCount,
+      isPrinted: Boolean(isPrinted),
+      orderIds: cleanIds
+    };
+  },
+
+  /**
    * Admin: Export orders to CSV formatted for courier pickup manifest
    */
-  async exportOrdersToCsv({ status }) {
+  async exportOrdersToCsv({ status, dateRange, startDate, endDate }) {
     const query = { 'payment.status': 'captured' };
+
+    // Canonical IST Date range filter
+    if (startDate || endDate || (dateRange && dateRange !== 'all')) {
+      const dateCondition = {};
+      const now = new Date();
+      const istToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
+      const startOfToday = new Date(`${istToday}T00:00:00+05:30`);
+      const endOfToday = new Date(`${istToday}T23:59:59.999+05:30`);
+
+      if (dateRange === 'today') {
+        dateCondition.$gte = startOfToday;
+        dateCondition.$lte = endOfToday;
+      } else if (dateRange === 'yesterday') {
+        const yesterday = new Date(startOfToday.getTime() - 24 * 60 * 60 * 1000);
+        const istYesterday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(yesterday);
+        dateCondition.$gte = new Date(`${istYesterday}T00:00:00+05:30`);
+        dateCondition.$lte = new Date(`${istYesterday}T23:59:59.999+05:30`);
+      } else if (dateRange === '7d' || dateRange === 'last_7_days') {
+        const past7 = new Date(startOfToday.getTime() - 6 * 24 * 60 * 60 * 1000);
+        const istPast7 = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(past7);
+        dateCondition.$gte = new Date(`${istPast7}T00:00:00+05:30`);
+        dateCondition.$lte = endOfToday;
+      } else if (dateRange === '30d' || dateRange === 'last_30_days') {
+        const past30 = new Date(startOfToday.getTime() - 29 * 24 * 60 * 60 * 1000);
+        const istPast30 = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(past30);
+        dateCondition.$gte = new Date(`${istPast30}T00:00:00+05:30`);
+        dateCondition.$lte = endOfToday;
+      } else if (dateRange === 'this_month') {
+        const [year, month] = istToday.split('-');
+        dateCondition.$gte = new Date(`${year}-${month}-01T00:00:00+05:30`);
+        dateCondition.$lte = endOfToday;
+      } else if (startDate || endDate) {
+        if (startDate) {
+          const sDate = String(startDate).split('T')[0];
+          dateCondition.$gte = new Date(`${sDate}T00:00:00+05:30`);
+        }
+        if (endDate) {
+          const eDate = String(endDate).split('T')[0];
+          dateCondition.$lte = new Date(`${eDate}T23:59:59.999+05:30`);
+        }
+      }
+
+      if (Object.keys(dateCondition).length > 0) {
+        query.createdAt = dateCondition;
+      }
+    }
+
     if (status && status !== 'all') {
-      if (status === 'needs_dispatch') {
+      if (status === 'unprinted') {
+        query['fulfillment.isPrinted'] = { $ne: true };
+        query['fulfillment.status'] = { $in: ['pending_packing', 'packed'] };
+      } else if (status === 'printed') {
+        query['fulfillment.isPrinted'] = true;
+      } else if (status === 'needs_dispatch') {
         query['fulfillment.status'] = { $in: ['pending_packing', 'packed'] };
       } else {
         query['fulfillment.status'] = status;
@@ -630,6 +796,8 @@ export const bookService = {
       'Total Amount (INR)',
       'Payment Status',
       'Razorpay Payment ID',
+      'Label Printed',
+      'Printed At (IST)',
       'Fulfillment Status',
       'Courier Partner',
       'Tracking / AWB Number',
@@ -655,6 +823,8 @@ export const bookService = {
       sanitizeCsvCell(o.pricing?.totalAmount || 249),
       sanitizeCsvCell(o.payment?.status || ''),
       sanitizeCsvCell(o.payment?.razorpayPaymentId || ''),
+      sanitizeCsvCell(o.fulfillment?.isPrinted ? 'YES' : 'NO'),
+      sanitizeCsvCell(o.fulfillment?.printedAt ? new Date(o.fulfillment.printedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : ''),
       sanitizeCsvCell(o.fulfillment?.status || ''),
       sanitizeCsvCell(o.fulfillment?.courierName || ''),
       sanitizeCsvCell(o.fulfillment?.trackingNumber || ''),

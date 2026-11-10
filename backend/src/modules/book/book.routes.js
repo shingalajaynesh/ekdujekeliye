@@ -21,6 +21,7 @@ bookPublicRouter.get('/feedbacks', bookController.getPublicFeedbacks);
 // ============================================================================
 bookAdminRouter.get('/orders', requireAuth, bookController.getAdminOrders);
 bookAdminRouter.get('/orders/export', requireAuth, bookController.exportOrders);
+bookAdminRouter.patch('/orders/print-status', requireAuth, bookController.updatePrintStatus);
 bookAdminRouter.get('/orders/:orderId', requireAuth, bookController.getAdminOrderById);
 bookAdminRouter.patch('/orders/:orderId/fulfill', requireAuth, bookController.fulfillOrder);
 bookAdminRouter.post('/orders/:orderId/whatsapp', requireAuth, bookController.sendManualWhatsApp);

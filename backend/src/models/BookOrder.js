@@ -52,7 +52,9 @@ const BookOrderSchema = new mongoose.Schema({
     trackingUrl: { type: String, default: '', trim: true },
     shippedAt: { type: Date },
     deliveredAt: { type: Date },
-    internalNotes: { type: String, default: '' }
+    internalNotes: { type: String, default: '' },
+    isPrinted: { type: Boolean, default: false, index: true },
+    printedAt: { type: Date }
   },
 
   feedback: {
@@ -81,6 +83,7 @@ const BookOrderSchema = new mongoose.Schema({
 
 BookOrderSchema.index({ createdAt: -1 });
 BookOrderSchema.index({ 'fulfillment.status': 1, 'payment.status': 1 });
+BookOrderSchema.index({ 'payment.status': 1, 'fulfillment.isPrinted': 1 });
 
 export { BookOrderSchema };
 export const BookOrder = mongoose.models.BookOrder || mongoose.model('BookOrder', BookOrderSchema);

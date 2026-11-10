@@ -78,10 +78,19 @@ export const bookController = {
    */
   async getAdminOrders(req, res) {
     try {
-      const { status, search, page, limit } = req.query;
+      const { status, search, dateRange, startDate, endDate, page, limit } = req.query;
       const role = String(req.user?.role || '').toLowerCase();
       const isSuperAdmin = role === 'super_admin' || role === 'superadmin';
-      const result = await bookService.getAdminOrders({ status, search, page, limit, isSuperAdmin });
+      const result = await bookService.getAdminOrders({
+        status,
+        search,
+        dateRange,
+        startDate,
+        endDate,
+        page,
+        limit,
+        isSuperAdmin
+      });
       return res.status(200).json(result);
     } catch (err) {
       console.error('[BookController getAdminOrders Error]:', err);
@@ -198,12 +207,26 @@ export const bookController = {
   },
 
   /**
+   * Admin: Update shipping slip print status for one or multiple orders
+   */
+  async updatePrintStatus(req, res) {
+    try {
+      const { orderIds, isPrinted } = req.body;
+      const result = await bookService.updatePrintStatus(orderIds, isPrinted);
+      return res.status(200).json(result);
+    } catch (err) {
+      console.error('[BookController updatePrintStatus Error]:', err);
+      return res.status(400).json({ success: false, error: err.message });
+    }
+  },
+
+  /**
    * Admin: Export orders to CSV
    */
   async exportOrders(req, res) {
     try {
-      const { status } = req.query;
-      const csvData = await bookService.exportOrdersToCsv({ status });
+      const { status, dateRange, startDate, endDate } = req.query;
+      const csvData = await bookService.exportOrdersToCsv({ status, dateRange, startDate, endDate });
       const filename = `book_orders_${new Date().toISOString().slice(0, 10)}.csv`;
 
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
