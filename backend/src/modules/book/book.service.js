@@ -383,10 +383,10 @@ export const bookService = {
 
     if (status && status !== 'all') {
       if (status === 'unprinted') {
-        // Ready for packing slips: captured payment, not yet printed, and not already shipped/cancelled
+        // Ready for packing slips: captured payment, not yet printed, and not already shipped/delivered/cancelled
         query['payment.status'] = 'captured';
         query['fulfillment.isPrinted'] = { $ne: true };
-        query['fulfillment.status'] = { $in: ['pending_packing', 'packed'] };
+        query['fulfillment.status'] = { $nin: ['shipped', 'delivered', 'cancelled'] };
       } else if (status === 'printed') {
         query['payment.status'] = 'captured';
         query['fulfillment.isPrinted'] = true;
@@ -444,7 +444,7 @@ export const bookService = {
                 $and: [
                   { $eq: ['$payment.status', 'captured'] },
                   { $ne: ['$fulfillment.isPrinted', true] },
-                  { $in: ['$fulfillment.status', ['pending_packing', 'packed']] }
+                  { $not: [{ $in: ['$fulfillment.status', ['shipped', 'delivered', 'cancelled']] }] }
                 ]
               },
               1,
@@ -765,7 +765,7 @@ export const bookService = {
     if (status && status !== 'all') {
       if (status === 'unprinted') {
         query['fulfillment.isPrinted'] = { $ne: true };
-        query['fulfillment.status'] = { $in: ['pending_packing', 'packed'] };
+        query['fulfillment.status'] = { $nin: ['shipped', 'delivered', 'cancelled'] };
       } else if (status === 'printed') {
         query['fulfillment.isPrinted'] = true;
       } else if (status === 'needs_dispatch') {
