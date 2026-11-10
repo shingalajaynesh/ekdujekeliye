@@ -115,6 +115,17 @@ async function processDb(dbName) {
     }
   }
 
+  // Also ensure 28-29 Nov Ahmedabad event title is updated with date
+  newLinks = newLinks.map(l => {
+    if (l.id === 'link_ahmedabad_28_29nov_event' || (l.url && l.url.includes('3748'))) {
+      return {
+        ...l,
+        title: 'Ek Duje Ke Liye - Apno Ke Liye - 28/29 Nov - Ahmedabad'
+      };
+    }
+    return l;
+  });
+
   // Ensure sequential ordering
   newLinks = newLinks.map((l, idx) => ({
     ...l,

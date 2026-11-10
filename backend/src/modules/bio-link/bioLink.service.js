@@ -5,7 +5,7 @@ import crypto from 'crypto';
 const DEFAULT_LINKS = [
   {
     id: 'link_ahmedabad_28_29nov_event',
-    title: 'Ek Duje Ke Liye - Apno Ke Liye - Ahmedabad',
+    title: 'Ek Duje Ke Liye - Apno Ke Liye - 28/29 Nov - Ahmedabad',
     subtitle: 'Sardar Patel Auditorium, Nikol • 28 & 29 Nov (Afternoon & Night Seminars)',
     url: 'https://wowsly.com/events/apno-ke-liye/3748',
     badge: 'Ahmedabad • 28-29 Nov',
