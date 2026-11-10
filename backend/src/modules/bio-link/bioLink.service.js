@@ -4,6 +4,51 @@ import crypto from 'crypto';
 
 const DEFAULT_LINKS = [
   {
+    id: 'link_ahmedabad_28_29nov_event',
+    title: 'Ek Duje Ke Liye - Apno Ke Liye - Ahmedabad',
+    subtitle: 'Sardar Patel Auditorium, Nikol • 28 & 29 Nov (Afternoon & Night Seminars)',
+    url: 'https://wowsly.com/events/apno-ke-liye/3748',
+    badge: 'Ahmedabad • 28-29 Nov',
+    icon: 'Calendar',
+    thumbnailUrl: 'https://res.cloudinary.com/rh3wmfta/image/upload/v1793655984/linktree/ahmedabad_apno_ke_liye_28_29.jpg',
+    group: 'Ahmedabad Event',
+    city: 'Ahmedabad',
+    isActive: true,
+    isHighlighted: true,
+    order: 0,
+    clickCount: 0
+  },
+  {
+    id: 'link_ahmedabad_19dec_event',
+    title: 'Ek Duje Ke Liye - Fornex - 19 Dec - Ahmedabad - Pandit Deendayal',
+    subtitle: 'Pandit Deendayal Auditorium • 19 December',
+    url: 'https://wowsly.com/events/ak-duje-ke-liye-by-manish-vaghasiya/3780',
+    badge: 'Fornex • 19 Dec',
+    icon: 'Calendar',
+    thumbnailUrl: 'https://pub-b443f0b5d5cd4f0e854c148656b56760.r2.dev/linktree/ahmedabad_19dec_pandit_dindayal.jpg',
+    group: 'Ahmedabad Event',
+    city: 'Ahmedabad',
+    isActive: true,
+    isHighlighted: true,
+    order: 1,
+    clickCount: 0
+  },
+  {
+    id: 'link_jamnagar_04dec_event',
+    title: 'Ek Duje Ke Liye - 04 December - Jamnagar',
+    subtitle: 'M.P. Shah Municipal Town Hall, Jamnagar • 04 December',
+    url: 'https://wowsly.com/events/ek-duje-ke-liye---04-december---jamnagar/3601',
+    badge: 'Jamnagar • 04 Dec',
+    icon: 'Calendar',
+    thumbnailUrl: 'https://res.cloudinary.com/rh3wmfta/image/upload/v1793271844/linktree/jamnagar_04dec_poster.jpg',
+    group: 'Jamnagar Event',
+    city: 'Jamnagar',
+    isActive: true,
+    isHighlighted: true,
+    order: 2,
+    clickCount: 0
+  },
+  {
     id: 'link_event_cards',
     title: 'Personalized Couple Event Cards',
     subtitle: 'Generate your free custom couple invitation card',
@@ -15,7 +60,7 @@ const DEFAULT_LINKS = [
     city: 'All',
     isActive: true,
     isHighlighted: false,
-    order: 0,
+    order: 3,
     clickCount: 0
   },
   {
@@ -30,7 +75,7 @@ const DEFAULT_LINKS = [
     city: 'All',
     isActive: true,
     isHighlighted: false,
-    order: 1,
+    order: 4,
     clickCount: 0
   },
   {
@@ -45,7 +90,7 @@ const DEFAULT_LINKS = [
     city: 'All',
     isActive: true,
     isHighlighted: false,
-    order: 2,
+    order: 5,
     clickCount: 0
   },
   {
@@ -60,7 +105,7 @@ const DEFAULT_LINKS = [
     city: 'All',
     isActive: true,
     isHighlighted: false,
-    order: 3,
+    order: 6,
     clickCount: 0
   }
 ];
