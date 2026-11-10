@@ -1,15 +1,15 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAdmin } from '../context/AdminContext';
 import { bookOrdersAdminApi, AdminBookOrdersResponse } from '../../../services/admin/bookOrdersAdminApi';
 import { BookOrder } from '../../../types/book';
+import { LuxuryDateRangePicker } from '../../../components/LuxuryDateRangePicker';
 import {
   BookOpenIcon,
   SearchIcon,
   TruckIcon,
   PackageCheckIcon,
-  ShieldCheckIcon,
   PhoneIcon,
   WhatsappIcon,
   CopyIcon,
@@ -19,7 +19,8 @@ import {
   XIcon,
   StarIcon,
   CheckCircleIcon,
-  AlertTriangleIcon
+  RefreshCwIcon,
+  InfoIcon
 } from '../../../components/Icons';
 
 const COURIER_PARTNERS = [
@@ -33,6 +34,7 @@ const COURIER_PARTNERS = [
 ];
 
 export type BookWhatsAppMessageType = 'PAYMENT_PENDING' | 'ORDER_CONFIRMED' | 'ORDER_DISPATCHED' | 'ORDER_DELIVERED';
+export type PrintLayoutMode = '4' | '2' | '1';
 
 export function buildBookWhatsAppText(type: BookWhatsAppMessageType, order: Partial<BookOrder>): string {
   const customerName = order.customerName || 'સાથી';
@@ -50,84 +52,78 @@ export function buildBookWhatsAppText(type: BookWhatsAppMessageType, order: Part
   switch (type) {
     case 'PAYMENT_PENDING':
       return [
-        `નમસ્તે ${customerName}! 🙏`,
+        `નમસ્તે ${customerName}!`,
         ``,
         `'એક દૂજે કે લિયે' પુસ્તક ખરીદવા માટે તમારી વિગતો પ્રાપ્ત થઈ છે, પરંતુ ઓર્ડર પેમેન્ટ હજુ બાકી છે.`,
         `(We received your details for 'Ek Duje Ke Liye' book, but your payment of ₹${totalAmount} is currently pending.)`,
         ``,
-        `📋 ઓર્ડર વિગતો (Order Details):`,
+        `ઓર્ડર વિગતો (Order Details):`,
         `• Order ID: ${orderId}`,
-        `• પુસ્તક (Book): એક દૂજે કે લિયે (${quantity} નકલ)`,
-        `• કુલ ચૂકવવાપાત્ર (Total): ₹${totalAmount}`,
+        `• પુસ્તક: એક દૂજે કે લિયે (${quantity} નકલ)`,
+        `• કુલ ચૂકવવાપાત્ર: ₹${totalAmount}`,
         ``,
         `તમારો ઓર્ડર કન્ફર્મ કરવા અને સુરક્ષિત હોમ ડિલિવરી મેળવવા માટે નીચેની લિંક પર ક્લિક કરીને ચૂકવણી પૂર્ણ કરો:`,
         `(To confirm your order and receive doorstep delivery, please complete your payment via the link below):`,
-        `👉 https://ekdujekeliye.com/book/track/${orderId}`,
+        `https://ekdujekeliye.com/book/track/${orderId}`,
         ``,
-        `સહાય હેલ્પલાઇન (Support): +91 88666 32835`,
+        `સહાય હેલ્પલાઇન: +91 88666 32835`,
         `એક દૂજે કે લિયે (Ek Duje Ke Liye)`
       ].join('\n');
 
     case 'ORDER_CONFIRMED':
       return [
-        `નમસ્તે ${customerName}! 🎉`,
+        `નમસ્તે ${customerName}!`,
         ``,
         `અભિનંદન! 'એક દૂજે કે લિયે' પુસ્તકનો તમારો ઓર્ડર સફળતાપૂર્વક સ્વીકારાઈ ગયો છે.`,
         `(Congratulations! Your order for 'Ek Duje Ke Liye' book has been successfully confirmed.)`,
         ``,
-        `📋 ઓર્ડર વિગતો (Order Summary):`,
+        `ઓર્ડર વિગતો (Order Summary):`,
         `• Order ID: ${orderId}`,
-        `• કુલ ચૂકવેલ રકમ (Amount Paid): ₹${totalAmount} (Prepaid via Razorpay)`,
-        `• ડિલિવરી સરનામું (Address): ${city}, ${state} - ${pincode}`,
+        `• કુલ ચૂકવેલ રકમ: ₹${totalAmount} (Prepaid via Razorpay)`,
+        `• ડિલિવરી સરનામું: ${city}, ${state} - ${pincode}`,
         ``,
         `તમારું પુસ્તક વોટરપ્રૂફ પેકિંગ સાથે આગામી 24 કલાકમાં કુરિયર દ્વારા રવાના કરવામાં આવશે.`,
         `(Your book is being securely packed and will be dispatched via courier within 24 hours.)`,
         ``,
-        `🔍 લાઈવ ટ્રેકિંગ (Live Order Tracking):`,
-        `👉 https://ekdujekeliye.com/book/track/${orderId}`,
+        `લાઈવ ઓર્ડર ટ્રેકિંગ:`,
+        `https://ekdujekeliye.com/book/track/${orderId}`,
         ``,
-        `આભાર (Thank You),`,
+        `આભાર,`,
         `એક દૂજે કે લિયે (Ek Duje Ke Liye)`
       ].join('\n');
 
     case 'ORDER_DISPATCHED':
       return [
-        `નમસ્તે ${customerName}! 🚚`,
+        `નમસ્તે ${customerName}!`,
         ``,
-        `ખુશખબર! તમારા 'એક દૂજે કે લિયે' પુસ્તકનો ઓર્ડર કુરિયર દ્વારા રવાના (Shipped) કરી દેવામાં આવ્યો છે.`,
+        `તમારા 'એક દૂજે કે લિયે' પુસ્તકનો ઓર્ડર કુરિયર દ્વારા રવાના (Shipped) કરી દેવામાં આવ્યો છે.`,
         `(Great news! Your book order #${orderId} has been dispatched and is on its way to you.)`,
         ``,
-        `📦 શિપિંગ વિગતો (Shipping Details):`,
+        `શિપિંગ વિગતો (Shipping Details):`,
         `• Order ID: ${orderId}`,
-        `• કુરિયર પાર્ટનર (Courier): ${courierName}`,
+        `• કુરિયર પાર્ટનર: ${courierName}`,
         `• ટ્રેકિંગ નંબર (AWB No): ${trackingNumber || 'જનરેટ થઈ રહ્યો છે'}`,
-        `• અંદાજિત સમય (Est. Delivery): 2-3 દિવસ (Business Days)`,
+        `• અંદાજિત સમય: 2-3 દિવસ`,
         ``,
-        `🌐 લાઈવ કુરિયર ટ્રેકિંગ (Track Shipment):`,
-        `👉 ${trackingUrl}`,
+        `લાઈવ કુરિયર ટ્રેકિંગ:`,
+        `${trackingUrl}`,
         ``,
         `કુરિયર એક્ઝિક્યુટિવ તમારા આપેલા મોબાઈલ નંબર પર સંપર્ક કરશે.`,
-        `(The courier delivery executive will contact you on your phone upon arrival.)`,
-        ``,
         `એક દૂજે કે લિયે (Ek Duje Ke Liye)`
       ].join('\n');
 
     case 'ORDER_DELIVERED':
       return [
-        `નમસ્તે ${customerName}! 📖✨`,
+        `નમસ્તે ${customerName}!`,
         ``,
         `તમારા સરનામે 'એક દૂજે કે લિયે' પુસ્તક સફળતાપૂર્વક ડિલિવર થઈ ગયું છે.`,
         `(Your 'Ek Duje Ke Liye' book has been successfully delivered to your doorstep.)`,
         ``,
-        `આશા છે કે આ પુસ્તક તમારા દાંપત્ય જીવનમાં પ્રેમ, સમજણ અને આત્મીયતાનો નવો રંગ ભરશે.`,
-        `(We hope this book brings new love, romance, and deep trust into your married life.)`,
+        `તમારો કિંમતી પ્રતિભાવ (Share Your Feedback):`,
+        `પુસ્તક વિશે તમારો રિવ્યુ અમારા માટે અત્યંત મૂલ્યવાન છે:`,
+        `${feedbackUrl}`,
         ``,
-        `⭐ તમારો કિંમતી પ્રતિભાવ (Share Your Feedback):`,
-        `પુસ્તક વિશે તમારો રિવ્યુ અમારા માટે અત્યંત મૂલ્યવાન છે. કૃપા કરીને ૧ મિનિટ ફાળવીને તમારો પ્રતિભાવ આપો:`,
-        `(Please take 1 minute to share your review and feedback with us):`,
-        `👉 ${feedbackUrl}`,
-        ``,
-        `શુભેચ્છાઓ સહિત (Warm Regards),`,
+        `શુભેચ્છાઓ સહિત,`,
         `મનીષ વઘાસિયા (માનસ) & ટીમ એક દૂજે કે લિયે`
       ].join('\n');
 
@@ -143,6 +139,659 @@ export function buildBookWhatsAppUrl(type: BookWhatsAppMessageType, order: Parti
   return `https://wa.me/91${digits}?text=${encodeURIComponent(text)}`;
 }
 
+/**
+ * Clean SVG Barcode string for high-precision print
+ */
+function buildBarcodeSvgString(code: string): string {
+  const bars = [
+    3, 1, 2, 1, 3, 2, 1, 1, 2, 3, 1, 2, 2, 1, 3, 1, 1, 3, 2, 1, 2, 2, 1, 3,
+    1, 2, 3, 1, 2, 1, 3, 2, 1, 1, 2, 3, 1, 2, 2, 1, 3, 1, 1, 3, 2, 1, 2, 2
+  ];
+  let curX = 4;
+  const rects = bars.map((w) => {
+    const x = curX;
+    curX += w + 1.2;
+    return `<rect x="${x}" y="2" width="${w}" height="20" fill="#000000" />`;
+  }).join('');
+
+  return `
+    <div style="display:flex; flex-direction:column; align-items:center;">
+      <svg style="height:20px; width:120px; display:block;" viewBox="0 0 160 24">
+        <rect x="0" y="0" width="160" height="24" fill="#ffffff" />
+        ${rects}
+      </svg>
+      <span style="font-family:monospace; font-size:8px; font-weight:900; letter-spacing:1px; color:#000000; margin-top:1px;">
+        ${code}
+      </span>
+    </div>
+  `;
+}
+
+/**
+ * 4-in-1 Quadrant Slip HTML (~A6 size, 2x2 grid)
+ */
+function buildQuadrantSlipHtml(order: BookOrder, origin: string): string {
+  const addr = order.shippingAddress || ({} as any);
+  const createdDate = order.createdAt ? new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const altPhoneHtml = order.alternatePhone ? `<div style="font-size:9px; font-weight:800; color:#333;">ALT: +91 ${order.alternatePhone}</div>` : '';
+  const courierInfo = order.fulfillment?.courierName ? `
+    <div style="font-size:8.5px; font-weight:800; color:#111; margin-top:2px; border-top:1px dashed #888; padding-top:2px; display:flex; justify-content:space-between;">
+      <span>Courier: ${order.fulfillment.courierName}</span>
+      ${order.fulfillment.trackingNumber ? `<span style="font-family:monospace; font-weight:900;">AWB: ${order.fulfillment.trackingNumber}</span>` : ''}
+    </div>
+  ` : '';
+
+  return `
+    <div class="slip-box quadrant">
+      <!-- Header -->
+      <div style="display:flex; align-items:flex-start; justify-content:space-between; border-bottom:1.5px solid #000; padding-bottom:3px; gap:4px;">
+        <div style="display:flex; align-items:center; gap:5px;">
+          <img src="${origin}/logo.png" alt="Ek Duje Ke Liye" style="height:24px; width:auto; max-height:24px; object-fit:contain; display:block;" onerror="this.style.display='none'" />
+          <div>
+            <div style="font-size:10.5px; font-weight:900; text-transform:uppercase; letter-spacing:0.5px; color:#000; line-height:1.1;">
+              EK DUJE KE LIYE
+            </div>
+            <div style="font-size:7.5px; font-weight:700; color:#444; letter-spacing:0.2px;">
+              BOOK PUBLICATION &bull; PRIORITY PARCEL
+            </div>
+          </div>
+        </div>
+        <div style="text-align:right; flex-shrink:0;">
+          <div style="display:inline-block; background-color:#000; color:#fff; padding:1.5px 5px; font-size:9px; font-weight:900; letter-spacing:0.8px; text-transform:uppercase; border-radius:2px;">
+            PREPAID
+          </div>
+          <div style="font-size:7px; font-weight:800; color:#222; margin-top:1px;">
+            NO COD REQUIRED
+          </div>
+        </div>
+      </div>
+
+      <!-- Order ID & Barcode -->
+      <div style="display:flex; align-items:center; justify-content:space-between; border-bottom:1.5px solid #000; padding:3px 0; gap:4px;">
+        <div>
+          <div style="font-size:7.5px; font-weight:900; text-transform:uppercase; color:#555;">ORDER ID:</div>
+          <div style="font-size:12.5px; font-weight:900; font-family:monospace; letter-spacing:0.8px; color:#000; line-height:1.1;">
+            ${order.orderId}
+          </div>
+          <div style="font-size:7.5px; font-weight:600; color:#666; margin-top:1px;">
+            Date: ${createdDate}
+          </div>
+        </div>
+        <div>
+          ${buildBarcodeSvgString(order.orderId)}
+        </div>
+      </div>
+
+      <!-- DELIVER TO (RECIPIENT) -->
+      <div style="border-bottom:1.5px solid #000; padding:4px 0; text-align:left; flex:1; display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <div style="display:inline-block; font-size:7.5px; font-weight:900; text-transform:uppercase; letter-spacing:0.6px; background-color:#f0f0f0; border:1px solid #000; padding:1px 4px; border-radius:2px; margin-bottom:2px; color:#000;">
+            DELIVER TO (RECIPIENT):
+          </div>
+          <div style="font-size:13.5px; font-weight:900; text-transform:uppercase; letter-spacing:0.4px; color:#000; line-height:1.2; margin-bottom:2px;">
+            ${order.customerName}
+          </div>
+          <div style="font-size:10px; font-weight:700; line-height:1.35; color:#000;">
+            <div>${addr.addressLine1 || ''}</div>
+            ${addr.addressLine2 ? `<div>${addr.addressLine2}</div>` : ''}
+            ${addr.landmark ? `<div style="font-size:9px; font-weight:600; color:#333;">Landmark: ${addr.landmark}</div>` : ''}
+          </div>
+        </div>
+
+        <div>
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-top:3px; padding-top:3px; border-top:1px dashed #777; gap:6px;">
+            <div style="font-size:10.5px; font-weight:900; text-transform:uppercase; color:#000;">
+              ${addr.city || ''}, ${addr.state || 'Gujarat'}
+            </div>
+            <div style="border:1.5px solid #000; padding:1px 5px; background-color:#f8f8f8; border-radius:3px; white-space:nowrap;">
+              <span style="font-size:8px; font-weight:900; color:#333; margin-right:3px;">PIN:</span>
+              <span style="font-size:13px; font-weight:900; letter-spacing:1px; text-decoration:underline; color:#000; font-family:monospace;">
+                ${addr.pincode || ''}
+              </span>
+            </div>
+          </div>
+
+          <div style="margin-top:3px; padding:2px 5px; background-color:#f3f4f6; border:1.5px solid #000; border-radius:3px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:3px;">
+            <div style="font-size:10.5px; font-weight:900; color:#000; display:flex; align-items:center; gap:4px;">
+              <span style="font-size:9px; font-weight:800; color:#444;">TEL:</span>
+              <span style="font-family:monospace; font-size:12px; font-weight:900; letter-spacing:0.5px;">
+                +91 ${order.phone}
+              </span>
+            </div>
+            ${altPhoneHtml}
+          </div>
+        </div>
+      </div>
+
+      <!-- SENDER (FROM) -->
+      <div style="border-bottom:1.5px solid #000; padding:3px 0; font-size:9px; color:#000; text-align:left;">
+        <div style="font-size:7px; font-weight:900; text-transform:uppercase; letter-spacing:0.5px; color:#555; margin-bottom:1px;">
+          RETURN TO (SENDER):
+        </div>
+        <div style="font-size:10px; font-weight:900; color:#000; line-height:1.1;">
+          MANAS (Life Coach Manish Vaghasiya)
+        </div>
+        <div style="font-size:8.5px; font-weight:700; color:#111;">
+          Ek Duje Ke Liye Book Publication &bull; Surat - 395009
+        </div>
+        <div style="font-size:8px; font-weight:900; color:#000; margin-top:1px;">
+          Helpline: <span style="font-family:monospace;">+91 88666 32835</span> / <span style="font-family:monospace;">+91 92135 32835</span>
+        </div>
+      </div>
+
+      <!-- Package Footer -->
+      <div style="padding-top:2px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; font-size:8px; color:#444; font-weight:600;">
+          <span>1x Book ('Ek Duje Ke Liye')</span>
+          <span>Weight: ~300g</span>
+        </div>
+        ${courierInfo}
+      </div>
+    </div>
+  `;
+}
+
+/**
+ * 2-in-1 Half Page Slip HTML (~A5 size, 2 per A4 portrait)
+ */
+function buildHalfPageSlipHtml(order: BookOrder, origin: string): string {
+  const addr = order.shippingAddress || ({} as any);
+  const createdDate = order.createdAt ? new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const altPhoneHtml = order.alternatePhone ? `<div style="font-size:10px; font-weight:800; color:#333;">ALT: +91 ${order.alternatePhone}</div>` : '';
+  const courierInfo = order.fulfillment?.courierName ? `
+    <div style="font-size:9.5px; font-weight:800; color:#111; margin-top:3px; border-top:1px dashed #888; padding-top:3px; display:flex; justify-content:space-between;">
+      <span>Courier Partner: ${order.fulfillment.courierName}</span>
+      ${order.fulfillment.trackingNumber ? `<span style="font-family:monospace; font-weight:900;">AWB: ${order.fulfillment.trackingNumber}</span>` : ''}
+    </div>
+  ` : '';
+
+  return `
+    <div class="slip-box half-page">
+      <!-- Top Bar -->
+      <div style="display:flex; align-items:center; justify-content:space-between; border-bottom:2px solid #000; padding-bottom:4px; gap:8px;">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <img src="${origin}/logo.png" alt="Ek Duje Ke Liye" style="height:30px; width:auto; max-height:30px; object-fit:contain; display:block;" onerror="this.style.display='none'" />
+          <div>
+            <div style="font-size:12.5px; font-weight:900; text-transform:uppercase; letter-spacing:0.5px; color:#000; line-height:1.1;">
+              EK DUJE KE LIYE
+            </div>
+            <div style="font-size:8.5px; font-weight:700; color:#444; letter-spacing:0.3px;">
+              BOOK PUBLICATION &bull; PRIORITY PARCEL &bull; HALF-PAGE SLIP
+            </div>
+          </div>
+        </div>
+        <div style="text-align:right;">
+          <span style="display:inline-block; background:#000; color:#fff; padding:2.5px 7px; font-size:10px; font-weight:900; letter-spacing:1px; text-transform:uppercase; border-radius:3px;">
+            PREPAID
+          </span>
+          <div style="font-size:7.5px; font-weight:800; color:#333; margin-top:1px;">NO COD REQUIRED</div>
+        </div>
+      </div>
+
+      <!-- 2-Column Content Body -->
+      <div style="display:grid; grid-template-columns: 1.25fr 0.85fr; gap:10px; padding:6px 0; flex:1;">
+        <!-- Left: Recipient -->
+        <div style="border-right:1.5px solid #000; padding-right:10px; display:flex; flex-direction:column; justify-content:space-between;">
+          <div>
+            <div style="display:inline-block; font-size:8.5px; font-weight:900; text-transform:uppercase; letter-spacing:0.6px; background:#f0f0f0; border:1px solid #000; padding:1px 5px; border-radius:2px; margin-bottom:3px;">
+              DELIVER TO (RECIPIENT):
+            </div>
+            <div style="font-size:15px; font-weight:900; text-transform:uppercase; color:#000; line-height:1.2; margin-bottom:3px;">
+              ${order.customerName}
+            </div>
+            <div style="font-size:11px; font-weight:700; line-height:1.35; color:#000;">
+              <div>${addr.addressLine1 || ''}</div>
+              ${addr.addressLine2 ? `<div>${addr.addressLine2}</div>` : ''}
+              ${addr.landmark ? `<div style="font-size:9.5px; font-weight:600; color:#444;">Landmark: ${addr.landmark}</div>` : ''}
+            </div>
+          </div>
+
+          <div>
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-top:4px; padding-top:4px; border-top:1px dashed #777;">
+              <div style="font-size:11.5px; font-weight:900; text-transform:uppercase; color:#000;">
+                ${addr.city || ''}, ${addr.state || 'Gujarat'}
+              </div>
+              <div style="border:2px solid #000; padding:2px 7px; background:#f8f8f8; border-radius:3px; white-space:nowrap;">
+                <span style="font-size:8.5px; font-weight:900; color:#333; margin-right:3px;">PIN:</span>
+                <span style="font-size:15px; font-weight:900; letter-spacing:1px; text-decoration:underline; font-family:monospace;">
+                  ${addr.pincode || ''}
+                </span>
+              </div>
+            </div>
+
+            <div style="margin-top:4px; padding:3px 7px; background:#f3f4f6; border:1.5px solid #000; border-radius:3px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px;">
+              <div style="font-size:11px; font-weight:900; color:#000; display:flex; align-items:center; gap:4px;">
+                <span style="font-size:9px; font-weight:800; color:#444;">TEL:</span>
+                <span style="font-family:monospace; font-size:13px; font-weight:900; letter-spacing:0.5px;">+91 ${order.phone}</span>
+              </div>
+              ${altPhoneHtml}
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Barcode & Sender -->
+        <div style="display:flex; flex-direction:column; justify-content:space-between;">
+          <div style="display:flex; align-items:center; justify-content:space-between;">
+            <div>
+              <div style="font-size:8px; font-weight:900; text-transform:uppercase; color:#555;">ORDER ID:</div>
+              <div style="font-size:13.5px; font-weight:900; font-family:monospace; color:#000;">${order.orderId}</div>
+              <div style="font-size:8px; font-weight:600; color:#666;">Date: ${createdDate}</div>
+            </div>
+            <div>
+              ${buildBarcodeSvgString(order.orderId)}
+            </div>
+          </div>
+
+          <div style="border-top:1.5px solid #000; padding-top:4px; font-size:9px; color:#000;">
+            <div style="font-size:7px; font-weight:900; text-transform:uppercase; color:#555; margin-bottom:1px;">
+              RETURN TO (SENDER):
+            </div>
+            <div style="font-size:10.5px; font-weight:900; color:#000;">MANAS (Life Coach Manish Vaghasiya)</div>
+            <div style="font-size:9px; font-weight:700; color:#222;">Ek Duje Ke Liye Book Publication &bull; Surat - 395009</div>
+            <div style="font-size:8.5px; font-weight:800; color:#000; margin-top:1px;">
+              Helpline: <span style="font-family:monospace;">+91 88666 32835</span> / <span style="font-family:monospace;">+91 92135 32835</span>
+            </div>
+          </div>
+
+          <div style="border-top:1px dashed #888; padding-top:3px; font-size:8.5px; color:#444; font-weight:700;">
+            <div>1x Book ('Ek Duje Ke Liye') &bull; Weight: ~300g</div>
+            ${courierInfo}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/**
+ * 1-in-1 Full Page Slip HTML (Whole A4 Paper / Single Slip)
+ */
+function buildFullPageSlipHtml(order: BookOrder, origin: string): string {
+  const addr = order.shippingAddress || ({} as any);
+  const createdDate = order.createdAt ? new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const altPhoneHtml = order.alternatePhone ? `<div style="font-size:12px; font-weight:800; color:#333;">ALT PHONE: +91 ${order.alternatePhone}</div>` : '';
+
+  return `
+    <div class="slip-box full-page">
+      <!-- Full Page Header -->
+      <div style="display:flex; align-items:center; justify-content:space-between; border-bottom:3px solid #000; padding-bottom:8px;">
+        <div style="display:flex; align-items:center; gap:12px;">
+          <img src="${origin}/logo.png" alt="Ek Duje Ke Liye" style="height:44px; width:auto; max-height:44px; object-fit:contain; display:block;" onerror="this.style.display='none'" />
+          <div>
+            <div style="font-size:18px; font-weight:900; text-transform:uppercase; letter-spacing:0.8px; color:#000; line-height:1.1;">
+              EK DUJE KE LIYE BOOK PUBLICATION
+            </div>
+            <div style="font-size:11px; font-weight:700; color:#444; letter-spacing:0.4px; margin-top:2px;">
+              PRIORITY PARCEL DELIVERY &bull; OFFICIAL SHIPPING INVOICE
+            </div>
+          </div>
+        </div>
+        <div style="text-align:right;">
+          <span style="display:inline-block; background:#000; color:#fff; padding:4px 12px; font-size:14px; font-weight:900; letter-spacing:1px; text-transform:uppercase; border-radius:4px;">
+            PREPAID
+          </span>
+          <div style="font-size:10px; font-weight:800; color:#222; margin-top:3px;">NO COD REQUIRED</div>
+        </div>
+      </div>
+
+      <!-- Order ID Barcode Strip -->
+      <div style="display:flex; align-items:center; justify-content:space-between; border-bottom:2px solid #000; padding:10px 0;">
+        <div>
+          <div style="font-size:10px; font-weight:900; text-transform:uppercase; color:#555;">ORDER NUMBER:</div>
+          <div style="font-size:20px; font-weight:900; font-family:monospace; color:#000; line-height:1.1;">${order.orderId}</div>
+          <div style="font-size:11px; font-weight:700; color:#666; margin-top:2px;">Order Date: ${createdDate}</div>
+        </div>
+        <div>
+          ${buildBarcodeSvgString(order.orderId)}
+        </div>
+      </div>
+
+      <!-- Large Deliver To Box -->
+      <div style="border:2px solid #000; border-radius:6px; padding:12px; background:#fafafa; margin:10px 0;">
+        <div style="display:inline-block; font-size:10px; font-weight:900; text-transform:uppercase; letter-spacing:0.8px; background:#000; color:#fff; padding:2px 8px; border-radius:3px; margin-bottom:6px;">
+          DELIVER TO (RECIPIENT):
+        </div>
+        <div style="font-size:22px; font-weight:900; text-transform:uppercase; color:#000; line-height:1.2; margin-bottom:4px;">
+          ${order.customerName}
+        </div>
+        <div style="font-size:14px; font-weight:700; line-height:1.4; color:#111;">
+          <div>${addr.addressLine1 || ''}</div>
+          ${addr.addressLine2 ? `<div>${addr.addressLine2}</div>` : ''}
+          ${addr.landmark ? `<div style="font-size:12px; font-weight:600; color:#444;">Landmark: ${addr.landmark}</div>` : ''}
+        </div>
+
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-top:8px; padding-top:8px; border-top:1.5px dashed #777;">
+          <div style="font-size:15px; font-weight:900; text-transform:uppercase; color:#000;">
+            ${addr.city || ''}, ${addr.state || 'Gujarat'}
+          </div>
+          <div style="border:2px solid #000; padding:3px 12px; background:#fff; border-radius:4px;">
+            <span style="font-size:11px; font-weight:900; color:#333; margin-right:4px;">PIN CODE:</span>
+            <span style="font-size:20px; font-weight:900; letter-spacing:1px; text-decoration:underline; font-family:monospace;">
+              ${addr.pincode || ''}
+            </span>
+          </div>
+        </div>
+
+        <div style="margin-top:8px; padding:6px 12px; background:#fff; border:2px solid #000; border-radius:4px; display:flex; align-items:center; justify-content:space-between;">
+          <div style="font-size:14px; font-weight:900; color:#000; display:flex; align-items:center; gap:6px;">
+            <span style="font-size:12px; font-weight:800; color:#444;">PRIMARY PHONE:</span>
+            <span style="font-family:monospace; font-size:17px; font-weight:900; letter-spacing:0.8px;">+91 ${order.phone}</span>
+          </div>
+          ${altPhoneHtml}
+        </div>
+      </div>
+
+      <!-- Item Invoice Table -->
+      <div style="margin:10px 0;">
+        <table style="width:100%; border-collapse:collapse; font-size:11px; text-align:left;">
+          <thead>
+            <tr style="background:#000; color:#fff; text-transform:uppercase;">
+              <th style="padding:6px 8px;">Item Description</th>
+              <th style="padding:6px 8px; text-align:center;">Qty</th>
+              <th style="padding:6px 8px; text-align:right;">Price</th>
+              <th style="padding:6px 8px; text-align:right;">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="border-bottom:1px solid #ccc;">
+              <td style="padding:8px; font-weight:700;">'Ek Duje Ke Liye' Book (Hardbound Gujarati Edition)</td>
+              <td style="padding:8px; text-align:center; font-weight:800;">${order.pricing?.quantity || 1}</td>
+              <td style="padding:8px; text-align:right;">₹${order.pricing?.unitPrice || 199}</td>
+              <td style="padding:8px; text-align:right; font-weight:800;">₹${order.pricing?.bookSubtotal || 199}</td>
+            </tr>
+            <tr style="border-bottom:1px solid #ccc;">
+              <td style="padding:8px;" colspan="3">Shipping &amp; Priority Packaging</td>
+              <td style="padding:8px; text-align:right; font-weight:800;">₹${order.pricing?.shippingFee || 50}</td>
+            </tr>
+            <tr style="font-size:13px; font-weight:900; background:#f0f0f0;">
+              <td style="padding:8px;" colspan="3">TOTAL AMOUNT PAID</td>
+              <td style="padding:8px; text-align:right; font-family:monospace;">₹${order.pricing?.totalAmount || 249}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Sender Return Details -->
+      <div style="border-top:2px solid #000; padding-top:8px; display:flex; justify-content:space-between; font-size:11px;">
+        <div>
+          <div style="font-size:9.5px; font-weight:900; text-transform:uppercase; color:#555; margin-bottom:2px;">
+            IF UNDELIVERED, PLEASE RETURN TO (SENDER):
+          </div>
+          <div style="font-size:14px; font-weight:900; color:#000;">MANAS (Life Coach Manish Vaghasiya)</div>
+          <div style="font-size:12px; font-weight:700; color:#111;">Ek Duje Ke Liye Book Publication &bull; Surat, Gujarat - 395009</div>
+          <div style="font-size:11px; font-weight:900; color:#000; margin-top:2px;">
+            Support Helpline: +91 88666 32835 / +91 92135 32835
+          </div>
+        </div>
+
+        <div style="text-align:right;">
+          <div style="font-size:9.5px; font-weight:900; text-transform:uppercase; color:#555; margin-bottom:2px;">
+            COURIER &amp; TRACKING:
+          </div>
+          <div style="font-size:13px; font-weight:900; color:#000;">${order.fulfillment?.courierName || 'Standard Surface Courier'}</div>
+          ${order.fulfillment?.trackingNumber ? `<div style="font-size:12px; font-family:monospace; font-weight:900;">AWB: ${order.fulfillment.trackingNumber}</div>` : '<div style="font-size:10px; color:#666;">AWB Assigned at Hub</div>'}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/**
+ * Builds Full Multi-Sheet A4 Print Document based on chosen layout ('4' | '2' | '1')
+ */
+function buildSlipsPrintDocument(orders: BookOrder[], layout: PrintLayoutMode, origin: string): string {
+  const chunkSize = layout === '4' ? 4 : layout === '2' ? 2 : 1;
+  const chunks: BookOrder[][] = [];
+  for (let i = 0; i < orders.length; i += chunkSize) {
+    chunks.push(orders.slice(i, i + chunkSize));
+  }
+
+  const pagesHtml = chunks.map((chunk) => {
+    if (layout === '4') {
+      const items: (BookOrder | null)[] = [...chunk];
+      while (items.length < 4) items.push(null);
+      const slipsHtml = items.map((order) => {
+        if (!order) {
+          return `
+            <div class="slip-box quadrant empty-slip">
+              <div style="font-size:9px; font-weight:700; color:#aaaaaa; text-align:center; text-transform:uppercase; letter-spacing:1px;">
+                BLANK SLOT
+              </div>
+            </div>
+          `;
+        }
+        return buildQuadrantSlipHtml(order, origin);
+      }).join('');
+
+      return `
+        <div class="a4-page layout-4">
+          ${slipsHtml}
+          <div class="cut-guide-h"></div>
+          <div class="cut-guide-v"></div>
+          <div class="scissor-center">CUT HERE</div>
+        </div>
+      `;
+    } else if (layout === '2') {
+      const items: (BookOrder | null)[] = [...chunk];
+      while (items.length < 2) items.push(null);
+      const slipsHtml = items.map((order) => {
+        if (!order) {
+          return `
+            <div class="slip-box half-page empty-slip">
+              <div style="font-size:11px; font-weight:700; color:#aaaaaa; text-align:center; text-transform:uppercase; letter-spacing:1px;">
+                BLANK HALF-PAGE SLOT
+              </div>
+            </div>
+          `;
+        }
+        return buildHalfPageSlipHtml(order, origin);
+      }).join('');
+
+      return `
+        <div class="a4-page layout-2">
+          ${slipsHtml}
+          <div class="cut-guide-h"></div>
+          <div class="scissor-center">CUT HERE</div>
+        </div>
+      `;
+    } else {
+      // layout === '1' (Whole paper / Full Page)
+      const order = chunk[0];
+      return `
+        <div class="a4-page layout-1">
+          ${buildFullPageSlipHtml(order, origin)}
+        </div>
+      `;
+    }
+  }).join('');
+
+  return `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <title>EkDujeKeLiye_Shipping_Slips</title>
+        <meta charset="utf-8" />
+        <base href="${origin}/" />
+        <style>
+          @page {
+            size: A4 portrait;
+            margin: 4mm 4mm;
+          }
+          @media print {
+            html, body {
+              width: 202mm;
+              margin: 0;
+              padding: 0;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+            }
+            .a4-page {
+              page-break-after: always;
+              break-after: page;
+            }
+            .a4-page:last-child {
+              page-break-after: auto;
+              break-after: auto;
+            }
+          }
+          * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+          }
+          body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: #ffffff;
+            color: #000000;
+          }
+
+          /* 4 per page (2x2 grid) */
+          .a4-page.layout-4 {
+            width: 202mm;
+            height: 289mm;
+            max-height: 289mm;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            gap: 3mm;
+            padding: 1.5mm;
+            position: relative;
+          }
+          .slip-box.quadrant {
+            border: 1.5px solid #000000;
+            border-radius: 4px;
+            padding: 3mm;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            height: 100%;
+            max-height: 141mm;
+            background: #ffffff;
+            overflow: hidden;
+          }
+
+          /* 2 per page (half page grid) */
+          .a4-page.layout-2 {
+            width: 202mm;
+            height: 289mm;
+            max-height: 289mm;
+            display: grid;
+            grid-template-columns: 1fr;
+            grid-template-rows: 1fr 1fr;
+            gap: 4mm;
+            padding: 2mm;
+            position: relative;
+          }
+          .slip-box.half-page {
+            border: 2px solid #000000;
+            border-radius: 4px;
+            padding: 4mm;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            height: 100%;
+            max-height: 140mm;
+            background: #ffffff;
+            overflow: hidden;
+          }
+
+          /* 1 per page (whole paper / full A4) */
+          .a4-page.layout-1 {
+            width: 202mm;
+            height: 289mm;
+            max-height: 289mm;
+            padding: 4mm;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+          }
+          .slip-box.full-page {
+            border: 2.5px solid #000000;
+            border-radius: 6px;
+            padding: 7mm;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            height: 100%;
+            background: #ffffff;
+          }
+
+          .empty-slip {
+            border: 1px dashed #d1d5db !important;
+            background: #fafafa !important;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+          }
+          .cut-guide-h {
+            position: absolute;
+            top: 50%;
+            left: 2mm;
+            right: 2mm;
+            border-top: 1px dashed #aaaaaa;
+            pointer-events: none;
+          }
+          .cut-guide-v {
+            position: absolute;
+            left: 50%;
+            top: 2mm;
+            bottom: 2mm;
+            border-left: 1px dashed #aaaaaa;
+            pointer-events: none;
+          }
+          .scissor-center {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            background: #ffffff;
+            padding: 2px 5px;
+            font-size: 8px;
+            font-weight: 700;
+            color: #555555;
+            border: 1px dashed #aaaaaa;
+            border-radius: 2px;
+            letter-spacing: 0.5px;
+          }
+        </style>
+      </head>
+      <body>
+        ${pagesHtml}
+        <script>
+          function triggerPrint() {
+            window.focus();
+            window.print();
+            setTimeout(function() {
+              try {
+                window.frameElement?.parentNode?.removeChild(window.frameElement);
+              } catch(e) {}
+            }, 1500);
+          }
+
+          const imgs = Array.from(document.querySelectorAll('img'));
+          let loaded = 0;
+          if (imgs.length === 0) {
+            setTimeout(triggerPrint, 150);
+          } else {
+            imgs.forEach(img => {
+              if (img.complete) {
+                loaded++;
+                if (loaded === imgs.length) setTimeout(triggerPrint, 120);
+              } else {
+                img.onload = img.onerror = function() {
+                  loaded++;
+                  if (loaded === imgs.length) setTimeout(triggerPrint, 120);
+                };
+              }
+            });
+            setTimeout(triggerPrint, 500);
+          }
+        </script>
+      </body>
+    </html>
+  `;
+}
+
 export const BookOrdersPage: React.FC = () => {
   const { role } = useAdmin();
   const roleLower = String(role || '').toLowerCase();
@@ -154,6 +803,21 @@ export const BookOrdersPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [page, setPage] = useState<number>(1);
   const [sendingWaKey, setSendingWaKey] = useState<string | null>(null);
+
+  // Canonical Date Period Filter
+  const [dateRange, setDateRange] = useState<string>('all');
+  const [startDate, setStartDate] = useState<string>('');
+  const [endDate, setEndDate] = useState<string>('');
+
+  // Selected Order IDs for Checkbox Actions
+  const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
+
+  // Print & Download Hub Modal State
+  const [isPrintHubOpen, setIsPrintHubOpen] = useState(false);
+  const [printScope, setPrintScope] = useState<'selected' | 'unprinted' | 'current_page'>('selected');
+  const [printLayout, setPrintLayout] = useState<PrintLayoutMode>('4');
+  const [autoMarkPrinted, setAutoMarkPrinted] = useState(true);
+  const [isPreparingPrint, setIsPreparingPrint] = useState(false);
 
   // WhatsApp Message Center Modal State
   const [whatsappModalOrder, setWhatsappModalOrder] = useState<BookOrder | null>(null);
@@ -168,7 +832,7 @@ export const BookOrdersPage: React.FC = () => {
   const [sendWhatsApp, setSendWhatsApp] = useState<boolean>(true);
   const [updating, setUpdating] = useState<boolean>(false);
 
-  // Printable slip order
+  // Printable slip preview modal (single order)
   const [printOrder, setPrintOrder] = useState<BookOrder | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -185,10 +849,7 @@ export const BookOrdersPage: React.FC = () => {
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  const handlePrintShippingLabel = () => {
-    const labelElement = document.getElementById('printable-shipping-slip');
-    if (!labelElement) return;
-
+  const printHtmlViaIframe = (htmlContent: string) => {
     let printFrame = document.getElementById('shipping-label-iframe') as HTMLIFrameElement | null;
     if (printFrame) {
       printFrame.remove();
@@ -210,90 +871,77 @@ export const BookOrdersPage: React.FC = () => {
       return;
     }
 
-    const origin = typeof window !== 'undefined' ? window.location.origin : '';
-
     doc.open();
-    doc.write(`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>Shipping_Label_${printOrder?.orderId || 'Order'}</title>
-          <meta charset="utf-8" />
-          <base href="${origin}/" />
-          <style>
-            @page {
-              size: 100mm 150mm;
-              margin: 4mm;
-            }
-            @media print {
-              body {
-                margin: 0;
-                padding: 0;
-                -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
-              }
-            }
-            * {
-              box-sizing: border-box;
-              margin: 0;
-              padding: 0;
-            }
-            body {
-              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-              background: #ffffff;
-              color: #000000;
-              padding: 4px;
-            }
-          </style>
-        </head>
-        <body>
-          ${labelElement.outerHTML}
-          <script>
-            function triggerPrint() {
-              window.focus();
-              window.print();
-              setTimeout(function() {
-                try {
-                  window.frameElement?.parentNode?.removeChild(window.frameElement);
-                } catch(e) {}
-              }, 1200);
-            }
-
-            const img = document.querySelector('img');
-            if (img && !img.complete) {
-              img.onload = function() { setTimeout(triggerPrint, 120); };
-              img.onerror = function() { setTimeout(triggerPrint, 120); };
-            } else {
-              setTimeout(triggerPrint, 150);
-            }
-          </script>
-        </body>
-      </html>
-    `);
+    doc.write(htmlContent);
     doc.close();
   };
 
-  const renderBarcode = (code: string) => {
-    const bars = [
-      3, 1, 2, 1, 3, 2, 1, 1, 2, 3, 1, 2, 2, 1, 3, 1, 1, 3, 2, 1, 2, 2, 1, 3,
-      1, 2, 3, 1, 2, 1, 3, 2, 1, 1, 2, 3, 1, 2, 2, 1, 3, 1, 1, 3, 2, 1, 2, 2
-    ];
-    let curX = 4;
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-        <svg style={{ height: '28px', width: '135px', display: 'block' }} viewBox="0 0 160 28">
-          <rect x="0" y="0" width="160" height="28" fill="#ffffff" />
-          {bars.map((w, idx) => {
-            const x = curX;
-            curX += w + 1.2;
-            return <rect key={idx} x={x} y="2" width={w} height="24" fill="#000000" />;
-          })}
-        </svg>
-        <span style={{ fontFamily: 'monospace', fontSize: '9px', fontWeight: 900, letterSpacing: '1px', color: '#000000', marginTop: '1px' }}>
-          {code}
-        </span>
-      </div>
-    );
+  /**
+   * Execute Print / PDF Download from the Hub Modal
+   */
+  const handleExecutePrintHub = async () => {
+    try {
+      setIsPreparingPrint(true);
+      showToast('પ્રિન્ટ દસ્તાવેજ તૈયાર થઈ રહ્યો છે...');
+
+      let targetOrders: BookOrder[] = [];
+      const origin = typeof window !== 'undefined' ? window.location.origin : '';
+
+      if (printScope === 'selected') {
+        targetOrders = selectedOrdersObjects;
+      } else if (printScope === 'unprinted') {
+        targetOrders = await bookOrdersAdminApi.getAllUnprintedOrders({
+          dateRange: dateRange !== 'all' ? dateRange : undefined,
+          startDate: startDate || undefined,
+          endDate: endDate || undefined
+        });
+      } else {
+        // current_page
+        targetOrders = data?.orders || [];
+      }
+
+      if (!targetOrders || targetOrders.length === 0) {
+        showToast('પ્રિન્ટ કરવા માટે કોઈ ઓર્ડર મળ્યો નથી.');
+        setIsPreparingPrint(false);
+        return;
+      }
+
+      const html = buildSlipsPrintDocument(targetOrders, printLayout, origin);
+      printHtmlViaIframe(html);
+
+      // Auto-mark as printed if checked
+      if (autoMarkPrinted) {
+        const orderIds = targetOrders.map((o) => o.orderId);
+        await bookOrdersAdminApi.updatePrintStatus(orderIds, true);
+        showToast(`${orderIds.length} ઓર્ડર પ્રિન્ટેડ તરીકે માર્ક થયા.`);
+        setSelectedOrderIds([]);
+        loadOrders();
+      }
+
+      setIsPrintHubOpen(false);
+    } catch (err: any) {
+      showToast(err.message || 'પ્રિન્ટ તૈયાર કરવામાં નિષ્ફળ.');
+    } finally {
+      setIsPreparingPrint(false);
+    }
+  };
+
+  /**
+   * Toggle Print Status (isPrinted = true or false)
+   */
+  const handleTogglePrintStatus = async (orderIds: string[], isPrinted: boolean) => {
+    try {
+      await bookOrdersAdminApi.updatePrintStatus(orderIds, isPrinted);
+      showToast(
+        isPrinted
+          ? `${orderIds.length} ઓર્ડર પ્રિન્ટેડ તરીકે માર્ક થયા.`
+          : `${orderIds.length} ઓર્ડર ફરી પ્રિન્ટ બાકી કતારમાં લવાયા.`
+      );
+      setSelectedOrderIds((prev) => prev.filter((id) => !orderIds.includes(id)));
+      loadOrders();
+    } catch (err: any) {
+      showToast(err.message || 'પ્રિન્ટ સ્ટેટસ બદલવામાં સમસ્યા આવી.');
+    }
   };
 
   const handleSendWhatsApp = async (orderId: string, type: BookWhatsAppMessageType) => {
@@ -308,17 +956,6 @@ export const BookOrdersPage: React.FC = () => {
       } else {
         const errorMsg = res.message || res.error || 'WhatsApp મોકલવામાં સમસ્યા આવી.';
         showToast(errorMsg);
-        if (
-          errorMsg.includes('24 કલાક') ||
-          errorMsg.includes('24 hours') ||
-          errorMsg.includes('131047') ||
-          errorMsg.includes('Token') ||
-          errorMsg.includes('Expired')
-        ) {
-          setTimeout(() => {
-            showToast('💡 ટીપ: સીધા મેસેજ માટે "wa.me ↗ ખોલો" બટન વાપરી શકો છો.');
-          }, 2500);
-        }
       }
     } catch (err: any) {
       showToast(err.message || 'WhatsApp મોકલવામાં સમસ્યા આવી.');
@@ -333,6 +970,9 @@ export const BookOrdersPage: React.FC = () => {
       const res = await bookOrdersAdminApi.getOrders({
         status: statusFilter,
         search: searchQuery,
+        dateRange: dateRange !== 'all' ? dateRange : undefined,
+        startDate: startDate || undefined,
+        endDate: endDate || undefined,
         page,
         limit: 25
       });
@@ -342,13 +982,13 @@ export const BookOrdersPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, searchQuery, page]);
+  }, [statusFilter, searchQuery, dateRange, startDate, endDate, page]);
 
   useEffect(() => {
     loadOrders();
   }, [loadOrders]);
 
-  // Handle courier selection change and auto-fill tracking url if possible
+  // Courier partner change
   const handleCourierChange = (partnerName: string) => {
     setCourierName(partnerName);
     const partner = COURIER_PARTNERS.find((p) => p.name === partnerName);
@@ -357,7 +997,7 @@ export const BookOrdersPage: React.FC = () => {
     }
   };
 
-  // Handle tracking number typing
+  // Tracking number typing
   const handleTrackingNumberChange = (num: string) => {
     setTrackingNumber(num);
     const partner = COURIER_PARTNERS.find((p) => p.name === courierName);
@@ -406,11 +1046,17 @@ export const BookOrdersPage: React.FC = () => {
   const handleExportCsv = async () => {
     try {
       showToast('Generating courier export manifest...');
-      const blob = await bookOrdersAdminApi.exportCsv(statusFilter);
+      const blob = await bookOrdersAdminApi.exportCsv({
+        status: statusFilter,
+        dateRange: dateRange !== 'all' ? dateRange : undefined,
+        startDate: startDate || undefined,
+        endDate: endDate || undefined
+      });
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `book_orders_manifest_${statusFilter}_${new Date().toISOString().slice(0, 10)}.csv`;
+      const datePart = startDate && endDate ? `${startDate}_to_${endDate}` : new Date().toISOString().slice(0, 10);
+      a.download = `book_orders_manifest_${statusFilter}_${datePart}.csv`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -420,20 +1066,62 @@ export const BookOrdersPage: React.FC = () => {
     }
   };
 
+  // Checkbox Selection
+  const allPageOrders = data?.orders || [];
+  const allPageIds = allPageOrders.map((o) => o.orderId);
+  const isAllPageSelected = allPageIds.length > 0 && allPageIds.every((id) => selectedOrderIds.includes(id));
+
+  const handleSelectAllOnPage = () => {
+    if (isAllPageSelected) {
+      setSelectedOrderIds((prev) => prev.filter((id) => !allPageIds.includes(id)));
+    } else {
+      setSelectedOrderIds((prev) => Array.from(new Set([...prev, ...allPageIds])));
+    }
+  };
+
+  const handleToggleSelectOrder = (orderId: string) => {
+    setSelectedOrderIds((prev) =>
+      prev.includes(orderId) ? prev.filter((id) => id !== orderId) : [...prev, orderId]
+    );
+  };
+
+  const selectedOrdersObjects = useMemo(() => {
+    if (!data?.orders) return [];
+    return data.orders.filter((o) => selectedOrderIds.includes(o.orderId));
+  }, [data?.orders, selectedOrderIds]);
+
   const stats = data?.stats || {
     totalOrders: 0,
     totalCapturedOrders: 0,
+    paymentPending: 0,
+    unprinted: 0,
+    printed: 0,
     totalRevenue: undefined,
     needsDispatch: 0,
     shipped: 0,
     delivered: 0
   };
 
+  // Calculation for Modal
+  const modalTargetCount =
+    printScope === 'selected'
+      ? selectedOrderIds.length
+      : printScope === 'unprinted'
+      ? stats.unprinted || 0
+      : data?.orders?.length || 0;
+
+  const modalPagesNeeded =
+    printLayout === '4'
+      ? Math.ceil(modalTargetCount / 4)
+      : printLayout === '2'
+      ? Math.ceil(modalTargetCount / 2)
+      : modalTargetCount;
+
   return (
-    <div className="space-y-6 max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
+    <div className="space-y-5 max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-5 right-5 z-[200] px-4 py-2.5 bg-stone-900 text-white text-xs font-bold rounded-xl shadow-xl animate-in fade-in">
+        <div className="fixed top-5 right-5 z-[200] px-4 py-2.5 bg-stone-900 text-white text-xs font-bold rounded-xl shadow-lg animate-in fade-in">
           {toastMessage}
         </div>
       )}
@@ -450,15 +1138,44 @@ export const BookOrdersPage: React.FC = () => {
             </h1>
           </div>
           <p className="text-xs sm:text-sm text-stone-500 font-medium mt-1">
-            'એક દૂજે કે લિયે' પુસ્તક ખરીદી, ડિલિવરી એડ્રેસ, કુરિયર ટ્રેકિંગ (AWB) અને વ્હોટ્સએપ અપડેટ્સ
+            'એક દૂજે કે લિયે' શિપિંગ સ્લિપ પ્રિન્ટ (A4 લેઆઉટ), કુરિયર ટ્રેકિંગ (AWB) અને લોજિસ્ટિક્સ
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* Canonical Luxury Date Range Picker */}
+          <LuxuryDateRangePicker
+            dateRange={dateRange}
+            startDate={startDate}
+            endDate={endDate}
+            onRangeChange={(range, start, end) => {
+              setDateRange(range);
+              setStartDate(start || '');
+              setEndDate(end || '');
+              setPage(1);
+            }}
+            label="ઓર્ડર તારીખ"
+            size="sm"
+          />
+
+          {/* Global Print & Download Hub Button */}
+          <button
+            type="button"
+            onClick={() => {
+              setPrintScope(selectedOrderIds.length > 0 ? 'selected' : 'unprinted');
+              setIsPrintHubOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold shadow-xs transition-all cursor-pointer min-h-[36px]"
+            title="Open Print & PDF Download Hub"
+          >
+            <PrinterIcon className="w-4 h-4" />
+            <span>પ્રિન્ટ / PDF ડાઉનલોડ</span>
+          </button>
+
           <button
             type="button"
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-stone-200 hover:bg-stone-50 text-stone-700 text-xs font-bold shadow-2xs transition-all cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-stone-200 hover:bg-stone-50 text-stone-700 text-xs font-bold shadow-2xs transition-all cursor-pointer min-h-[36px]"
           >
             <DownloadIcon className="w-4 h-4 text-stone-600" />
             <span>Export Manifest (Excel)</span>
@@ -466,83 +1183,227 @@ export const BookOrdersPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Stats Summary Ribbon */}
-      <div className={`grid grid-cols-2 ${isSuperAdmin ? 'sm:grid-cols-3 lg:grid-cols-6' : 'sm:grid-cols-2 lg:grid-cols-5'} gap-3`}>
-        <div className="p-4 bg-white rounded-2xl border border-stone-200/90 shadow-2xs space-y-1">
+      {/* Stats Summary Ribbon (Interactive Filter Cards) */}
+      <div className={`grid grid-cols-2 ${isSuperAdmin ? 'sm:grid-cols-3 lg:grid-cols-7' : 'sm:grid-cols-2 lg:grid-cols-6'} gap-3`}>
+        {/* Total Captured */}
+        <button
+          type="button"
+          onClick={() => { setStatusFilter('all'); setPage(1); }}
+          className={`p-4 bg-white rounded-2xl border text-left transition-all cursor-pointer shadow-2xs space-y-1 ${
+            statusFilter === 'all' ? 'border-rose-700 ring-2 ring-rose-700/20' : 'border-stone-200/90 hover:border-stone-300'
+          }`}
+        >
           <span className="text-[11px] font-bold text-stone-500 uppercase tracking-wider block">
-            કુલ ચૂકવાયેલા ઓર્ડર
+            કુલ પેઇડ ઓર્ડર
           </span>
-          <p className="text-xl sm:text-2xl font-black text-stone-900">{stats.totalCapturedOrders}</p>
-        </div>
+          <p className="text-xl sm:text-2xl font-black font-mono text-stone-900">{stats.totalCapturedOrders}</p>
+          <span className="text-[10px] text-stone-500 font-medium block">સફળ પેમેન્ટ થયેલ</span>
+        </button>
 
-        <div className="p-4 bg-orange-50/70 rounded-2xl border border-orange-200/80 shadow-2xs space-y-1">
-          <span className="text-[11px] font-bold text-orange-800 uppercase tracking-wider block">
-            પેમેન્ટ બાકી (Pending)
+        {/* Unprinted (Needs Slip Printing) */}
+        <button
+          type="button"
+          onClick={() => { setStatusFilter('unprinted'); setPage(1); }}
+          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer shadow-2xs space-y-1 ${
+            statusFilter === 'unprinted'
+              ? 'bg-amber-50 border-amber-500 ring-2 ring-amber-500/20'
+              : 'bg-white border-stone-200/90 hover:border-amber-300'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-amber-900 uppercase tracking-wider block">
+              પ્રિન્ટ બાકી
+            </span>
+            {Number(stats.unprinted || 0) > 0 && (
+              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200 font-mono">
+                {stats.unprinted}
+              </span>
+            )}
+          </div>
+          <p className="text-xl sm:text-2xl font-black font-mono text-amber-800">{stats.unprinted || 0}</p>
+          <span className="text-[10px] text-amber-700 font-medium block">A4 સ્લિપ પેકિંગ બાકી</span>
+        </button>
+
+        {/* Printed */}
+        <button
+          type="button"
+          onClick={() => { setStatusFilter('printed'); setPage(1); }}
+          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer shadow-2xs space-y-1 ${
+            statusFilter === 'printed'
+              ? 'bg-blue-50 border-blue-600 ring-2 ring-blue-600/20'
+              : 'bg-white border-stone-200/90 hover:border-blue-300'
+          }`}
+        >
+          <span className="text-[11px] font-bold text-blue-900 uppercase tracking-wider block">
+            પ્રિન્ટ થયેલ
           </span>
-          <p className="text-xl sm:text-2xl font-black text-orange-700">{stats.paymentPending || 0}</p>
-        </div>
+          <p className="text-xl sm:text-2xl font-black font-mono text-blue-800">{stats.printed || 0}</p>
+          <span className="text-[10px] text-blue-700 font-medium block">સ્લિપ તૈયાર</span>
+        </button>
 
-        <div className="p-4 bg-rose-50/70 rounded-2xl border border-rose-200/80 shadow-2xs space-y-1">
+        {/* Needs Dispatch */}
+        <button
+          type="button"
+          onClick={() => { setStatusFilter('needs_dispatch'); setPage(1); }}
+          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer shadow-2xs space-y-1 ${
+            statusFilter === 'needs_dispatch'
+              ? 'bg-rose-50 border-rose-600 ring-2 ring-rose-600/20'
+              : 'bg-white border-stone-200/90 hover:border-rose-300'
+          }`}
+        >
           <span className="text-[11px] font-bold text-rose-800 uppercase tracking-wider block">
-            ડિસ્પેચ બાકી (Needs Dispatch)
+            ડિસ્પેચ બાકી
           </span>
-          <p className="text-xl sm:text-2xl font-black text-rose-700">{stats.needsDispatch}</p>
-        </div>
+          <p className="text-xl sm:text-2xl font-black font-mono text-rose-700">{stats.needsDispatch || 0}</p>
+          <span className="text-[10px] text-rose-600 font-medium block">કુરિયર રવાના બાકી</span>
+        </button>
 
-        <div className="p-4 bg-amber-50/70 rounded-2xl border border-amber-200/80 shadow-2xs space-y-1">
-          <span className="text-[11px] font-bold text-amber-800 uppercase tracking-wider block">
-            રવાના થયેલ (Shipped)
-          </span>
-          <p className="text-xl sm:text-2xl font-black text-amber-800">{stats.shipped}</p>
-        </div>
-
-        <div className="p-4 bg-emerald-50/70 rounded-2xl border border-emerald-200/80 shadow-2xs space-y-1">
+        {/* Shipped & Delivered */}
+        <button
+          type="button"
+          onClick={() => { setStatusFilter('shipped'); setPage(1); }}
+          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer shadow-2xs space-y-1 ${
+            statusFilter === 'shipped'
+              ? 'bg-emerald-50 border-emerald-600 ring-2 ring-emerald-600/20'
+              : 'bg-white border-stone-200/90 hover:border-emerald-300'
+          }`}
+        >
           <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider block">
-            ડિલિવર થયેલ (Delivered)
+            રવાના થયેલ
           </span>
-          <p className="text-xl sm:text-2xl font-black text-emerald-800">{stats.delivered}</p>
-        </div>
+          <p className="text-xl sm:text-2xl font-black font-mono text-emerald-800">{stats.shipped || 0}</p>
+          <span className="text-[10px] text-emerald-700 font-medium block">ટ્રેકિંગ ઉપલબ્ધ</span>
+        </button>
 
-        {/* Total Income Metric: Strictly Super Admin Only */}
+        {/* Payment Pending Drafts */}
+        <button
+          type="button"
+          onClick={() => { setStatusFilter('payment_pending'); setPage(1); }}
+          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer shadow-2xs space-y-1 ${
+            statusFilter === 'payment_pending'
+              ? 'bg-orange-50 border-orange-500 ring-2 ring-orange-500/20'
+              : 'bg-white border-stone-200/90 hover:border-orange-300'
+          }`}
+        >
+          <span className="text-[11px] font-bold text-orange-800 uppercase tracking-wider block">
+            પેમેન્ટ બાકી
+          </span>
+          <p className="text-xl sm:text-2xl font-black font-mono text-orange-700">{stats.paymentPending || 0}</p>
+          <span className="text-[10px] text-orange-600 font-medium block">ચેકઆઉટ ડ્રાફ્ટ</span>
+        </button>
+
+        {/* Super Admin Total Revenue */}
         {isSuperAdmin && typeof stats.totalRevenue === 'number' && (
           <div className="p-4 bg-stone-900 text-white rounded-2xl shadow-2xs space-y-1 col-span-2 sm:col-span-1">
             <span className="text-[11px] font-bold text-stone-400 uppercase tracking-wider block">
               કુલ પુસ્તક આવક
             </span>
-            <p className="text-xl sm:text-2xl font-black text-amber-400">
+            <p className="text-xl sm:text-2xl font-black font-mono text-amber-400">
               ₹{stats.totalRevenue.toLocaleString('en-IN')}
             </p>
+            <span className="text-[10px] text-stone-400 font-medium block">સફળ ચૂકવણી</span>
           </div>
         )}
       </div>
 
+      {/* Canonical Bulk Action Bar (When Orders are Selected) */}
+      {selectedOrderIds.length > 0 && (
+        <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-in fade-in">
+          <div className="text-xs font-bold text-rose-950 flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-rose-600" />
+            <span>
+              {selectedOrderIds.length} ઓર્ડર પસંદ કરેલ ({Math.ceil(selectedOrderIds.length / (printLayout === '4' ? 4 : printLayout === '2' ? 2 : 1))} પેજ)
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => {
+                setPrintScope('selected');
+                setIsPrintHubOpen(true);
+              }}
+              className="px-3.5 py-2 bg-rose-700 hover:bg-rose-800 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer inline-flex items-center gap-1.5 transition-colors"
+              title="Open print layout options for selected orders"
+            >
+              <PrinterIcon className="w-3.5 h-3.5" />
+              <span>A4 પ્રિન્ટ / PDF સેટિંગ્સ</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleTogglePrintStatus(selectedOrderIds, true)}
+              className="px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer inline-flex items-center gap-1 transition-colors"
+              title="Mark all selected orders as Printed"
+            >
+              <CheckCircleIcon className="w-3.5 h-3.5" />
+              <span>પ્રિન્ટેડ માર્ક કરો</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleTogglePrintStatus(selectedOrderIds, false)}
+              className="px-3 py-2 bg-white border border-stone-300 hover:bg-stone-50 text-stone-700 font-bold text-xs rounded-xl cursor-pointer inline-flex items-center gap-1 transition-colors"
+              title="પ્રિન્ટરમાં ખામી થઈ હોય તો ફરી પ્રિન્ટ બાકી કતારમાં લાવો"
+            >
+              <RefreshCwIcon className="w-3.5 h-3.5 text-stone-500" />
+              <span>ફરી પ્રિન્ટ બાકી કરો</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSelectedOrderIds([])}
+              className="px-3 py-2 bg-white border border-stone-300 hover:bg-stone-50 text-stone-600 font-bold text-xs rounded-xl cursor-pointer transition-colors"
+            >
+              પસંદગી રદ
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Filter Tabs & Search Bar */}
-      <div className="p-4 bg-white rounded-2xl border border-stone-200/90 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="p-3.5 bg-white rounded-2xl border border-stone-200/90 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
         {/* Status Tabs */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           {[
-            { id: 'all', label: 'બધા ઓર્ડર' },
-            { id: 'payment_pending', label: 'પેમેન્ટ બાકી (Pending)' },
-            { id: 'needs_dispatch', label: 'ડિસ્પેચ બાકી (Needs Dispatch)' },
-            { id: 'shipped', label: 'રવાના (Shipped)' },
-            { id: 'delivered', label: 'ડિલિવર થયેલ (Delivered)' }
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => {
-                setStatusFilter(tab.id);
-                setPage(1);
-              }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-                statusFilter === tab.id
-                  ? 'bg-rose-700 text-white shadow-2xs'
-                  : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+            { id: 'all', label: 'બધા ઓર્ડર', count: stats.totalOrders },
+            { id: 'unprinted', label: 'પ્રિન્ટ બાકી', count: stats.unprinted, icon: PrinterIcon },
+            { id: 'printed', label: 'પ્રિન્ટ થયેલ', count: stats.printed, icon: CheckCircleIcon },
+            { id: 'needs_dispatch', label: 'ડિસ્પેચ બાકી', count: stats.needsDispatch },
+            { id: 'shipped', label: 'રવાના', count: stats.shipped, icon: TruckIcon },
+            { id: 'delivered', label: 'ડિલિવર થયેલ', count: stats.delivered },
+            { id: 'payment_pending', label: 'પેમેન્ટ બાકી', count: stats.paymentPending }
+          ].map((tab) => {
+            const IconComp = tab.icon;
+            const isActive = statusFilter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setStatusFilter(tab.id);
+                  setPage(1);
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
+                  isActive
+                    ? 'bg-rose-700 text-white shadow-2xs'
+                    : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                }`}
+              >
+                {IconComp && <IconComp className="w-3 h-3" />}
+                <span>{tab.label}</span>
+                {typeof tab.count === 'number' && (
+                  <span
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                      isActive ? 'bg-white/20 text-white' : 'bg-stone-200/80 text-stone-700'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
 
         {/* Search Field */}
@@ -576,12 +1437,22 @@ export const BookOrdersPage: React.FC = () => {
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-stone-50 border-b border-stone-200 text-stone-600 font-bold uppercase tracking-wider">
-                  <th className="py-3 px-4">Order ID &amp; તારીખ</th>
-                  <th className="py-3 px-4">ગ્રાહક અને સંપર્ક</th>
-                  <th className="py-3 px-4">ડિલિવરી એડ્રેસ</th>
-                  <th className="py-3 px-4">રકમ &bull; પેમેન્ટ</th>
-                  <th className="py-3 px-4">સ્ટેટસ &bull; કુરિયર</th>
-                  <th className="py-3 px-4 text-right">ક્રિયા (Action)</th>
+                  <th className="py-3 px-3 w-10 text-center">
+                    <input
+                      type="checkbox"
+                      checked={isAllPageSelected}
+                      onChange={handleSelectAllOnPage}
+                      className="w-4 h-4 rounded border-stone-300 text-rose-700 focus:ring-rose-600 cursor-pointer"
+                      title="Select all on this page"
+                    />
+                  </th>
+                  <th className="py-3 px-3">Order ID &amp; તારીખ</th>
+                  <th className="py-3 px-3">ગ્રાહક અને સંપર્ક</th>
+                  <th className="py-3 px-3">ડિલિવરી એડ્રેસ</th>
+                  <th className="py-3 px-3">રકમ &bull; પેમેન્ટ</th>
+                  <th className="py-3 px-3">સ્ટેટસ &bull; કુરિયર</th>
+                  <th className="py-3 px-3">પ્રિન્ટ સ્ટેટસ</th>
+                  <th className="py-3 px-3 text-right">ક્રિયા (Action)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
@@ -590,17 +1461,34 @@ export const BookOrdersPage: React.FC = () => {
                   const formattedAddress = `${addr.addressLine1}${addr.addressLine2 ? `, ${addr.addressLine2}` : ''}${
                     addr.landmark ? ` (Near ${addr.landmark})` : ''
                   }, ${addr.city}, ${addr.state} - ${addr.pincode}`;
+                  const isSelected = selectedOrderIds.includes(order.orderId);
+                  const isPrinted = Boolean(order.fulfillment?.isPrinted);
 
                   return (
-                    <tr key={order._id} className="hover:bg-stone-50/70 transition-colors">
+                    <tr
+                      key={order._id}
+                      className={`transition-colors ${
+                        isSelected ? 'bg-rose-50/50 hover:bg-rose-50/70' : 'hover:bg-stone-50/70'
+                      }`}
+                    >
+                      {/* Checkbox */}
+                      <td className="py-3.5 px-3 text-center">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => handleToggleSelectOrder(order.orderId)}
+                          className="w-4 h-4 rounded border-stone-300 text-rose-700 focus:ring-rose-600 cursor-pointer"
+                        />
+                      </td>
+
                       {/* Order ID */}
-                      <td className="py-3.5 px-4 font-mono">
+                      <td className="py-3.5 px-3 font-mono">
                         <div className="flex items-center gap-1.5 font-bold text-stone-900">
                           <span>{order.orderId}</span>
                           <button
                             type="button"
                             onClick={() => copyToClipboard(order.orderId, order.orderId)}
-                            className="text-stone-400 hover:text-stone-700"
+                            className="text-stone-400 hover:text-stone-700 cursor-pointer"
                             title="Copy Order ID"
                           >
                             <CopyIcon className="w-3.5 h-3.5" />
@@ -616,7 +1504,7 @@ export const BookOrdersPage: React.FC = () => {
                       </td>
 
                       {/* Customer & Contacts */}
-                      <td className="py-3.5 px-4">
+                      <td className="py-3.5 px-3">
                         <span className="font-bold text-stone-900 block">{order.customerName}</span>
                         <div className="flex items-center gap-2 mt-1">
                           <span className="text-[11px] font-mono text-stone-600 font-medium">
@@ -625,7 +1513,7 @@ export const BookOrdersPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => setWhatsappModalOrder(order)}
-                            className="text-emerald-600 hover:text-emerald-700 p-1 hover:bg-emerald-50 rounded cursor-pointer"
+                            className="text-emerald-700 hover:text-emerald-800 p-1 hover:bg-emerald-50 rounded cursor-pointer"
                             title="WhatsApp મેસેજ સેન્ટર ખોલો"
                           >
                             <WhatsappIcon className="w-3.5 h-3.5" />
@@ -641,14 +1529,14 @@ export const BookOrdersPage: React.FC = () => {
                       </td>
 
                       {/* Shipping Address */}
-                      <td className="py-3.5 px-4 max-w-xs">
+                      <td className="py-3.5 px-3 max-w-xs">
                         <div className="text-stone-700 line-clamp-2 text-[11px] leading-relaxed">
                           {formattedAddress}
                         </div>
                         <button
                           type="button"
                           onClick={() => copyToClipboard(formattedAddress, `addr_${order.orderId}`)}
-                          className="text-[10px] text-rose-700 hover:underline font-bold mt-0.5 inline-flex items-center gap-1"
+                          className="text-[10px] text-rose-700 hover:underline font-bold mt-0.5 inline-flex items-center gap-1 cursor-pointer"
                         >
                           <CopyIcon className="w-3 h-3" />
                           <span>સરનામું કોપી કરો</span>
@@ -656,7 +1544,7 @@ export const BookOrdersPage: React.FC = () => {
                       </td>
 
                       {/* Pricing & Payment */}
-                      <td className="py-3.5 px-4">
+                      <td className="py-3.5 px-3">
                         <span className="font-bold text-stone-900 block">
                           ₹{order.pricing.totalAmount}
                         </span>
@@ -677,7 +1565,7 @@ export const BookOrdersPage: React.FC = () => {
                       </td>
 
                       {/* Fulfillment & Courier */}
-                      <td className="py-3.5 px-4">
+                      <td className="py-3.5 px-3">
                         <div className="space-y-1">
                           {order.payment.status === 'created' ? (
                             <span className="px-2 py-0.5 bg-orange-100 text-orange-800 font-extrabold text-[10px] rounded-full inline-flex items-center gap-1">
@@ -724,8 +1612,55 @@ export const BookOrdersPage: React.FC = () => {
                         </div>
                       </td>
 
+                      {/* Print Status Column */}
+                      <td className="py-3.5 px-3">
+                        {isPrinted ? (
+                          <div className="space-y-1">
+                            <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 font-bold text-[10px] rounded-full inline-flex items-center gap-1">
+                              <CheckCircleIcon className="w-3 h-3 text-emerald-600" />
+                              <span>પ્રિન્ટેડ</span>
+                            </span>
+                            {order.fulfillment.printedAt && (
+                              <span className="text-[9.5px] text-stone-400 block font-mono">
+                                {new Date(order.fulfillment.printedAt).toLocaleDateString('en-IN', {
+                                  day: 'numeric',
+                                  month: 'short'
+                                })}
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleTogglePrintStatus([order.orderId], false)}
+                              className="text-[9.5px] text-stone-400 hover:text-rose-700 hover:underline font-semibold inline-flex items-center gap-1 cursor-pointer block"
+                              title="પ્રિન્ટરમાં ખામી થઈ હોય તો ફરી પ્રિન્ટ બાકી કતારમાં લાવો"
+                            >
+                              <RefreshCwIcon className="w-2.5 h-2.5" />
+                              <span>ફરી બાકી કરો</span>
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="space-y-1">
+                            <span className="px-2 py-0.5 bg-amber-100 text-amber-800 font-bold text-[10px] rounded-full inline-flex items-center gap-1">
+                              <PrinterIcon className="w-3 h-3 text-amber-600" />
+                              <span>પ્રિન્ટ બાકી</span>
+                            </span>
+                            {order.payment.status === 'captured' && (
+                              <button
+                                type="button"
+                                onClick={() => handleTogglePrintStatus([order.orderId], true)}
+                                className="text-[9.5px] text-stone-500 hover:text-emerald-700 hover:underline font-semibold inline-flex items-center gap-1 block cursor-pointer"
+                                title="પ્રિન્ટેડ માર્ક કરો"
+                              >
+                                <CheckCircleIcon className="w-2.5 h-2.5" />
+                                <span>પ્રિન્ટેડ માર્ક</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </td>
+
                       {/* Action Buttons */}
-                      <td className="py-3.5 px-4 text-right">
+                      <td className="py-3.5 px-3 text-right">
                         <div className="flex items-center justify-end gap-1.5 flex-wrap">
                           {order.payment.status === 'created' ? (
                             <>
@@ -737,7 +1672,7 @@ export const BookOrdersPage: React.FC = () => {
                                 title="Open WhatsApp Web with payment reminder pre-filled"
                               >
                                 <WhatsappIcon className="w-3.5 h-3.5" />
-                                <span>wa.me ↗ પેમેન્ટ લિંક</span>
+                                <span>પેમેન્ટ લિંક</span>
                               </a>
 
                               <button
@@ -756,7 +1691,7 @@ export const BookOrdersPage: React.FC = () => {
                                 onClick={() => openFulfillModal(order)}
                                 className="px-3 py-1.5 bg-stone-900 hover:bg-stone-800 text-white font-bold text-[11px] rounded-xl transition-all cursor-pointer shadow-2xs"
                               >
-                                ડિસ્પેચ / અપડેટ
+                                ડિસ્પેચ
                               </button>
 
                               {order.fulfillment.status === 'delivered' ? (
@@ -768,7 +1703,7 @@ export const BookOrdersPage: React.FC = () => {
                                   title="Send WhatsApp feedback link to reader via wa.me"
                                 >
                                   <WhatsappIcon className="w-3.5 h-3.5 text-rose-600" />
-                                  <span>wa.me ↗ પ્રતિભાવ</span>
+                                  <span>પ્રતિભાવ</span>
                                 </a>
                               ) : order.fulfillment.status === 'shipped' ? (
                                 <a
@@ -779,7 +1714,7 @@ export const BookOrdersPage: React.FC = () => {
                                   title="Send WhatsApp tracking link via wa.me"
                                 >
                                   <WhatsappIcon className="w-3.5 h-3.5 text-blue-600" />
-                                  <span>wa.me ↗ ટ્રેકિંગ</span>
+                                  <span>ટ્રેકિંગ</span>
                                 </a>
                               ) : (
                                 <a
@@ -790,7 +1725,7 @@ export const BookOrdersPage: React.FC = () => {
                                   title="Send WhatsApp order confirmation via wa.me"
                                 >
                                   <WhatsappIcon className="w-3.5 h-3.5 text-emerald-600" />
-                                  <span>wa.me ↗ કન્ફર્મ</span>
+                                  <span>કન્ફર્મ</span>
                                 </a>
                               )}
 
@@ -803,11 +1738,12 @@ export const BookOrdersPage: React.FC = () => {
                                 <WhatsappIcon className="w-4 h-4" />
                               </button>
 
+                              {/* 1-Click Print & Preview modal */}
                               <button
                                 type="button"
                                 onClick={() => setPrintOrder(order)}
                                 className="p-1.5 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-xl transition-colors cursor-pointer"
-                                title="Print Courier Shipping Slip"
+                                title="Print Shipping Label (A4 / Slip Preview)"
                               >
                                 <PrinterIcon className="w-4 h-4" />
                               </button>
@@ -834,6 +1770,235 @@ export const BookOrdersPage: React.FC = () => {
         )}
       </div>
 
+      {/* Print & PDF Download Hub Modal */}
+      {isPrintHubOpen && (
+        <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in">
+          <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-stone-200 overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col">
+            {/* Modal Header */}
+            <div className="p-4 sm:p-5 border-b border-stone-200 flex items-center justify-between bg-stone-50">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-800 flex items-center justify-center shadow-2xs">
+                  <PrinterIcon className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-stone-900 text-sm sm:text-base">
+                    શિપિંગ સ્લિપ પ્રિન્ટ &amp; PDF ડાઉનલોડ
+                  </h3>
+                  <p className="text-xs text-stone-500 font-medium mt-0.5">
+                    1 પેજ પર 4 સ્લિપ, 2 સ્લિપ અથવા સંપૂર્ણ પેપર (Whole Paper) પસંદ કરો
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsPrintHubOpen(false)}
+                className="w-8 h-8 rounded-full bg-white border border-stone-200 flex items-center justify-center text-stone-500 hover:text-stone-900 cursor-pointer"
+              >
+                <XIcon className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-4 sm:p-5 space-y-4 overflow-y-auto max-h-[75vh] text-xs">
+              {/* Step 1: Select Scope */}
+              <div>
+                <label className="block font-bold text-stone-800 mb-2">
+                  1. કયા ઓર્ડર પ્રિન્ટ કરવા છે? (Scope Selection)
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    disabled={selectedOrderIds.length === 0}
+                    onClick={() => setPrintScope('selected')}
+                    className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${
+                      printScope === 'selected'
+                        ? 'border-rose-700 bg-rose-50 text-rose-950 ring-2 ring-rose-700/20'
+                        : selectedOrderIds.length === 0
+                        ? 'border-stone-200 bg-stone-50 text-stone-400 opacity-60 cursor-not-allowed'
+                        : 'border-stone-200 bg-white hover:border-stone-300 text-stone-700'
+                    }`}
+                  >
+                    <span className="font-bold block text-xs">પસંદ કરેલા ઓર્ડર</span>
+                    <span className="text-[11px] font-mono mt-0.5 block font-bold">
+                      {selectedOrderIds.length} ઓર્ડર
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setPrintScope('unprinted')}
+                    className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${
+                      printScope === 'unprinted'
+                        ? 'border-amber-600 bg-amber-50 text-amber-950 ring-2 ring-amber-600/20'
+                        : 'border-stone-200 bg-white hover:border-stone-300 text-stone-700'
+                    }`}
+                  >
+                    <span className="font-bold block text-xs">તમામ પ્રિન્ટ બાકી</span>
+                    <span className="text-[11px] font-mono mt-0.5 block font-bold text-amber-800">
+                      {stats.unprinted || 0} ઓર્ડર (Global)
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setPrintScope('current_page')}
+                    className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${
+                      printScope === 'current_page'
+                        ? 'border-stone-800 bg-stone-100 text-stone-950 ring-2 ring-stone-800/20'
+                        : 'border-stone-200 bg-white hover:border-stone-300 text-stone-700'
+                    }`}
+                  >
+                    <span className="font-bold block text-xs">વર્તમાન પેજ</span>
+                    <span className="text-[11px] font-mono mt-0.5 block font-bold text-stone-600">
+                      {data?.orders?.length || 0} ઓર્ડર
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Step 2: Choose A4 Layout Density */}
+              <div>
+                <label className="block font-bold text-stone-800 mb-2">
+                  2. A4 પેપર લેઆઉટ પસંદ કરો (Density Selection)
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {/* Mode 4: 4 per page */}
+                  <button
+                    type="button"
+                    onClick={() => setPrintLayout('4')}
+                    className={`p-3.5 rounded-xl border text-left cursor-pointer transition-all space-y-1.5 ${
+                      printLayout === '4'
+                        ? 'border-rose-700 bg-rose-50 text-rose-950 ring-2 ring-rose-700/20'
+                        : 'border-stone-200 bg-white hover:border-stone-300 text-stone-700'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-xs">4 સ્લિપ પ્રતિ પેજ</span>
+                      <span className="px-1.5 py-0.2 bg-rose-200/60 text-rose-900 rounded text-[9px] font-bold font-mono">
+                        4-in-1
+                      </span>
+                    </div>
+                    <div className="w-10 h-7 border border-current rounded flex flex-wrap p-0.5 gap-0.5 opacity-70">
+                      <div className="w-4 h-2.5 border border-current rounded-xs" />
+                      <div className="w-4 h-2.5 border border-current rounded-xs" />
+                      <div className="w-4 h-2.5 border border-current rounded-xs" />
+                      <div className="w-4 h-2.5 border border-current rounded-xs" />
+                    </div>
+                    <p className="text-[10px] text-stone-500 leading-tight">
+                      ક્વાર્ટર પેજ (~A6). સૌથી વધુ પેપર બચત, સ્ટાન્ડર્ડ કુરિયર.
+                    </p>
+                  </button>
+
+                  {/* Mode 2: 2 per page */}
+                  <button
+                    type="button"
+                    onClick={() => setPrintLayout('2')}
+                    className={`p-3.5 rounded-xl border text-left cursor-pointer transition-all space-y-1.5 ${
+                      printLayout === '2'
+                        ? 'border-rose-700 bg-rose-50 text-rose-950 ring-2 ring-rose-700/20'
+                        : 'border-stone-200 bg-white hover:border-stone-300 text-stone-700'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-xs">2 સ્લિપ પ્રતિ પેજ</span>
+                      <span className="px-1.5 py-0.2 bg-stone-200 text-stone-800 rounded text-[9px] font-bold font-mono">
+                        2-in-1
+                      </span>
+                    </div>
+                    <div className="w-10 h-7 border border-current rounded flex flex-col p-0.5 gap-0.5 opacity-70">
+                      <div className="w-full h-2.5 border border-current rounded-xs" />
+                      <div className="w-full h-2.5 border border-current rounded-xs" />
+                    </div>
+                    <p className="text-[10px] text-stone-500 leading-tight">
+                      હાફ પેજ (~A5). મોટો ફોન્ટ, મોટા બોક્સ પાર્સલ માટે.
+                    </p>
+                  </button>
+
+                  {/* Mode 1: 1 per page (Whole paper) */}
+                  <button
+                    type="button"
+                    onClick={() => setPrintLayout('1')}
+                    className={`p-3.5 rounded-xl border text-left cursor-pointer transition-all space-y-1.5 ${
+                      printLayout === '1'
+                        ? 'border-rose-700 bg-rose-50 text-rose-950 ring-2 ring-rose-700/20'
+                        : 'border-stone-200 bg-white hover:border-stone-300 text-stone-700'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-xs">1 સ્લિપ (Full Page)</span>
+                      <span className="px-1.5 py-0.2 bg-stone-200 text-stone-800 rounded text-[9px] font-bold font-mono">
+                        Whole A4
+                      </span>
+                    </div>
+                    <div className="w-10 h-7 border border-current rounded flex items-center justify-center p-0.5 opacity-70">
+                      <div className="w-full h-5 border border-current rounded-xs" />
+                    </div>
+                    <p className="text-[10px] text-stone-500 leading-tight">
+                      સંપૂર્ણ A4 પેપર. પૂરી ઇન્વૉઇસ વિગતો અને આઈટમ લિસ્ટ.
+                    </p>
+                  </button>
+                </div>
+              </div>
+
+              {/* Step 3: Calculation & Summary Box */}
+              <div className="p-3.5 bg-stone-50 border border-stone-200 rounded-2xl flex items-center justify-between">
+                <div>
+                  <span className="text-stone-500 block text-[11px] font-medium">ગણતરી (Calculation):</span>
+                  <div className="font-extrabold text-stone-900 text-xs sm:text-sm mt-0.5">
+                    {modalTargetCount} ઓર્ડર &bull; {printLayout === '4' ? '4 પ્રતિ પેજ' : printLayout === '2' ? '2 પ્રતિ પેજ' : 'સંપૂર્ણ પેપર'}
+                  </div>
+                </div>
+                <div className="text-right">
+                  <span className="text-stone-500 block text-[11px] font-medium">જરૂરી A4 પેપર:</span>
+                  <span className="font-mono text-base font-black text-rose-700">
+                    {modalPagesNeeded} પેજ
+                  </span>
+                </div>
+              </div>
+
+              {/* Step 4: Auto-mark printed toggle */}
+              <div className="flex items-center gap-2 p-3 bg-white border border-stone-200 rounded-xl">
+                <input
+                  type="checkbox"
+                  id="autoMarkPrinted"
+                  checked={autoMarkPrinted}
+                  onChange={(e) => setAutoMarkPrinted(e.target.checked)}
+                  className="w-4 h-4 rounded border-stone-300 text-rose-700 focus:ring-rose-600 cursor-pointer"
+                />
+                <label htmlFor="autoMarkPrinted" className="text-xs font-semibold text-stone-800 cursor-pointer">
+                  પ્રિન્ટ / PDF ડાઉનલોડ થયા પછી આપોઆપ 'પ્રિન્ટેડ' તરીકે માર્ક કરો
+                </label>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 sm:p-5 border-t border-stone-200 bg-stone-50 flex items-center justify-between gap-2">
+              <span className="text-[11px] text-stone-500 hidden sm:inline">
+                પ્રિન્ટ ડાયલોગમાં 'Save as PDF' પસંદ કરીને PDF ડાઉનલોડ કરી શકો છો.
+              </span>
+              <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+                <button
+                  type="button"
+                  onClick={() => setIsPrintHubOpen(false)}
+                  className="px-4 py-2 bg-white border border-stone-300 text-stone-700 font-bold text-xs rounded-xl cursor-pointer hover:bg-stone-50"
+                >
+                  કેન્સલ
+                </button>
+                <button
+                  type="button"
+                  disabled={isPreparingPrint || modalTargetCount === 0}
+                  onClick={handleExecutePrintHub}
+                  className="px-5 py-2.5 bg-rose-700 hover:bg-rose-800 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer inline-flex items-center gap-2 transition-all disabled:opacity-50"
+                >
+                  <PrinterIcon className="w-4 h-4" />
+                  <span>{isPreparingPrint ? 'તૈયાર થઈ રહ્યું છે...' : 'પ્રિન્ટ / PDF ડાઉનલોડ'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Fulfillment / Dispatch Action Modal */}
       {selectedOrder && (
         <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in">
@@ -856,43 +2021,40 @@ export const BookOrdersPage: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleFulfillSubmit} className="p-4 sm:p-6 space-y-4 text-xs">
-              {/* Status Selector */}
+            <form onSubmit={handleFulfillSubmit} className="p-4 sm:p-5 space-y-4 text-xs">
               <div>
-                <label className="block font-bold text-stone-700 mb-1">ઓર્ડર સ્ટેટસ (Fulfillment Status)</label>
+                <label className="block font-bold text-stone-700 mb-1">ઓર્ડર ડિસ્પેચ સ્ટેટસ</label>
                 <select
                   value={fulfillmentStatus}
                   onChange={(e) => setFulfillmentStatus(e.target.value)}
                   className="w-full px-3 py-2 bg-white border border-stone-300 rounded-xl text-xs font-semibold focus:outline-none focus:border-rose-600"
                 >
                   <option value="pending_packing">પેકિંગ બાકી (Pending Packing)</option>
-                  <option value="packed">પેક થઈ ગયું (Packed &amp; Ready)</option>
+                  <option value="packed">પેકિંગ પૂર્ણ (Packed)</option>
                   <option value="shipped">કુરિયર રવાના (Shipped)</option>
                   <option value="delivered">ડિલિવર થયેલ (Delivered)</option>
-                  <option value="cancelled">કેન્સલ (Cancelled)</option>
+                  <option value="cancelled">ઓર્ડર રદ (Cancelled)</option>
                 </select>
               </div>
 
-              {/* Courier Partner */}
               <div>
-                <label className="block font-bold text-stone-700 mb-1">કુરિયર પાર્ટનર (Courier Service)</label>
+                <label className="block font-bold text-stone-700 mb-1">કુરિયર પાર્ટનર</label>
                 <select
                   value={courierName}
                   onChange={(e) => handleCourierChange(e.target.value)}
                   className="w-full px-3 py-2 bg-white border border-stone-300 rounded-xl text-xs font-semibold focus:outline-none focus:border-rose-600"
                 >
-                  {COURIER_PARTNERS.map((p) => (
-                    <option key={p.name} value={p.name}>
-                      {p.name}
+                  {COURIER_PARTNERS.map((cp) => (
+                    <option key={cp.name} value={cp.name}>
+                      {cp.name}
                     </option>
                   ))}
                 </select>
               </div>
 
-              {/* Tracking / AWB Number */}
               <div>
                 <label className="block font-bold text-stone-700 mb-1">
-                  ટ્રેકિંગ નંબર / AWB / કન્સાઇનમેન્ટ નં.
+                  કુરિયર કન્સાઈનમેન્ટ / AWB નંબર
                 </label>
                 <input
                   type="text"
@@ -903,7 +2065,6 @@ export const BookOrdersPage: React.FC = () => {
                 />
               </div>
 
-              {/* Direct Tracking Link */}
               <div>
                 <label className="block font-bold text-stone-700 mb-1">
                   કુરિયર ટ્રેકિંગ URL (ઓનલાઈન લિંક)
@@ -917,7 +2078,6 @@ export const BookOrdersPage: React.FC = () => {
                 />
               </div>
 
-              {/* WhatsApp Toggle & Direct 1-Click Link */}
               <div className="space-y-2">
                 <div className="flex items-center gap-2 p-3 bg-stone-50 border border-stone-200 rounded-xl">
                   <input
@@ -934,9 +2094,9 @@ export const BookOrdersPage: React.FC = () => {
 
                 <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between gap-3">
                   <div>
-                    <span className="font-extrabold text-emerald-950 text-xs block flex items-center gap-1.5">
+                    <span className="font-bold text-emerald-950 text-xs block flex items-center gap-1.5">
                       <WhatsappIcon className="w-3.5 h-3.5 text-emerald-700" />
-                      <span>1-Click WhatsApp (wa.me ↗)</span>
+                      <span>WhatsApp વેબ લિંક (wa.me)</span>
                     </span>
                     <span className="text-[10px] text-emerald-700 leading-tight block mt-0.5">
                       કોઈપણ API મર્યાદા વિના WhatsApp Web/App માં ટ્રેકિંગ વિગતો સાથે સીધો મેસેજ ખોલો.
@@ -957,12 +2117,11 @@ export const BookOrdersPage: React.FC = () => {
                     className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-2xs inline-flex items-center gap-1 shrink-0"
                     title="Open in WhatsApp Web with prefilled shipping details"
                   >
-                    <span>wa.me ↗ ખોલો</span>
+                    <span>ખોલો</span>
                   </a>
                 </div>
               </div>
 
-              {/* Internal Notes */}
               <div>
                 <label className="block font-bold text-stone-700 mb-1">આંતરિક નોંધ (Internal Notes)</label>
                 <input
@@ -974,7 +2133,6 @@ export const BookOrdersPage: React.FC = () => {
                 />
               </div>
 
-              {/* Buttons */}
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-100">
                 <button
                   type="button"
@@ -1000,7 +2158,6 @@ export const BookOrdersPage: React.FC = () => {
       {whatsappModalOrder && (
         <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in">
           <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-stone-200 overflow-hidden animate-in zoom-in-95 duration-200 max-h-[90vh] flex flex-col">
-            {/* Modal Header */}
             <div className="p-4 sm:p-5 border-b border-stone-200 flex items-center justify-between bg-stone-50 shrink-0">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center shadow-2xs">
@@ -1027,40 +2184,39 @@ export const BookOrdersPage: React.FC = () => {
               </button>
             </div>
 
-            {/* Modal Body: 4 Message Types */}
             <div className="p-4 sm:p-5 space-y-3.5 overflow-y-auto">
               <div className="p-3 bg-amber-50 border border-amber-200/80 rounded-2xl text-[11px] text-amber-900 leading-relaxed flex items-start gap-2">
-                <span className="text-base shrink-0">💡</span>
+                <InfoIcon className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                 <div>
-                  <strong>ઝડપી &amp; સુરક્ષિત રીત:</strong> "wa.me ↗ ખોલો" બટન પર ક્લિક કરવાથી તમારા બ્રાઉઝર કે મોબાઈલમાં WhatsApp સીધું ઓપન થશે અને ગ્રાહકને મોકલવા માટેનો સંપૂર્ણ ગુજરાતી મેસેજ આપોઆપ તૈયાર રહેશે. (કોઈ API નિષ્ફળતા કે ૨૪ કલાકની મર્યાદા નડશે નહીં).
+                  <strong>ઝડપી રીત:</strong> "wa.me ખોલો" બટન પર ક્લિક કરવાથી WhatsApp સીધું ઓપન થશે અને ગ્રાહકને મોકલવા માટેનો સંપૂર્ણ ગુજરાતી મેસેજ આપોઆપ તૈયાર રહેશે.
                 </div>
               </div>
 
               {([
                 {
                   type: 'PAYMENT_PENDING' as BookWhatsAppMessageType,
-                  title: '💳 પેમેન્ટ રીમાઇન્ડર (Payment Pending)',
+                  title: 'પેમેન્ટ રીમાઇન્ડર (Payment Pending)',
                   desc: 'અધૂરા ઓર્ડર માટે ચૂકવણી પૂર્ણ કરવા અને ઘરબેઠા પુસ્તક મેળવવાની પેમેન્ટ લિંક.',
                   isSent: Boolean(whatsappModalOrder.whatsapp?.paymentReminderSent),
                   sentAt: whatsappModalOrder.whatsapp?.paymentReminderSentAt
                 },
                 {
                   type: 'ORDER_CONFIRMED' as BookWhatsAppMessageType,
-                  title: '🎉 ઓર્ડર કન્ફર્મ થયેલ (Order Confirmed)',
+                  title: 'ઓર્ડર કન્ફર્મ થયેલ (Order Confirmed)',
                   desc: 'ઓર્ડર સ્વીકારાઈ ગયો છે તેની વિગતો અને લાઈવ ઓર્ડર ટ્રેકિંગ લિંક.',
                   isSent: Boolean(whatsappModalOrder.whatsapp?.orderConfirmationSent),
                   sentAt: whatsappModalOrder.whatsapp?.orderConfirmationSentAt
                 },
                 {
                   type: 'ORDER_DISPATCHED' as BookWhatsAppMessageType,
-                  title: '🚚 કુરિયર રવાના ટ્રેકિંગ (Order Dispatched)',
+                  title: 'કુરિયર રવાના ટ્રેકિંગ (Order Dispatched)',
                   desc: `કુરિયર પાર્ટનર (${whatsappModalOrder.fulfillment?.courierName || 'Maruti'}), AWB નં. અને શિપમેન્ટ ટ્રેકિંગ લિંક.`,
                   isSent: Boolean(whatsappModalOrder.whatsapp?.shippingUpdateSent),
                   sentAt: whatsappModalOrder.whatsapp?.shippingUpdateSentAt
                 },
                 {
                   type: 'ORDER_DELIVERED' as BookWhatsAppMessageType,
-                  title: '⭐ પુસ્તક પ્રતિભાવ & રિવ્યુ (Reader Feedback)',
+                  title: 'પુસ્તક પ્રતિભાવ & રિવ્યુ (Reader Feedback)',
                   desc: 'પુસ્તક ડિલિવર થયા પછી વાચકનો કિંમતી પ્રતિભાવ મેળવવા માટેનું ઓનલાઇન ફોર્મ.',
                   isSent: Boolean(whatsappModalOrder.whatsapp?.deliveryFeedbackSent),
                   sentAt: whatsappModalOrder.whatsapp?.deliveryFeedbackSentAt
@@ -1095,37 +2251,36 @@ export const BookOrdersPage: React.FC = () => {
                       {item.desc}
                     </p>
 
-                    {/* Action Buttons for this message */}
                     <div className="flex items-center gap-2 pt-1 flex-wrap">
                       <a
                         href={waUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-2xs inline-flex items-center gap-1.5 cursor-pointer"
-                        title="Open in WhatsApp Web / App with prefilled message"
+                        className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-2xs inline-flex items-center gap-1.5 transition-all cursor-pointer"
+                        title="Open WhatsApp Web or Mobile App with prefilled message"
                       >
                         <WhatsappIcon className="w-3.5 h-3.5" />
-                        <span>wa.me ↗ ખોલો</span>
+                        <span>wa.me સીધો મેસેજ</span>
                       </a>
+
+                      <button
+                        type="button"
+                        onClick={() => copyToClipboard(messageText, `msg_${item.type}`)}
+                        className="px-2.5 py-1.5 bg-white border border-stone-200 hover:bg-stone-100 text-stone-700 font-bold text-xs rounded-xl inline-flex items-center gap-1 cursor-pointer transition-colors"
+                        title="Copy text only"
+                      >
+                        <CopyIcon className="w-3 h-3 text-stone-500" />
+                        <span>{copiedId === `msg_${item.type}` ? 'કોપી થયું!' : 'મેસેજ કોપી'}</span>
+                      </button>
 
                       <button
                         type="button"
                         disabled={isSendingThis}
                         onClick={() => handleSendWhatsApp(whatsappModalOrder.orderId, item.type)}
-                        className="px-3 py-1.5 bg-white hover:bg-stone-100 text-stone-700 font-bold text-xs rounded-xl border border-stone-300 shadow-2xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                        title="Send via Cloud API"
+                        className="px-2.5 py-1.5 bg-stone-200 hover:bg-stone-300 text-stone-800 font-bold text-xs rounded-xl inline-flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50"
+                        title="Meta Cloud API દ્વારા મેસેજ મોકલો"
                       >
-                        <span>{isSendingThis ? 'મોકલાઈ રહ્યું છે...' : 'Cloud API થી મોકલો'}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => copyToClipboard(messageText, `msg_${whatsappModalOrder.orderId}_${item.type}`)}
-                        className="px-2.5 py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-600 font-bold text-xs rounded-xl inline-flex items-center gap-1 cursor-pointer"
-                        title="Copy text to clipboard"
-                      >
-                        <CopyIcon className="w-3 h-3" />
-                        <span>{copiedId === `msg_${whatsappModalOrder.orderId}_${item.type}` ? 'કોપી થયું!' : 'ટેક્સ્ટ કોપી'}</span>
+                        <span>{isSendingThis ? 'મોકલાઈ રહ્યું છે...' : 'Cloud API મોકલો'}</span>
                       </button>
                     </div>
                   </div>
@@ -1133,66 +2288,61 @@ export const BookOrdersPage: React.FC = () => {
               })}
             </div>
 
-            {/* Modal Footer */}
-            <div className="p-3.5 bg-stone-50 border-t border-stone-200 flex justify-end shrink-0">
+            <div className="p-3 sm:p-4 border-t border-stone-200 bg-stone-50 flex items-center justify-end shrink-0">
               <button
                 type="button"
                 onClick={() => setWhatsappModalOrder(null)}
-                className="px-4 py-1.5 bg-stone-200 hover:bg-stone-300 text-stone-800 font-bold text-xs rounded-xl cursor-pointer"
+                className="px-4 py-2 bg-stone-200 hover:bg-stone-300 text-stone-800 font-bold text-xs rounded-xl cursor-pointer"
               >
-                બંધ કરો (Close)
+                બંધ કરો
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Printable Shipping Label Modal */}
+      {/* Single Printable Shipping Slip Modal */}
       {printOrder && (
-        <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/70 backdrop-blur-xs p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 space-y-4 shadow-2xl border border-stone-300 animate-in zoom-in-95 my-auto">
-            <div className="flex items-center justify-between border-b border-stone-200 pb-3">
+        <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-stone-200 p-5 space-y-4 my-8 animate-in zoom-in-95">
+            <div className="flex items-center justify-between pb-3 border-b border-stone-200">
               <div>
-                <span className="font-extrabold text-stone-900 text-sm sm:text-base block">
-                  કુરિયર પાર્સલ સ્લિપ (Shipping Label)
-                </span>
-                <span className="text-[11px] text-stone-500 font-medium">
-                  Standard Courier Parcel Manifest &bull; Order #{printOrder.orderId}
-                </span>
+                <h3 className="font-extrabold text-stone-900 text-sm sm:text-base flex items-center gap-2">
+                  <span>કુરિયર શિપિંગ સ્લિપ પ્રિન્ટ</span>
+                  <span className="font-mono text-xs px-2 py-0.5 bg-stone-100 rounded text-stone-700">
+                    #{printOrder.orderId}
+                  </span>
+                </h3>
+                <p className="text-xs text-stone-500 font-medium mt-0.5">
+                  ગ્રાહક: {printOrder.customerName} &bull; PIN: {printOrder.shippingAddress.pincode}
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setPrintOrder(null)}
-                className="w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 flex items-center justify-center text-stone-500 hover:text-stone-900 cursor-pointer transition-colors"
+                className="w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-500 flex items-center justify-center cursor-pointer"
               >
                 <XIcon className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Slip Preview Box (Targeted for isolated print and modal display) */}
+            {/* Print Slip Preview Box */}
             <div
               id="printable-shipping-slip"
+              className="border-2 border-black rounded-lg p-3.5 bg-white space-y-2.5 text-black font-sans shadow-sm"
               style={{
-                width: '100%',
-                maxWidth: '400px',
-                margin: '0 auto',
-                padding: '12px',
-                backgroundColor: '#ffffff',
-                color: '#000000',
-                border: '2.5px solid #000000',
-                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif',
-                boxSizing: 'border-box'
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif'
               }}
             >
-              {/* Header: Logo, Brand Title, PREPAID badge (Guaranteed inline layout) */}
+              {/* Slip Header */}
               <div
                 style={{
                   display: 'flex',
-                  alignItems: 'center',
+                  alignItems: 'flex-start',
                   justifyContent: 'space-between',
                   borderBottom: '2px solid #000000',
-                  paddingBottom: '8px',
-                  gap: '8px'
+                  paddingBottom: '4px',
+                  gap: '6px'
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -1201,7 +2351,7 @@ export const BookOrdersPage: React.FC = () => {
                     alt="Ek Duje Ke Liye"
                     width="110"
                     height="38"
-                    style={{ height: '38px', maxHeight: '38px', width: 'auto', objectFit: 'contain', display: 'block' }}
+                    style={{ height: '36px', maxHeight: '36px', width: 'auto', objectFit: 'contain', display: 'block' }}
                   />
                   <div>
                     <div style={{ fontSize: '13px', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.5px', color: '#000000', lineHeight: 1.1 }}>
@@ -1245,11 +2395,11 @@ export const BookOrdersPage: React.FC = () => {
                   </div>
                 </div>
                 <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                  {renderBarcode(printOrder.orderId)}
+                  <div dangerouslySetInnerHTML={{ __html: buildBarcodeSvgString(printOrder.orderId) }} />
                 </div>
               </div>
 
-              {/* DELIVER TO (RECIPIENT) - High Visibility */}
+              {/* DELIVER TO (RECIPIENT) */}
               <div
                 style={{
                   borderBottom: '2px solid #000000',
@@ -1261,7 +2411,7 @@ export const BookOrdersPage: React.FC = () => {
                   DELIVER TO (RECIPIENT):
                 </div>
 
-                <div style={{ fontSize: '18px', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.5px', color: '#000000', lineHeight: 1.2, margin: '2px 0 4px 0' }}>
+                <div style={{ fontSize: '17px', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.5px', color: '#000000', lineHeight: 1.2, margin: '2px 0 4px 0' }}>
                   {printOrder.customerName}
                 </div>
 
@@ -1291,13 +2441,12 @@ export const BookOrdersPage: React.FC = () => {
                   </div>
                   <div style={{ border: '2px solid #000000', padding: '2px 8px', backgroundColor: '#f8f8f8', borderRadius: '3px', whiteSpace: 'nowrap' }}>
                     <span style={{ fontSize: '10px', fontWeight: 900, color: '#333333', marginRight: '4px' }}>PIN:</span>
-                    <span style={{ fontSize: '18px', fontWeight: 900, letterSpacing: '1px', textDecoration: 'underline', color: '#000000', fontFamily: 'monospace' }}>
+                    <span style={{ fontSize: '17px', fontWeight: 900, letterSpacing: '1px', textDecoration: 'underline', color: '#000000', fontFamily: 'monospace' }}>
                       {printOrder.shippingAddress.pincode}
                     </span>
                   </div>
                 </div>
 
-                {/* Contact Number Box */}
                 <div
                   style={{
                     marginTop: '6px',
@@ -1313,8 +2462,8 @@ export const BookOrdersPage: React.FC = () => {
                   }}
                 >
                   <div style={{ fontSize: '13px', fontWeight: 900, color: '#000000', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <span>📞 MOBILE:</span>
-                    <span style={{ fontFamily: 'monospace', fontSize: '15px', fontWeight: 900, letterSpacing: '0.5px' }}>
+                    <span style={{ fontSize: '11px', fontWeight: 800, color: '#333333' }}>TEL:</span>
+                    <span style={{ fontFamily: 'monospace', fontSize: '14px', fontWeight: 900, letterSpacing: '0.5px' }}>
                       +91 {printOrder.phone}
                     </span>
                   </div>
@@ -1370,22 +2519,90 @@ export const BookOrdersPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-100">
-              <button
-                type="button"
-                onClick={() => setPrintOrder(null)}
-                className="px-4 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-xs rounded-xl cursor-pointer transition-colors"
-              >
-                બંધ કરો
-              </button>
-              <button
-                type="button"
-                onClick={handlePrintShippingLabel}
-                className="px-5 py-2.5 bg-stone-900 hover:bg-stone-800 text-white font-bold text-xs rounded-xl flex items-center gap-2 cursor-pointer shadow-md transition-all hover:scale-[1.02] active:scale-95"
-              >
-                <PrinterIcon className="w-4 h-4" />
-                <span>પ્રિન્ટ કરો (Print Label)</span>
-              </button>
+            {/* Print Options for Single Slip */}
+            <div className="space-y-2 pt-2 border-t border-stone-100">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-stone-700">લેઆઉટ પસંદ કરો (Choose Paper Layout):</span>
+                {printOrder.fulfillment?.isPrinted ? (
+                  <button
+                    type="button"
+                    onClick={() => handleTogglePrintStatus([printOrder.orderId], false)}
+                    className="text-[11px] font-bold text-amber-700 hover:underline flex items-center gap-1 cursor-pointer"
+                  >
+                    <RefreshCwIcon className="w-3 h-3" />
+                    <span>ફરી પ્રિન્ટ બાકી કરો</span>
+                  </button>
+                ) : (
+                  <span className="text-[11px] font-bold text-stone-500">
+                    સ્ટેટસ: પ્રિન્ટ બાકી
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setPrintOrder(null)}
+                  className="px-3.5 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-xs rounded-xl cursor-pointer transition-colors"
+                >
+                  બંધ કરો
+                </button>
+
+                {/* Print in 4-Up Layout */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+                    const html = buildSlipsPrintDocument([printOrder], '4', origin);
+                    printHtmlViaIframe(html);
+                    bookOrdersAdminApi.updatePrintStatus([printOrder.orderId], true).then(() => {
+                      showToast(`Order ${printOrder.orderId} પ્રિન્ટેડ માર્ક થયો.`);
+                      loadOrders();
+                    });
+                  }}
+                  className="px-3.5 py-2 bg-white border border-stone-300 hover:bg-stone-50 text-stone-800 font-bold text-xs rounded-xl cursor-pointer transition-all"
+                  title="Print in 4-per-page A4 format (Quarter sheet)"
+                >
+                  4 પ્રતિ પેજ (4-in-1)
+                </button>
+
+                {/* Print in 2-Up Layout */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+                    const html = buildSlipsPrintDocument([printOrder], '2', origin);
+                    printHtmlViaIframe(html);
+                    bookOrdersAdminApi.updatePrintStatus([printOrder.orderId], true).then(() => {
+                      showToast(`Order ${printOrder.orderId} પ્રિન્ટેડ માર્ક થયો.`);
+                      loadOrders();
+                    });
+                  }}
+                  className="px-3.5 py-2 bg-white border border-stone-300 hover:bg-stone-50 text-stone-800 font-bold text-xs rounded-xl cursor-pointer transition-all"
+                  title="Print in 2-per-page A4 format (Half page)"
+                >
+                  2 પ્રતિ પેજ (2-in-1)
+                </button>
+
+                {/* Print in 1-Up (Whole Paper) Layout */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+                    const html = buildSlipsPrintDocument([printOrder], '1', origin);
+                    printHtmlViaIframe(html);
+                    bookOrdersAdminApi.updatePrintStatus([printOrder.orderId], true).then(() => {
+                      showToast(`Order ${printOrder.orderId} પ્રિન્ટેડ માર્ક થયો.`);
+                      loadOrders();
+                    });
+                  }}
+                  className="px-4 py-2 bg-rose-700 hover:bg-rose-800 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer transition-all inline-flex items-center gap-1.5"
+                  title="Print on whole A4 paper / full page"
+                >
+                  <PrinterIcon className="w-3.5 h-3.5" />
+                  <span>સંપૂર્ણ પેપર (Whole Paper)</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -1393,4 +2610,3 @@ export const BookOrdersPage: React.FC = () => {
     </div>
   );
 };
-

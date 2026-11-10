@@ -55,6 +55,8 @@ export interface BookOrderFulfillment {
   shippedAt?: string;
   deliveredAt?: string;
   internalNotes?: string;
+  isPrinted?: boolean;
+  printedAt?: string;
 }
 
 export interface BookOrder {

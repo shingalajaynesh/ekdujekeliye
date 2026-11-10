@@ -14,6 +14,8 @@ export interface AdminBookOrdersResponse {
     totalOrders: number;
     totalCapturedOrders: number;
     paymentPending?: number;
+    unprinted?: number;
+    printed?: number;
     totalRevenue?: number;
     needsDispatch: number;
     shipped: number;
@@ -28,12 +30,18 @@ export const bookOrdersAdminApi = {
   async getOrders(params: {
     status?: string;
     search?: string;
+    dateRange?: string;
+    startDate?: string;
+    endDate?: string;
     page?: number;
     limit?: number;
   } = {}): Promise<AdminBookOrdersResponse> {
     const query = new URLSearchParams();
     if (params.status) query.set('status', params.status);
     if (params.search) query.set('search', params.search);
+    if (params.dateRange) query.set('dateRange', params.dateRange);
+    if (params.startDate) query.set('startDate', params.startDate);
+    if (params.endDate) query.set('endDate', params.endDate);
     if (params.page) query.set('page', String(params.page));
     if (params.limit) query.set('limit', String(params.limit));
 
@@ -49,6 +57,40 @@ export const bookOrdersAdminApi = {
   async getOrderById(orderId: string): Promise<{ success: boolean; order: BookOrder }> {
     return apiClient(`/api/admin/book-orders/orders/${encodeURIComponent(orderId)}`, {
       skipCache: true
+    });
+  },
+
+  /**
+   * Fetch all unprinted orders globally (up to 500) for batch printing
+   */
+  async getAllUnprintedOrders(params: {
+    dateRange?: string;
+    startDate?: string;
+    endDate?: string;
+  } = {}): Promise<BookOrder[]> {
+    const res = await this.getOrders({
+      status: 'unprinted',
+      dateRange: params.dateRange,
+      startDate: params.startDate,
+      endDate: params.endDate,
+      page: 1,
+      limit: 500
+    });
+    return res.orders || [];
+  },
+
+  /**
+   * Update shipping label print status for one or multiple orders
+   */
+  async updatePrintStatus(orderIds: string[], isPrinted: boolean): Promise<{
+    success: boolean;
+    modifiedCount: number;
+    isPrinted: boolean;
+    orderIds: string[];
+  }> {
+    return apiClient('/api/admin/book-orders/orders/print-status', {
+      method: 'PATCH',
+      body: JSON.stringify({ orderIds, isPrinted })
     });
   },
 
@@ -91,9 +133,14 @@ export const bookOrdersAdminApi = {
   /**
    * Export orders to CSV
    */
-  async exportCsv(status?: string): Promise<Blob> {
-    const query = status ? `?status=${encodeURIComponent(status)}` : '';
-    const res = await fetch(`/api/admin/book-orders/orders/export${query}`, {
+  async exportCsv(params: { status?: string; dateRange?: string; startDate?: string; endDate?: string } = {}): Promise<Blob> {
+    const query = new URLSearchParams();
+    if (params.status && params.status !== 'all') query.set('status', params.status);
+    if (params.dateRange && params.dateRange !== 'all') query.set('dateRange', params.dateRange);
+    if (params.startDate) query.set('startDate', params.startDate);
+    if (params.endDate) query.set('endDate', params.endDate);
+    const qs = query.toString();
+    const res = await fetch(`/api/admin/book-orders/orders/export${qs ? `?${qs}` : ''}`, {
       headers: {
         'Accept': 'text/csv'
       }
