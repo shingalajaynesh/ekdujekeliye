@@ -11,19 +11,18 @@ interface AdUnitProps {
 }
 
 const DEFAULT_PUB_ID = process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID || 'ca-pub-6303291083449043';
+const ADS_ENABLED = process.env.NEXT_PUBLIC_ADSENSE_ENABLED === 'true';
 
 /**
- * Intelligent, Self-Collapsing Google AdSense Ad Unit.
+ * Intelligent, Pre-Approval Safe Google AdSense Ad Unit.
  * 
  * Review-Safe & Policy Compliant:
- * - When an ad slot is unfilled (e.g. while site is under AdSense review, or if blocked),
- *   this component automatically collapses to 0 height with zero border, zero background,
- *   and zero "Advertisement/Sponsored" labels.
- * - This completely eliminates the #1 cause of "Low Value Content / Under Construction / Template"
- *   rejections where empty grey placeholder boxes are displayed to reviewers.
- * - Retains full responsive width (w-full) so Google's adsbygoogle crawler can accurately measure dimensions.
- * - The moment Google AdSense serves a live creative (data-ad-status="filled"),
- *   it seamlessly transitions into the styled container with reserved height and label.
+ * - In accordance with official Google AdSense and Reddit r/AdSense guidelines, manual ad units
+ *   should remain inactive (null) until the site is officially reviewed and approved by Google.
+ * - This completely eliminates the #1 cause of "Low Value Content / Under Construction / Broken Site"
+ *   rejections where empty placeholder boxes or failed 403 ad requests appear during reviewer audits.
+ * - Site verification is handled entirely by <GoogleAdSense /> in layout.tsx and /ads.txt.
+ * - Once approved, setting NEXT_PUBLIC_ADSENSE_ENABLED=true immediately activates all in-article units.
  */
 export function AdUnit({
   slotId = 'default-slot',
@@ -35,6 +34,11 @@ export function AdUnit({
   const adRef = useRef<HTMLModElement>(null);
   const pushedRef = useRef(false);
   const [isFilled, setIsFilled] = useState(false);
+
+  // If ads are not yet activated for the review phase, return null to keep the DOM 100% clean
+  if (!ADS_ENABLED) {
+    return null;
+  }
 
   useEffect(() => {
     const ins = adRef.current;
