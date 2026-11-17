@@ -26,3 +26,4 @@ export function GoogleAdSense({ clientId = ADSENSE_CLIENT_ID }: GoogleAdSensePro
     />
   );
 }
+
