@@ -96,8 +96,9 @@ export function NavigationHeader({
               <span>પુસ્તક (Book)</span>
               <span className="px-1.5 py-0.5 bg-amber-100 text-amber-800 text-[10px] font-extrabold rounded-full border border-amber-300">નવું</span>
             </a>
+            <Link href="/blog" className="hover:text-rose-600 transition-colors whitespace-nowrap">Blog &amp; Insights</Link>
             <a href="#experience" className="hover:text-rose-600 transition-colors whitespace-nowrap">The Experience</a>
-            <a href="#about" className="hover:text-rose-600 transition-colors whitespace-nowrap">About Host</a>
+            <Link href="/about" className="hover:text-rose-600 transition-colors whitespace-nowrap">About Us</Link>
             <a href="#gallery" className="hover:text-rose-600 transition-colors whitespace-nowrap">Gallery</a>
             <a href="#faq" className="hover:text-rose-600 transition-colors whitespace-nowrap">FAQ</a>
           </div>
@@ -193,6 +194,22 @@ export function NavigationHeader({
               </span>
               <span className="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-bold border border-amber-300">₹199</span>
             </a>
+            <Link
+              href="/blog"
+              onClick={() => setMobileMenuOpen(false)}
+              className="text-stone-700 hover:text-rose-600 py-1 font-bold flex items-center justify-between"
+            >
+              <span>Blog &amp; Relationship Insights</span>
+              <span className="text-[10px] bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full font-bold">New</span>
+            </Link>
+            <Link
+              href="/biodata-maker"
+              onClick={() => setMobileMenuOpen(false)}
+              className="text-stone-700 hover:text-rose-600 py-1 font-bold flex items-center justify-between"
+            >
+              <span>Marriage Biodata Maker (Free)</span>
+              <span className="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-bold">Free PDF</span>
+            </Link>
             <Link
               href="/dashboard"
               onClick={() => setMobileMenuOpen(false)}

@@ -96,13 +96,19 @@ export function FooterSection({ publicConfig }: FooterSectionProps) {
               <a href="#experience" className="hover:text-rose-600 transition-colors">The Experience</a>
             </li>
             <li>
-              <a href="#about" className="hover:text-rose-600 transition-colors">About Mr. Manish Vaghasiya</a>
+              <Link href="/about" className="hover:text-rose-600 transition-colors">About Us &amp; Mr. Manish Vaghasiya</Link>
             </li>
             <li>
               <a href="#gallery" className="hover:text-rose-600 transition-colors">Photo Gallery</a>
             </li>
             <li>
               <a href="#faq" className="hover:text-rose-600 transition-colors">Frequently Asked Questions</a>
+            </li>
+            <li>
+              <Link href="/blog" className="hover:text-rose-600 transition-colors">Blog &amp; Relationship Journal</Link>
+            </li>
+            <li>
+              <Link href="/biodata-maker" className="hover:text-rose-600 transition-colors">Marriage Biodata Maker (Free)</Link>
             </li>
             <li>
               <Link href="/contact" className="hover:text-rose-600 transition-colors">Contact &amp; Support</Link>
