@@ -24,6 +24,7 @@ const playfairDisplay = Playfair_Display({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://ekdujekeliye.in'),
   title: "Ek Duje Ke Liye | A Special Program for Couples",
   description: "Official registration and digital pass portal for Ek Duje Ke Liye — a special interactive program created for couples led by Mr. Manish Vaghasiya.",
   applicationName: "Ek Duje Ke Liye",

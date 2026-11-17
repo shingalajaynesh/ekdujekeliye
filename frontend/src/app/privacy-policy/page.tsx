@@ -87,7 +87,7 @@ export default function PrivacyPolicyPage() {
               Privacy Policy
             </h1>
             <p className="text-xs text-stone-500 mt-2 font-medium">
-              Last Updated: August 2026 &bull; Domain: www.ekdujekeliye.in
+              Last Updated: November 2026 &bull; Domain: www.ekdujekeliye.in
             </p>
           </div>
 
@@ -155,17 +155,59 @@ export default function PrivacyPolicyPage() {
             {/* Section 5 */}
             <section className="space-y-3">
               <h2 className="text-base sm:text-lg font-bold text-stone-900">
-                5. Data Security &amp; Storage
+                5. Third-Party Advertising &amp; Google AdSense Cookie Disclosure
+              </h2>
+              <p>
+                We partner with <strong>Google AdSense</strong> and other verified third-party programmatic ad networks to display advertisements across our informational articles, cultural guides, and public tools.
+              </p>
+              <ul className="list-disc pl-5 space-y-2 text-stone-600">
+                <li>
+                  <strong>DoubleClick / Advertising Cookies:</strong> Third-party vendors, including Google, use cookies (such as the DoubleClick DART cookie) to serve relevant advertisements to users based on their prior visits to this website and other websites across the Internet.
+                </li>
+                <li>
+                  <strong>Personalized Advertising:</strong> Google&apos;s use of advertising cookies enables it and its partners to serve ads based on your visit to our platform and/or other sites on the Internet.
+                </li>
+                <li>
+                  <strong>User Opt-Out Rights:</strong> Users may opt out of personalized advertising at any time by visiting{' '}
+                  <a
+                    href="https://adssettings.google.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-rose-700 font-bold hover:underline"
+                  >
+                    Google Ads Settings (adssettings.google.com)
+                  </a>
+                  . Alternatively, you may opt out of a third-party vendor&apos;s use of cookies for personalized advertising by visiting{' '}
+                  <a
+                    href="https://www.aboutads.info"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-rose-700 font-bold hover:underline"
+                  >
+                    www.aboutads.info
+                  </a>
+                  .
+                </li>
+                <li>
+                  <strong>Zero Ads on Transaction Surfaces:</strong> We strictly prohibit third-party banner ads from appearing on seminar booking checkouts, payment processing screens, and attendee passes to safeguard transactional privacy and user security.
+                </li>
+              </ul>
+            </section>
+
+            {/* Section 6 */}
+            <section className="space-y-3">
+              <h2 className="text-base sm:text-lg font-bold text-stone-900">
+                6. Data Security &amp; Storage
               </h2>
               <p>
                 We implement robust security controls including 256-bit SSL encryption, restricted administrative access, and encrypted cloud storage to protect attendee information from unauthorized access or alteration.
               </p>
             </section>
 
-            {/* Section 6 */}
+            {/* Section 7 */}
             <section className="space-y-3">
               <h2 className="text-base sm:text-lg font-bold text-stone-900">
-                6. Contact &amp; Grievance Redressal
+                7. Contact &amp; Grievance Redressal
               </h2>
               <p>For any privacy-related questions or data update requests, please contact our administrative desk:</p>
               <div className="bg-stone-50 border border-stone-200 rounded-2xl p-5 text-xs space-y-2.5 text-stone-700">
