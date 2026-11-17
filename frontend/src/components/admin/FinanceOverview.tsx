@@ -811,7 +811,7 @@ export const FinanceOverview = ({
                             <td className="py-2 px-3 text-right">
                               {cleanPhone && (
                                 <a
-                                  href={`https://wa.me/91${cleanPhone}?text=${encodeURIComponent(`Namaste ${item.coupleName}! Regards from Ek Duje Ke Liye team. We noticed your couple seminar inquiry (${item.inquiryId}) is pending payment of ₹${item.amount}. Please complete payment here: https://ekdujekeliye.com/pay/${item.inquiryId} to confirm your seat.`)}`}
+                                  href={`https://wa.me/91${cleanPhone}?text=${encodeURIComponent(`Namaste ${item.coupleName}! Regards from Ek Duje Ke Liye team. We noticed your couple seminar inquiry (${item.inquiryId}) is pending payment of ₹${item.amount}. Please complete payment here: https://ekdujekeliye.in/pay/${item.inquiryId} to confirm your seat.`)}`}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] shadow-2xs transition-colors"

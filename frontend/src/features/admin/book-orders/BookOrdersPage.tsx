@@ -46,8 +46,8 @@ export function buildBookWhatsAppText(type: BookWhatsAppMessageType, order: Part
   const pincode = order.shippingAddress?.pincode || '';
   const courierName = order.fulfillment?.courierName || 'Shree Maruti Courier';
   const trackingNumber = order.fulfillment?.trackingNumber || '';
-  const trackingUrl = order.fulfillment?.trackingUrl || `https://ekdujekeliye.com/book/track/${orderId}`;
-  const feedbackUrl = `https://ekdujekeliye.com/book/feedback?orderId=${orderId}`;
+  const trackingUrl = order.fulfillment?.trackingUrl || `https://ekdujekeliye.in/book/track/${orderId}`;
+  const feedbackUrl = `https://ekdujekeliye.in/book/feedback?orderId=${orderId}`;
 
   switch (type) {
     case 'PAYMENT_PENDING':
@@ -64,7 +64,7 @@ export function buildBookWhatsAppText(type: BookWhatsAppMessageType, order: Part
         ``,
         `તમારો ઓર્ડર કન્ફર્મ કરવા અને સુરક્ષિત હોમ ડિલિવરી મેળવવા માટે નીચેની લિંક પર ક્લિક કરીને ચૂકવણી પૂર્ણ કરો:`,
         `(To confirm your order and receive doorstep delivery, please complete your payment via the link below):`,
-        `https://ekdujekeliye.com/book/track/${orderId}`,
+        `https://ekdujekeliye.in/book/track/${orderId}`,
         ``,
         `સહાય હેલ્પલાઇન: +91 88666 32835`,
         `એક દૂજે કે લિયે (Ek Duje Ke Liye)`
@@ -86,7 +86,7 @@ export function buildBookWhatsAppText(type: BookWhatsAppMessageType, order: Part
         `(Your book is being securely packed and will be dispatched via courier within 24 hours.)`,
         ``,
         `લાઈવ ઓર્ડર ટ્રેકિંગ:`,
-        `https://ekdujekeliye.com/book/track/${orderId}`,
+        `https://ekdujekeliye.in/book/track/${orderId}`,
         ``,
         `આભાર,`,
         `એક દૂજે કે લિયે (Ek Duje Ke Liye)`
@@ -2166,7 +2166,7 @@ export const BookOrdersPage: React.FC = () => {
                         ...selectedOrder.fulfillment,
                         courierName,
                         trackingNumber: trackingNumber.trim(),
-                        trackingUrl: trackingUrl.trim() || `https://ekdujekeliye.com/book/track/${selectedOrder.orderId}`
+                        trackingUrl: trackingUrl.trim() || `https://ekdujekeliye.in/book/track/${selectedOrder.orderId}`
                       }
                     })}
                     target="_blank"

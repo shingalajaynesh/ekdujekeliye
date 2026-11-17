@@ -220,7 +220,7 @@ export const ScannerManagementPage: React.FC = () => {
     setPairingStation(station);
     try {
       // Construct canonical URL using frontend origin pointing ONLY to login page
-      const origin = typeof window !== 'undefined' ? window.location.origin : 'https://ekdujekeliye.com';
+      const origin = typeof window !== 'undefined' ? window.location.origin : 'https://ekdujekeliye.in';
       const cleanPhone = station.operatorPhone ? String(station.operatorPhone).replace(/\D/g, '').slice(-10) : '';
       const fullUrl = cleanPhone
         ? `${origin}/0703/garuda?phone=${encodeURIComponent(cleanPhone)}`

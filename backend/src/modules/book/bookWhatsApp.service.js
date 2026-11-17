@@ -22,8 +22,8 @@ export const bookWhatsAppService = {
     const pincode = order.shippingAddress?.pincode || '';
     const courierName = order.fulfillment?.courierName || 'Shree Maruti Courier';
     const trackingNumber = order.fulfillment?.trackingNumber || '';
-    const trackingUrl = order.fulfillment?.trackingUrl || `https://ekdujekeliye.com/book/track/${orderId}`;
-    const feedbackUrl = `https://ekdujekeliye.com/book/feedback?orderId=${orderId}`;
+    const trackingUrl = order.fulfillment?.trackingUrl || `https://ekdujekeliye.in/book/track/${orderId}`;
+    const feedbackUrl = `https://ekdujekeliye.in/book/feedback?orderId=${orderId}`;
 
     switch (type) {
       case 'PAYMENT_PENDING':
@@ -40,7 +40,7 @@ export const bookWhatsAppService = {
           ``,
           `તમારો ઓર્ડર કન્ફર્મ કરવા અને સુરક્ષિત હોમ ડિલિવરી મેળવવા માટે નીચેની લિંક પર ક્લિક કરીને ચૂકવણી પૂર્ણ કરો:`,
           `(To confirm your order and receive doorstep delivery, please complete your payment via the link below):`,
-          `👉 https://ekdujekeliye.com/book/track/${orderId}`,
+          `👉 https://ekdujekeliye.in/book/track/${orderId}`,
           ``,
           `સહાય હેલ્પલાઇન (Support): +91 88666 32835`,
           `એક દૂજે કે લિયે (Ek Duje Ke Liye)`
@@ -62,7 +62,7 @@ export const bookWhatsAppService = {
           `(Your book is being securely packed and will be dispatched via courier within 24 hours.)`,
           ``,
           `🔍 લાઈવ ટ્રેકિંગ (Live Order Tracking):`,
-          `👉 https://ekdujekeliye.com/book/track/${orderId}`,
+          `👉 https://ekdujekeliye.in/book/track/${orderId}`,
           ``,
           `આભાર (Thank You),`,
           `એક દૂજે કે લિયે (Ek Duje Ke Liye)`

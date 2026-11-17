@@ -1989,7 +1989,7 @@ export async function getStationAccessToken(req, res) {
       operatorPhone: station?.operatorPhone || ''
     });
 
-    const host = req.get('host') || 'ekdujekeliye.com';
+    const host = req.get('host') || 'ekdujekeliye.in';
     const protocol = req.protocol === 'https' || !req.get('host')?.includes('localhost') ? 'https' : 'http';
     const cleanPhone = station?.operatorPhone ? String(station.operatorPhone).replace(/\D/g, '').slice(-10) : '';
     const phoneParam = cleanPhone ? `?phone=${encodeURIComponent(cleanPhone)}` : '';
