@@ -33,7 +33,7 @@ export function RealCoupleStoriesSection() {
               <span className="font-extrabold text-stone-900 text-xs block">ભાવેશ &amp; શીતલ પટેલ</span>
               <span className="text-[10px] text-rose-700 font-semibold">સુરત • લગ્નના ૧૨ વર્ષ</span>
             </div>
-            <span className="text-[10px] px-2 py-0.5 bg-rose-50 text-rose-700 font-bold rounded-md border border-rose-200">Verified Couple</span>
+            <span className="text-[10px] px-2 py-0.5 bg-rose-50 text-rose-700 font-bold rounded-md border border-rose-200">Seminar Attendee</span>
           </div>
         </div>
 
@@ -53,7 +53,7 @@ export function RealCoupleStoriesSection() {
               <span className="font-extrabold text-stone-900 text-xs block">મેહુલ &amp; પ્રીતિ શાહ</span>
               <span className="text-[10px] text-rose-700 font-semibold">અમદાવાદ • લગ્નના ૮ વર્ષ</span>
             </div>
-            <span className="text-[10px] px-2 py-0.5 bg-rose-50 text-rose-700 font-bold rounded-md border border-rose-200">Verified Couple</span>
+            <span className="text-[10px] px-2 py-0.5 bg-rose-50 text-rose-700 font-bold rounded-md border border-rose-200">Seminar Attendee</span>
           </div>
         </div>
 
@@ -73,7 +73,7 @@ export function RealCoupleStoriesSection() {
               <span className="font-extrabold text-stone-900 text-xs block">જયેશ &amp; પૂજા વાઘાણી</span>
               <span className="text-[10px] text-rose-700 font-semibold">રાજકોટ • લગ્નના ૧૫ વર્ષ</span>
             </div>
-            <span className="text-[10px] px-2 py-0.5 bg-rose-50 text-rose-700 font-bold rounded-md border border-rose-200">Verified Couple</span>
+            <span className="text-[10px] px-2 py-0.5 bg-rose-50 text-rose-700 font-bold rounded-md border border-rose-200">Seminar Attendee</span>
           </div>
         </div>
       </div>

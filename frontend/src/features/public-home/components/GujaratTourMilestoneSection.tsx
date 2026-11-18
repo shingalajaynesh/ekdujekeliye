@@ -22,17 +22,17 @@ export function GujaratTourMilestoneSection() {
             {/* Left Content Area */}
             <div className="space-y-3.5 max-w-2xl text-center lg:text-left">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 border border-amber-300/80 text-amber-950 text-xs font-black uppercase tracking-wider shadow-2xs">
-                <span>★ 2026 Gujarat Tour Milestone</span>
+                <span>★ Gujarat Tour Record</span>
                 <span>&bull;</span>
-                <span className="text-amber-800">100% Sold Out</span>
+                <span className="text-amber-800">24 Documented Seminars</span>
               </div>
 
               <h2 className="text-xl sm:text-3xl md:text-4xl font-black text-stone-900 tracking-tight leading-snug">
-                24+ Housefull Seminars Completed Across Gujarat
+                24 Seminars Completed Across Gujarat
               </h2>
 
               <p className="text-stone-600 text-xs sm:text-sm leading-relaxed font-normal">
-                From landmark hall sessions across Surat, Rajkot, Ahmedabad, Jamnagar, Vadodara, and Bhavnagar — thousands of couples have strengthened their relationships through our transformative seminars across Gujarat!
+                From landmark hall sessions across Surat, Rajkot, Ahmedabad, Jamnagar, Vadodara, and Bhavnagar — couples have strengthened their relationships through our documented educational seminars led by Mr. Manish Vaghasiya.
               </p>
 
               {/* City Route Badges */}
@@ -74,9 +74,9 @@ export function GujaratTourMilestoneSection() {
                 </div>
 
                 <div className="bg-rose-50/80 border border-rose-200/90 rounded-2xl p-3 sm:p-4 text-center shadow-2xs">
-                  <span className="block text-2xl sm:text-3xl font-black text-rose-700 tracking-tight">100%</span>
-                  <span className="block text-[11px] font-bold text-rose-900 uppercase tracking-wider mt-0.5">Housefull Seminars</span>
-                  <span className="block text-[10px] font-bold text-rose-600 mt-1">Across Gujarat</span>
+                  <span className="block text-2xl sm:text-3xl font-black text-rose-700 tracking-tight">24</span>
+                  <span className="block text-[11px] font-bold text-rose-900 uppercase tracking-wider mt-0.5">Tour Sessions</span>
+                  <span className="block text-[10px] font-bold text-rose-600 mt-1">Indoor Stadium &amp; Halls</span>
                 </div>
               </div>
 

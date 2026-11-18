@@ -23,14 +23,47 @@ export function GoogleAdSense({ clientId = ADSENSE_CLIENT_ID }: GoogleAdSensePro
 
   if (!clientId) return null;
 
-  // Protect sensitive payment, pass, and staff operational routes from ad injection
+  // Protect sensitive payment, pass, staff, utility, login, and navigation-only routes from ad injection
   const isExcludedRoute =
-    pathname?.startsWith('/payment') ||
-    pathname?.startsWith('/pass') ||
-    pathname?.startsWith('/admin') ||
-    pathname?.startsWith('/super-admin') ||
-    pathname?.startsWith('/staff') ||
-    pathname?.startsWith('/0703');
+    !pathname ||
+    pathname.startsWith('/payment') ||
+    pathname.startsWith('/pass') ||
+    pathname.startsWith('/admin') ||
+    pathname.startsWith('/super-admin') ||
+    pathname.startsWith('/staff') ||
+    pathname.startsWith('/0703') ||
+    pathname.startsWith('/1177') ||
+    pathname.startsWith('/1908') ||
+    pathname.startsWith('/2005') ||
+    pathname.startsWith('/event-card') ||
+    pathname.startsWith('/links') ||
+    pathname.startsWith('/bio') ||
+    pathname.startsWith('/login') ||
+    pathname.startsWith('/sign-in') ||
+    pathname.startsWith('/sign-up') ||
+    pathname.startsWith('/photo') ||
+    pathname.startsWith('/upload-photo') ||
+    pathname.startsWith('/feedback') ||
+    pathname.startsWith('/book/pay') ||
+    pathname.startsWith('/book/track') ||
+    pathname.startsWith('/book/feedback') ||
+    pathname.startsWith('/track') ||
+    pathname.startsWith('/organizer-agreement') ||
+    pathname.startsWith('/fastigo') ||
+    pathname.startsWith('/fastticket') ||
+    pathname.startsWith('/tickevent') ||
+    pathname.startsWith('/tiers') ||
+    pathname.startsWith('/guest2999') ||
+    pathname.startsWith('/freeguest') ||
+    pathname.startsWith('/free-pass') ||
+    pathname.startsWith('/vip-entry') ||
+    pathname.startsWith('/vip') ||
+    pathname.startsWith('/vvip') ||
+    pathname.startsWith('/vidura') ||
+    pathname.startsWith('/karna') ||
+    pathname.startsWith('/krishna') ||
+    pathname.startsWith('/garuda') ||
+    pathname.startsWith('/team100');
 
   if (isExcludedRoute) {
     return null;

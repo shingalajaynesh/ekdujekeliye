@@ -114,8 +114,8 @@ export default function AboutPage() {
       <section className="px-6 md:px-12 max-w-5xl mx-auto mb-14">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-6 sm:p-8 bg-white border border-stone-200/90 rounded-2xl shadow-xs">
           <div className="text-center p-3 border-r border-stone-100 last:border-r-0">
-            <span className="text-2xl sm:text-3xl font-black font-serif text-rose-700 block">23+</span>
-            <span className="text-xs text-stone-500 font-semibold uppercase tracking-wider mt-1 block">Housefull Seminars</span>
+            <span className="text-2xl sm:text-3xl font-black font-serif text-rose-700 block">24</span>
+            <span className="text-xs text-stone-500 font-semibold uppercase tracking-wider mt-1 block">Documented Seminars</span>
           </div>
           <div className="text-center p-3 border-r border-stone-100 last:border-r-0">
             <span className="text-2xl sm:text-3xl font-black font-serif text-stone-900 block">10,000+</span>

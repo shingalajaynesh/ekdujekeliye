@@ -59,7 +59,7 @@ export function HeroSection({ scrollToEvents }: HeroSectionProps) {
 
           {/* Subtitle */}
           <p className="text-stone-600 text-sm sm:text-base md:text-lg leading-relaxed max-w-2xl mx-auto lg:mx-0 font-normal">
-            પતિ-પત્ની વચ્ચે ઊંડો પ્રેમ, અખૂટ વિશ્વાસ અને મધુર સંવાદ કેળવવા માટેનો વિશિષ્ટ સેમિનાર led by <strong>Mr. Manish Vaghasiya</strong>. ગુજરાતભરમાં 24+ સફળ હાઉસફુલ સેમિનારોમાં હજારો કપલ્સે લીધો લાભ.
+            પતિ-પત્ની વચ્ચે ઊંડો પ્રેમ, અખૂટ વિશ્વાસ અને મધુર સંવાદ કેળવવા માટેનો વિશિષ્ટ સેમિનાર led by <strong>Mr. Manish Vaghasiya</strong>. ગુજરાતભરમાં 24 સફળ સેમિનારોમાં હજારો કપલ્સે લીધો સંતોષકારક લાભ.
           </p>
 
           {/* Host Audio Greeting Capsule */}
@@ -77,10 +77,10 @@ export function HeroSection({ scrollToEvents }: HeroSectionProps) {
               <span>Explore Upcoming Seminars &rarr;</span>
             </button>
             <Link
-              href="/links"
+              href="/about"
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 sm:px-8 py-3.5 sm:py-4 min-h-[48px] bg-white hover:bg-stone-50 border border-stone-300 text-stone-700 font-bold rounded-2xl transition-all text-xs sm:text-sm shadow-2xs text-center cursor-pointer"
             >
-              <span>Official Links &amp; Passes</span>
+              <span>About Host &amp; Mission</span>
               <ArrowDownIcon className="w-4 h-4 text-stone-500 flex-shrink-0 -rotate-90" />
             </Link>
           </div>
@@ -124,7 +124,7 @@ export function HeroSection({ scrollToEvents }: HeroSectionProps) {
                   Keynote Host &amp; Guide
                 </span>
                 <span className="text-[10px] font-extrabold text-amber-900 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
-                  24+ Seminars Delivered
+                  24 Seminars Delivered
                 </span>
               </div>
               <span className="text-base sm:text-lg font-black text-stone-900 block">

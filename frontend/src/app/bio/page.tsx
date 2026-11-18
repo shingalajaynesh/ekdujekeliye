@@ -9,6 +9,10 @@ export const revalidate = 0;
 export const metadata: Metadata = {
   title: 'Ek Duje Ke Liye Official Links | Mr. Manish Vaghasiya',
   description: 'Official bio links and event registrations for Ek Duje Ke Liye programs led by Mr. Manish Vaghasiya.',
+  robots: {
+    index: false,
+    follow: false,
+  },
   openGraph: {
     title: 'Ek Duje Ke Liye Official Links',
     description: 'Official bio links and event registrations for Ek Duje Ke Liye programs led by Mr. Manish Vaghasiya.',

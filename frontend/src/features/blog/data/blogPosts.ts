@@ -275,7 +275,7 @@ export const BLOG_POSTS: BlogPost[] = [
   },
   {
     slug: 'communication-secrets-for-lasting-marriage',
-    title: 'Communication Secrets for a Lasting Marriage: Insights from 23 Housefull Seminars',
+    title: 'Communication Secrets for a Lasting Marriage: Insights from 24 Relationship Seminars',
     subtitle: 'Why small daily appreciations outshine grand gestures in sustaining lifelong passion.',
     excerpt: 'Drawing from real case studies and interactive couple workshops led by Mr. Manish Vaghasiya across Gujarat, discover the small behavioral shifts that safeguard marriage against drift and resentment.',
     category: 'Relationship Harmony',
@@ -286,7 +286,7 @@ export const BLOG_POSTS: BlogPost[] = [
     author: DEFAULT_AUTHOR,
     tags: ['Communication', 'Manish Vaghasiya', 'Seminar Insights', 'Couple Psychology', 'Marital Trust'],
     content: {
-      leadParagraph: 'Throughout 23 sold-out Ek Duje Ke Liye seminars across Surat, Ahmedabad, and Gujarat, one truth echoes consistently: marriages do not deteriorate overnight due to dramatic conflicts. They quietly unravel through gradual emotional withdrawal, unexpressed grievances, and the neglect of daily validation.',
+      leadParagraph: 'Throughout 24 documented Ek Duje Ke Liye seminars across Surat, Ahmedabad, and Gujarat, one truth echoes consistently: marriages do not deteriorate overnight due to dramatic conflicts. They quietly unravel through gradual emotional withdrawal, unexpressed grievances, and the neglect of daily validation.',
       sections: [
         {
           heading: '1. The Power of "Micro-Validations" Over Occasional Grand Gestures',
