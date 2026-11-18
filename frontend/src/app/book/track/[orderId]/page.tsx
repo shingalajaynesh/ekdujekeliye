@@ -3,7 +3,11 @@ import { BookOrderTrackingPage } from '../../../../features/book/BookOrderTracki
 
 export const metadata: Metadata = {
   title: 'પુસ્તક ઓર્ડર ટ્રેકિંગ | Ek Duje Ke Liye Book Order Tracking',
-  description: 'Track your Ek Duje Ke Liye book order status, packaging, and courier AWB live.'
+  description: 'Track your Ek Duje Ke Liye book order status, packaging, and courier AWB live.',
+  robots: {
+    index: false,
+    follow: false,
+  },
 };
 
 export default function TrackOrderPage() {

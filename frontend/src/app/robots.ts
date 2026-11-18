@@ -23,6 +23,8 @@ export default function robots(): MetadataRoute.Robots {
         '/links',
         '/bio',
         '/login',
+        '/dashboard/',
+        '/dashboard',
         '/sign-in/',
         '/sign-up/',
         '/photo/',

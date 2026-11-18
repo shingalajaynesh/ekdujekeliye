@@ -39,6 +39,7 @@ export function GoogleAdSense({ clientId = ADSENSE_CLIENT_ID }: GoogleAdSensePro
     pathname.startsWith('/links') ||
     pathname.startsWith('/bio') ||
     pathname.startsWith('/login') ||
+    pathname.startsWith('/dashboard') ||
     pathname.startsWith('/sign-in') ||
     pathname.startsWith('/sign-up') ||
     pathname.startsWith('/photo') ||
