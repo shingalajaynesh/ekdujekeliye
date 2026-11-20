@@ -230,7 +230,12 @@ export class InvitationCardService {
   async ensureInvitationCard(registrationOrInquiryId, eventParam = null) {
     let reg = registrationOrInquiryId;
     if (typeof registrationOrInquiryId === 'string') {
-      reg = await Registration.findOne({ inquiryId: { $regex: new RegExp(`^${registrationOrInquiryId}$`, 'i') } });
+      reg = await Registration.findOne({
+        $or: [
+          { inquiryId: { $regex: new RegExp(`^${registrationOrInquiryId}$`, 'i') } },
+          { previousInquiryId: { $regex: new RegExp(`^${registrationOrInquiryId}$`, 'i') } }
+        ]
+      });
       if (!reg) {
         try {
           reg = await getOct25Database().Registration.findOne({ inquiryId: { $regex: new RegExp(`^${registrationOrInquiryId}$`, 'i') } });
@@ -326,7 +331,12 @@ export class InvitationCardService {
    * Invalidate invitation if event details changed
    */
   async invalidateInvitationIfNeeded(inquiryId, event) {
-    const reg = await Registration.findOne({ inquiryId: { $regex: new RegExp(`^${inquiryId}$`, 'i') } });
+    const reg = await Registration.findOne({
+      $or: [
+        { inquiryId: { $regex: new RegExp(`^${inquiryId}$`, 'i') } },
+        { previousInquiryId: { $regex: new RegExp(`^${inquiryId}$`, 'i') } }
+      ]
+    });
     if (!reg) return false;
 
     const currentHash = this.calculateInvitationHash(reg, event);
@@ -633,7 +643,12 @@ export class InvitationCardService {
   async ensureInvitationCardImage(registrationOrInquiryId, eventParam = null) {
     let reg = registrationOrInquiryId;
     if (typeof registrationOrInquiryId === 'string') {
-      reg = await Registration.findOne({ inquiryId: { $regex: new RegExp(`^${registrationOrInquiryId}$`, 'i') } });
+      reg = await Registration.findOne({
+        $or: [
+          { inquiryId: { $regex: new RegExp(`^${registrationOrInquiryId}$`, 'i') } },
+          { previousInquiryId: { $regex: new RegExp(`^${registrationOrInquiryId}$`, 'i') } }
+        ]
+      });
       if (!reg) {
         try {
           reg = await getOct25Database().Registration.findOne({ inquiryId: { $regex: new RegExp(`^${registrationOrInquiryId}$`, 'i') } });

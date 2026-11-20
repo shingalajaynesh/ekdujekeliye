@@ -396,8 +396,8 @@ export class RegistrationService {
                 existingByCouple.payment.amount = registrationPrice;
               }
 
-              // Auto-migrate tier prefix if zone changed on 25 Oct Mega Event (e.g., HB -> WH)
-              if (Boolean(program.isMegaEvent || program.id === 'prog-25oct-mega-seminar-2026')) {
+              // Auto-migrate tier prefix if zone changed on a zoned event (e.g., EK09-WH -> EK09-PL)
+              if (program.isMegaEvent || program.hasZones) {
                 const zoneId = (selectedZone.id || '').toLowerCase();
                 let newTierCode = 'GN';
                 if (zoneId.includes('vvip') || (selectedZone.name || '').toLowerCase().includes('vvip')) newTierCode = 'VVIP';
@@ -411,15 +411,17 @@ export class RegistrationService {
                 }
 
                 const currentParts = (existingByCouple.inquiryId || '').split('-');
-                const currentTierCode = currentParts.length === 3 && currentParts[0] === 'EKDL' ? currentParts[1] : null;
+                const currentTierCode = currentParts.length === 3 ? currentParts[1] : null;
 
                 if (currentTierCode && currentTierCode !== newTierCode) {
+                  const seqPad = String(program.sequenceNumber || 1).padStart(2, '0');
+                  const eventPrefix = program.isMegaEvent ? 'EKDL' : `EK${seqPad}`;
                   const counterKey = `inquiryNumber_${program.id}_${newTierCode}`;
                   const padLength = newTierCode === 'VVIP' ? 2 : (selectedZone.capacity && selectedZone.capacity >= 1000 ? 4 : 3);
 
                   for (let attempt = 0; attempt < 50; attempt++) {
                     const counterVal = await getNextSequence(counterKey);
-                    const candidateId = `EKDL-${newTierCode}-${String(counterVal).padStart(padLength, '0')}`;
+                    const candidateId = `${eventPrefix}-${newTierCode}-${String(counterVal).padStart(padLength, '0')}`;
                     const exists = await RegModel.findOne({ inquiryId: candidateId }).select('_id').lean();
                     if (!exists) {
                       existingByCouple.previousInquiryId = existingByCouple.inquiryId;
@@ -453,8 +455,11 @@ export class RegistrationService {
 
     // 3. Generate Guaranteed Unique Inquiry ID
     const generateUniqueInquiryId = async () => {
-      // Tier-wise pass formatting for 25 Oct Mega Event ONLY: EKDL-{tierCode}-{number}
-      if (selectedZone && Boolean(program.isMegaEvent || program.id === 'prog-25oct-mega-seminar-2026')) {
+      const seqPad = String(program.sequenceNumber || 1).padStart(2, '0');
+      const eventPrefix = program.isMegaEvent ? 'EKDL' : `EK${seqPad}`;
+
+      // Tier-wise pass formatting for zoned events (e.g. EK09-WH-001, EK10-PL-001, or EKDL-WH-001 for mega)
+      if (selectedZone && (program.isMegaEvent || program.hasZones)) {
         const zoneId = (selectedZone.id || '').toLowerCase();
         let tierCode = 'GN';
         if (zoneId.includes('vvip') || (selectedZone.name || '').toLowerCase().includes('vvip')) tierCode = 'VVIP';
@@ -472,7 +477,7 @@ export class RegistrationService {
 
         for (let attempt = 0; attempt < 50; attempt++) {
           const counterVal = await getNextSequence(counterKey);
-          const candidateId = `EKDL-${tierCode}-${String(counterVal).padStart(padLength, '0')}`;
+          const candidateId = `${eventPrefix}-${tierCode}-${String(counterVal).padStart(padLength, '0')}`;
 
           const exists = await RegModel.findOne({ inquiryId: candidateId }).select('_id').lean();
           if (!exists) {
@@ -481,13 +486,12 @@ export class RegistrationService {
         }
       }
 
-      const seqPad = String(program.sequenceNumber || 1).padStart(2, '0');
       const counterKey = program.sequenceNumber ? `inquiryNumber_${program.id}` : 'inquiryNumber';
 
       for (let attempt = 0; attempt < 50; attempt++) {
         const counterVal = await getNextSequence(counterKey);
         const candidateId = program.sequenceNumber
-          ? `EK${seqPad}-${String(counterVal).padStart(2, '0')}`
+          ? `${eventPrefix}-${String(counterVal).padStart(2, '0')}`
           : `CPL-${counterVal}`;
 
         const exists = await RegModel.findOne({ inquiryId: candidateId }).select('_id').lean();
@@ -498,7 +502,7 @@ export class RegistrationService {
 
       // High entropy fallback
       const rand = crypto.randomBytes(3).toString('hex').toUpperCase();
-      return `EK${seqPad}-${rand}`;
+      return `${eventPrefix}-${rand}`;
     };
 
     let inquiryId = await generateUniqueInquiryId();

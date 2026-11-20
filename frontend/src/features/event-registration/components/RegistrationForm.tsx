@@ -1717,7 +1717,7 @@ function ClassicRegistrationForm(props: RegistrationFormProps) {
                           </li>
                           <li className="flex items-start gap-1.5">
                             <span className="text-rose-600 flex-shrink-0">✓</span>
-                            <span>એક દૂજે કે લિયે સ્પેશિયલ પુસ્તક + લવ કેન્ડલ (Special Book &amp; Candle)</span>
+                            <span>એક દૂજે કે લિયે પુસ્તક (Ek Duje Ke Liye Book)</span>
                           </li>
                           <li className="flex items-start gap-1.5">
                             <span className="text-rose-600 flex-shrink-0">✓</span>

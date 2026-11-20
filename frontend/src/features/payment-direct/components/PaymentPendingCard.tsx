@@ -240,7 +240,7 @@ export function PaymentPendingCard({
                           </li>
                           <li className="flex items-start gap-1.5">
                             <span className="text-rose-600">✓</span>
-                            <span>એક દૂજે કે લિયે પુસ્તક + લવ કેન્ડલ (Book &amp; Candle)</span>
+                            <span>એક દૂજે કે લિયે પુસ્તક (Ek Duje Ke Liye Book)</span>
                           </li>
                           <li className="flex items-start gap-1.5">
                             <span className="text-rose-600">✓</span>

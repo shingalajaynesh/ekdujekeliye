@@ -216,6 +216,6 @@ export function resolveTierCode(zone) {
  */
 export function extractTierCodeFromInquiryId(inquiryId) {
   if (!inquiryId || typeof inquiryId !== 'string') return null;
-  const match = inquiryId.trim().match(/^EKDL-([A-Z0-9]+)-\d+$/i);
+  const match = inquiryId.trim().match(/^(?:EKDL|EK\d+)-([A-Z0-9]+)-\d+$/i);
   return match ? match[1].toUpperCase() : null;
 }
