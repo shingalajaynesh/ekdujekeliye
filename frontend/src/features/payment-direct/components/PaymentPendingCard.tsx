@@ -191,26 +191,23 @@ export function PaymentPendingCard({
                 <div
                   key={zone.id}
                   onClick={() => setSelectedZoneId?.(zone.id)}
-                  className={`p-4 rounded-2xl border-2 transition-all cursor-pointer relative flex flex-col justify-between ${
-                    isSelected
+                  className={`p-4 rounded-2xl border-2 transition-all cursor-pointer relative flex flex-col justify-between ${isSelected
                       ? isPureLove
                         ? 'border-amber-500 bg-gradient-to-br from-amber-500/10 via-amber-50 to-rose-50/50 shadow-md ring-2 ring-amber-400/30'
                         : 'border-rose-600 bg-rose-50/60 shadow-md ring-2 ring-rose-500/20'
                       : 'border-stone-200 bg-white hover:border-stone-300 hover:bg-stone-50/50'
-                  }`}
+                    }`}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-2">
-                      <span className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${
-                        isPureLove
+                      <span className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${isPureLove
                           ? 'bg-amber-100 text-amber-900 border border-amber-300'
                           : 'bg-rose-100 text-rose-800 border border-rose-200'
-                      }`}>
-                        {isPureLove ? '💎 Premium Couple Pass (100 Seats)' : '✨ Classic Couple Pass'}
+                        }`}>
+                        {isPureLove ? '💎 Premium Couple Pass' : '✨ Classic Couple Pass'}
                       </span>
-                      <div className={`w-4 h-4 rounded-full border flex items-center justify-center text-[10px] font-black ${
-                        isSelected ? 'bg-rose-600 border-rose-600 text-white' : 'border-stone-300 text-transparent'
-                      }`}>
+                      <div className={`w-4 h-4 rounded-full border flex items-center justify-center text-[10px] font-black ${isSelected ? 'bg-rose-600 border-rose-600 text-white' : 'border-stone-300 text-transparent'
+                        }`}>
                         ✓
                       </div>
                     </div>
@@ -334,7 +331,7 @@ export function PaymentPendingCard({
                 <p className="text-xs text-stone-600 font-medium flex items-center gap-1 flex-wrap">
                   <MapPinIcon className="w-3.5 h-3.5 text-rose-600 flex-shrink-0" />
                   <span>{statusData.nextUpcomingEvent.city} &bull; {formatIndianDate(statusData.nextUpcomingEvent.date)}{' '}
-                  {statusData.nextUpcomingEvent.time ? `(${statusData.nextUpcomingEvent.time})` : ''}</span>
+                    {statusData.nextUpcomingEvent.time ? `(${statusData.nextUpcomingEvent.time})` : ''}</span>
                 </p>
               </div>
               <Link

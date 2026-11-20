@@ -261,7 +261,8 @@ function MegaEventRegistrationForm({
   removePromoCode,
   ambassadorInfo,
   trackingLinkInfo,
-  referralCode
+  referralCode,
+  isMegaEvent
 }: RegistrationFormProps) {
   // Check if opened via ambassador / tracking link / specific tier link
   const isDirectTierMode = useMemo(() => {
@@ -362,8 +363,8 @@ function MegaEventRegistrationForm({
       if (tierParam) {
         const matched = cleanZones.filter(
           z => z.id === tierParam ||
-               z.id.replace(/-[cd]$/, '') === tierParam ||
-               (tierParam.toLowerCase().includes('heartbeat') && z.id.includes('heartbeat'))
+            z.id.replace(/-[cd]$/, '') === tierParam ||
+            (tierParam.toLowerCase().includes('heartbeat') && z.id.includes('heartbeat'))
         );
         if (matched.length > 0) return matched;
       }
@@ -392,11 +393,11 @@ function MegaEventRegistrationForm({
 
     const availablePublic = pool.filter(z => {
       const isHeartbeatZone = z.id.includes('heartbeat') || z.price === 999;
-      const isWarmHugZone = z.id.includes('warm-hug') || z.price === 1499;
-      // Warm Hug (₹1,499) is 100% housefull for everyone
+      const isWarmHugZone = Boolean(isMegaEvent && (z.id.includes('warm-hug') || z.price === 1499));
+      // Warm Hug (₹1,499) is 100% housefull for everyone on Mega Event
       if (isWarmHugZone) return false;
-      // Heartbeat (₹999) is housefull for everyone except Ambassador YARITU
-      if (isHeartbeatZone && !isYarituAmbassador) return false;
+      // Heartbeat (₹999) is housefull for everyone except Ambassador YARITU on Mega Event
+      if (isHeartbeatZone && !isYarituAmbassador && isMegaEvent) return false;
       const isFull = Boolean(z.capacity && (z.bookedCouples || 0) >= z.capacity) || (z as any).status === 'housefull';
       return !isFull;
     }).sort((a, b) => a.price - b.price);
@@ -431,9 +432,9 @@ function MegaEventRegistrationForm({
 
       const availablePublic = poolToUse.filter(z => {
         const isHeartbeatZone = z.id.includes('heartbeat') || z.price === 999;
-        const isWarmHugZone = z.id.includes('warm-hug') || z.price === 1499;
+        const isWarmHugZone = Boolean(isMegaEvent && (z.id.includes('warm-hug') || z.price === 1499));
         if (isWarmHugZone) return false;
-        if (isHeartbeatZone && !isYarituAmbassador) return false;
+        if (isHeartbeatZone && !isYarituAmbassador && isMegaEvent) return false;
         const isFull = Boolean(z.capacity && (z.bookedCouples || 0) >= z.capacity) || (z as any).status === 'housefull';
         return !isFull;
       }).sort((a, b) => a.price - b.price);
@@ -484,11 +485,10 @@ function MegaEventRegistrationForm({
           <button
             type="button"
             onClick={goToTier}
-            className={`px-3 py-2 rounded-xl transition-all text-center cursor-pointer ${
-              step === 'tier'
+            className={`px-3 py-2 rounded-xl transition-all text-center cursor-pointer ${step === 'tier'
                 ? 'bg-gradient-to-r from-rose-600 to-amber-600 text-white shadow-xs'
                 : 'text-rose-700 hover:underline bg-rose-50/50'
-            }`}
+              }`}
           >
             1. Select Tier {step === 'details' ? '✓' : ''}
           </button>
@@ -496,13 +496,11 @@ function MegaEventRegistrationForm({
         <button
           type="button"
           onClick={goToDetails}
-          className={`px-3 py-2 rounded-xl transition-all text-center ${
-            isDirectTierMode ? 'cursor-default' : 'cursor-pointer'
-          } ${
-            step === 'details'
+          className={`px-3 py-2 rounded-xl transition-all text-center ${isDirectTierMode ? 'cursor-default' : 'cursor-pointer'
+            } ${step === 'details'
               ? 'bg-gradient-to-r from-rose-600 to-amber-600 text-white shadow-xs'
               : 'text-stone-400 bg-stone-100 hover:bg-stone-200/60'
-          }`}
+            }`}
         >
           {isDirectTierMode ? '1. Couple Details' : '2. Couple Details'}
         </button>
@@ -578,8 +576,8 @@ function MegaEventRegistrationForm({
             {isCompleted
               ? 'આ મેગા સેમિનાર સફળતાપૂર્વક સંપન્ન થઈ ગયેલ છે અને નવા રજીસ્ટ્રેશન બંધ કરવામાં આવ્યા છે. આગામી સેમિનારમાં ભાગ લેવા માટે કૃપા કરીને નીચે આપેલ બટન પર ક્લિક કરો. (This seminar has successfully concluded. Public registrations are closed. Explore our upcoming seminars in Jamnagar and other cities).'
               : (ambassadorInfo
-                  ? `આ એમ્બેસેડર (${ambassadorInfo.name}) માટે ફાળવેલ તમામ બેઠકો પૂર્ણ (Housefull) થઈ ગઈ છે. કૃપા કરીને એમ્બેસેડર અથવા આયોજકનો સંપર્ક કરો.`
-                  : 'Online registrations for this seminar are currently full. Please explore other upcoming dates on our homepage.')}
+                ? `આ એમ્બેસેડર (${ambassadorInfo.name}) માટે ફાળવેલ તમામ બેઠકો પૂર્ણ (Housefull) થઈ ગઈ છે. કૃપા કરીને એમ્બેસેડર અથવા આયોજકનો સંપર્ક કરો.`
+                : 'Online registrations for this seminar are currently full. Please explore other upcoming dates on our homepage.')}
           </p>
           <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
             <Link
@@ -672,15 +670,15 @@ function MegaEventRegistrationForm({
             <div className={`grid gap-5 items-stretch ${displayZones.length === 1 ? 'grid-cols-1 max-w-xl mx-auto' : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'}`}>
               {displayZones.map((zone) => {
                 const isSelected = selectedZoneId === zone.id || (zone.id === 'zone-heartbeat' && selectedZoneId?.startsWith('zone-heartbeat'));
-                const isHeartbeatZone = zone.id === 'zone-heartbeat' || zone.id.includes('heartbeat') || zone.price === 999;
-                const isWarmHugZone = zone.id === 'zone-warm-hug' || zone.id.includes('warm-hug') || zone.price === 1499;
+                const isHeartbeatZone = Boolean(isMegaEvent && (zone.id === 'zone-heartbeat' || zone.id.includes('heartbeat') || zone.price === 999));
+                const isWarmHugZone = Boolean(isMegaEvent && (zone.id === 'zone-warm-hug' || zone.id.includes('warm-hug') || zone.price === 1499));
                 const isYarituAmbassador = Boolean(
                   ambassadorInfo?.referralCode === 'YARITU' ||
                   (ambassadorInfo as any)?.code === 'YARITU' ||
                   trackingLinkInfo?.code === 'YARITU' ||
                   (typeof window !== 'undefined' && ['YARITU', 'YARRITU', 'GJ05', 'GJ-05'].includes((new URLSearchParams(window.location.search).get('ref') || '').toUpperCase()))
                 );
-                // Warm Hug is strictly housefull for everyone; Heartbeat is housefull for everyone except YARITU
+                // On Mega Event: Warm Hug is strictly housefull for everyone; Heartbeat is housefull for everyone except YARITU
                 const isTierPolicyLocked = isWarmHugZone || (isHeartbeatZone && !isYarituAmbassador);
                 const isFull = isTierPolicyLocked || Boolean(zone.capacity && (zone.bookedCouples || 0) >= zone.capacity) || (zone as any).status === 'housefull';
 
@@ -693,13 +691,12 @@ function MegaEventRegistrationForm({
                   <div
                     key={zone.id}
                     onClick={handleTierClick}
-                    className={`p-5 rounded-2xl border-2 transition-all cursor-pointer h-full flex flex-col justify-between ${
-                      isFull
+                    className={`p-5 rounded-2xl border-2 transition-all cursor-pointer h-full flex flex-col justify-between ${isFull
                         ? 'bg-stone-100 border-stone-200 opacity-60 cursor-not-allowed'
                         : isSelected
-                        ? 'bg-white border-rose-600 ring-4 ring-rose-600/10 shadow-lg'
-                        : 'bg-white border-stone-200 hover:border-rose-400 hover:shadow-md'
-                    }`}
+                          ? 'bg-white border-rose-600 ring-4 ring-rose-600/10 shadow-lg'
+                          : 'bg-white border-stone-200 hover:border-rose-400 hover:shadow-md'
+                      }`}
                   >
                     <div>
                       {/* Top Header Row */}
@@ -707,9 +704,8 @@ function MegaEventRegistrationForm({
                         <div className="space-y-1">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span
-                              className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all ${
-                                isSelected ? 'border-rose-600 bg-rose-600' : 'border-stone-300 bg-white'
-                              }`}
+                              className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all ${isSelected ? 'border-rose-600 bg-rose-600' : 'border-stone-300 bg-white'
+                                }`}
                             >
                               {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
                             </span>
@@ -793,19 +789,18 @@ function MegaEventRegistrationForm({
                         type="button"
                         disabled={isFull}
                         onClick={handleTierClick}
-                        className={`w-full py-2.5 min-h-[42px] rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center ${
-                          isFull
+                        className={`w-full py-2.5 min-h-[42px] rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center ${isFull
                             ? 'bg-stone-200 text-stone-400 cursor-not-allowed border border-stone-300'
                             : isSelected
-                            ? 'bg-gradient-to-r from-rose-600 to-amber-600 text-white shadow-xs cursor-pointer'
-                            : 'bg-stone-100 text-stone-700 hover:bg-stone-200 cursor-pointer'
-                        }`}
+                              ? 'bg-gradient-to-r from-rose-600 to-amber-600 text-white shadow-xs cursor-pointer'
+                              : 'bg-stone-100 text-stone-700 hover:bg-stone-200 cursor-pointer'
+                          }`}
                       >
                         {isTierPolicyLocked || isFull
                           ? '🔒 Housefull / Sold Out'
                           : isSelected
-                          ? '✓ Selected Tier'
-                          : 'Select This Tier'}
+                            ? '✓ Selected Tier'
+                            : 'Select This Tier'}
                       </button>
                     </div>
                   </div>
@@ -968,11 +963,10 @@ function MegaEventRegistrationForm({
               <div>
                 <label className="text-xs font-bold text-stone-700 flex items-center justify-between mb-1">
                   <span>Husband&apos;s Email Address (પતિનું ઈમેલ)</span>
-                  <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${
-                    wifeEmail.trim()
+                  <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${wifeEmail.trim()
                       ? 'text-stone-500 bg-stone-100 border-stone-200'
                       : 'text-amber-800 bg-amber-50 border-amber-200'
-                  }`}>
+                    }`}>
                     {wifeEmail.trim() ? 'Optional (વૈકલ્પિક)' : 'Any 1 Email Required *'}
                   </span>
                 </label>
@@ -1035,11 +1029,10 @@ function MegaEventRegistrationForm({
               <div>
                 <label className="text-xs font-bold text-stone-700 flex items-center justify-between mb-1">
                   <span>Wife&apos;s Email Address (પત્નીનું ઈમેલ)</span>
-                  <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${
-                    husbandEmail.trim()
+                  <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${husbandEmail.trim()
                       ? 'text-stone-500 bg-stone-100 border-stone-200'
                       : 'text-amber-800 bg-amber-50 border-amber-200'
-                  }`}>
+                    }`}>
                     {husbandEmail.trim() ? 'Optional (વૈકલ્પિક)' : 'Any 1 Email Required *'}
                   </span>
                 </label>
@@ -1105,22 +1098,20 @@ function MegaEventRegistrationForm({
                   <button
                     type="button"
                     onClick={() => setPrimaryContact('husband')}
-                    className={`py-2 px-3 rounded-xl text-xs font-extrabold border transition-all cursor-pointer min-h-[42px] flex items-center justify-center ${
-                      primaryContact === 'husband'
+                    className={`py-2 px-3 rounded-xl text-xs font-extrabold border transition-all cursor-pointer min-h-[42px] flex items-center justify-center ${primaryContact === 'husband'
                         ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
                         : 'bg-white text-stone-700 border-stone-300 hover:border-stone-400'
-                    }`}
+                      }`}
                   >
                     Husband
                   </button>
                   <button
                     type="button"
                     onClick={() => setPrimaryContact('wife')}
-                    className={`py-2 px-3 rounded-xl text-xs font-extrabold border transition-all cursor-pointer min-h-[42px] flex items-center justify-center ${
-                      primaryContact === 'wife'
+                    className={`py-2 px-3 rounded-xl text-xs font-extrabold border transition-all cursor-pointer min-h-[42px] flex items-center justify-center ${primaryContact === 'wife'
                         ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
                         : 'bg-white text-stone-700 border-stone-300 hover:border-stone-400'
-                    }`}
+                      }`}
                   >
                     Wife
                   </button>
@@ -1353,8 +1344,8 @@ function ClassicRegistrationForm(props: RegistrationFormProps) {
         fd.append('zoneId', selectedZoneId || zones?.[0]?.id || '');
       }
       fd.append('whatsappOptIn', whatsappOptIn ? 'true' : 'false');
-      fetch('/api/submit', { method: 'POST', body: fd }).catch(() => {});
-    } catch (_) {}
+      fetch('/api/submit', { method: 'POST', body: fd }).catch(() => { });
+    } catch (_) { }
 
     setStep('tier');
     if (typeof window !== 'undefined') {
@@ -1668,26 +1659,23 @@ function ClassicRegistrationForm(props: RegistrationFormProps) {
                 <div
                   key={zone.id}
                   onClick={() => setSelectedZoneId?.(zone.id)}
-                  className={`p-5 rounded-2xl border-2 transition-all cursor-pointer relative flex flex-col justify-between ${
-                    isSelected
+                  className={`p-5 rounded-2xl border-2 transition-all cursor-pointer relative flex flex-col justify-between ${isSelected
                       ? isPureLove
                         ? 'border-amber-500 bg-gradient-to-br from-amber-500/10 via-amber-50 to-rose-50/50 shadow-lg ring-2 ring-amber-400/30'
                         : 'border-rose-600 bg-rose-50/70 shadow-lg ring-2 ring-rose-500/20'
                       : 'border-stone-200 bg-white hover:border-stone-300 hover:bg-stone-50/50'
-                  }`}
+                    }`}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-2.5">
-                      <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${
-                        isPureLove
+                      <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${isPureLove
                           ? 'bg-amber-100 text-amber-900 border border-amber-300'
                           : 'bg-rose-100 text-rose-800 border border-rose-200'
-                      }`}>
-                        {isPureLove ? '💎 Premium Couple Pass (100 Seats)' : '✨ Classic Couple Pass'}
+                        }`}>
+                        {isPureLove ? '💎 Premium Couple Pass' : '✨ Classic Couple Pass'}
                       </span>
-                      <div className={`w-5 h-5 rounded-full border flex items-center justify-center text-xs font-black ${
-                        isSelected ? 'bg-rose-600 border-rose-600 text-white' : 'border-stone-300 text-transparent'
-                      }`}>
+                      <div className={`w-5 h-5 rounded-full border flex items-center justify-center text-xs font-black ${isSelected ? 'bg-rose-600 border-rose-600 text-white' : 'border-stone-300 text-transparent'
+                        }`}>
                         ✓
                       </div>
                     </div>
