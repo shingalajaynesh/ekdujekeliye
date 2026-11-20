@@ -214,15 +214,13 @@ export function useEventRegistration() {
 
   useEffect(() => {
     if (event?.hasZones && event.zones && event.zones.length > 0) {
-      // For general public visitors without referral, Heartbeat (₹999) and Warm Hug (₹1,499) are housefull / sold out.
-      // The default public tier is Pure Love (₹2,999).
-      // For active ambassador or tracking link visitors, Heartbeat (₹999) and Warm Hug (₹1,499) remain active.
+      const isMega = Boolean(event.isMegaEvent || event.id === 'prog-25oct-mega-seminar-2026' || event.slug?.includes('25-october'));
       const isAmbassadorAttendee = Boolean((referralCode && !ambassadorError) || trackingLinkInfo);
 
       const availablePublicTiers = (event.zones || []).filter(z => {
         if (!z || z.price <= 0 || (z as any).isPublic === false) return false;
         if (z.id?.toLowerCase().includes('vvip')) return false;
-        const isLocked = !isAmbassadorAttendee && (z.id.includes('heartbeat') || z.price === 999 || z.id.includes('warm-hug') || z.price === 1499);
+        const isLocked = isMega && !isAmbassadorAttendee && (z.id.includes('heartbeat') || z.price === 999 || z.id.includes('warm-hug') || z.price === 1499);
         if (isLocked) return false;
         const isFull = Boolean(z.capacity && (z.bookedCouples || 0) >= z.capacity) || (z as any).status === 'housefull';
         return !isFull;
@@ -244,9 +242,9 @@ export function useEventRegistration() {
         const urlParams = new URLSearchParams(window.location.search);
         const tierParam = urlParams.get('tier');
         if (tierParam) {
-          const isClosedPublicParam = tierParam === 'zone-heartbeat' || tierParam.toLowerCase().includes('heartbeat') ||
-            tierParam === 'zone-warm-hug' || tierParam.toLowerCase().includes('warm-hug');
-          // If public visitor has tier=zone-heartbeat or zone-warm-hug in URL, ignore it since both are housefull for public
+          const isClosedPublicParam = isMega && (tierParam === 'zone-heartbeat' || tierParam.toLowerCase().includes('heartbeat') ||
+            tierParam === 'zone-warm-hug' || tierParam.toLowerCase().includes('warm-hug'));
+          // If public visitor has tier=zone-heartbeat or zone-warm-hug in URL, ignore it since both are housefull for public on mega event
           if (!isClosedPublicParam || isAmbassadorAttendee) {
             const match = event.zones.find(z => z.id === tierParam || z.id.replace(/-[cd]$/, '') === tierParam) ||
               (tierParam.toLowerCase().includes('heartbeat') ? event.zones.find(z => z.id.includes('heartbeat')) : null) ||
@@ -264,9 +262,9 @@ export function useEventRegistration() {
       if (!selectedZoneId) {
         setSelectedZoneId(baseZone.id);
       } else {
-        // If currently selected zone is Heartbeat or Warm Hug but user is public without ambassador, switch to public default (Pure Love ₹2,999)
-        const isSelectedClosedPublic = selectedZoneId === 'zone-heartbeat' || selectedZoneId.includes('heartbeat') ||
-          selectedZoneId === 'zone-warm-hug' || selectedZoneId.includes('warm-hug');
+        // If currently selected zone is Heartbeat or Warm Hug on Mega Event but user is public without ambassador, switch to public default
+        const isSelectedClosedPublic = isMega && (selectedZoneId === 'zone-heartbeat' || selectedZoneId.includes('heartbeat') ||
+          selectedZoneId === 'zone-warm-hug' || selectedZoneId.includes('warm-hug'));
         if (!isAmbassadorAttendee && isSelectedClosedPublic) {
           setSelectedZoneId(publicDefaultZone.id);
           return;
@@ -788,11 +786,12 @@ export function useEventRegistration() {
       }));
 
       // Ensure a valid zoneId is provided if the event has zones
+      const isMega = Boolean(event.isMegaEvent || event.id === 'prog-25oct-mega-seminar-2026' || event.slug?.includes('25-october'));
       const isAmbassadorAttendee = Boolean(referralCode && !ambassadorError);
       const availablePublicTiers = (event.zones || []).filter(z => {
         if (!z || z.price <= 0 || (z as any).isPublic === false) return false;
         if (z.id?.toLowerCase().includes('vvip')) return false;
-        const isLocked = !isAmbassadorAttendee && (z.id.includes('heartbeat') || z.price === 999 || z.id.includes('warm-hug') || z.price === 1499);
+        const isLocked = isMega && !isAmbassadorAttendee && (z.id.includes('heartbeat') || z.price === 999 || z.id.includes('warm-hug') || z.price === 1499);
         if (isLocked) return false;
         const isFull = Boolean(z.capacity && (z.bookedCouples || 0) >= z.capacity) || (z as any).status === 'housefull';
         return !isFull;

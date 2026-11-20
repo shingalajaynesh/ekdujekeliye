@@ -713,8 +713,16 @@ export class RegistrationService {
       }
     }
 
-    // 1. Warm Hug tier (₹1,499) is strictly 100% HOUSEFULL for ALL links (public, ambassador, tracking)
-    const isWarmHugZone = selectedZone && (
+    // Historical guards for Oct 25 2026 Mega Event ONLY
+    const isOct25MegaEvent = Boolean(
+      program.isMegaEvent ||
+      program.id === 'prog-25oct-mega-seminar-2026' ||
+      program.slug === 'couple-seminar-25-october-2026' ||
+      program.date === '2026-10-25'
+    );
+
+    // 1. Warm Hug tier (₹1,499) was strictly 100% HOUSEFULL for Oct 25 Mega Event
+    const isWarmHugZone = isOct25MegaEvent && selectedZone && (
       selectedZone.id === 'zone-warm-hug' ||
       selectedZone.id?.startsWith('zone-warm-hug') ||
       selectedZone.name?.toLowerCase().includes('warm hug') ||
@@ -727,8 +735,8 @@ export class RegistrationService {
       throw err;
     }
 
-    // 2. Heartbeat tier (₹999) is strictly HOUSEFULL for public and other links; exclusively open ONLY for Ambassador YARITU
-    const isHeartbeatZone = selectedZone && (
+    // 2. Heartbeat tier (₹999) was strictly HOUSEFULL for public on Oct 25 Mega Event; exclusively open ONLY for Ambassador YARITU
+    const isHeartbeatZone = isOct25MegaEvent && selectedZone && (
       selectedZone.id === 'zone-heartbeat' ||
       selectedZone.id?.startsWith('zone-heartbeat') ||
       selectedZone.name?.toLowerCase().includes('heartbeat') ||

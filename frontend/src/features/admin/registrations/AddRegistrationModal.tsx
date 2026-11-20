@@ -162,7 +162,7 @@ export const AddRegistrationModal: React.FC<AddRegistrationModalProps> = ({
       formData.append('phoneNumber', cleanPhone);
       formData.append('programId', programId);
       const zoneToSend = selectedZoneId === 'customer-choice'
-        ? (availableTiers[0]?.id || 'zone-moti-snehi')
+        ? (availableTiers[0]?.id || 'zone-warm-hug')
         : selectedZoneId;
       formData.append('zoneId', zoneToSend);
       formData.append('ticketingPlatform', ticketingPlatform);
@@ -223,7 +223,7 @@ export const AddRegistrationModal: React.FC<AddRegistrationModalProps> = ({
     const eventTime = sub?.programTime || currentProgram?.time || '8:30 PM';
     const venue = currentProgram?.venue || sub?.zoneName ? `${sub?.zoneName || currentProgram?.venue}, Surat` : 'Surat';
     const feeAmount = selectedZoneId === 'customer-choice'
-      ? 'મોતી સ્નેહી: ₹1,500 / હીરા પ્રેમી: ₹3,000'
+      ? 'વૉર્મ હગ: ₹1,500 / પ્યોર લવ: ₹3,000'
       : `₹${paymentAmount !== undefined ? paymentAmount : (sub?.payment?.amount || 1500)}`;
 
     const text = isPaid
@@ -613,7 +613,7 @@ ${selectedZoneId === 'customer-choice'
                           <span>Let Customer Choose Category via Link (ગ્રાહક લિંક દ્વારા જાતે પસંદ કરશે)</span>
                         </span>
                         <span className="text-[10px] font-bold text-amber-800 bg-amber-100/80 px-2 py-0.5 rounded-full">
-                          Moti Snehi ₹1,500 / Hira Premi ₹3,000
+                          Warm Hug ₹1,500 / Pure Love ₹3,000
                         </span>
                       </div>
                       <p className="text-[10px] text-amber-800/90 mt-0.5">

@@ -38,6 +38,29 @@ async function main() {
     }
   }
 
+  // Check if any inquiries or registrations currently have legacy zone IDs or new zone IDs
+  const legacyInqCount = await db.collection('inquiries').countDocuments({
+    zoneId: { $in: ['zone-moti-snehi', 'zone-hira-premi'] }
+  });
+  const legacyRegCount = await db.collection('registrations').countDocuments({
+    zoneId: { $in: ['zone-moti-snehi', 'zone-hira-premi'] }
+  });
+  console.log(`\nExisting records with legacy zone IDs (zone-moti-snehi / zone-hira-premi):`);
+  console.log(`  - Inquiries: ${legacyInqCount}`);
+  console.log(`  - Registrations: ${legacyRegCount}`);
+
+  const newInqCount = await db.collection('inquiries').countDocuments({
+    zoneId: { $in: ['zone-warm-hug', 'zone-pure-love'] },
+    programId: { $in: ['prog-2026-12-06', 'prog-2026-12-13'] }
+  });
+  const newRegCount = await db.collection('registrations').countDocuments({
+    zoneId: { $in: ['zone-warm-hug', 'zone-pure-love'] },
+    programId: { $in: ['prog-2026-12-06', 'prog-2026-12-13'] }
+  });
+  console.log(`\nExisting records with new zone IDs (zone-warm-hug / zone-pure-love) for Surat events:`);
+  console.log(`  - Inquiries: ${newInqCount}`);
+  console.log(`  - Registrations: ${newRegCount}`);
+
   await conn.close();
   console.log('\nAll checks passed successfully!');
 }

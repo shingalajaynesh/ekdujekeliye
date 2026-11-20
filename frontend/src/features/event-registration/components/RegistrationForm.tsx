@@ -1587,7 +1587,7 @@ function ClassicRegistrationForm(props: RegistrationFormProps) {
               <span>&rarr;</span>
             </button>
             <p className="text-[11px] text-stone-500 text-center font-medium">
-              Next step: Choose between Moti Snehi (₹1,500) and Hira Premi (₹3,000)
+              Next step: Choose between Warm Hug (₹1,500) and Pure Love (₹3,000)
             </p>
           </div>
         </div>
@@ -1661,8 +1661,8 @@ function ClassicRegistrationForm(props: RegistrationFormProps) {
           {/* Category Cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {zones?.map((zone) => {
-              const isSelected = selectedZoneId === zone.id || (zone.id === 'zone-moti-snehi' && !selectedZoneId);
-              const isHiraPremi = zone.id === 'zone-hira-premi' || zone.name.toLowerCase().includes('hira') || zone.price === 3000;
+              const isSelected = selectedZoneId === zone.id || (zone.id === 'zone-warm-hug' && !selectedZoneId);
+              const isPureLove = zone.id === 'zone-pure-love' || zone.name.toLowerCase().includes('pure') || zone.price === 3000;
 
               return (
                 <div
@@ -1670,7 +1670,7 @@ function ClassicRegistrationForm(props: RegistrationFormProps) {
                   onClick={() => setSelectedZoneId?.(zone.id)}
                   className={`p-5 rounded-2xl border-2 transition-all cursor-pointer relative flex flex-col justify-between ${
                     isSelected
-                      ? isHiraPremi
+                      ? isPureLove
                         ? 'border-amber-500 bg-gradient-to-br from-amber-500/10 via-amber-50 to-rose-50/50 shadow-lg ring-2 ring-amber-400/30'
                         : 'border-rose-600 bg-rose-50/70 shadow-lg ring-2 ring-rose-500/20'
                       : 'border-stone-200 bg-white hover:border-stone-300 hover:bg-stone-50/50'
@@ -1679,11 +1679,11 @@ function ClassicRegistrationForm(props: RegistrationFormProps) {
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-2.5">
                       <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${
-                        isHiraPremi
+                        isPureLove
                           ? 'bg-amber-100 text-amber-900 border border-amber-300'
                           : 'bg-rose-100 text-rose-800 border border-rose-200'
                       }`}>
-                        {isHiraPremi ? '💎 Premium Couple Pass (100 Seats)' : '✨ Classic Couple Pass'}
+                        {isPureLove ? '💎 Premium Couple Pass (100 Seats)' : '✨ Classic Couple Pass'}
                       </span>
                       <div className={`w-5 h-5 rounded-full border flex items-center justify-center text-xs font-black ${
                         isSelected ? 'bg-rose-600 border-rose-600 text-white' : 'border-stone-300 text-transparent'
@@ -1695,7 +1695,7 @@ function ClassicRegistrationForm(props: RegistrationFormProps) {
                     <h4 className="text-lg font-black text-stone-900 flex items-center gap-1.5">
                       <span>{zone.name}</span>
                       <span className="text-xs font-bold text-stone-500">
-                        ({isHiraPremi ? 'હીરા પ્રેમી' : 'મોતી સ્નેહી'})
+                        ({isPureLove ? 'પ્યોર લવ' : 'વૉર્મ હગ'})
                       </span>
                     </h4>
 
@@ -1706,7 +1706,7 @@ function ClassicRegistrationForm(props: RegistrationFormProps) {
 
                     {/* Inclusions */}
                     <ul className="mt-3.5 space-y-2 text-xs text-stone-700 font-medium">
-                      {isHiraPremi ? (
+                      {isPureLove ? (
                         <>
                           <li className="flex items-start gap-1.5 font-bold text-amber-950">
                             <span className="text-amber-600 flex-shrink-0">★</span>

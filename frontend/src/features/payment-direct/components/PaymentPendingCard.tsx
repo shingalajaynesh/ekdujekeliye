@@ -185,7 +185,7 @@ export function PaymentPendingCard({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {statusData.zones.map((zone) => {
               const isSelected = (selectedZoneId ? selectedZoneId === zone.id : (statusData.zoneId === zone.id || zone.id === currentActiveZone?.id));
-              const isHiraPremi = zone.id === 'zone-hira-premi' || zone.name.toLowerCase().includes('hira') || zone.price === 3000;
+              const isPureLove = zone.id === 'zone-pure-love' || zone.name.toLowerCase().includes('pure') || zone.price === 3000;
 
               return (
                 <div
@@ -193,7 +193,7 @@ export function PaymentPendingCard({
                   onClick={() => setSelectedZoneId?.(zone.id)}
                   className={`p-4 rounded-2xl border-2 transition-all cursor-pointer relative flex flex-col justify-between ${
                     isSelected
-                      ? isHiraPremi
+                      ? isPureLove
                         ? 'border-amber-500 bg-gradient-to-br from-amber-500/10 via-amber-50 to-rose-50/50 shadow-md ring-2 ring-amber-400/30'
                         : 'border-rose-600 bg-rose-50/60 shadow-md ring-2 ring-rose-500/20'
                       : 'border-stone-200 bg-white hover:border-stone-300 hover:bg-stone-50/50'
@@ -202,11 +202,11 @@ export function PaymentPendingCard({
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-2">
                       <span className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${
-                        isHiraPremi
+                        isPureLove
                           ? 'bg-amber-100 text-amber-900 border border-amber-300'
                           : 'bg-rose-100 text-rose-800 border border-rose-200'
                       }`}>
-                        {isHiraPremi ? '💎 Premium Couple Pass (100 Seats)' : '✨ Classic Couple Pass'}
+                        {isPureLove ? '💎 Premium Couple Pass (100 Seats)' : '✨ Classic Couple Pass'}
                       </span>
                       <div className={`w-4 h-4 rounded-full border flex items-center justify-center text-[10px] font-black ${
                         isSelected ? 'bg-rose-600 border-rose-600 text-white' : 'border-stone-300 text-transparent'
@@ -218,7 +218,7 @@ export function PaymentPendingCard({
                     <h4 className="text-base font-black text-stone-900 flex items-center gap-1.5">
                       <span>{zone.name}</span>
                       <span className="text-xs font-bold text-stone-500">
-                        ({isHiraPremi ? 'હીરા પ્રેમી' : 'મોતી સ્નેહી'})
+                        ({isPureLove ? 'પ્યોર લવ' : 'વૉર્મ હગ'})
                       </span>
                     </h4>
 
@@ -229,7 +229,7 @@ export function PaymentPendingCard({
 
                     {/* Inclusions list */}
                     <ul className="mt-2.5 space-y-1.5 text-[11px] text-stone-700 font-medium">
-                      {isHiraPremi ? (
+                      {isPureLove ? (
                         <>
                           <li className="flex items-start gap-1.5 font-bold text-amber-900">
                             <span className="text-amber-600">★</span>
