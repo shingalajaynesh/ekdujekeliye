@@ -396,8 +396,8 @@ export class RegistrationService {
                 existingByCouple.payment.amount = registrationPrice;
               }
 
-              // Auto-migrate tier prefix if zone changed on a zoned/mega event (e.g., HB -> WH)
-              if (program.isMegaEvent || program.hasZones) {
+              // Auto-migrate tier prefix if zone changed on 25 Oct Mega Event (e.g., HB -> WH)
+              if (Boolean(program.isMegaEvent || program.id === 'prog-25oct-mega-seminar-2026')) {
                 const zoneId = (selectedZone.id || '').toLowerCase();
                 let newTierCode = 'GN';
                 if (zoneId.includes('vvip') || (selectedZone.name || '').toLowerCase().includes('vvip')) newTierCode = 'VVIP';
@@ -453,8 +453,8 @@ export class RegistrationService {
 
     // 3. Generate Guaranteed Unique Inquiry ID
     const generateUniqueInquiryId = async () => {
-      // Tier-wise pass formatting for zoned/mega events: EKDL-{tierCode}-{number}
-      if (selectedZone && (program.isMegaEvent || program.hasZones)) {
+      // Tier-wise pass formatting for 25 Oct Mega Event ONLY: EKDL-{tierCode}-{number}
+      if (selectedZone && Boolean(program.isMegaEvent || program.id === 'prog-25oct-mega-seminar-2026')) {
         const zoneId = (selectedZone.id || '').toLowerCase();
         let tierCode = 'GN';
         if (zoneId.includes('vvip') || (selectedZone.name || '').toLowerCase().includes('vvip')) tierCode = 'VVIP';

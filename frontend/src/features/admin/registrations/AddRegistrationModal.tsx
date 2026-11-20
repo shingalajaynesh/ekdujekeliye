@@ -36,9 +36,14 @@ export const AddRegistrationModal: React.FC<AddRegistrationModalProps> = ({
   const [wifeName, setWifeName] = useState('');
   const [surname, setSurname] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
-  const [programId, setProgramId] = useState(
-    defaultProgramId || (programs.length > 0 ? programs[0].id : 'prog-25oct-mega-seminar-2026')
-  );
+  const [programId, setProgramId] = useState(() => {
+    if (defaultProgramId && defaultProgramId !== 'all') {
+      const match = programs.find((p) => p.id === defaultProgramId || p.slug === defaultProgramId);
+      if (match) return match.id;
+    }
+    const upcoming = programs.find((p) => p.status === 'upcoming' || p.status === 'registration_open');
+    return upcoming?.id || (programs.length > 0 ? programs[0].id : '');
+  });
 
   const selectedProgram = useMemo(() => {
     return programs.find((p) => p.id === programId || p.slug === programId) || null;
@@ -69,7 +74,7 @@ export const AddRegistrationModal: React.FC<AddRegistrationModalProps> = ({
     ];
   }, [selectedProgram]);
 
-  const [selectedZoneId, setSelectedZoneId] = useState<string>(() => availableTiers[0]?.id || 'zone-heartbeat');
+  const [selectedZoneId, setSelectedZoneId] = useState<string>(() => availableTiers[0]?.id || 'standard');
 
   useEffect(() => {
     if (availableTiers.length > 0) {
@@ -223,7 +228,7 @@ export const AddRegistrationModal: React.FC<AddRegistrationModalProps> = ({
     const eventTime = sub?.programTime || currentProgram?.time || '8:30 PM';
     const venue = currentProgram?.venue || sub?.zoneName ? `${sub?.zoneName || currentProgram?.venue}, Surat` : 'Surat';
     const feeAmount = selectedZoneId === 'customer-choice'
-      ? 'વૉર્મ હગ: ₹1,500 / પ્યોર લવ: ₹3,000'
+      ? (availableTiers.map((t) => `${t.name}: ₹${t.price.toLocaleString('en-IN')}`).join(' / ') || 'વૉર્મ હગ: ₹1,500 / પ્યોર લવ: ₹3,000')
       : `₹${paymentAmount !== undefined ? paymentAmount : (sub?.payment?.amount || 1500)}`;
 
     const text = isPaid
@@ -613,7 +618,7 @@ ${selectedZoneId === 'customer-choice'
                           <span>Let Customer Choose Category via Link (ગ્રાહક લિંક દ્વારા જાતે પસંદ કરશે)</span>
                         </span>
                         <span className="text-[10px] font-bold text-amber-800 bg-amber-100/80 px-2 py-0.5 rounded-full">
-                          Warm Hug ₹1,500 / Pure Love ₹3,000
+                          {availableTiers.map((t) => `${t.name} ₹${t.price.toLocaleString('en-IN')}`).join(' / ')}
                         </span>
                       </div>
                       <p className="text-[10px] text-amber-800/90 mt-0.5">
