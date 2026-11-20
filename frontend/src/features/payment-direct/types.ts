@@ -20,6 +20,20 @@ export interface PaymentStatusResponse {
   programId?: string;
   programSlug?: string;
   isMegaEvent?: boolean;
+  hasZones?: boolean;
+  zoneId?: string;
+  zones?: Array<{
+    id: string;
+    name: string;
+    price: number;
+    capacity: number;
+    bookedCouples?: number;
+    description?: string;
+    subtitle?: string;
+    badge?: string;
+    gate?: string;
+    amenities?: string[];
+  }>;
   eventPaymentProvider?: 'razorpay' | 'phonepe';
   zoneName?: string;
   gate?: string;

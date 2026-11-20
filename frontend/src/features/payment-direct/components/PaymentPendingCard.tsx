@@ -22,8 +22,10 @@ interface PaymentPendingCardProps {
   error: string | null;
   paying: boolean;
   redirectCountdown: number | null;
-  handlePayNow: () => void;
+  handlePayNow: (zoneIdOverride?: string) => void;
   isPhonePeEvent?: boolean;
+  selectedZoneId?: string;
+  setSelectedZoneId?: (id: string) => void;
 }
 
 export function PaymentPendingCard({
@@ -33,9 +35,14 @@ export function PaymentPendingCard({
   paying,
   redirectCountdown,
   handlePayNow,
-  isPhonePeEvent = false
+  isPhonePeEvent = false,
+  selectedZoneId,
+  setSelectedZoneId
 }: PaymentPendingCardProps) {
-  const fee = statusData.price !== undefined ? statusData.price : statusData.amount || 1500;
+  const currentActiveZone = (statusData.zones && statusData.zones.length > 0)
+    ? (statusData.zones.find(z => z.id === selectedZoneId) || statusData.zones.find(z => z.id === statusData.zoneId) || statusData.zones[0])
+    : null;
+  const fee = currentActiveZone ? currentActiveZone.price : (statusData.price !== undefined ? statusData.price : statusData.amount || 1500);
 
   return (
     <div className="bg-white border border-amber-300 rounded-3xl p-6 sm:p-8 md:p-10 shadow-2xl space-y-5">
@@ -140,14 +147,14 @@ export function PaymentPendingCard({
         )}
 
         {/* Current Tier & Ticket Info */}
-        {statusData.zoneName && (
+        {(statusData.zoneName || currentActiveZone) && (
           <div className="flex justify-between items-center border-b border-stone-200/60 pb-2">
             <span className="text-stone-500 font-medium flex items-center gap-1.5">
               <TicketIcon className="w-3.5 h-3.5 text-stone-400" />
-              <span>Ticket Tier:</span>
+              <span>Selected Seating Category:</span>
             </span>
             <span className="font-extrabold text-stone-900 text-right">
-              {statusData.zoneName} {statusData.gate ? `(${statusData.gate})` : ''}
+              {currentActiveZone?.name || statusData.zoneName}
             </span>
           </div>
         )}
@@ -157,11 +164,113 @@ export function PaymentPendingCard({
             <span className="text-stone-500 font-bold uppercase tracking-wider block">Couple Seminar Fee:</span>
             <span className="text-[10px] text-stone-400 font-medium">Admit 1 Couple (2 Entries)</span>
           </div>
-          <span className="text-lg font-extrabold text-stone-900">₹{fee}</span>
+          <span className="text-lg font-extrabold text-stone-900">₹{fee.toLocaleString('en-IN')}</span>
         </div>
 
-
       </div>
+
+      {/* Seating Category Selector for Multi-tier Events */}
+      {statusData.hasZones && statusData.zones && statusData.zones.length > 0 && (
+        <div className="space-y-3 pt-1">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-black text-stone-900 uppercase tracking-wider flex items-center gap-1.5">
+              <TicketIcon className="w-4 h-4 text-rose-600" />
+              <span>Choose Category / બેઠક શ્રેણી પસંદ કરો</span>
+            </span>
+            <span className="text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full">
+              1 Couple (2 Entries)
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {statusData.zones.map((zone) => {
+              const isSelected = (selectedZoneId ? selectedZoneId === zone.id : (statusData.zoneId === zone.id || zone.id === currentActiveZone?.id));
+              const isHiraPremi = zone.id === 'zone-hira-premi' || zone.name.toLowerCase().includes('hira') || zone.price === 3000;
+
+              return (
+                <div
+                  key={zone.id}
+                  onClick={() => setSelectedZoneId?.(zone.id)}
+                  className={`p-4 rounded-2xl border-2 transition-all cursor-pointer relative flex flex-col justify-between ${
+                    isSelected
+                      ? isHiraPremi
+                        ? 'border-amber-500 bg-gradient-to-br from-amber-500/10 via-amber-50 to-rose-50/50 shadow-md ring-2 ring-amber-400/30'
+                        : 'border-rose-600 bg-rose-50/60 shadow-md ring-2 ring-rose-500/20'
+                      : 'border-stone-200 bg-white hover:border-stone-300 hover:bg-stone-50/50'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <span className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${
+                        isHiraPremi
+                          ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                          : 'bg-rose-100 text-rose-800 border border-rose-200'
+                      }`}>
+                        {isHiraPremi ? '💎 Premium Couple Pass (100 Seats)' : '✨ Classic Couple Pass'}
+                      </span>
+                      <div className={`w-4 h-4 rounded-full border flex items-center justify-center text-[10px] font-black ${
+                        isSelected ? 'bg-rose-600 border-rose-600 text-white' : 'border-stone-300 text-transparent'
+                      }`}>
+                        ✓
+                      </div>
+                    </div>
+
+                    <h4 className="text-base font-black text-stone-900 flex items-center gap-1.5">
+                      <span>{zone.name}</span>
+                      <span className="text-xs font-bold text-stone-500">
+                        ({isHiraPremi ? 'હીરા પ્રેમી' : 'મોતી સ્નેહી'})
+                      </span>
+                    </h4>
+
+                    <div className="mt-1 flex items-baseline gap-1">
+                      <span className="text-xl font-black text-rose-600">₹{zone.price.toLocaleString('en-IN')}</span>
+                      <span className="text-[10px] text-stone-500 font-semibold">/ couple</span>
+                    </div>
+
+                    {/* Inclusions list */}
+                    <ul className="mt-2.5 space-y-1.5 text-[11px] text-stone-700 font-medium">
+                      {isHiraPremi ? (
+                        <>
+                          <li className="flex items-start gap-1.5 font-bold text-amber-900">
+                            <span className="text-amber-600">★</span>
+                            <span>Near-Stage Priority Seating (સ્ટેજની નજીક બેઠક)</span>
+                          </li>
+                          <li className="text-[10px] text-amber-800/90 bg-amber-100/60 p-1.5 rounded-lg font-medium leading-tight border border-amber-200/80">
+                            *નાની નોંધ: બેઠક વ્યવસ્થા ૩જી હરોળથી શરૂ થશે (૧લી અને ૨જી રો માનવંતા અતિથિઓ/VVIPs માટે આરક્ષિત છે)*
+                          </li>
+                          <li className="flex items-start gap-1.5">
+                            <span className="text-rose-600">✓</span>
+                            <span>એક દૂજે કે લિયે પુસ્તક + લવ કેન્ડલ (Book &amp; Candle)</span>
+                          </li>
+                          <li className="flex items-start gap-1.5">
+                            <span className="text-rose-600">✓</span>
+                            <span>સંપૂર્ણ ગિફ્ટ કિટ (ગોલ્ડન રોઝ, વર્કબુક, પેન, બેગ, કાર્ડ્સ)</span>
+                          </li>
+                        </>
+                      ) : (
+                        <>
+                          <li className="flex items-start gap-1.5">
+                            <span className="text-rose-600">✓</span>
+                            <span>જનરલ કપલ બેઠક વ્યવસ્થા (General Couple Seating)</span>
+                          </li>
+                          <li className="flex items-start gap-1.5">
+                            <span className="text-rose-600">✓</span>
+                            <span>ગોલ્ડન રોઝ + રિલેશનશિપ વર્કબુક + હનુમાન ચાલીસા</span>
+                          </li>
+                          <li className="flex items-start gap-1.5">
+                            <span className="text-rose-600">✓</span>
+                            <span>કપલ પેન + કપલ બેગ + પ્રોમિસ &amp; થેંક યુ કાર્ડ્સ</span>
+                          </li>
+                        </>
+                      )}
+                    </ul>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Non-Refundable Policy */}
       <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-center space-y-1">
@@ -309,7 +418,7 @@ export function PaymentPendingCard({
         </div>
       ) : (
         <button
-          onClick={handlePayNow}
+          onClick={() => handlePayNow(selectedZoneId || currentActiveZone?.id)}
           disabled={paying}
           className="w-full py-4 bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 disabled:opacity-50 text-white font-extrabold rounded-2xl transition-all shadow-xl shadow-rose-600/25 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]"
         >
@@ -321,7 +430,7 @@ export function PaymentPendingCard({
           ) : (
             <>
               <TicketIcon className="w-4 h-4" />
-              <span>Pay ₹{fee} via Razorpay</span>
+              <span>Pay ₹{fee.toLocaleString('en-IN')} via Razorpay</span>
             </>
           )}
         </button>

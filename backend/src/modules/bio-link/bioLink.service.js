@@ -19,21 +19,6 @@ const DEFAULT_LINKS = [
     clickCount: 0
   },
   {
-    id: 'link_ahmedabad_19dec_event',
-    title: 'Ek Duje Ke Liye - Fornex - 19 Dec - Ahmedabad - Pandit Deendayal',
-    subtitle: 'Pandit Deendayal Auditorium • 19 December',
-    url: 'https://wowsly.com/events/ak-duje-ke-liye-by-manish-vaghasiya/3780',
-    badge: 'Fornex • 19 Dec',
-    icon: 'Calendar',
-    thumbnailUrl: 'https://pub-b443f0b5d5cd4f0e854c148656b56760.r2.dev/linktree/ahmedabad_19dec_pandit_dindayal.jpg',
-    group: 'Ahmedabad Event',
-    city: 'Ahmedabad',
-    isActive: true,
-    isHighlighted: true,
-    order: 1,
-    clickCount: 0
-  },
-  {
     id: 'link_jamnagar_04dec_event',
     title: 'Ek Duje Ke Liye - 04 December - Jamnagar',
     subtitle: 'M.P. Shah Municipal Town Hall, Jamnagar • 04 December',
@@ -45,36 +30,51 @@ const DEFAULT_LINKS = [
     city: 'Jamnagar',
     isActive: true,
     isHighlighted: true,
+    order: 1,
+    clickCount: 0
+  },
+  {
+    id: 'link_surat_06dec_event',
+    title: 'Ek Duje Ke Liye - 06 December - Surat',
+    subtitle: 'Sardar Patel Smruti Bhavan, Varachha • 06 December',
+    url: 'https://www.ekdujekeliye.in/event/surat-6-december-2026',
+    badge: 'Surat • 06 Dec',
+    icon: 'Calendar',
+    thumbnailUrl: '/images/linktree/surat.jpg',
+    group: 'Surat Event',
+    city: 'Surat',
+    isActive: true,
+    isHighlighted: true,
     order: 2,
     clickCount: 0
   },
   {
-    id: 'link_event_cards',
-    title: 'Personalized Couple Event Cards',
-    subtitle: 'Generate your free custom couple invitation card',
-    url: '/event-card',
-    badge: 'Free Card',
-    icon: 'Sparkles',
-    thumbnailUrl: '/logo.png',
-    group: 'Special Initiatives',
-    city: 'All',
+    id: 'link_surat_13dec_event',
+    title: 'Ek Duje Ke Liye - 13 December - Surat',
+    subtitle: 'Sanjeev Kumar Auditorium, Adajan • 13 December',
+    url: 'https://www.ekdujekeliye.in/event/surat-13-december-2026',
+    badge: 'Surat • 13 Dec',
+    icon: 'Calendar',
+    thumbnailUrl: '/images/linktree/surat.jpg',
+    group: 'Surat Event',
+    city: 'Surat',
     isActive: true,
-    isHighlighted: false,
+    isHighlighted: true,
     order: 3,
     clickCount: 0
   },
   {
-    id: 'link_relationship_quiz',
-    title: '60-Second Relationship Harmony Quiz',
-    subtitle: 'Discover your couple bond score & guidance from Mr. Manish Vaghasiya',
-    url: '/#quiz',
-    badge: 'Free Quiz',
-    icon: 'Sparkles',
-    thumbnailUrl: '/logo.png',
-    group: 'Couple Assessment',
-    city: 'All',
+    id: 'link_ahmedabad_19dec_event',
+    title: 'Ek Duje Ke Liye - Fornex - 19 Dec - Ahmedabad - Pandit Deendayal',
+    subtitle: 'Pandit Deendayal Auditorium • 19 December',
+    url: 'https://wowsly.com/events/ak-duje-ke-liye-by-manish-vaghasiya/3780',
+    badge: 'Fornex • 19 Dec',
+    icon: 'Calendar',
+    thumbnailUrl: 'https://pub-b443f0b5d5cd4f0e854c148656b56760.r2.dev/linktree/ahmedabad_19dec_pandit_dindayal.jpg',
+    group: 'Ahmedabad Event',
+    city: 'Ahmedabad',
     isActive: true,
-    isHighlighted: false,
+    isHighlighted: true,
     order: 4,
     clickCount: 0
   },
@@ -135,9 +135,30 @@ export async function getOrCreateBioLinkDoc() {
 export async function getPublicBioLinks() {
   const doc = await getOrCreateBioLinkDoc();
 
-  // Return active links ordered by order field (excluding book links)
+  const isExcluded = (link) => {
+    const id = (link.id || '').toLowerCase();
+    const url = (link.url || '').toLowerCase();
+    const title = (link.title || '').toLowerCase();
+    const group = (link.group || '').toLowerCase();
+    return (
+      id === 'link_ekdujekeliye_book' ||
+      url === '/book' ||
+      id === 'link_event_cards' ||
+      id.includes('event_card') ||
+      url.includes('/event-card') ||
+      group.includes('special initiatives') ||
+      title.includes('event cards') ||
+      id === 'link_relationship_quiz' ||
+      id.includes('quiz') ||
+      url.includes('#quiz') ||
+      group.includes('couple assessment') ||
+      title.includes('quiz')
+    );
+  };
+
+  // Return active links ordered by order field (excluding book, special invite/event card, and quiz links)
   const activeLinks = (doc.links || [])
-    .filter(link => link.isActive && link.id !== 'link_ekdujekeliye_book' && link.url !== '/book')
+    .filter(link => link.isActive && !isExcluded(link))
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
   return {
@@ -197,7 +218,12 @@ export async function updateAdminBioLinkConfig(payload = {}) {
 
 export async function syncLiveEventsToBioLinks() {
   const doc = await getOrCreateBioLinkDoc();
-  const existingUrls = new Set((doc.links || []).map(l => l.url.toLowerCase()));
+  const existingUrls = new Set(
+    (doc.links || []).flatMap((l) => {
+      const u = (l.url || '').toLowerCase();
+      return [u, u.replace(/^https?:\/\/[^/]+/, '')];
+    })
+  );
 
   // Fetch all non-test active upcoming events
   const events = await Event.find({
@@ -215,7 +241,8 @@ export async function syncLiveEventsToBioLinks() {
 
   for (const event of realEvents) {
     const eventUrl = event.externalRegistrationUrl || `/event/${event.slug || event._id}`;
-    if (!existingUrls.has(eventUrl.toLowerCase())) {
+    const cleanPath = eventUrl.replace(/^https?:\/\/[^/]+/, '').toLowerCase();
+    if (!existingUrls.has(eventUrl.toLowerCase()) && !existingUrls.has(cleanPath)) {
       currentMaxOrder += 1;
       const isGrandFinale = event.isMegaEvent || event.isRecordAttempt || event.isGuinnessAttempt || (event.slug || '').includes('25-october');
       doc.links.push({

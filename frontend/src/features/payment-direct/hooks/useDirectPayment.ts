@@ -41,6 +41,16 @@ export function useDirectPayment() {
   const [targetTier, setTargetTier] = useState<any | null>(null);
   const [deltaAmount, setDeltaAmount] = useState(0);
   const [upgradedInquiryId, setUpgradedInquiryId] = useState<string | null>(null);
+  const [selectedZoneId, setSelectedZoneId] = useState<string>('');
+
+  useEffect(() => {
+    if (statusData?.hasZones && statusData.zones && statusData.zones.length > 0 && !selectedZoneId) {
+      const current = statusData.zoneId && statusData.zones.some(z => z.id === statusData.zoneId)
+        ? statusData.zoneId
+        : statusData.zones[0].id;
+      setSelectedZoneId(current);
+    }
+  }, [statusData, selectedZoneId]);
 
   // Preload Razorpay Checkout SDK ahead of time
   useEffect(() => {
@@ -147,16 +157,21 @@ export function useDirectPayment() {
   // Strictly Razorpay online payment only (PhonePe disabled per user requirement)
   const isPhonePeEvent = false;
 
-  const openRazorpayCheckout = async () => {
+  const openRazorpayCheckout = async (zoneOverride?: string) => {
     if (!statusData) return;
     setPaying(true);
     setError(null);
+
+    const effectiveZoneId = zoneOverride || selectedZoneId || undefined;
 
     try {
       const orderRes = await fetch(`${API_BASE_URL}/api/payments/create-order`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ inquiryId: statusData.inquiryId })
+        body: JSON.stringify({
+          inquiryId: statusData.inquiryId,
+          zoneId: effectiveZoneId
+        })
       });
 
       const orderData = await orderRes.json();
@@ -359,7 +374,12 @@ export function useDirectPayment() {
     setPhonePeModalOpen,
     isPhonePeEvent,
     openRazorpayCheckout,
-    handlePayNow,
+    handlePayNow: (zoneIdOverride?: string) => {
+      if (zoneIdOverride) setSelectedZoneId(zoneIdOverride);
+      return openRazorpayCheckout(zoneIdOverride);
+    },
+    selectedZoneId,
+    setSelectedZoneId,
     isUpgradeFlow,
     targetTier,
     deltaAmount,

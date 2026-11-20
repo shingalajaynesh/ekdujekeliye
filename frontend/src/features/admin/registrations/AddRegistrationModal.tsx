@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Program, Submission } from '../../../types';
 import { registrationsApi } from '../../../services/admin/registrationsApi';
 import {
@@ -39,7 +39,47 @@ export const AddRegistrationModal: React.FC<AddRegistrationModalProps> = ({
   const [programId, setProgramId] = useState(
     defaultProgramId || (programs.length > 0 ? programs[0].id : 'prog-25oct-mega-seminar-2026')
   );
-  const [selectedZoneId, setSelectedZoneId] = useState<string>('zone-heartbeat');
+
+  const selectedProgram = useMemo(() => {
+    return programs.find((p) => p.id === programId || p.slug === programId) || null;
+  }, [programs, programId]);
+
+  const availableTiers = useMemo(() => {
+    if (selectedProgram?.hasZones && Array.isArray(selectedProgram.zones) && selectedProgram.zones.length > 0) {
+      return selectedProgram.zones.map((z) => ({
+        id: z.id,
+        name: z.name,
+        price: z.price,
+        gate: z.gate || ''
+      }));
+    }
+    // If it's Oct 25 Mega Event
+    if (selectedProgram?.isMegaEvent || selectedProgram?.id === 'prog-25oct-mega-seminar-2026') {
+      return [
+        { id: 'zone-heartbeat', name: 'Heartbeat', price: 999, gate: 'Gate C/D' },
+        { id: 'zone-warm-hug', name: 'Warm Hug', price: 1499, gate: 'Gate C/D' },
+        { id: 'zone-pure-love', name: 'Pure Love', price: 2999, gate: 'Gate C1/C2' },
+        { id: 'zone-beloved', name: 'Beloved', price: 3499, gate: 'Gate C1/C2' },
+        { id: 'zone-forever-love', name: 'Forever Love', price: 4999, gate: 'Gate C1/C2' },
+        { id: 'zone-vvip-guest', name: 'VVIP Guest', price: 0, gate: 'Gate B' }
+      ];
+    }
+    return [
+      { id: 'standard', name: 'Standard Couple Pass', price: selectedProgram?.price || 1500, gate: '' }
+    ];
+  }, [selectedProgram]);
+
+  const [selectedZoneId, setSelectedZoneId] = useState<string>(() => availableTiers[0]?.id || 'zone-heartbeat');
+
+  useEffect(() => {
+    if (availableTiers.length > 0) {
+      const match = availableTiers.find((t) => t.id === selectedZoneId);
+      if (!match && selectedZoneId !== 'customer-choice') {
+        setSelectedZoneId(availableTiers[0].id);
+        setPaymentAmount(availableTiers[0].price);
+      }
+    }
+  }, [availableTiers, selectedZoneId]);
   const [ticketingPlatform, setTicketingPlatform] = useState<'direct' | 'tickevent' | 'fastticket' | 'fastigo' | 'hisurat'>('direct');
   const [externalOrderId, setExternalOrderId] = useState('');
   const [externalTicketId, setExternalTicketId] = useState('');
@@ -121,7 +161,10 @@ export const AddRegistrationModal: React.FC<AddRegistrationModalProps> = ({
       formData.append('surname', surname.trim());
       formData.append('phoneNumber', cleanPhone);
       formData.append('programId', programId);
-      formData.append('zoneId', selectedZoneId);
+      const zoneToSend = selectedZoneId === 'customer-choice'
+        ? (availableTiers[0]?.id || 'zone-moti-snehi')
+        : selectedZoneId;
+      formData.append('zoneId', zoneToSend);
       formData.append('ticketingPlatform', ticketingPlatform);
       if (husbandEmail.trim()) formData.append('husbandEmail', husbandEmail.trim());
       if (wifeMobile.trim()) formData.append('wifeMobile', wifeMobile.trim().replace(/\D/g, '').slice(-10));
@@ -178,8 +221,10 @@ export const AddRegistrationModal: React.FC<AddRegistrationModalProps> = ({
     const eventName = currentProgram?.name || sub?.programName || 'એક દુજે કે લિયે સેમિનાર';
     const eventDate = sub?.programDate ? formatToDDMMYYYY(sub.programDate) : (currentProgram?.date ? formatToDDMMYYYY(currentProgram.date) : '25-10-2026');
     const eventTime = sub?.programTime || currentProgram?.time || '8:30 PM';
-    const venue = sub?.zoneName ? `${sub.zoneName}, Surat` : 'Surat';
-    const feeAmount = `₹${paymentAmount !== undefined ? paymentAmount : (sub?.payment?.amount || 1500)}`;
+    const venue = currentProgram?.venue || sub?.zoneName ? `${sub?.zoneName || currentProgram?.venue}, Surat` : 'Surat';
+    const feeAmount = selectedZoneId === 'customer-choice'
+      ? 'મોતી સ્નેહી: ₹1,500 / હીરા પ્રેમી: ₹3,000'
+      : `₹${paymentAmount !== undefined ? paymentAmount : (sub?.payment?.amount || 1500)}`;
 
     const text = isPaid
       ? `નમસ્તે ${customerName},
@@ -209,7 +254,9 @@ https://www.ekdujekeliye.in/invitation/${createdResult.inquiryId}
 • Venue (સ્થળ): ${venue}
 • Fee (ફી): ${feeAmount}
 
-આપનો કપલ પાસ કન્ફર્મ કરવા માટે કૃપા કરીને નીચે આપેલી લિંક પર ક્લિક કરીને પેમેન્ટ પૂર્ણ કરવા નમ્ર વિનંતી છે.
+${selectedZoneId === 'customer-choice'
+  ? 'આપની મનપસંદ બેઠક શ્રેણી (મોતી સ્નેહી ₹1,500 અથવા હીરા પ્રેમી ₹3,000) પસંદ કરી કપલ પાસ મેળવવા નીચે આપેલી લિંક ઓપન કરો:'
+  : 'આપનો કપલ પાસ કન્ફર્મ કરવા માટે કૃપા કરીને નીચે આપેલી લિંક પર ક્લિક કરીને પેમેન્ટ પૂર્ણ કરવા નમ્ર વિનંતી છે:'}
 👉 ${createdResult.paymentUrl || `https://www.ekdujekeliye.in/payment/${createdResult.inquiryId}`}
 (Kindly complete your payment using the link above to confirm your couple pass.)
 
@@ -506,18 +553,16 @@ https://www.ekdujekeliye.in/invitation/${createdResult.inquiryId}
 
               {/* Seating Tier Selector */}
               <div>
-                <label className="block text-xs font-black text-slate-700 mb-1.5">
-                  Select Seating Tier / Zone *
+                <label className="block text-xs font-black text-slate-700 mb-1.5 flex items-center justify-between">
+                  <span>Select Seating Tier / Zone *</span>
+                  {selectedProgram?.hasZones && (
+                    <span className="text-[10px] text-amber-800 font-bold bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                      Surat Multi-Tier Event
+                    </span>
+                  )}
                 </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { id: 'zone-heartbeat', name: 'Heartbeat', price: 999, gate: 'Gate C/D' },
-                    { id: 'zone-warm-hug', name: 'Warm Hug', price: 1499, gate: 'Gate C/D' },
-                    { id: 'zone-pure-love', name: 'Pure Love', price: 2999, gate: 'Gate C1/C2' },
-                    { id: 'zone-beloved', name: 'Beloved', price: 3499, gate: 'Gate C1/C2' },
-                    { id: 'zone-forever-love', name: 'Forever Love', price: 4999, gate: 'Gate C1/C2' },
-                    { id: 'zone-vvip-guest', name: 'VVIP Guest', price: 0, gate: 'Gate B' }
-                  ].map((t) => (
+                <div className={`grid gap-2 ${availableTiers.length > 2 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+                  {availableTiers.map((t) => (
                     <button
                       key={t.id}
                       type="button"
@@ -525,7 +570,7 @@ https://www.ekdujekeliye.in/invitation/${createdResult.inquiryId}
                         setSelectedZoneId(t.id);
                         setPaymentAmount(t.price);
                       }}
-                      className={`p-2 rounded-xl border text-left cursor-pointer transition-all ${
+                      className={`p-2.5 rounded-xl border text-left cursor-pointer transition-all ${
                         selectedZoneId === t.id
                           ? 'border-rose-600 bg-rose-50/80 shadow-xs ring-2 ring-rose-500/20'
                           : 'border-slate-200 bg-white hover:bg-slate-50'
@@ -538,12 +583,44 @@ https://www.ekdujekeliye.in/invitation/${createdResult.inquiryId}
                         <span className="text-[11px] font-extrabold text-rose-700">
                           {t.price > 0 ? `₹${t.price}` : 'Complimentary'}
                         </span>
-                        <span className="text-[9px] font-semibold text-slate-400">
-                          {t.gate}
-                        </span>
+                        {t.gate && (
+                          <span className="text-[9px] font-semibold text-slate-400">
+                            {t.gate}
+                          </span>
+                        )}
                       </div>
                     </button>
                   ))}
+
+                  {/* Customer Chooses via Link Option for Multi-tier Events */}
+                  {selectedProgram?.hasZones && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedZoneId('customer-choice');
+                        setPaymentStatus('pending');
+                        setPaymentAmount(availableTiers[0]?.price || 1500);
+                      }}
+                      className={`p-2.5 rounded-xl border text-left cursor-pointer transition-all col-span-full ${
+                        selectedZoneId === 'customer-choice'
+                          ? 'border-amber-500 bg-amber-50/90 shadow-xs ring-2 ring-amber-500/20'
+                          : 'border-dashed border-amber-300 bg-amber-50/40 hover:bg-amber-50/70'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-black text-amber-950 flex items-center gap-1.5">
+                          <span>🔗</span>
+                          <span>Let Customer Choose Category via Link (ગ્રાહક લિંક દ્વારા જાતે પસંદ કરશે)</span>
+                        </span>
+                        <span className="text-[10px] font-bold text-amber-800 bg-amber-100/80 px-2 py-0.5 rounded-full">
+                          Moti Snehi ₹1,500 / Hira Premi ₹3,000
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-amber-800/90 mt-0.5">
+                        Customer will be sent the direct payment link where they can choose their seating category and pay online.
+                      </p>
+                    </button>
+                  )}
                 </div>
               </div>
 

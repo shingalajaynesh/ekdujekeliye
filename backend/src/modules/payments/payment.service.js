@@ -36,7 +36,7 @@ export class PaymentService {
   /**
    * Create Razorpay Standard Checkout Order
    */
-  async createCheckoutOrder({ inquiryId, customerToken } = {}) {
+  async createCheckoutOrder({ inquiryId, customerToken, zoneId } = {}) {
     const cleanInquiryId = typeof inquiryId === 'string' ? inquiryId.trim() : '';
     const cleanCustomerToken = typeof customerToken === 'string' ? customerToken.trim() : '';
     const query = cleanInquiryId && cleanCustomerToken
@@ -117,6 +117,19 @@ export class PaymentService {
 
     // Fail-closed transactional readiness check
     TransactionReadinessPolicy.assertPaymentReady(event);
+
+    // If zoneId is explicitly provided for an unpaid registration on a zoned event, update tier
+    if (zoneId && event.hasZones && Array.isArray(event.zones)) {
+      const targetZone = event.zones.find(z => z.id === zoneId);
+      if (targetZone) {
+        submission.zoneId = targetZone.id;
+        submission.zoneName = targetZone.name;
+        if (targetZone.gate) submission.gate = targetZone.gate;
+        submission.payment = submission.payment || {};
+        submission.payment.amount = targetZone.price;
+        await submission.save();
+      }
+    }
 
     // Resolve authoritative price: for zoned events, strictly use the zone price from submission.zoneId
     const { price: authoritativeAmount } = resolveAuthoritativePrice({
@@ -306,8 +319,8 @@ export class PaymentService {
   /**
    * Create Razorpay Order (Alias for createCheckoutOrder)
    */
-  async createOrder({ inquiryId, customerToken }) {
-    return this.createCheckoutOrder({ inquiryId, customerToken });
+  async createOrder({ inquiryId, customerToken, zoneId } = {}) {
+    return this.createCheckoutOrder({ inquiryId, customerToken, zoneId });
   }
 
   /**

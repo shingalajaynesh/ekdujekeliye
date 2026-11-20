@@ -8,11 +8,11 @@ import { env } from '../../config/env.js';
 import { getOct25Database, resolveModelsForEvent } from '../../db/megaEventDb.js';
 
 export const createOrder = async (req, res) => {
-  const { inquiryId, customerToken } = req.body;
+  const { inquiryId, customerToken, zoneId } = req.body;
   if (!inquiryId) return res.status(400).json({ error: 'Inquiry ID is required.' });
 
   try {
-    const result = await paymentService.createOrder({ inquiryId, customerToken });
+    const result = await paymentService.createOrder({ inquiryId, customerToken, zoneId });
     res.json({
       success: true,
       ...result
@@ -233,7 +233,10 @@ export const getPaymentStatus = async (req, res) => {
       programId: submission.programId,
       programSlug: program?.slug || '',
       isMegaEvent: Boolean(program?.isMegaEvent),
+      hasZones: Boolean(program?.hasZones),
+      zoneId: submission.zoneId || '',
       zoneName: submission.zoneName || '',
+      zones: program?.zones || [],
       gate: submission.gate || '',
       promoCode: submission.promoCode || null,
       programName: program?.name || submission.programName,
