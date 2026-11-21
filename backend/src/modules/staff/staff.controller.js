@@ -256,11 +256,17 @@ export const getStaffAttendees = async (req, res) => {
       }),
       RegModel.countDocuments({
         isDeleted: { $ne: true },
-        $or: [
-          { programId: { $in: progIdentifiers } },
-          ...dateVariants.map(d => ({ programDate: d }))
-        ],
-        $or: [{ status: 'approved' }, { 'payment.status': 'captured' }]
+        $and: [
+          {
+            $or: [
+              { programId: { $in: progIdentifiers } },
+              ...dateVariants.map(d => ({ programDate: d }))
+            ]
+          },
+          {
+            $or: [{ status: 'approved' }, { 'payment.status': 'captured' }]
+          }
+        ]
       }),
       RegModel.countDocuments({
         isDeleted: { $ne: true },

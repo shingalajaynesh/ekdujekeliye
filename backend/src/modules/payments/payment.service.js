@@ -223,16 +223,22 @@ export class PaymentService {
       if (targetZone && targetZone.capacity > 0) {
         const cleanZoneName = (targetZone.name || '').replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
         const zoneApproved = await RegModelToUse.countDocuments({
-          $or: [
-            { programId: { $in: progIdentifiers } },
-            ...(submission.programDate ? [{ programDate: submission.programDate }] : []),
-            ...(event.date ? [{ programDate: event.date }] : [])
-          ],
           status: 'approved',
           isDeleted: { $ne: true },
-          $or: [
-            { zoneId: targetZone.id },
-            { zoneName: new RegExp(cleanZoneName, 'i') }
+          $and: [
+            {
+              $or: [
+                { programId: { $in: progIdentifiers } },
+                ...(submission.programDate ? [{ programDate: submission.programDate }] : []),
+                ...(event.date ? [{ programDate: event.date }] : [])
+              ]
+            },
+            {
+              $or: [
+                { zoneId: targetZone.id },
+                { zoneName: new RegExp(cleanZoneName, 'i') }
+              ]
+            }
           ]
         });
         if (zoneApproved >= targetZone.capacity) {

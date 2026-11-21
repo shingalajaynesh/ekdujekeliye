@@ -66,15 +66,21 @@ export const approveRegistration = async (req, res) => {
         const cleanZoneName = (targetZone.name || '').replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
         const RegModelToUse = resolveModelsForEvent(event).Registration;
         const currentZoneBooked = await RegModelToUse.countDocuments({
-          $or: [
-            { programId: { $in: [event.id, event.slug, event.date, sub.programId].filter(Boolean) } },
-            ...(event.date ? [{ programDate: event.date }] : [])
-          ],
           status: 'approved',
           isDeleted: { $ne: true },
-          $or: [
-            { zoneId: targetZone.id },
-            { zoneName: new RegExp(cleanZoneName, 'i') }
+          $and: [
+            {
+              $or: [
+                { programId: { $in: [event.id, event.slug, event.date, sub.programId].filter(Boolean) } },
+                ...(event.date ? [{ programDate: event.date }] : [])
+              ]
+            },
+            {
+              $or: [
+                { zoneId: targetZone.id },
+                { zoneName: new RegExp(cleanZoneName, 'i') }
+              ]
+            }
           ]
         });
 

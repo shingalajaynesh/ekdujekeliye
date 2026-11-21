@@ -395,15 +395,21 @@ export const submitVipRequest = async (req, res) => {
         const cleanZoneName = (assignedZone.name || '').replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
         const { Registration: RegModelCheck } = resolveModelsForEvent(program);
         const zoneLiveBooked = await RegModelCheck.countDocuments({
-          $or: [
-            { programId: { $in: [program.id, program.slug, program.date].filter(Boolean) } },
-            ...(program.date ? [{ programDate: program.date }] : [])
-          ],
           status: 'approved',
           isDeleted: { $ne: true },
-          $or: [
-            { zoneId: assignedZone.id },
-            { zoneName: new RegExp(cleanZoneName, 'i') }
+          $and: [
+            {
+              $or: [
+                { programId: { $in: [program.id, program.slug, program.date].filter(Boolean) } },
+                ...(program.date ? [{ programDate: program.date }] : [])
+              ]
+            },
+            {
+              $or: [
+                { zoneId: assignedZone.id },
+                { zoneName: new RegExp(cleanZoneName, 'i') }
+              ]
+            }
           ]
         });
         if (zoneLiveBooked >= assignedZone.capacity) {

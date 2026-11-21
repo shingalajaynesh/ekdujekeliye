@@ -79,6 +79,36 @@ const DEFAULT_LINKS = [
     clickCount: 0
   },
   {
+    id: 'link_mehsana_25dec_event',
+    title: 'Ek Duje Ke Liye - 25 December - Mehsana',
+    subtitle: 'Pandit Deendayal Upadhyaya Town Hall, Mehsana • 25 December (8:30 PM - 11:45 PM)',
+    url: 'https://ekaaevent.com/events/ek-duje-ke-liye-ekaa-event',
+    badge: 'Mehsana • 25 Dec',
+    icon: 'Calendar',
+    thumbnailUrl: '/logo.png',
+    group: 'Mehsana Event',
+    city: 'Mehsana',
+    isActive: true,
+    isHighlighted: true,
+    order: 5,
+    clickCount: 0
+  },
+  {
+    id: 'link_anand_27dec_event',
+    title: 'Ek Duje Ke Liye - 27 December - Anand',
+    subtitle: 'Anand • 27 December (2:00 PM - 6:00 PM)',
+    url: 'https://www.instagram.com/p/Ded1RtVxYmA/',
+    badge: 'Anand • 27 Dec',
+    icon: 'Calendar',
+    thumbnailUrl: '/logo.png',
+    group: 'Anand Event',
+    city: 'Anand',
+    isActive: true,
+    isHighlighted: true,
+    order: 6,
+    clickCount: 0
+  },
+  {
     id: 'link_whatsapp_inquiry',
     title: 'Official WhatsApp Helpline & Inquiries',
     subtitle: 'Direct WhatsApp assistance for passes and registrations',
@@ -90,7 +120,7 @@ const DEFAULT_LINKS = [
     city: 'All',
     isActive: true,
     isHighlighted: false,
-    order: 5,
+    order: 7,
     clickCount: 0
   },
   {
@@ -105,7 +135,7 @@ const DEFAULT_LINKS = [
     city: 'All',
     isActive: true,
     isHighlighted: false,
-    order: 6,
+    order: 8,
     clickCount: 0
   }
 ];

@@ -1011,15 +1011,21 @@ export const submitFreeSeatRegistration = async (req, res) => {
     if (targetZoneCapacity > 0) {
       const cleanTargetZone = (targetZoneName || '').replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
       const currentBookedInZone = await RegModel.countDocuments({
-        $or: [
-          { programId: { $in: [event.id, event.slug, event.date].filter(Boolean) } },
-          ...(event.date ? [{ programDate: event.date }] : [])
-        ],
         isDeleted: { $ne: true },
         status: 'approved',
-        $or: [
-          { zoneId: targetZoneId },
-          { zoneName: new RegExp(cleanTargetZone, 'i') }
+        $and: [
+          {
+            $or: [
+              { programId: { $in: [event.id, event.slug, event.date].filter(Boolean) } },
+              ...(event.date ? [{ programDate: event.date }] : [])
+            ]
+          },
+          {
+            $or: [
+              { zoneId: targetZoneId },
+              { zoneName: new RegExp(cleanTargetZone, 'i') }
+            ]
+          }
         ]
       });
 
