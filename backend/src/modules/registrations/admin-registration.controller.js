@@ -801,6 +801,143 @@ export const adminCreateRegistration = async (req, res) => {
   }
 };
 
+/**
+ * Build a targeted MongoDB filter for Admin/Staff registration search.
+ * Routes inputs to indexed fast-paths (phone, email, token/inquiryId, payment/UTR)
+ * and clean multi-word name matching without duplicate regex scans.
+ */
+function buildRegistrationSearchFilter(rawInput) {
+  const rawSearch = String(rawInput || '').trim();
+  if (!rawSearch) return null;
+
+  const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const escaped = escapeRegex(rawSearch);
+  const searchOr = [];
+
+  const digitsOnly = rawSearch.replace(/\D/g, '');
+  const isPhoneLike = digitsOnly.length >= 4 && /^[\d\s+\-()]+$/.test(rawSearch);
+  const isExactPhone = digitsOnly.length === 10 || (digitsOnly.length === 12 && digitsOnly.startsWith('91'));
+  const isEmailSearch = rawSearch.includes('@') || /^[^\s@]+\.[a-z]{2,}$/i.test(rawSearch);
+  const isRazorpayId = /^(pay_|order_)/i.test(rawSearch);
+  const isUtr = /^\d{10,22}$/.test(rawSearch);
+  const isTokenOrInquiryId =
+    /^(EK\d*|OCT25|EDKL|CPL|IP-|INQ-|VIP|SP-|FS-)/i.test(rawSearch) ||
+    (/^[A-Z0-9_-]*-[A-Z0-9_-]+$/i.test(rawSearch) && !isPhoneLike && !isEmailSearch);
+
+  // 1. Phone number path (10-digit exact index lookup or 4+ digit partial/suffix match)
+  if (isPhoneLike) {
+    const clean10 = digitsOnly.slice(-10);
+    if (isExactPhone && clean10.length === 10) {
+      const phoneCandidates = [clean10, `91${clean10}`, `+91${clean10}`];
+      searchOr.push(
+        { phoneNumber: { $in: phoneCandidates } },
+        { 'husband.phone': { $in: phoneCandidates } },
+        { 'wife.phone': { $in: phoneCandidates } },
+        { 'husband.normalizedPhone': { $in: phoneCandidates } },
+        { 'wife.normalizedPhone': { $in: phoneCandidates } },
+        { 'partner1.phone': { $in: phoneCandidates } },
+        { 'partner2.phone': { $in: phoneCandidates } }
+      );
+    } else {
+      const phoneRegex = new RegExp(escapeRegex(digitsOnly));
+      searchOr.push(
+        { phoneNumber: phoneRegex },
+        { 'husband.phone': phoneRegex },
+        { 'wife.phone': phoneRegex },
+        { 'partner1.phone': phoneRegex },
+        { 'partner2.phone': phoneRegex }
+      );
+    }
+  }
+
+  // 2. Email path (unanchored case-insensitive so partial username or domain matches)
+  if (isEmailSearch) {
+    const emailRegex = new RegExp(escapeRegex(rawSearch.toLowerCase()), 'i');
+    searchOr.push(
+      { email: emailRegex },
+      { 'husband.email': emailRegex },
+      { 'wife.email': emailRegex },
+      { 'husband.normalizedEmail': emailRegex },
+      { 'wife.normalizedEmail': emailRegex },
+      { 'partner1.email': emailRegex },
+      { 'partner2.email': emailRegex }
+    );
+  }
+
+  // 3. Token / Inquiry ID path (handles EK09-*, EK10-*, OCT25-*, EDKL-*, CPL-*, tokenNumber, customerToken)
+  const upperSearch = rawSearch.toUpperCase();
+  if (isTokenOrInquiryId) {
+    const idRegex = /^(EK\d+|OCT25|EDKL|CPL|IP-|INQ-|VIP|SP-|FS-)/i.test(rawSearch)
+      ? new RegExp(`^${escaped}`, 'i')
+      : new RegExp(escaped, 'i');
+    searchOr.push(
+      { inquiryId: upperSearch },
+      { inquiryId: idRegex },
+      { previousInquiryId: upperSearch },
+      { tokenNumber: upperSearch },
+      { tokenNumber: idRegex },
+      { customerToken: rawSearch },
+      { 'upgradeHistory.oldInquiryId': upperSearch },
+      { 'upgradeHistory.newInquiryId': upperSearch }
+    );
+  }
+
+  // 4. Payment / UTR path
+  if (isRazorpayId || isUtr) {
+    searchOr.push(
+      { 'payment.paymentId': upperSearch },
+      { 'payment.razorpayPaymentId': rawSearch },
+      { 'payment.razorpayOrderId': rawSearch },
+      { 'payment.utr': rawSearch }
+    );
+  }
+
+  // 5. Generic short code (Team 100 referral, Promo code, or numeric tokenNumber)
+  if (/^[A-Z0-9_-]{3,20}$/i.test(rawSearch) && !isExactPhone && !isTokenOrInquiryId && !isRazorpayId && !isEmailSearch) {
+    searchOr.push(
+      { inquiryId: upperSearch },
+      { tokenNumber: upperSearch },
+      { customerToken: rawSearch },
+      { team100ReferralCode: upperSearch },
+      { 'promoCode.code': upperSearch },
+      { 'payment.utr': upperSearch }
+    );
+  }
+
+  // 6. Attendee Names & Surname (avoid redundant duplicate prefix+unanchored regexes; support multi-word queries across husband/wife/surname)
+  const hasLetters = /[a-zA-Z\u0A80-\u0AFF]/.test(rawSearch);
+  if (hasLetters && !isEmailSearch && !isTokenOrInquiryId && !isRazorpayId) {
+    const words = rawSearch.split(/\s+/).filter(Boolean).slice(0, 4);
+    if (words.length >= 2) {
+      const wordConditions = words.map((w) => {
+        const wRegex = new RegExp(escapeRegex(w), 'i');
+        return {
+          $or: [
+            { husbandName: wRegex },
+            { wifeName: wRegex },
+            { surname: wRegex },
+            { 'husband.name': wRegex },
+            { 'wife.name': wRegex }
+          ]
+        };
+      });
+      searchOr.push({ $and: wordConditions });
+    } else {
+      const nameRegex = new RegExp(escaped, 'i');
+      searchOr.push(
+        { husbandName: nameRegex },
+        { wifeName: nameRegex },
+        { surname: nameRegex },
+        { 'husband.name': nameRegex },
+        { 'wife.name': nameRegex },
+        { team100MemberName: nameRegex }
+      );
+    }
+  }
+
+  return searchOr.length > 0 ? { $or: searchOr } : null;
+}
+
 export const getSubmissionsList = async (req, res) => {
   try {
     const userRole = req.user?.role || 'ANON';
@@ -808,11 +945,12 @@ export const getSubmissionsList = async (req, res) => {
     const safeLimit = Math.min(Math.max(1, Number(limit) || 50), 10000);
     const safePage = Math.max(1, Number(page) || 1);
     const tierFilter = tier || zone;
+    const normalizedSearch = search ? String(search).trim().toLowerCase() : '';
 
     // Fast In-Memory Cache Check (< 1ms) - bypass if cache-buster _t is present
     const isCacheBusted = Boolean(req.query._t);
     const ambassador = req.query.ambassador;
-    const cacheKey = JSON.stringify({ userRole, programId, status, attendance, paymentStatus, isVip, ambassador, search, sortBy, sortOrder, frameExportStatus, tier: tierFilter, photo, dateRange, startDate, endDate, page: safePage, limit: safeLimit });
+    const cacheKey = JSON.stringify({ userRole, programId, status, attendance, paymentStatus, isVip, ambassador, search: normalizedSearch, sortBy, sortOrder, frameExportStatus, tier: tierFilter, photo, dateRange, startDate, endDate, page: safePage, limit: safeLimit });
   const now = Date.now();
   const cached = !isCacheBusted ? submissionsQueryCache.get(cacheKey) : null;
   if (cached && now < cached.expiry) {
@@ -1043,128 +1181,9 @@ export const getSubmissionsList = async (req, res) => {
   }
 
   if (search) {
-    const rawSearch = String(search).trim();
-    const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const escaped = escapeRegex(rawSearch);
-    const searchOr = [];
-
-    const digitsOnly = rawSearch.replace(/\D/g, '');
-    const isDigitsOnly = /^\d+$/.test(rawSearch);
-    const isExactPhone = digitsOnly.length === 10 && /^\+?(91)?[6-9]\d{9}$/.test(rawSearch);
-    const isPartialPhone = digitsOnly.length >= 6 && isDigitsOnly;
-    const isEmailSearch = rawSearch.includes('@');
-    const isExactInquiryId = /^(OCT25|EDKL|IP-|INQ-)/i.test(rawSearch);
-    const isRazorpayId = /^(pay_|order_)/i.test(rawSearch);
-    const isUtr = /^\d{12}$/.test(rawSearch);
-
-    // 1. Phone number fast-path (Exact 10-digit Indian phone or partial phone digits)
-    if (isExactPhone || isPartialPhone) {
-      const phoneCandidates = [
-        digitsOnly,
-        `91${digitsOnly}`,
-        `+91${digitsOnly}`
-      ];
-      searchOr.push(
-        { phoneNumber: { $in: phoneCandidates } },
-        { 'husband.phone': { $in: phoneCandidates } },
-        { 'wife.phone': { $in: phoneCandidates } },
-        { 'husband.normalizedPhone': { $in: phoneCandidates } },
-        { 'wife.normalizedPhone': { $in: phoneCandidates } },
-        { 'partner1.phone': { $in: phoneCandidates } },
-        { 'partner2.phone': { $in: phoneCandidates } }
-      );
-      if (!isExactPhone && digitsOnly.length >= 6) {
-        const phoneRegex = new RegExp(`^(\\+?91)?${digitsOnly}`);
-        searchOr.push(
-          { phoneNumber: phoneRegex },
-          { 'husband.phone': phoneRegex },
-          { 'wife.phone': phoneRegex },
-          { 'partner1.phone': phoneRegex },
-          { 'partner2.phone': phoneRegex }
-        );
-      }
-    }
-
-    // 2. Email fast-path
-    if (isEmailSearch) {
-      const cleanEmail = rawSearch.toLowerCase();
-      const emailRegex = new RegExp(`^${escapeRegex(cleanEmail)}`, 'i');
-      searchOr.push(
-        { email: emailRegex },
-        { 'husband.email': emailRegex },
-        { 'wife.email': emailRegex },
-        { 'husband.normalizedEmail': emailRegex },
-        { 'wife.normalizedEmail': emailRegex },
-        { 'partner1.email': emailRegex },
-        { 'partner2.email': emailRegex }
-      );
-    }
-
-    // 3. Inquiry ID fast-path (Direct B-tree index lookup)
-    const upperSearch = rawSearch.toUpperCase();
-    if (isExactInquiryId) {
-      searchOr.push(
-        { inquiryId: upperSearch },
-        { inquiryId: { $regex: `^${escaped}`, $options: 'i' } },
-        { previousInquiryId: upperSearch },
-        { 'upgradeHistory.oldInquiryId': upperSearch },
-        { 'upgradeHistory.newInquiryId': upperSearch }
-      );
-    }
-
-    // 4. Payment / UTR fast-path
-    if (isRazorpayId || isUtr) {
-      searchOr.push(
-        { 'payment.paymentId': upperSearch },
-        { 'payment.razorpayPaymentId': rawSearch },
-        { 'payment.razorpayOrderId': rawSearch },
-        { 'payment.utr': rawSearch }
-      );
-    }
-
-    // 5. Generic Code detection (Team 100 or Promo Code)
-    if (/^[A-Z0-9_-]{4,15}$/i.test(rawSearch) && !isDigitsOnly && !isExactInquiryId && !isRazorpayId) {
-      searchOr.push(
-        { inquiryId: upperSearch },
-        { team100ReferralCode: upperSearch },
-        { 'promoCode.code': upperSearch },
-        { 'payment.utr': upperSearch }
-      );
-    }
-
-    // 6. Attendee Names & Surname (Only when query contains letters and is not an exact ID/email)
-    const hasLetters = /[a-zA-Z\u0A80-\u0AFF]/.test(rawSearch);
-    if (hasLetters && !isEmailSearch && !isExactInquiryId && !isRazorpayId) {
-      // Anchored prefix regex allows MongoDB index scan
-      const prefixRegex = new RegExp(`^${escaped}`, 'i');
-      const unanchoredRegex = new RegExp(escaped, 'i');
-
-      searchOr.push(
-        { husbandName: prefixRegex },
-        { wifeName: prefixRegex },
-        { surname: prefixRegex },
-        { husbandName: unanchoredRegex },
-        { wifeName: unanchoredRegex },
-        { surname: unanchoredRegex },
-        { team100MemberName: unanchoredRegex }
-      );
-
-      // If multi-word (e.g. "Ramesh Patel"), test individual words
-      const words = rawSearch.split(/\s+/).filter(Boolean);
-      if (words.length >= 2) {
-        searchOr.push({
-          husbandName: { $regex: escapeRegex(words[0]), $options: 'i' },
-          surname: { $regex: escapeRegex(words[words.length - 1]), $options: 'i' }
-        });
-        searchOr.push({
-          wifeName: { $regex: escapeRegex(words[0]), $options: 'i' },
-          surname: { $regex: escapeRegex(words[words.length - 1]), $options: 'i' }
-        });
-      }
-    }
-
-    if (searchOr.length > 0) {
-      andConditions.push({ $or: searchOr });
+    const searchFilter = buildRegistrationSearchFilter(search);
+    if (searchFilter) {
+      andConditions.push(searchFilter);
     }
   }
 
@@ -1535,10 +1554,12 @@ export const getSubmissionsList = async (req, res) => {
       };
     });
 
-    if (safeLimit <= 100) {
-      warmRegistrationMediaCache(submissions);
-    } else {
-      warmRegistrationMediaCache(submissions.slice(0, 30));
+    if (!normalizedSearch) {
+      if (safeLimit <= 100) {
+        warmRegistrationMediaCache(submissions);
+      } else {
+        warmRegistrationMediaCache(submissions.slice(0, 30));
+      }
     }
 
     const responsePayload = {

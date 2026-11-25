@@ -130,14 +130,17 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
   const firstProgramId = programs[0]?.id || '';
 
   const fetchSeqRef = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const [isSearching, setIsSearching] = useState(false);
 
-  const fetchList = useCallback(async (page = 1) => {
+  const fetchList = useCallback(async (page = 1, options: { silent?: boolean } = {}) => {
     // If staff has no events assigned, strictly return 0 registrations
     if (role === 'staff' && !hasPrograms) {
       setSubmissions([]);
       setTotalPages(1);
       setTotalSubmissions(0);
       setLoading(false);
+      setIsSearching(false);
       return;
     }
 
@@ -150,12 +153,24 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
       setTotalPages(1);
       setTotalSubmissions(0);
       setLoading(false);
+      setIsSearching(false);
       return;
     }
 
+    // Cancel any previous in-flight list/search request to prevent server overload & stale races
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     const currentSeq = ++fetchSeqRef.current;
     try {
-      setLoading(true);
+      if (options.silent) {
+        setIsSearching(true);
+      } else {
+        setLoading(true);
+      }
       const isVipParam = entryTypeFilter === 'vip' ? 'true' : entryTypeFilter === 'regular' ? 'false' : entryTypeFilter === 'team100' ? 'team100' : undefined;
       const res = await registrationsApi.getSubmissions({
         page,
@@ -170,6 +185,7 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
         dateRange: dateRangeFilter,
         startDate: startDateFilter,
         endDate: endDateFilter,
+        signal: controller.signal,
         ...(isVipParam !== undefined ? { isVip: isVipParam } : {})
       });
 
@@ -179,13 +195,15 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
       setTotalPages(res.totalPages || 1);
       setTotalSubmissions(res.totalSubmissions || res.total || 0);
       setCurrentPage(res.currentPage || page);
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       if (currentSeq === fetchSeqRef.current) {
         console.error('Failed to load registrations:', err);
       }
     } finally {
       if (currentSeq === fetchSeqRef.current) {
         setLoading(false);
+        setIsSearching(false);
       }
     }
   }, [pageSize, searchQuery, statusFilter, paymentFilter, selectedProgramId, attendanceFilter, tierFilter, photoFilter, dateRangeFilter, startDateFilter, endDateFilter, entryTypeFilter, role, hasPrograms, firstProgramId]);
@@ -219,7 +237,7 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
     }
   }, [loadingPrograms, viewMode]);
 
-  // Search effect (debounced once upstream at the input bar for 250ms)
+  // Search effect (debounced at input bar; keeps existing rows visible while searching)
   const isFirstRender = useRef(true);
   useEffect(() => {
     if (isFirstRender.current) {
@@ -227,7 +245,8 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
       return;
     }
     if (viewMode === 'all') {
-      fetchList(1);
+      setCurrentPage(1);
+      fetchList(1, { silent: true });
     }
   }, [searchQuery]);
 
@@ -426,6 +445,7 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
     submissions,
     setSubmissions,
     loading,
+    isSearching,
     showExportModal,
     setShowExportModal,
     showAddModal,

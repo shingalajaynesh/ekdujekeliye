@@ -157,9 +157,9 @@ export async function apiClient<T = any>(endpoint: string, options: RequestOptio
     }
   }
 
-  // Universal in-flight request deduplication for all GET requests:
+  // Universal in-flight request deduplication for all GET requests (skip when caller passes AbortSignal):
   // If an identical GET request is already pending, reuse its Promise to prevent network waterfalls
-  if (method === 'GET' && inFlightRequests.has(cacheKey)) {
+  if (method === 'GET' && !customConfig.signal && inFlightRequests.has(cacheKey)) {
     return inFlightRequests.get(cacheKey) as Promise<T>;
   }
 

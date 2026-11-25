@@ -49,6 +49,7 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
     submissions,
     setSubmissions,
     loading,
+    isSearching,
     showExportModal,
     setShowExportModal,
     showAddModal,
@@ -342,6 +343,7 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
             pageSize={pageSize}
             setPageSize={setPageSize}
             isStaff={isStaff}
+            isSearching={isSearching}
           />
 
           {/* Bulk Transfer Action Bar (Admin/Super Admin only) */}

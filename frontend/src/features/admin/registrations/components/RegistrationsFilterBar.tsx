@@ -33,6 +33,7 @@ interface RegistrationsFilterBarProps {
   pageSize: number;
   setPageSize: (val: number) => void;
   isStaff?: boolean;
+  isSearching?: boolean;
 }
 
 export const RegistrationsFilterBar: React.FC<RegistrationsFilterBarProps> = ({
@@ -61,21 +62,33 @@ export const RegistrationsFilterBar: React.FC<RegistrationsFilterBarProps> = ({
   setEndDateFilter,
   pageSize,
   setPageSize,
-  isStaff = false
+  isStaff = false,
+  isSearching = false
 }) => {
   const [localQuery, setLocalQuery] = React.useState(searchQuery);
+  const debounceTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
   React.useEffect(() => {
     setLocalQuery(searchQuery);
   }, [searchQuery]);
 
   React.useEffect(() => {
-    const timer = setTimeout(() => {
-      if (localQuery !== searchQuery) {
-        setSearchQuery(localQuery);
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
+    const trimmed = localQuery.trim();
+    // Skip 1-character queries to avoid heavy full-DB regex scans while still allowing instant clear
+    if (trimmed.length === 1) {
+      return;
+    }
+    debounceTimerRef.current = setTimeout(() => {
+      if (trimmed !== searchQuery.trim()) {
+        setSearchQuery(trimmed);
       }
-    }, 300);
-    return () => clearTimeout(timer);
+    }, 400);
+    return () => {
+      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    };
   }, [localQuery, searchQuery, setSearchQuery]);
 
   const hasActiveFilters = Boolean(
@@ -116,15 +129,20 @@ export const RegistrationsFilterBar: React.FC<RegistrationsFilterBarProps> = ({
             onChange={(e) => setLocalQuery(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
-                setSearchQuery(localQuery);
+                if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+                setSearchQuery(localQuery.trim());
               }
             }}
             placeholder="Search by name, husband/wife mobile, email, or token ID..."
             className="w-full min-w-0 bg-transparent border-none text-stone-900 placeholder-stone-400 focus:outline-none text-xs sm:text-sm font-medium"
           />
+          {isSearching && (
+            <span className="w-4 h-4 border-2 border-[#881337]/30 border-t-[#881337] rounded-full animate-spin ml-2 shrink-0" aria-label="Searching" />
+          )}
           {localQuery && (
             <button
               onClick={() => {
+                if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
                 setLocalQuery('');
                 setSearchQuery('');
               }}

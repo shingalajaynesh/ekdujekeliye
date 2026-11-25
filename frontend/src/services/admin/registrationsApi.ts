@@ -19,6 +19,7 @@ export interface GetSubmissionsParams {
   startDate?: string;
   endDate?: string;
   _t?: number;
+  signal?: AbortSignal;
 }
 
 export const registrationsApi = {
@@ -43,7 +44,10 @@ export const registrationsApi = {
     if (params._t) query.append('_t', String(params._t));
 
     const queryString = query.toString();
-    return apiClient<SubmissionsResponse>(`/api/submissions${queryString ? `?${queryString}` : ''}`, { skipCache: true });
+    return apiClient<SubmissionsResponse>(`/api/submissions${queryString ? `?${queryString}` : ''}`, {
+      skipCache: true,
+      signal: params.signal
+    });
   },
 
   async getDuplicates(): Promise<DuplicateGroup[]> {
