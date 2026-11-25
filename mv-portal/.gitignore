@@ -1,0 +1,12 @@
+node_modules/
+.env
+.env.*
+!.env.example
+.next/
+out/
+dist/
+*.local.json
+*.log
+!backend/assets/riders/
+!backend/assets/riders/*.pdf
+!backend/assets/riders/*.PDF
