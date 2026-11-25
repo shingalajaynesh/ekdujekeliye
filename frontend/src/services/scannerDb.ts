@@ -14,6 +14,8 @@ export interface OfflineScan {
   passId: string;
   eventId: string;
   deviceId: string;
+  stationNumber?: number | null;
+  gate?: string | null;
   deviceSequence: number;
   scannedAtDevice: string;
   syncStatus: 'PENDING' | 'SYNCED' | 'CONFLICT';
@@ -56,6 +58,7 @@ export interface PreparedEventData {
     publicKeySpkiBase64: string;
   };
   revokedPassIds: string[];
+  admittedPassIds?: string[];
   roster?: Record<string, {
     passId: string;
     inquiryId?: string;
@@ -322,6 +325,36 @@ export async function clearOfflineScansForEvent(eventId: string, beforeTimestamp
             }
           }
           store.delete(item.scanLocalId);
+        }
+      };
+
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  } catch (_) {}
+}
+
+/**
+ * Reconcile non-pending local offline_scans against server's currently admitted pass IDs.
+ * Removes stale SYNCED/CONFLICT entries if a pass was individually unmarked/removed without a full reset.
+ */
+export async function reconcileOfflineScansWithServer(eventId: string, activeAdmittedPassIds: string[]): Promise<void> {
+  if (!eventId) return;
+  const activeSet = new Set(activeAdmittedPassIds.map((id) => String(id).toUpperCase()));
+  try {
+    const db = await getDb();
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction('offline_scans', 'readwrite');
+      const store = tx.objectStore('offline_scans');
+      const req = store.getAll();
+
+      req.onsuccess = () => {
+        const all: OfflineScan[] = req.result || [];
+        for (const item of all) {
+          if (item.eventId !== eventId || item.syncStatus === 'PENDING') continue;
+          if (!activeSet.has(String(item.passId || '').toUpperCase())) {
+            store.delete(item.scanLocalId);
+          }
         }
       };
 

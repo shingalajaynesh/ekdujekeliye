@@ -5,7 +5,10 @@ import { Registration } from '../../models/Registration.js';
 import { Event } from '../../models/Event.js';
 import { Payment } from '../../models/Payment.js';
 import { Pass } from '../../models/Pass.js';
+import { ScanRecord } from '../../models/ScanRecord.js';
+import { ScannerStation } from '../../models/ScannerStation.js';
 import { VipLink } from '../../models/VipLink.js';
+import { invalidateLiveAttendanceStatsCache } from '../scanner/scanner.controller.js';
 import { MediaArchive } from '../../models/MediaArchive.js';
 import { eventService } from '../events/event.service.js';
 import { getNextSequence } from '../../models/Counter.js';
@@ -492,6 +495,42 @@ export const markAttendance = async (req, res) => {
       { $set: { attendance: resolvedAttendance, attendanceMarkedAt: markedAt } },
       { returnDocument: 'after' }
     );
+
+    if (resolvedAttendance === 'unmarked') {
+      const existingPasses = await Pass.find({ inquiryId: sub.inquiryId, firstScannedAt: { $ne: null } }).lean();
+      if (existingPasses.length > 0) {
+        const priorAcceptedScans = await ScanRecord.find({
+          inquiryId: sub.inquiryId,
+          result: 'ACCEPTED',
+          stationNumber: { $ne: null }
+        }).select('eventId stationNumber').lean();
+
+        await Pass.updateMany(
+          { inquiryId: sub.inquiryId },
+          {
+            $set: { firstScannedAt: null, lastScannedAt: null, scanCount: 0 },
+            $unset: { firstScannedBy: '' }
+          }
+        );
+        await ScanRecord.deleteMany({ inquiryId: sub.inquiryId });
+
+        const decrementedStations = new Set();
+        for (const p of existingPasses) {
+          const stNum = p.firstScannedBy?.stationNumber || priorAcceptedScans.find((s) => s.stationNumber)?.stationNumber;
+          if (stNum && p.eventId) {
+            const key = `${p.eventId}:${stNum}`;
+            if (!decrementedStations.has(key)) {
+              decrementedStations.add(key);
+              await ScannerStation.updateOne(
+                { eventId: p.eventId, stationNumber: Number(stNum), admittedCount: { $gt: 0 } },
+                { $inc: { admittedCount: -1 } }
+              ).catch(() => {});
+            }
+          }
+        }
+      }
+    }
+    invalidateLiveAttendanceStatsCache(sub.programId);
     clearSubmissionsCache();
 
     res.json({ success: true, attendance: updated?.attendance || resolvedAttendance, markedAt });

@@ -117,6 +117,7 @@ export const ScannerManagementPage: React.FC = () => {
       ));
 
   const [stations, setStations] = useState<ScannerStationData[]>([]);
+  const [eventPresentCount, setEventPresentCount] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
   const [liveFeed, setLiveFeed] = useState<LiveFeedItem[]>([]);
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -231,22 +232,34 @@ export const ScannerManagementPage: React.FC = () => {
     setBatchCount(isMegaEvent ? '40' : '4');
   }, [activeEventId, isMegaEvent]);
 
-  // Load Station Fleet
+  // Load Station Fleet & Authoritative Event Attendance Count
   const loadFleet = useCallback(async () => {
     if (!activeEventId) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/api/admin/scanner/stations?eventId=${encodeURIComponent(activeEventId)}`, {
-        headers: getFleetAuthHeaders(),
-        credentials: 'include'
-      });
+      const [stationsRes, statsRes] = await Promise.all([
+        fetch(`${API_BASE_URL}/api/admin/scanner/stations?eventId=${encodeURIComponent(activeEventId)}`, {
+          headers: getFleetAuthHeaders(),
+          credentials: 'include'
+        }),
+        fetch(`${API_BASE_URL}/api/admin/scanner/stats?eventId=${encodeURIComponent(activeEventId)}`, {
+          headers: getFleetAuthHeaders(),
+          credentials: 'include'
+        }).catch(() => null)
+      ]);
 
-      if (res.ok) {
-        const data = await res.json();
+      if (stationsRes.ok) {
+        const data = await stationsRes.json();
         if (data.stations) {
           setStations(data.stations);
         }
         if (data.eventConfig) {
           setEventConfig(data.eventConfig);
+        }
+      }
+      if (statsRes && statsRes.ok) {
+        const stData = await statsRes.json();
+        if (typeof stData.presentCount === 'number') {
+          setEventPresentCount(stData.presentCount);
         }
       }
     } catch (err) {
@@ -771,7 +784,7 @@ export const ScannerManagementPage: React.FC = () => {
             Total Attendees Admitted
           </span>
           <div className="text-2xl sm:text-3xl font-black font-mono text-stone-900">
-            {totalAdmittedAll.toLocaleString('en-IN')}
+            {Math.max(totalAdmittedAll, eventPresentCount).toLocaleString('en-IN')}
           </div>
           <span className="text-[11px] text-emerald-700 font-bold flex items-center gap-1">
             <CheckCircleIcon className="w-3.5 h-3.5" />

@@ -20,6 +20,9 @@ interface UseScanProcessorProps {
   deviceId: string;
   selectedGate?: string;
   stationNumber?: number | null;
+  allowedTiers?: string[];
+  stationQuota?: number;
+  stationAdmittedCount?: number;
   isOnline: boolean;
   currentProgram?: Program;
   preparedEvent: PreparedEventData | null;
@@ -31,11 +34,94 @@ interface UseScanProcessorProps {
   resetNonce?: number;
 }
 
+function isOfflineCategoryAndGateAllowed(
+  rosterItem: NonNullable<PreparedEventData['roster']>[string] | undefined,
+  allowedTiers: string[] | undefined,
+  selectedGate: string | undefined,
+  preparedEvent: PreparedEventData | null
+): { allowed: boolean; message?: string } {
+  const hasTierRestriction = Boolean(
+    allowedTiers &&
+    allowedTiers.length > 0 &&
+    !allowedTiers.some((t) => String(t).toUpperCase().trim() === 'ALL')
+  );
+
+  if (hasTierRestriction) {
+    if (!rosterItem) {
+      return {
+        allowed: false,
+        message: 'Pass category could not be verified offline for this restricted scanner station.'
+      };
+    }
+
+    const normAllowed = (allowedTiers || []).map((t) => String(t).toUpperCase().trim());
+    const tier = String(rosterItem.tierCode || '').toUpperCase().trim();
+    const zone = String(rosterItem.zoneName || rosterItem.zoneId || '').toUpperCase().trim();
+    const zoneIdUpper = String(rosterItem.zoneId || '').toUpperCase().trim();
+    const regIsVip = Boolean(rosterItem.isVip);
+    const categories = preparedEvent?.eventConfig?.categories || [];
+    const matchedCat = categories.find(
+      (c) =>
+        (zoneIdUpper && String(c.zoneId || c.id || '').toUpperCase() === zoneIdUpper) ||
+        (tier && String(c.id || '').toUpperCase() === tier) ||
+        (zone && String(c.name || '').toUpperCase() === zone)
+    );
+    const matchedCatId = matchedCat ? String(matchedCat.id || '').toUpperCase() : '';
+    const matchedZoneId = matchedCat ? String(matchedCat.zoneId || '').toUpperCase() : '';
+
+    const tierOk = normAllowed.some((allowed) => {
+      if (allowed === 'ALL') return true;
+      if (tier && (tier === allowed || (allowed === 'VIP' && tier === 'VVIP'))) return true;
+      if (matchedCatId && matchedCatId === allowed) return true;
+      if (zoneIdUpper && zoneIdUpper === allowed) return true;
+      if (matchedZoneId && matchedZoneId === allowed) return true;
+      if (zone && zone.includes(allowed)) return true;
+      if (allowed === 'FL' && zone.includes('FOREVER')) return true;
+      if (allowed === 'BL' && zone.includes('BELOVED')) return true;
+      if (allowed === 'PL' && zone.includes('PURE')) return true;
+      if (allowed === 'HB' && zone.includes('HEARTBEAT')) return true;
+      if (allowed === 'WH' && zone.includes('WARM')) return true;
+      if (allowed === 'VVIP' && (regIsVip || rosterItem.freeSeatType === 'VVIP' || rosterItem.vipCategory === 'VVIP')) return true;
+      if (allowed === 'VIP' && regIsVip) return true;
+      return false;
+    });
+
+    if (!tierOk) {
+      const catLabel = rosterItem.zoneName || rosterItem.tierCode || 'Other Category';
+      return {
+        allowed: false,
+        message: rosterItem.gate
+          ? `WRONG GATE! This pass is for "${catLabel}". Please direct couple to ${rosterItem.gate}.`
+          : `CATEGORY MISMATCH! This scanner only accepts selected categories; pass is for "${catLabel}".`
+      };
+    }
+  } else if (
+    selectedGate &&
+    selectedGate !== 'All Gates' &&
+    rosterItem?.gate &&
+    rosterItem.gate !== 'All Gates'
+  ) {
+    const cleanTarget = rosterItem.gate.toLowerCase();
+    const cleanSelected = selectedGate.toLowerCase();
+    if (!cleanTarget.includes(cleanSelected) && !cleanSelected.includes(cleanTarget)) {
+      return {
+        allowed: false,
+        message: `WRONG GATE! Pass belongs to ${rosterItem.gate}, scanned at ${selectedGate}.`
+      };
+    }
+  }
+
+  return { allowed: true };
+}
+
 export function useScanProcessor({
   activeEventId,
   deviceId,
   selectedGate,
   stationNumber,
+  allowedTiers,
+  stationQuota,
+  stationAdmittedCount,
   isOnline,
   currentProgram,
   preparedEvent,
@@ -67,6 +153,16 @@ export function useScanProcessor({
     sequenceRef.current = 1;
     setLatestResult(null);
   }, [resetNonce]);
+
+  // Keep in-memory cross-gate blacklist reconciled with authoritative server admittedPassIds on prep refresh
+  useEffect(() => {
+    if (!preparedEvent) return;
+    if (Array.isArray(preparedEvent.admittedPassIds)) {
+      admittedPassesSetRef.current = new Set(
+        preparedEvent.admittedPassIds.map((pid) => String(pid).toUpperCase())
+      );
+    }
+  }, [preparedEvent]);
 
   // Auto-dismiss feedback timer (3.6s)
   useEffect(() => {
@@ -454,6 +550,57 @@ export function useScanProcessor({
       return;
     }
 
+    if (stationQuota && stationQuota > 0 && (stationAdmittedCount ?? 0) >= stationQuota) {
+      playScanFeedback('INVALID');
+      setLatestResult({
+        type: 'QUOTA_EXCEEDED',
+        title: 'SCANNER QUOTA REACHED',
+        message: `Scanner limit (${stationQuota}/${stationQuota}) reached. Direct attendee to adjacent gate.`,
+        passId: payload.passId,
+        inquiryId: rosterItem?.inquiryId,
+        coupleName: rosterItem?.coupleName,
+        couplePhoto: rosterItem?.couplePhoto,
+        stationNumber: stationNumber ?? null,
+        stationGate: selectedGate || null,
+        stationQuota,
+        stationAdmittedCount: stationAdmittedCount ?? 0,
+        scannedByDevice: deviceId,
+        scannedByOperator: 'Gate Staff (Offline)',
+        timestamp: new Date().toLocaleTimeString()
+      });
+      return;
+    }
+
+    const restrictionCheck = isOfflineCategoryAndGateAllowed(
+      rosterItem,
+      allowedTiers,
+      selectedGate,
+      preparedEvent
+    );
+    if (!restrictionCheck.allowed) {
+      playScanFeedback('INVALID');
+      setLatestResult({
+        type: 'TIER_MISMATCH',
+        title: 'WRONG GATE / TIER MISMATCH',
+        message: restrictionCheck.message || 'This pass category is not permitted on this scanner.',
+        passId: payload.passId,
+        inquiryId: rosterItem?.inquiryId,
+        coupleName: rosterItem?.coupleName,
+        couplePhoto: rosterItem?.couplePhoto,
+        isVip: rosterItem?.isVip,
+        attendeeTier: rosterItem?.zoneName || rosterItem?.tierCode || 'General',
+        assignedGate: rosterItem?.gate || undefined,
+        stationGate: selectedGate || undefined,
+        stationNumber: stationNumber ?? null,
+        gate: rosterItem?.gate || undefined,
+        phoneNumber: rosterItem?.phoneNumber,
+        scannedByDevice: deviceId,
+        scannedByOperator: 'Gate Staff (Offline)',
+        timestamp: new Date().toLocaleTimeString()
+      });
+      return;
+    }
+
     const currentSeq = sequenceRef.current++;
     const newScan: OfflineScan = {
       scanLocalId: existingScanLocalId || `SCN-${deviceId}-${Date.now()}`,
@@ -461,6 +608,8 @@ export function useScanProcessor({
       passId: payload.passId,
       eventId: activeEventId,
       deviceId,
+      stationNumber: stationNumber ?? null,
+      gate: selectedGate || null,
       deviceSequence: currentSeq,
       scannedAtDevice: new Date().toISOString(),
       syncStatus: 'PENDING',
@@ -498,7 +647,7 @@ export function useScanProcessor({
     if (onPassAdmitted) {
       onPassAdmitted(undefined, offlineValidResult);
     }
-  }, [activeEventId, currentProgram?.name, deviceId, preparedEvent, refreshLocalStats, recordAdmittedPass, onPassAdmitted]);
+  }, [activeEventId, allowedTiers, currentProgram?.name, deviceId, onPassAdmitted, preparedEvent, recordAdmittedPass, refreshLocalStats, selectedGate, stationAdmittedCount, stationNumber, stationQuota]);
 
   const handleQrDetected = useCallback(async (rawQrToken: string) => {
     const scanLocalId = `SCN-${deviceId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;

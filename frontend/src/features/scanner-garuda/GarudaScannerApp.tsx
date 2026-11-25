@@ -6,7 +6,7 @@ import { API_BASE_URL } from '../../config';
 import { useScannerCamera } from '../admin/scanner/hooks/useScannerCamera';
 import { useScanProcessor } from '../admin/scanner/hooks/useScanProcessor';
 import { useScannerStats } from '../admin/scanner/hooks/useScannerStats';
-import { useRecentAdmissions } from '../admin/scanner/hooks/useRecentAdmissions';
+import { useRecentAdmissions, clearStoredRecentAdmissions } from '../admin/scanner/hooks/useRecentAdmissions';
 import { CameraViewport } from '../admin/scanner/components/CameraViewport';
 import { ScanResultCard } from '../admin/scanner/components/ScanResultCard';
 import { ExpandedPhotoModal } from '../admin/scanner/components/ExpandedPhotoModal';
@@ -67,7 +67,17 @@ export const GarudaScannerApp: React.FC = () => {
     return null;
   });
 
-  const [currentStation, setCurrentStation] = useState<ScannerStationData | null>(null);
+  const [currentStation, setCurrentStation] = useState<ScannerStationData | null>(() => {
+    if (typeof window !== 'undefined' && activeEventId) {
+      try {
+        const cached = localStorage.getItem(`edkl_garuda_station_data_${activeEventId}`);
+        return cached ? JSON.parse(cached) : null;
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  });
   const [operatorName, setOperatorName] = useState<string>(() => {
     if (typeof window !== 'undefined') {
       return localStorage.getItem('edkl_garuda_operator_name') || '';
@@ -111,6 +121,9 @@ export const GarudaScannerApp: React.FC = () => {
           const found = data.stations.find((s: ScannerStationData) => s.stationNumber === stationNumber);
           if (found) {
             setCurrentStation(found);
+            try {
+              localStorage.setItem(`edkl_garuda_station_data_${activeEventId}`, JSON.stringify(found));
+            } catch (_) {}
             if (found.operatorName && !operatorName) setOperatorName(found.operatorName);
             if (found.operatorPhone && !operatorPhone) setOperatorPhone(found.operatorPhone);
           }
@@ -182,6 +195,9 @@ export const GarudaScannerApp: React.FC = () => {
 
       setStationNumber(stNum);
       setCurrentStation(data.station);
+      try {
+        localStorage.setItem(`edkl_garuda_station_data_${activeEventId}`, JSON.stringify(data.station));
+      } catch (_) {}
       if (data.station?.operatorName) setOperatorName(data.station.operatorName);
       if (data.station?.operatorPhone) setOperatorPhone(data.station.operatorPhone);
     } catch (err: any) {
@@ -195,8 +211,11 @@ export const GarudaScannerApp: React.FC = () => {
     if (confirm('Disconnect from this station and return to login?')) {
       setStationNumber(null);
       setCurrentStation(null);
+      setLiveAdmittedCount(0);
+      clearStoredRecentAdmissions(activeEventId);
       if (typeof window !== 'undefined') {
         localStorage.removeItem('edkl_garuda_station');
+        if (activeEventId) localStorage.removeItem(`edkl_garuda_station_data_${activeEventId}`);
         localStorage.removeItem('edkl_garuda_token');
         localStorage.removeItem('edkl_karna_token');
         sessionStorage.removeItem('staffPassword');
@@ -219,7 +238,10 @@ export const GarudaScannerApp: React.FC = () => {
     setServerStats,
     handlePrepareOffline,
     handleSyncScans
-  } = useScannerStats(activeEventId, Boolean(stationNumber));
+  } = useScannerStats(activeEventId, Boolean(stationNumber), {
+    stationNumber,
+    gate: currentStation?.gate || null
+  });
 
   // Real-Time Station Admitted Counter State (Resets accurately when Super Admin resets station)
   const [liveAdmittedCount, setLiveAdmittedCount] = useState<number>(0);
@@ -233,7 +255,7 @@ export const GarudaScannerApp: React.FC = () => {
     }
   }, [currentStation]);
 
-  // Refresh station counters immediately whenever Krishna Admin triggers a reset
+  // Refresh station counters immediately whenever Krishna Admin triggers a reset or server attendance changes
   useEffect(() => {
     if (resetNonce > 0) {
       setLiveAdmittedCount(0);
@@ -241,6 +263,12 @@ export const GarudaScannerApp: React.FC = () => {
       loadStationDetails();
     }
   }, [resetNonce, loadStationDetails]);
+
+  useEffect(() => {
+    if (isOnline && stationNumber) {
+      loadStationDetails();
+    }
+  }, [isOnline, stationNumber, pendingCount, serverStats?.presentCount, loadStationDetails]);
 
   // Scoped & Server-Synced Recent Gate Admissions List (Online + Offline, Auto-Clears on Reset)
   const { recentScans, prependAdmission } = useRecentAdmissions({
@@ -256,14 +284,21 @@ export const GarudaScannerApp: React.FC = () => {
   const handlePassAdmitted = useCallback((newCount?: number, result?: ScanDisplayResult) => {
     setLiveAdmittedCount((prev) => {
       const updated = typeof newCount === 'number' && newCount > prev ? newCount : prev + 1;
-      setCurrentStation((st) => (st ? { ...st, admittedCount: updated } : null));
+      setCurrentStation((st) => {
+        if (!st) return null;
+        const nextSt = { ...st, admittedCount: updated };
+        try {
+          if (activeEventId) localStorage.setItem(`edkl_garuda_station_data_${activeEventId}`, JSON.stringify(nextSt));
+        } catch (_) {}
+        return nextSt;
+      });
       return updated;
     });
 
     if (result) {
       prependAdmission(result);
     }
-  }, [prependAdmission]);
+  }, [activeEventId, prependAdmission]);
 
   // Scan Processing Engine Hook
   const {
@@ -283,6 +318,9 @@ export const GarudaScannerApp: React.FC = () => {
     deviceId: `GARUDA-${stationNumber ? String(stationNumber).padStart(2, '0') : 'INIT'}-${operatorPhone || 'SEC'}`,
     selectedGate: currentStation?.gate || 'All Gates',
     stationNumber,
+    allowedTiers: currentStation?.allowedTiers,
+    stationQuota: currentStation?.quota,
+    stationAdmittedCount: liveAdmittedCount,
     isOnline,
     preparedEvent,
     refreshLocalStats,

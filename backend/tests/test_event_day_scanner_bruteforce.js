@@ -17,6 +17,7 @@ import {
   getScannerLiveFeed,
   getStationAccessToken
 } from '../src/modules/scanner/scanner.controller.js';
+import { markAttendance } from '../src/modules/registrations/admin-registration.controller.js';
 import { qrPassService, canonicalStringify } from '../src/modules/passes/qrPass.service.js';
 import { eventService } from '../src/modules/events/event.service.js';
 import { Event } from '../src/models/Event.js';
@@ -127,7 +128,7 @@ async function runBruteForceSuite() {
     console.log('[Batch 1] Guard auth, station setup & dynamic eventConfig...');
     const s1Res = createMockRes();
     await createScannerStation(createMockReq({
-      body: { eventId: dec06.id, stationNumber: 1, name: 'Main Desk 01', gate: '', allowedTiers: ['ALL'], quota: 0, operatorPhone: '9800000001', pin: '1111' }
+      body: { eventId: dec06.id, stationNumber: 1, name: 'Main Desk 01', gate: '', allowedTiers: ['ALL'], quota: 0, operatorName: 'Guard Mahesh', operatorPhone: '9800000001', pin: '1111' }
     }), s1Res);
     assert.strictEqual(s1Res.statusCode, 200);
     assert.strictEqual(s1Res.data.station.gate, 'All Gates');
@@ -595,19 +596,45 @@ async function runBruteForceSuite() {
       }))
     ];
 
+    const stBeforeSync = await ScannerStation.findOne({ eventId: dec06.id, stationNumber: 1 }).lean();
     const syncStart = Date.now();
     const syncRes1 = createMockRes();
-    await handleOfflineSync(createMockReq({ body: { deviceId: 'OFF-DEVICE-MIX', eventId: dec06.id, scans: offlineBatch } }), syncRes1);
+    await handleOfflineSync(
+      createMockReq({
+        body: { deviceId: 'GARUDA-01-9900112201', eventId: dec06.id, stationNumber: 1, scans: offlineBatch }
+      }),
+      syncRes1
+    );
     const syncMs = Date.now() - syncStart;
     assert.strictEqual(syncRes1.statusCode, 200);
     assert.strictEqual(syncRes1.data.results.filter(r => r.result === 'ACCEPTED').length, 100);
     assert.strictEqual(syncRes1.data.results.filter(r => r.result === 'CONFLICT').length, 20);
+    assert.ok(syncRes1.data.liveStats && syncRes1.data.liveStats.presentCount >= 100, 'Offline sync must return refreshed liveStats');
+
+    const stAfterSync = await ScannerStation.findOne({ eventId: dec06.id, stationNumber: 1 }).lean();
+    assert.strictEqual(stAfterSync.admittedCount, stBeforeSync.admittedCount + 100, 'Offline sync must increment station admittedCount by 100');
+    assert.strictEqual(stAfterSync.duplicateCount, stBeforeSync.duplicateCount + 20, 'Offline sync must increment station duplicateCount by 20');
+    const syncedScanDoc = await ScanRecord.findOne({ scanLocalId: 'OFF-A-0' }).lean();
+    assert.strictEqual(Number(syncedScanDoc.stationNumber), 1, 'Offline ScanRecord must preserve stationNumber');
+    assert.strictEqual(syncedScanDoc.operatorName, 'Guard Mahesh', 'Offline ScanRecord must attribute guard operatorName');
+    assert.strictEqual(syncedScanDoc.operatorPhone, '9800000001', 'Offline ScanRecord must attribute guard operatorPhone');
+    assert.strictEqual(syncedScanDoc.gate, 'All Gates', 'Offline ScanRecord must preserve station gate');
 
     // Replay exact same batch -> 100% idempotent ALREADY_SYNCED
     const syncResReplay = createMockRes();
-    await handleOfflineSync(createMockReq({ body: { deviceId: 'OFF-DEVICE-MIX', eventId: dec06.id, scans: offlineBatch } }), syncResReplay);
+    await handleOfflineSync(
+      createMockReq({
+        body: { deviceId: 'GARUDA-01-9900112201', eventId: dec06.id, stationNumber: 1, scans: offlineBatch }
+      }),
+      syncResReplay
+    );
     assert.strictEqual(syncResReplay.data.results.filter(r => r.status === 'ALREADY_SYNCED').length, 120);
-    console.log(`  ✓ Batch 7 passed (prepareOffline: ${prepMs}ms, 120-scan sync: ${syncMs}ms, 100% replay idempotency)`);
+
+    // Prepare refresh must now list admittedPassIds cleanly
+    const postSyncPrep = createMockRes();
+    await prepareOfflineEvent(createMockReq({ body: { eventId: dec06.id } }), postSyncPrep);
+    assert.ok(Array.isArray(postSyncPrep.data.admittedPassIds) && postSyncPrep.data.admittedPassIds.length >= 100, 'Prepare must include admittedPassIds');
+    console.log(`  ✓ Batch 7 passed (prepareOffline: ${prepMs}ms, 120-scan sync: ${syncMs}ms, station attribution + replay idempotency)`);
 
     // =========================================================================
     // BATCH 8: Telemetry Endpoints + Scoped Event Reset Isolation
@@ -724,8 +751,9 @@ async function runBruteForceSuite() {
     await handleOfflineSync(
       createMockReq({
         body: {
-          deviceId: 'OFF-ROTATED-DEV',
+          deviceId: 'GARUDA-01-9900112201',
           eventId: dec06.id,
+          stationNumber: 1,
           scans: [{
             scanLocalId: 'ROT-OFF-1',
             qrToken: rotatedQrToken,
@@ -741,7 +769,20 @@ async function runBruteForceSuite() {
     assert.strictEqual(rotSyncRes.data.results?.[0]?.result, 'ACCEPTED', 'Offline sync must accept rotated-key pass via DB qrToken fallback');
     const verifiedRotReg = await Registration.findById(rotatedReg._id).lean();
     assert.strictEqual(verifiedRotReg.attendance, 'present', 'Registration attendance must be marked present after rotated-key offline sync');
-    console.log('  ✓ Batch 9 passed (rotated ephemeral key offline tokenHash + alias eventId + offline sync)');
+
+    // Individual attendance unmark (without full Krishna reset) must release pass & clear live feed/station counter
+    const stBeforeUnmark = await ScannerStation.findOne({ eventId: dec06.id, stationNumber: 1 }).lean();
+    const unmarkRes = createMockRes();
+    await markAttendance(createMockReq({ params: { inquiryId: rotatedReg.inquiryId }, body: { attendance: 'unmarked' } }), unmarkRes);
+    assert.strictEqual(unmarkRes.statusCode, 200);
+    const passAfterUnmark = await Pass.findOne({ passId: rotatedPassId }).lean();
+    assert.strictEqual(passAfterUnmark.firstScannedAt, null, 'Unmarking individual attendance must clear Pass.firstScannedAt');
+    const stAfterUnmark = await ScannerStation.findOne({ eventId: dec06.id, stationNumber: 1 }).lean();
+    assert.strictEqual(stAfterUnmark.admittedCount, Math.max(0, stBeforeUnmark.admittedCount - 1), 'Unmarking must decrement station admittedCount');
+    const feedAfterUnmark = createMockRes();
+    await getScannerLiveFeed(createMockReq({ query: { eventId: dec06.id } }), feedAfterUnmark);
+    assert.ok(!feedAfterUnmark.data.feed.some((x) => x.passId === rotatedPassId), 'Unmarked pass must vanish from recent feed without full reset');
+    console.log('  ✓ Batch 9 passed (rotated ephemeral key offline tokenHash + offline sync + individual unmark cleanup)');
 
     console.log('\n===============================================================');
     console.log('ALL 9 BRUTE-FORCE EVENT-DAY SCANNER SUITES PASSED SUCCESSFULLY!');

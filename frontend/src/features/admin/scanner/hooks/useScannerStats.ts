@@ -11,6 +11,7 @@ import {
   markScansSynced,
   getLocalScanStats,
   clearOfflineScansForEvent,
+  reconcileOfflineScansWithServer,
   PreparedEventData
 } from '../../../../services/scannerDb';
 import { canUseOfflineCrypto, computeSha256Hex } from '../../../../services/offlineCrypto';
@@ -18,7 +19,11 @@ import { ServerGateStats } from '../types';
 import { formatToDDMMYYYY } from '../../../../utils/dateFormat';
 import { getScannerAuthHeader, isSlowMobileConnection } from '../utils/scannerAuth';
 
-export function useScannerStats(activeEventId: string, isAuthenticated = true) {
+export function useScannerStats(
+  activeEventId: string,
+  isAuthenticated = true,
+  stationInfo?: { stationNumber?: number | null; gate?: string | null }
+) {
   const [deviceId, setDeviceId] = useState<string>('EDKL-GATE-INIT');
   const [isOnline, setIsOnline] = useState<boolean>(true);
   const [preparedEvent, setPreparedEvent] = useState<PreparedEventData | null>(null);
@@ -78,6 +83,8 @@ export function useScannerStats(activeEventId: string, isAuthenticated = true) {
 
   const statsAbortRef = useRef<AbortController | null>(null);
   const autoPrepAttemptedRef = useRef<Set<string>>(new Set());
+  const prevPresentCountRef = useRef<number | null>(null);
+  const [presentDropVersion, setPresentDropVersion] = useState<number>(0);
 
   // Server Stats Polling (Abort-safe & network-adaptive so E/2G bandwidth stays free for /scan)
   const fetchServerStats = useCallback(async () => {
@@ -99,6 +106,16 @@ export function useScannerStats(activeEventId: string, isAuthenticated = true) {
       if (res.ok) {
         const data: ServerGateStats = await res.json();
         setServerStats(data);
+        if (
+          prevPresentCountRef.current !== null &&
+          typeof data.presentCount === 'number' &&
+          data.presentCount < prevPresentCountRef.current
+        ) {
+          setPresentDropVersion((v) => v + 1);
+        }
+        if (typeof data.presentCount === 'number') {
+          prevPresentCountRef.current = data.presentCount;
+        }
         if (data.lastResetAt && activeEventId && typeof window !== 'undefined') {
           const ackKey = `edkl_scanner_reset_ack_${activeEventId}`;
           const lastAck = localStorage.getItem(ackKey);
@@ -187,7 +204,11 @@ export function useScannerStats(activeEventId: string, isAuthenticated = true) {
       }
 
       await savePreparedEvent(data);
+      if (Array.isArray(data.admittedPassIds)) {
+        await reconcileOfflineScansWithServer(activeEventId, data.admittedPassIds);
+      }
       setPreparedEvent(data);
+      await refreshLocalStats();
       if (!isSilent) {
         setPrepSuccessMessage(`Offline ready for ${data.eventName} (${formatToDDMMYYYY(data.eventDate)})`);
         toast.success(`Offline database ready for ${data.eventName}!`);
@@ -202,9 +223,9 @@ export function useScannerStats(activeEventId: string, isAuthenticated = true) {
         setIsPrepping(false);
       }
     }
-  }, [activeEventId, isOnline]);
+  }, [activeEventId, isOnline, refreshLocalStats]);
 
-  // Auto-prepare & refresh offline cryptographic keys & roster when unlocked, stale (> 15m), rotated, or grown
+  // Auto-prepare & refresh offline cryptographic keys & roster when unlocked, stale (> 15m), rotated, changed, or reduced
   useEffect(() => {
     if (!isOnline || !activeEventId || !isAuthenticated) return;
     const authHeader = getScannerAuthHeader();
@@ -224,13 +245,13 @@ export function useScannerStats(activeEventId: string, isAuthenticated = true) {
         serverStats.qrKeyFingerprint !== cachedKeyFingerprint
       );
       const cachedRosterCount = existing?.roster ? Object.keys(existing.roster).length : 0;
-      const rosterGrew = Boolean(
+      const rosterChanged = Boolean(
         typeof serverStats?.totalConfirmed === 'number' &&
-        serverStats.totalConfirmed > cachedRosterCount
+        serverStats.totalConfirmed !== cachedRosterCount
       );
-      const attemptKey = `${activeEventId}:${serverStats?.qrKeyFingerprint || 'init'}:${serverStats?.totalConfirmed ?? 0}`;
+      const attemptKey = `${activeEventId}:${serverStats?.qrKeyFingerprint || 'init'}:${serverStats?.totalConfirmed ?? 0}:d${presentDropVersion}`;
 
-      if ((!isFresh || serverKeyRotated || rosterGrew) && !autoPrepAttemptedRef.current.has(attemptKey)) {
+      if ((!isFresh || serverKeyRotated || rosterChanged || presentDropVersion > 0) && !autoPrepAttemptedRef.current.has(attemptKey)) {
         autoPrepAttemptedRef.current.add(attemptKey);
         await handlePrepareOffline(true);
       }
@@ -240,7 +261,7 @@ export function useScannerStats(activeEventId: string, isAuthenticated = true) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [activeEventId, isOnline, isAuthenticated, serverStats?.qrKeyFingerprint, serverStats?.totalConfirmed, handlePrepareOffline]);
+  }, [activeEventId, isOnline, isAuthenticated, serverStats?.qrKeyFingerprint, serverStats?.totalConfirmed, presentDropVersion, handlePrepareOffline]);
 
   // Synchronize Offline Batches to MongoDB
   const handleSyncScans = useCallback(async (silent: unknown = false) => {
@@ -270,6 +291,8 @@ export function useScannerStats(activeEventId: string, isAuthenticated = true) {
         body: JSON.stringify({
           deviceId,
           eventId: activeEventId,
+          stationNumber: stationInfo?.stationNumber ?? undefined,
+          gate: stationInfo?.gate || undefined,
           scans: pendingScans
         })
       });
@@ -279,6 +302,9 @@ export function useScannerStats(activeEventId: string, isAuthenticated = true) {
       const data = await res.json();
       if (data.results && Array.isArray(data.results)) {
         await markScansSynced(data.results);
+      }
+      if (data.liveStats) {
+        setServerStats(data.liveStats);
       }
 
       await refreshLocalStats();
@@ -293,7 +319,7 @@ export function useScannerStats(activeEventId: string, isAuthenticated = true) {
     } finally {
       setIsSyncing(false);
     }
-  }, [isOnline, activeEventId, isSyncing, deviceId, refreshLocalStats, fetchServerStats]);
+  }, [isOnline, activeEventId, isSyncing, deviceId, stationInfo?.stationNumber, stationInfo?.gate, refreshLocalStats, fetchServerStats]);
 
   // Auto-sync pending offline scans in background when online
   useEffect(() => {

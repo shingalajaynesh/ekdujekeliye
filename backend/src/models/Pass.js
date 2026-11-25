@@ -50,6 +50,7 @@ const PassSchema = new mongoose.Schema({
   },
   firstScannedBy: {
     deviceId: { type: String },
+    stationNumber: { type: Number, default: null },
     operatorUserId: { type: String },
     gate: { type: String },
     override: { type: Boolean, default: false },
