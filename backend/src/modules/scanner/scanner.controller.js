@@ -361,6 +361,12 @@ export async function getEventLiveAttendanceStats(eventId) {
   const qrKeyFingerprint = pubKeyInfo?.publicKeySpkiBase64
     ? crypto.createHash('sha256').update(pubKeyInfo.publicKeySpkiBase64).digest('hex').slice(0, 16)
     : '';
+  const activeEventDoc = await Event.findOne({
+    $or: [{ id: eventId }, { slug: eventId }, { date: eventId }]
+  }).select('lastScannerResetAt').lean();
+  const lastResetAt = activeEventDoc?.lastScannerResetAt
+    ? new Date(activeEventDoc.lastScannerResetAt).toISOString()
+    : null;
 
   const stats = {
     eventId,
@@ -371,6 +377,7 @@ export async function getEventLiveAttendanceStats(eventId) {
     conflictScans,
     activeDeviceCount: Math.max(1, activeDevices.length),
     qrKeyFingerprint,
+    lastResetAt,
     refreshedAt: new Date().toISOString()
   };
 
@@ -1738,7 +1745,7 @@ export async function getScannerStats(req, res) {
     }
 
     const stats = await getEventLiveAttendanceStats(eventId);
-    const etag = `W/"scan-${eventId}-${stats.totalConfirmed}-${stats.presentCount}-${stats.duplicateScans}"`;
+    const etag = `W/"scan-${eventId}-${stats.totalConfirmed}-${stats.presentCount}-${stats.duplicateScans}-${stats.lastResetAt || '0'}"`;
 
     res.set('Cache-Control', 'private, max-age=5, stale-while-revalidate=15');
     res.set('ETag', etag);
@@ -1777,16 +1784,17 @@ export async function handleResetScannerAttendance(req, res) {
     });
 
     const isMega = event?.isMegaEvent || eventId.includes('mega') || eventId.includes('25oct') || eventId.includes('october') || eventId.includes('25-10') || eventId.includes('10-25') || eventId === 'seminar-surat-2026' || eventId === 'couple-seminar-25-october-2026';
+    const eventDateVariants = getDateVariants(event?.date);
     const eventIds = Array.from(new Set([
       eventId,
       event?.id,
       event?.slug,
       event?.date,
+      ...eventDateVariants,
       ...(isMega ? ['prog-25oct-mega-seminar-2026', 'couple-seminar-25-october-2026', 'seminar-surat-2026', '25-10-2026', '2026-10-25'] : [])
     ].filter(Boolean)));
 
     // 1. Reset Attendance on Registrations
-    const eventDateVariants = getDateVariants(event?.date);
     const models = getRegistrationModelsForEvent(eventId);
     let totalRegModified = 0;
     for (const model of models) {
@@ -1862,8 +1870,21 @@ export async function handleResetScannerAttendance(req, res) {
       }
     );
 
-    // 4. Invalidate Cache
+    // 3c. Persist reset timestamp so connected Admin & Garuda scanners auto-clear cached recent admissions
+    const resetAt = new Date();
+    await Event.updateMany(
+      {
+        $or: [
+          { id: { $in: eventIds } },
+          ...(event?._id ? [{ _id: event._id }] : [])
+        ]
+      },
+      { $set: { lastScannerResetAt: resetAt } }
+    );
+
+    // 4. Invalidate Cache (Stats + Event Slug Cache)
     invalidateLiveAttendanceStatsCache();
+    eventService.invalidateCache();
 
     const stats = await getEventLiveAttendanceStats(eventId);
 
@@ -1874,6 +1895,7 @@ export async function handleResetScannerAttendance(req, res) {
       passesReset: passResult.modifiedCount,
       stationsReset: stationResult.modifiedCount,
       scansDeleted: scanResult.deletedCount,
+      resetAt: resetAt.toISOString(),
       stats
     });
   } catch (err) {
@@ -2345,23 +2367,42 @@ export async function handleStationLogin(req, res) {
 // 8. Real-Time Scan Live Feed (Last 25 Scans Across All Gates)
 export async function getScannerLiveFeed(req, res) {
   try {
-    const { eventId } = req.query;
+    const { eventId, stationNumber } = req.query;
+    const requestedStation = stationNumber ? Number(stationNumber) : null;
 
     let queryFilter = {};
+    let eventResetAt = null;
     if (eventId && eventId !== 'all') {
       const event = await eventService.getEventBySlug(eventId);
+      const resetDoc = await Event.findOne({
+        $or: [
+          { id: eventId },
+          { slug: eventId },
+          { date: eventId },
+          ...(event?.id ? [{ id: event.id }] : [])
+        ]
+      }).select('lastScannerResetAt').lean();
+      if (resetDoc?.lastScannerResetAt) {
+        eventResetAt = new Date(resetDoc.lastScannerResetAt).toISOString();
+      }
       const isMega = event?.isMegaEvent || eventId.includes('mega') || eventId.includes('25oct') || eventId.includes('october') || eventId.includes('25-10') || eventId.includes('10-25') || eventId === 'seminar-surat-2026' || eventId === 'couple-seminar-25-october-2026';
       const validEventIds = Array.from(new Set([
         eventId,
         event?.id,
         event?.slug,
         event?.date,
+        ...getDateVariants(event?.date),
         ...(isMega ? ['prog-25oct-mega-seminar-2026', 'couple-seminar-25-october-2026', 'seminar-surat-2026', '25-10-2026', '2026-10-25'] : [])
       ].filter(Boolean)));
       queryFilter = { eventId: { $in: validEventIds } };
     }
 
-    const recentScans = await ScanRecord.find(queryFilter)
+    const scanQuery = { ...queryFilter };
+    if (requestedStation && !isNaN(requestedStation)) {
+      scanQuery.stationNumber = requestedStation;
+    }
+
+    const recentScans = await ScanRecord.find(scanQuery)
       .sort({ receivedAtServer: -1, createdAt: -1 })
       .limit(25)
       .lean();
@@ -2388,7 +2429,7 @@ export async function getScannerLiveFeed(req, res) {
           const fallbackRegs = await findRegistrationsByQuery(
             { inquiryId: { $in: missingInquiryIds } },
             eventId,
-            'inquiryId husbandName wifeName surname zoneName gate isVip tierCode'
+            'inquiryId husbandName wifeName surname zoneName gate isVip tierCode couplePhoto r2Media mediaProvider'
           );
           for (const r of fallbackRegs) {
             fallbackRegMap.set(r.inquiryId, r);
@@ -2420,6 +2461,7 @@ export async function getScannerLiveFeed(req, res) {
           operatorPhone,
           zoneName: reg?.zoneName || null,
           isVip: Boolean(reg?.isVip),
+          couplePhoto: resolveScannerCouplePhoto(reg),
           coupleName,
           timestamp: s.receivedAtServer || s.createdAt || s.scannedAtDevice
         };
@@ -2428,11 +2470,12 @@ export async function getScannerLiveFeed(req, res) {
 
     if (!feed || feed.length === 0) {
       // Fallback: Check Pass documents with firstScannedAt to display admitted passes
-      const passFilter = (eventId && eventId !== 'all') ? queryFilter : {};
-      const scannedPasses = await Pass.find({
-        ...passFilter,
-        firstScannedAt: { $ne: null }
-      })
+      const passFilter = {
+        ...((eventId && eventId !== 'all') ? queryFilter : {}),
+        firstScannedAt: { $ne: null },
+        ...(requestedStation && !isNaN(requestedStation) ? { 'firstScannedBy.stationNumber': requestedStation } : {})
+      };
+      const scannedPasses = await Pass.find(passFilter)
         .sort({ firstScannedAt: -1, updatedAt: -1 })
         .limit(25)
         .lean();
@@ -2445,7 +2488,7 @@ export async function getScannerLiveFeed(req, res) {
             const passRegs = await findRegistrationsByQuery(
               { inquiryId: { $in: passInquiryIds } },
               eventId,
-              'inquiryId husbandName wifeName surname zoneName gate isVip tierCode'
+              'inquiryId husbandName wifeName surname zoneName gate isVip tierCode couplePhoto r2Media mediaProvider'
             );
             for (const r of passRegs) {
               passRegMap.set(r.inquiryId, r);
@@ -2477,6 +2520,7 @@ export async function getScannerLiveFeed(req, res) {
             operatorPhone,
             zoneName: reg?.zoneName || null,
             isVip: Boolean(reg?.isVip),
+            couplePhoto: resolveScannerCouplePhoto(reg),
             coupleName,
             timestamp: p.firstScannedAt || p.updatedAt
           };
@@ -2487,6 +2531,7 @@ export async function getScannerLiveFeed(req, res) {
     return res.json({
       success: true,
       count: feed.length,
+      lastResetAt: eventResetAt,
       feed
     });
   } catch (err) {

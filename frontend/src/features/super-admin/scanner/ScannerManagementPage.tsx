@@ -22,6 +22,8 @@ import {
   ExternalLinkIcon
 } from '../../../components/Icons';
 import { ScannerPage } from '../../admin/scanner/ScannerPage';
+import { clearOfflineScansForEvent } from '../../../services/scannerDb';
+import { clearStoredRecentAdmissions } from '../../admin/scanner/hooks/useRecentAdmissions';
 
 interface LiveFeedItem {
   scanId: string;
@@ -642,6 +644,12 @@ export const ScannerManagementPage: React.FC = () => {
       toast.success(
         `Reset complete: ${data.passesReset ?? 0} passes and ${data.stationsReset ?? 0} stations reset to clean status. Registrations remain intact!`
       );
+      setLiveFeed([]);
+      clearStoredRecentAdmissions(activeEventId);
+      await clearOfflineScansForEvent(activeEventId);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('edkl:scanner-reset', { detail: { eventId: activeEventId, resetAt: data.resetAt } }));
+      }
       setShowResetModal(false);
       loadFleet();
       loadLiveFeed();

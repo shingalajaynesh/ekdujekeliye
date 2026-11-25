@@ -629,6 +629,12 @@ async function runBruteForceSuite() {
     assert.strictEqual(feedRes.statusCode, 200);
     assert.strictEqual(feedRes.data.count, 25);
 
+    const stFeedRes = createMockRes();
+    await getScannerLiveFeed(createMockReq({ query: { eventId: dec06.id, stationNumber: 1 } }), stFeedRes);
+    assert.strictEqual(stFeedRes.statusCode, 200);
+    assert.ok(stFeedRes.data.count >= 1, 'Station-filtered feed must return station #1 scans');
+    assert.ok(stFeedRes.data.feed.every((item) => Number(item.stationNumber) === 1));
+
     const stListRes = createMockRes();
     await getScannerStations(createMockReq({ query: { eventId: dec06.id } }), stListRes);
     assert.strictEqual(stListRes.statusCode, 200);
@@ -638,10 +644,23 @@ async function runBruteForceSuite() {
     const resetRes = createMockRes();
     await handleResetScannerAttendance(createMockReq({ body: { eventId: dec06.id }, user: { role: 'SUPER_ADMIN', username: 'krishna' } }), resetRes);
     assert.strictEqual(resetRes.statusCode, 200);
+    assert.ok(resetRes.data.resetAt, 'Reset endpoint must return authoritative resetAt timestamp');
     const dec6PassAfterReset = await Pass.findById(racePassOnline._id).lean();
     const dec13PassAfterReset = await Pass.findById(passDec13Dual._id).lean();
     assert.strictEqual(dec6PassAfterReset.firstScannedAt, null, 'Dec 6 passes must reset cleanly');
     assert.ok(dec13PassAfterReset.firstScannedAt, 'Dec 13 passes must remain untouched during Dec 6 reset');
+
+    const postResetStatsRes = createMockRes();
+    await getScannerStats(createMockReq({ query: { eventId: dec06.id } }), postResetStatsRes);
+    assert.strictEqual(postResetStatsRes.statusCode, 200);
+    assert.strictEqual(postResetStatsRes.data.presentCount, 0);
+    assert.strictEqual(postResetStatsRes.data.lastResetAt, resetRes.data.resetAt, 'Stats must broadcast lastResetAt for connected scanners');
+
+    const postResetFeedRes = createMockRes();
+    await getScannerLiveFeed(createMockReq({ query: { eventId: dec06.id } }), postResetFeedRes);
+    assert.strictEqual(postResetFeedRes.statusCode, 200);
+    assert.strictEqual(postResetFeedRes.data.count, 0, 'Recent gate feed must be empty right after reset');
+    assert.strictEqual(postResetFeedRes.data.lastResetAt, resetRes.data.resetAt);
     console.log('  ✓ Batch 8 passed');
 
     // =========================================================================

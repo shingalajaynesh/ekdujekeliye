@@ -10,6 +10,7 @@ import {
   getPendingOfflineScans,
   markScansSynced,
   getLocalScanStats,
+  clearOfflineScansForEvent,
   PreparedEventData
 } from '../../../../services/scannerDb';
 import { canUseOfflineCrypto, computeSha256Hex } from '../../../../services/offlineCrypto';
@@ -30,6 +31,7 @@ export function useScannerStats(activeEventId: string, isAuthenticated = true) {
   const [conflictCount, setConflictCount] = useState<number>(0);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [serverStats, setServerStats] = useState<ServerGateStats | null>(null);
+  const [resetNonce, setResetNonce] = useState<number>(0);
 
   // Initialize Device ID & Network Listeners
   useEffect(() => {
@@ -97,9 +99,39 @@ export function useScannerStats(activeEventId: string, isAuthenticated = true) {
       if (res.ok) {
         const data: ServerGateStats = await res.json();
         setServerStats(data);
+        if (data.lastResetAt && activeEventId && typeof window !== 'undefined') {
+          const ackKey = `edkl_scanner_reset_ack_${activeEventId}`;
+          const lastAck = localStorage.getItem(ackKey);
+          const resetMs = new Date(data.lastResetAt).getTime();
+          const ackMs = lastAck ? new Date(lastAck).getTime() : 0;
+          if (!Number.isNaN(resetMs) && resetMs > ackMs) {
+            await clearOfflineScansForEvent(activeEventId, resetMs);
+            try {
+              localStorage.setItem(ackKey, data.lastResetAt);
+            } catch (_) {}
+            await refreshLocalStats();
+            setResetNonce((n) => n + 1);
+          }
+        }
       }
     } catch (_) {}
-  }, [isOnline, activeEventId, isAuthenticated]);
+  }, [isOnline, activeEventId, isAuthenticated, refreshLocalStats]);
+
+  // Listen for same-browser scanner reset events dispatched from Krishna Super Admin
+  useEffect(() => {
+    if (typeof window === 'undefined' || !activeEventId) return;
+    const handleResetBroadcast = async (ev: Event) => {
+      const detail = (ev as CustomEvent)?.detail;
+      if (!detail?.eventId || detail.eventId === activeEventId) {
+        await clearOfflineScansForEvent(activeEventId);
+        await refreshLocalStats();
+        setResetNonce((n) => n + 1);
+        fetchServerStats();
+      }
+    };
+    window.addEventListener('edkl:scanner-reset', handleResetBroadcast);
+    return () => window.removeEventListener('edkl:scanner-reset', handleResetBroadcast);
+  }, [activeEventId, refreshLocalStats, fetchServerStats]);
 
   useEffect(() => {
     fetchServerStats();
@@ -296,6 +328,7 @@ export function useScannerStats(activeEventId: string, isAuthenticated = true) {
     conflictCount,
     isSyncing,
     serverStats,
+    resetNonce,
     setServerStats,
     refreshLocalStats,
     fetchServerStats,

@@ -297,3 +297,36 @@ export async function getLocalScanStats(eventId: string): Promise<{ pending: num
     return { pending: 0, synced: 0, conflicts: 0 };
   }
 }
+
+/**
+ * Clear cached offline scan records for an event (e.g. after Super Admin scanner reset).
+ * If beforeTimestampMs is provided, preserves offline scans taken strictly after that reset time.
+ */
+export async function clearOfflineScansForEvent(eventId: string, beforeTimestampMs?: number): Promise<void> {
+  if (!eventId) return;
+  try {
+    const db = await getDb();
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction('offline_scans', 'readwrite');
+      const store = tx.objectStore('offline_scans');
+      const req = store.getAll();
+
+      req.onsuccess = () => {
+        const all: OfflineScan[] = req.result || [];
+        for (const item of all) {
+          if (item.eventId !== eventId) continue;
+          if (beforeTimestampMs !== undefined && item.scannedAtDevice) {
+            const scanTime = new Date(item.scannedAtDevice).getTime();
+            if (!Number.isNaN(scanTime) && scanTime > beforeTimestampMs) {
+              continue;
+            }
+          }
+          store.delete(item.scanLocalId);
+        }
+      };
+
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  } catch (_) {}
+}

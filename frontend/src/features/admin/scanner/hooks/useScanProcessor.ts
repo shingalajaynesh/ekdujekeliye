@@ -28,6 +28,7 @@ interface UseScanProcessorProps {
   setServerStats: React.Dispatch<React.SetStateAction<ServerGateStats | null>>;
   recordAdmittedPass: (passId: string) => void;
   onPassAdmitted?: (newStationCount?: number, result?: ScanDisplayResult) => void;
+  resetNonce?: number;
 }
 
 export function useScanProcessor({
@@ -42,7 +43,8 @@ export function useScanProcessor({
   fetchServerStats,
   setServerStats,
   recordAdmittedPass,
-  onPassAdmitted
+  onPassAdmitted,
+  resetNonce = 0
 }: UseScanProcessorProps) {
   const [latestResult, setLatestResult] = useState<ScanDisplayResult | null>(null);
   const [photoError, setPhotoError] = useState<boolean>(false);
@@ -56,6 +58,15 @@ export function useScanProcessor({
   // In-Memory Multi-Gate Admitted Pass Set for Real-Time Cross-Device Blacklisting
   const admittedPassesSetRef = useRef<Set<string>>(new Set());
   const lastDeltaTimeRef = useRef<number>(Date.now() - 5 * 60 * 1000);
+
+  // Clear in-memory duplicate blacklist & visible result when Krishna Super Admin resets attendance
+  useEffect(() => {
+    if (!resetNonce) return;
+    admittedPassesSetRef.current.clear();
+    lastDeltaTimeRef.current = Date.now();
+    sequenceRef.current = 1;
+    setLatestResult(null);
+  }, [resetNonce]);
 
   // Auto-dismiss feedback timer (3.6s)
   useEffect(() => {
@@ -463,7 +474,7 @@ export function useScanProcessor({
     recordAdmittedPass(payload.passId);
 
     playScanFeedback('VALID');
-    setLatestResult({
+    const offlineValidResult: ScanDisplayResult = {
       type: 'VALID_OFFLINE',
       title: 'ENTRY APPROVED (OFFLINE)',
       message: 'Offline pass signature / roster digest verified. Saved to local device.',
@@ -482,8 +493,12 @@ export function useScanProcessor({
       scannedByDevice: deviceId,
       scannedByOperator: 'Gate Staff (Offline)',
       timestamp: new Date().toLocaleTimeString()
-    });
-  }, [activeEventId, currentProgram?.name, deviceId, preparedEvent, refreshLocalStats, recordAdmittedPass]);
+    };
+    setLatestResult(offlineValidResult);
+    if (onPassAdmitted) {
+      onPassAdmitted(undefined, offlineValidResult);
+    }
+  }, [activeEventId, currentProgram?.name, deviceId, preparedEvent, refreshLocalStats, recordAdmittedPass, onPassAdmitted]);
 
   const handleQrDetected = useCallback(async (rawQrToken: string) => {
     const scanLocalId = `SCN-${deviceId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;

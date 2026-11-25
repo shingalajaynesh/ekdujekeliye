@@ -107,6 +107,7 @@ const EventSchema = new mongoose.Schema({
     gate: { type: String, default: '' },
     amenities: { type: [String], default: [] }
   }],
+  lastScannerResetAt: { type: Date, default: null },
   testRunId: { type: String, default: null, index: true }
 }, {
   collection: 'program',

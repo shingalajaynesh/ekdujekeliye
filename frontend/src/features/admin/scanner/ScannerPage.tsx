@@ -5,12 +5,14 @@ import { useAdmin } from '../context/AdminContext';
 import { useScannerStats } from './hooks/useScannerStats';
 import { useScannerCamera } from './hooks/useScannerCamera';
 import { useScanProcessor } from './hooks/useScanProcessor';
+import { useRecentAdmissions } from './hooks/useRecentAdmissions';
 import { ScannerMeshHeader } from './components/ScannerMeshHeader';
 import { CameraViewport } from './components/CameraViewport';
 import { ScanResultCard } from './components/ScanResultCard';
 import { ExpandedPhotoModal } from './components/ExpandedPhotoModal';
 import { ManualEntryForm } from './components/ManualEntryForm';
 import { OfflineSyncPanel } from './components/OfflineSyncPanel';
+import { RecentAdmissionsCard } from './components/RecentAdmissionsCard';
 
 export const ScannerPage: React.FC = () => {
   const { programs, selectedProgramId, setSelectedProgramId } = useAdmin();
@@ -30,12 +32,21 @@ export const ScannerPage: React.FC = () => {
     conflictCount,
     isSyncing,
     serverStats,
+    resetNonce,
     setServerStats,
     refreshLocalStats,
     fetchServerStats,
     handlePrepareOffline,
     handleSyncScans
   } = useScannerStats(activeEventId);
+
+  const { recentScans, prependAdmission } = useRecentAdmissions({
+    activeEventId,
+    isOnline,
+    resetNonce,
+    serverStats,
+    pendingCount
+  });
 
   // Dynamic Gate Station State derived from active event zones (persisted per browser)
   const eventGateNames = React.useMemo(() => {
@@ -97,7 +108,11 @@ export const ScannerPage: React.FC = () => {
     refreshLocalStats,
     fetchServerStats,
     setServerStats,
-    recordAdmittedPass: (passId: string) => camera.recordAdmittedPass(passId)
+    recordAdmittedPass: (passId: string) => camera.recordAdmittedPass(passId),
+    onPassAdmitted: (_, res) => {
+      if (res) prependAdmission(res);
+    },
+    resetNonce
   });
 
   // 3. Camera Engine Hook (Keep camera active while result card is shown for rapid back-to-back QR scanning)
@@ -185,6 +200,9 @@ export const ScannerPage: React.FC = () => {
         onPrepareOffline={handlePrepareOffline}
         onSyncScans={handleSyncScans}
       />
+
+      {/* 6. Recent Gate Admissions (Auto-clears on Super Admin reset) */}
+      <RecentAdmissionsCard recentScans={recentScans} />
 
       {/* Hardware-accelerated CSS Keyframe Animations */}
       <style jsx global>{`
