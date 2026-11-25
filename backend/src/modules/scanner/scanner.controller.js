@@ -266,7 +266,7 @@ export async function getEventLiveAttendanceStats(eventId) {
  */
 export async function handleOnlineScan(req, res) {
   try {
-    const { qrToken, eventId, deviceId, deviceSequence = 1, scannedAtDevice, stationNumber: bodyStationNumber, gate: bodyGate } = req.body;
+    const { qrToken, eventId, deviceId, scanLocalId, deviceSequence = 1, scannedAtDevice, stationNumber: bodyStationNumber, gate: bodyGate } = req.body;
 
     if (!qrToken || !eventId || !deviceId) {
       return res.status(400).json({
@@ -280,10 +280,10 @@ export async function handleOnlineScan(req, res) {
     const scanId = `SCAN-${crypto.randomBytes(8).toString('hex')}`;
     const scannedAt = scannedAtDevice ? new Date(scannedAtDevice) : new Date();
 
-    // 1. Resolve Canonical Event & All Valid Alias Identifiers (id, slug, date, _id)
+    // 1. Resolve Canonical Event via in-memory cache first (< 1ms) before falling back to MongoDB
     const isObjectId = typeof eventId === 'string' && /^[0-9a-fA-F]{24}$/.test(eventId);
     const inputDateVariants = getDateVariants(eventId);
-    const activeEvent = await Event.findOne({
+    const activeEvent = (await eventService.getEventBySlug(eventId)) || (await Event.findOne({
       $or: [
         { id: eventId },
         { slug: eventId },
@@ -291,7 +291,7 @@ export async function handleOnlineScan(req, res) {
         ...inputDateVariants.map(d => ({ date: d })),
         ...(isObjectId ? [{ _id: eventId }] : [])
       ]
-    }).lean();
+    }).lean());
 
     const canonicalEventId = activeEvent?.id || eventId;
     const eventDateVariants = getDateVariants(activeEvent?.date);
@@ -739,54 +739,51 @@ export async function handleOnlineScan(req, res) {
       });
     }
 
-    // First valid scan! Update Registration single-source-of-truth across isolated databases
-    let coupleName = 'Verified Attendee';
-    let reg = null;
-    if (updatedPass.registrationId) {
-      reg = await updateRegistrationAttendance(
-        updatedPass.registrationId,
-        canonicalEventId,
-        {
-          attendance: 'present',
-          attendanceAt: new Date(),
-          attendanceMethod: 'QR'
-        }
-      );
-      if (reg) {
-        coupleName = `${reg.husbandName || ''} & ${reg.wifeName || ''} ${reg.surname || ''}`.trim();
-      }
-    }
+    // First valid scan! Execute registration update, station counter update, and audit log in parallel
+    const [reg] = await Promise.all([
+      updatedPass.registrationId
+        ? updateRegistrationAttendance(
+            updatedPass.registrationId,
+            canonicalEventId,
+            {
+              attendance: 'present',
+              attendanceAt: new Date(),
+              attendanceMethod: 'QR'
+            }
+          )
+        : Promise.resolve(null),
+      currentStation
+        ? ScannerStation.updateOne(
+            { _id: currentStation._id },
+            {
+              $inc: { admittedCount: 1 },
+              $set: { lastActiveAt: new Date(), lastScannedPassId: updatedPass.passId }
+            }
+          )
+        : Promise.resolve(),
+      ScanRecord.create({
+        scanId,
+        eventId: canonicalEventId,
+        passId: updatedPass.passId,
+        registrationId: updatedPass.registrationId,
+        inquiryId: updatedPass.inquiryId,
+        deviceId,
+        ...(scanLocalId ? { scanLocalId } : {}),
+        stationNumber: currentStation?.stationNumber || req.user?.stationNumber || null,
+        gate: currentStation?.gate || req.user?.gate || null,
+        operatorUserId,
+        operatorName: currentStation?.operatorName || req.user?.operatorName || 'Security Guard',
+        operatorPhone: currentStation?.operatorPhone || req.user?.operatorPhone || '',
+        mode: 'ONLINE',
+        result: 'ACCEPTED',
+        deviceSequence,
+        scannedAtDevice: scannedAt,
+        receivedAtServer: new Date()
+      })
+    ]);
 
+    const coupleName = reg ? `${reg.husbandName || ''} & ${reg.wifeName || ''} ${reg.surname || ''}`.trim() : 'Verified Attendee';
     const couplePhoto = resolveScannerCouplePhoto(reg);
-
-    if (currentStation) {
-      await ScannerStation.updateOne(
-        { _id: currentStation._id },
-        {
-          $inc: { admittedCount: 1 },
-          $set: { lastActiveAt: new Date(), lastScannedPassId: updatedPass.passId }
-        }
-      );
-    }
-
-    await ScanRecord.create({
-      scanId,
-      eventId: canonicalEventId,
-      passId: updatedPass.passId,
-      registrationId: updatedPass.registrationId,
-      inquiryId: updatedPass.inquiryId,
-      deviceId,
-      stationNumber: currentStation?.stationNumber || req.user?.stationNumber || null,
-      gate: currentStation?.gate || reg?.gate || req.user?.gate || null,
-      operatorUserId,
-      operatorName: currentStation?.operatorName || req.user?.operatorName || 'Security Guard',
-      operatorPhone: currentStation?.operatorPhone || req.user?.operatorPhone || '',
-      mode: 'ONLINE',
-      result: 'ACCEPTED',
-      deviceSequence,
-      scannedAtDevice: scannedAt,
-      receivedAtServer: new Date()
-    });
 
     invalidateLiveAttendanceStatsCache(canonicalEventId);
     let liveStats = recordLiveCheckIn(canonicalEventId);

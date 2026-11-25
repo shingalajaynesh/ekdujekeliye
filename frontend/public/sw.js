@@ -3,12 +3,16 @@
  * Enables offline shell caching, instant loading, and installability on Chrome/Android/Desktop/iOS
  */
 
-const CACHE_NAME = 'edkl-pwa-v2';
+const CACHE_NAME = 'edkl-pwa-v3';
 
 const PRECACHE_ASSETS = [
   '/',
+  '/garuda',
+  '/0703/garuda',
+  '/sample_couple.png',
   '/manifest.webmanifest',
   '/manifest.json',
+  '/scanner-manifest.json',
   '/logo.png',
   '/apple-touch-icon.png',
   '/icons/icon-192x192.png',
@@ -56,10 +60,23 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigation requests (HTML pages): Network first, falling back to cache
+  // Navigation requests (HTML pages): Network first with 2s timeout race on slow 2G/E, falling back to cache
   if (request.mode === 'navigate') {
-    event.respondWith(
+    const networkWithTimeout = new Promise((resolve, reject) => {
+      const timeoutId = setTimeout(() => reject(new Error('SW navigation timeout')), 2000);
       fetch(request)
+        .then((res) => {
+          clearTimeout(timeoutId);
+          resolve(res);
+        })
+        .catch((err) => {
+          clearTimeout(timeoutId);
+          reject(err);
+        });
+    });
+
+    event.respondWith(
+      networkWithTimeout
         .then((networkResponse) => {
           if (networkResponse && networkResponse.status === 200) {
             const responseClone = networkResponse.clone();

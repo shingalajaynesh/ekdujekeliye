@@ -1,29 +1,37 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import { AdminProvider, useAdmin } from './context/AdminContext';
 import { AdminLogin } from './auth/AdminLogin';
 import { AdminLayout } from '../../components/admin/layout/AdminLayout';
-import { DashboardPage } from './dashboard/DashboardPage';
-import { ScannerPage } from './scanner/ScannerPage';
-import { EventsPage } from './events/EventsPage';
-import { RegistrationsPage } from './registrations/RegistrationsPage';
-import { WhatsAppPage } from './whatsapp/WhatsAppPage';
-import { WhatsAppInboxPage } from './whatsapp/WhatsAppInboxPage';
-import { VipPassesPage } from './vip-passes/VipPassesPage';
-import { Team100Page } from './team100/Team100Page';
-import { SettingsPage } from './settings/SettingsPage';
-import { EventCardsManagerPage } from '../super-admin/event-cards/EventCardsManagerPage';
-import { BatchExportModal } from './reports/BatchExportModal';
 import { apiClient } from '../../services/apiClient';
 import { QuickUnlockModal } from './auth/QuickUnlockModal';
-import { FinancePage } from './finance/FinancePage';
-import { FeedbackDashboardPage } from '../super-admin/feedback/FeedbackDashboardPage';
-import { WhatsAppBroadcastPage } from '../super-admin/whatsapp/WhatsAppBroadcastPage';
-import { ActivitiesManagementPage } from '../super-admin/activities/ActivitiesManagementPage';
-import { FreeSeatsPage } from '../super-admin/free-seats/FreeSeatsPage';
-import { BookOrdersPage } from './book-orders/BookOrdersPage';
 import { AdminSection } from '../../types';
+
+const TabLoader = () => (
+  <div className="py-12 flex items-center justify-center">
+    <div className="w-6 h-6 border-2 border-rose-600 border-t-transparent rounded-full animate-spin" />
+  </div>
+);
+
+const DashboardPage = dynamic(() => import('./dashboard/DashboardPage').then((m) => m.DashboardPage), { ssr: false, loading: TabLoader });
+const ScannerPage = dynamic(() => import('./scanner/ScannerPage').then((m) => m.ScannerPage), { ssr: false, loading: TabLoader });
+const EventsPage = dynamic(() => import('./events/EventsPage').then((m) => m.EventsPage), { ssr: false, loading: TabLoader });
+const RegistrationsPage = dynamic(() => import('./registrations/RegistrationsPage').then((m) => m.RegistrationsPage), { ssr: false, loading: TabLoader });
+const WhatsAppPage = dynamic(() => import('./whatsapp/WhatsAppPage').then((m) => m.WhatsAppPage), { ssr: false, loading: TabLoader });
+const WhatsAppInboxPage = dynamic(() => import('./whatsapp/WhatsAppInboxPage').then((m) => m.WhatsAppInboxPage), { ssr: false, loading: TabLoader });
+const VipPassesPage = dynamic(() => import('./vip-passes/VipPassesPage').then((m) => m.VipPassesPage), { ssr: false, loading: TabLoader });
+const Team100Page = dynamic(() => import('./team100/Team100Page').then((m) => m.Team100Page), { ssr: false, loading: TabLoader });
+const SettingsPage = dynamic(() => import('./settings/SettingsPage').then((m) => m.SettingsPage), { ssr: false, loading: TabLoader });
+const EventCardsManagerPage = dynamic(() => import('../super-admin/event-cards/EventCardsManagerPage').then((m) => m.EventCardsManagerPage), { ssr: false, loading: TabLoader });
+const BatchExportModal = dynamic(() => import('./reports/BatchExportModal').then((m) => m.BatchExportModal), { ssr: false });
+const FinancePage = dynamic(() => import('./finance/FinancePage').then((m) => m.FinancePage), { ssr: false, loading: TabLoader });
+const FeedbackDashboardPage = dynamic(() => import('../super-admin/feedback/FeedbackDashboardPage').then((m) => m.FeedbackDashboardPage), { ssr: false, loading: TabLoader });
+const WhatsAppBroadcastPage = dynamic(() => import('../super-admin/whatsapp/WhatsAppBroadcastPage').then((m) => m.WhatsAppBroadcastPage), { ssr: false, loading: TabLoader });
+const ActivitiesManagementPage = dynamic(() => import('../super-admin/activities/ActivitiesManagementPage').then((m) => m.ActivitiesManagementPage), { ssr: false, loading: TabLoader });
+const FreeSeatsPage = dynamic(() => import('../super-admin/free-seats/FreeSeatsPage').then((m) => m.FreeSeatsPage), { ssr: false, loading: TabLoader });
+const BookOrdersPage = dynamic(() => import('./book-orders/BookOrdersPage').then((m) => m.BookOrdersPage), { ssr: false, loading: TabLoader });
 
 interface AdminAppProps {
   initialSection?: AdminSection;

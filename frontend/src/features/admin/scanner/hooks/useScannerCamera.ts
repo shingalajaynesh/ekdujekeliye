@@ -132,8 +132,8 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
       {
         video: {
           facingMode: { ideal: facingMode },
-          width: { ideal: 1280, max: 1920 },
-          height: { ideal: 720, max: 1080 }
+          width: { ideal: 640, max: 1280 },
+          height: { ideal: 480, max: 720 }
         },
         audio: false
       },
@@ -288,6 +288,7 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
     isFrameBusyRef.current = true;
     try {
       // 1. Hardware-Accelerated Native BarcodeDetector (< 10ms execution)
+      const tick = ++frameTickCountRef.current;
       if (barcodeDetectorRef.current) {
         try {
           const barcodes = await barcodeDetectorRef.current.detect(video);
@@ -298,7 +299,10 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
               return;
             }
           }
-          // Intentionally do NOT return here: fall through immediately to jsQR if native missed
+          // Skip heavy CPU jsQR on 3 out of 4 ticks when hardware BarcodeDetector is active
+          if (tick % 4 !== 0) {
+            return;
+          }
         } catch (_) {}
       }
 
@@ -309,7 +313,6 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
 
       const vw = video.videoWidth;
       const vh = video.videoHeight;
-      const tick = ++frameTickCountRef.current;
 
       // Frame alternation: Even ticks check full frame; Odd ticks check center 82% zoom
       if (tick % 2 === 0) {
@@ -323,8 +326,9 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
       }
 
       const imageData = ctx.getImageData(0, 0, 400, 400);
+      // Use fast single-pass decoding most ticks; run inverted pass every 4th tick for dark-mode passes
       const code = jsQR(imageData.data, 400, 400, {
-        inversionAttempts: 'attemptBoth'
+        inversionAttempts: tick % 4 === 0 ? 'attemptBoth' : 'dontInvert'
       });
 
       if (code && code.data && code.data.trim()) {
@@ -345,7 +349,8 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
         await scanCurrentFrame();
       }
       if (!isCancelled) {
-        loopTimerRef.current = setTimeout(runLoop, 25);
+        const loopDelayMs = barcodeDetectorRef.current ? 55 : 85;
+        loopTimerRef.current = setTimeout(runLoop, loopDelayMs);
       }
     };
 

@@ -1,6 +1,8 @@
 'use client';
 
 import Script from 'next/script';
+import { usePathname } from 'next/navigation';
+import { isInternalOrScannerRoute } from './routeGuards';
 
 const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID || 'GTM-MDC64H5J';
 
@@ -13,7 +15,8 @@ interface GoogleTagManagerProps {
  * Injects the GTM container script and noscript fallback without blocking page hydration.
  */
 export function GoogleTagManager({ gtmId = GTM_ID }: GoogleTagManagerProps) {
-  if (!gtmId) return null;
+  const pathname = usePathname();
+  if (!gtmId || isInternalOrScannerRoute(pathname)) return null;
 
   return (
     <>

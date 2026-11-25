@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { API_BASE_URL } from '../../../../config';
 import {
@@ -15,6 +15,7 @@ import {
 import { canUseOfflineEd25519 } from '../../../../services/offlineCrypto';
 import { ServerGateStats } from '../types';
 import { formatToDDMMYYYY } from '../../../../utils/dateFormat';
+import { getScannerAuthHeader, isSlowMobileConnection } from '../utils/scannerAuth';
 
 export function useScannerStats(activeEventId: string) {
   const [deviceId, setDeviceId] = useState<string>('EDKL-GATE-INIT');
@@ -72,13 +73,25 @@ export function useScannerStats(activeEventId: string) {
     refreshLocalStats();
   }, [refreshLocalStats]);
 
-  // Server Stats Polling
+  const statsAbortRef = useRef<AbortController | null>(null);
+  const autoPrepAttemptedRef = useRef<Set<string>>(new Set());
+
+  // Server Stats Polling (Abort-safe & network-adaptive so E/2G bandwidth stays free for /scan)
   const fetchServerStats = useCallback(async () => {
     if (!isOnline || !activeEventId) return;
+    const authHeader = getScannerAuthHeader();
+    if (!authHeader) return;
+
+    if (statsAbortRef.current) {
+      statsAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    statsAbortRef.current = controller;
+
     try {
-      const savedPass = sessionStorage.getItem('staffPassword') || sessionStorage.getItem('adminPassword') || '';
       const res = await fetch(`${API_BASE_URL}/api/admin/scanner/stats?eventId=${encodeURIComponent(activeEventId)}`, {
-        headers: { Authorization: `Bearer ${savedPass}` }
+        headers: { Authorization: authHeader },
+        signal: controller.signal
       });
       if (res.ok) {
         const data: ServerGateStats = await res.json();
@@ -90,28 +103,39 @@ export function useScannerStats(activeEventId: string) {
   useEffect(() => {
     fetchServerStats();
 
+    const intervalMs = isSlowMobileConnection() ? 25000 : 12000;
     const interval = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
         fetchServerStats();
       }
-    }, 10000);
+    }, intervalMs);
 
-    return () => clearInterval(interval);
+    return () => {
+      clearInterval(interval);
+      if (statsAbortRef.current) {
+        statsAbortRef.current.abort();
+      }
+    };
   }, [fetchServerStats]);
 
-  // Prepare Event Offline
-  const handlePrepareOffline = async () => {
-    if (!activeEventId) return;
-    setIsPrepping(true);
-    setPrepSuccessMessage(null);
+  // Prepare Event Offline (supports silent background pre-fetch for BookMyShow-style instant failover)
+  const handlePrepareOffline = useCallback(async (silent: unknown = false) => {
+    const isSilent = silent === true;
+    if (!activeEventId || !isOnline) return;
+    const authHeader = getScannerAuthHeader();
+    if (!authHeader) return;
+
+    if (!isSilent) {
+      setIsPrepping(true);
+      setPrepSuccessMessage(null);
+    }
 
     try {
-      const savedPass = sessionStorage.getItem('staffPassword') || sessionStorage.getItem('adminPassword') || '';
       const res = await fetch(`${API_BASE_URL}/api/admin/scanner/prepare`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${savedPass}`
+          Authorization: authHeader
         },
         body: JSON.stringify({ eventId: activeEventId })
       });
@@ -130,35 +154,69 @@ export function useScannerStats(activeEventId: string) {
 
       await savePreparedEvent(data);
       setPreparedEvent(data);
-      setPrepSuccessMessage(`Offline ready for ${data.eventName} (${formatToDDMMYYYY(data.eventDate)})`);
-      toast.success(`Offline database ready for ${data.eventName}!`);
-      setTimeout(() => setPrepSuccessMessage(null), 4000);
+      if (!isSilent) {
+        setPrepSuccessMessage(`Offline ready for ${data.eventName} (${formatToDDMMYYYY(data.eventDate)})`);
+        toast.success(`Offline database ready for ${data.eventName}!`);
+        setTimeout(() => setPrepSuccessMessage(null), 4000);
+      }
     } catch (err: any) {
-      toast.error(`Offline preparation error: ${err.message}`);
+      if (!isSilent) {
+        toast.error(`Offline preparation error: ${err.message}`);
+      }
     } finally {
-      setIsPrepping(false);
+      if (!isSilent) {
+        setIsPrepping(false);
+      }
     }
-  };
+  }, [activeEventId, isOnline]);
+
+  // Auto-prepare offline cryptographic keys & roster once per event when missing or stale (> 30m)
+  useEffect(() => {
+    if (!isOnline || !activeEventId) return;
+    const authHeader = getScannerAuthHeader();
+    if (!authHeader) return;
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      if (cancelled) return;
+      const existing = await getPreparedEvent(activeEventId);
+      const isFresh = existing?.cachedAt && (Date.now() - new Date(existing.cachedAt).getTime() < 30 * 60 * 1000);
+      if (!isFresh && !autoPrepAttemptedRef.current.has(activeEventId)) {
+        autoPrepAttemptedRef.current.add(activeEventId);
+        await handlePrepareOffline(true);
+      }
+    }, 800);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [activeEventId, isOnline, handlePrepareOffline]);
 
   // Synchronize Offline Batches to MongoDB
-  const handleSyncScans = async () => {
+  const handleSyncScans = useCallback(async (silent: unknown = false) => {
+    const isSilent = silent === true;
     if (!isOnline || !activeEventId || isSyncing) return;
+    const authHeader = getScannerAuthHeader();
+    if (!authHeader) return;
+
     setIsSyncing(true);
 
     try {
       const pendingScans = await getPendingOfflineScans(activeEventId);
       if (pendingScans.length === 0) {
-        toast('No pending offline scans to sync.', { icon: 'ℹ️' });
+        if (!isSilent) {
+          toast('No pending offline scans to sync.', { icon: 'ℹ️' });
+        }
         setIsSyncing(false);
         return;
       }
 
-      const savedPass = sessionStorage.getItem('staffPassword') || sessionStorage.getItem('adminPassword') || '';
       const res = await fetch(`${API_BASE_URL}/api/admin/scanner/sync`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${savedPass}`
+          Authorization: authHeader
         },
         body: JSON.stringify({
           deviceId,
@@ -176,13 +234,37 @@ export function useScannerStats(activeEventId: string) {
 
       await refreshLocalStats();
       await fetchServerStats();
-      toast.success(`Sync complete: ${data.processedCount || pendingScans.length} scan(s) synced.`);
+      if (!isSilent) {
+        toast.success(`Sync complete: ${data.processedCount || pendingScans.length} scan(s) synced.`);
+      }
     } catch (err: any) {
-      toast.error(`Sync failed: ${err.message}`);
+      if (!isSilent) {
+        toast.error(`Sync failed: ${err.message}`);
+      }
     } finally {
       setIsSyncing(false);
     }
-  };
+  }, [isOnline, activeEventId, isSyncing, deviceId, refreshLocalStats, fetchServerStats]);
+
+  // Auto-sync pending offline scans in background when online
+  useEffect(() => {
+    if (!isOnline || !activeEventId || pendingCount === 0) return;
+
+    const timer = setTimeout(() => {
+      handleSyncScans(true);
+    }, 1500);
+
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        handleSyncScans(true);
+      }
+    }, 15000);
+
+    return () => {
+      clearTimeout(timer);
+      clearInterval(interval);
+    };
+  }, [isOnline, activeEventId, pendingCount, handleSyncScans]);
 
   return {
     deviceId,

@@ -20,10 +20,36 @@ export const GarudaScannerApp: React.FC = () => {
   const paramPhone = searchParams.get('phone') || searchParams.get('mobile');
   const paramEvent = searchParams.get('event') || searchParams.get('eventId');
 
-  // Active Event
+  // Active Event (resolve dynamically from upcoming events when ?event= is omitted)
   const [activeEventId, setActiveEventId] = useState<string>(() => {
-    return paramEvent || 'prog-25oct-mega-seminar-2026';
+    if (paramEvent) return paramEvent;
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('edkl_garuda_active_event') || 'prog-2026-12-06';
+    }
+    return 'prog-2026-12-06';
   });
+
+  useEffect(() => {
+    if (paramEvent) return;
+    let cancelled = false;
+    fetch(`${API_BASE_URL}/api/programs/upcoming`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled) return;
+        const list = Array.isArray(data) ? data : data?.programs || data?.events || [];
+        const upcoming = list.find((e: any) => e?.id && e.status !== 'completed' && e.status !== 'archived' && e.date !== 'TBD');
+        if (upcoming?.id) {
+          setActiveEventId(upcoming.id);
+          try {
+            localStorage.setItem('edkl_garuda_active_event', upcoming.id);
+          } catch (_) {}
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [paramEvent]);
 
   // Guard & Station States from Storage
   const [stationNumber, setStationNumber] = useState<number | null>(() => {
@@ -176,9 +202,12 @@ export const GarudaScannerApp: React.FC = () => {
     deviceId,
     isOnline,
     preparedEvent,
+    pendingCount,
+    isSyncing,
     refreshLocalStats,
     fetchServerStats,
-    setServerStats
+    setServerStats,
+    handleSyncScans
   } = useScannerStats(activeEventId);
 
   // Real-Time Station Admitted Counter State (Guarantees count never reverts on result dismiss)
@@ -397,6 +426,21 @@ export const GarudaScannerApp: React.FC = () => {
                 <span className="text-[10px] font-extrabold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200/60 whitespace-nowrap">
                   {currentStation?.gate || 'Gate Entrance'}
                 </span>
+                {preparedEvent && (
+                  <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200/70 whitespace-nowrap">
+                    Offline Ready
+                  </span>
+                )}
+                {pendingCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => handleSyncScans()}
+                    disabled={!isOnline || isSyncing}
+                    className="text-[9px] font-black text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded border border-amber-300 whitespace-nowrap cursor-pointer"
+                  >
+                    {isSyncing ? 'Syncing...' : `Sync (${pendingCount})`}
+                  </button>
+                )}
               </div>
               <span className="text-[10px] font-bold text-stone-500 truncate max-w-[130px] xs:max-w-[180px]">
                 {currentStation?.name || 'Gate Scanner'}

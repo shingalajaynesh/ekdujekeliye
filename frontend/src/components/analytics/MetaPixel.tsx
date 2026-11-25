@@ -36,12 +36,15 @@ function RouteChangeTracker() {
   return null;
 }
 
+import { isInternalOrScannerRoute } from './routeGuards';
+
 /**
  * Meta (Facebook) Pixel integration component.
  * Includes script initialization, noscript fallback, and SPA route-change tracking.
  */
 export function MetaPixel() {
-  if (!META_PIXEL_ID) return null;
+  const pathname = usePathname();
+  if (!META_PIXEL_ID || isInternalOrScannerRoute(pathname)) return null;
 
   return (
     <>

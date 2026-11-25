@@ -1,6 +1,8 @@
 'use client';
 
 import Script from 'next/script';
+import { usePathname } from 'next/navigation';
+import { isInternalOrScannerRoute } from './routeGuards';
 
 const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || 'G-797320FH2N';
 
@@ -13,7 +15,8 @@ interface GoogleAnalyticsProps {
  * Injects Google Analytics 4 (GA4) script directly without blocking hydration.
  */
 export function GoogleAnalytics({ gaId = GA_MEASUREMENT_ID }: GoogleAnalyticsProps) {
-  if (!gaId) return null;
+  const pathname = usePathname();
+  if (!gaId || isInternalOrScannerRoute(pathname)) return null;
 
   return (
     <>

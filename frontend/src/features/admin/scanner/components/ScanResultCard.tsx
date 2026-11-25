@@ -147,8 +147,10 @@ export const ScanResultCard: React.FC<ScanResultCardProps> = ({
               <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl sm:rounded-2xl overflow-hidden border border-stone-200 shadow-sm bg-stone-100 flex items-center justify-center relative">
                 <img
                   key={latestResult.passId || latestResult.inquiryId || latestResult.couplePhoto || 'photo'}
-                  src={photoError || !latestResult.couplePhoto ? '/sample_couple.png' : resolveDisplayImageUrl(latestResult.couplePhoto, 'normal')}
+                  src={photoError || !latestResult.couplePhoto ? '/sample_couple.png' : resolveDisplayImageUrl(latestResult.couplePhoto, 'thumbnail')}
                   alt={latestResult.coupleName || 'Couple Photo'}
+                  loading="eager"
+                  decoding="async"
                   onError={() => setPhotoError(true)}
                   className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105"
                 />

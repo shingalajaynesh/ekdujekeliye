@@ -78,6 +78,7 @@ const PassSchema = new mongoose.Schema({
 
 PassSchema.index({ eventId: 1, registrationId: 1 }, { unique: true });
 PassSchema.index({ eventId: 1, inquiryId: 1 });
+PassSchema.index({ eventId: 1, lastScannedAt: 1, firstScannedAt: 1 });
 PassSchema.index({ eventId: 1, status: 1 });
 PassSchema.index({ eventId: 1, firstScannedAt: 1, status: 1 });
 PassSchema.index({ eventId: 1, lastScannedAt: -1 });

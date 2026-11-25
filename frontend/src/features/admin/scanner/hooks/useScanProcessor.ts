@@ -13,27 +13,7 @@ import {
 import { verifyQrTokenOffline } from '../../../../services/offlineCrypto';
 import { playScanFeedback } from '../../../../services/scannerFeedback';
 import { ScanDisplayResult, ServerGateStats } from '../types';
-
-function getScannerAuthToken(): string {
-  if (typeof window === 'undefined') return '';
-  const token =
-    localStorage.getItem('edkl_garuda_token') ||
-    sessionStorage.getItem('edkl_garuda_token') ||
-    sessionStorage.getItem('staffPassword') ||
-    localStorage.getItem('staffPassword') ||
-    sessionStorage.getItem('adminPassword') ||
-    localStorage.getItem('adminPassword') ||
-    localStorage.getItem('edkl_staff_token') ||
-    sessionStorage.getItem('edkl_staff_token') ||
-    localStorage.getItem('edkl_krishna_token') ||
-    sessionStorage.getItem('edkl_krishna_token') ||
-    localStorage.getItem('edkl_karna_token') ||
-    sessionStorage.getItem('edkl_karna_token') ||
-    localStorage.getItem('edkl_vidura_token') ||
-    sessionStorage.getItem('edkl_vidura_token') ||
-    '';
-  return token.startsWith('Bearer ') ? token : `Bearer ${token}`;
-}
+import { getScannerAuthHeader, isSlowMobileConnection } from '../utils/scannerAuth';
 
 interface UseScanProcessorProps {
   activeEventId: string;
@@ -96,17 +76,31 @@ export function useScanProcessor({
     };
   }, [latestResult]);
 
-  // Real-Time Multi-Gate Cross-Device Delta Synchronization (Every 2.5s)
+  // Real-Time Multi-Gate Cross-Device Delta Synchronization (Overlap-protected & network-adaptive)
+  const deltaBusyRef = useRef<boolean>(false);
+  const deltaAbortRef = useRef<AbortController | null>(null);
+
   useEffect(() => {
     if (!isOnline || !activeEventId) return;
 
     let isSubscribed = true;
     const fetchDeltas = async () => {
+      if (deltaBusyRef.current) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+
+      const authHeader = getScannerAuthHeader();
+      if (!authHeader) return;
+
+      deltaBusyRef.current = true;
+      if (deltaAbortRef.current) deltaAbortRef.current.abort();
+      const controller = new AbortController();
+      deltaAbortRef.current = controller;
+
       try {
-        const authHeader = getScannerAuthToken();
         const sinceTs = lastDeltaTimeRef.current;
         const res = await fetch(`${API_BASE_URL}/api/admin/scanner/deltas?eventId=${encodeURIComponent(activeEventId)}&since=${sinceTs}`, {
-          headers: { Authorization: authHeader }
+          headers: { Authorization: authHeader },
+          signal: controller.signal
         });
         if (res.ok) {
           const data = await res.json();
@@ -117,24 +111,29 @@ export function useScanProcessor({
             }
           }
         }
-      } catch (_) {}
+      } catch (_) {
+      } finally {
+        deltaBusyRef.current = false;
+      }
     };
 
     fetchDeltas();
-    const interval = setInterval(fetchDeltas, 2500);
+    const intervalMs = isSlowMobileConnection() ? 8000 : 4000;
+    const interval = setInterval(fetchDeltas, intervalMs);
     return () => {
       isSubscribed = false;
       clearInterval(interval);
+      if (deltaAbortRef.current) deltaAbortRef.current.abort();
     };
   }, [isOnline, activeEventId]);
 
-  const processOnlineScan = useCallback(async (qrToken: string) => {
-    const authHeader = getScannerAuthToken();
+  const processOnlineScan = useCallback(async (qrToken: string, scanLocalId: string) => {
+    const authHeader = getScannerAuthHeader();
     const currentSeq = sequenceRef.current++;
 
-    // 600ms aggressive timeout so scanners never spin or stall queue on sluggish 4G
+    // 2500ms realistic 4G/E timeout before seamlessly failing over to instant Ed25519 offline check
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 600);
+    const timeoutId = setTimeout(() => controller.abort(), 2500);
 
     let res: Response;
     try {
@@ -148,6 +147,7 @@ export function useScanProcessor({
           qrToken,
           eventId: activeEventId,
           deviceId,
+          scanLocalId,
           stationNumber: stationNumber !== null && stationNumber !== undefined ? stationNumber : undefined,
           gate: selectedGate || undefined,
           deviceSequence: currentSeq,
@@ -347,7 +347,7 @@ export function useScanProcessor({
     }
   }, [activeEventId, currentProgram?.name, deviceId, fetchServerStats, recordAdmittedPass, setServerStats]);
 
-  const processOfflineScan = useCallback(async (qrToken: string) => {
+  const processOfflineScan = useCallback(async (qrToken: string, existingScanLocalId?: string) => {
     if (!preparedEvent || !preparedEvent.publicKey?.publicKeySpkiBase64) {
       playScanFeedback('INVALID');
       setLatestResult({
@@ -392,6 +392,20 @@ export function useScanProcessor({
       return;
     }
 
+    if (Array.isArray(preparedEvent.revokedPassIds) && preparedEvent.revokedPassIds.includes(payload.passId)) {
+      playScanFeedback('INVALID');
+      setLatestResult({
+        type: 'INVALID_SIGNATURE',
+        title: 'PASS CANCELLED / REVOKED',
+        message: 'This pass has been cancelled or revoked in the cached gate roster.',
+        passId: payload.passId,
+        scannedByDevice: deviceId,
+        scannedByOperator: 'Gate Staff (Offline)',
+        timestamp: new Date().toLocaleTimeString()
+      });
+      return;
+    }
+
     const isLocalDup = await isPassScannedOnThisDevice(activeEventId, payload.passId);
     const isMeshDup = admittedPassesSetRef.current.has(payload.passId.toUpperCase());
     const rosterItem = preparedEvent?.roster?.[payload.passId];
@@ -424,7 +438,7 @@ export function useScanProcessor({
 
     const currentSeq = sequenceRef.current++;
     const newScan: OfflineScan = {
-      scanLocalId: `SCN-${deviceId}-${Date.now()}`,
+      scanLocalId: existingScanLocalId || `SCN-${deviceId}-${Date.now()}`,
       qrToken,
       passId: payload.passId,
       eventId: activeEventId,
@@ -462,25 +476,26 @@ export function useScanProcessor({
       scannedByOperator: 'Gate Staff (Offline)',
       timestamp: new Date().toLocaleTimeString()
     });
-  }, [activeEventId, currentProgram?.name, deviceId, preparedEvent, refreshLocalStats]);
+  }, [activeEventId, currentProgram?.name, deviceId, preparedEvent, refreshLocalStats, recordAdmittedPass]);
 
   const handleQrDetected = useCallback(async (rawQrToken: string) => {
+    const scanLocalId = `SCN-${deviceId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     try {
       if (isOnline) {
         try {
-          await processOnlineScan(rawQrToken);
+          await processOnlineScan(rawQrToken, scanLocalId);
           return;
         } catch (netErr: any) {
-          // If 4G network drops, times out, or returns 5xx at the gate, fail open to cryptographic offline validation
+          // If 4G/E network drops, times out, or returns 5xx at the gate, fail open to cryptographic offline validation
           if (preparedEvent?.publicKey?.publicKeySpkiBase64) {
             console.warn('[Scanner] Network error during scan, failing over to offline Ed25519 validation:', netErr?.message);
-            await processOfflineScan(rawQrToken);
+            await processOfflineScan(rawQrToken, scanLocalId);
             return;
           }
           throw netErr;
         }
       } else {
-        await processOfflineScan(rawQrToken);
+        await processOfflineScan(rawQrToken, scanLocalId);
       }
     } catch (err: any) {
       console.error('Scan processing error:', err);
@@ -488,7 +503,9 @@ export function useScanProcessor({
       setLatestResult({
         type: 'INVALID_SIGNATURE',
         title: 'Scan Error',
-        message: err.message || 'Error processing scan token.',
+        message: err?.name === 'AbortError'
+          ? 'Network is very slow (E/2G). Please tap "Prepare Offline" once when signal returns to scan instantaneously.'
+          : (err.message || 'Error processing scan token.'),
         scannedByDevice: deviceId,
         scannedByOperator: 'Gate Staff',
         timestamp: new Date().toLocaleTimeString()
@@ -501,8 +518,10 @@ export function useScanProcessor({
     if (!manualCode.trim() || !activeEventId) return;
 
     setManualLoading(true);
+    const manualController = new AbortController();
+    const manualTimeout = setTimeout(() => manualController.abort(), 4500);
     try {
-      const authHeader = getScannerAuthToken();
+      const authHeader = getScannerAuthHeader();
       const res = await fetch(`${API_BASE_URL}/api/admin/scanner/manual`, {
         method: 'POST',
         headers: {
@@ -515,8 +534,10 @@ export function useScanProcessor({
           deviceId,
           stationNumber: stationNumber || undefined,
           gate: selectedGate || undefined
-        })
+        }),
+        signal: manualController.signal
       });
+      clearTimeout(manualTimeout);
 
       const data = await res.json();
 
@@ -741,6 +762,7 @@ export function useScanProcessor({
 
       toast.error(`Manual lookup failed: ${err.message || 'Check network or roster'}`);
     } finally {
+      clearTimeout(manualTimeout);
       setManualLoading(false);
     }
   };

@@ -2,6 +2,7 @@
 
 import Script from 'next/script';
 import { usePathname } from 'next/navigation';
+import { isInternalOrScannerRoute } from './routeGuards';
 
 const CLARITY_ID = process.env.NEXT_PUBLIC_CLARITY_ID || 'yumoxtl97i';
 
@@ -12,13 +13,7 @@ const CLARITY_ID = process.env.NEXT_PUBLIC_CLARITY_ID || 'yumoxtl97i';
 export function MicrosoftClarity() {
   const pathname = usePathname() || '';
 
-  // Avoid initializing Clarity on internal admin/scanner pages per privacy guidelines
-  const isInternalRoute =
-    pathname.startsWith('/admin') ||
-    pathname.startsWith('/super-admin') ||
-    pathname.startsWith('/staff');
-
-  if (!CLARITY_ID || isInternalRoute) {
+  if (!CLARITY_ID || isInternalOrScannerRoute(pathname)) {
     return null;
   }
 
