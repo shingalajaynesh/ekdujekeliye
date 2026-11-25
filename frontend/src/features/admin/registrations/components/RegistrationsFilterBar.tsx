@@ -134,7 +134,7 @@ export const RegistrationsFilterBar: React.FC<RegistrationsFilterBarProps> = ({
               }
             }}
             placeholder="Search by name, husband/wife mobile, email, or token ID..."
-            className="w-full min-w-0 bg-transparent border-none text-stone-900 placeholder-stone-400 focus:outline-none text-xs sm:text-sm font-medium"
+            className="w-full min-w-0 bg-transparent border-none text-stone-900 placeholder-stone-400 focus:outline-none text-base md:text-sm font-medium"
           />
           {isSearching && (
             <span className="w-4 h-4 border-2 border-[#881337]/30 border-t-[#881337] rounded-full animate-spin ml-2 shrink-0" aria-label="Searching" />
@@ -186,8 +186,8 @@ export const RegistrationsFilterBar: React.FC<RegistrationsFilterBarProps> = ({
         </div>
       </div>
 
-      {/* Filter Dropdowns & Date Range Picker with Responsive Mobile/Desktop Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-8 gap-2 sm:gap-2.5">
+      {/* Filter Dropdowns & Date Range Picker with Responsive Mobile/Laptop/Desktop Grid */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8 gap-2 sm:gap-2.5">
         <LuxurySelect
           label="Entry Type"
           value={entryTypeFilter}

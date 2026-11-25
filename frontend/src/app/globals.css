@@ -73,8 +73,8 @@ body {
   }
 }
 
-/* Prevent auto-zoom on iOS Safari when focusing form fields */
-@media screen and (max-width: 768px) {
+/* Prevent auto-zoom on iOS Safari (phones & iPads) when focusing form fields */
+@media screen and (max-width: 768px), (hover: none) and (pointer: coarse) {
 
   input[type="text"],
   input[type="tel"],
@@ -82,6 +82,7 @@ body {
   input[type="password"],
   input[type="number"],
   input[type="search"],
+  input[type="date"],
   select,
   textarea {
     font-size: 16px !important;

@@ -79,7 +79,7 @@ export const RegistrationsPagination: React.FC<RegistrationsPaginationProps> = (
           type="button"
           disabled={currentPage <= 1 || loading}
           onClick={() => onPageChange(1)}
-          className="px-2.5 py-1.5 min-h-[34px] min-w-[34px] bg-white hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-white text-slate-700 font-bold rounded-lg border border-slate-200 transition-all cursor-pointer disabled:cursor-not-allowed shadow-2xs flex items-center justify-center text-xs"
+          className="px-2.5 py-1.5 min-h-[40px] min-w-[40px] bg-white hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-white text-slate-700 font-bold rounded-xl border border-slate-200 transition-all cursor-pointer disabled:cursor-not-allowed shadow-2xs flex items-center justify-center text-xs"
           title="First Page"
           aria-label="First Page"
         >
@@ -91,7 +91,7 @@ export const RegistrationsPagination: React.FC<RegistrationsPaginationProps> = (
           type="button"
           disabled={currentPage <= 1 || loading}
           onClick={() => onPageChange(Math.max(1, currentPage - 1))}
-          className="px-3 py-1.5 min-h-[34px] bg-white hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-white text-slate-700 font-bold rounded-lg border border-slate-200 transition-all cursor-pointer disabled:cursor-not-allowed shadow-2xs flex items-center gap-1 text-xs"
+          className="px-3 py-1.5 min-h-[40px] bg-white hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-white text-slate-700 font-bold rounded-xl border border-slate-200 transition-all cursor-pointer disabled:cursor-not-allowed shadow-2xs flex items-center gap-1 text-xs"
           aria-label="Previous Page"
         >
           <span>‹ Prev</span>
@@ -114,7 +114,7 @@ export const RegistrationsPagination: React.FC<RegistrationsPaginationProps> = (
                 type="button"
                 disabled={loading}
                 onClick={() => onPageChange(p)}
-                className={`min-w-[34px] min-h-[34px] px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer disabled:cursor-not-allowed flex items-center justify-center ${
+                className={`min-w-[40px] min-h-[40px] px-2.5 py-1 text-xs font-bold rounded-xl transition-all cursor-pointer disabled:cursor-not-allowed flex items-center justify-center ${
                   isActive
                     ? 'bg-[#881337] text-white shadow-xs font-black border border-[#881337]'
                     : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 shadow-2xs'
@@ -128,7 +128,7 @@ export const RegistrationsPagination: React.FC<RegistrationsPaginationProps> = (
         </div>
 
         {/* Mobile Page Indicator */}
-        <span className="sm:hidden text-xs font-bold text-slate-800 px-2 py-1 bg-white border border-slate-200 rounded-lg min-h-[34px] flex items-center">
+        <span className="sm:hidden text-xs font-bold text-slate-800 px-3 py-1 bg-white border border-slate-200 rounded-xl min-h-[40px] flex items-center">
           {currentPage} / {safeTotalPages}
         </span>
 
@@ -137,7 +137,7 @@ export const RegistrationsPagination: React.FC<RegistrationsPaginationProps> = (
           type="button"
           disabled={currentPage >= safeTotalPages || loading}
           onClick={() => onPageChange(Math.min(safeTotalPages, currentPage + 1))}
-          className="px-3 py-1.5 min-h-[34px] bg-white hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-white text-slate-700 font-bold rounded-lg border border-slate-200 transition-all cursor-pointer disabled:cursor-not-allowed shadow-2xs flex items-center gap-1 text-xs"
+          className="px-3 py-1.5 min-h-[40px] bg-white hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-white text-slate-700 font-bold rounded-xl border border-slate-200 transition-all cursor-pointer disabled:cursor-not-allowed shadow-2xs flex items-center gap-1 text-xs"
           aria-label="Next Page"
         >
           <span>Next ›</span>
@@ -148,7 +148,7 @@ export const RegistrationsPagination: React.FC<RegistrationsPaginationProps> = (
           type="button"
           disabled={currentPage >= safeTotalPages || loading}
           onClick={() => onPageChange(safeTotalPages)}
-          className="px-2.5 py-1.5 min-h-[34px] min-w-[34px] bg-white hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-white text-slate-700 font-bold rounded-lg border border-slate-200 transition-all cursor-pointer disabled:cursor-not-allowed shadow-2xs flex items-center justify-center text-xs"
+          className="px-2.5 py-1.5 min-h-[40px] min-w-[40px] bg-white hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-white text-slate-700 font-bold rounded-xl border border-slate-200 transition-all cursor-pointer disabled:cursor-not-allowed shadow-2xs flex items-center justify-center text-xs"
           title="Last Page"
           aria-label="Last Page"
         >

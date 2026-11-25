@@ -185,3 +185,48 @@ https://www.ekdujekeliye.in/photo/${sub.inquiryId}
   return `https://wa.me/91${digits}?text=${encodeURIComponent(text)}`;
 };
 
+export const isVipRegistration = (sub: Partial<Submission>): boolean => {
+  return Boolean(
+    sub.isVip ||
+    sub.inquiryId?.startsWith('IP') ||
+    sub.inquiryId?.includes('-IP-') ||
+    sub.payment?.provider === 'manual_invite'
+  );
+};
+
+export const isPaidRegistration = (sub: Partial<Submission>): boolean => {
+  return (
+    sub.payment?.status === 'captured' ||
+    sub.status === 'approved' ||
+    isVipRegistration(sub)
+  );
+};
+
+export const copyTextSafely = async (text: string): Promise<boolean> => {
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fallback below for non-secure or restricted contexts
+  }
+  try {
+    if (typeof document !== 'undefined') {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(textarea);
+      return ok;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+};
+

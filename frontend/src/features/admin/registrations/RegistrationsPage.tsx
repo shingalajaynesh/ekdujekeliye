@@ -230,7 +230,10 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
     vipTotal: 0
   });
 
+  const overviewSeqRef = React.useRef(0);
+
   const fetchOverviewStats = React.useCallback(async () => {
+    const seq = ++overviewSeqRef.current;
     try {
       const effectiveProgramId = (isStaff && (!selectedProgramId || selectedProgramId === 'all') && programs.length > 0)
         ? programs[0].id
@@ -241,6 +244,7 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
         startDate: startDateFilter,
         endDate: endDateFilter
       });
+      if (seq !== overviewSeqRef.current) return;
       if (data?.stats) {
         setOverviewStats({
           total: data.stats.total || 0,
@@ -253,7 +257,9 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
         });
       }
     } catch (err) {
-      console.error('Failed to load overview counts in RegistrationsPage:', err);
+      if (seq === overviewSeqRef.current) {
+        console.error('Failed to load overview counts in RegistrationsPage:', err);
+      }
     }
   }, [selectedProgramId, isStaff, programs, dateRangeFilter, startDateFilter, endDateFilter]);
 
@@ -362,7 +368,12 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
           )}
 
           {/* Registrations List Container */}
-          <div id="registrations-content-container" className="bg-white border border-stone-200 shadow-xs rounded-2xl overflow-hidden scroll-mt-20">
+          <div id="registrations-content-container" className="bg-white border border-stone-200 shadow-xs rounded-2xl overflow-visible scroll-mt-20 relative">
+            {loading && submissions.length > 0 && (
+              <div className="h-0.5 w-full bg-rose-100 overflow-hidden rounded-t-2xl">
+                <div className="h-full w-1/3 bg-[#881337] animate-pulse rounded-full" />
+              </div>
+            )}
             {/* Responsive View: Desktop Table View vs Mobile & Tablet Card View */}
             {isDesktop ? (
               <RegistrationsTable

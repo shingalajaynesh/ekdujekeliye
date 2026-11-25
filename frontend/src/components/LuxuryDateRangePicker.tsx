@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 
 export interface LuxuryDateRangePickerProps {
   dateRange: string;
@@ -11,6 +12,14 @@ export interface LuxuryDateRangePickerProps {
   label?: string;
   size?: 'sm' | 'md' | 'lg';
   align?: 'left' | 'right';
+}
+
+interface FloatingPosition {
+  left: number;
+  width: number;
+  top?: number;
+  bottom?: number;
+  maxHeight: number;
 }
 
 export const LuxuryDateRangePicker: React.FC<LuxuryDateRangePickerProps> = ({
@@ -26,7 +35,10 @@ export const LuxuryDateRangePicker: React.FC<LuxuryDateRangePickerProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   const [tempStart, setTempStart] = useState(startDate);
   const [tempEnd, setTempEnd] = useState(endDate);
+  const [menuPos, setMenuPos] = useState<FloatingPosition | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   // Sync internal temp values when external props change
   useEffect(() => {
@@ -34,16 +46,82 @@ export const LuxuryDateRangePicker: React.FC<LuxuryDateRangePickerProps> = ({
     setTempEnd(endDate);
   }, [startDate, endDate]);
 
-  // Click outside to close
+  const updatePosition = useCallback(() => {
+    if (!triggerRef.current || typeof window === 'undefined') return;
+    const rect = triggerRef.current.getBoundingClientRect();
+    const margin = 12;
+    const viewportW = window.innerWidth;
+    const viewportH = window.innerHeight;
+    const maxW = Math.max(260, viewportW - margin * 2);
+    const preferredW = viewportW >= 640 ? 360 : 320;
+    const width = Math.min(maxW, preferredW);
+    const desiredLeft = align === 'right' ? rect.right - width : rect.left;
+    const left = Math.max(margin, Math.min(desiredLeft, viewportW - width - margin));
+    const spaceBelow = viewportH - rect.bottom - margin;
+    const spaceAbove = rect.top - margin;
+    const openUp = spaceBelow < 320 && spaceAbove > spaceBelow;
+
+    if (openUp) {
+      setMenuPos({
+        left,
+        width,
+        bottom: Math.max(margin, viewportH - rect.top + 6),
+        maxHeight: Math.max(220, viewportH - margin * 2)
+      });
+    } else {
+      setMenuPos({
+        left,
+        width,
+        top: Math.max(margin, rect.bottom + 6),
+        maxHeight: Math.max(220, viewportH - margin * 2)
+      });
+    }
+  }, [align]);
+
+  // Click outside / Escape / viewport resize handling
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+    if (!isOpen) return;
+
+    updatePosition();
+
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (
+        !containerRef.current?.contains(target) &&
+        !menuRef.current?.contains(target)
+      ) {
         setIsOpen(false);
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+
+    const handleScroll = (event: Event) => {
+      if (menuRef.current && event.target instanceof Node && menuRef.current.contains(event.target)) {
+        return;
+      }
+      updatePosition();
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('scroll', handleScroll, true);
+    window.addEventListener('resize', updatePosition);
+    window.visualViewport?.addEventListener('resize', updatePosition);
+
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('scroll', handleScroll, true);
+      window.removeEventListener('resize', updatePosition);
+      window.visualViewport?.removeEventListener('resize', updatePosition);
+    };
+  }, [isOpen, updatePosition]);
 
   const presets = [
     { id: 'all', label: 'All Time (Full Scope)' },
@@ -99,12 +177,12 @@ export const LuxuryDateRangePicker: React.FC<LuxuryDateRangePickerProps> = ({
   const getSizeClasses = () => {
     switch (size) {
       case 'sm':
-        return 'py-1 px-2.5 text-[11px] min-h-[30px] rounded-lg';
+        return 'py-1.5 px-2.5 text-[11px] min-h-[38px] sm:min-h-[34px] rounded-lg';
       case 'lg':
-        return 'py-2 px-3.5 text-xs sm:text-sm min-h-[42px] rounded-xl';
+        return 'py-2 px-3.5 text-xs sm:text-sm min-h-[44px] rounded-xl';
       case 'md':
       default:
-        return 'py-1.5 px-3 text-xs min-h-[36px] rounded-xl';
+        return 'py-1.5 px-3 text-xs min-h-[40px] sm:min-h-[36px] rounded-xl';
     }
   };
 
@@ -118,7 +196,10 @@ export const LuxuryDateRangePicker: React.FC<LuxuryDateRangePickerProps> = ({
 
       {/* Main Trigger Button */}
       <button
+        ref={triggerRef}
         type="button"
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
         onClick={() => setIsOpen((prev) => !prev)}
         className={`w-full min-w-0 border transition-all flex items-center justify-between gap-2 text-left cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#881337]/20 focus:border-[#881337] ${getSizeClasses()} ${
           isFiltered
@@ -143,7 +224,7 @@ export const LuxuryDateRangePicker: React.FC<LuxuryDateRangePickerProps> = ({
           </span>
 
           {isFiltered && (
-            <span className="px-1.5 py-0.2 bg-rose-100 text-[#881337] text-[10px] font-black rounded-md shrink-0 uppercase tracking-tight">
+            <span className="px-1.5 py-0.5 bg-rose-100 text-[#881337] text-[10px] font-black rounded-md shrink-0 uppercase tracking-tight">
               {dateRange === 'custom' ? 'CUSTOM' : dateRange.toUpperCase()}
             </span>
           )}
@@ -153,7 +234,7 @@ export const LuxuryDateRangePicker: React.FC<LuxuryDateRangePickerProps> = ({
           {isFiltered && (
             <span
               onClick={handleReset}
-              className="text-stone-400 hover:text-[#881337] font-black p-0.5 text-xs rounded transition-colors"
+              className="text-stone-400 hover:text-[#881337] font-black p-1 text-xs rounded transition-colors"
               title="Reset date filter"
             >
               ✕
@@ -175,12 +256,21 @@ export const LuxuryDateRangePicker: React.FC<LuxuryDateRangePickerProps> = ({
         </div>
       </button>
 
-      {/* Dropdown Floating Popover */}
-      {isOpen && (
+      {/* Portaled Viewport-Safe Dropdown Floating Popover */}
+      {isOpen && menuPos && typeof document !== 'undefined' && createPortal(
         <div
-          className={`absolute top-full mt-1.5 bg-white border border-stone-200/90 rounded-2xl shadow-xl z-50 p-3 sm:p-4 space-y-3 w-[320px] sm:w-[360px] max-w-[calc(100vw-32px)] animate-in fade-in-50 zoom-in-95 ${
-            align === 'right' ? 'right-0' : 'left-0'
-          }`}
+          ref={menuRef}
+          role="dialog"
+          aria-label={label}
+          style={{
+            position: 'fixed',
+            left: menuPos.left,
+            width: menuPos.width,
+            ...(menuPos.top !== undefined ? { top: menuPos.top } : { bottom: menuPos.bottom }),
+            maxHeight: menuPos.maxHeight,
+            zIndex: 120
+          }}
+          className="bg-white border border-stone-200/90 rounded-2xl shadow-xl p-3 sm:p-4 space-y-3 overflow-y-auto touch-scroll animate-in fade-in-50 zoom-in-95"
         >
           {/* Header */}
           <div className="flex items-center justify-between pb-2 border-b border-stone-100">
@@ -196,7 +286,7 @@ export const LuxuryDateRangePicker: React.FC<LuxuryDateRangePickerProps> = ({
               <button
                 type="button"
                 onClick={handleReset}
-                className="text-[11px] font-bold text-[#881337] hover:underline cursor-pointer"
+                className="text-[11px] font-bold text-[#881337] hover:underline cursor-pointer min-h-[32px] px-1.5"
               >
                 Reset All
               </button>
@@ -216,7 +306,7 @@ export const LuxuryDateRangePicker: React.FC<LuxuryDateRangePickerProps> = ({
                     key={p.id}
                     type="button"
                     onClick={() => handlePresetClick(p.id)}
-                    className={`px-2.5 py-1.5 rounded-xl text-left text-xs font-bold transition-all cursor-pointer truncate ${
+                    className={`px-2.5 py-2 min-h-[38px] rounded-xl text-left text-xs font-bold transition-all cursor-pointer truncate ${
                       isSelected
                         ? 'bg-[#881337] text-white shadow-xs'
                         : 'bg-stone-50 hover:bg-stone-100 text-stone-700 border border-stone-200'
@@ -235,7 +325,7 @@ export const LuxuryDateRangePicker: React.FC<LuxuryDateRangePickerProps> = ({
               Manual Calendar Range
             </span>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-2 gap-2">
               <div className="space-y-1">
                 <label className="block text-[10px] font-bold text-stone-500 uppercase tracking-tight">
                   Start Date
@@ -244,7 +334,7 @@ export const LuxuryDateRangePicker: React.FC<LuxuryDateRangePickerProps> = ({
                   type="date"
                   value={tempStart}
                   onChange={(e) => setTempStart(e.target.value)}
-                  className="w-full bg-stone-50 border border-stone-200 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#881337]/20 focus:border-[#881337] focus:bg-white"
+                  className="w-full min-h-[38px] bg-stone-50 border border-stone-200 rounded-xl px-2.5 py-1.5 text-base md:text-xs font-semibold text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#881337]/20 focus:border-[#881337] focus:bg-white"
                 />
               </div>
 
@@ -256,7 +346,7 @@ export const LuxuryDateRangePicker: React.FC<LuxuryDateRangePickerProps> = ({
                   type="date"
                   value={tempEnd}
                   onChange={(e) => setTempEnd(e.target.value)}
-                  className="w-full bg-stone-50 border border-stone-200 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#881337]/20 focus:border-[#881337] focus:bg-white"
+                  className="w-full min-h-[38px] bg-stone-50 border border-stone-200 rounded-xl px-2.5 py-1.5 text-base md:text-xs font-semibold text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#881337]/20 focus:border-[#881337] focus:bg-white"
                 />
               </div>
             </div>
@@ -266,7 +356,7 @@ export const LuxuryDateRangePicker: React.FC<LuxuryDateRangePickerProps> = ({
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="px-3 py-1.5 rounded-xl text-xs font-bold text-stone-600 hover:bg-stone-100 cursor-pointer transition-all"
+                className="px-3 py-1.5 min-h-[38px] rounded-xl text-xs font-bold text-stone-600 hover:bg-stone-100 cursor-pointer transition-all"
               >
                 Cancel
               </button>
@@ -274,13 +364,14 @@ export const LuxuryDateRangePicker: React.FC<LuxuryDateRangePickerProps> = ({
                 type="button"
                 onClick={handleApplyCustom}
                 disabled={!tempStart && !tempEnd}
-                className="px-3.5 py-1.5 rounded-xl bg-[#881337] hover:bg-[#70102E] disabled:bg-stone-200 disabled:text-stone-400 disabled:cursor-not-allowed text-white text-xs font-extrabold shadow-xs transition-all active:scale-95 cursor-pointer"
+                className="px-3.5 py-1.5 min-h-[38px] rounded-xl bg-[#881337] hover:bg-[#70102E] disabled:bg-stone-200 disabled:text-stone-400 disabled:cursor-not-allowed text-white text-xs font-extrabold shadow-xs transition-all active:scale-95 cursor-pointer"
               >
                 Apply Range
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

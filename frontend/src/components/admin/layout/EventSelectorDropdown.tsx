@@ -17,6 +17,7 @@ interface EventSelectorDropdownProps {
   onSelectProgram: (id: string) => void;
   defaultUpcoming?: Program | null;
   role?: string;
+  isSuperAdmin?: boolean;
 }
 
 export const EventSelectorDropdown: React.FC<EventSelectorDropdownProps> = ({
@@ -24,7 +25,8 @@ export const EventSelectorDropdown: React.FC<EventSelectorDropdownProps> = ({
   selectedProgramId,
   onSelectProgram,
   defaultUpcoming,
-  role
+  role,
+  isSuperAdmin = false
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -80,14 +82,22 @@ export const EventSelectorDropdown: React.FC<EventSelectorDropdownProps> = ({
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className={`w-full sm:w-auto min-h-[42px] px-3.5 py-2 bg-white border ${
-          isOpen ? 'border-rose-500 ring-2 ring-rose-500/10' : 'border-slate-300 hover:border-slate-400'
+        className={`w-full sm:w-auto min-h-[44px] px-3.5 py-2 bg-white border ${
+          isOpen
+            ? isSuperAdmin
+              ? 'border-purple-500 ring-2 ring-purple-500/10'
+              : 'border-rose-500 ring-2 ring-rose-500/10'
+            : 'border-slate-300 hover:border-slate-400'
         } rounded-xl shadow-xs transition-all flex items-center justify-between gap-3 text-left cursor-pointer`}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
       >
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          <div className="w-7 h-7 rounded-lg bg-rose-50 border border-rose-200/80 flex items-center justify-center flex-shrink-0 text-rose-700">
+          <div className={`w-7 h-7 rounded-lg border flex items-center justify-center flex-shrink-0 ${
+            isSuperAdmin
+              ? 'bg-purple-50 border-purple-200/80 text-purple-700'
+              : 'bg-rose-50 border-rose-200/80 text-rose-700'
+          }`}>
             {isGlobalView ? (
               <LayersIcon className="w-3.5 h-3.5" />
             ) : (
@@ -130,14 +140,14 @@ export const EventSelectorDropdown: React.FC<EventSelectorDropdownProps> = ({
 
         <ChevronDownIcon
           className={`w-4 h-4 text-slate-400 flex-shrink-0 transition-transform duration-200 ${
-            isOpen ? 'rotate-180 text-rose-600' : ''
+            isOpen ? (isSuperAdmin ? 'rotate-180 text-purple-600' : 'rotate-180 text-rose-600') : ''
           }`}
         />
       </button>
 
       {/* Dropdown Menu Overlay / Popover */}
       {isOpen && (
-        <div className="absolute left-0 right-0 sm:left-auto sm:right-0 mt-2 w-full sm:w-[380px] md:w-[420px] bg-white border border-slate-200 rounded-2xl shadow-xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
+        <div className="absolute left-0 right-0 sm:left-0 sm:right-auto lg:left-auto lg:right-0 mt-2 w-full sm:w-[380px] md:w-[420px] max-w-[calc(100vw-24px)] bg-white border border-slate-200 rounded-2xl shadow-xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
           <div className="p-2 border-b border-slate-100 bg-slate-50/70 flex justify-between items-center px-3.5 py-2.5">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
               {role === 'staff' ? 'Assigned Staff Workspaces' : 'Select Event Workspace'}

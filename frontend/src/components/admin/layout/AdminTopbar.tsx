@@ -52,6 +52,7 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
           onSelectProgram={setSelectedProgramId}
           defaultUpcoming={defaultUpcoming}
           role={role}
+          isSuperAdmin={isSuperAdmin}
         />
       </div>
     </div>

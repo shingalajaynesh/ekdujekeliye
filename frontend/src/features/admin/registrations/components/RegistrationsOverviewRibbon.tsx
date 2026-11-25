@@ -63,12 +63,12 @@ export const RegistrationsOverviewRibbon: React.FC<RegistrationsOverviewRibbonPr
   const awaitingArrivalCouples = Math.max(0, approved - present);
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3">
+    <div className="grid grid-cols-2 sm:grid-cols-6 lg:grid-cols-5 gap-2.5 sm:gap-3">
       {/* 1. Total Inquiries */}
       <button
         type="button"
         onClick={() => handleCardClick('all')}
-        className={`col-span-2 sm:col-span-1 lg:col-span-1 text-left p-3 sm:p-4 rounded-2xl border transition-all cursor-pointer relative overflow-hidden group active:scale-[0.99] bg-white ${
+        className={`col-span-2 sm:col-span-2 lg:col-span-1 text-left p-3 sm:p-4 rounded-2xl border transition-all cursor-pointer relative overflow-hidden group active:scale-[0.99] bg-white ${
           isAllActive
             ? 'border-[#2563eb] shadow-sm ring-2 ring-[#2563eb]/20'
             : 'border-stone-200 hover:border-[#2563eb]/60 shadow-xs'
@@ -104,7 +104,7 @@ export const RegistrationsOverviewRibbon: React.FC<RegistrationsOverviewRibbonPr
       <button
         type="button"
         onClick={() => handleCardClick('approved')}
-        className={`text-left p-3 sm:p-4 rounded-2xl border transition-all cursor-pointer relative overflow-hidden group active:scale-[0.99] bg-white ${
+        className={`sm:col-span-2 lg:col-span-1 text-left p-3 sm:p-4 rounded-2xl border transition-all cursor-pointer relative overflow-hidden group active:scale-[0.99] bg-white ${
           isApprovedActive
             ? 'border-[#047857] shadow-sm ring-2 ring-[#047857]/20'
             : 'border-stone-200 hover:border-[#047857]/60 shadow-xs'
@@ -139,7 +139,7 @@ export const RegistrationsOverviewRibbon: React.FC<RegistrationsOverviewRibbonPr
       <button
         type="button"
         onClick={() => handleCardClick('admitted')}
-        className={`text-left p-3 sm:p-4 rounded-2xl border transition-all cursor-pointer relative overflow-hidden group active:scale-[0.99] bg-white ${
+        className={`sm:col-span-2 lg:col-span-1 text-left p-3 sm:p-4 rounded-2xl border transition-all cursor-pointer relative overflow-hidden group active:scale-[0.99] bg-white ${
           isAdmittedActive
             ? 'border-[#15803d] shadow-sm ring-2 ring-[#15803d]/20'
             : 'border-stone-200 hover:border-[#15803d]/60 shadow-xs'
@@ -173,7 +173,7 @@ export const RegistrationsOverviewRibbon: React.FC<RegistrationsOverviewRibbonPr
       <button
         type="button"
         onClick={() => handleCardClick('pending')}
-        className={`text-left p-3 sm:p-4 rounded-2xl border transition-all cursor-pointer relative overflow-hidden group active:scale-[0.99] bg-white ${
+        className={`sm:col-span-3 lg:col-span-1 text-left p-3 sm:p-4 rounded-2xl border transition-all cursor-pointer relative overflow-hidden group active:scale-[0.99] bg-white ${
           isPendingActive
             ? 'border-[#d97706] shadow-sm ring-2 ring-[#d97706]/20'
             : 'border-stone-200 hover:border-[#d97706]/60 shadow-xs'
@@ -203,7 +203,7 @@ export const RegistrationsOverviewRibbon: React.FC<RegistrationsOverviewRibbonPr
       <button
         type="button"
         onClick={() => handleCardClick('rejected')}
-        className={`text-left p-3 sm:p-4 rounded-2xl border transition-all cursor-pointer relative overflow-hidden group active:scale-[0.99] bg-white ${
+        className={`sm:col-span-3 lg:col-span-1 text-left p-3 sm:p-4 rounded-2xl border transition-all cursor-pointer relative overflow-hidden group active:scale-[0.99] bg-white ${
           isRejectedActive
             ? 'border-[#9f1239] shadow-sm ring-2 ring-[#9f1239]/20'
             : 'border-stone-200 hover:border-[#9f1239]/60 shadow-xs'

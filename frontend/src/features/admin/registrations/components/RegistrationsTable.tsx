@@ -23,7 +23,10 @@ import {
   getMissingPhotoWhatsAppUrl,
   getCoupleContactInfo,
   isMissingCouplePhoto,
-  formatSubmissionTime
+  formatSubmissionTime,
+  isVipRegistration,
+  isPaidRegistration,
+  copyTextSafely
 } from '../types';
 import toast from 'react-hot-toast';
 
@@ -67,14 +70,12 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
   const [copiedRefId, setCopiedRefId] = React.useState<string | null>(null);
   const [brokenPhotoMap, setBrokenPhotoMap] = React.useState<Record<string, boolean>>({});
 
-  const handleCopyRef = (text: string, id: string) => {
+  const handleCopyRef = async (text: string, id: string) => {
     if (!text) return;
-    try {
-      navigator.clipboard.writeText(text);
+    const ok = await copyTextSafely(text);
+    if (ok) {
       setCopiedRefId(id);
       setTimeout(() => setCopiedRefId(null), 2000);
-    } catch (e) {
-      console.error('Failed to copy', e);
     }
   };
 
@@ -121,8 +122,8 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
               const isApproved = sub.status === 'approved';
               const isRejected = sub.status === 'rejected';
               const isPending = !isApproved && !isRejected;
-              const isVip = Boolean(sub.isVip || sub.inquiryId?.startsWith('IP-') || sub.inquiryId?.includes('-IP-') || sub.payment?.provider === 'manual_invite');
-              const isPaid = sub.payment?.status === 'captured' || sub.status === 'approved' || isVip;
+              const isVip = isVipRegistration(sub);
+              const isPaid = isPaidRegistration(sub);
               const isPaymentFailed = sub.payment?.status === 'failed';
               const cleanDigits = getCleanDigits(sub.phoneNumber);
               const { cleanPrimary, hasTwoDistinctNumbers, husbandPhone, wifePhone } = getCoupleContactInfo(sub);
@@ -365,14 +366,7 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
                     <span className="text-slate-900 font-semibold truncate block max-w-[170px]">
                       {sub.programName || 'N/A'}
                     </span>
-                    <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
-                      <span className="text-[10px] text-slate-400">{formatToDDMMYYYY(sub.programDate)}</span>
-                      {sub.zoneName && (
-                        <span className="text-[9px] font-extrabold text-amber-900 bg-amber-50 border border-amber-300 px-1.5 py-0.2 rounded">
-                          {sub.zoneName}
-                        </span>
-                      )}
-                    </div>
+                    <span className="text-[10px] text-slate-400 block mt-0.5">{formatToDDMMYYYY(sub.programDate)}</span>
                   </td>
                   <td className="px-4 py-3.5">
                     {isPaid ? (

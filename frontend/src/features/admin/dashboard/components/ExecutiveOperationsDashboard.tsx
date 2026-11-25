@@ -91,6 +91,7 @@ export interface ExecutiveOperationsDashboardProps {
   selectedEventName: string;
   selectedEvent?: DashboardSummary['selectedEvent'] | null;
   isStaffEmpty?: boolean;
+  isLoading?: boolean;
   tierStats?: TierStat[];
   timeline?: Array<{ date: string; total: number; approved: number }>;
   cityStats?: Array<{ city: string; count: number; percentage: number }>;
@@ -122,6 +123,7 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
   selectedEventName,
   selectedEvent,
   isStaffEmpty = false,
+  isLoading = false,
   tierStats = [],
   timeline = [],
   cityStats = [],
@@ -268,19 +270,68 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
     { id: 'this_month', label: 'This Month' }
   ];
 
+  const roleAccentPill = isSuperAdmin
+    ? 'bg-purple-50 text-purple-800 border-purple-200'
+    : 'bg-rose-50 text-[#881337] border-rose-200';
+  const roleAccentBtn = isSuperAdmin
+    ? 'bg-purple-700 hover:bg-purple-800 text-white'
+    : 'bg-[#881337] hover:bg-[#70102E] text-white';
+  const roleAccentBar = isSuperAdmin ? 'bg-purple-700' : 'bg-[#881337]';
+  const roleAccentText = isSuperAdmin ? 'text-purple-800' : 'text-[#881337]';
+  const roleAccentBorderTop = isSuperAdmin ? 'border-t-2 border-t-purple-600' : 'border-t-2 border-t-[#881337]';
+  const roleBadgeInverted = isSuperAdmin ? 'bg-purple-900 text-purple-100' : 'bg-rose-900 text-rose-100';
+
+  const handleInspectSubmission = (inquiryId?: string) => {
+    if (typeof window !== 'undefined' && inquiryId) {
+      sessionStorage.setItem('edkl_admin_reg_search', inquiryId);
+    }
+    setActiveSection('registrations');
+  };
+
+  const enrichedSubmissions = React.useMemo(() => {
+    return filteredSubmissions.map((sub) => {
+      const coupleDisplayName =
+        sub.coupleName ||
+        (sub.husbandName && sub.wifeName
+          ? `${sub.husbandName} & ${sub.wifeName}`
+          : sub.partner1Name && sub.partner2Name
+            ? `${sub.partner1Name} & ${sub.partner2Name}`
+            : 'Couple');
+      const photoStr = typeof sub.couplePhoto === 'string' ? sub.couplePhoto : '';
+      const isPhotoMissing = !photoStr || photoStr === '/sample_couple.png' || photoStr.includes('sample_couple');
+      const rawPhone = sub.phoneNumber ? String(sub.phoneNumber) : '';
+      const cleanPhone = rawPhone ? rawPhone.replace(/\D/g, '').slice(-10) : '';
+      const waPhotoReminderUrl = cleanPhone
+        ? `https://wa.me/91${cleanPhone}?text=${encodeURIComponent(
+          `Namaste ${coupleDisplayName},\n\nGreetings from Ek Duje Ke Liye. To finalize and print your official pass for the Mega World Record Seminar, please upload your couple photo here:\nhttps://www.ekdujekeliye.in/pass/${sub.inquiryId || ''}\n\nWarm regards,\nEk Duje Ke Liye Team`
+        )}`
+        : null;
+      const isCaptured = sub.paymentStatus === 'captured' || sub.paymentStatus === 'paid' || sub.status === 'approved' || Boolean(sub.isVip);
+      const isFailed = sub.paymentStatus === 'failed';
+      return {
+        sub,
+        coupleDisplayName,
+        isPhotoMissing,
+        waPhotoReminderUrl,
+        isCaptured,
+        isFailed
+      };
+    });
+  }, [filteredSubmissions]);
+
   return (
     <div className="space-y-6">
       {/* 1. Executive Operations Header Banner (Light Luxury Aesthetic) */}
       <div
         className={`p-5 sm:p-6 rounded-2xl border transition-all ${isHousefull
             ? 'bg-rose-50/80 border-rose-300'
-            : 'bg-white border-stone-200/90 shadow-xs'
+            : `bg-white border-stone-200/90 shadow-xs ${roleAccentBorderTop}`
           }`}
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-extrabold uppercase px-2.5 py-0.5 rounded-lg bg-rose-50 text-[#881337] border border-rose-200 tracking-wider whitespace-nowrap">
+              <span className={`text-[11px] font-extrabold uppercase px-2.5 py-0.5 rounded-lg border tracking-wider whitespace-nowrap ${roleAccentPill}`}>
                 {isStaffEmpty
                   ? 'Karna Event Desk'
                   : isSuperAdmin
@@ -334,7 +385,7 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
               </div>
               <div className="text-base font-extrabold text-stone-900 whitespace-nowrap">
                 <span className="font-mono text-lg font-black">{approvedCount}</span>
-                <span className="text-stone-500 font-normal"> / {capacity} couples</span>
+                <span className="text-stone-500 font-normal"> / {capacity > 0 ? capacity : (isLoading ? '—' : 0)} couples</span>
                 <span className="ml-2 text-xs font-bold text-[#047857]">({fillPercentage}%)</span>
               </div>
               <div className="text-[11px] font-semibold text-stone-600 whitespace-nowrap">
@@ -346,11 +397,11 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="grid grid-cols-2 sm:flex items-center gap-2">
               <button
                 type="button"
                 onClick={handleCopySitRep}
-                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-extrabold text-xs border border-stone-200 shadow-2xs transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 min-h-[44px] rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-extrabold text-xs border border-stone-200 shadow-2xs transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap"
                 title="Copy formatted WhatsApp daily operations SitRep to clipboard"
               >
                 {copiedSitRep ? (
@@ -373,7 +424,7 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
               <button
                 type="button"
                 onClick={() => setActiveSection('registrations')}
-                className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#881337] hover:bg-[#70102E] text-white font-extrabold text-xs shadow-xs transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl font-extrabold text-xs shadow-xs transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap ${roleAccentBtn}`}
               >
                 <span>Manage Registrations</span>
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -419,7 +470,7 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
             <span className="text-xs font-extrabold text-stone-700 uppercase tracking-wider">
               Date Filter:
             </span>
-            <span className="text-xs font-extrabold text-[#881337] bg-rose-50 px-2.5 py-0.5 rounded-lg border border-rose-200">
+            <span className={`text-xs font-extrabold px-2.5 py-0.5 rounded-lg border ${roleAccentPill}`}>
               {dateRange === 'today'
                 ? 'Today'
                 : dateRange === 'yesterday'
@@ -443,8 +494,8 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
                 key={preset.id}
                 type="button"
                 onClick={() => onDateRangeChange(preset.id, '', '')}
-                className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${dateRange === preset.id && !startDate && !endDate
-                    ? 'bg-[#881337] text-white shadow-xs'
+                className={`px-2.5 py-1.5 min-h-[38px] sm:min-h-[34px] rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${dateRange === preset.id && !startDate && !endDate
+                    ? `${roleAccentBtn} shadow-xs`
                     : 'bg-stone-50 hover:bg-stone-100 text-stone-700 border border-stone-200'
                   }`}
               >
@@ -468,21 +519,23 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
         </div>
       )}
 
-      {/* 3. Executive KPI Velocity Ribbon (5 High-Density Light Luxury Cards, 2-col on mobile) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
+      {/* 3. Executive KPI Velocity Ribbon (Balanced across mobile 2-col, tablet 6-col, desktop 5-col) */}
+      <div className="grid grid-cols-2 sm:grid-cols-6 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
         {/* Total Inquiries */}
-        <div className="col-span-2 sm:col-span-1 lg:col-span-1 bg-white border border-stone-200/90 rounded-2xl p-3.5 sm:p-4 shadow-xs">
-          <div className="flex items-center justify-between gap-1 min-w-0">
-            <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#2563eb] truncate min-w-0">
-              Total Inquiries
-            </span>
-            <span className="text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-[#2563eb] border border-blue-200 shrink-0 whitespace-nowrap">
-              <span className="hidden sm:inline">{regularTotal} Public • {vipTotal} VIP</span>
-              <span className="sm:hidden">{regularTotal} Pub • {vipTotal} VIP</span>
-            </span>
-          </div>
-          <div className="text-2xl sm:text-3xl font-black text-[#2563eb] mt-2 font-mono">
-            {totalInquiries}
+        <div className="col-span-2 sm:col-span-2 lg:col-span-1 bg-white border border-stone-200/90 rounded-2xl p-3.5 sm:p-4 shadow-xs flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-1 min-w-0">
+              <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#2563eb] truncate min-w-0">
+                Total Inquiries
+              </span>
+              <span className="text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-[#2563eb] border border-blue-200 shrink-0 whitespace-nowrap">
+                <span className="hidden sm:inline">{regularTotal} Public • {vipTotal} VIP</span>
+                <span className="sm:hidden">{regularTotal} Pub • {vipTotal} VIP</span>
+              </span>
+            </div>
+            <div className="text-2xl sm:text-3xl font-black text-[#2563eb] mt-2 font-mono">
+              {totalInquiries}
+            </div>
           </div>
           <div className="mt-2.5 pt-2.5 border-t border-stone-100 space-y-1">
             <div className="flex justify-between text-[11px] font-semibold text-stone-500 min-w-0">
@@ -496,17 +549,19 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
         </div>
 
         {/* Approved Passes */}
-        <div className="bg-white border border-stone-200/90 rounded-2xl p-3.5 sm:p-4 shadow-xs">
-          <div className="flex items-center justify-between gap-1 min-w-0">
-            <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#047857] truncate min-w-0">
-              Approved Passes
-            </span>
-            <span className="text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-emerald-50 text-[#047857] border border-emerald-200 shrink-0 whitespace-nowrap">
-              Confirmed
-            </span>
-          </div>
-          <div className="text-2xl sm:text-3xl font-black text-[#047857] mt-2 font-mono">
-            {approvedCount}
+        <div className="sm:col-span-2 lg:col-span-1 bg-white border border-stone-200/90 rounded-2xl p-3.5 sm:p-4 shadow-xs flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-1 min-w-0">
+              <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#047857] truncate min-w-0">
+                Approved Passes
+              </span>
+              <span className="text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-emerald-50 text-[#047857] border border-emerald-200 shrink-0 whitespace-nowrap">
+                Confirmed
+              </span>
+            </div>
+            <div className="text-2xl sm:text-3xl font-black text-[#047857] mt-2 font-mono">
+              {approvedCount}
+            </div>
           </div>
           <div className="mt-2.5 pt-2.5 border-t border-stone-100 space-y-1">
             <div className="flex justify-between text-[11px] font-semibold text-stone-500 min-w-0">
@@ -520,42 +575,46 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
         </div>
 
         {/* Gate Admitted */}
-        <div className="bg-white border border-stone-200/90 rounded-2xl p-3.5 sm:p-4 shadow-xs">
-          <div className="flex items-center justify-between gap-1 min-w-0">
-            <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#15803d] truncate min-w-0">
-              Gate Admitted
-            </span>
-            <span className="flex items-center gap-1 text-[9px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-green-50 text-[#15803d] border border-green-200 shrink-0 whitespace-nowrap">
-              <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
-              Live Sync
-            </span>
-          </div>
-          <div className="text-2xl sm:text-3xl font-black text-[#15803d] mt-2 font-mono">
-            {presentCount}
+        <div className="sm:col-span-2 lg:col-span-1 bg-white border border-stone-200/90 rounded-2xl p-3.5 sm:p-4 shadow-xs flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-1 min-w-0">
+              <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#15803d] truncate min-w-0">
+                Gate Admitted
+              </span>
+              <span className="flex items-center gap-1 text-[9px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-green-50 text-[#15803d] border border-green-200 shrink-0 whitespace-nowrap">
+                <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
+                Live Sync
+              </span>
+            </div>
+            <div className="text-2xl sm:text-3xl font-black text-[#15803d] mt-2 font-mono">
+              {presentCount}
+            </div>
           </div>
           <div className="mt-2.5 pt-2.5 border-t border-stone-100 space-y-1">
             <div className="flex justify-between text-[11px] font-semibold text-stone-500 min-w-0">
               <span className="truncate">Attendance:</span>
               <span className="font-bold text-[#15803d] font-mono shrink-0 ml-1">{attendanceRate}%</span>
             </div>
-            <div className="text-[10px] text-stone-500 font-medium truncate">
-              {awaitingArrivalCouples} awaiting
+            <div className="w-full bg-green-50 rounded-full h-1.5 overflow-hidden">
+              <div className="h-full bg-[#15803d] rounded-full" style={{ width: `${Math.min(100, attendanceRate)}%` }} />
             </div>
           </div>
         </div>
 
         {/* Pending Review */}
-        <div className="bg-white border border-stone-200/90 rounded-2xl p-3.5 sm:p-4 shadow-xs">
-          <div className="flex items-center justify-between gap-1 min-w-0">
-            <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#D97706] truncate min-w-0">
-              Pending Review
-            </span>
-            <span className="text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-amber-50 text-[#D97706] border border-amber-200 shrink-0 whitespace-nowrap">
-              {pendingRate}% Vol
-            </span>
-          </div>
-          <div className="text-2xl sm:text-3xl font-black text-[#D97706] mt-2 font-mono">
-            {pendingCount}
+        <div className="sm:col-span-3 lg:col-span-1 bg-white border border-stone-200/90 rounded-2xl p-3.5 sm:p-4 shadow-xs flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-1 min-w-0">
+              <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#D97706] truncate min-w-0">
+                Pending Review
+              </span>
+              <span className="text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-amber-50 text-[#D97706] border border-amber-200 shrink-0 whitespace-nowrap">
+                {pendingRate}% Vol
+              </span>
+            </div>
+            <div className="text-2xl sm:text-3xl font-black text-[#D97706] mt-2 font-mono">
+              {pendingCount}
+            </div>
           </div>
           <div className="mt-2.5 pt-2.5 border-t border-stone-100 space-y-1">
             <div className="text-[11px] text-stone-500 font-semibold truncate">
@@ -568,17 +627,19 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
         </div>
 
         {/* Rejected / Failed */}
-        <div className="bg-white border border-stone-200/90 rounded-2xl p-3.5 sm:p-4 shadow-xs">
-          <div className="flex items-center justify-between gap-1 min-w-0">
-            <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#9F1239] truncate min-w-0">
-              Rejected / Failed
-            </span>
-            <span className="text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-rose-50 text-[#9F1239] border border-rose-200 shrink-0 whitespace-nowrap">
-              {rejectionRate}%
-            </span>
-          </div>
-          <div className="text-2xl sm:text-3xl font-black text-[#9F1239] mt-2 font-mono">
-            {rejectedCount}
+        <div className="sm:col-span-3 lg:col-span-1 bg-white border border-stone-200/90 rounded-2xl p-3.5 sm:p-4 shadow-xs flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-1 min-w-0">
+              <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#9F1239] truncate min-w-0">
+                Rejected / Failed
+              </span>
+              <span className="text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-rose-50 text-[#9F1239] border border-rose-200 shrink-0 whitespace-nowrap">
+                {rejectionRate}%
+              </span>
+            </div>
+            <div className="text-2xl sm:text-3xl font-black text-[#9F1239] mt-2 font-mono">
+              {rejectedCount}
+            </div>
           </div>
           <div className="mt-2.5 pt-2.5 border-t border-stone-100 space-y-1">
             <div className="text-[11px] text-stone-500 font-semibold truncate">
@@ -596,7 +657,7 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-stone-100">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-[#881337] bg-rose-50 px-2.5 py-0.5 rounded-lg border border-rose-200">
+              <span className={`text-xs font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-lg border ${roleAccentPill}`}>
                 Tier Intelligence
               </span>
               <span className="text-xs font-semibold text-stone-500">
@@ -774,7 +835,7 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-stone-100">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-[#881337] bg-rose-50 px-2.5 py-0.5 rounded-lg border border-rose-200 whitespace-nowrap">
+              <span className={`text-xs font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-lg border whitespace-nowrap ${roleAccentPill}`}>
                 Intake Velocity
               </span>
               <span className="text-xs font-semibold text-stone-500 whitespace-nowrap">
@@ -923,16 +984,16 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
                           key={item.date}
                           type="button"
                           onClick={() => setSelectedTimelineDate(item.date)}
-                          className={`group flex flex-col items-center h-full justify-end transition-all cursor-pointer focus:outline-none rounded-xl px-1 sm:px-2 pb-1.5 ${timeline.length <= 6 ? 'w-20 sm:w-24' : 'flex-1 min-w-[36px] max-w-[56px]'
+                          className={`group flex flex-col items-center h-full justify-end transition-all cursor-pointer focus:outline-none rounded-xl px-1 sm:px-2 pb-1.5 ${timeline.length <= 6 ? 'w-20 sm:w-28' : 'flex-1 min-w-[38px] max-w-[92px]'
                             } ${isSelected
-                              ? 'bg-stone-100 ring-2 ring-stone-800 shadow-xs'
+                              ? `bg-stone-100 ring-2 ${isSuperAdmin ? 'ring-purple-700' : 'ring-stone-800'} shadow-xs`
                               : 'hover:bg-stone-50/80'
                             }`}
                           aria-label={`${formatDisplayDate(item.date)}: ${item.total} inquiries, ${item.approved} approved`}
                         >
                           {/* Bars Area */}
                           <div className="w-full flex items-end justify-center gap-1 sm:gap-1.5 flex-1 pb-1">
-                            {/* Total Inquiries Bar (Brand Maroon #9F1239) */}
+                            {/* Total Inquiries Bar */}
                             <div
                               className="w-3.5 sm:w-4.5 bg-[#9F1239] rounded-t-sm transition-all"
                               style={{ height: `${totalHeightPct}%` }}
@@ -1051,7 +1112,7 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
         <div className="bg-white border border-stone-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-stone-100">
             <div>
-              <span className="text-xs font-extrabold uppercase tracking-wider text-[#881337] bg-rose-50 px-2.5 py-0.5 rounded-lg border border-rose-200">
+              <span className={`text-xs font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-lg border ${roleAccentPill}`}>
                 Audience Source
               </span>
               <h3 className="text-base font-extrabold text-stone-900 tracking-tight mt-1">
@@ -1075,7 +1136,7 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
                   </div>
                   <div className="w-full bg-stone-100 rounded-full h-2 overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-[#881337] transition-all"
+                      className={`h-full rounded-full transition-all ${roleAccentBar}`}
                       style={{ width: `${Math.max(4, c.percentage)}%` }}
                     />
                   </div>
@@ -1169,15 +1230,15 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
       </div>
 
       {/* 7. Live Recent Registration Intake Stream */}
-      <div id="live-intake-feed" className="bg-white border border-stone-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
+      <div id="live-intake-feed" className="bg-white border border-stone-200/90 rounded-2xl p-4 sm:p-6 shadow-xs space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-stone-100">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-extrabold uppercase tracking-wider text-stone-600 bg-stone-100 px-2.5 py-0.5 rounded-lg border border-stone-200">
                 Live Intake Feed
               </span>
               <span className="text-xs font-semibold text-stone-500">
-                Showing {filteredSubmissions.length} of {recentSubmissions?.length || 0} recent submissions
+                Showing {enrichedSubmissions.length} of {recentSubmissions?.length || 0} recent submissions
               </span>
             </div>
             <h3 className="text-base font-extrabold text-stone-900 tracking-tight mt-1">
@@ -1188,7 +1249,7 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
             <button
               type="button"
               onClick={() => setActiveSection('registrations')}
-              className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#881337] hover:underline cursor-pointer whitespace-nowrap"
+              className={`inline-flex items-center gap-1.5 text-xs font-extrabold hover:underline cursor-pointer whitespace-nowrap min-h-[36px] ${roleAccentText}`}
             >
               <span>View All Registrations</span>
               <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -1219,15 +1280,15 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
                 key={tab.id}
                 type="button"
                 onClick={() => setIntakeFilter(tab.id as any)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${intakeFilter === tab.id
-                    ? 'bg-[#881337] text-white shadow-2xs font-extrabold'
+                className={`px-3 py-1.5 min-h-[38px] sm:min-h-[34px] rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${intakeFilter === tab.id
+                    ? `${roleAccentBtn} shadow-2xs font-extrabold`
                     : 'bg-stone-50 hover:bg-stone-100 text-stone-700 border border-stone-200'
                   }`}
               >
                 <span>{tab.label}</span>
                 <span
-                  className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-black ${intakeFilter === tab.id
-                      ? 'bg-rose-900 text-rose-100'
+                  className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-black ${intakeFilter === tab.id
+                      ? roleBadgeInverted
                       : tab.id === 'missing_photo' && tab.count > 0
                         ? 'bg-rose-100 text-[#881337]'
                         : 'bg-stone-200 text-stone-700'
@@ -1240,13 +1301,13 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
           </div>
 
           {/* Quick Search Box */}
-          <div className="relative min-w-[240px]">
+          <div className="relative w-full sm:w-64 lg:w-72">
             <input
               type="text"
               value={intakeSearchQuery}
               onChange={(e) => setIntakeSearchQuery(e.target.value)}
               placeholder="Search couple, token, city, phone..."
-              className="w-full text-xs font-semibold px-3 py-1.5 pl-8 rounded-xl border border-stone-200 bg-stone-50 text-stone-800 placeholder-stone-400 focus:outline-hidden focus:border-[#881337] focus:bg-white transition-all"
+              className="w-full min-h-[42px] sm:min-h-[38px] text-base md:text-xs font-semibold px-3 py-1.5 pl-8 pr-8 rounded-xl border border-stone-200 bg-stone-50 text-stone-800 placeholder-stone-400 focus:outline-hidden focus:border-[#881337] focus:bg-white transition-all"
             />
             <svg
               className="w-3.5 h-3.5 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -1261,7 +1322,7 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
               <button
                 type="button"
                 onClick={() => setIntakeSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 text-xs font-bold"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 text-xs font-bold w-6 h-6 flex items-center justify-center cursor-pointer"
               >
                 ✕
               </button>
@@ -1269,46 +1330,118 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
           </div>
         </div>
 
-        {/* Submissions Table / Filter Result */}
-        {filteredSubmissions && filteredSubmissions.length > 0 ? (
-          <div className="overflow-x-auto border border-stone-200 rounded-xl">
-            <table className="w-full text-left text-xs min-w-[700px]">
-              <thead className="bg-stone-100 text-stone-700 font-extrabold uppercase text-[10px] tracking-wider border-b border-stone-200">
-                <tr>
-                  <th className="py-2.5 px-3.5 whitespace-nowrap">Token ID</th>
-                  <th className="py-2.5 px-3.5 whitespace-nowrap">Couple Name & Contact</th>
-                  <th className="py-2.5 px-3.5 whitespace-nowrap">City</th>
-                  <th className="py-2.5 px-3.5 whitespace-nowrap">Ticket Tier</th>
-                  <th className="py-2.5 px-3.5 whitespace-nowrap">Photo Status</th>
-                  <th className="py-2.5 px-3.5 whitespace-nowrap">Payment</th>
-                  <th className="py-2.5 px-3.5 whitespace-nowrap">Status</th>
-                  <th className="py-2.5 px-3.5 text-right whitespace-nowrap">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-100 font-medium text-stone-700">
-                {filteredSubmissions.map((sub, idx) => {
-                  if (!sub) return null;
-                  const coupleDisplayName =
-                    sub.coupleName ||
-                    (sub.husbandName && sub.wifeName
-                      ? `${sub.husbandName} & ${sub.wifeName}`
-                      : sub.partner1Name && sub.partner2Name
-                        ? `${sub.partner1Name} & ${sub.partner2Name}`
-                        : 'Couple');
+        {/* Submissions Responsive Feed (Cards < lg, Table lg+) */}
+        {enrichedSubmissions.length > 0 ? (
+          <>
+            {/* Mobile & Tablet Card Feed */}
+            <div className="lg:hidden space-y-2.5">
+              {enrichedSubmissions.map(({ sub, coupleDisplayName, isPhotoMissing, waPhotoReminderUrl, isCaptured, isFailed }) => (
+                <div
+                  key={`card-${sub.inquiryId}`}
+                  className="p-3.5 rounded-xl border border-stone-200 bg-stone-50/50 space-y-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-mono text-xs font-extrabold text-stone-900">
+                          {sub.inquiryId}
+                        </span>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white text-stone-700 border border-stone-200">
+                          {sub.zoneName || (sub.isVip ? 'VIP Tier' : 'Standard')}
+                        </span>
+                      </div>
+                      <div className="font-extrabold text-sm text-stone-900 mt-1 truncate">
+                        {coupleDisplayName}
+                      </div>
+                      <div className="text-[11px] font-mono text-stone-500 flex items-center gap-2 flex-wrap">
+                        {sub.phoneNumber && <span>{sub.phoneNumber}</span>}
+                        <span>&bull;</span>
+                        <span className="font-sans font-semibold">{sub.city || 'Surat'}</span>
+                      </div>
+                    </div>
 
-                  const photoStr = typeof sub.couplePhoto === 'string' ? sub.couplePhoto : '';
-                  const isPhotoMissing = !photoStr || photoStr === '/sample_couple.png' || photoStr.includes('sample_couple');
+                    <span
+                      className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full shrink-0 ${sub.status === 'approved'
+                          ? 'bg-emerald-50 text-[#047857] border border-emerald-200'
+                          : sub.status === 'rejected'
+                            ? 'bg-rose-50 text-[#9F1239] border border-rose-200'
+                            : 'bg-amber-50 text-[#D97706] border border-amber-200'
+                        }`}
+                    >
+                      {sub.status}
+                    </span>
+                  </div>
 
-                  const rawPhone = sub.phoneNumber ? String(sub.phoneNumber) : '';
-                  const cleanPhone = rawPhone ? rawPhone.replace(/\D/g, '').slice(-10) : '';
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {isPhotoMissing ? (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-rose-50 text-[#9F1239] border border-rose-200 inline-flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#9F1239]" />
+                        Photo Missing
+                      </span>
+                    ) : (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-[#047857] border border-emerald-200 inline-flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#047857]" />
+                        Photo Ready
+                      </span>
+                    )}
 
-                  const waPhotoReminderUrl = cleanPhone
-                    ? `https://wa.me/91${cleanPhone}?text=${encodeURIComponent(
-                      `Namaste ${coupleDisplayName},\n\nGreetings from Ek Duje Ke Liye. To finalize and print your official pass for the Mega World Record Seminar, please upload your couple photo here:\nhttps://www.ekdujekeliye.in/pass/${sub.inquiryId || ''}\n\nWarm regards,\nEk Duje Ke Liye Team`
-                    )}`
-                    : null;
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        isCaptured
+                          ? 'bg-emerald-50 text-[#047857] border border-emerald-200'
+                          : isFailed
+                            ? 'bg-rose-50 text-[#9F1239] border border-rose-200'
+                            : 'bg-amber-50 text-[#D97706] border border-amber-200'
+                      }`}
+                    >
+                      {isCaptured ? 'Paid / Captured' : isFailed ? 'Payment Failed' : 'Payment Pending'}
+                    </span>
+                  </div>
 
-                  return (
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-200/70">
+                    {isPhotoMissing && waPhotoReminderUrl && (
+                      <a
+                        href={waPhotoReminderUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex-1 sm:flex-initial min-h-[40px] text-xs font-bold text-[#047857] bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1.5 rounded-xl transition-all inline-flex items-center justify-center gap-1.5"
+                        title="Send WhatsApp photo upload reminder to couple"
+                      >
+                        <span>Request Photo</span>
+                        <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 19.5l15-15m0 0H8.25m11.25 0v11.25" />
+                        </svg>
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleInspectSubmission(sub.inquiryId)}
+                      className={`min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer inline-flex items-center justify-center gap-1 ${roleAccentPill} border`}
+                    >
+                      Inspect →
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden lg:block overflow-x-auto border border-stone-200 rounded-xl">
+              <table className="w-full text-left text-xs min-w-[700px]">
+                <thead className="bg-stone-100 text-stone-700 font-extrabold uppercase text-[10px] tracking-wider border-b border-stone-200">
+                  <tr>
+                    <th className="py-2.5 px-3.5 whitespace-nowrap">Token ID</th>
+                    <th className="py-2.5 px-3.5 whitespace-nowrap">Couple Name & Contact</th>
+                    <th className="py-2.5 px-3.5 whitespace-nowrap">City</th>
+                    <th className="py-2.5 px-3.5 whitespace-nowrap">Ticket Tier</th>
+                    <th className="py-2.5 px-3.5 whitespace-nowrap">Photo Status</th>
+                    <th className="py-2.5 px-3.5 whitespace-nowrap">Payment</th>
+                    <th className="py-2.5 px-3.5 whitespace-nowrap">Status</th>
+                    <th className="py-2.5 px-3.5 text-right whitespace-nowrap">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100 font-medium text-stone-700">
+                  {enrichedSubmissions.map(({ sub, coupleDisplayName, isPhotoMissing, waPhotoReminderUrl, isCaptured, isFailed }) => (
                     <tr key={sub.inquiryId} className="hover:bg-stone-50 transition-colors">
                       <td className="py-2.5 px-3.5 font-mono font-bold text-stone-900 whitespace-nowrap">
                         {sub.inquiryId}
@@ -1341,23 +1474,17 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
                         )}
                       </td>
                       <td className="py-2.5 px-3.5 whitespace-nowrap">
-                        {(() => {
-                          const isCaptured = sub.paymentStatus === 'captured' || sub.paymentStatus === 'paid' || sub.status === 'approved' || Boolean(sub.isVip);
-                          const isFailed = sub.paymentStatus === 'failed';
-                          return (
-                            <span
-                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${
-                                isCaptured
-                                  ? 'bg-emerald-50 text-[#047857] border border-emerald-200'
-                                  : isFailed
-                                    ? 'bg-rose-50 text-[#9F1239] border border-rose-200'
-                                    : 'bg-amber-50 text-[#D97706] border border-amber-200'
-                              }`}
-                            >
-                              {isCaptured ? 'Captured' : isFailed ? 'Failed' : 'Pending'}
-                            </span>
-                          );
-                        })()}
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${
+                            isCaptured
+                              ? 'bg-emerald-50 text-[#047857] border border-emerald-200'
+                              : isFailed
+                                ? 'bg-rose-50 text-[#9F1239] border border-rose-200'
+                                : 'bg-amber-50 text-[#D97706] border border-amber-200'
+                          }`}
+                        >
+                          {isCaptured ? 'Captured' : isFailed ? 'Failed' : 'Pending'}
+                        </span>
                       </td>
                       <td className="py-2.5 px-3.5 whitespace-nowrap">
                         <span
@@ -1378,7 +1505,7 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
                               href={waPhotoReminderUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-[10px] font-bold text-[#047857] bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-md transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1"
+                              className="text-[10px] font-bold text-[#047857] bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-1 rounded-md transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1"
                               title="Send WhatsApp photo upload reminder to couple"
                             >
                               <span>Request Photo</span>
@@ -1389,19 +1516,19 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
                           )}
                           <button
                             type="button"
-                            onClick={() => setActiveSection('registrations')}
-                            className="text-[11px] font-bold text-[#881337] hover:underline cursor-pointer whitespace-nowrap"
+                            onClick={() => handleInspectSubmission(sub.inquiryId)}
+                            className={`text-[11px] font-extrabold hover:underline cursor-pointer whitespace-nowrap ${roleAccentText}`}
                           >
                             Inspect →
                           </button>
                         </div>
                       </td>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         ) : (
           <div className="text-center py-8 text-xs text-stone-500 font-medium bg-stone-50 rounded-xl border border-stone-200 space-y-2">
             <div>No couple registrations match the selected filter criteria.</div>
@@ -1412,7 +1539,7 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
                   setIntakeFilter('all');
                   setIntakeSearchQuery('');
                 }}
-                className="text-xs font-bold text-[#881337] hover:underline cursor-pointer"
+                className={`text-xs font-bold hover:underline cursor-pointer ${roleAccentText}`}
               >
                 Reset Filters
               </button>
