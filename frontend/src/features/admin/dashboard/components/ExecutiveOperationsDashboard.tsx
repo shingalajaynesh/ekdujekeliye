@@ -4,6 +4,8 @@ import React from 'react';
 import { TierStat, DashboardSummary } from '../../../../services/admin/dashboardApi';
 import { useAdmin } from '../../context/AdminContext';
 import { LuxuryDateRangePicker } from '../../../../components/LuxuryDateRangePicker';
+import { OverviewScannerHealth } from '../hooks/useDashboardMetrics';
+import { formatToDDMMYYYY, parseDateToISO } from '../../../../utils/dateFormat';
 
 const ChartBarIcon = ({ className = "w-3.5 h-3.5" }: { className?: string }) => (
   <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -69,6 +71,33 @@ const formatAxisDate = (dateStr: string) => {
   return dateStr.slice(5);
 };
 
+const getEventCountdownBadge = (dateStr?: string) => {
+  if (!dateStr || dateStr === 'TBD' || dateStr === 'TBA') return null;
+  const iso = parseDateToISO(dateStr);
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+  const todayIso = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(new Date());
+  const diffDays = Math.round(
+    (new Date(`${iso}T00:00:00+05:30`).getTime() - new Date(`${todayIso}T00:00:00+05:30`).getTime()) / 86400000
+  );
+  if (diffDays === 0) return { label: 'Live Today', tone: 'bg-emerald-100 text-[#047857] border-emerald-300' };
+  if (diffDays === 1) return { label: 'Tomorrow', tone: 'bg-amber-100 text-amber-900 border-amber-300' };
+  if (diffDays > 1) return { label: `In ${diffDays} Days`, tone: 'bg-sky-50 text-sky-800 border-sky-200' };
+  return { label: 'Completed Date', tone: 'bg-stone-100 text-stone-600 border-stone-200' };
+};
+
+export interface OverviewExtraAlertItem {
+  id: string;
+  label: string;
+  count: number;
+  tone?: 'amber' | 'rose' | 'purple' | 'emerald';
+  onClick: () => void;
+}
+
 export interface ExecutiveOperationsDashboardProps {
   dateRange?: string;
   startDate?: string;
@@ -90,6 +119,7 @@ export interface ExecutiveOperationsDashboardProps {
   eventStatus: string;
   selectedEventName: string;
   selectedEvent?: DashboardSummary['selectedEvent'] | null;
+  activeEvents?: DashboardSummary['activeEvents'];
   isStaffEmpty?: boolean;
   isLoading?: boolean;
   tierStats?: TierStat[];
@@ -98,6 +128,11 @@ export interface ExecutiveOperationsDashboardProps {
   recentSubmissions?: DashboardSummary['recentSubmissions'];
   photosUploaded?: number;
   photosMissing?: number;
+  scannerHealth?: OverviewScannerHealth | null;
+  lastUpdatedAt?: Date | null;
+  isRefreshing?: boolean;
+  onRefresh?: () => void;
+  extraAlertItems?: OverviewExtraAlertItem[];
   isSuperAdmin?: boolean;
 }
 
@@ -122,6 +157,7 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
   eventStatus,
   selectedEventName,
   selectedEvent,
+  activeEvents = [],
   isStaffEmpty = false,
   isLoading = false,
   tierStats = [],
@@ -130,9 +166,14 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
   recentSubmissions = [],
   photosUploaded = 0,
   photosMissing = 0,
+  scannerHealth = null,
+  lastUpdatedAt = null,
+  isRefreshing = false,
+  onRefresh,
+  extraAlertItems = [],
   isSuperAdmin = false
 }) => {
-  const { setActiveSection } = useAdmin();
+  const { setActiveSection, selectedProgramId, setSelectedProgramId } = useAdmin();
 
   const fillPercentage = capacity > 0 ? Math.min(100, Math.round((approvedCount / capacity) * 100)) : 0;
   const passConversionRate = totalInquiries > 0 ? parseFloat(((approvedCount / totalInquiries) * 100).toFixed(1)) : 0;
@@ -281,12 +322,83 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
   const roleAccentBorderTop = isSuperAdmin ? 'border-t-2 border-t-purple-600' : 'border-t-2 border-t-[#881337]';
   const roleBadgeInverted = isSuperAdmin ? 'bg-purple-900 text-purple-100' : 'bg-rose-900 text-rose-100';
 
-  const handleInspectSubmission = (inquiryId?: string) => {
-    if (typeof window !== 'undefined' && inquiryId) {
-      sessionStorage.setItem('edkl_admin_reg_search', inquiryId);
+  const handleDrillDownToRegistrations = (filters: {
+    search?: string;
+    status?: string;
+    attendance?: string;
+    photo?: string;
+    tier?: string;
+  }) => {
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem(
+        'edkl_admin_reg_handoff',
+        JSON.stringify({
+          ...filters,
+          resetOthers: true
+        })
+      );
     }
     setActiveSection('registrations');
   };
+
+  const handleInspectSubmission = (inquiryId?: string) => {
+    handleDrillDownToRegistrations(inquiryId ? { search: inquiryId } : {});
+  };
+
+  const selectedCountdown = getEventCountdownBadge(selectedEvent?.date);
+
+  const safeActiveEvents = React.useMemo(() => {
+    return Array.isArray(activeEvents) ? activeEvents.filter(Boolean) : [];
+  }, [activeEvents]);
+
+  const attentionItems = React.useMemo(() => {
+    const items: OverviewExtraAlertItem[] = [];
+    if (pendingCount > 0) {
+      items.push({
+        id: 'pending-approvals',
+        label: 'Pending Approvals',
+        count: pendingCount,
+        tone: 'amber',
+        onClick: () => handleDrillDownToRegistrations({ status: 'pending' })
+      });
+    }
+    if (photosMissing > 0) {
+      items.push({
+        id: 'missing-photos',
+        label: 'Missing Photos',
+        count: photosMissing,
+        tone: 'rose',
+        onClick: () => handleDrillDownToRegistrations({ photo: 'missing' })
+      });
+    }
+    if (scannerHealth && scannerHealth.duplicateScans > 0) {
+      items.push({
+        id: 'duplicate-scans',
+        label: 'Duplicate Gate Scans',
+        count: scannerHealth.duplicateScans,
+        tone: 'purple',
+        onClick: () => setActiveSection('scanner')
+      });
+    }
+    extraAlertItems.forEach((extra) => {
+      if (extra && extra.count > 0) items.push(extra);
+    });
+    return items;
+  }, [pendingCount, photosMissing, scannerHealth, extraAlertItems]);
+
+  const lastSyncedLabel = React.useMemo(() => {
+    if (!lastUpdatedAt) return null;
+    try {
+      return lastUpdatedAt.toLocaleTimeString('en-IN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: true
+      });
+    } catch {
+      return null;
+    }
+  }, [lastUpdatedAt]);
 
   const enrichedSubmissions = React.useMemo(() => {
     return filteredSubmissions.map((sub) => {
@@ -360,6 +472,19 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
                   Open For Registrations
                 </span>
               )}
+
+              {selectedCountdown && (
+                <span className={`px-2.5 py-0.5 rounded-lg text-[10px] font-extrabold uppercase border tracking-wider whitespace-nowrap ${selectedCountdown.tone}`}>
+                  {selectedCountdown.label}
+                </span>
+              )}
+
+              {lastSyncedLabel && (
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-stone-100 text-stone-600 border border-stone-200 whitespace-nowrap">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  Synced {lastSyncedLabel}
+                </span>
+              )}
             </div>
 
             <h1 className="font-extrabold text-stone-900 text-xl sm:text-2xl leading-tight tracking-tight">
@@ -397,11 +522,26 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {onRefresh && (
+                <button
+                  type="button"
+                  onClick={onRefresh}
+                  disabled={isRefreshing}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[44px] rounded-xl bg-white hover:bg-stone-100 text-stone-700 font-extrabold text-xs border border-stone-200 shadow-2xs transition-all active:scale-[0.98] disabled:opacity-60 cursor-pointer whitespace-nowrap"
+                  title="Force refresh live dashboard data"
+                >
+                  <svg className={`w-3.5 h-3.5 text-stone-600 ${isRefreshing ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182" />
+                  </svg>
+                  <span>{isRefreshing ? 'Syncing...' : 'Sync'}</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={handleCopySitRep}
-                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 min-h-[44px] rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-extrabold text-xs border border-stone-200 shadow-2xs transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 min-h-[44px] rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-extrabold text-xs border border-stone-200 shadow-2xs transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap"
                 title="Copy formatted WhatsApp daily operations SitRep to clipboard"
               >
                 {copiedSitRep ? (
@@ -424,7 +564,7 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
               <button
                 type="button"
                 onClick={() => setActiveSection('registrations')}
-                className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl font-extrabold text-xs shadow-xs transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap ${roleAccentBtn}`}
+                className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl font-extrabold text-xs shadow-xs transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap ${roleAccentBtn}`}
               >
                 <span>Manage Registrations</span>
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -519,11 +659,47 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
         </div>
       )}
 
-      {/* 3. Executive KPI Velocity Ribbon (Balanced across mobile 2-col, tablet 6-col, desktop 5-col) */}
+      {/* 2B. Needs Attention 1-Tap Operational Queue */}
+      {attentionItems.length > 0 && (
+        <div className="bg-white border border-stone-200/90 rounded-2xl p-3 sm:p-3.5 shadow-xs flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-600 px-1.5 whitespace-nowrap">
+            Needs Attention:
+          </span>
+          {attentionItems.map((item) => {
+            const toneStyle =
+              item.tone === 'amber'
+                ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200'
+                : item.tone === 'purple'
+                  ? 'bg-purple-50 hover:bg-purple-100 text-purple-900 border-purple-200'
+                  : item.tone === 'emerald'
+                    ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border-emerald-200'
+                    : 'bg-rose-50 hover:bg-rose-100 text-[#881337] border-rose-200';
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={item.onClick}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-xl border text-xs font-extrabold transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap ${toneStyle}`}
+              >
+                <span className="font-mono font-black">{item.count}</span>
+                <span>{item.label}</span>
+                <span aria-hidden="true">→</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* 3. Interactive Executive KPI Velocity Ribbon (Click any card to inspect filtered list) */}
       <div className="grid grid-cols-2 sm:grid-cols-6 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
         {/* Total Inquiries */}
-        <div className="col-span-2 sm:col-span-2 lg:col-span-1 bg-white border border-stone-200/90 rounded-2xl p-3.5 sm:p-4 shadow-xs flex flex-col justify-between">
-          <div>
+        <button
+          type="button"
+          onClick={() => handleDrillDownToRegistrations({})}
+          className="col-span-2 sm:col-span-2 lg:col-span-1 text-left bg-white border border-stone-200/90 hover:border-blue-400 hover:shadow-sm rounded-2xl p-3.5 sm:p-4 shadow-xs flex flex-col justify-between transition-all cursor-pointer group active:scale-[0.99]"
+          title="Click to view all registrations"
+        >
+          <div className="w-full">
             <div className="flex items-center justify-between gap-1 min-w-0">
               <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#2563eb] truncate min-w-0">
                 Total Inquiries
@@ -537,7 +713,7 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
               {totalInquiries}
             </div>
           </div>
-          <div className="mt-2.5 pt-2.5 border-t border-stone-100 space-y-1">
+          <div className="w-full mt-2.5 pt-2.5 border-t border-stone-100 space-y-1">
             <div className="flex justify-between text-[11px] font-semibold text-stone-500 min-w-0">
               <span className="truncate">Conversion:</span>
               <span className="font-bold text-[#2563eb] font-mono shrink-0 ml-1">{passConversionRate}%</span>
@@ -546,11 +722,16 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
               <div className="h-full bg-[#2563eb] rounded-full" style={{ width: `${Math.min(100, passConversionRate)}%` }} />
             </div>
           </div>
-        </div>
+        </button>
 
         {/* Approved Passes */}
-        <div className="sm:col-span-2 lg:col-span-1 bg-white border border-stone-200/90 rounded-2xl p-3.5 sm:p-4 shadow-xs flex flex-col justify-between">
-          <div>
+        <button
+          type="button"
+          onClick={() => handleDrillDownToRegistrations({ status: 'approved' })}
+          className="sm:col-span-2 lg:col-span-1 text-left bg-white border border-stone-200/90 hover:border-emerald-400 hover:shadow-sm rounded-2xl p-3.5 sm:p-4 shadow-xs flex flex-col justify-between transition-all cursor-pointer group active:scale-[0.99]"
+          title="Click to view approved passes"
+        >
+          <div className="w-full">
             <div className="flex items-center justify-between gap-1 min-w-0">
               <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#047857] truncate min-w-0">
                 Approved Passes
@@ -563,7 +744,7 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
               {approvedCount}
             </div>
           </div>
-          <div className="mt-2.5 pt-2.5 border-t border-stone-100 space-y-1">
+          <div className="w-full mt-2.5 pt-2.5 border-t border-stone-100 space-y-1">
             <div className="flex justify-between text-[11px] font-semibold text-stone-500 min-w-0">
               <span className="truncate">Capacity:</span>
               <span className="font-bold text-[#047857] font-mono shrink-0 ml-1">{fillPercentage}%</span>
@@ -572,11 +753,16 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
               <div className="h-full bg-[#047857] rounded-full" style={{ width: `${fillPercentage}%` }} />
             </div>
           </div>
-        </div>
+        </button>
 
         {/* Gate Admitted */}
-        <div className="sm:col-span-2 lg:col-span-1 bg-white border border-stone-200/90 rounded-2xl p-3.5 sm:p-4 shadow-xs flex flex-col justify-between">
-          <div>
+        <button
+          type="button"
+          onClick={() => handleDrillDownToRegistrations({ attendance: 'present' })}
+          className="sm:col-span-2 lg:col-span-1 text-left bg-white border border-stone-200/90 hover:border-green-400 hover:shadow-sm rounded-2xl p-3.5 sm:p-4 shadow-xs flex flex-col justify-between transition-all cursor-pointer group active:scale-[0.99]"
+          title="Click to view gate admitted couples"
+        >
+          <div className="w-full">
             <div className="flex items-center justify-between gap-1 min-w-0">
               <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#15803d] truncate min-w-0">
                 Gate Admitted
@@ -590,7 +776,7 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
               {presentCount}
             </div>
           </div>
-          <div className="mt-2.5 pt-2.5 border-t border-stone-100 space-y-1">
+          <div className="w-full mt-2.5 pt-2.5 border-t border-stone-100 space-y-1">
             <div className="flex justify-between text-[11px] font-semibold text-stone-500 min-w-0">
               <span className="truncate">Attendance:</span>
               <span className="font-bold text-[#15803d] font-mono shrink-0 ml-1">{attendanceRate}%</span>
@@ -599,11 +785,16 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
               <div className="h-full bg-[#15803d] rounded-full" style={{ width: `${Math.min(100, attendanceRate)}%` }} />
             </div>
           </div>
-        </div>
+        </button>
 
         {/* Pending Review */}
-        <div className="sm:col-span-3 lg:col-span-1 bg-white border border-stone-200/90 rounded-2xl p-3.5 sm:p-4 shadow-xs flex flex-col justify-between">
-          <div>
+        <button
+          type="button"
+          onClick={() => handleDrillDownToRegistrations({ status: 'pending' })}
+          className="sm:col-span-3 lg:col-span-1 text-left bg-white border border-stone-200/90 hover:border-amber-400 hover:shadow-sm rounded-2xl p-3.5 sm:p-4 shadow-xs flex flex-col justify-between transition-all cursor-pointer group active:scale-[0.99]"
+          title="Click to review pending registrations"
+        >
+          <div className="w-full">
             <div className="flex items-center justify-between gap-1 min-w-0">
               <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#D97706] truncate min-w-0">
                 Pending Review
@@ -616,19 +807,25 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
               {pendingCount}
             </div>
           </div>
-          <div className="mt-2.5 pt-2.5 border-t border-stone-100 space-y-1">
-            <div className="text-[11px] text-stone-500 font-semibold truncate">
-              Awaiting verification
+          <div className="w-full mt-2.5 pt-2.5 border-t border-stone-100 space-y-1">
+            <div className="flex justify-between text-[11px] text-stone-500 font-semibold">
+              <span className="truncate">Awaiting review</span>
+              <span className="text-[#D97706] font-extrabold group-hover:translate-x-0.5 transition-transform">Open →</span>
             </div>
             <div className="w-full bg-amber-50 rounded-full h-1.5 overflow-hidden">
               <div className="h-full bg-[#D97706] rounded-full" style={{ width: `${Math.min(100, pendingRate)}%` }} />
             </div>
           </div>
-        </div>
+        </button>
 
         {/* Rejected / Failed */}
-        <div className="sm:col-span-3 lg:col-span-1 bg-white border border-stone-200/90 rounded-2xl p-3.5 sm:p-4 shadow-xs flex flex-col justify-between">
-          <div>
+        <button
+          type="button"
+          onClick={() => handleDrillDownToRegistrations({ status: 'rejected' })}
+          className="sm:col-span-3 lg:col-span-1 text-left bg-white border border-stone-200/90 hover:border-rose-400 hover:shadow-sm rounded-2xl p-3.5 sm:p-4 shadow-xs flex flex-col justify-between transition-all cursor-pointer group active:scale-[0.99]"
+          title="Click to inspect rejected or declined entries"
+        >
+          <div className="w-full">
             <div className="flex items-center justify-between gap-1 min-w-0">
               <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#9F1239] truncate min-w-0">
                 Rejected / Failed
@@ -641,15 +838,16 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
               {rejectedCount}
             </div>
           </div>
-          <div className="mt-2.5 pt-2.5 border-t border-stone-100 space-y-1">
-            <div className="text-[11px] text-stone-500 font-semibold truncate">
-              Declined or failed
+          <div className="w-full mt-2.5 pt-2.5 border-t border-stone-100 space-y-1">
+            <div className="flex justify-between text-[11px] text-stone-500 font-semibold">
+              <span className="truncate">Declined / failed</span>
+              <span className="text-[#9F1239] font-extrabold group-hover:translate-x-0.5 transition-transform">Open →</span>
             </div>
             <div className="w-full bg-rose-50 rounded-full h-1.5 overflow-hidden">
               <div className="h-full bg-[#9F1239] rounded-full" style={{ width: `${Math.min(100, rejectionRate)}%` }} />
             </div>
           </div>
-        </div>
+        </button>
       </div>
 
       {/* 4. Dynamic Ticket Tier Comparative Bar Chart Visualizer */}
@@ -1189,6 +1387,52 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
               <span>{presentCount} couples checked-in</span>
               <span>{awaitingArrivalCouples} couples awaiting arrival</span>
             </div>
+            {scannerHealth && (
+              <div className="pt-2 border-t border-stone-200/80 space-y-2">
+                <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                  {scannerHealth.totalStations > 0 && (
+                    <span className="px-2 py-0.5 rounded-md bg-white border border-stone-200 text-stone-700">
+                      Stations Active: <span className="font-mono text-[#15803d]">{scannerHealth.activeStations}/{scannerHealth.totalStations}</span>
+                    </span>
+                  )}
+                  <span className="px-2 py-0.5 rounded-md bg-white border border-stone-200 text-stone-700">
+                    Duplicates Blocked: <span className="font-mono text-amber-700">{scannerHealth.duplicateScans}</span>
+                  </span>
+                  {scannerHealth.activeDevices > 0 && (
+                    <span className="px-2 py-0.5 rounded-md bg-white border border-stone-200 text-stone-700">
+                      Live Scanners (30m): <span className="font-mono">{scannerHealth.activeDevices}</span>
+                    </span>
+                  )}
+                </div>
+
+                {scannerHealth.recentCheckIns.length > 0 && (
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-stone-400 block">
+                      Latest Gate Check-Ins
+                    </span>
+                    <div className="space-y-1">
+                      {scannerHealth.recentCheckIns.map((scan, idx) => (
+                        <div
+                          key={scan.scanId || scan.inquiryId || `scan-${idx}`}
+                          className="flex items-center justify-between gap-2 text-[11px] bg-white px-2.5 py-1.5 rounded-lg border border-stone-200/80"
+                        >
+                          <div className="min-w-0 truncate">
+                            <span className="font-bold text-stone-900">{scan.coupleName || scan.inquiryId || 'Couple'}</span>
+                            <span className="text-stone-400 mx-1">&bull;</span>
+                            <span className="text-stone-500">{scan.gate || 'Gate Entrance'}</span>
+                          </div>
+                          <span className="font-mono text-[10px] text-stone-500 shrink-0">
+                            {scan.timestamp
+                              ? new Date(scan.timestamp).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })
+                              : 'Just now'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Photo Readiness Breakdown */}
@@ -1228,6 +1472,71 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
           </div>
         </div>
       </div>
+
+      {/* 6B. Active Upcoming Events Quick-Switch & Comparison */}
+      {safeActiveEvents.length > 0 && !isStaffEmpty && (
+        <div className="bg-white border border-stone-200/90 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className={`text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-lg border ${roleAccentPill}`}>
+                Active Events
+              </span>
+              <h3 className="text-sm sm:text-base font-extrabold text-stone-900 tracking-tight">
+                Upcoming Operational Workspaces
+              </h3>
+            </div>
+            <span className="text-xs font-semibold text-stone-500">
+              {safeActiveEvents.length} scheduled
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {safeActiveEvents.map((ev) => {
+              const isCurrent = selectedProgramId === ev.id;
+              const countdown = getEventCountdownBadge(ev.date);
+              return (
+                <button
+                  key={ev.id}
+                  type="button"
+                  onClick={() => setSelectedProgramId(ev.id)}
+                  className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-2 ${
+                    isCurrent
+                      ? isSuperAdmin
+                        ? 'bg-purple-50/60 border-purple-300 ring-1 ring-purple-300'
+                        : 'bg-rose-50/60 border-rose-300 ring-1 ring-rose-300'
+                      : 'bg-stone-50/60 hover:bg-stone-100/70 border-stone-200'
+                  }`}
+                >
+                  <div className="space-y-1 w-full">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-stone-500 truncate">
+                        {ev.city || 'Surat'} &bull; {formatToDDMMYYYY(ev.date)}
+                      </span>
+                      {countdown && (
+                        <span className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded border shrink-0 ${countdown.tone}`}>
+                          {countdown.label}
+                        </span>
+                      )}
+                    </div>
+                    <div className="font-extrabold text-sm text-stone-900 truncate">
+                      {ev.name || ev.shortName}
+                    </div>
+                    {ev.venue && (
+                      <div className="text-[11px] text-stone-500 truncate">{ev.venue}</div>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between pt-2 border-t border-stone-200/70 w-full text-[11px] font-bold">
+                    <span className="font-mono text-stone-600">Cap: {ev.capacity || '—'}</span>
+                    <span className={isCurrent ? roleAccentText : 'text-stone-700'}>
+                      {isCurrent ? 'Selected ✓' : 'Switch Workspace →'}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* 7. Live Recent Registration Intake Stream */}
       <div id="live-intake-feed" className="bg-white border border-stone-200/90 rounded-2xl p-4 sm:p-6 shadow-xs space-y-4">

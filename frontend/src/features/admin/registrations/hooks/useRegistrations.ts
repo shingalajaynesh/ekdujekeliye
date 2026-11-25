@@ -20,8 +20,37 @@ export interface UseRegistrationsOptions {
   initialPhotoFilter?: string;
 }
 
+const consumeRegistrationHandoff = () => {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = sessionStorage.getItem('edkl_admin_reg_handoff');
+    if (raw) {
+      sessionStorage.removeItem('edkl_admin_reg_handoff');
+      return JSON.parse(raw) as {
+        search?: string;
+        status?: string;
+        payment?: string;
+        attendance?: string;
+        photo?: string;
+        tier?: string;
+        entryType?: EntryTypeFilter;
+        resetOthers?: boolean;
+      };
+    }
+  } catch {
+    // Ignore malformed handoff JSON
+  }
+  return null;
+};
+
 export function useRegistrations(options?: UseRegistrationsOptions) {
   const { selectedProgramId, programs, loadingPrograms, role, activeSection } = useAdmin();
+
+  const initialHandoffRef = useRef<ReturnType<typeof consumeRegistrationHandoff> | undefined>(undefined);
+  if (initialHandoffRef.current === undefined) {
+    initialHandoffRef.current = consumeRegistrationHandoff();
+  }
+  const initialHandoff = initialHandoffRef.current;
 
   const [viewMode, setViewMode] = useState<ViewMode>('all');
   const [submissions, setSubmissions] = useState<Submission[]>([]);
@@ -36,13 +65,13 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
         return s;
       }
     }
-    return '';
+    return initialHandoff?.search || '';
   });
-  const [statusFilter, setStatusFilter] = useState(options?.initialStatusFilter || 'all');
-  const [paymentFilter, setPaymentFilter] = useState('all');
-  const [attendanceFilter, setAttendanceFilter] = useState(options?.initialAttendanceFilter || 'all');
-  const [tierFilter, setTierFilter] = useState(options?.initialTierFilter || 'all');
-  const [photoFilter, setPhotoFilter] = useState(options?.initialPhotoFilter || 'all');
+  const [statusFilter, setStatusFilter] = useState(() => initialHandoff?.status || options?.initialStatusFilter || 'all');
+  const [paymentFilter, setPaymentFilter] = useState(() => initialHandoff?.payment || 'all');
+  const [attendanceFilter, setAttendanceFilter] = useState(() => initialHandoff?.attendance || options?.initialAttendanceFilter || 'all');
+  const [tierFilter, setTierFilter] = useState(() => initialHandoff?.tier || options?.initialTierFilter || 'all');
+  const [photoFilter, setPhotoFilter] = useState(() => initialHandoff?.photo || options?.initialPhotoFilter || 'all');
   const [dateRangeFilter, setDateRangeFilter] = useState('all');
   const [startDateFilter, setStartDateFilter] = useState('');
   const [endDateFilter, setEndDateFilter] = useState('');
@@ -54,21 +83,49 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
         return t as EntryTypeFilter;
       }
     }
-    return 'all';
+    return initialHandoff?.entryType || 'all';
   });
 
-  // Cross-section navigation listener (e.g. from Team 100 tab)
+  // Cross-section navigation listener (e.g. from Overview KPIs, Team 100 tab, or Live Intake Feed)
   useEffect(() => {
     if (activeSection === 'registrations' && typeof window !== 'undefined') {
+      const handoff = consumeRegistrationHandoff();
       const s = sessionStorage.getItem('edkl_admin_reg_search');
       const t = sessionStorage.getItem('edkl_admin_reg_entry_type');
+      let changed = false;
+
+      if (handoff) {
+        changed = true;
+        if (handoff.resetOthers) {
+          setSearchQuery(handoff.search || '');
+          setStatusFilter(handoff.status || 'all');
+          setPaymentFilter(handoff.payment || 'all');
+          setAttendanceFilter(handoff.attendance || 'all');
+          setTierFilter(handoff.tier || 'all');
+          setPhotoFilter(handoff.photo || 'all');
+          setEntryTypeFilter(handoff.entryType || 'all');
+        } else {
+          if (handoff.search !== undefined) setSearchQuery(handoff.search);
+          if (handoff.status !== undefined) setStatusFilter(handoff.status);
+          if (handoff.payment !== undefined) setPaymentFilter(handoff.payment);
+          if (handoff.attendance !== undefined) setAttendanceFilter(handoff.attendance);
+          if (handoff.tier !== undefined) setTierFilter(handoff.tier);
+          if (handoff.photo !== undefined) setPhotoFilter(handoff.photo);
+          if (handoff.entryType !== undefined) setEntryTypeFilter(handoff.entryType);
+        }
+      }
       if (s) {
         sessionStorage.removeItem('edkl_admin_reg_search');
         setSearchQuery(s);
+        changed = true;
       }
       if (t) {
         sessionStorage.removeItem('edkl_admin_reg_entry_type');
         setEntryTypeFilter(t as EntryTypeFilter);
+        changed = true;
+      }
+      if (changed) {
+        setCurrentPage(1);
       }
     }
   }, [activeSection]);

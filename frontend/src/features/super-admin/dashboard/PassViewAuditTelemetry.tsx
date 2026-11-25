@@ -64,7 +64,7 @@ export const PassViewAuditTelemetry: React.FC<{ selectedEventId?: string }> = ({
       {/* Header */}
       <div className="p-4 sm:p-5 border-b border-stone-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start sm:items-center gap-3">
-          <div className="p-2.5 bg-rose-50 border border-rose-100/80 rounded-xl text-rose-600">
+          <div className="p-2.5 bg-purple-50 border border-purple-200/80 rounded-xl text-purple-700">
             <EyeIcon className="w-5 h-5" />
           </div>
           <div>
@@ -72,7 +72,7 @@ export const PassViewAuditTelemetry: React.FC<{ selectedEventId?: string }> = ({
               <h2 className="text-sm sm:text-base font-extrabold text-stone-900 tracking-tight">
                 External Pass Access Telemetry
               </h2>
-              <span className="px-2 py-0.5 bg-stone-100 text-stone-700 text-[10px] font-bold rounded-full uppercase tracking-wider">
+              <span className="px-2 py-0.5 bg-purple-50 border border-purple-200 text-purple-800 text-[10px] font-bold rounded-full uppercase tracking-wider">
                 {total} Event{total === 1 ? '' : 's'}
               </span>
             </div>
@@ -91,7 +91,7 @@ export const PassViewAuditTelemetry: React.FC<{ selectedEventId?: string }> = ({
               placeholder="Search phone, couple, pass ID..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 text-xs bg-stone-50 border border-stone-200 rounded-xl text-stone-800 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all"
+              className="w-full min-h-[40px] pl-9 pr-3 py-1.5 text-base md:text-xs bg-stone-50 border border-stone-200 rounded-xl text-stone-800 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600 transition-all"
             />
           </div>
 
@@ -100,7 +100,7 @@ export const PassViewAuditTelemetry: React.FC<{ selectedEventId?: string }> = ({
             onClick={fetchLogs}
             disabled={loading}
             title="Refresh Telemetry"
-            className="p-2 bg-stone-100 hover:bg-stone-200/80 text-stone-700 rounded-xl transition-all active:scale-95 disabled:opacity-50"
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center p-2 bg-stone-100 hover:bg-stone-200/80 text-stone-700 rounded-xl transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
           >
             <RefreshCwIcon className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
@@ -120,7 +120,7 @@ export const PassViewAuditTelemetry: React.FC<{ selectedEventId?: string }> = ({
       {/* Table view for desktop, Card view for mobile */}
       {loading && logs.length === 0 ? (
         <div className="py-12 flex flex-col items-center justify-center gap-2 text-stone-400 text-xs">
-          <div className="w-6 h-6 border-2 border-rose-600 border-t-transparent rounded-full animate-spin" />
+          <div className="w-6 h-6 border-2 border-purple-700 border-t-transparent rounded-full animate-spin" />
           <span>Loading external pass view logs...</span>
         </div>
       ) : logs.length === 0 ? (
@@ -132,70 +132,113 @@ export const PassViewAuditTelemetry: React.FC<{ selectedEventId?: string }> = ({
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-stone-50/80 border-b border-stone-200/70 text-stone-500 uppercase tracking-wider text-[10px] font-bold">
-                <th className="py-3 px-4">Viewer Mobile</th>
-                <th className="py-3 px-4">Pass / Inquiry ID</th>
-                <th className="py-3 px-4">Couple Name</th>
-                <th className="py-3 px-4">Registered Mobile</th>
-                <th className="py-3 px-4">Viewed At</th>
-                <th className="py-3 px-4">Network / IP</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-stone-100 font-medium text-stone-700">
-              {logs.map((log) => (
-                <tr key={log.id} className="hover:bg-rose-50/30 transition-colors">
-                  {/* Viewer Phone / Email */}
-                  <td className="py-3 px-4 whitespace-nowrap">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-100 text-rose-700 font-mono font-bold text-xs">
-                      {log.viewerPhone && log.viewerPhone.includes('@') ? (
-                        <UserIcon className="w-3 h-3 text-rose-500" />
-                      ) : (
-                        <PhoneIcon className="w-3 h-3 text-rose-500" />
-                      )}
-                      {log.viewerPhone}
-                    </span>
-                  </td>
+        <>
+          {/* Mobile & Small Tablet Cards */}
+          <div className="md:hidden p-3 space-y-2.5">
+            {logs.map((log) => (
+              <div
+                key={`card-${log.id}`}
+                className="p-3.5 rounded-xl border border-stone-200 bg-stone-50/50 space-y-2"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-50 border border-purple-200 text-purple-800 font-mono font-bold text-xs">
+                    {log.viewerPhone && log.viewerPhone.includes('@') ? (
+                      <UserIcon className="w-3 h-3 text-purple-600" />
+                    ) : (
+                      <PhoneIcon className="w-3 h-3 text-purple-600" />
+                    )}
+                    {log.viewerPhone}
+                  </span>
 
-                  {/* Pass / Inquiry ID */}
-                  <td className="py-3 px-4 whitespace-nowrap font-mono">
-                    <a
-                      href={`/pass/${log.inquiryId}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-bold text-stone-900 hover:text-rose-600 transition-colors group"
-                    >
-                      <span>{log.inquiryId}</span>
-                      <ExternalLinkIcon className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity text-rose-500" />
-                    </a>
-                  </td>
+                  <a
+                    href={`/pass/${log.inquiryId}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-mono text-xs font-extrabold text-purple-800 hover:underline min-h-[32px]"
+                  >
+                    <span>{log.inquiryId}</span>
+                    <ExternalLinkIcon className="w-3 h-3 text-purple-600" />
+                  </a>
+                </div>
 
-                  {/* Registered Couple Name */}
-                  <td className="py-3 px-4 whitespace-nowrap text-stone-900 font-semibold">
-                    {log.coupleName}
-                  </td>
+                <div className="text-xs font-bold text-stone-900">
+                  {log.coupleName}
+                </div>
 
-                  {/* Registered Phone */}
-                  <td className="py-3 px-4 whitespace-nowrap font-mono text-stone-500">
-                    {log.registeredPhone}
-                  </td>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-stone-500 pt-1.5 border-t border-stone-200/70">
+                  <span className="font-mono">Reg: {log.registeredPhone}</span>
+                  <span>{formatTimestamp(log.createdAt)}</span>
+                </div>
+              </div>
+            ))}
+          </div>
 
-                  {/* Viewed At */}
-                  <td className="py-3 px-4 whitespace-nowrap text-stone-600 text-[11px]">
-                    {formatTimestamp(log.createdAt)}
-                  </td>
-
-                  {/* Network / IP */}
-                  <td className="py-3 px-4 whitespace-nowrap font-mono text-[11px] text-stone-400">
-                    {log.ip}
-                  </td>
+          {/* Desktop Table */}
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-stone-50/80 border-b border-stone-200/70 text-stone-500 uppercase tracking-wider text-[10px] font-bold">
+                  <th className="py-3 px-4">Viewer Mobile</th>
+                  <th className="py-3 px-4">Pass / Inquiry ID</th>
+                  <th className="py-3 px-4">Couple Name</th>
+                  <th className="py-3 px-4">Registered Mobile</th>
+                  <th className="py-3 px-4">Viewed At</th>
+                  <th className="py-3 px-4">Network / IP</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-stone-100 font-medium text-stone-700">
+                {logs.map((log) => (
+                  <tr key={log.id} className="hover:bg-purple-50/30 transition-colors">
+                    {/* Viewer Phone / Email */}
+                    <td className="py-3 px-4 whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-50 border border-purple-200 text-purple-800 font-mono font-bold text-xs">
+                        {log.viewerPhone && log.viewerPhone.includes('@') ? (
+                          <UserIcon className="w-3 h-3 text-purple-600" />
+                        ) : (
+                          <PhoneIcon className="w-3 h-3 text-purple-600" />
+                        )}
+                        {log.viewerPhone}
+                      </span>
+                    </td>
+
+                    {/* Pass / Inquiry ID */}
+                    <td className="py-3 px-4 whitespace-nowrap font-mono">
+                      <a
+                        href={`/pass/${log.inquiryId}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-bold text-stone-900 hover:text-purple-700 transition-colors group"
+                      >
+                        <span>{log.inquiryId}</span>
+                        <ExternalLinkIcon className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity text-purple-600" />
+                      </a>
+                    </td>
+
+                    {/* Registered Couple Name */}
+                    <td className="py-3 px-4 whitespace-nowrap text-stone-900 font-semibold">
+                      {log.coupleName}
+                    </td>
+
+                    {/* Registered Phone */}
+                    <td className="py-3 px-4 whitespace-nowrap font-mono text-stone-500">
+                      {log.registeredPhone}
+                    </td>
+
+                    {/* Viewed At */}
+                    <td className="py-3 px-4 whitespace-nowrap text-stone-600 text-[11px]">
+                      {formatTimestamp(log.createdAt)}
+                    </td>
+
+                    {/* Network / IP */}
+                    <td className="py-3 px-4 whitespace-nowrap font-mono text-[11px] text-stone-400">
+                      {log.ip}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </div>
   );

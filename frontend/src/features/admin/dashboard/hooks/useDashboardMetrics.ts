@@ -2,10 +2,30 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { dashboardApi, DashboardSummary, TierStat } from '../../../../services/admin/dashboardApi';
+import { apiClient, clearApiClientCache } from '../../../../services/apiClient';
 import { Program } from '../../../../types';
 import { formatToDDMMYYYY } from '../../../../utils/dateFormat';
 
 const cachedDashboardMap = new Map<string, DashboardSummary>();
+
+export interface OverviewScannerFeedItem {
+  scanId?: string;
+  inquiryId?: string;
+  coupleName?: string;
+  gate?: string;
+  stationNumber?: number | null;
+  operatorName?: string;
+  isVip?: boolean;
+  timestamp?: string;
+}
+
+export interface OverviewScannerHealth {
+  activeStations: number;
+  totalStations: number;
+  duplicateScans: number;
+  activeDevices: number;
+  recentCheckIns: OverviewScannerFeedItem[];
+}
 
 export interface UseDashboardMetricsParams {
   selectedProgramId: string;
@@ -43,12 +63,16 @@ export function useDashboardMetrics({
   const [eventStatus, setEventStatus] = useState<string>(() => initialCache?.selectedEvent?.status || initialCache?.stats?.status || 'upcoming');
   const [selectedEventName, setSelectedEventName] = useState<string>(() => initialCache?.selectedEvent?.name || '');
   const [selectedEvent, setSelectedEvent] = useState<DashboardSummary['selectedEvent'] | null>(() => initialCache?.selectedEvent || null);
+  const [activeEvents, setActiveEvents] = useState<DashboardSummary['activeEvents']>(() => initialCache?.activeEvents || []);
   const [tierStats, setTierStats] = useState<TierStat[]>(() => initialCache?.stats?.tierStats || []);
   const [timeline, setTimeline] = useState<Array<{ date: string; total: number; approved: number }>>(() => initialCache?.stats?.timeline || []);
   const [cityStats, setCityStats] = useState<Array<{ city: string; count: number; percentage: number }>>(() => initialCache?.stats?.cityStats || []);
   const [recentSubmissions, setRecentSubmissions] = useState<DashboardSummary['recentSubmissions']>(() => initialCache?.recentSubmissions || []);
   const [photosUploaded, setPhotosUploaded] = useState<number>(() => initialCache?.stats?.photosUploaded || 0);
   const [photosMissing, setPhotosMissing] = useState<number>(() => initialCache?.stats?.photosMissing || 0);
+  const [scannerHealth, setScannerHealth] = useState<OverviewScannerHealth | null>(null);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [dateRange, setDateRange] = useState<string>('all');
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
@@ -99,6 +123,7 @@ export function useDashboardMetrics({
     setCityStats(data.stats.cityStats || []);
     setRecentSubmissions(data.recentSubmissions || []);
     setSelectedEvent(data.selectedEvent || null);
+    setActiveEvents(Array.isArray(data.activeEvents) ? data.activeEvents : []);
     setPhotosUploaded(data.stats.photosUploaded ?? (total - (data.stats.photosMissing || 0)));
     setPhotosMissing(data.stats.photosMissing || 0);
 
@@ -113,7 +138,9 @@ export function useDashboardMetrics({
     }
   }, [programs, role, isSuperAdmin]);
 
-  const fetchStats = useCallback(async () => {
+  const fetchStats = useCallback(async (opts?: { manual?: boolean }) => {
+    const manual = Boolean(opts?.manual);
+
     if (role === 'staff' && !loadingPrograms && programs.length === 0) {
       setTotalInquiries(0);
       setApprovedCount(0);
@@ -131,14 +158,22 @@ export function useDashboardMetrics({
       setEventStatus('upcoming');
       setSelectedEventName('No Assigned Events');
       setSelectedEvent(null);
+      setActiveEvents([]);
       setTierStats([]);
       setTimeline([]);
       setCityStats([]);
       setRecentSubmissions([]);
       setPhotosUploaded(0);
       setPhotosMissing(0);
+      setScannerHealth(null);
       setLoading(false);
+      setIsRefreshing(false);
       return;
+    }
+
+    if (manual) {
+      clearApiClientCache();
+      setIsRefreshing(true);
     }
 
     const effectiveProgramId = (role === 'staff' && (!selectedProgramId || selectedProgramId === 'all') && programs.length > 0)
@@ -146,28 +181,74 @@ export function useDashboardMetrics({
       : selectedProgramId;
 
     const cacheKey = `${effectiveProgramId || 'all'}_${dateRange}_${startDate}_${endDate}`;
-    const cachedData = cachedDashboardMap.get(cacheKey);
+    const cachedData = !manual ? cachedDashboardMap.get(cacheKey) : undefined;
     if (cachedData) {
       applyDashboardData(cachedData, effectiveProgramId || 'all');
       setLoading(false);
-    } else {
+    } else if (!manual) {
       setLoading(true);
     }
 
     const seq = ++requestSeqRef.current;
+    const isSingleEvent = Boolean(effectiveProgramId && effectiveProgramId !== 'all');
 
     try {
-      const data: DashboardSummary = await dashboardApi.getAdminDashboard({
-        eventId: effectiveProgramId,
-        dateRange,
-        startDate,
-        endDate
-      });
+      const [data, feedRes, statsRes, stationsRes] = await Promise.all([
+        dashboardApi.getAdminDashboard({
+          eventId: effectiveProgramId,
+          dateRange,
+          startDate,
+          endDate
+        }),
+        apiClient<{ feed?: any[] }>(
+          `/api/admin/scanner/feed?eventId=${encodeURIComponent(effectiveProgramId || 'all')}`,
+          { skipCache: manual }
+        ).catch(() => null),
+        isSingleEvent
+          ? apiClient<{ duplicateScans?: number; activeDeviceCount?: number }>(
+              `/api/admin/scanner/stats?eventId=${encodeURIComponent(effectiveProgramId!)}`,
+              { skipCache: manual }
+            ).catch(() => null)
+          : Promise.resolve(null),
+        isSingleEvent
+          ? apiClient<{ activeStations?: number; totalStations?: number }>(
+              `/api/admin/scanner/stations?eventId=${encodeURIComponent(effectiveProgramId!)}`,
+              { skipCache: manual }
+            ).catch(() => null)
+          : Promise.resolve(null)
+      ]);
+
       if (seq !== requestSeqRef.current) return;
+
       if (data && data.stats) {
         cachedDashboardMap.set(cacheKey, data);
         applyDashboardData(data, effectiveProgramId || 'all');
       }
+
+      const rawFeed = Array.isArray(feedRes?.feed) ? feedRes.feed : [];
+      const recentCheckIns: OverviewScannerFeedItem[] = rawFeed
+        .filter((item) => !item?.result || item.result === 'ACCEPTED')
+        .slice(0, 3)
+        .map((item) => ({
+          scanId: item.scanId,
+          inquiryId: item.inquiryId,
+          coupleName: item.coupleName,
+          gate: item.gate,
+          stationNumber: item.stationNumber,
+          operatorName: item.operatorName,
+          isVip: Boolean(item.isVip),
+          timestamp: item.timestamp
+        }));
+
+      setScannerHealth({
+        activeStations: stationsRes?.activeStations ?? 0,
+        totalStations: stationsRes?.totalStations ?? 0,
+        duplicateScans: statsRes?.duplicateScans ?? 0,
+        activeDevices: statsRes?.activeDeviceCount ?? 0,
+        recentCheckIns
+      });
+
+      setLastUpdatedAt(new Date());
     } catch (err: unknown) {
       if (seq === requestSeqRef.current) {
         console.error('Failed to load operational stats:', err);
@@ -175,6 +256,7 @@ export function useDashboardMetrics({
     } finally {
       if (seq === requestSeqRef.current) {
         setLoading(false);
+        setIsRefreshing(false);
       }
     }
   }, [selectedProgramId, programs, loadingPrograms, role, dateRange, startDate, endDate, applyDashboardData]);
@@ -196,6 +278,10 @@ export function useDashboardMetrics({
     return () => clearInterval(interval);
   }, [selectedProgramId, loadingPrograms, activeSection, fetchStats]);
 
+  const refreshStats = useCallback(async () => {
+    await fetchStats({ manual: true });
+  }, [fetchStats]);
+
   const isStaffEmpty = role === 'staff' && !loadingPrograms && programs.length === 0;
 
   return {
@@ -215,6 +301,7 @@ export function useDashboardMetrics({
     eventStatus,
     selectedEventName,
     selectedEvent,
+    activeEvents,
     isStaffEmpty,
     tierStats,
     timeline,
@@ -222,6 +309,10 @@ export function useDashboardMetrics({
     recentSubmissions,
     photosUploaded,
     photosMissing,
+    scannerHealth,
+    lastUpdatedAt,
+    isRefreshing,
+    refreshStats,
     dateRange,
     setDateRange,
     startDate,

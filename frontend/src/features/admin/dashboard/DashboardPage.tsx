@@ -24,6 +24,7 @@ export const DashboardPage = () => {
     eventStatus,
     selectedEventName,
     selectedEvent,
+    activeEvents,
     isStaffEmpty,
     tierStats,
     timeline,
@@ -31,6 +32,10 @@ export const DashboardPage = () => {
     recentSubmissions,
     photosUploaded,
     photosMissing,
+    scannerHealth,
+    lastUpdatedAt,
+    isRefreshing,
+    refreshStats,
     dateRange,
     setDateRange,
     startDate,
@@ -74,6 +79,7 @@ export const DashboardPage = () => {
         eventStatus={eventStatus}
         selectedEventName={selectedEventName}
         selectedEvent={selectedEvent}
+        activeEvents={activeEvents}
         isStaffEmpty={isStaffEmpty}
         isLoading={loading}
         tierStats={tierStats}
@@ -82,6 +88,10 @@ export const DashboardPage = () => {
         recentSubmissions={recentSubmissions}
         photosUploaded={photosUploaded}
         photosMissing={photosMissing}
+        scannerHealth={scannerHealth}
+        lastUpdatedAt={lastUpdatedAt}
+        isRefreshing={isRefreshing}
+        onRefresh={refreshStats}
       />
     </div>
   );
