@@ -573,16 +573,19 @@ export const adminCreateRegistration = async (req, res) => {
       });
     }
 
-    // Resolve Seating Tier if multi-tier or zoneId is provided
+    // Resolve Seating Tier dynamically from event config (only fall back to Oct-25 tiers on Mega Event)
+    const isOct25Mega = Boolean(program?.isMegaEvent || program?.id === 'prog-25oct-mega-seminar-2026');
     const allZones = [
       ...((program?.seatingZones && Array.isArray(program.seatingZones)) ? program.seatingZones : []),
       ...((program?.zones && Array.isArray(program.zones)) ? program.zones : []),
-      { id: 'zone-forever-love', name: 'Forever Love', price: 4999, gate: 'Gate C1 - C2' },
-      { id: 'zone-beloved', name: 'Beloved', price: 3499, gate: 'Gate C1 - C2' },
-      { id: 'zone-pure-love', name: 'Pure Love', price: 2999, gate: 'Gate C1 - C2' },
-      { id: 'zone-warm-hug', name: 'Warm Hug', price: 1499, gate: 'Gate C / Gate D' },
-      { id: 'zone-heartbeat', name: 'Heartbeat', price: 999, gate: 'Gate C / Gate D' },
-      { id: 'zone-vvip-guest', name: 'Special VVIP Guest (સ્પેશિયલ VVIP ગેસ્ટ)', price: 0, gate: 'Gate B' }
+      ...(isOct25Mega ? [
+        { id: 'zone-forever-love', name: 'Forever Love', price: 4999, gate: 'Gate C1 - C2' },
+        { id: 'zone-beloved', name: 'Beloved', price: 3499, gate: 'Gate C1 - C2' },
+        { id: 'zone-pure-love', name: 'Pure Love', price: 2999, gate: 'Gate C1 - C2' },
+        { id: 'zone-warm-hug', name: 'Warm Hug', price: 1499, gate: 'Gate C / Gate D' },
+        { id: 'zone-heartbeat', name: 'Heartbeat', price: 999, gate: 'Gate C / Gate D' },
+        { id: 'zone-vvip-guest', name: 'Special VVIP Guest (સ્પેશિયલ VVIP ગેસ્ટ)', price: 0, gate: 'Gate B' }
+      ] : [])
     ];
 
     let selectedZone = null;
@@ -610,7 +613,10 @@ export const adminCreateRegistration = async (req, res) => {
         if (zid.includes('beloved') || selectedZone?.price >= 3499) return 'BL';
         if (zid.includes('pure-love') || selectedZone?.price === 2999) return 'PL';
         if (zid.includes('warm-hug') || selectedZone?.price === 1499) return 'WH';
-        if (zid.includes('heartbeat') || selectedZone?.price === 999) return 'HB';
+        if (zid.includes('heartbeat') || (isOct25Mega && selectedZone?.price === 999)) return 'HB';
+        if (selectedZone?.name) {
+          return String(selectedZone.name).replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || 'GN';
+        }
         return 'GN';
       };
 
@@ -733,7 +739,7 @@ export const adminCreateRegistration = async (req, res) => {
       zoneId: selectedZone?.id || null,
       zoneName: selectedZone ? cleanCanonicalZoneName(selectedZone.name, selectedZone.id) : null,
       zonePrice: selectedZone?.price !== undefined ? selectedZone.price : null,
-      gate: selectedZone?.gate || 'Main Gate',
+      gate: selectedZone?.gate ? String(selectedZone.gate).trim() : null,
       programId: program.id,
       programName: program.name,
       programDate: program.date,

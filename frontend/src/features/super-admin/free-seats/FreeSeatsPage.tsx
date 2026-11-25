@@ -971,37 +971,53 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
                     className="w-full px-3.5 py-2.5 bg-white border border-blue-300 rounded-xl text-xs font-bold text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                   >
                     <option value="">-- ડિફોલ્ટ બેઠક શ્રેણી પસંદ કરો --</option>
-                    {(currentEventForModal?.zones || (currentEventForModal as any)?.seatingZones || [
-                      { id: 'zone-heartbeat', name: 'Heartbeat', price: 999, gate: 'Gate C / Gate D' },
-                      { id: 'zone-warm-hug', name: 'Warm Hug', price: 1499, gate: 'Gate C / Gate D' },
-                      { id: 'zone-pure-love', name: 'Pure Love', price: 2999, gate: 'Gate C1 - C2' },
-                      { id: 'zone-beloved', name: 'Beloved', price: 3499, gate: 'Gate C1 - C2' },
-                      { id: 'zone-forever-love', name: 'Forever Love', price: 4999, gate: 'Gate C1 - C2' }
-                    ]).map((z: any) => (
-                      <option key={z.id} value={z.id}>
-                        {z.name} — ₹{z.price} (ગેટ: {z.gate || 'Main'})
-                      </option>
-                    ))}
+                    {(() => {
+                      const rawZones = currentEventForModal?.zones || (currentEventForModal as any)?.seatingZones || [];
+                      const isMega = currentEventForModal?.isMegaEvent || currentEventForModal?.id === 'prog-25oct-mega-seminar-2026';
+                      const zoneOptions = rawZones.length > 0
+                        ? rawZones
+                        : (isMega
+                            ? [
+                                { id: 'zone-heartbeat', name: 'Heartbeat', price: 999, gate: 'Gate C / Gate D' },
+                                { id: 'zone-warm-hug', name: 'Warm Hug', price: 1499, gate: 'Gate C / Gate D' },
+                                { id: 'zone-pure-love', name: 'Pure Love', price: 2999, gate: 'Gate C1 - C2' },
+                                { id: 'zone-beloved', name: 'Beloved', price: 3499, gate: 'Gate C1 - C2' },
+                                { id: 'zone-forever-love', name: 'Forever Love', price: 4999, gate: 'Gate C1 - C2' }
+                              ]
+                            : []);
+                      return zoneOptions.map((z: any) => (
+                        <option key={z.id} value={z.id}>
+                          {z.name} — ₹{Number(z.price || 0).toLocaleString('en-IN')}{z.gate ? ` (ગેટ: ${z.gate})` : ''}
+                        </option>
+                      ));
+                    })()}
                   </select>
                   <p className="text-[10px] text-blue-800">
                     આ લિંક પર રજીસ્ટર થનાર તમામ ગેસ્ટ્સને આપમેળે આ પસંદ કરેલ શ્રેણીનો ફ્રી પાસ ફાળવવામાં આવશે.
                   </p>
                 </div>
-              ) : (
+              ) : (() => {
+                const rawZones = currentEventForModal?.zones || (currentEventForModal as any)?.seatingZones || [];
+                const infZone = rawZones.find((z: any) => z.id?.includes('pure-love') || z.price === 2999 || z.price === 3000) || rawZones[0];
+                const infLabel = infZone
+                  ? `${infZone.name} — ₹${Number(infZone.price || 0).toLocaleString('en-IN')}${infZone.gate ? ` (ગેટ: ${infZone.gate})` : ''}`
+                  : 'Pure Love — ₹2,999 (ગેટ: Gate C1 - C2)';
+                return (
                 <div className="p-3 bg-purple-50 border border-purple-200 rounded-2xl flex items-center justify-between">
                   <div className="space-y-0.5">
                     <span className="text-[10px] font-black uppercase tracking-wider text-purple-900 block">
                       નિયત બેઠક શ્રેણી (Locked Tier)
                     </span>
                     <span className="text-xs font-extrabold text-purple-950">
-                      Pure Love — ₹2,999 (ગેટ: Gate C1 - C2)
+                      {infLabel}
                     </span>
                   </div>
                   <span className="text-[10px] font-black uppercase text-purple-700 bg-purple-200 px-2 py-0.5 rounded-full">
-                    Fixed ₹2,999
+                    Fixed ₹{Number(infZone?.price ?? 2999).toLocaleString('en-IN')}
                   </span>
                 </div>
-              )}
+                );
+              })()}
 
               {/* Link Name / Person */}
               <div>
@@ -1228,34 +1244,50 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
                     className="w-full px-3.5 py-2.5 bg-white border border-blue-300 rounded-xl text-xs font-bold text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                   >
                     <option value="">-- બેઠક શ્રેણી પસંદ કરો --</option>
-                    {[
-                      { id: 'zone-heartbeat', name: 'Heartbeat', price: 999, gate: 'Gate C / Gate D' },
-                      { id: 'zone-warm-hug', name: 'Warm Hug', price: 1499, gate: 'Gate C / Gate D' },
-                      { id: 'zone-pure-love', name: 'Pure Love', price: 2999, gate: 'Gate C1 - C2' },
-                      { id: 'zone-beloved', name: 'Beloved', price: 3499, gate: 'Gate C1 - C2' },
-                      { id: 'zone-forever-love', name: 'Forever Love', price: 4999, gate: 'Gate C1 - C2' }
-                    ].map((z: any) => (
-                      <option key={z.id} value={z.id}>
-                        {z.name} — ₹{z.price} (ગેટ: {z.gate || 'Main'})
-                      </option>
-                    ))}
+                    {(() => {
+                      const rawZones = currentEventForModal?.zones || (currentEventForModal as any)?.seatingZones || [];
+                      const isMega = currentEventForModal?.isMegaEvent || currentEventForModal?.id === 'prog-25oct-mega-seminar-2026';
+                      const zoneOptions = rawZones.length > 0
+                        ? rawZones
+                        : (isMega
+                            ? [
+                                { id: 'zone-heartbeat', name: 'Heartbeat', price: 999, gate: 'Gate C / Gate D' },
+                                { id: 'zone-warm-hug', name: 'Warm Hug', price: 1499, gate: 'Gate C / Gate D' },
+                                { id: 'zone-pure-love', name: 'Pure Love', price: 2999, gate: 'Gate C1 - C2' },
+                                { id: 'zone-beloved', name: 'Beloved', price: 3499, gate: 'Gate C1 - C2' },
+                                { id: 'zone-forever-love', name: 'Forever Love', price: 4999, gate: 'Gate C1 - C2' }
+                              ]
+                            : []);
+                      return zoneOptions.map((z: any) => (
+                        <option key={z.id} value={z.id}>
+                          {z.name} — ₹{Number(z.price || 0).toLocaleString('en-IN')}{z.gate ? ` (ગેટ: ${z.gate})` : ''}
+                        </option>
+                      ));
+                    })()}
                   </select>
                 </div>
-              ) : (
+              ) : (() => {
+                const rawZones = currentEventForModal?.zones || (currentEventForModal as any)?.seatingZones || [];
+                const infZone = rawZones.find((z: any) => z.id?.includes('pure-love') || z.price === 2999 || z.price === 3000) || rawZones[0];
+                const infLabel = infZone
+                  ? `${infZone.name} — ₹${Number(infZone.price || 0).toLocaleString('en-IN')}${infZone.gate ? ` (ગેટ: ${infZone.gate})` : ''}`
+                  : 'Pure Love — ₹2,999 (ગેટ: Gate C1 - C2)';
+                return (
                 <div className="p-3 bg-purple-50 border border-purple-200 rounded-2xl flex items-center justify-between">
                   <div className="space-y-0.5">
                     <span className="text-[10px] font-black uppercase tracking-wider text-purple-900 block">
                       નિયત બેઠક શ્રેણી (Locked Tier)
                     </span>
                     <span className="text-xs font-extrabold text-purple-950">
-                      Pure Love — ₹2,999 (ગેટ: Gate C1 - C2)
+                      {infLabel}
                     </span>
                   </div>
                   <span className="text-[10px] font-black uppercase text-purple-700 bg-purple-200 px-2 py-0.5 rounded-full">
-                    Fixed ₹2,999
+                    Fixed ₹{Number(infZone?.price ?? 2999).toLocaleString('en-IN')}
                   </span>
                 </div>
-              )}
+                );
+              })()}
 
               {/* Max Seats & Status */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

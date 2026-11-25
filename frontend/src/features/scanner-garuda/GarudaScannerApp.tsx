@@ -21,28 +21,33 @@ export const GarudaScannerApp: React.FC = () => {
   const paramEvent = searchParams.get('event') || searchParams.get('eventId');
 
   // Active Event (resolve dynamically from upcoming events when ?event= is omitted)
+  const [availableEvents, setAvailableEvents] = useState<Array<{ id: string; name: string; date?: string; status?: string }>>([]);
   const [activeEventId, setActiveEventId] = useState<string>(() => {
     if (paramEvent) return paramEvent;
     if (typeof window !== 'undefined') {
-      return localStorage.getItem('edkl_garuda_active_event') || 'prog-2026-12-06';
+      return localStorage.getItem('edkl_garuda_active_event') || '';
     }
-    return 'prog-2026-12-06';
+    return '';
   });
 
   useEffect(() => {
-    if (paramEvent) return;
     let cancelled = false;
     fetch(`${API_BASE_URL}/api/programs/upcoming`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (cancelled) return;
-        const list = Array.isArray(data) ? data : data?.programs || data?.events || [];
-        const upcoming = list.find((e: any) => e?.id && e.status !== 'completed' && e.status !== 'archived' && e.date !== 'TBD');
-        if (upcoming?.id) {
-          setActiveEventId(upcoming.id);
-          try {
-            localStorage.setItem('edkl_garuda_active_event', upcoming.id);
-          } catch (_) {}
+        const list = (Array.isArray(data) ? data : data?.programs || data?.events || [])
+          .filter((e: any) => e?.id && e.status !== 'completed' && e.status !== 'archived' && e.date !== 'TBD');
+        setAvailableEvents(list);
+        if (!paramEvent && list.length > 0) {
+          setActiveEventId((prev) => {
+            const keepPrev = prev && list.some((e: any) => e.id === prev);
+            const nextId = keepPrev ? prev : list[0].id;
+            try {
+              localStorage.setItem('edkl_garuda_active_event', nextId);
+            } catch (_) {}
+            return nextId;
+          });
         }
       })
       .catch(() => {});
@@ -270,7 +275,7 @@ export const GarudaScannerApp: React.FC = () => {
   } = useScanProcessor({
     activeEventId,
     deviceId: `GARUDA-${stationNumber ? String(stationNumber).padStart(2, '0') : 'INIT'}-${operatorPhone || 'SEC'}`,
-    selectedGate: currentStation?.gate || 'Gate Entrance',
+    selectedGate: currentStation?.gate || 'All Gates',
     stationNumber,
     isOnline,
     preparedEvent,
@@ -300,6 +305,7 @@ export const GarudaScannerApp: React.FC = () => {
 
   // Render Secure Station Login Screen if no station is authenticated
   if (!stationNumber) {
+    const activeEventMeta = availableEvents.find((e) => e.id === activeEventId);
     return (
       <div className="min-h-[100dvh] bg-[#FAF9F6] text-stone-900 flex flex-col justify-between pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] px-[max(1rem,env(safe-area-inset-left))] px-[max(1rem,env(safe-area-inset-right))] font-sans">
         <div className="max-w-md mx-auto w-full space-y-5 pt-2 sm:pt-6">
@@ -310,7 +316,7 @@ export const GarudaScannerApp: React.FC = () => {
             </div>
             <h1 className="text-xl sm:text-2xl font-black tracking-tight uppercase">GARUDA GATE SECURITY</h1>
             <p className="text-xs text-stone-600 font-medium">
-              Oct 25 Mega Event Entrance Authentication
+              {activeEventMeta ? `${activeEventMeta.name}${activeEventMeta.date ? ` (${activeEventMeta.date})` : ''}` : 'Event Entrance & Pass Verification'}
             </p>
           </div>
 
@@ -324,6 +330,31 @@ export const GarudaScannerApp: React.FC = () => {
                 Enter your registered mobile number and 4-digit security PIN to unlock this scanner.
               </p>
             </div>
+
+            {!paramEvent && availableEvents.length > 1 && (
+              <div className="space-y-1">
+                <label className="text-[11px] font-black text-stone-700 uppercase tracking-wider block">
+                  Select Active Event:
+                </label>
+                <select
+                  value={activeEventId}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    setActiveEventId(nextId);
+                    try {
+                      localStorage.setItem('edkl_garuda_active_event', nextId);
+                    } catch (_) {}
+                  }}
+                  className="w-full bg-stone-50 border border-stone-300 rounded-xl px-3 py-2 text-xs font-bold text-stone-900 focus:bg-white focus:outline-rose-600"
+                >
+                  {availableEvents.map((ev) => (
+                    <option key={ev.id} value={ev.id}>
+                      {ev.name} {ev.date ? `(${ev.date})` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             {loginError && (
               <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs font-bold text-rose-800 flex items-start gap-2">
@@ -424,7 +455,7 @@ export const GarudaScannerApp: React.FC = () => {
                   GARUDA #{String(stationNumber).padStart(2, '0')}
                 </span>
                 <span className="text-[10px] font-extrabold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200/60 whitespace-nowrap">
-                  {currentStation?.gate || 'Gate Entrance'}
+                  {currentStation?.gate && currentStation.gate !== 'All Gates' ? currentStation.gate : 'Common Entry'}
                 </span>
                 {preparedEvent && (
                   <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200/70 whitespace-nowrap">

@@ -11,8 +11,79 @@ import { mediaService } from '../media/media.service.js';
 import { invalidateDashboardCache } from '../admin/admin.controller.js';
 import { formatToDDMMYYYY, parseDateToISO } from '../../utils/dateFormat.js';
 import { resolveModelsForEvent, getOct25Database } from '../../db/megaEventDb.js';
+import { resolveTierCode } from '../../policies/upgrade.policy.js';
 
 const TIER_REGEX = /(?:^|[-_])(VVIP|FL|BL|PL|WH|HB)(?:[-_]|\d|$)/i;
+const GENERIC_TIER_INQUIRY_REGEX = /^(?:EKDL|EK\d+)-([A-Z0-9]{2,4})-\d+$/i;
+
+function escapeRegex(value) {
+  return String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function isOct25MegaEvent(event) {
+  return Boolean(event?.isMegaEvent || event?.id === 'prog-25oct-mega-seminar-2026');
+}
+
+function findMatchingEventZone(event, regZoneId = null, regZoneName = null, tierCode = null) {
+  const zones = Array.isArray(event?.zones) ? event.zones : [];
+  if (zones.length === 0) return null;
+
+  if (regZoneId) {
+    const byId = zones.find(z => String(z.id || '').toLowerCase() === String(regZoneId).toLowerCase());
+    if (byId) return byId;
+  }
+  if (regZoneName) {
+    const cleanTarget = String(regZoneName).replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
+    const byName = zones.find(z => {
+      const zn = String(z.name || '').replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
+      return zn && (zn === cleanTarget || String(z.name || '').toLowerCase() === String(regZoneName).toLowerCase());
+    });
+    if (byName) return byName;
+  }
+  if (tierCode) {
+    const normTier = String(tierCode).toUpperCase().trim();
+    const byCode = zones.find(z => resolveTierCode(z) === normTier);
+    if (byCode) return byCode;
+  }
+  return null;
+}
+
+export function buildScannerEventConfig(event, stations = []) {
+  const zones = Array.isArray(event?.zones) ? event.zones : [];
+  const hasZones = Boolean(event?.hasZones && zones.length > 0);
+  const categories = hasZones
+    ? zones.map(z => ({
+        id: resolveTierCode(z),
+        zoneId: z.id,
+        name: z.name,
+        price: Number(z.price || 0),
+        gate: String(z.gate || '').trim(),
+        badge: z.badge || '',
+        capacity: Number(z.capacity || 0)
+      }))
+    : [];
+
+  const gateSet = new Set();
+  for (const z of zones) {
+    const g = String(z?.gate || '').trim();
+    if (g && g !== 'All Gates' && g !== 'Gate Other') gateSet.add(g);
+  }
+  for (const st of stations || []) {
+    const g = String(st?.gate || '').trim();
+    if (g && g !== 'All Gates' && g !== 'Gate Other') gateSet.add(g);
+  }
+  const gates = Array.from(gateSet);
+
+  return {
+    eventId: event?.id || null,
+    eventName: event?.name || '',
+    hasZones,
+    isMegaEvent: isOct25MegaEvent(event),
+    hasGates: gates.length > 0,
+    categories,
+    gates
+  };
+}
 
 /**
  * Multi-Database Resilient Registration Helpers:
@@ -33,7 +104,7 @@ function getRegistrationModelsForEvent(eventId) {
   return [PrimaryReg, FallbackReg].filter(Boolean);
 }
 
-export function extractTierCode(reg, pass, inquiryId) {
+export function extractTierCode(reg, pass, inquiryId, activeEvent = null) {
   const inq = String(inquiryId || reg?.inquiryId || pass?.inquiryId || '').trim().toUpperCase();
   const regTier = String(reg?.tierCode || pass?.tierCode || '').trim().toUpperCase();
   const regZone = String(reg?.zoneName || reg?.zoneId || pass?.zoneName || pass?.zoneId || '').trim().toUpperCase();
@@ -42,7 +113,16 @@ export function extractTierCode(reg, pass, inquiryId) {
     return regTier;
   }
 
-  const inqMatch = inq.match(TIER_REGEX);
+  const matchedZone = findMatchingEventZone(activeEvent, reg?.zoneId || pass?.zoneId, reg?.zoneName || pass?.zoneName, regTier);
+  if (matchedZone) {
+    return resolveTierCode(matchedZone);
+  }
+
+  if (regTier) {
+    return regTier;
+  }
+
+  const inqMatch = inq.match(TIER_REGEX) || inq.match(GENERIC_TIER_INQUIRY_REGEX);
   if (inqMatch) {
     return inqMatch[1].toUpperCase();
   }
@@ -59,10 +139,39 @@ export function extractTierCode(reg, pass, inquiryId) {
   return '';
 }
 
-export function resolveAssignedGateForTier(tier, regGate) {
-  if (regGate && regGate !== 'Gate Other' && regGate !== 'All Gates') {
-    return regGate;
+export function resolveAssignedGateForTier(tier, regGate, activeEvent = null, regZoneId = null, regZoneName = null) {
+  const cleanRegGate = String(regGate || '').trim();
+  const validRegGate = cleanRegGate && cleanRegGate !== 'Gate Other' && cleanRegGate !== 'All Gates'
+    ? cleanRegGate
+    : '';
+  const matchedZone = findMatchingEventZone(activeEvent, regZoneId, regZoneName, tier);
+
+  // On 25 Oct Mega Event, respect explicit per-registration gate overrides (e.g. Gate C Lower) first
+  if (activeEvent && !isOct25MegaEvent(activeEvent)) {
+    const eventHasGates = Array.isArray(activeEvent.zones) && activeEvent.zones.some(z => String(z?.gate || '').trim());
+    if (matchedZone) {
+      const zoneGate = String(matchedZone.gate || '').trim();
+      if (!zoneGate || zoneGate === 'Gate Other' || zoneGate === 'All Gates') {
+        return '';
+      }
+      return validRegGate || zoneGate;
+    }
+    if (!eventHasGates) {
+      return '';
+    }
+    return validRegGate;
   }
+
+  if (validRegGate) {
+    return validRegGate;
+  }
+  if (matchedZone) {
+    const zoneGate = String(matchedZone.gate || '').trim();
+    if (zoneGate && zoneGate !== 'Gate Other' && zoneGate !== 'All Gates') {
+      return zoneGate;
+    }
+  }
+
   const t = String(tier || '').toUpperCase();
   if (t === 'FL' || t === 'BL') return 'Gate Privilege (ગેટ પ્રિવિલેજ)';
   if (t === 'PL') return 'Gate C Lower / Gate D Lower';
@@ -72,17 +181,24 @@ export function resolveAssignedGateForTier(tier, regGate) {
   return 'Designated Gate';
 }
 
-export function checkTierAllowed(allowedTiers, attendeeTier, regZone, regIsVip, freeSeatType, vipCategory) {
+export function checkTierAllowed(allowedTiers, attendeeTier, regZone, regIsVip, freeSeatType, vipCategory, activeEvent = null, regZoneId = null) {
   if (!allowedTiers || allowedTiers.length === 0 || allowedTiers.includes('ALL')) {
     return true;
   }
   const normAllowed = allowedTiers.map(t => String(t).toUpperCase().trim());
   const tier = String(attendeeTier || '').toUpperCase();
   const zone = String(regZone || '').toUpperCase();
+  const zoneIdNorm = String(regZoneId || '').toUpperCase();
+  const matchedAttendeeZone = findMatchingEventZone(activeEvent, regZoneId, regZone, tier);
+  const matchedZoneCode = matchedAttendeeZone ? resolveTierCode(matchedAttendeeZone).toUpperCase() : '';
+  const matchedZoneIdUpper = matchedAttendeeZone ? String(matchedAttendeeZone.id || '').toUpperCase() : '';
 
   return normAllowed.some(allowed => {
     if (allowed === 'ALL') return true;
     if (tier && (tier === allowed || (allowed === 'VIP' && tier === 'VVIP'))) return true;
+    if (matchedZoneCode && matchedZoneCode === allowed) return true;
+    if (zoneIdNorm && zoneIdNorm === allowed) return true;
+    if (matchedZoneIdUpper && matchedZoneIdUpper === allowed) return true;
     if (zone && zone.includes(allowed)) return true;
     if (allowed === 'FL' && zone.includes('FOREVER')) return true;
     if (allowed === 'BL' && zone.includes('BELOVED')) return true;
@@ -345,19 +461,34 @@ export async function handleOnlineScan(req, res) {
         if (passUrlMatch) {
           extractedId = passUrlMatch[1];
         }
+        const safeExtracted = escapeRegex(extractedId.trim());
+        const idQuery = safeExtracted
+          ? [
+              { passId: extractedId.trim().toUpperCase() },
+              { inquiryId: { $regex: new RegExp(`^${safeExtracted}$`, 'i') } }
+            ]
+          : [{ passId: extractedId.toUpperCase() }];
+
+        // Prefer matching current event first, then any event (to catch WRONG_EVENT cleanly)
         candidatePass = await Pass.findOne({
-          $or: [
-            { passId: extractedId.toUpperCase() },
-            { inquiryId: { $regex: new RegExp(`^${extractedId.trim()}$`, 'i') } }
-          ]
+          eventId: { $in: validEventIds },
+          $or: idQuery
         });
 
-        // Fallback 4: If not yet issued in Pass, check if Registration exists and auto-issue
         if (!candidatePass) {
-          const matchedReg = await findRegistrationByQuery({
-            inquiryId: { $regex: new RegExp(`^${extractedId.trim()}$`, 'i') },
+          candidatePass = await Pass.findOne({ $or: idQuery });
+        }
+
+        // Fallback 4: If not yet issued in Pass, check if Registration exists and auto-issue
+        if (!candidatePass && safeExtracted) {
+          const baseInqQuery = {
+            inquiryId: { $regex: new RegExp(`^${safeExtracted}$`, 'i') },
+            status: { $ne: 'replaced' },
             isDeleted: { $ne: true }
-          }, canonicalEventId);
+          };
+          const matchedReg =
+            (await findRegistrationByQuery({ programId: { $in: validEventIds }, ...baseInqQuery }, canonicalEventId)) ||
+            (await findRegistrationByQuery(baseInqQuery, canonicalEventId));
           if (matchedReg && (matchedReg.status === 'approved' || matchedReg.payment?.status === 'captured')) {
             candidatePass = await qrPassService.ensurePass(matchedReg, activeEvent || { id: canonicalEventId });
           }
@@ -511,8 +642,8 @@ export async function handleOnlineScan(req, res) {
       const reg = await findRegistrationById(currentPass.registrationId, canonicalEventId);
       const coupleName = reg ? `${reg.husbandName || ''} & ${reg.wifeName || ''} ${reg.surname || ''}`.trim() : 'Registered Couple';
       const couplePhoto = resolveScannerCouplePhoto(reg);
-      const attendeeTier = extractTierCode(reg, currentPass, currentPass.inquiryId);
-      const assignedGate = resolveAssignedGateForTier(attendeeTier, reg?.gate || currentPass.gate);
+      const attendeeTier = extractTierCode(reg, currentPass, currentPass.inquiryId, activeEvent);
+      const assignedGate = resolveAssignedGateForTier(attendeeTier, reg?.gate || currentPass.gate, activeEvent, reg?.zoneId, reg?.zoneName) || null;
       const liveStats = await getEventLiveAttendanceStats(canonicalEventId);
 
       // SAME-DEVICE RECENT ECHO GUARD (Within 8 seconds on SAME device):
@@ -650,7 +781,7 @@ export async function handleOnlineScan(req, res) {
     // G. Pass is FRESH. Check Dynamic Station Gate & Allowed Tiers:
     if (currentStation && currentStation.allowedTiers && currentStation.allowedTiers.length > 0 && !currentStation.allowedTiers.includes('ALL')) {
       const candidateReg = await findRegistrationById(currentPass.registrationId, canonicalEventId);
-      const attendeeTier = extractTierCode(candidateReg, currentPass, currentPass.inquiryId);
+      const attendeeTier = extractTierCode(candidateReg, currentPass, currentPass.inquiryId, activeEvent);
       const regZone = candidateReg?.zoneName || candidateReg?.zoneId || currentPass.zoneName || '';
       const regIsVip = Boolean(candidateReg?.isVip);
 
@@ -660,13 +791,15 @@ export async function handleOnlineScan(req, res) {
         regZone,
         regIsVip,
         candidateReg?.freeSeatType,
-        candidateReg?.vipCategory
+        candidateReg?.vipCategory,
+        activeEvent,
+        candidateReg?.zoneId
       );
 
       if (!isAllowed) {
         const coupleName = candidateReg ? `${candidateReg.husbandName || ''} & ${candidateReg.wifeName || ''} ${candidateReg.surname || ''}`.trim() : 'Attendee';
         const couplePhoto = resolveScannerCouplePhoto(candidateReg);
-        const assignedGate = resolveAssignedGateForTier(attendeeTier, candidateReg?.gate || currentPass.gate);
+        const assignedGate = resolveAssignedGateForTier(attendeeTier, candidateReg?.gate || currentPass.gate, activeEvent, candidateReg?.zoneId, candidateReg?.zoneName);
 
         await ScanRecord.create({
           scanId,
@@ -695,11 +828,13 @@ export async function handleOnlineScan(req, res) {
           couplePhoto,
           isVip: regIsVip,
           attendeeTier: candidateReg?.zoneName || attendeeTier || 'General',
-          assignedGate,
+          assignedGate: assignedGate || undefined,
           stationGate: currentStation.gate,
           stationNumber: currentStation.stationNumber,
           allowedTiers: currentStation.allowedTiers,
-          message: `WRONG GATE! This pass is for "${candidateReg?.zoneName || attendeeTier}". Please direct couple to ${assignedGate}.`
+          message: assignedGate
+            ? `WRONG GATE! This pass is for "${candidateReg?.zoneName || attendeeTier}". Please direct couple to ${assignedGate}.`
+            : `CATEGORY MISMATCH! This scanner only accepts selected categories; pass is for "${candidateReg?.zoneName || attendeeTier}".`
         });
       }
     }
@@ -802,7 +937,7 @@ export async function handleOnlineScan(req, res) {
       freeSeatType: reg?.freeSeatType || null,
       tags: reg?.tags || [],
       zoneName: reg?.zoneName || null,
-      gate: reg?.gate || null,
+      gate: resolveAssignedGateForTier(extractTierCode(reg, updatedPass, updatedPass.inquiryId, activeEvent), reg?.gate || updatedPass.gate, activeEvent, reg?.zoneId, reg?.zoneName) || null,
       phoneNumber: reg?.phoneNumber || '',
       firstScannedAt: updatedPass.firstScannedAt,
       scannedByDevice: deviceId,
@@ -837,21 +972,24 @@ export async function prepareOfflineEvent(req, res) {
 
     const pubKey = qrPassService.getPublicKeyInfo();
 
+    const validOfflineEventIds = Array.from(new Set([
+      eventId,
+      event.id,
+      event.slug,
+      event.date,
+      ...getDateVariants(event.date)
+    ].filter(Boolean)));
+
     // Auto-Heal: Ensure all approved registrations for this event have an active Pass before caching roster
     try {
-      const eventDateVariants = getDateVariants(event.date);
       const approvedWithoutPass = await findRegistrationsByQuery({
-        $or: [
-          { programId: event.id },
-          { programId: event.slug },
-          ...eventDateVariants.map(d => ({ programDate: d }))
-        ],
+        programId: { $in: validOfflineEventIds },
         status: 'approved',
         isDeleted: { $ne: true }
       }, eventId, '_id inquiryId programId');
 
       const existingPassRegIds = new Set(
-        (await Pass.find({ eventId }).select('registrationId').lean())
+        (await Pass.find({ eventId: { $in: validOfflineEventIds } }).select('registrationId').lean())
           .map(p => String(p.registrationId))
       );
 
@@ -864,20 +1002,22 @@ export async function prepareOfflineEvent(req, res) {
     }
 
     // Fetch compact revocation list for this event (passIds that are revoked)
-    const revokedPasses = await Pass.find({ eventId, status: 'REVOKED' }).select('passId version').lean();
+    const revokedPasses = await Pass.find({ eventId: { $in: validOfflineEventIds }, status: 'REVOKED' }).select('passId version').lean();
 
     // Fetch active passes with lightweight attendee roster for offline visual verification
-    const activePasses = await Pass.find({ eventId, status: 'ACTIVE' })
+    const activePasses = await Pass.find({ eventId: { $in: validOfflineEventIds }, status: 'ACTIVE' })
       .select('passId inquiryId registrationId')
       .populate({
         path: 'registrationId',
-        select: 'husbandName wifeName surname couplePhoto isVip vipCategory freeSeatType tags zoneName gate phoneNumber r2Media mediaProvider'
+        select: 'husbandName wifeName surname couplePhoto isVip vipCategory freeSeatType tags zoneId zoneName gate phoneNumber r2Media mediaProvider'
       })
       .lean();
 
     const roster = {};
     for (const p of activePasses) {
       const reg = p.registrationId;
+      const tierCode = extractTierCode(reg, p, p.inquiryId, event);
+      const resolvedGate = resolveAssignedGateForTier(tierCode, reg?.gate, event, reg?.zoneId, reg?.zoneName) || null;
       roster[p.passId] = {
         passId: p.passId,
         inquiryId: p.inquiryId,
@@ -887,8 +1027,10 @@ export async function prepareOfflineEvent(req, res) {
         vipCategory: reg?.vipCategory || (reg?.tags?.includes('INFLUENCER') ? 'INFLUENCER' : null),
         freeSeatType: reg?.freeSeatType || null,
         tags: reg?.tags || [],
+        zoneId: reg?.zoneId || null,
         zoneName: reg?.zoneName || null,
-        gate: reg?.gate || null,
+        tierCode: tierCode || null,
+        gate: resolvedGate,
         phoneNumber: reg?.phoneNumber || ''
       };
     }
@@ -900,6 +1042,7 @@ export async function prepareOfflineEvent(req, res) {
       eventDate: event.date,
       eventTime: event.time || '8:30 PM',
       venue: event.venue || '',
+      eventConfig: buildScannerEventConfig(event),
       publicKey: pubKey,
       revokedPassIds: revokedPasses.map(p => p.passId),
       roster,
@@ -1187,24 +1330,30 @@ export async function handleManualAttendance(req, res) {
     }
 
     const inquiryPatterns = [];
+    const safeClean = escapeRegex(clean);
     // Exact match
-    inquiryPatterns.push(new RegExp(`^${clean}$`, 'i'));
+    if (safeClean) {
+      inquiryPatterns.push(new RegExp(`^${safeClean}$`, 'i'));
+    }
 
-    // Match tier formats like FL-5418, BL-010, PL-123, WH-456, HB-789, VVIP-001 (or without hyphen: FL5418, BL010)
-    const tierMatch = upperClean.match(/^(FL|BL|PL|WH|HB|VVIP)[-_]?(\d+)$/i);
+    // Match tier formats like FL-5418, BL-010, PL-123, WH-456, HB-789, VVIP-001 or custom 2-4 letter prefixes
+    const tierMatch = upperClean.match(/^([A-Z]{2,4})[-_]?(\d+)$/i);
     if (tierMatch) {
       const [, prefix, num] = tierMatch;
-      inquiryPatterns.push(new RegExp(`[-_]${prefix}[-_]?0*${parseInt(num, 10)}$`, 'i'));
-      inquiryPatterns.push(new RegExp(`${prefix}[-_]?${num}`, 'i'));
+      const safePrefix = escapeRegex(prefix);
+      const parsedNum = parseInt(num, 10);
+      inquiryPatterns.push(new RegExp(`[-_]${safePrefix}[-_]?0*${parsedNum}$`, 'i'));
+      inquiryPatterns.push(new RegExp(`${safePrefix}[-_]?${escapeRegex(num)}`, 'i'));
     } else if (digitsOnly.length >= 2 && digitsOnly.length <= 6) {
       // Pure numeric sequence e.g. "5418" or "010" -> matches inquiryId ending with that number
       inquiryPatterns.push(new RegExp(`[-_]0*${parseInt(digitsOnly, 10)}$`, 'i'));
-      inquiryPatterns.push(new RegExp(`[-_]${digitsOnly}$`, 'i'));
-    } else {
-      inquiryPatterns.push(new RegExp(clean.replace(/[-_]/g, '[-_]?'), 'i'));
+      inquiryPatterns.push(new RegExp(`[-_]${escapeRegex(digitsOnly)}$`, 'i'));
+    } else if (safeClean) {
+      const normalizedClean = escapeRegex(clean).replace(/[-_]/g, '[-_]?');
+      inquiryPatterns.push(new RegExp(normalizedClean, 'i'));
     }
 
-    // Check Pass collection by passId or inquiryId
+    // Check Pass collection by passId or inquiryId for the CURRENT event first
     let pass = await Pass.findOne({
       eventId: { $in: validEventIds },
       $or: [
@@ -1214,40 +1363,55 @@ export async function handleManualAttendance(req, res) {
       ]
     });
 
+    let matchedUnapprovedReg = null;
     if (!pass) {
-      // Search across Registration collection by inquiryId patterns or phone numbers
+      // Search across Registration collection by inquiryId patterns or phone numbers (primary, husband, wife)
+      const phoneOrClauses = phoneCandidates.length > 0
+        ? [
+            { phoneNumber: { $in: phoneCandidates } },
+            { 'husband.phone': { $in: phoneCandidates } },
+            { 'husband.normalizedPhone': { $in: phoneCandidates } },
+            { 'wife.phone': { $in: phoneCandidates } },
+            { 'wife.normalizedPhone': { $in: phoneCandidates } }
+          ]
+        : [];
       const regQuery = {
         $or: [
           { inquiryId: { $in: inquiryPatterns } },
-          ...(phoneCandidates.length > 0 ? [{ phoneNumber: { $in: phoneCandidates } }] : [])
+          ...phoneOrClauses
         ],
+        status: { $ne: 'replaced' },
         isDeleted: { $ne: true }
       };
 
-      const matchedReg = await findRegistrationByQuery({
-        $or: [
-          { programId: { $in: validEventIds }, ...regQuery },
-          regQuery
-        ]
-      }, canonicalEventId);
+      // Priority 1: Current event approved registration
+      // Priority 2: Current event non-approved registration (to report pending/rejected status clearly)
+      // Priority 3: Other event approved registration (to detect WRONG_EVENT accurately)
+      const matchedReg =
+        (await findRegistrationByQuery({ programId: { $in: validEventIds }, status: 'approved', ...regQuery }, canonicalEventId)) ||
+        (await findRegistrationByQuery({ programId: { $in: validEventIds }, ...regQuery }, canonicalEventId)) ||
+        (await findRegistrationByQuery({ status: 'approved', ...regQuery }, canonicalEventId)) ||
+        (await findRegistrationByQuery(regQuery, canonicalEventId));
 
       if (matchedReg) {
         pass = await Pass.findOne({
           $or: [
             { registrationId: matchedReg._id },
-            { inquiryId: matchedReg.inquiryId }
+            { inquiryId: matchedReg.inquiryId, eventId: matchedReg.programId || canonicalEventId }
           ]
         });
 
         // Self-Healing: If attendee was approved but pass record was not yet generated, issue it on the spot
         if (!pass && (matchedReg.status === 'approved' || matchedReg.payment?.status === 'captured')) {
           pass = await qrPassService.ensurePass(matchedReg, activeEvent || { id: canonicalEventId });
+        } else if (!pass) {
+          matchedUnapprovedReg = matchedReg;
         }
       }
     }
 
     // Fallback: search ANY pass across other events to catch old seminar tickets
-    if (!pass) {
+    if (!pass && !matchedUnapprovedReg) {
       pass = await Pass.findOne({
         $or: [
           { passId: upperClean },
@@ -1257,7 +1421,42 @@ export async function handleManualAttendance(req, res) {
     }
 
     if (!pass) {
+      if (matchedUnapprovedReg) {
+        return res.status(404).json({
+          result: 'NOT_FOUND',
+          inquiryId: matchedUnapprovedReg.inquiryId,
+          status: matchedUnapprovedReg.status,
+          message: `Registration ${matchedUnapprovedReg.inquiryId} is currently "${matchedUnapprovedReg.status || 'pending'}" (not approved/paid for gate entry).`
+        });
+      }
       return res.status(404).json({ result: 'NOT_FOUND', message: 'No registration or pass found matching identifier or phone number.' });
+    }
+
+    // 4b. Revocation Check
+    if (pass.status === 'REVOKED' || pass.status === 'CANCELLED') {
+      await ScanRecord.create({
+        scanId: `MANUAL_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+        eventId: canonicalEventId,
+        passId: pass.passId,
+        registrationId: pass.registrationId,
+        inquiryId: pass.inquiryId,
+        deviceId: deviceId || 'MANUAL',
+        stationNumber: currentStation?.stationNumber || req.user?.stationNumber || null,
+        gate: currentStation?.gate || req.user?.gate || null,
+        operatorUserId: req.user?.username || 'admin',
+        mode: 'MANUAL',
+        result: 'REVOKED',
+        deviceSequence: 0,
+        scannedAtDevice: new Date(),
+        receivedAtServer: new Date()
+      });
+
+      return res.json({
+        result: 'REVOKED',
+        passId: pass.passId,
+        inquiryId: pass.inquiryId,
+        message: 'This pass has been cancelled or revoked.'
+      });
     }
 
     // 5. Wrong Event / Old Seminar Check
@@ -1308,8 +1507,8 @@ export async function handleManualAttendance(req, res) {
       const reg = await findRegistrationById(pass.registrationId, canonicalEventId);
       const coupleName = reg ? `${reg.husbandName || ''} & ${reg.wifeName || ''} ${reg.surname || ''}`.trim() : 'Registered Couple';
       const couplePhoto = resolveScannerCouplePhoto(reg);
-      const attendeeTier = extractTierCode(reg, pass, pass.inquiryId);
-      const assignedGate = resolveAssignedGateForTier(attendeeTier, reg?.gate || pass.gate);
+      const attendeeTier = extractTierCode(reg, pass, pass.inquiryId, activeEvent);
+      const assignedGate = resolveAssignedGateForTier(attendeeTier, reg?.gate || pass.gate, activeEvent, reg?.zoneId, reg?.zoneName) || null;
       const liveStats = await getEventLiveAttendanceStats(canonicalEventId);
 
       return res.json({
@@ -1345,7 +1544,7 @@ export async function handleManualAttendance(req, res) {
     // 8. Dynamic Station Gate & Tier Verification Check
     if (currentStation && currentStation.allowedTiers && currentStation.allowedTiers.length > 0 && !currentStation.allowedTiers.includes('ALL')) {
       const candidateReg = await findRegistrationById(pass.registrationId, canonicalEventId);
-      const attendeeTier = extractTierCode(candidateReg, pass, pass.inquiryId);
+      const attendeeTier = extractTierCode(candidateReg, pass, pass.inquiryId, activeEvent);
       const regZone = candidateReg?.zoneName || candidateReg?.zoneId || pass.zoneName || '';
       const regIsVip = Boolean(candidateReg?.isVip);
 
@@ -1355,13 +1554,15 @@ export async function handleManualAttendance(req, res) {
         regZone,
         regIsVip,
         candidateReg?.freeSeatType,
-        candidateReg?.vipCategory
+        candidateReg?.vipCategory,
+        activeEvent,
+        candidateReg?.zoneId
       );
 
       if (!isAllowed) {
         const coupleName = candidateReg ? `${candidateReg.husbandName || ''} & ${candidateReg.wifeName || ''} ${candidateReg.surname || ''}`.trim() : 'Attendee';
         const couplePhoto = resolveScannerCouplePhoto(candidateReg);
-        const assignedGate = resolveAssignedGateForTier(attendeeTier, candidateReg?.gate || pass.gate);
+        const assignedGate = resolveAssignedGateForTier(attendeeTier, candidateReg?.gate || pass.gate, activeEvent, candidateReg?.zoneId, candidateReg?.zoneName);
 
         await ScanRecord.create({
           scanId: `MANUAL_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
@@ -1388,28 +1589,52 @@ export async function handleManualAttendance(req, res) {
           couplePhoto,
           isVip: regIsVip,
           attendeeTier: candidateReg?.zoneName || candidateReg?.tierCode || attendeeTier || 'General',
-          assignedGate,
+          assignedGate: assignedGate || undefined,
           stationGate: currentStation.gate,
           stationNumber: currentStation.stationNumber,
           allowedTiers: currentStation.allowedTiers,
-          message: `WRONG GATE! This pass is for "${candidateReg?.zoneName || candidateReg?.tierCode || attendeeTier}". Please direct couple to ${assignedGate}.`
+          message: assignedGate
+            ? `WRONG GATE! This pass is for "${candidateReg?.zoneName || candidateReg?.tierCode || attendeeTier}". Please direct couple to ${assignedGate}.`
+            : `CATEGORY MISMATCH! This scanner only accepts selected categories; pass is for "${candidateReg?.zoneName || candidateReg?.tierCode || attendeeTier}".`
         });
       }
     }
 
     // 9. Atomic Attendance Approval & Station Counter Update
-    pass.firstScannedAt = new Date();
-    pass.lastScannedAt = new Date();
-    pass.firstScannedBy = {
-      deviceId: deviceId || 'MANUAL',
-      stationNumber: currentStation?.stationNumber || null,
-      gate: currentStation?.gate || null,
-      operatorUserId: req.user?.username || 'admin',
-      mode: 'MANUAL'
-    };
-    pass.scanCount = 1;
-    pass.eventId = canonicalEventId;
-    await pass.save();
+    const updatedManualPass = await Pass.findOneAndUpdate(
+      {
+        _id: pass._id,
+        firstScannedAt: null,
+        status: 'ACTIVE'
+      },
+      {
+        $set: {
+          firstScannedAt: new Date(),
+          lastScannedAt: new Date(),
+          firstScannedBy: {
+            deviceId: deviceId || 'MANUAL',
+            stationNumber: currentStation?.stationNumber || null,
+            gate: currentStation?.gate || null,
+            operatorUserId: req.user?.username || 'admin',
+            mode: 'MANUAL'
+          },
+          eventId: canonicalEventId
+        },
+        $inc: { scanCount: 1 }
+      },
+      { returnDocument: 'after' }
+    );
+
+    if (!updatedManualPass) {
+      return res.json({
+        result: 'ALREADY_SCANNED',
+        passId: pass.passId,
+        inquiryId: pass.inquiryId,
+        message: 'Pass was already verified concurrently. Duplicate entry attempt.'
+      });
+    }
+
+    pass = updatedManualPass;
 
     let coupleName = 'Registered Couple';
     let couplePhoto = null;
@@ -1476,7 +1701,7 @@ export async function handleManualAttendance(req, res) {
       freeSeatType: reg?.freeSeatType || null,
       tags: reg?.tags || [],
       zoneName: reg?.zoneName || null,
-      gate: reg?.gate || null,
+      gate: resolveAssignedGateForTier(extractTierCode(reg, pass, pass.inquiryId, activeEvent), reg?.gate || pass.gate, activeEvent, reg?.zoneId, reg?.zoneName) || null,
       phoneNumber: reg?.phoneNumber || '',
       firstScannedAt: pass.firstScannedAt,
       scannedByDevice: deviceId,
@@ -1743,6 +1968,7 @@ export async function getScannerStations(req, res) {
     return res.json({
       success: true,
       eventId: event?.id || eventId,
+      eventConfig: buildScannerEventConfig(event, stationsWithPins),
       stations: stationsWithPins,
       totalStations,
       activeStations,
@@ -1758,9 +1984,9 @@ export async function getScannerStations(req, res) {
 export async function createScannerStation(req, res) {
   try {
     const { eventId, stationNumber, name, gate, allowedTiers, quota, operatorName, operatorPhone, pin } = req.body;
-    let targetEventId = eventId;
+    const targetEventId = String(eventId || '').trim();
     if (!targetEventId || targetEventId === 'all') {
-      targetEventId = 'prog-25oct-mega-seminar-2026';
+      return res.status(400).json({ error: 'A specific eventId is required to create a scanner station.' });
     }
     if (!stationNumber) {
       return res.status(400).json({ error: 'stationNumber is required.' });
@@ -1774,13 +2000,14 @@ export async function createScannerStation(req, res) {
       return res.status(400).json({ error: 'Guard Mobile Number is required (10 digits). Cannot save station without a valid guard mobile number.' });
     }
     const stationPin = pin ? String(pin).trim() : Math.floor(1000 + Math.random() * 9000).toString();
+    const resolvedGate = String(gate || '').trim() || 'All Gates';
 
     const station = await ScannerStation.findOneAndUpdate(
       { eventId: canonicalEventId, stationNumber: num },
       {
         $set: {
           name: name || `Scanner ${String(num).padStart(2, '0')}`,
-          gate: gate || `Gate ${num}`,
+          gate: resolvedGate,
           allowedTiers: Array.isArray(allowedTiers) ? allowedTiers : [],
           quota: Number(quota) || 0,
           operatorName: operatorName || 'Security Guard',
@@ -1803,13 +2030,14 @@ export async function createScannerStation(req, res) {
 // 3. Batch Create Scanner Stations (e.g. 1 to N)
 export async function batchCreateScannerStations(req, res) {
   try {
-    const { eventId, count = 40, stations: customStations, defaultQuota = 0, defaultGate = 'Gate 1' } = req.body;
-    if (!eventId) {
-      return res.status(400).json({ error: 'eventId is required.' });
+    const { eventId, count = 40, stations: customStations, defaultQuota = 0, defaultGate = 'All Gates' } = req.body;
+    if (!eventId || eventId === 'all') {
+      return res.status(400).json({ error: 'Specific eventId is required.' });
     }
 
     const event = await eventService.getEventBySlug(eventId);
     const canonicalEventId = event?.id || eventId;
+    const fallbackGate = String(defaultGate || '').trim() || 'All Gates';
 
     let stationsToCreate = [];
     if (Array.isArray(customStations) && customStations.length > 0) {
@@ -1817,7 +2045,7 @@ export async function batchCreateScannerStations(req, res) {
         eventId: canonicalEventId,
         stationNumber: Number(s.stationNumber || idx + 1),
         name: s.name || `Scanner ${String(s.stationNumber || idx + 1).padStart(2, '0')}`,
-        gate: s.gate || defaultGate,
+        gate: String(s.gate || '').trim() || fallbackGate,
         allowedTiers: Array.isArray(s.allowedTiers) ? s.allowedTiers : [],
         quota: Number(s.quota || defaultQuota) || 0,
         operatorName: s.operatorName || 'Security Guard',
@@ -1833,8 +2061,8 @@ export async function batchCreateScannerStations(req, res) {
           eventId: canonicalEventId,
           stationNumber: i,
           name: `Scanner ${String(i).padStart(2, '0')}`,
-          gate: defaultGate,
-          allowedTiers: [],
+          gate: fallbackGate,
+          allowedTiers: ['ALL'],
           quota: Number(defaultQuota) || 0,
           operatorName: 'Security Guard',
           operatorPhone: '',
@@ -1876,21 +2104,21 @@ export async function updateScannerStation(req, res) {
     const { stationNumber } = req.params;
     const { eventId, name, gate, allowedTiers, quota, status, operatorName, operatorPhone, pin, regeneratePin } = req.body;
 
-    let targetEventId = eventId;
+    const targetEventId = String(eventId || '').trim();
     if (!targetEventId || targetEventId === 'all') {
-      targetEventId = 'prog-25oct-mega-seminar-2026';
+      return res.status(400).json({ error: 'A specific eventId is required to update a scanner station.' });
     }
     if (!stationNumber) {
       return res.status(400).json({ error: 'stationNumber is required.' });
     }
 
     const event = await eventService.getEventBySlug(targetEventId);
-    const validEventIds = Array.from(new Set([targetEventId, event?.id, event?.slug, event?.date, 'prog-25oct-mega-seminar-2026'].filter(Boolean)));
+    const validEventIds = Array.from(new Set([targetEventId, event?.id, event?.slug, event?.date].filter(Boolean)));
     const num = Number(stationNumber);
 
     const updateFields = {};
     if (name !== undefined) updateFields.name = name;
-    if (gate !== undefined) updateFields.gate = gate;
+    if (gate !== undefined) updateFields.gate = String(gate || '').trim() || 'All Gates';
     if (allowedTiers !== undefined) updateFields.allowedTiers = Array.isArray(allowedTiers) ? allowedTiers : [];
     if (quota !== undefined) updateFields.quota = Math.max(0, Number(quota) || 0);
     if (status !== undefined) updateFields.status = status;
@@ -1981,7 +2209,7 @@ export async function getStationAccessToken(req, res) {
     const token = createGarudaStationToken({
       stationNumber: num,
       eventId: canonicalEventId,
-      gate: station?.gate || `Gate ${num}`,
+      gate: station?.gate || 'All Gates',
       operatorName: station?.operatorName || 'Security Guard',
       operatorPhone: station?.operatorPhone || ''
     });
@@ -1989,13 +2217,16 @@ export async function getStationAccessToken(req, res) {
     const host = req.get('host') || 'ekdujekeliye.in';
     const protocol = req.protocol === 'https' || !req.get('host')?.includes('localhost') ? 'https' : 'http';
     const cleanPhone = station?.operatorPhone ? String(station.operatorPhone).replace(/\D/g, '').slice(-10) : '';
-    const phoneParam = cleanPhone ? `?phone=${encodeURIComponent(cleanPhone)}` : '';
-    const scannerUrl = `${protocol}://${host}/0703/garuda${phoneParam}`;
+    const params = new URLSearchParams();
+    if (cleanPhone) params.set('phone', cleanPhone);
+    if (canonicalEventId) params.set('event', canonicalEventId);
+    const queryStr = params.toString() ? `?${params.toString()}` : '';
+    const scannerUrl = `${protocol}://${host}/0703/garuda${queryStr}`;
 
     return res.json({
       success: true,
       stationNumber: num,
-      gate: station?.gate || `Gate ${num}`,
+      gate: station?.gate || 'All Gates',
       allowedTiers: station?.allowedTiers || [],
       quota: station?.quota || 0,
       pin: station?.pin || '',
@@ -2082,6 +2313,8 @@ export async function handleStationLogin(req, res) {
     return res.json({
       success: true,
       token,
+      eventId: canonicalEventId,
+      eventConfig: buildScannerEventConfig(event, [station]),
       station: {
         stationNumber: station.stationNumber,
         name: station.name,

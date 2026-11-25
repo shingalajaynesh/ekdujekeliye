@@ -99,12 +99,16 @@ async function generateMegaEventTicketCanvas(
   ctx.fillStyle = theme.canvas.trimColor;
   ctx.fillRect(cardX, cardY + headerH - 3, cardW, 3);
 
+  const rawGate = String(data.gate || '').trim();
+  const hasGate = Boolean(rawGate);
+  const gateText = rawGate.toUpperCase();
+
   // Header Subtitle
   ctx.fillStyle = theme.canvas.subColor;
   ctx.font = 'bold 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText(
-    `OFFICIAL GATE ENTRY PASS  •  ${data.isMegaEvent ? 'SURAT 2026' : 'EK DUJE KE LIYE'}`,
+    `${hasGate ? 'OFFICIAL GATE ENTRY PASS' : 'OFFICIAL ENTRY PASS'}  •  ${data.isMegaEvent ? 'SURAT 2026' : 'EK DUJE KE LIYE'}`,
     width / 2,
     cardY + 38
   );
@@ -117,7 +121,13 @@ async function generateMegaEventTicketCanvas(
   // Event Subtitle
   ctx.fillStyle = '#F5EBE6';
   ctx.font = '500 15px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-  ctx.fillText('World Record Couple Seminar  •  Mr. Manish Vaghasiya', width / 2, cardY + 110);
+  ctx.fillText(
+    data.isRecordAttempt || data.isMegaEvent
+      ? 'World Record Couple Seminar  •  Mr. Manish Vaghasiya'
+      : (data.programName || 'A Special Program for Couples  •  Mr. Manish Vaghasiya'),
+    width / 2,
+    cardY + 110
+  );
 
   // Verified Admission Tag
   const tagW = 240;
@@ -141,36 +151,57 @@ async function generateMegaEventTicketCanvas(
   ctx.fillStyle = '#181512';
   ctx.fillRect(cardX, blockY, cardW, blockH);
 
-  // Gate on Left
-  const gateText = (data.gate || 'MAIN GATE').toUpperCase();
-  ctx.textAlign = 'left';
-  ctx.fillStyle = '#A8A29E';
-  ctx.font = 'bold 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-  ctx.fillText('DESIGNATED ENTRANCE', cardX + 28, blockY + 32);
+  if (hasGate) {
+    // Gate on Left
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#A8A29E';
+    ctx.font = 'bold 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText('DESIGNATED ENTRANCE', cardX + 28, blockY + 32);
 
-  ctx.fillStyle = theme.canvas.gateColor;
-  if (gateText.length > 20) {
-    ctx.font = '900 17px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-  } else if (gateText.length > 14) {
-    ctx.font = '900 21px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillStyle = theme.canvas.gateColor;
+    if (gateText.length > 20) {
+      ctx.font = '900 17px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    } else if (gateText.length > 14) {
+      ctx.font = '900 21px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    } else {
+      ctx.font = '900 26px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    }
+    ctx.fillText(gateText, cardX + 28, blockY + 68);
+
+    // Vertical Separator
+    ctx.fillStyle = '#38332E';
+    ctx.fillRect(width / 2, blockY + 18, 1.5, blockH - 36);
+
+    // Pass Number on Right
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#A8A29E';
+    ctx.font = 'bold 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText('PASS NUMBER', width / 2 + 24, blockY + 32);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '900 22px Courier New, monospace, sans-serif';
+    ctx.fillText(data.inquiryId, width / 2 + 24, blockY + 68);
   } else {
-    ctx.font = '900 26px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    // Pass Number on Left, Admits on Right when event has no separate gate names
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#A8A29E';
+    ctx.font = 'bold 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText('OFFICIAL PASS NUMBER', cardX + 28, blockY + 32);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '900 26px Courier New, monospace, sans-serif';
+    ctx.fillText(data.inquiryId, cardX + 28, blockY + 68);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#A8A29E';
+    ctx.font = 'bold 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText('ADMITS', cardX + cardW - 28, blockY + 32);
+
+    ctx.fillStyle = theme.canvas.gateColor;
+    ctx.font = '900 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText('1 COUPLE (2 ADULTS)', cardX + cardW - 28, blockY + 66);
+    ctx.textAlign = 'left';
   }
-  ctx.fillText(gateText, cardX + 28, blockY + 68);
-
-  // Vertical Separator
-  ctx.fillStyle = '#38332E';
-  ctx.fillRect(width / 2, blockY + 18, 1.5, blockH - 36);
-
-  // Pass Number on Right
-  ctx.textAlign = 'left';
-  ctx.fillStyle = '#A8A29E';
-  ctx.font = 'bold 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-  ctx.fillText('PASS NUMBER', width / 2 + 24, blockY + 32);
-
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = '900 22px Courier New, monospace, sans-serif';
-  ctx.fillText(data.inquiryId, width / 2 + 24, blockY + 68);
 
   // Tier Sub-strip
   const tierStripY = blockY + 84;
@@ -371,7 +402,11 @@ async function generateMegaEventTicketCanvas(
   ctx.textAlign = 'center';
   ctx.fillStyle = '#1E1B18';
   ctx.font = '900 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-  ctx.fillText(`PRESENT FOR CHECK-IN AT ${gateText}`, width / 2, qrBoxY + 276);
+  ctx.fillText(
+    hasGate ? `PRESENT FOR CHECK-IN AT ${gateText}` : 'PRESENT QR FOR CHECK-IN AT VENUE ENTRY',
+    width / 2,
+    qrBoxY + 276
+  );
 
   ctx.fillStyle = '#78716C';
   ctx.font = 'bold 11px Courier New, monospace, sans-serif';
@@ -387,7 +422,9 @@ async function generateMegaEventTicketCanvas(
   ctx.fillStyle = '#78716C';
   ctx.font = '500 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
   ctx.fillText(
-    `Non-transferable • Admitted couple must present this ticket and matching photo ID at ${gateText}.`,
+    hasGate
+      ? `Non-transferable • Admitted couple must present this ticket and matching photo ID at ${gateText}.`
+      : 'Non-transferable • Admitted couple must present this ticket and matching photo ID at venue entry.',
     width / 2,
     footerY + 10
   );

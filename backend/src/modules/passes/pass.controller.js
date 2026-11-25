@@ -400,11 +400,17 @@ export async function getPassDetails(req, res) {
     res.setHeader('Expires', '0');
 
     // Resolve zone / tier information if present
-    const zoneObj = event?.zones?.find(z => z.id === submission.zoneId);
+    const zoneObj = event?.zones?.find(z =>
+      z.id === submission.zoneId ||
+      (submission.zoneName && z.name?.toLowerCase() === String(submission.zoneName).toLowerCase())
+    );
     const zoneName = submission.zoneName || zoneObj?.name || null;
     const zonePrice = submission.zonePrice || zoneObj?.price || null;
     const zoneBadge = zoneObj?.badge || null;
-    const zoneGate = submission.assignedGate || submission.gate || zoneObj?.gate || null;
+    const configuredZoneGate = zoneObj ? (String(zoneObj.gate || '').trim() || null) : undefined;
+    const isOct25Event = Boolean(event?.isMegaEvent || event?.id === 'prog-25oct-mega-seminar-2026');
+    const zoneGate = submission.assignedGate
+      || (isOct25Event ? (submission.gate || configuredZoneGate || null) : (zoneObj ? configuredZoneGate : (submission.gate || null)));
     const amenities = zoneObj?.amenities || [];
 
     // Real-time scan verification details

@@ -102,7 +102,7 @@ function usePassSecurityStatus(pass: PassData) {
     admittedTimeStr,
     admittedTimeShort,
     scanCount,
-    gate: pass.scannedGate || pass.gate || 'Gate'
+    gate: pass.scannedGate || pass.gate || ''
   };
 }
 
@@ -157,7 +157,7 @@ function LiveSecurityWatermark({ pass }: { pass: PassData }) {
         </div>
         <div className="flex items-center justify-between text-[9px] font-bold text-amber-900 border-t border-amber-200/80 pt-1">
           <span>Admitted at {status.admittedTimeStr || status.admittedTimeShort}</span>
-          <span className="uppercase tracking-wider text-amber-800">Gate {status.gate}</span>
+          <span className="uppercase tracking-wider text-amber-800">{status.gate ? `Gate ${status.gate}` : 'Verified Entry'}</span>
         </div>
       </div>
     );
@@ -258,7 +258,8 @@ export function PassCard(props: PassCardProps) {
 // ============================================================================
 function LuxuryEventTicketStub({ pass, qrDataUrl }: PassCardProps) {
   const theme = resolveTierTheme(pass);
-  const gateDisplay = pass.gate || 'Main Entrance Gate';
+  const gateDisplay = String(pass.gate || '').trim();
+  const hasGate = Boolean(gateDisplay);
   const tierDisplay = pass.zoneName || theme.name;
   const inquiryNumber = pass.inquiryId;
   const badgeDisplay = pass.zoneBadge || theme.badge;
@@ -276,7 +277,7 @@ function LuxuryEventTicketStub({ pass, qrDataUrl }: PassCardProps) {
         <div className="flex items-center justify-between gap-2 mb-2 text-[10px] font-bold tracking-[0.2em] uppercase">
           <div className="flex items-center gap-1.5 text-white/80">
             <ShieldCheckIcon className="w-3.5 h-3.5 text-amber-400" />
-            <span>Official Gate Pass</span>
+            <span>{hasGate ? 'Official Gate Pass' : 'Official Entry Pass'}</span>
           </div>
           <span className="text-white/60 tracking-wider">
             {pass.isMegaEvent ? 'Surat 2026' : 'Ek Duje Ke Liye'}
@@ -288,7 +289,9 @@ function LuxuryEventTicketStub({ pass, qrDataUrl }: PassCardProps) {
           Ek Duje Ke Liye
         </h1>
         <p className="text-xs text-white/80 font-medium tracking-wide mt-1">
-          World Record Couple Seminar &bull; Mr. Manish Vaghasiya
+          {pass.isRecordAttempt || pass.isMegaEvent
+            ? 'World Record Couple Seminar • Mr. Manish Vaghasiya'
+            : (pass.programName || 'A Special Program for Couples • Mr. Manish Vaghasiya')}
         </p>
 
         {/* Status Confirmation Pill */}
@@ -300,27 +303,48 @@ function LuxuryEventTicketStub({ pass, qrDataUrl }: PassCardProps) {
 
       {/* 2. High-Contrast Gate & Pass Number Banner */}
       <div className="bg-stone-900 text-white px-5 py-3.5 border-b border-stone-800">
-        <div className="grid grid-cols-2 gap-3 items-center">
-          {/* Left Column: Designated Gate */}
-          <div className="border-r border-stone-800 pr-3">
-            <span className="text-[9px] font-extrabold text-stone-400 uppercase tracking-widest block">
-              Designated Entrance
-            </span>
-            <div className={`text-lg sm:text-xl font-black tracking-tight uppercase mt-0.5 ${theme.gateText}`}>
-              {gateDisplay}
+        {hasGate ? (
+          <div className="grid grid-cols-2 gap-3 items-center">
+            {/* Left Column: Designated Gate */}
+            <div className="border-r border-stone-800 pr-3">
+              <span className="text-[9px] font-extrabold text-stone-400 uppercase tracking-widest block">
+                Designated Entrance
+              </span>
+              <div className={`text-lg sm:text-xl font-black tracking-tight uppercase mt-0.5 ${theme.gateText}`}>
+                {gateDisplay}
+              </div>
             </div>
-          </div>
 
-          {/* Right Column: Pass / Token ID */}
-          <div className="pl-1">
-            <span className="text-[9px] font-extrabold text-stone-400 uppercase tracking-widest block">
-              Pass Number
-            </span>
-            <div className="text-base sm:text-lg font-mono font-black text-white tracking-wider mt-0.5">
-              {inquiryNumber}
+            {/* Right Column: Pass / Token ID */}
+            <div className="pl-1">
+              <span className="text-[9px] font-extrabold text-stone-400 uppercase tracking-widest block">
+                Pass Number
+              </span>
+              <div className="text-base sm:text-lg font-mono font-black text-white tracking-wider mt-0.5">
+                {inquiryNumber}
+              </div>
             </div>
           </div>
-        </div>
+        ) : (
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <span className="text-[9px] font-extrabold text-stone-400 uppercase tracking-widest block">
+                Official Pass Number
+              </span>
+              <div className="text-lg sm:text-xl font-mono font-black text-white tracking-wider mt-0.5">
+                {inquiryNumber}
+              </div>
+            </div>
+            <div className="text-right">
+              <span className="text-[9px] font-extrabold text-stone-400 uppercase tracking-widest block">
+                Admits
+              </span>
+              <div className={`text-xs sm:text-sm font-black uppercase tracking-wide mt-0.5 ${theme.gateText}`}>
+                1 Couple (2 Adults)
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Tier & Badge Strip */}
         <div className="mt-3 pt-2.5 border-t border-stone-800 flex items-center justify-between text-xs flex-wrap gap-1.5">
@@ -378,7 +402,9 @@ function LuxuryEventTicketStub({ pass, qrDataUrl }: PassCardProps) {
             </h2>
             <div className="flex items-center gap-1 text-[10px] text-stone-500 font-medium mt-0.5">
               <SparklesIcon className="w-3 h-3 text-amber-500 flex-shrink-0" />
-              <span className="truncate">World Record Registered Participant</span>
+              <span className="truncate">
+                {pass.isRecordAttempt || pass.isMegaEvent ? 'World Record Registered Participant' : 'Official Registered Participant'}
+              </span>
             </div>
           </div>
         </div>
@@ -423,7 +449,7 @@ function LuxuryEventTicketStub({ pass, qrDataUrl }: PassCardProps) {
 
           <div className="mt-2.5">
             <span className="text-[11px] font-black text-stone-900 uppercase tracking-wider block">
-              Present for Check-in at {gateDisplay}
+              {hasGate ? `Present for Check-in at ${gateDisplay}` : 'Present QR for Check-in at Entrance'}
             </span>
             <span className="text-[9px] font-mono font-bold text-stone-400 mt-0.5 block">
               SECURITY TOKEN: {pass.passId}
@@ -438,7 +464,7 @@ function LuxuryEventTicketStub({ pass, qrDataUrl }: PassCardProps) {
         {/* Entry Guidelines & Instructions */}
         <div className="bg-stone-50 border border-stone-200/80 rounded-xl p-3 text-[10px] text-stone-600 space-y-1">
           <div className="font-bold text-stone-800 uppercase tracking-wider text-[9px] mb-1">
-            Important Gate Entry Guidelines:
+            {hasGate ? 'Important Gate Entry Guidelines:' : 'Important Entry Guidelines:'}
           </div>
           <div className="flex items-center gap-1.5">
             <span className="text-stone-400 font-bold">&bull;</span>
@@ -446,7 +472,13 @@ function LuxuryEventTicketStub({ pass, qrDataUrl }: PassCardProps) {
           </div>
           <div className="flex items-center gap-1.5">
             <span className="text-stone-400 font-bold">&bull;</span>
-            <span>Admitted couple must enter together at designated <strong>{gateDisplay}</strong>.</span>
+            <span>
+              {hasGate ? (
+                <>Admitted couple must enter together at designated <strong>{gateDisplay}</strong>.</>
+              ) : (
+                <>Admitted couple must enter together at the venue entrance.</>
+              )}
+            </span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="text-stone-400 font-bold">&bull;</span>

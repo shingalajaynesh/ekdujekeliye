@@ -263,13 +263,41 @@ export const EventModePanel: React.FC<EventModePanelProps> = ({
                 Customize zone names, ticket prices, couple capacity limits, and perks.
               </p>
             </div>
-            <div className="text-right">
-              <span className="text-xs font-bold text-stone-800">
-                Total: {(formData.zones || []).reduce((sum, z) => sum + (Number(z.capacity) || 0), 0)} Couples
-              </span>
-              <span className="text-[11px] text-stone-500 block">
-                ({(formData.zones || []).reduce((sum, z) => sum + (Number(z.capacity) || 0), 0) * 2} Attendees)
-              </span>
+            <div className="flex items-center gap-3">
+              <div className="text-right">
+                <span className="text-xs font-bold text-stone-800">
+                  Total: {(formData.zones || []).reduce((sum, z) => sum + (Number(z.capacity) || 0), 0)} Couples
+                </span>
+                <span className="text-[11px] text-stone-500 block">
+                  ({(formData.zones || []).reduce((sum, z) => sum + (Number(z.capacity) || 0), 0) * 2} Attendees)
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const nextIdx = (formData.zones || []).length + 1;
+                  const newZones = [
+                    ...(formData.zones || []),
+                    {
+                      id: `zone-${Date.now()}-${nextIdx}`,
+                      name: '',
+                      price: Number(formData.price) || 1500,
+                      capacity: 100,
+                      bookedCouples: 0,
+                      description: '',
+                      subtitle: '',
+                      badge: '',
+                      gate: '',
+                      amenities: []
+                    }
+                  ];
+                  const newTotal = newZones.reduce((sum, z) => sum + (Number(z.capacity) || 0), 0);
+                  setFormData((prev) => ({ ...prev, zones: newZones, capacity: newTotal }));
+                }}
+                className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-bold text-[11px] rounded-xl shadow-xs cursor-pointer transition-colors whitespace-nowrap"
+              >
+                + Add Category
+              </button>
             </div>
           </div>
 
@@ -280,9 +308,24 @@ export const EventModePanel: React.FC<EventModePanelProps> = ({
                 className="p-3.5 bg-white rounded-xl border border-stone-200 shadow-xs space-y-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold text-rose-800 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
-                    Zone {index + 1}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-bold text-rose-800 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
+                      Zone {index + 1}
+                    </span>
+                    {(formData.zones || []).length > 1 && Number(zone.bookedCouples || 0) === 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const newZones = (formData.zones || []).filter((_, i) => i !== index);
+                          const newTotal = newZones.reduce((sum, z) => sum + (Number(z.capacity) || 0), 0);
+                          setFormData((prev) => ({ ...prev, zones: newZones, capacity: newTotal }));
+                        }}
+                        className="text-[10px] font-bold text-rose-600 hover:underline cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
                   <input
                     type="text"
                     value={zone.badge || ''}
@@ -341,7 +384,9 @@ export const EventModePanel: React.FC<EventModePanelProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-bold text-stone-700 mb-0.5">Entry Gate</label>
+                    <label className="block text-[11px] font-bold text-stone-700 mb-0.5">
+                      Entry Gate <span className="font-normal text-stone-400">(Optional)</span>
+                    </label>
                     <input
                       type="text"
                       value={zone.gate || ''}
@@ -350,7 +395,7 @@ export const EventModePanel: React.FC<EventModePanelProps> = ({
                         newZones[index] = { ...newZones[index], gate: e.target.value };
                         setFormData((prev) => ({ ...prev, zones: newZones }));
                       }}
-                      placeholder="e.g. Gate C1 - C2 or Gate C / Gate D"
+                      placeholder="Leave blank if no separate gates"
                       className="w-full px-2.5 py-1.5 bg-stone-50 border border-stone-300 rounded-lg text-xs font-semibold text-stone-900 focus:outline-none focus:border-rose-500"
                     />
                   </div>

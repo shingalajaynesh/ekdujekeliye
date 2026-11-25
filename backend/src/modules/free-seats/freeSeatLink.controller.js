@@ -166,32 +166,30 @@ export const createFreeSeatLink = async (req, res) => {
 
     // Resolve Zone & Tier Pricing
     let selectedZone = null;
+    const isOct25Mega = Boolean(event.isMegaEvent || event.id === 'prog-25oct-mega-seminar-2026');
     const eventZones = event.zones || event.seatingZones || [];
 
     if (linkType === 'VVIP_GUEST') {
-      // Special VVIP Guest (Gate B Special VVIP Entrance, ₹0)
-      selectedZone = eventZones.find(z => z.id === 'zone-vvip-guest' || z.id.includes('vvip'));
+      selectedZone = eventZones.find(z => z.id === 'zone-vvip-guest' || (z.id && z.id.includes('vvip')));
       if (!selectedZone) {
         selectedZone = {
           id: 'zone-vvip-guest',
           name: 'Special VVIP Guest (સ્પેશિયલ VVIP ગેસ્ટ)',
           price: 0,
-          gate: 'Gate B'
+          gate: isOct25Mega ? 'Gate B' : ''
         };
       }
     } else if (linkType === 'INFLUENCER' || linkType === 'GUEST_2999') {
-      // Must fall under 2999 Tier (Pure Love)
-      selectedZone = eventZones.find(z => z.price === 2999 || (z.id && z.id.includes('pure-love')));
+      selectedZone = eventZones.find(z => z.price === 2999 || z.price === 3000 || (z.id && z.id.includes('pure-love')));
       if (!selectedZone) {
         selectedZone = {
           id: 'zone-pure-love',
           name: 'Pure Love',
-          price: 2999,
-          gate: 'Gate C1 - C2'
+          price: isOct25Mega ? 2999 : 3000,
+          gate: isOct25Mega ? 'Gate C1 - C2' : ''
         };
       }
     } else {
-      // GUEST_CUSTOM_TIER: Can choose any tier (e.g. 999, 1499, 2999, 3499, 4999)
       if (targetZoneId && eventZones.length > 0) {
         selectedZone = eventZones.find(z => z.id === targetZoneId);
       }
@@ -202,8 +200,8 @@ export const createFreeSeatLink = async (req, res) => {
         selectedZone = {
           id: 'zone-custom-guest',
           name: 'Special Guest Pass',
-          price: 2999,
-          gate: 'Main Gate'
+          price: Number(event.price || 1500),
+          gate: ''
         };
       }
     }
@@ -235,8 +233,8 @@ export const createFreeSeatLink = async (req, res) => {
       programDate: event.date || '',
       targetZoneId: selectedZone.id || 'zone-pure-love',
       targetZoneName: selectedZone.name || 'Pure Love',
-      targetPrice: selectedZone.price || 2999,
-      gate: selectedZone.gate || 'Gate B',
+      targetPrice: selectedZone.price ?? 0,
+      gate: selectedZone.gate ? String(selectedZone.gate).trim() : null,
       maxSeats: Math.max(0, parseInt(maxSeats, 10) || 0),
       usedSeats: 0,
       status: 'ACTIVE',
@@ -413,15 +411,18 @@ export const updateFreeSeatLink = async (req, res) => {
         }).lean();
       }
 
+      const isOct25Mega = Boolean(event?.isMegaEvent || event?.id === 'prog-25oct-mega-seminar-2026');
       const eventZones = [
         ...((event?.seatingZones && Array.isArray(event.seatingZones)) ? event.seatingZones : []),
         ...((event?.zones && Array.isArray(event.zones)) ? event.zones : []),
-        { id: 'zone-heartbeat', name: 'Heartbeat', price: 999, gate: 'Gate C / Gate D' },
-        { id: 'zone-warm-hug', name: 'Warm Hug', price: 1499, gate: 'Gate C / Gate D' },
-        { id: 'zone-pure-love', name: 'Pure Love', price: 2999, gate: 'Gate C1 - C2' },
-        { id: 'zone-beloved', name: 'Beloved', price: 3499, gate: 'Gate C1 - C2' },
-        { id: 'zone-forever-love', name: 'Forever Love', price: 4999, gate: 'Gate C1 - C2' },
-        { id: 'zone-vvip-guest', name: 'Special VVIP Guest', price: 0, gate: 'Gate B' }
+        ...(isOct25Mega ? [
+          { id: 'zone-heartbeat', name: 'Heartbeat', price: 999, gate: 'Gate C / Gate D' },
+          { id: 'zone-warm-hug', name: 'Warm Hug', price: 1499, gate: 'Gate C / Gate D' },
+          { id: 'zone-pure-love', name: 'Pure Love', price: 2999, gate: 'Gate C1 - C2' },
+          { id: 'zone-beloved', name: 'Beloved', price: 3499, gate: 'Gate C1 - C2' },
+          { id: 'zone-forever-love', name: 'Forever Love', price: 4999, gate: 'Gate C1 - C2' },
+          { id: 'zone-vvip-guest', name: 'Special VVIP Guest', price: 0, gate: 'Gate B' }
+        ] : [])
       ];
 
       const effectiveLinkType = linkType || link.linkType;
@@ -431,7 +432,7 @@ export const updateFreeSeatLink = async (req, res) => {
       if (effectiveLinkType === 'VVIP_GUEST') {
         selectedZone = eventZones.find(z => z.id === 'zone-vvip-guest' || (z.id && z.id.includes('vvip')));
       } else if (effectiveLinkType === 'INFLUENCER' || effectiveLinkType === 'GUEST_2999') {
-        selectedZone = eventZones.find(z => z.price === 2999 || (z.id && z.id.includes('pure-love')));
+        selectedZone = eventZones.find(z => z.price === 2999 || z.price === 3000 || (z.id && z.id.includes('pure-love')));
       } else if (effectiveZoneId) {
         selectedZone = eventZones.find(z => z.id === effectiveZoneId);
       }
@@ -440,7 +441,7 @@ export const updateFreeSeatLink = async (req, res) => {
         link.targetZoneId = selectedZone.id;
         link.targetZoneName = selectedZone.name;
         link.targetPrice = selectedZone.price;
-        link.gate = selectedZone.gate || link.gate || 'Main Gate';
+        link.gate = selectedZone.gate ? String(selectedZone.gate).trim() : null;
       }
     }
 
@@ -702,6 +703,7 @@ export const resolveFreeSeatCode = async (req, res) => {
       ...((event?.zones && Array.isArray(event.zones)) ? event.zones : [])
     ];
 
+    const isOct25Public = Boolean(event?.isMegaEvent || event?.id === 'prog-25oct-mega-seminar-2026');
     if (rawZones.length > 0) {
       const seenZoneIds = new Set();
       for (const z of rawZones) {
@@ -717,7 +719,7 @@ export const resolveFreeSeatCode = async (req, res) => {
           });
         }
       }
-    } else {
+    } else if (isOct25Public) {
       rawCandidateZones = [
         { id: 'zone-forever-love', name: 'Forever Love (ફોરેવર લવ પાસ)', price: 4999, gate: 'Gate C1 - C2', capacity: 200, bookedCouples: 0 },
         { id: 'zone-beloved', name: 'Beloved (બિલવ્ડ પાસ)', price: 3499, gate: 'Gate C1 - C2', capacity: 200, bookedCouples: 0 },
@@ -963,27 +965,30 @@ export const submitFreeSeatRegistration = async (req, res) => {
 
     // Determine target zone and tier (Support dynamic selection if any tier is allowed)
     const isAnyTierAllowed = Boolean(link.allowAnyTier || link.linkType === 'GUEST_ANY_TIER' || link.code === 'freeguest');
+    const isOct25FreeSeat = Boolean(event?.isMegaEvent || event?.id === 'prog-25oct-mega-seminar-2026');
     let targetZoneId = link.targetZoneId;
     let targetZoneName = link.targetZoneName;
     let targetPrice = link.targetPrice;
-    let targetGate = link.gate || 'Main Gate';
+    let targetGate = link.gate || null;
 
     if (isAnyTierAllowed && req.body.zoneId) {
       const allZones = [
         ...((event?.seatingZones && Array.isArray(event.seatingZones)) ? event.seatingZones : []),
         ...((event?.zones && Array.isArray(event.zones)) ? event.zones : []),
-        { id: 'zone-forever-love', name: 'Forever Love (ફોરેવર લવ પાસ)', price: 4999, gate: 'Gate C1 - C2' },
-        { id: 'zone-beloved', name: 'Beloved (બિલવ્ડ પાસ)', price: 3499, gate: 'Gate C1 - C2' },
-        { id: 'zone-pure-love', name: 'Pure Love (પ્યોર લવ પાસ)', price: 2999, gate: 'Gate C1 - C2' },
-        { id: 'zone-warm-hug', name: 'Warm Hug (વોર્મ હગ પાસ)', price: 1499, gate: 'Gate C / Gate D' },
-        { id: 'zone-heartbeat', name: 'Heartbeat (હાર્ટબીટ પાસ)', price: 999, gate: 'Gate C / Gate D' }
+        ...(isOct25FreeSeat ? [
+          { id: 'zone-forever-love', name: 'Forever Love (ફોરેવર લવ પાસ)', price: 4999, gate: 'Gate C1 - C2' },
+          { id: 'zone-beloved', name: 'Beloved (બિલવ્ડ પાસ)', price: 3499, gate: 'Gate C1 - C2' },
+          { id: 'zone-pure-love', name: 'Pure Love (પ્યોર લવ પાસ)', price: 2999, gate: 'Gate C1 - C2' },
+          { id: 'zone-warm-hug', name: 'Warm Hug (વોર્મ હગ પાસ)', price: 1499, gate: 'Gate C / Gate D' },
+          { id: 'zone-heartbeat', name: 'Heartbeat (હાર્ટબીટ પાસ)', price: 999, gate: 'Gate C / Gate D' }
+        ] : [])
       ];
       const match = allZones.find(z => z.id === req.body.zoneId || z.name === req.body.zoneId);
       if (match) {
         targetZoneId = match.id;
         targetZoneName = match.name;
         targetPrice = match.price || 0;
-        targetGate = match.gate || targetGate;
+        targetGate = match.gate ? String(match.gate).trim() : null;
       }
     }
 

@@ -37,13 +37,35 @@ export const ScannerPage: React.FC = () => {
     handleSyncScans
   } = useScannerStats(activeEventId);
 
-  // Multi-Gate Station State (Persisted in browser localStorage)
+  // Dynamic Gate Station State derived from active event zones (persisted per browser)
+  const eventGateNames = React.useMemo(() => {
+    const zones = currentProgram?.zones || [];
+    return Array.from(
+      new Set(
+        zones
+          .map((z) => String(z.gate || '').trim())
+          .filter((g) => g && g !== 'All Gates' && g !== 'Gate Other')
+      )
+    );
+  }, [currentProgram]);
+
   const [selectedGate, setSelectedGate] = React.useState<string>(() => {
     if (typeof window !== 'undefined') {
-      return localStorage.getItem('edkl_scanner_gate') || 'Gate 1';
+      return localStorage.getItem('edkl_scanner_gate') || 'All Gates';
     }
-    return 'Gate 1';
+    return 'All Gates';
   });
+
+  React.useEffect(() => {
+    if (eventGateNames.length === 0) {
+      if (selectedGate !== 'All Gates') setSelectedGate('All Gates');
+      return;
+    }
+    const allowedSet = new Set(['All Gates', ...eventGateNames]);
+    if (!allowedSet.has(selectedGate)) {
+      setSelectedGate('All Gates');
+    }
+  }, [eventGateNames, selectedGate]);
 
   const handleSelectGate = (gate: string) => {
     setSelectedGate(gate);

@@ -22,12 +22,33 @@ export interface OfflineScan {
   inquiryId?: string;
 }
 
+export interface ScannerEventCategoryConfig {
+  id: string;
+  zoneId: string;
+  name: string;
+  price: number;
+  gate?: string;
+  badge?: string;
+  capacity?: number;
+}
+
+export interface ScannerEventConfig {
+  eventId?: string | null;
+  eventName?: string;
+  hasZones?: boolean;
+  isMegaEvent?: boolean;
+  hasGates?: boolean;
+  categories: ScannerEventCategoryConfig[];
+  gates: string[];
+}
+
 export interface PreparedEventData {
   eventId: string;
   eventName: string;
   eventDate: string;
   eventTime: string;
   venue: string;
+  eventConfig?: ScannerEventConfig;
   publicKey: {
     keyId: string;
     algorithm: string;
@@ -40,6 +61,13 @@ export interface PreparedEventData {
     coupleName?: string;
     couplePhoto?: string | null;
     isVip?: boolean;
+    vipCategory?: string | null;
+    freeSeatType?: string | null;
+    tags?: string[];
+    zoneId?: string | null;
+    zoneName?: string | null;
+    tierCode?: string | null;
+    gate?: string | null;
     phoneNumber?: string;
   }>;
   cachedAt: string;

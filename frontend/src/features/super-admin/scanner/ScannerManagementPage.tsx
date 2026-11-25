@@ -39,26 +39,27 @@ interface LiveFeedItem {
   timestamp: string;
 }
 
-const TIER_OPTIONS = [
-  { id: 'ALL', label: 'All Tiers (Universal Gate)' },
-  { id: 'FL', label: 'Forever Love (Blue)' },
-  { id: 'BL', label: 'Beloved (Purple)' },
-  { id: 'PL', label: 'Pure Love (Golden)' },
-  { id: 'WH', label: 'Warm Hug (Orange)' },
-  { id: 'HB', label: 'Heartbeat (Green)' },
-  { id: 'VVIP', label: 'VVIP / Special Guest' }
-];
+function deriveZoneTierCode(zone: { id?: string; name?: string }): string {
+  const zid = String(zone.id || '').toLowerCase();
+  const zname = String(zone.name || '').toLowerCase();
+  if (zid.includes('vvip') || zname.includes('vvip')) return 'VVIP';
+  if (zid.includes('forever-love') || zname.includes('forever love')) return 'FL';
+  if (zid.includes('beloved') || zname.includes('beloved')) return 'BL';
+  if (zid.includes('pure-love') || zname.includes('pure love')) return 'PL';
+  if (zid.includes('warm-hug') || zname.includes('warm hug')) return 'WH';
+  if (zid.includes('heartbeat') || zname.includes('heartbeat')) return 'HB';
+  return (zone.name || zone.id || 'GN').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || 'TR';
+}
 
-const PRESET_GATES = [
-  'All Gates',
-  'Gate Privilege',
-  'Gate C Lower',
-  'Gate D Lower',
-  'Gate C Upper',
-  'Gate D Upper',
-  'Gate A & B',
-  'VIP Gate'
-];
+interface ScannerEventConfigState {
+  eventId?: string | null;
+  eventName?: string;
+  hasZones?: boolean;
+  isMegaEvent?: boolean;
+  hasGates?: boolean;
+  categories?: Array<{ id: string; zoneId: string; name: string; price: number; gate?: string; badge?: string; capacity?: number }>;
+  gates?: string[];
+}
 
 import { safeLocalStorage, safeSessionStorage } from '../../../utils/safeStorage';
 
@@ -95,8 +96,9 @@ function getFleetAuthHeaders(): Record<string, string> {
 
 export const ScannerManagementPage: React.FC = () => {
   const { programs, selectedProgramId, setSelectedProgramId, role } = useAdmin();
-  const activeEventId = selectedProgramId !== 'all' ? selectedProgramId : programs[0]?.id || 'prog-25oct-mega-seminar-2026';
+  const activeEventId = selectedProgramId !== 'all' ? selectedProgramId : programs[0]?.id || '';
   const currentProgram = programs.find((p) => p.id === activeEventId) || programs[0];
+  const [eventConfig, setEventConfig] = useState<ScannerEventConfigState | null>(null);
 
   const isKrishna =
     role === 'superadmin' ||
@@ -135,13 +137,70 @@ export const ScannerManagementPage: React.FC = () => {
   const [editingStation, setEditingStation] = useState<ScannerStationData | null>(null);
   const [formStationNumber, setFormStationNumber] = useState<string>('1');
   const [formName, setFormName] = useState<string>('');
-  const [formGate, setFormGate] = useState<string>('Gate Privilege');
+  const [formGate, setFormGate] = useState<string>('All Gates');
+  const [formCustomGate, setFormCustomGate] = useState<string>('');
   const [formQuota, setFormQuota] = useState<string>('0');
   const [formTiers, setFormTiers] = useState<string[]>(['ALL']);
   const [formPin, setFormPin] = useState<string>('');
   const [formOperatorName, setFormOperatorName] = useState<string>('');
   const [formOperatorPhone, setFormOperatorPhone] = useState<string>('');
   const [isSavingStation, setIsSavingStation] = useState<boolean>(false);
+
+  const isMegaEvent = Boolean(
+    eventConfig?.isMegaEvent ||
+    currentProgram?.isMegaEvent ||
+    activeEventId === 'prog-25oct-mega-seminar-2026'
+  );
+
+  const dynamicTierOptions = useMemo(() => {
+    const opts: Array<{ id: string; label: string; gate?: string }> = [
+      { id: 'ALL', label: 'All Categories (Universal)' }
+    ];
+    if (eventConfig?.categories && eventConfig.categories.length > 0) {
+      eventConfig.categories.forEach((c) => {
+        if (!opts.some((o) => o.id === c.id)) {
+          opts.push({
+            id: c.id,
+            label: `${c.name}${c.price ? ` (₹${Number(c.price).toLocaleString('en-IN')})` : ''}`,
+            gate: c.gate
+          });
+        }
+      });
+    } else if (currentProgram?.hasZones && Array.isArray(currentProgram.zones) && currentProgram.zones.length > 0) {
+      currentProgram.zones.forEach((z) => {
+        const code = deriveZoneTierCode(z);
+        if (!opts.some((o) => o.id === code)) {
+          opts.push({
+            id: code,
+            label: `${z.name}${z.price ? ` (₹${Number(z.price).toLocaleString('en-IN')})` : ''}`,
+            gate: z.gate
+          });
+        }
+      });
+    }
+    const hasVvipOnStations = stations.some((s) => s.allowedTiers?.includes('VVIP'));
+    if ((isMegaEvent || hasVvipOnStations) && !opts.some((o) => o.id === 'VVIP')) {
+      opts.push({ id: 'VVIP', label: 'VVIP / Special Guest' });
+    }
+    return opts;
+  }, [eventConfig, currentProgram, stations, isMegaEvent]);
+
+  const dynamicGates = useMemo(() => {
+    const gateSet = new Set<string>();
+    (eventConfig?.gates || []).forEach((g) => {
+      const clean = String(g || '').trim();
+      if (clean && clean !== 'All Gates' && clean !== 'Gate Other') gateSet.add(clean);
+    });
+    (currentProgram?.zones || []).forEach((z) => {
+      const clean = String(z.gate || '').trim();
+      if (clean && clean !== 'All Gates' && clean !== 'Gate Other') gateSet.add(clean);
+    });
+    stations.forEach((s) => {
+      const clean = String(s.gate || '').trim();
+      if (clean && clean !== 'All Gates' && clean !== 'Gate Other') gateSet.add(clean);
+    });
+    return Array.from(gateSet);
+  }, [eventConfig, currentProgram, stations]);
 
   // Close modals on Escape key
   useEffect(() => {
@@ -159,8 +218,16 @@ export const ScannerManagementPage: React.FC = () => {
   }, []);
 
   // Batch Form State
-  const [batchCount, setBatchCount] = useState<string>('40');
-  const [batchPreset, setBatchPreset] = useState<'OCT25_STANDARD' | 'UNIFORM'>('OCT25_STANDARD');
+  const [batchCount, setBatchCount] = useState<string>('4');
+  const [batchPreset, setBatchPreset] = useState<'OCT25_STANDARD' | 'DYNAMIC_SPLIT' | 'UNIFORM'>('UNIFORM');
+
+  useEffect(() => {
+    setSelectedGateFilter('ALL');
+    setStations([]);
+    setEventConfig(null);
+    setBatchPreset(isMegaEvent ? 'OCT25_STANDARD' : 'UNIFORM');
+    setBatchCount(isMegaEvent ? '40' : '4');
+  }, [activeEventId, isMegaEvent]);
 
   // Load Station Fleet
   const loadFleet = useCallback(async () => {
@@ -175,6 +242,9 @@ export const ScannerManagementPage: React.FC = () => {
         const data = await res.json();
         if (data.stations) {
           setStations(data.stations);
+        }
+        if (data.eventConfig) {
+          setEventConfig(data.eventConfig);
         }
       }
     } catch (err) {
@@ -219,12 +289,13 @@ export const ScannerManagementPage: React.FC = () => {
   const handleOpenPairing = async (station: ScannerStationData) => {
     setPairingStation(station);
     try {
-      // Construct canonical URL using frontend origin pointing ONLY to login page
       const origin = typeof window !== 'undefined' ? window.location.origin : 'https://ekdujekeliye.in';
       const cleanPhone = station.operatorPhone ? String(station.operatorPhone).replace(/\D/g, '').slice(-10) : '';
-      const fullUrl = cleanPhone
-        ? `${origin}/0703/garuda?phone=${encodeURIComponent(cleanPhone)}`
-        : `${origin}/0703/garuda`;
+      const params = new URLSearchParams();
+      if (cleanPhone) params.set('phone', cleanPhone);
+      if (activeEventId) params.set('event', activeEventId);
+      const queryStr = params.toString() ? `?${params.toString()}` : '';
+      const fullUrl = `${origin}/0703/garuda${queryStr}`;
 
       setPairingFullUrl(fullUrl);
       const qr = await QRCode.toDataURL(fullUrl, {
@@ -269,7 +340,8 @@ export const ScannerManagementPage: React.FC = () => {
     const nextNum = stations.length > 0 ? Math.max(...stations.map(s => s.stationNumber)) + 1 : 1;
     setFormStationNumber(String(nextNum));
     setFormName(`Scanner ${String(nextNum).padStart(2, '0')}`);
-    setFormGate('Gate Privilege');
+    setFormGate('All Gates');
+    setFormCustomGate('');
     setFormQuota('0');
     setFormTiers(['ALL']);
     setFormPin(Math.floor(1000 + Math.random() * 9000).toString());
@@ -283,7 +355,10 @@ export const ScannerManagementPage: React.FC = () => {
     setEditingStation(station);
     setFormStationNumber(String(station.stationNumber));
     setFormName(station.name);
-    setFormGate(station.gate);
+    const stGate = station.gate || 'All Gates';
+    const isPresetOrDynamic = stGate === 'All Gates' || dynamicGates.includes(stGate);
+    setFormGate(isPresetOrDynamic ? stGate : 'Gate Other');
+    setFormCustomGate(isPresetOrDynamic ? '' : stGate);
     setFormQuota(String(station.quota || 0));
     setFormTiers(station.allowedTiers && station.allowedTiers.length > 0 ? station.allowedTiers : ['ALL']);
     setFormPin(station.pin || Math.floor(1000 + Math.random() * 9000).toString());
@@ -331,6 +406,15 @@ export const ScannerManagementPage: React.FC = () => {
     const autoNumber = stations.length > 0 ? Math.max(...stations.map(s => s.stationNumber)) + 1 : 1;
     const num = Number(formStationNumber) || autoNumber;
 
+    const resolvedFormGate = formGate === 'Gate Other'
+      ? (formCustomGate.trim() || 'All Gates')
+      : formGate;
+
+    if (!activeEventId) {
+      toast.error('Please select an event first.');
+      return;
+    }
+
     setIsSavingStation(true);
     try {
       if (editingStation) {
@@ -342,7 +426,7 @@ export const ScannerManagementPage: React.FC = () => {
           body: JSON.stringify({
             eventId: activeEventId,
             name: formName,
-            gate: formGate,
+            gate: resolvedFormGate,
             allowedTiers: formTiers,
             quota: Number(formQuota) || 0,
             pin: formPin.trim(),
@@ -374,10 +458,10 @@ export const ScannerManagementPage: React.FC = () => {
           headers: getFleetAuthHeaders(),
           credentials: 'include',
           body: JSON.stringify({
-            eventId: activeEventId || 'prog-25oct-mega-seminar-2026',
+            eventId: activeEventId,
             stationNumber: num,
             name: formName || `Scanner ${String(num).padStart(2, '0')}`,
-            gate: formGate,
+            gate: resolvedFormGate,
             allowedTiers: formTiers,
             quota: Number(formQuota) || 0,
             pin: formPin.trim() || Math.floor(1000 + Math.random() * 9000).toString(),
@@ -435,21 +519,19 @@ export const ScannerManagementPage: React.FC = () => {
 
   // 1-Click Batch Generate Stations
   const handleBatchGenerate = async () => {
-    const count = Number(batchCount) || 40;
+    if (!activeEventId) {
+      toast.error('Please select an event first.');
+      return;
+    }
+    const count = Number(batchCount) || (isMegaEvent ? 40 : 4);
     let customStations: any[] = [];
 
-    if (batchPreset === 'OCT25_STANDARD') {
+    if (batchPreset === 'OCT25_STANDARD' && isMegaEvent) {
       // 25 Oct Mega Seminar distribution:
-      // 1-6: Gate Privilege (Forever Love, Beloved, VVIP)
-      // 7-14: Gate C Lower (Pure Love)
-      // 15-22: Gate D Lower (Pure Love)
-      // 23-28: Gate C Upper (Heartbeat)
-      // 29-34: Gate D Upper (Heartbeat)
-      // 35-40: Gate A & B (Warm Hug)
       for (let i = 1; i <= count; i++) {
         let gate = 'Gate Privilege';
         let allowedTiers = ['ALL'];
-        let quota = 0;
+        const quota = 0;
 
         if (i <= 6) {
           gate = 'Gate Privilege';
@@ -480,6 +562,19 @@ export const ScannerManagementPage: React.FC = () => {
           status: 'ACTIVE'
         });
       }
+    } else if (batchPreset === 'DYNAMIC_SPLIT') {
+      const eventCats = dynamicTierOptions.filter((t) => t.id !== 'ALL');
+      for (let i = 1; i <= count; i++) {
+        const cat = eventCats.length > 0 ? eventCats[(i - 1) % eventCats.length] : null;
+        customStations.push({
+          stationNumber: i,
+          name: cat ? `Scanner ${String(i).padStart(2, '0')} (${cat.id})` : `Scanner ${String(i).padStart(2, '0')}`,
+          gate: cat?.gate ? cat.gate : 'All Gates',
+          allowedTiers: cat ? [cat.id] : ['ALL'],
+          quota: 0,
+          status: 'ACTIVE'
+        });
+      }
     }
 
     try {
@@ -490,6 +585,7 @@ export const ScannerManagementPage: React.FC = () => {
         body: JSON.stringify({
           eventId: activeEventId,
           count,
+          defaultGate: dynamicGates[0] || 'All Gates',
           stations: customStations.length > 0 ? customStations : undefined
         })
       });
@@ -743,7 +839,7 @@ export const ScannerManagementPage: React.FC = () => {
             >
               All Gates
             </button>
-            {PRESET_GATES.filter((g) => g !== 'All Gates').map((g) => (
+            {dynamicGates.map((g) => (
               <button
                 key={g}
                 type="button"
@@ -854,7 +950,9 @@ export const ScannerManagementPage: React.FC = () => {
 
                     {/* Tiers Badge */}
                     <div className="text-[9px] font-bold text-stone-500 pt-1 truncate">
-                      Tiers: {st.allowedTiers && st.allowedTiers.length > 0 ? st.allowedTiers.join(', ') : 'All Tiers'}
+                      Categories: {st.allowedTiers && st.allowedTiers.length > 0 && !st.allowedTiers.includes('ALL')
+                        ? st.allowedTiers.map((tId) => dynamicTierOptions.find((o) => o.id === tId)?.label || tId).join(', ')
+                        : 'All Categories'}
                     </div>
 
                     {/* Station PIN & Guard Details */}
@@ -1153,17 +1251,31 @@ export const ScannerManagementPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="font-black text-stone-700 block mb-1">Gate Assignment:</label>
+                <label className="font-black text-stone-700 block mb-1">
+                  {dynamicGates.length > 0 ? 'Gate Assignment:' : 'Venue Entry Assignment:'}
+                </label>
                 <select
                   value={formGate}
                   onChange={(e) => setFormGate(e.target.value)}
                   className="w-full bg-stone-50 border border-stone-300 rounded-xl px-3 py-2 text-stone-900 font-bold focus:bg-white focus:outline-rose-600 cursor-pointer"
                 >
-                  {PRESET_GATES.map((g) => (
+                  <option value="All Gates">
+                    {dynamicGates.length > 0 ? 'All Gates (Universal)' : 'All Gates (Single Common Entry)'}
+                  </option>
+                  {dynamicGates.map((g) => (
                     <option key={g} value={g}>{g}</option>
                   ))}
-                  <option value="Gate Other">Custom / Other Gate</option>
+                  <option value="Gate Other">Custom / Other Entry Label</option>
                 </select>
+                {formGate === 'Gate Other' && (
+                  <input
+                    type="text"
+                    value={formCustomGate}
+                    onChange={(e) => setFormCustomGate(e.target.value)}
+                    placeholder="Enter custom gate or door name (e.g. Side Door)"
+                    className="mt-2 w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-stone-900 font-bold focus:outline-rose-600"
+                  />
+                )}
               </div>
 
               <div>
@@ -1244,10 +1356,10 @@ export const ScannerManagementPage: React.FC = () => {
 
               <div>
                 <label className="font-black text-stone-700 block mb-1.5">
-                  Allowed Ticket Tiers (Wrong tiers trigger Red Alert):
+                  Allowed Event Categories (Other categories trigger mismatch alert):
                 </label>
                 <div className="grid grid-cols-2 gap-1.5">
-                  {TIER_OPTIONS.map((tier) => {
+                  {dynamicTierOptions.map((tier) => {
                     const isSelected = formTiers.includes(tier.id);
                     return (
                       <button
@@ -1315,27 +1427,71 @@ export const ScannerManagementPage: React.FC = () => {
 
             <div className="space-y-3.5 text-xs p-5 sm:px-6 py-4 overflow-y-auto flex-1">
               <p className="text-stone-600 leading-relaxed">
-                Quickly generate 40 scanner stations pre-configured for tonight's October 25 Mega Seminar gates and tier rules.
+                Provision scanner stations configured for <strong>{currentProgram?.name || 'the selected event'}</strong>.
               </p>
 
               <div>
                 <label className="font-black text-stone-700 block mb-1">Configuration Preset:</label>
                 <div className="space-y-2">
-                  <label className="flex items-start gap-2 p-3 bg-rose-50 border border-rose-300 rounded-2xl cursor-pointer">
-                    <input
-                      type="radio"
-                      name="preset"
-                      checked={batchPreset === 'OCT25_STANDARD'}
-                      onChange={() => setBatchPreset('OCT25_STANDARD')}
-                      className="mt-0.5"
-                    />
-                    <div>
-                      <span className="font-black text-rose-950 block">October 25 Event Gates (Recommended)</span>
-                      <span className="text-[10px] text-rose-800">
-                        Stations 1-6 (Gate Privilege), 7-14 (Gate C Lower), 15-22 (Gate D Lower), 23-28 (Gate C Upper), 29-34 (Gate D Upper), 35-40 (Gate A & B).
-                      </span>
-                    </div>
-                  </label>
+                  {isMegaEvent ? (
+                    <label className="flex items-start gap-2 p-3 bg-rose-50 border border-rose-300 rounded-2xl cursor-pointer">
+                      <input
+                        type="radio"
+                        name="preset"
+                        checked={batchPreset === 'OCT25_STANDARD'}
+                        onChange={() => setBatchPreset('OCT25_STANDARD')}
+                        className="mt-0.5"
+                      />
+                      <div>
+                        <span className="font-black text-rose-950 block">October 25 Event Gates (Recommended)</span>
+                        <span className="text-[10px] text-rose-800">
+                          Stations 1-6 (Gate Privilege), 7-14 (Gate C Lower), 15-22 (Gate D Lower), 23-28 (Gate C Upper), 29-34 (Gate D Upper), 35-40 (Gate A & B).
+                        </span>
+                      </div>
+                    </label>
+                  ) : (
+                    <>
+                      <label className="flex items-start gap-2 p-3 bg-rose-50 border border-rose-300 rounded-2xl cursor-pointer">
+                        <input
+                          type="radio"
+                          name="preset"
+                          checked={batchPreset === 'UNIFORM'}
+                          onChange={() => setBatchPreset('UNIFORM')}
+                          className="mt-0.5"
+                        />
+                        <div>
+                          <span className="font-black text-rose-950 block">
+                            Common Entry / All Categories (Recommended)
+                          </span>
+                          <span className="text-[10px] text-rose-800">
+                            {dynamicGates.length > 0
+                              ? `Accepts all categories at ${dynamicGates[0]} / All Gates.`
+                              : `Accepts all ${dynamicTierOptions.filter(t => t.id !== 'ALL').map(t => t.label).join(' & ') || 'event'} passes from single entry.`}
+                          </span>
+                        </div>
+                      </label>
+
+                      {dynamicTierOptions.length > 2 && (
+                        <label className="flex items-start gap-2 p-3 bg-stone-50 border border-stone-200 rounded-2xl cursor-pointer">
+                          <input
+                            type="radio"
+                            name="preset"
+                            checked={batchPreset === 'DYNAMIC_SPLIT'}
+                            onChange={() => setBatchPreset('DYNAMIC_SPLIT')}
+                            className="mt-0.5"
+                          />
+                          <div>
+                            <span className="font-black text-stone-900 block">
+                              Split Stations Across Event Categories
+                            </span>
+                            <span className="text-[10px] text-stone-600">
+                              Distributes stations evenly across: {dynamicTierOptions.filter(t => t.id !== 'ALL').map(t => t.label).join(', ')}.
+                            </span>
+                          </div>
+                        </label>
+                      )}
+                    </>
+                  )}
                 </div>
               </div>
 

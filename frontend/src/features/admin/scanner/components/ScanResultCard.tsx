@@ -103,10 +103,10 @@ export const ScanResultCard: React.FC<ScanResultCardProps> = ({
       {latestResult.type === 'TIER_MISMATCH' && (
         <div className="mt-3 p-3 bg-rose-50 border-2 border-rose-300 rounded-2xl text-xs space-y-1">
           <span className="text-[10px] uppercase font-black tracking-wider text-rose-800 block">
-            Direct Attendee To:
+            {latestResult.assignedGate ? 'Direct Attendee To:' : 'Category Mismatch:'}
           </span>
           <div className="text-sm sm:text-base font-black text-rose-950 flex items-center gap-1.5 flex-wrap">
-            <span>🚪 {latestResult.assignedGate || 'Designated Gate'}</span>
+            {latestResult.assignedGate && <span>🚪 {latestResult.assignedGate}</span>}
             {latestResult.attendeeTier && (
               <span className="text-xs bg-rose-200 text-rose-900 px-2 py-0.5 rounded-md font-bold">
                 {latestResult.attendeeTier}

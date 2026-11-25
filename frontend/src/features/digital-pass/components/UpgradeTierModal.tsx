@@ -331,7 +331,7 @@ export function UpgradeTierModal({
                       {/* Gate & Capacity Subtitle */}
                       <div className="flex items-center justify-between text-[10px] text-stone-500 pt-1">
                         <span>
-                          {tier.gate ? `Entrance: ${tier.gate}` : 'Premium Gate Access'}
+                          {tier.gate ? `Entrance: ${tier.gate}` : 'Priority Seating Access'}
                         </span>
                         {isSoldOut ? (
                           <span className="font-bold text-rose-600 uppercase">Tier Full</span>
