@@ -164,7 +164,17 @@ export const getPaymentStatus = async (req, res) => {
     if (!submission) return res.status(404).json({ error: 'Registration not found.' });
 
     const program = await eventService.getEventBySlug(submission.programId) || await Event.findOne({ id: submission.programId }).lean();
-    const isPaid = submission.payment?.status === 'captured' || submission.status === 'approved';
+    let isPaid = submission.payment?.status === 'captured' || submission.status === 'approved';
+
+    // Self-heal: if still pending and has a Razorpay orderId, check Razorpay once before reporting pending
+    if (!isPaid && submission.payment?.razorpayOrderId && !submission.isVip) {
+      const reconciled = await paymentService.tryAutoReconcileOrder({ submission, eventObj: program });
+      if (reconciled) {
+        submission = typeof reconciled.toObject === 'function' ? reconciled.toObject() : reconciled;
+        isPaid = submission.payment?.status === 'captured' || submission.status === 'approved';
+      }
+    }
+
     const coupleName = `${submission.husbandName || ''} & ${submission.wifeName || ''} ${submission.surname || ''}`.trim();
 
     let isCompleted = false;

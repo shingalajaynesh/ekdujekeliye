@@ -262,10 +262,20 @@ export class PaymentService {
         const isMatchingAmount = existingOrder && Number(existingOrder.amount) === expectedPaise;
         const isPending = existingOrder && (existingOrder.status === 'created' || existingOrder.status === 'attempted');
 
+        // Self-heal: if the existing order is already paid (or has a captured/authorized payment), reconcile instead of overwriting!
+        const reconciledSub = await this.tryAutoReconcileOrder({ submission, eventObj: event, orderId: existingOrderId });
+        if (reconciledSub) {
+          const err = new Error('તમારું પેમેન્ટ પહેલેથી જ સફળતાપૂર્વક પૂર્ણ થઈ ગયું છે! (Payment already completed. Your pass is confirmed.)');
+          err.status = 400;
+          err.code = 'ALREADY_PAID';
+          throw err;
+        }
+
         if (existingOrder && isMatchingAmount && isPending) {
           order = existingOrder;
         }
       } catch (err) {
+        if (err.code === 'ALREADY_PAID') throw err;
         // If it's a transient network/timeout error (or running in non-production test suite with synthetic orders)
         // and order was created recently with matching amount, reuse the existing order to prevent order churn.
         const isNotFoundInProd = env.APP_ENV === 'production' && (err.statusCode === 404 || (err.statusCode === 400 && String(err.error?.description || '').includes('does not exist')));
@@ -1108,11 +1118,62 @@ export class PaymentService {
   }
 
   /**
+   * Check Razorpay for any captured/authorized payment on an orderId and auto-reconcile if found.
+   * Returns the reconciled submission if paid, or null if still unpaid.
+   */
+  async tryAutoReconcileOrder({ submission, eventObj = null, orderId = null }) {
+    const targetOrderId = orderId || submission?.payment?.razorpayOrderId;
+    if (!submission || !targetOrderId) return null;
+    if (env.APP_ENV !== 'production' && (String(targetOrderId).startsWith('order_mock_') || env.RAZORPAY_MODE === 'mock')) {
+      return null;
+    }
+
+    try {
+      const ctx = eventObj || submission.programId;
+      const instance = razorpayService.getRazorpayInstance(ctx);
+      const orderPayments = await instance.orders.fetchPayments(targetOrderId);
+      const items = orderPayments?.items || [];
+
+      let paidEntity = items.find((p) => p.status === 'captured');
+      if (!paidEntity) {
+        const authEntity = items.find((p) => p.status === 'authorized');
+        if (authEntity) {
+          try {
+            paidEntity = await instance.payments.capture(authEntity.id, authEntity.amount, authEntity.currency || 'INR');
+          } catch (capErr) {
+            console.warn(`[PaymentService] Auto-capture notice for ${authEntity.id}:`, capErr.message);
+          }
+        }
+      }
+
+      if (!paidEntity || paidEntity.status !== 'captured') {
+        return null;
+      }
+
+      const isOct25 = Boolean(eventObj?.isOct25 || String(submission.programId || '').includes('25oct') || submission.programDate === '2026-10-25');
+      return await this.reconcilePaymentFinalization({
+        submission,
+        eventObj,
+        isOct25,
+        paymentId: paidEntity.id,
+        orderId: targetOrderId,
+        amount: paidEntity.amount ? paidEntity.amount / 100 : submission.payment?.amount,
+        rawPayload: paidEntity,
+        signature: null,
+        triggerSource: 'order_auto_reconcile'
+      });
+    } catch (err) {
+      console.warn(`[PaymentService] tryAutoReconcileOrder notice for ${submission?.inquiryId} (${targetOrderId}):`, err.message);
+      return null;
+    }
+  }
+
+  /**
    * Background Reconciliation Worker for Incomplete/Partial Finalizations.
    * Resumes and completes any orphaned or partially finalized registrations.
    */
   async reconcilePendingFinalizations({ limit = 50 } = {}) {
-    const results = { reconciled: 0, failed: 0, skipped: 0 };
+    const results = { reconciled: 0, failed: 0, skipped: 0, pendingOrdersRecovered: 0 };
     const now = new Date();
 
     const query = {
@@ -1125,7 +1186,7 @@ export class PaymentService {
     };
 
     const processCollection = async (RegModelToUse, isOct25) => {
-      const candidates = await RegModelToUse.find(query).limit(limit).lean();
+      const candidates = await RegModelToUse.find(query).sort({ createdAt: -1 }).limit(limit).lean();
       for (const candidate of candidates) {
         const workerLeaseId = crypto.randomUUID();
         const workerLeaseExpires = new Date(Date.now() + 60000); // 60s lease
@@ -1187,7 +1248,30 @@ export class PaymentService {
     // 1. Process primary database pending finalizations
     await processCollection(Registration, false);
 
-    // 2. Process October database pending finalizations if configured
+    // 2. Recover recent pending orders that were paid in Razorpay when webhook/callback was missed
+    if (env.APP_ENV === 'production') {
+      try {
+        const recentCutoff = new Date(Date.now() - 48 * 60 * 60 * 1000);
+        const pendingWithOrders = await Registration.find({
+          status: 'pending',
+          isDeleted: { $ne: true },
+          'payment.status': 'pending',
+          'payment.razorpayOrderId': { $nin: [null, ''] },
+          updatedAt: { $gte: recentCutoff }
+        }).sort({ updatedAt: -1 }).limit(10);
+
+        for (const pendingSub of pendingWithOrders) {
+          const recovered = await this.tryAutoReconcileOrder({ submission: pendingSub });
+          if (recovered) {
+            results.pendingOrdersRecovered++;
+          }
+        }
+      } catch (e) {
+        console.warn('[Reconciliation Worker] Pending order recovery notice:', e.message);
+      }
+    }
+
+    // 3. Process October database pending finalizations if configured
     if (env.OCT25_DB_NAME) {
       try {
         await processCollection(getOct25Database().Registration, true);
