@@ -17,6 +17,7 @@ interface CameraViewportProps {
   torchSupported: boolean;
   torchOn: boolean;
   zoom?: number;
+  digitalZoom?: number;
   zoomSupported?: boolean;
   onSetZoom?: (level: number) => void;
   stationNumber?: number | null;
@@ -41,6 +42,7 @@ export const CameraViewport: React.FC<CameraViewportProps> = ({
   torchSupported,
   torchOn,
   zoom = 1,
+  digitalZoom = 1,
   zoomSupported = false,
   onSetZoom,
   stationNumber,
@@ -162,7 +164,12 @@ export const CameraViewport: React.FC<CameraViewportProps> = ({
       <div className="relative w-full aspect-[4/3] xs:aspect-square max-h-[35vh] sm:max-h-[320px] my-1 flex items-center justify-center bg-stone-950 rounded-2xl overflow-hidden border border-stone-300/80 shadow-inner">
         <video
           ref={videoRef}
-          className={`w-full h-full object-cover rounded-2xl transition-opacity duration-200 ${cameraActive ? 'opacity-100' : 'opacity-0'}`}
+          className={`w-full h-full object-cover rounded-2xl transition-[transform,opacity] duration-150 ${cameraActive ? 'opacity-100' : 'opacity-0'}`}
+          style={
+            digitalZoom > 1.01
+              ? { transform: `scale(${digitalZoom})`, transformOrigin: 'center center' }
+              : undefined
+          }
           playsInline
           muted
           autoPlay
@@ -197,7 +204,7 @@ export const CameraViewport: React.FC<CameraViewportProps> = ({
 
             {/* Native-style Floating Zoom Selector at Bottom Center */}
             {onSetZoom && (
-              <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 flex items-center bg-black/65 backdrop-blur-md rounded-full p-0.5 border border-white/20 shadow-lg">
+              <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 flex items-center bg-black/65 backdrop-blur-md rounded-full p-0.5 border border-white/20 shadow-lg pointer-events-auto">
                 {[1, 1.5, 2].map((lvl) => (
                   <button
                     key={lvl}
@@ -206,7 +213,7 @@ export const CameraViewport: React.FC<CameraViewportProps> = ({
                       e.stopPropagation();
                       onSetZoom(lvl);
                     }}
-                    className={`px-2.5 py-0.5 text-[10px] font-black rounded-full transition-all cursor-pointer ${
+                    className={`px-2.5 py-0.5 text-[10px] font-black rounded-full transition-all cursor-pointer touch-manipulation select-none ${
                       Math.abs(zoom - lvl) < 0.1
                         ? 'bg-rose-600 text-white shadow-xs'
                         : 'text-stone-300 hover:text-white'

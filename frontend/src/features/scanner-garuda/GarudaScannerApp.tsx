@@ -568,6 +568,7 @@ export const GarudaScannerApp: React.FC = () => {
           torchSupported={camera.torchSupported}
           torchOn={camera.torchOn}
           zoom={camera.zoom}
+          digitalZoom={camera.digitalZoom}
           zoomSupported={camera.zoomSupported}
           onSetZoom={camera.applyZoom}
           isScanningCooldown={camera.isScanningCooldown}

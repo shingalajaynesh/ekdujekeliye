@@ -17,7 +17,8 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
   const [torchOn, setTorchOn] = useState<boolean>(false);
   const [zoomSupported, setZoomSupported] = useState<boolean>(false);
   const [zoom, setZoomState] = useState<number>(1);
-  const [zoomRange, setZoomRange] = useState<{ min: number; max: number; step: number }>({ min: 1, max: 2, step: 0.1 });
+  const [digitalZoom, setDigitalZoom] = useState<number>(1);
+  const [zoomRange, setZoomRange] = useState<{ min: number; max: number; step: number }>({ min: 1, max: 3, step: 0.1 });
   const [isScanningCooldown, setIsScanningCooldown] = useState<boolean>(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -26,6 +27,8 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const barcodeDetectorRef = useRef<any>(null);
   const loopTimerRef = useRef<any>(null);
+  const digitalZoomRef = useRef<number>(1);
+  const hardwareZoomRef = useRef<{ supported: boolean; min: number; max: number }>({ supported: false, min: 1, max: 1 });
 
   // Dedicated offscreen 400x400 canvas for ultra-low latency (< 15ms) decoding without GC churn
   const offscreenCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -38,11 +41,46 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
   const lastScannedTokenRef = useRef<{ token: string; timestamp: number } | null>(null);
   const recentlyAdmittedPassesRef = useRef<Map<string, number>>(new Map());
 
+  const inspectTrackCapabilities = useCallback((stream: MediaStream) => {
+    try {
+      const track = stream.getVideoTracks()[0];
+      if (!track) return;
+      const capabilities = track.getCapabilities ? (track.getCapabilities() as any) : {};
+      setTorchSupported(Boolean(capabilities.torch));
+
+      const hasHwZoom = Boolean(
+        capabilities.zoom &&
+        typeof capabilities.zoom.max === 'number' &&
+        capabilities.zoom.max > (capabilities.zoom.min || 1)
+      );
+      if (hasHwZoom) {
+        const hwMin = Number(capabilities.zoom.min || 1);
+        const hwMax = Number(capabilities.zoom.max || 3);
+        hardwareZoomRef.current = { supported: true, min: hwMin, max: hwMax };
+        setZoomRange({
+          min: hwMin,
+          max: Math.max(hwMax, 2),
+          step: capabilities.zoom.step || 0.1
+        });
+      } else {
+        hardwareZoomRef.current = { supported: false, min: 1, max: 1 };
+        setZoomRange({ min: 1, max: 2, step: 0.5 });
+      }
+      // Always enable 1x / 1.5x / 2x zoom controls (optical hardware when available, digital crop/scale fallback everywhere)
+      setZoomSupported(true);
+    } catch (_) {
+      hardwareZoomRef.current = { supported: false, min: 1, max: 1 };
+      setZoomSupported(true);
+    }
+  }, []);
+
   // Attach active MediaStream to video element whenever DOM is ready
   const bindStreamToVideo = useCallback((stream: MediaStream) => {
     if (!videoRef.current) return;
     const video = videoRef.current;
     if (video.srcObject !== stream) {
+      inspectTrackCapabilities(stream);
+      video.srcObject = stream;
       video.srcObject = stream;
       video.setAttribute('playsinline', 'true');
       video.setAttribute('muted', 'true');
@@ -58,7 +96,7 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
         };
       });
     }
-  }, []);
+  }, [inspectTrackCapabilities]);
 
   // Initialize BarcodeDetector & offscreen canvas buffer
   useEffect(() => {
@@ -113,6 +151,9 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
     }
     setCameraActive(false);
     setTorchOn(false);
+    setZoomState(1);
+    setDigitalZoom(1);
+    digitalZoomRef.current = 1;
     isFrameBusyRef.current = false;
   }, []);
 
@@ -132,8 +173,8 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
       {
         video: {
           facingMode: { ideal: facingMode },
-          width: { ideal: 640, max: 1280 },
-          height: { ideal: 480, max: 720 }
+          width: { ideal: 1280, min: 640 },
+          height: { ideal: 720, min: 480 }
         },
         audio: false
       },
@@ -166,23 +207,10 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
 
     try {
       streamRef.current = stream;
+      inspectTrackCapabilities(stream);
 
       if (videoRef.current) {
         bindStreamToVideo(stream);
-
-        const track = stream.getVideoTracks()[0];
-        const capabilities = track.getCapabilities ? (track.getCapabilities() as any) : {};
-        setTorchSupported(Boolean(capabilities.torch));
-        if (capabilities.zoom) {
-          setZoomSupported(true);
-          setZoomRange({
-            min: capabilities.zoom.min || 1,
-            max: capabilities.zoom.max || 3,
-            step: capabilities.zoom.step || 0.1
-          });
-        } else {
-          setZoomSupported(false);
-        }
       } else {
         setCameraActive(true);
       }
@@ -194,19 +222,34 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
   };
 
   const applyZoom = async (targetZoom: number) => {
-    if (!streamRef.current) return;
-    try {
-      const track = streamRef.current.getVideoTracks()[0];
-      const clamped = Math.min(zoomRange.max, Math.max(zoomRange.min, targetZoom));
-      if (zoomSupported) {
-        await (track as any).applyConstraints({
-          advanced: [{ zoom: clamped }]
-        });
+    const desired = Math.min(3, Math.max(1, Number(targetZoom) || 1));
+    let nextDigitalZoom = desired;
+
+    if (streamRef.current && hardwareZoomRef.current.supported) {
+      try {
+        const track = streamRef.current.getVideoTracks()[0];
+        if (track) {
+          const hwTarget = Math.min(hardwareZoomRef.current.max, Math.max(hardwareZoomRef.current.min, desired));
+          await (track as any).applyConstraints({
+            advanced: [{ zoom: hwTarget }]
+          });
+          const settings = track.getSettings ? (track.getSettings() as any) : null;
+          const appliedHw = typeof settings?.zoom === 'number' && settings.zoom > 0 ? settings.zoom : hwTarget;
+          if (desired <= 1) {
+            nextDigitalZoom = 1;
+          } else if (appliedHw >= 1.08) {
+            nextDigitalZoom = Math.max(1, Number((desired / appliedHw).toFixed(2)));
+          }
+        }
+      } catch (e) {
+        console.warn('[Scanner] Hardware zoom unavailable, using digital crop/scale zoom:', e);
+        nextDigitalZoom = desired;
       }
-      setZoomState(clamped);
-    } catch (e) {
-      console.warn('[Scanner] Zoom apply error:', e);
     }
+
+    digitalZoomRef.current = nextDigitalZoom;
+    setDigitalZoom(nextDigitalZoom);
+    setZoomState(desired);
   };
 
   const toggleTorch = async () => {
@@ -308,11 +351,35 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
 
     isFrameBusyRef.current = true;
     try {
-      // 1. Hardware-Accelerated Native BarcodeDetector (< 10ms execution)
       const tick = ++frameTickCountRef.current;
+      const canvas = offscreenCanvasRef.current || canvasRef.current;
+      const ctx = offscreenCtxRef.current || canvas?.getContext('2d', { willReadFrequently: true });
+      const dz = Math.max(1, digitalZoomRef.current || 1);
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+
+      const drawCropToCanvas = (useTightCenterCrop: boolean) => {
+        if (!canvas || !ctx) return false;
+        const centerScale = useTightCenterCrop ? 0.82 : 1;
+        if (dz > 1.01 || useTightCenterCrop) {
+          const baseW = useTightCenterCrop ? Math.min(vw, vh) : vw;
+          const baseH = useTightCenterCrop ? Math.min(vw, vh) : vh;
+          const cropW = Math.max(120, Math.floor((baseW * centerScale) / dz));
+          const cropH = Math.max(120, Math.floor((baseH * centerScale) / dz));
+          const sx = Math.max(0, Math.floor((vw - cropW) / 2));
+          const sy = Math.max(0, Math.floor((vh - cropH) / 2));
+          ctx.drawImage(video, sx, sy, cropW, cropH, 0, 0, 400, 400);
+        } else {
+          ctx.drawImage(video, 0, 0, vw, vh, 0, 0, 400, 400);
+        }
+        return true;
+      };
+
+      // 1. Hardware-Accelerated Native BarcodeDetector (< 10ms execution)
       if (barcodeDetectorRef.current) {
         try {
-          const barcodes = await barcodeDetectorRef.current.detect(video);
+          const detectorTarget = dz > 1.05 && drawCropToCanvas(false) && canvas ? canvas : video;
+          const barcodes = await barcodeDetectorRef.current.detect(detectorTarget);
           if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
             const rawVal = barcodes[0].rawValue.trim();
             if (rawVal) {
@@ -328,23 +395,10 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
       }
 
       // 2. High-Clarity jsQR fallback on optimized 400x400 canvas (< 15ms execution)
-      const canvas = offscreenCanvasRef.current || canvasRef.current;
-      const ctx = offscreenCtxRef.current || canvas?.getContext('2d', { willReadFrequently: true });
       if (!canvas || !ctx) return;
 
-      const vw = video.videoWidth;
-      const vh = video.videoHeight;
-
-      // Frame alternation: Even ticks check full frame; Odd ticks check center 82% zoom
-      if (tick % 2 === 0) {
-        ctx.drawImage(video, 0, 0, vw, vh, 0, 0, 400, 400);
-      } else {
-        const minDim = Math.min(vw, vh);
-        const cropSize = Math.floor(minDim * 0.82);
-        const sx = Math.floor((vw - cropSize) / 2);
-        const sy = Math.floor((vh - cropSize) / 2);
-        ctx.drawImage(video, sx, sy, cropSize, cropSize, 0, 0, 400, 400);
-      }
+      // Frame alternation: Even ticks check zoomed frame; Odd ticks check extra-tight center crop
+      drawCropToCanvas(tick % 2 !== 0);
 
       const imageData = ctx.getImageData(0, 0, 400, 400);
       // Use fast single-pass decoding most ticks; run inverted pass every 4th tick for dark-mode passes
@@ -429,6 +483,7 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
     torchSupported,
     torchOn,
     zoom,
+    digitalZoom,
     zoomSupported,
     zoomRange,
     applyZoom,
