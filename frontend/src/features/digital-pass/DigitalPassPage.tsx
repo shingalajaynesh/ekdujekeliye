@@ -1,11 +1,12 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import { useDigitalPass } from './hooks/useDigitalPass';
 import { PassCard } from './components/PassCard';
 import { PassActions } from './components/PassActions';
 import { SaveToGalleryModal } from './components/SaveToGalleryModal';
-import { AlertTriangleIcon } from '../../components/Icons';
+import { AlertTriangleIcon, SparklesIcon } from '../../components/Icons';
 
 export function DigitalPassPage() {
   const {
@@ -27,7 +28,7 @@ export function DigitalPassPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#FAF9F6] flex flex-col items-center justify-center p-4 text-stone-900">
+      <div className="min-h-dvh bg-[#FAF9F6] flex flex-col items-center justify-center p-4 text-stone-900">
         <div className="w-10 h-10 border-4 border-rose-600 border-t-transparent rounded-full animate-spin mb-4" />
         <p className="text-sm font-semibold text-stone-700">Loading your Digital Entry Pass...</p>
       </div>
@@ -38,7 +39,7 @@ export function DigitalPassPage() {
     const isPaymentPending = error && (error.toLowerCase().includes('payment') || error.toLowerCase().includes('pending') || error.toLowerCase().includes('not active'));
 
     return (
-      <div className="min-h-screen bg-[#FAF9F6] flex flex-col items-center justify-center p-4 text-stone-900">
+      <div className="min-h-dvh bg-[#FAF9F6] flex flex-col items-center justify-center p-4 text-stone-900">
         <div className="max-w-md w-full bg-white border border-stone-200 rounded-3xl p-6 sm:p-8 text-center space-y-4 shadow-xl">
           <div className={`w-14 h-14 ${isPaymentPending ? 'bg-amber-50 text-amber-600 border-amber-200' : 'bg-rose-50 text-rose-600 border-rose-200'} border rounded-2xl flex items-center justify-center mx-auto`}>
             <AlertTriangleIcon className="w-7 h-7" />
@@ -55,21 +56,21 @@ export function DigitalPassPage() {
             {isPaymentPending ? (
               <a
                 href={`/payment/${encodeURIComponent(inquiryId)}`}
-                className="inline-block px-5 py-2.5 bg-gradient-to-r from-amber-600 via-rose-600 to-amber-700 hover:from-amber-700 hover:to-rose-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-amber-600/20"
+                className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 bg-gradient-to-r from-amber-600 via-rose-600 to-amber-700 hover:from-amber-700 hover:to-rose-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-amber-600/20"
               >
                 Complete Payment Now →
               </a>
             ) : (
               <a
                 href={`/login?redirect=${typeof window !== 'undefined' ? encodeURIComponent(window.location.pathname + window.location.search) : ''}`}
-                className="inline-block px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-rose-600/20"
+                className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-rose-600/20"
               >
                 Sign In with WhatsApp
               </a>
             )}
             <a
               href="/"
-              className="inline-block px-5 py-2.5 bg-stone-100 hover:bg-stone-200 text-stone-800 rounded-xl text-xs font-bold transition-all"
+              className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 bg-stone-100 hover:bg-stone-200 text-stone-800 rounded-xl text-xs font-bold transition-all"
             >
               Return to Home
             </a>
@@ -80,7 +81,24 @@ export function DigitalPassPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-stone-900 flex flex-col items-center justify-center p-3 sm:p-6 select-none print:bg-white print:text-black">
+    <div className="min-h-dvh bg-[#FAF9F6] text-stone-900 flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 pb-safe print:bg-white print:text-black print:p-0">
+      {/* Top Quick Navigation Strip */}
+      <div className="w-full max-w-md mb-3 flex items-center justify-between gap-2 print:hidden">
+        <Link
+          href="/"
+          className="text-xs font-bold text-stone-600 hover:text-stone-900 inline-flex items-center gap-1 min-h-[38px] px-2 -ml-2 rounded-xl hover:bg-stone-100 transition-colors"
+        >
+          ← Home
+        </Link>
+        <Link
+          href={`/invitation/${encodeURIComponent(pass.inquiryId)}`}
+          className="text-xs font-bold text-rose-700 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-3 py-1.5 min-h-[38px] rounded-xl inline-flex items-center gap-1.5 transition-all"
+        >
+          <SparklesIcon className="w-3.5 h-3.5" />
+          <span>Invitation Card</span>
+        </Link>
+      </div>
+
       {/* Mobile-First Digital Pass Card */}
       <PassCard pass={pass} qrDataUrl={qrDataUrl} />
 

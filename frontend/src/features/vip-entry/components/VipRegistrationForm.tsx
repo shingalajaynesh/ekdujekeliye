@@ -74,13 +74,13 @@ export function VipRegistrationForm({
               value={husbandName}
               onChange={(e) => setHusbandName(e.target.value)}
               placeholder="દા.ત. રમેશભાઈ"
-              className="w-full px-4 py-3 bg-stone-50 border border-stone-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-xl text-sm font-medium outline-none transition-all"
+              className="w-full min-h-[46px] px-4 py-3 bg-stone-50 border border-stone-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-xl text-base md:text-sm font-medium outline-none transition-all"
             />
           </div>
 
           <div>
             <label className="block text-xs font-bold text-stone-700 mb-1.5">
-              પત્નીનું નામ (Wife's Name) *
+              પત્નીનું નામ (Wife&apos;s Name) *
             </label>
             <input
               type="text"
@@ -88,7 +88,7 @@ export function VipRegistrationForm({
               value={wifeName}
               onChange={(e) => setWifeName(e.target.value)}
               placeholder="દા.ત. ગીતાબેન"
-              className="w-full px-4 py-3 bg-stone-50 border border-stone-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-xl text-sm font-medium outline-none transition-all"
+              className="w-full min-h-[46px] px-4 py-3 bg-stone-50 border border-stone-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-xl text-base md:text-sm font-medium outline-none transition-all"
             />
           </div>
         </div>
@@ -104,7 +104,7 @@ export function VipRegistrationForm({
               value={surname}
               onChange={(e) => setSurname(e.target.value)}
               placeholder="દા.ત. પટેલ"
-              className="w-full px-4 py-3 bg-stone-50 border border-stone-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-xl text-sm font-medium outline-none transition-all"
+              className="w-full min-h-[46px] px-4 py-3 bg-stone-50 border border-stone-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-xl text-base md:text-sm font-medium outline-none transition-all"
             />
           </div>
 
@@ -119,7 +119,7 @@ export function VipRegistrationForm({
               value={phoneNumber}
               onChange={(e) => setPhoneNumber(e.target.value.replace(/\D/g, ''))}
               placeholder="10-આંકડાનો મોબાઇલ નંબર"
-              className="w-full px-4 py-3 bg-stone-50 border border-stone-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-xl text-sm font-bold font-mono outline-none transition-all"
+              className="w-full min-h-[46px] px-4 py-3 bg-stone-50 border border-stone-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-xl text-base md:text-sm font-bold font-mono outline-none transition-all"
             />
           </div>
         </div>
@@ -138,13 +138,14 @@ export function VipRegistrationForm({
           />
 
           {photoPreview ? (
-            <div className="relative rounded-2xl overflow-hidden border-2 border-rose-300 p-2 bg-rose-50/50 flex items-center gap-4">
+            <div className="relative rounded-2xl overflow-hidden border-2 border-rose-300 p-3 bg-rose-50/50 flex items-center gap-4">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={photoPreview}
                 alt="Couple Preview"
                 className="w-20 h-24 object-cover rounded-xl shadow-xs shrink-0"
               />
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <span className="text-xs font-bold text-emerald-700 flex items-center gap-1">
                   <CheckIcon className="w-4 h-4 text-emerald-600" />
                   <span>ફોટો પસંદ થઈ ગયો છે!</span>
@@ -152,16 +153,17 @@ export function VipRegistrationForm({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="text-xs text-rose-700 hover:text-rose-800 font-bold underline block cursor-pointer"
+                  className="min-h-[36px] px-3 py-1 bg-white hover:bg-rose-100 border border-rose-200 rounded-xl text-xs text-rose-700 hover:text-rose-800 font-bold inline-flex items-center cursor-pointer transition-colors"
                 >
                   બીજો ફોટો પસંદ કરો (Change)
                 </button>
               </div>
             </div>
           ) : (
-            <div
+            <button
+              type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="border-2 border-dashed border-stone-300 hover:border-rose-400 rounded-2xl p-6 text-center cursor-pointer transition-colors bg-stone-50 hover:bg-rose-50/40 group"
+              className="w-full border-2 border-dashed border-stone-300 hover:border-rose-400 rounded-2xl p-6 text-center cursor-pointer transition-colors bg-stone-50 hover:bg-rose-50/40 group flex flex-col items-center justify-center"
             >
               <CameraIcon className="w-8 h-8 text-stone-400 group-hover:text-rose-500 mx-auto mb-2 transition-colors" />
               <span className="text-xs font-bold text-stone-700 block">
@@ -170,7 +172,7 @@ export function VipRegistrationForm({
               <span className="text-[11px] text-stone-400 mt-1 block">
                 (Click to select couple photo from gallery or camera)
               </span>
-            </div>
+            </button>
           )}
         </div>
 
@@ -179,7 +181,7 @@ export function VipRegistrationForm({
           <button
             type="submit"
             disabled={submitting}
-            className="w-full py-4 bg-gradient-to-r from-rose-600 via-rose-500 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white font-extrabold rounded-2xl text-sm transition-all shadow-lg shadow-rose-600/25 flex items-center justify-center gap-2 cursor-pointer active:scale-98 disabled:opacity-50"
+            className="w-full min-h-[48px] py-4 bg-gradient-to-r from-rose-600 via-rose-500 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white font-extrabold rounded-2xl text-sm transition-all shadow-lg shadow-rose-600/25 flex items-center justify-center gap-2 cursor-pointer active:scale-98 disabled:opacity-50"
           >
             {submitting ? (
               <>

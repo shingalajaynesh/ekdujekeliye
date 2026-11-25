@@ -17,7 +17,9 @@ import {
   AwardIcon,
   HeartIcon,
   SearchIcon,
-  ExternalLinkIcon
+  ExternalLinkIcon,
+  LinkIcon,
+  BarChart3Icon
 } from '../../components/Icons';
 import { useParams } from 'next/navigation';
 import { trackingLinkApi } from '../../services/admin/trackingLinkApi';
@@ -88,12 +90,16 @@ export function PublicTrackingPage({ code: propCode }: PublicTrackingPageProps) 
 
   const copyLink = () => {
     navigator.clipboard.writeText(registrationUrl);
-    toast.success(isFreeSeat ? '૧૦૦% ફ્રી પાસ લિંક કૉપિ થઈ ગઈ!' : 'સ્પેશિયલ રજીસ્ટ્રેશન લિંક કૉપિ થઈ ગઈ!', { icon: '🔗' });
+    toast.success(isFreeSeat ? '૧૦૦% ફ્રી પાસ લિંક કૉપિ થઈ ગઈ!' : 'સ્પેશિયલ રજીસ્ટ્રેશન લિંક કૉપિ થઈ ગઈ!', {
+      icon: <LinkIcon className="w-4 h-4 text-rose-600" />
+    });
   };
 
   const copyTrackLink = () => {
     navigator.clipboard.writeText(trackUrl);
-    toast.success('પબ્લિક ટ્રેકિંગ સ્કોરબોર્ડ લિંક કૉપિ થઈ ગઈ!', { icon: '📊' });
+    toast.success('પબ્લિક ટ્રેકિંગ સ્કોરબોર્ડ લિંક કૉપિ થઈ ગઈ!', {
+      icon: <BarChart3Icon className="w-4 h-4 text-rose-600" />
+    });
   };
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -543,7 +549,7 @@ export function PublicTrackingPage({ code: propCode }: PublicTrackingPageProps) 
                             >
                               <img src={c.couplePhoto} alt={c.coupleName} className="w-full h-full object-cover" />
                               <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-[11px] font-bold transition-opacity">
-                                🔍
+                                <SearchIcon className="w-3.5 h-3.5" />
                               </div>
                             </button>
                           ) : (
@@ -624,7 +630,7 @@ export function PublicTrackingPage({ code: propCode }: PublicTrackingPageProps) 
                         >
                           <img src={c.couplePhoto} alt={c.coupleName} className="w-full h-full object-cover" />
                           <div className="absolute inset-0 bg-black/30 flex items-center justify-center text-white text-xs opacity-0 group-hover:opacity-100 transition-opacity">
-                            🔍
+                            <SearchIcon className="w-4 h-4" />
                           </div>
                         </button>
                       ) : (

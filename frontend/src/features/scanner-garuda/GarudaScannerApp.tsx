@@ -13,7 +13,7 @@ import { ExpandedPhotoModal } from '../admin/scanner/components/ExpandedPhotoMod
 import { ManualEntryForm } from '../admin/scanner/components/ManualEntryForm';
 import { RecentAdmissionsCard } from '../admin/scanner/components/RecentAdmissionsCard';
 import { ScannerStationData, ScanDisplayResult } from '../admin/scanner/types';
-import { ShieldCheckIcon, RadioIcon, CameraIcon, RefreshCwIcon, LockIcon, UserIcon, PhoneIcon } from '../../components/Icons';
+import { ShieldCheckIcon, RadioIcon, CameraIcon, RefreshCwIcon, LockIcon, UserIcon, PhoneIcon, AlertTriangleIcon, LightbulbIcon } from '../../components/Icons';
 
 export const GarudaScannerApp: React.FC = () => {
   const searchParams = useSearchParams();
@@ -403,7 +403,7 @@ export const GarudaScannerApp: React.FC = () => {
 
             {loginError && (
               <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs font-bold text-rose-800 flex items-start gap-2">
-                <span className="mt-0.5">⚠️</span>
+                <AlertTriangleIcon className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                 <span className="flex-1">{loginError}</span>
               </div>
             )}
@@ -469,8 +469,9 @@ export const GarudaScannerApp: React.FC = () => {
           </div>
 
           {/* Quick Help Tip */}
-          <div className="bg-stone-100/70 border border-stone-200/60 rounded-2xl p-3 text-center text-xs text-stone-500 font-medium">
-            💡 Security guards can pair via QR code from the Super Admin screen or enter their registered mobile number and PIN.
+          <div className="bg-stone-100/70 border border-stone-200/60 rounded-2xl p-3 text-center text-xs text-stone-500 font-medium flex items-center justify-center gap-1.5">
+            <LightbulbIcon className="w-4 h-4 text-amber-600 shrink-0" />
+            <span>Security guards can pair via QR code from the Super Admin screen or enter their registered mobile number and PIN.</span>
           </div>
         </div>
 

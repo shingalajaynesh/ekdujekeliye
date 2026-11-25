@@ -11,7 +11,9 @@ import {
   ClockIcon,
   MapPinIcon,
   SparklesIcon,
-  AlertTriangleIcon
+  AlertTriangleIcon,
+  BanIcon,
+  SearchIcon
 } from '../../../components/Icons';
 
 interface PassCardProps {
@@ -19,7 +21,20 @@ interface PassCardProps {
   qrDataUrl: string;
 }
 
-function usePassSecurityStatus(pass: PassData) {
+interface PassSecurityStatus {
+  isScanned: boolean;
+  isRecentScan: boolean;
+  isExpiredOrDuplicate: boolean;
+  elapsedSeconds: number;
+  elapsedLabel: string;
+  liveClockStr: string;
+  admittedTimeStr: string;
+  admittedTimeShort: string;
+  scanCount: number;
+  gate: string;
+}
+
+function usePassSecurityStatus(pass: PassData): PassSecurityStatus {
   const [now, setNow] = React.useState<number>(() => Date.now());
 
   React.useEffect(() => {
@@ -106,8 +121,7 @@ function usePassSecurityStatus(pass: PassData) {
   };
 }
 
-function LiveSecurityWatermark({ pass }: { pass: PassData }) {
-  const status = usePassSecurityStatus(pass);
+function LiveSecurityWatermark({ status }: { status: PassSecurityStatus }) {
 
   // 1. RED ALERT STATE: Pass already used (> 10m ago or re-scanned)
   if (status.isExpiredOrDuplicate) {
@@ -119,8 +133,9 @@ function LiveSecurityWatermark({ pass }: { pass: PassData }) {
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-500 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-600"></span>
             </span>
-            <span className="text-[10px] font-black uppercase tracking-wider text-rose-950">
-              ⛔ PASS ALREADY USED {status.scanCount > 1 ? `(${status.scanCount}X)` : ''}
+            <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-rose-950">
+              <BanIcon className="w-3 h-3 text-rose-700 shrink-0" />
+              PASS ALREADY USED {status.scanCount > 1 ? `(${status.scanCount}X)` : ''}
             </span>
           </div>
           <div className="flex items-center gap-1 font-mono text-[11px] font-black text-white bg-rose-600 px-2 py-0.5 rounded-md border border-rose-700 shadow-2xs">
@@ -183,14 +198,13 @@ function LiveSecurityWatermark({ pass }: { pass: PassData }) {
   );
 }
 
-function LuxuryPassStatusPill({ pass }: { pass: PassData }) {
-  const status = usePassSecurityStatus(pass);
+function LuxuryPassStatusPill({ status }: { status: PassSecurityStatus }) {
 
   if (status.isExpiredOrDuplicate) {
     return (
       <div className="mt-3.5 inline-flex items-center gap-1.5 bg-gradient-to-r from-rose-600 via-red-600 to-rose-700 text-white px-3.5 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border border-rose-400 shadow-md animate-pulse">
-        <AlertTriangleIcon className="w-3.5 h-3.5 text-white flex-shrink-0" />
-        <span>⛔ Pass Already Used &bull; {status.admittedTimeShort || 'Scanned'}</span>
+        <BanIcon className="w-3.5 h-3.5 text-white flex-shrink-0" />
+        <span>Pass Already Used &bull; {status.admittedTimeShort || 'Scanned'}</span>
       </div>
     );
   }
@@ -212,14 +226,13 @@ function LuxuryPassStatusPill({ pass }: { pass: PassData }) {
   );
 }
 
-function ClassicPassStatusPill({ pass }: { pass: PassData }) {
-  const status = usePassSecurityStatus(pass);
+function ClassicPassStatusPill({ status }: { status: PassSecurityStatus }) {
 
   if (status.isExpiredOrDuplicate) {
     return (
       <div className="inline-flex items-center gap-1.5 bg-gradient-to-r from-rose-600 via-red-600 to-rose-700 text-white px-3.5 py-1 rounded-full text-[11px] font-black tracking-wide uppercase shadow-md border border-rose-400 animate-pulse">
-        <AlertTriangleIcon className="w-3.5 h-3.5 text-white flex-shrink-0" />
-        <span>⛔ PASS ALREADY USED &bull; {status.admittedTimeShort || 'SCANNED'}</span>
+        <BanIcon className="w-3.5 h-3.5 text-white flex-shrink-0" />
+        <span>PASS ALREADY USED &bull; {status.admittedTimeShort || 'SCANNED'}</span>
       </div>
     );
   }
@@ -256,13 +269,104 @@ export function PassCard(props: PassCardProps) {
 // ============================================================================
 // 1. LUXURY EVENT TICKET STUB (Mega Events, Zoned Seminars, Surat 2026)
 // ============================================================================
+function QrLightboxModal({
+  open,
+  onClose,
+  qrDataUrl,
+  inquiryId,
+  passId,
+  gateDisplay
+}: {
+  open: boolean;
+  onClose: () => void;
+  qrDataUrl: string;
+  inquiryId: string;
+  passId: string;
+  gateDisplay?: string;
+}) {
+  React.useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
+  if (!open || !qrDataUrl) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-stone-950/90 backdrop-blur-sm flex items-center justify-center p-4 pb-safe print:hidden"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white rounded-3xl max-w-sm w-full p-5 text-center space-y-3 shadow-2xl border border-stone-200"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11px] font-black uppercase tracking-widest text-stone-500">
+            High-Contrast Gate Scan
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close enlarged QR modal"
+            className="w-10 h-10 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-sm flex items-center justify-center cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="bg-white p-3 rounded-2xl border-2 border-stone-900/15 inline-block">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={qrDataUrl}
+            alt="Enlarged Gate Entry QR Code"
+            className="w-64 h-64 sm:w-72 sm:h-72 object-contain mx-auto"
+          />
+        </div>
+
+        <div className="space-y-0.5">
+          <div className="font-mono font-black text-lg text-stone-900 select-all">{inquiryId}</div>
+          {gateDisplay && (
+            <div className="text-xs font-extrabold uppercase tracking-wider text-rose-700">
+              {gateDisplay}
+            </div>
+          )}
+          <div className="text-[10px] font-mono text-stone-400">{passId}</div>
+        </div>
+
+        <button
+          type="button"
+          onClick={onClose}
+          className="w-full min-h-[44px] py-2.5 bg-stone-900 hover:bg-stone-800 text-white rounded-xl text-xs font-bold cursor-pointer"
+        >
+          Close QR View
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function LuxuryEventTicketStub({ pass, qrDataUrl }: PassCardProps) {
   const theme = resolveTierTheme(pass);
+  const status = usePassSecurityStatus(pass);
+  const [copiedNumber, setCopiedNumber] = React.useState(false);
+  const [qrExpanded, setQrExpanded] = React.useState(false);
   const gateDisplay = String(pass.gate || '').trim();
   const hasGate = Boolean(gateDisplay);
   const tierDisplay = pass.zoneName || theme.name;
   const inquiryNumber = pass.inquiryId;
   const badgeDisplay = pass.zoneBadge || theme.badge;
+
+  const handleCopyNumber = () => {
+    if (!inquiryNumber || typeof navigator === 'undefined') return;
+    navigator.clipboard?.writeText(inquiryNumber).then(() => {
+      setCopiedNumber(true);
+      setTimeout(() => setCopiedNumber(false), 2000);
+    }).catch(() => {});
+  };
 
   return (
     <div
@@ -295,7 +399,7 @@ function LuxuryEventTicketStub({ pass, qrDataUrl }: PassCardProps) {
         </p>
 
         {/* Status Confirmation Pill */}
-        <LuxuryPassStatusPill pass={pass} />
+        <LuxuryPassStatusPill status={status} />
       </div>
 
       {/* Decorative Category Metallic Foil Trim Bar */}
@@ -320,8 +424,17 @@ function LuxuryEventTicketStub({ pass, qrDataUrl }: PassCardProps) {
               <span className="text-[9px] font-extrabold text-stone-400 uppercase tracking-widest block">
                 Pass Number
               </span>
-              <div className="text-base sm:text-lg font-mono font-black text-white tracking-wider mt-0.5">
-                {inquiryNumber}
+              <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                <span className="text-base sm:text-lg font-mono font-black text-white tracking-wider select-all">
+                  {inquiryNumber}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopyNumber}
+                  className="text-[10px] font-bold px-2 py-0.5 rounded bg-stone-800 hover:bg-stone-700 text-stone-200 border border-stone-700 cursor-pointer print:hidden"
+                >
+                  {copiedNumber ? '✓ Copied' : 'Copy'}
+                </button>
               </div>
             </div>
           </div>
@@ -331,8 +444,17 @@ function LuxuryEventTicketStub({ pass, qrDataUrl }: PassCardProps) {
               <span className="text-[9px] font-extrabold text-stone-400 uppercase tracking-widest block">
                 Official Pass Number
               </span>
-              <div className="text-lg sm:text-xl font-mono font-black text-white tracking-wider mt-0.5">
-                {inquiryNumber}
+              <div className="flex items-center gap-2 mt-0.5">
+                <span className="text-lg sm:text-xl font-mono font-black text-white tracking-wider select-all">
+                  {inquiryNumber}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopyNumber}
+                  className="text-[10px] font-bold px-2 py-0.5 rounded bg-stone-800 hover:bg-stone-700 text-stone-200 border border-stone-700 cursor-pointer print:hidden"
+                >
+                  {copiedNumber ? '✓ Copied' : 'Copy'}
+                </button>
               </div>
             </div>
             <div className="text-right">
@@ -394,7 +516,7 @@ function LuxuryEventTicketStub({ pass, qrDataUrl }: PassCardProps) {
           )}
 
           <div className="min-w-0 flex-1">
-            <span className={`text-[10px] font-black uppercase tracking-wider block ${theme.accentText}`}>
+            <span className={`text-[10px] font-black uppercase tracking-wider block ${theme.lightAccentText}`}>
               Admit One Couple (2 Attendees)
             </span>
             <h2 className="text-base sm:text-lg font-bold text-stone-900 truncate leading-snug">
@@ -432,20 +554,40 @@ function LuxuryEventTicketStub({ pass, qrDataUrl }: PassCardProps) {
         {/* Scannable Gate Check-in QR Code Card */}
         <div className="bg-white p-4 rounded-2xl border border-stone-200/90 shadow-sm flex flex-col items-center text-center">
           {/* Live Dynamic Security Watermark to Prevent Shared Screenshot Fraud */}
-          <LiveSecurityWatermark pass={pass} />
+          <LiveSecurityWatermark status={status} />
 
           {qrDataUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={qrDataUrl}
-              alt="Gate Check-in QR Code"
-              className="w-52 h-52 sm:w-56 sm:h-56 object-contain mx-auto"
-            />
+            <button
+              type="button"
+              onClick={() => setQrExpanded(true)}
+              className="group relative bg-white p-2 rounded-2xl border border-stone-200 hover:border-stone-400 transition-all cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-rose-500/20"
+              title="Tap QR code to enlarge for fast gate scanning"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={qrDataUrl}
+                alt="Gate Check-in QR Code"
+                className="w-52 h-52 sm:w-56 sm:h-56 object-contain mx-auto"
+              />
+              <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-stone-500 group-hover:text-stone-900 print:hidden">
+                <SearchIcon className="w-3 h-3 shrink-0" />
+                <span>Tap QR to enlarge for gate scanner</span>
+              </span>
+            </button>
           ) : (
             <div className="w-52 h-52 sm:w-56 sm:h-56 bg-stone-100 rounded-xl flex items-center justify-center text-xs text-stone-400 mx-auto">
               Generating Verification QR...
             </div>
           )}
+
+          <QrLightboxModal
+            open={qrExpanded}
+            onClose={() => setQrExpanded(false)}
+            qrDataUrl={qrDataUrl}
+            inquiryId={inquiryNumber}
+            passId={pass.passId}
+            gateDisplay={gateDisplay}
+          />
 
           <div className="mt-2.5">
             <span className="text-[11px] font-black text-stone-900 uppercase tracking-wider block">
@@ -495,6 +637,8 @@ function LuxuryEventTicketStub({ pass, qrDataUrl }: PassCardProps) {
 // ============================================================================
 function ClassicPassCard({ pass, qrDataUrl }: PassCardProps) {
   const theme = resolveTierTheme(pass);
+  const status = usePassSecurityStatus(pass);
+  const [qrExpanded, setQrExpanded] = React.useState(false);
 
   return (
     <div className="w-full max-w-md bg-white text-stone-900 rounded-3xl shadow-2xl overflow-hidden border border-stone-200 flex flex-col print:shadow-none print:border-stone-400">
@@ -509,7 +653,7 @@ function ClassicPassCard({ pass, qrDataUrl }: PassCardProps) {
 
         {/* Top Status Banner */}
         <div className="flex items-center justify-center gap-2 mt-3">
-          <ClassicPassStatusPill pass={pass} />
+          <ClassicPassStatusPill status={status} />
         </div>
       </div>
 
@@ -569,19 +713,37 @@ function ClassicPassCard({ pass, qrDataUrl }: PassCardProps) {
         {/* Large, Reliable Gate QR Code */}
         <div className="bg-white p-3.5 rounded-2xl border-2 border-stone-900/10 shadow-sm flex flex-col items-center w-full">
           {/* Live Dynamic Security Watermark */}
-          <LiveSecurityWatermark pass={pass} />
+          <LiveSecurityWatermark status={status} />
           {qrDataUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={qrDataUrl}
-              alt="Entry QR Code"
-              className="w-56 h-56 sm:w-60 sm:h-60 object-contain mx-auto"
-            />
+            <button
+              type="button"
+              onClick={() => setQrExpanded(true)}
+              className="group bg-white p-2 rounded-2xl border border-stone-200 hover:border-stone-400 transition-all cursor-zoom-in focus:outline-none"
+              title="Tap QR code to enlarge for fast gate scanning"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={qrDataUrl}
+                alt="Entry QR Code"
+                className="w-56 h-56 sm:w-60 sm:h-60 object-contain mx-auto"
+              />
+              <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-stone-500 group-hover:text-stone-900 print:hidden">
+                <SearchIcon className="w-3 h-3 shrink-0" />
+                <span>Tap QR to enlarge</span>
+              </span>
+            </button>
           ) : (
             <div className="w-56 h-56 bg-stone-100 flex items-center justify-center text-xs text-stone-400 mx-auto">
               Generating QR...
             </div>
           )}
+          <QrLightboxModal
+            open={qrExpanded}
+            onClose={() => setQrExpanded(false)}
+            qrDataUrl={qrDataUrl}
+            inquiryId={pass.inquiryId}
+            passId={pass.passId}
+          />
           <span className="text-[10px] font-bold text-stone-500 mt-2 uppercase tracking-wider">
             Scan at Gate Entrance
           </span>

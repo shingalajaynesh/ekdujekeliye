@@ -12,7 +12,8 @@ import {
   CheckCircleIcon,
   AlertTriangleIcon,
   MoveIcon,
-  ImageIcon
+  ImageIcon,
+  LockIcon
 } from '../../components/Icons';
 import { EventCardControls } from './components/EventCardControls';
 import { EventCardSaveModal } from './components/EventCardSaveModal';
@@ -635,7 +636,7 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
           />
           {nameWarning ? (
             <p className="text-[10px] text-amber-700 font-semibold leading-tight flex items-center gap-1 animate-in fade-in">
-              <span>⚠️</span>
+              <AlertTriangleIcon className="w-3 h-3 shrink-0" />
               <span>{nameWarning}</span>
             </p>
           ) : (
@@ -738,7 +739,8 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
 
           {/* Privacy Assurance Notice */}
           <div className="w-full flex items-center justify-center gap-1 text-[10px] text-stone-400 font-medium text-center">
-            <span>🔒 ૧૦૦% પ્રાઇવેટ: તમારો ફોટો તમારા મોબાઇલમાં જ રહે છે અને સર્વર પર સ્ટોર થતો નથી.</span>
+            <LockIcon className="w-3 h-3 shrink-0" />
+            <span>૧૦૦% પ્રાઇવેટ: તમારો ફોટો તમારા મોબાઇલમાં જ રહે છે અને સર્વર પર સ્ટોર થતો નથી.</span>
           </div>
 
           {uploadError && (

@@ -1,4 +1,14 @@
 import { API_BASE_URL } from '../../../config';
+import {
+  isIosDevice,
+  isInAppBrowser,
+  isMobileOrTabletDevice,
+  loadCorsSafeImageForCanvas,
+  triggerAnchorDownload,
+  shareImageFileNative
+} from '../../../utils/canvasMediaDownload';
+
+export { isIosDevice };
 
 /**
  * Ek Duje Ke Liye - Dynamic Event Card Canvas Engine
@@ -110,28 +120,19 @@ export function loadFrameImage(rawUrl: string = '/frame_template.png'): Promise<
     return existingPromise;
   }
 
-  const promise = new Promise<HTMLImageElement>((resolve, reject) => {
-    const img = new Image();
-    if (url.startsWith('http://') || url.startsWith('https://')) {
-      img.crossOrigin = 'anonymous';
-    }
-    img.onload = () => {
+  const promise = loadCorsSafeImageForCanvas(url)
+    .then(({ img }) => {
       frameImageCache.set(url, img);
-      resolve(img);
-    };
-    img.onerror = () => {
+      return img;
+    })
+    .catch(() => {
       frameLoadPromises.delete(url);
       if (url !== '/frame_template.png') {
         console.warn(`[EventCard] Failed to load frame template from ${url}, falling back to default frame`);
-        loadFrameImage('/frame_template.png')
-          .then(resolve)
-          .catch(reject);
-      } else {
-        reject(new Error(`Failed to load default invitation frame overlay template: ${url}`));
+        return loadFrameImage('/frame_template.png');
       }
-    };
-    img.src = url;
-  });
+      throw new Error(`Failed to load default invitation frame overlay template: ${url}`);
+    });
 
   frameLoadPromises.set(url, promise);
   return promise;
@@ -353,32 +354,14 @@ export async function renderEventCard({
 }
 
 /**
- * Detect iOS device (iPhone / iPad / iPod) including iPadOS Safari
- */
-export function isIosDevice(): boolean {
-  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
-  return (
-    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-  );
-}
-
-/**
- * Cross-platform mobile download helper (iOS & Android)
- * Based on Stack Overflow / Reddit mobile web consensus:
- * 
- * Tier 1: Web Share API Level 2 (navigator.canShare with files)
- *  - iOS: Opens native share sheet with direct "Save Image" to Apple Photos.
- *  - Android: Opens native share sheet (WhatsApp, Gallery, Drive, Files).
- * Tier 2: Direct Anchor Download for Android & Desktop (<a download>)
- * Tier 3: iOS Fallback Modal with touch-callout and clipboard copy
+ * Cross-platform download helper (Desktop, Android Chrome, WhatsApp WebView & Apple iOS)
  */
 export async function downloadEventCardImage({
   blob,
   dataUrl,
-  fileName = 'Ek_Duje_Ke_Liye_Ahmedabad_Card.png',
+  fileName = 'Ek_Duje_Ke_Liye_Card.png',
   title = 'Ek Duje Ke Liye Event Card',
-  text = 'Ek Duje Ke Liye Seminar - Ahmedabad, 03 October 2026'
+  text = 'Ek Duje Ke Liye Official Event Card'
 }: {
   blob: Blob;
   dataUrl?: string;
@@ -387,43 +370,26 @@ export async function downloadEventCardImage({
   text?: string;
 }): Promise<{ outcome: 'shared' | 'downloaded' | 'modal_required' | 'cancelled'; isIos: boolean }> {
   const isIos = isIosDevice();
+  const inApp = isInAppBrowser();
 
-  // Tier 1: Modern Web Share API with File
-  if (typeof navigator !== 'undefined' && typeof File !== 'undefined' && navigator.canShare) {
-    try {
-      const file = new File([blob], fileName, { type: 'image/png' });
-      if (navigator.canShare({ files: [file] })) {
-        await navigator.share({
-          files: [file],
-          title,
-          text
-        });
-        return { outcome: 'shared', isIos };
-      }
-    } catch (err: any) {
-      if (err.name === 'AbortError') {
-        return { outcome: 'cancelled', isIos };
-      }
+  // Mobile-only Web Share attempt when user is on mobile device & NOT blocked inside WebView
+  if (isMobileOrTabletDevice() && !isIos && !inApp && typeof File !== 'undefined') {
+    const file = new File([blob], fileName, { type: blob.type || 'image/png' });
+    const sharedStatus = await shareImageFileNative(file, title, text);
+    if (sharedStatus === 'shared') {
+      return { outcome: 'shared', isIos };
+    }
+    if (sharedStatus === 'cancelled') {
+      return { outcome: 'cancelled', isIos };
     }
   }
 
-  // Tier 2: iOS Safari doesn't support <a download> for canvas blobs
-  if (isIos) {
-    return { outcome: 'modal_required', isIos: true };
-  }
-
-  // Tier 3: Android & Desktop standard anchor download
-  try {
-    const objectUrl = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = objectUrl;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
-    return { outcome: 'downloaded', isIos: false };
-  } catch (_) {
+  // iOS & In-App WebViews (WhatsApp/Instagram): Open modal with synchronous Share button + long-press Data URL
+  if (isIos || inApp) {
     return { outcome: 'modal_required', isIos };
   }
+
+  // Desktop & standard Android browsers: Direct file download into Downloads / Gallery
+  const triggered = triggerAnchorDownload(blob || dataUrl || '', fileName);
+  return { outcome: triggered ? 'downloaded' : 'modal_required', isIos: false };
 }

@@ -23,7 +23,7 @@ export function PassActions({
         type="button"
         onClick={onDownloadPass}
         disabled={downloading}
-        className="w-full py-3.5 px-4 bg-gradient-to-r from-rose-600 via-rose-700 to-amber-700 hover:from-rose-700 hover:to-amber-800 text-white font-bold rounded-2xl text-sm flex items-center justify-center gap-2 transition-all shadow-lg shadow-rose-600/25 active:scale-[0.98] cursor-pointer disabled:opacity-75"
+        className="w-full min-h-[46px] py-3.5 px-4 bg-gradient-to-r from-rose-600 via-rose-700 to-amber-700 hover:from-rose-700 hover:to-amber-800 text-white font-bold rounded-2xl text-sm flex items-center justify-center gap-2 transition-all shadow-lg shadow-rose-600/25 active:scale-[0.98] cursor-pointer disabled:opacity-75"
       >
         {downloading ? (
           <>
@@ -50,7 +50,7 @@ export function PassActions({
       <button
         type="button"
         onClick={onDownloadInvitation}
-        className="w-full py-2.5 px-4 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold rounded-xl text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
+        className="w-full min-h-[44px] py-2.5 px-4 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold rounded-xl text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
       >
         <SparklesIcon className="w-4 h-4 text-rose-600" />
         <span>Personalized Couple Photo Invitation</span>

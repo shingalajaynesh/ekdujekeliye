@@ -6,7 +6,10 @@ import {
   AlertTriangleIcon,
   XIcon,
   ImageIcon,
-  PhoneIcon
+  PhoneIcon,
+  MapPinIcon,
+  CrownIcon,
+  TicketIcon
 } from '../../../../components/Icons';
 import { resolveDisplayImageUrl } from '../../../../utils/mediaPresets';
 import { ScanDisplayResult } from '../types';
@@ -106,7 +109,12 @@ export const ScanResultCard: React.FC<ScanResultCardProps> = ({
             {latestResult.assignedGate ? 'Direct Attendee To:' : 'Category Mismatch:'}
           </span>
           <div className="text-sm sm:text-base font-black text-rose-950 flex items-center gap-1.5 flex-wrap">
-            {latestResult.assignedGate && <span>🚪 {latestResult.assignedGate}</span>}
+            {latestResult.assignedGate && (
+              <span className="inline-flex items-center gap-1">
+                <MapPinIcon className="w-4 h-4 text-rose-700 shrink-0" />
+                <span>{latestResult.assignedGate}</span>
+              </span>
+            )}
             {latestResult.attendeeTier && (
               <span className="text-xs bg-rose-200 text-rose-900 px-2 py-0.5 rounded-md font-bold">
                 {latestResult.attendeeTier}
@@ -161,12 +169,14 @@ export const ScanResultCard: React.FC<ScanResultCardProps> = ({
                 )}
               </div>
               {(latestResult.vipCategory === 'INFLUENCER' || latestResult.freeSeatType === 'INFLUENCER' || latestResult.tags?.includes('INFLUENCER')) ? (
-                <span className="absolute -top-1.5 -right-1.5 bg-gradient-to-r from-purple-600 to-indigo-700 text-white font-black text-[9px] px-2 py-0.5 rounded-full shadow-xs border border-purple-300">
-                  👑 INFLUENCER
+                <span className="absolute -top-1.5 -right-1.5 bg-gradient-to-r from-purple-600 to-indigo-700 text-white font-black text-[9px] px-2 py-0.5 rounded-full shadow-xs border border-purple-300 inline-flex items-center gap-1">
+                  <CrownIcon className="w-2.5 h-2.5 shrink-0" />
+                  <span>INFLUENCER</span>
                 </span>
               ) : (latestResult.freeSeatType || latestResult.tags?.includes('FREE_PASS')) ? (
-                <span className="absolute -top-1.5 -right-1.5 bg-emerald-600 text-white font-black text-[9px] px-2 py-0.5 rounded-full shadow-xs border border-emerald-300">
-                  🎟️ FREE PASS
+                <span className="absolute -top-1.5 -right-1.5 bg-emerald-600 text-white font-black text-[9px] px-2 py-0.5 rounded-full shadow-xs border border-emerald-300 inline-flex items-center gap-1">
+                  <TicketIcon className="w-2.5 h-2.5 shrink-0" />
+                  <span>FREE PASS</span>
                 </span>
               ) : latestResult.isVip ? (
                 <span className="absolute -top-1.5 -right-1.5 bg-amber-500 text-stone-950 font-black text-[9px] px-2 py-0.5 rounded-full shadow-xs border border-amber-300">
@@ -179,11 +189,13 @@ export const ScanResultCard: React.FC<ScanResultCardProps> = ({
             <div className="flex-1 min-w-0 space-y-1">
               {(latestResult.vipCategory === 'INFLUENCER' || latestResult.freeSeatType === 'INFLUENCER' || latestResult.tags?.includes('INFLUENCER')) ? (
                 <div className="inline-flex items-center gap-1 bg-purple-100 border border-purple-300 text-purple-950 px-2 py-0.5 rounded-md text-[10px] font-black tracking-wider uppercase">
-                  <span>👑 INFLUENCER VIP PASS &bull; PRIORITY SEATING</span>
+                  <CrownIcon className="w-3 h-3 shrink-0" />
+                  <span>INFLUENCER VIP PASS &bull; PRIORITY SEATING</span>
                 </div>
               ) : (latestResult.freeSeatType || latestResult.tags?.includes('FREE_PASS')) ? (
                 <div className="inline-flex items-center gap-1 bg-emerald-100 border border-emerald-300 text-emerald-950 px-2 py-0.5 rounded-md text-[10px] font-black tracking-wider uppercase">
-                  <span>🎟️ SPECIAL GUEST &bull; COMPLIMENTARY PASS</span>
+                  <TicketIcon className="w-3 h-3 shrink-0" />
+                  <span>SPECIAL GUEST &bull; COMPLIMENTARY PASS</span>
                 </div>
               ) : latestResult.isVip ? (
                 <div className="inline-flex items-center gap-1 bg-amber-50 border border-amber-300 text-amber-900 px-2 py-0.5 rounded-md text-[10px] font-black tracking-wider uppercase">
@@ -215,8 +227,13 @@ export const ScanResultCard: React.FC<ScanResultCardProps> = ({
                   </span>
                 )}
                 {(latestResult.gate || latestResult.zoneName) && (
-                  <span className="text-[10px] font-extrabold text-slate-700 bg-slate-100 px-2 py-0.5 rounded border border-slate-300">
-                    {latestResult.gate && <span>🚪 {latestResult.gate}</span>}
+                  <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-slate-700 bg-slate-100 px-2 py-0.5 rounded border border-slate-300">
+                    {latestResult.gate && (
+                      <span className="inline-flex items-center gap-0.5">
+                        <MapPinIcon className="w-3 h-3 text-slate-500 shrink-0" />
+                        <span>{latestResult.gate}</span>
+                      </span>
+                    )}
                     {latestResult.gate && latestResult.zoneName && <span> • </span>}
                     {latestResult.zoneName && <span>{latestResult.zoneName}</span>}
                   </span>

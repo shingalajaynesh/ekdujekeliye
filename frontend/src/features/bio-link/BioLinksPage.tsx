@@ -28,7 +28,7 @@ import toast from 'react-hot-toast';
 const DEFAULT_PROFILE: BioLinkPublicData = {
   profileTitle: 'Ek Duje Ke Liye',
   profileTagline: 'by MANISH VAGHASIYA',
-  profileBio: `एक दूजे के लिए ❤️ by \nMANISH VAGHASIYA\nપતિ-પત્ની વચ્ચે પ્રેમ, વિશ્વાસ અને\nમજબૂત સંબંધની ઊંડી સમજ.`,
+  profileBio: `एक दूजे के लिए by \nMANISH VAGHASIYA\nપતિ-પત્ની વચ્ચે પ્રેમ, વિશ્વાસ અને\nમજબૂત સંબંધની ઊંડી સમજ.`,
   avatarUrl: '/logo.png',
   socialLinks: {
     instagram: 'https://instagram.com/ekdujekeliye01',

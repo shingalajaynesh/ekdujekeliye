@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { API_BASE_URL } from '@/config';
-import { CheckCircleIcon, AlertTriangleIcon, CameraIcon } from '@/components/Icons';
+import { CheckCircleIcon, AlertTriangleIcon, CameraIcon, ZapIcon } from '@/components/Icons';
 import { resolveDisplayImageUrl } from '@/utils/mediaPresets';
 import { trackPhotoUploadComplete } from '@/utils/analytics';
 import { compressImage } from '@/features/event-registration/utils/imageCompression';
@@ -273,8 +273,9 @@ export default function CouplePhotoUploadPage() {
                   </label>
 
                   {compressing && (
-                    <p className="text-[11px] font-bold text-amber-700 animate-pulse mt-2">
-                      ⚡ ફોટો પ્રોસેસ અને ઓપ્ટિમાઇઝ થઈ રહ્યો છે...
+                    <p className="text-[11px] font-bold text-amber-700 animate-pulse mt-2 inline-flex items-center gap-1 justify-center">
+                      <ZapIcon className="w-3.5 h-3.5 shrink-0" />
+                      <span>ફોટો પ્રોસેસ અને ઓપ્ટિમાઇઝ થઈ રહ્યો છે...</span>
                     </p>
                   )}
                   {!compressing && photoInfo && (

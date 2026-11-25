@@ -11,7 +11,10 @@ import {
   CheckCircle2Icon,
   XCircleIcon,
   TicketIcon,
-  ExternalLinkIcon
+  ExternalLinkIcon,
+  CrownIcon,
+  MapPinIcon,
+  CameraIcon
 } from '../../components/Icons';
 import { freeSeatsApi } from '../../services/admin/freeSeatsApi';
 import { FreeSeatResolvedLink } from '../../types/freeSeats';
@@ -166,7 +169,7 @@ function FreePassContent() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-stone-900 font-sans flex flex-col justify-between selection:bg-rose-500/20 selection:text-rose-900 relative overflow-x-hidden">
+    <div className="min-h-dvh bg-[#FAF9F6] text-stone-900 font-sans flex flex-col justify-between selection:bg-rose-500/20 selection:text-rose-900 relative overflow-x-clip">
       {/* Soft Luxury Warm Gradient Background */}
       <div
         className="fixed inset-0 pointer-events-none z-0 opacity-70"
@@ -347,10 +350,14 @@ function FreePassContent() {
             <div className="bg-gradient-to-r from-amber-500/15 via-rose-500/15 to-purple-500/15 border border-amber-300 rounded-3xl p-5 sm:p-6 shadow-sm space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-black uppercase tracking-wider">
-                  <SparklesIcon className="w-3.5 h-3.5 text-amber-600" />
+                  {linkInfo.category === 'VVIP' ? (
+                    <CrownIcon className="w-3.5 h-3.5 text-amber-700" />
+                  ) : (
+                    <SparklesIcon className="w-3.5 h-3.5 text-amber-600" />
+                  )}
                   <span>
                     {linkInfo.category === 'VVIP'
-                      ? '👑 Special VVIP Guest Invitation'
+                      ? 'Special VVIP Guest Invitation'
                       : (linkInfo.category === 'INFLUENCER' ? 'Official Influencer Invitation' : 'Special Guest Invitation')}
                   </span>
                 </div>
@@ -367,8 +374,9 @@ function FreePassContent() {
                 <p className="text-xs sm:text-sm text-stone-600 mt-1 font-medium leading-relaxed">
                   {linkInfo.programName} • {formatToDDMMYYYY(linkInfo.programDate)} • {linkInfo.programTime}
                 </p>
-                <p className="text-xs text-stone-500 mt-0.5">
-                  📍 {linkInfo.venue}, {linkInfo.city} (ગેટ: {linkInfo.gate || 'Main'})
+                <p className="text-xs text-stone-500 mt-0.5 inline-flex items-center gap-1">
+                  <MapPinIcon className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                  <span>{linkInfo.venue}, {linkInfo.city} (ગેટ: {linkInfo.gate || 'Main'})</span>
                 </p>
               </div>
 
@@ -483,7 +491,7 @@ function FreePassContent() {
                       value={husbandName}
                       onChange={(e) => setHusbandName(e.target.value)}
                       placeholder="e.g. જયેશભાઈ"
-                      className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-300 rounded-xl text-xs font-bold text-stone-900 outline-none focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
+                      className="w-full min-h-[46px] px-3.5 py-2.5 bg-stone-50 border border-stone-300 rounded-xl text-base md:text-xs font-bold text-stone-900 outline-none focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
                     />
                   </div>
 
@@ -497,7 +505,7 @@ function FreePassContent() {
                       value={wifeName}
                       onChange={(e) => setWifeName(e.target.value)}
                       placeholder="e.g. પૂજાબેન"
-                      className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-300 rounded-xl text-xs font-bold text-stone-900 outline-none focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
+                      className="w-full min-h-[46px] px-3.5 py-2.5 bg-stone-50 border border-stone-300 rounded-xl text-base md:text-xs font-bold text-stone-900 outline-none focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
                     />
                   </div>
                 </div>
@@ -514,7 +522,7 @@ function FreePassContent() {
                       value={surname}
                       onChange={(e) => setSurname(e.target.value)}
                       placeholder="e.g. પટેલ"
-                      className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-300 rounded-xl text-xs font-bold text-stone-900 outline-none focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
+                      className="w-full min-h-[46px] px-3.5 py-2.5 bg-stone-50 border border-stone-300 rounded-xl text-base md:text-xs font-bold text-stone-900 outline-none focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
                     />
                   </div>
 
@@ -529,7 +537,7 @@ function FreePassContent() {
                       value={phoneNumber}
                       onChange={(e) => setPhoneNumber(e.target.value.replace(/\D/g, ''))}
                       placeholder="10-digit mobile number"
-                      className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-300 rounded-xl text-xs font-mono font-bold text-stone-900 outline-none focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
+                      className="w-full min-h-[46px] px-3.5 py-2.5 bg-stone-50 border border-stone-300 rounded-xl text-base md:text-xs font-mono font-bold text-stone-900 outline-none focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
                     />
                   </div>
                 </div>
@@ -546,7 +554,7 @@ function FreePassContent() {
                       value={wifeMobile}
                       onChange={(e) => setWifeMobile(e.target.value.replace(/\D/g, ''))}
                       placeholder="Alternate mobile"
-                      className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-300 rounded-xl text-xs font-mono font-medium text-stone-900 outline-none focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
+                      className="w-full min-h-[46px] px-3.5 py-2.5 bg-stone-50 border border-stone-300 rounded-xl text-base md:text-xs font-mono font-medium text-stone-900 outline-none focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
                     />
                   </div>
 
@@ -558,7 +566,7 @@ function FreePassContent() {
                       type="date"
                       value={anniversaryDate}
                       onChange={(e) => setAnniversaryDate(e.target.value)}
-                      className="w-full px-3.5 py-2.5 bg-stone-50 border border-stone-300 rounded-xl text-xs font-medium text-stone-900 outline-none focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
+                      className="w-full min-h-[46px] px-3.5 py-2.5 bg-stone-50 border border-stone-300 rounded-xl text-base md:text-xs font-medium text-stone-900 outline-none focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
                     />
                   </div>
                 </div>
@@ -613,7 +621,7 @@ function FreePassContent() {
                     ) : (
                       <>
                         <div className="w-10 h-10 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center">
-                          📷
+                          <CameraIcon className="w-5 h-5" />
                         </div>
                         <span className="text-xs font-bold text-stone-700">
                           કપલ ફોટો અપલોડ કરવા ક્લિક કરો (Upload Photo)
@@ -627,11 +635,11 @@ function FreePassContent() {
                 </div>
 
                 <div className="pt-2">
-                  <button
-                    type="submit"
-                    disabled={submitting || compressingPhoto}
-                    className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-rose-600 via-rose-700 to-purple-700 hover:from-rose-700 hover:to-purple-800 text-white text-sm font-black shadow-xl transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
-                  >
+                      <button
+                        type="submit"
+                        disabled={submitting || compressingPhoto}
+                        className="w-full min-h-[48px] py-3.5 rounded-2xl bg-gradient-to-r from-rose-600 via-rose-700 to-purple-700 hover:from-rose-700 hover:to-purple-800 text-white text-sm font-black shadow-xl transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
+                      >
                     {submitting ? (
                       <>
                         <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -662,7 +670,7 @@ export function FreePassPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#FAF9F6] flex items-center justify-center">
+        <div className="min-h-dvh bg-[#FAF9F6] flex items-center justify-center">
           <div className="w-8 h-8 border-4 border-rose-500 border-t-transparent rounded-full animate-spin" />
         </div>
       }

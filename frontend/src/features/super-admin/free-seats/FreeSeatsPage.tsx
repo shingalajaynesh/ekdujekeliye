@@ -20,7 +20,10 @@ import {
   EyeIcon,
   PhoneIcon,
   TicketIcon,
-  EditIcon
+  EditIcon,
+  CrownIcon,
+  LockIcon,
+  BanIcon
 } from '../../../components/Icons';
 import { freeSeatsApi } from '../../../services/admin/freeSeatsApi';
 import { getOptimizedPhotoUrl } from '@/utils/mediaPresets';
@@ -357,7 +360,7 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
               <span>Complimentary Pass System (ફ્રી સીટ્સ)</span>
               {isReadOnly && (
                 <span className="ml-2 px-2.5 py-0.5 rounded-full bg-black/40 border border-white/25 text-amber-200 text-[10px] font-extrabold normal-case flex items-center gap-1 shadow-xs">
-                  <span>👁️</span>
+                  <EyeIcon className="w-3.5 h-3.5" />
                   <span>Read-Only Mode (વાંચન-માત્ર મોડ)</span>
                 </span>
               )}
@@ -386,12 +389,14 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
                 const origin = typeof window !== 'undefined' ? window.location.origin : 'https://www.ekdujekeliye.in';
                 const url = `${origin}/free-pass?code=vvip`;
                 navigator.clipboard.writeText(url);
-                toast.success('👑 ૧૦૦% ફ્રી Special VVIP લિંક કૉપિ થઈ ગઈ છે: /free-pass?code=vvip', { icon: '👑' });
+                toast.success('૧૦૦% ફ્રી Special VVIP લિંક કૉપિ થઈ ગઈ છે: /free-pass?code=vvip', {
+                  icon: <CrownIcon className="w-4 h-4 text-amber-600" />
+                });
                 setActiveTab('VVIP_GUEST');
               }}
               className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-300 hover:from-amber-300 hover:to-amber-200 active:scale-98 text-stone-950 text-xs font-black flex items-center gap-2 shadow-lg transition-all cursor-pointer"
             >
-              <span>👑</span>
+              <CrownIcon className="w-4 h-4 text-stone-950 shrink-0" />
               <span>Special VVIP Link (/vvip)</span>
             </button>
 
@@ -447,7 +452,7 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
             <span className="text-[10px] font-black uppercase tracking-wider text-amber-900 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-200">
               Special VVIP
             </span>
-            <span className="text-base">👑</span>
+            <CrownIcon className="w-4 h-4 text-amber-700" />
           </div>
           <div className="text-2xl sm:text-3xl font-black text-amber-950 font-mono">
             {stats.vvipGuestLinks || 0}
@@ -543,7 +548,10 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
                 : 'text-amber-800 hover:bg-amber-50'
             }`}
           >
-            <span>👑 Special VVIP (50)</span>
+            <span className="inline-flex items-center gap-1">
+              <CrownIcon className="w-3.5 h-3.5 shrink-0" />
+              <span>Special VVIP (50)</span>
+            </span>
             <span className="px-1.5 py-0.2 rounded-md bg-white/40 text-[10px]">
               {stats.vvipGuestLinks || 0}
             </span>
@@ -652,7 +660,8 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
                       <td className="py-3.5 px-4">
                         {(link.linkType === 'VVIP_GUEST' || link.code === 'vvip') ? (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-950 border border-amber-300">
-                            👑 Special VVIP (50)
+                            <CrownIcon className="w-3 h-3 shrink-0" />
+                            <span>Special VVIP (50)</span>
                           </span>
                         ) : link.linkType === 'INFLUENCER' ? (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-purple-100 text-purple-800 border border-purple-200">
@@ -926,7 +935,10 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
                         : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
                     }`}
                   >
-                    <span className="text-xs font-black">👑 4. Special VVIP</span>
+                    <span className="inline-flex items-center gap-1 text-xs font-black">
+                      <CrownIcon className="w-3.5 h-3.5 shrink-0" />
+                      <span>4. Special VVIP</span>
+                    </span>
                     <span className={`text-[10px] font-bold ${newLinkType === 'VVIP_GUEST' ? 'text-amber-100' : 'text-amber-700'}`}>
                       50 Quota
                     </span>
@@ -1158,7 +1170,8 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
                 </div>
                 <div className="text-right">
                   <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-600 bg-slate-200/70 px-2.5 py-1 rounded-full border border-slate-300">
-                    🔒 Immutable
+                    <LockIcon className="w-3 h-3 shrink-0" />
+                    <span>Immutable</span>
                   </span>
                   <span className="block text-[9px] text-slate-400 mt-0.5">URL બદલી શકાશે નહીં</span>
                 </div>
@@ -1323,8 +1336,18 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
                     <option value="HOUSEFULL">HOUSEFULL (હાઉસફુલ)</option>
                     <option value="CLOSED">CLOSED (બંધ)</option>
                   </select>
-                  <span className="text-[10px] text-slate-400 block mt-1">
-                    {editStatus === 'ACTIVE' ? '✅ કપલ્સ રજીસ્ટર કરી શકશે' : '⛔ નવી એન્ટ્રી બ્લોક રહેશે'}
+                  <span className="inline-flex items-center gap-1 text-[10px] text-slate-500 mt-1">
+                    {editStatus === 'ACTIVE' ? (
+                      <>
+                        <CheckCircle2Icon className="w-3 h-3 text-emerald-600 shrink-0" />
+                        <span>કપલ્સ રજીસ્ટર કરી શકશે</span>
+                      </>
+                    ) : (
+                      <>
+                        <BanIcon className="w-3 h-3 text-rose-600 shrink-0" />
+                        <span>નવી એન્ટ્રી બ્લોક રહેશે</span>
+                      </>
+                    )}
                   </span>
                 </div>
               </div>
@@ -1459,7 +1482,7 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
                               }}
                             />
                             <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-xs font-bold transition-opacity">
-                              🔍
+                              <SearchIcon className="w-4 h-4" />
                             </div>
                           </button>
                         ) : (
@@ -1481,7 +1504,10 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
                             {reg.coupleName}
                           </div>
                           <div className="text-[11px] text-slate-500 flex items-center gap-2 font-medium">
-                            <span>📞 {reg.phone}</span>
+                            <span className="inline-flex items-center gap-1">
+                              <PhoneIcon className="w-3 h-3 text-slate-400 shrink-0" />
+                              <span>{reg.phone}</span>
+                            </span>
                             <span>•</span>
                             <span>ગેટ: {reg.gate}</span>
                           </div>

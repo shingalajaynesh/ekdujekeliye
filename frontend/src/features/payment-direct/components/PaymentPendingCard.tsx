@@ -12,7 +12,9 @@ import {
   MapPinIcon,
   AlertTriangleIcon,
   SparklesIcon,
-  TicketIcon
+  TicketIcon,
+  StarIcon,
+  CrownIcon
 } from '../../../components/Icons';
 import { formatIndianDate } from '@/utils/dateFormat';
 
@@ -200,11 +202,12 @@ export function PaymentPendingCard({
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-2">
-                      <span className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${isPureLove
+                      <span className={`inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${isPureLove
                           ? 'bg-amber-100 text-amber-900 border border-amber-300'
                           : 'bg-rose-100 text-rose-800 border border-rose-200'
                         }`}>
-                        {isPureLove ? '💎 Premium Couple Pass' : '✨ Classic Couple Pass'}
+                        {isPureLove ? <CrownIcon className="w-3 h-3" /> : <SparklesIcon className="w-3 h-3" />}
+                        <span>{isPureLove ? 'Premium Couple Pass' : 'Classic Couple Pass'}</span>
                       </span>
                       <div className={`w-4 h-4 rounded-full border flex items-center justify-center text-[10px] font-black ${isSelected ? 'bg-rose-600 border-rose-600 text-white' : 'border-stone-300 text-transparent'
                         }`}>
@@ -229,7 +232,7 @@ export function PaymentPendingCard({
                       {isPureLove ? (
                         <>
                           <li className="flex items-start gap-1.5 font-bold text-amber-900">
-                            <span className="text-amber-600">★</span>
+                            <StarIcon className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
                             <span>Near-Stage Priority Seating (સ્ટેજની નજીક બેઠક)</span>
                           </li>
                           <li className="text-[10px] text-amber-800/90 bg-amber-100/60 p-1.5 rounded-lg font-medium leading-tight border border-amber-200/80">

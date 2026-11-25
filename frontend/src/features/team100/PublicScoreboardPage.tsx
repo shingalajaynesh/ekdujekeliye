@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import toast from 'react-hot-toast';
+import { LinkIcon, CrownIcon } from '../../components/Icons';
 import { team100Api } from '../../services/admin/team100Api';
 import { PublicScoreboardResponse, Team100LeaderboardItem } from '../../types/team100';
 
@@ -43,7 +44,9 @@ export const PublicScoreboardPage: React.FC = () => {
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
     const link = `${origin}/event/prog-25oct-mega-seminar-2026?ref=${encodeURIComponent(code)}`;
     navigator.clipboard.writeText(link);
-    toast.success('તમારી પર્સનલ લિંક કૉપિ થઈ ગઈ!', { icon: '🔗' });
+    toast.success('તમારી પર્સનલ લિંક કૉપિ થઈ ગઈ!', {
+      icon: <LinkIcon className="w-4 h-4 text-rose-600" />
+    });
   };
 
   const shareOnWhatsApp = (item: Team100LeaderboardItem, e?: React.MouseEvent) => {
@@ -210,8 +213,8 @@ export const PublicScoreboardPage: React.FC = () => {
               {/* Rank 1 (Gold - Center) */}
               {top1 ? (
                 <div className="order-1 md:order-2 relative rounded-2xl bg-amber-50/50 border-2 border-amber-300 p-6 text-center flex flex-col items-center shadow-md transform md:-translate-y-3">
-                  <div className="w-14 h-14 rounded-full bg-amber-400 text-amber-950 font-black text-2xl flex items-center justify-center shadow-md border-2 border-white -mt-9 mb-2">
-                    👑
+                  <div className="w-14 h-14 rounded-full bg-amber-400 text-amber-950 font-black flex items-center justify-center shadow-md border-2 border-white -mt-9 mb-2">
+                    <CrownIcon className="w-7 h-7" />
                   </div>
                   <span className="text-[11px] font-black text-amber-900 uppercase tracking-widest">ગોલ્ડ ચેમ્પિયન • RANK 1</span>
                   <h3 className="text-lg font-black text-slate-900 mt-1">{top1.name}</h3>

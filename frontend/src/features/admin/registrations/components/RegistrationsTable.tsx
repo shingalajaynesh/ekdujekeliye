@@ -12,7 +12,12 @@ import {
   EditIcon,
   CopyIcon,
   RefreshCwIcon,
-  SparklesIcon
+  SparklesIcon,
+  StarIcon,
+  CrownIcon,
+  TicketIcon,
+  LinkIcon,
+  DollarSignIcon
 } from '../../../../components/Icons';
 import { resolveDisplayImageUrl } from '../../../../utils/mediaPresets';
 import { formatToDDMMYYYY } from '../../../../utils/dateFormat';
@@ -209,7 +214,8 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
                     {sub.team100MemberName && (
                       <div className="flex items-center gap-1 mt-1">
                         <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200" title={`Registered via Team 100 Ambassador ${sub.team100MemberName}`}>
-                          <span className="text-[9px]">🌟 Team 100:</span>
+                          <StarIcon className="w-2.5 h-2.5 shrink-0" />
+                          <span className="text-[9px]">Team 100:</span>
                           <span className="font-extrabold">{sub.team100MemberName}</span>
                           {sub.team100ReferralCode && (
                             <span className="font-mono text-[9px] opacity-75">({sub.team100ReferralCode})</span>
@@ -233,7 +239,17 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
                             ? 'bg-purple-100 text-purple-900 border-purple-300 shadow-2xs'
                             : 'bg-emerald-50 text-emerald-800 border-emerald-300'
                         }`}>
-                          <span>{((sub as any).freeSeatType === 'INFLUENCER' || (sub as any).vipCategory === 'INFLUENCER' || (sub as any).freeSeatLinkCode === 'influencer') ? '👑 INFLUENCER:' : '🎟️ FREE PASS:'}</span>
+                          {((sub as any).freeSeatType === 'INFLUENCER' || (sub as any).vipCategory === 'INFLUENCER' || (sub as any).freeSeatLinkCode === 'influencer') ? (
+                            <span className="inline-flex items-center gap-1">
+                              <CrownIcon className="w-2.5 h-2.5 shrink-0" />
+                              <span>INFLUENCER:</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1">
+                              <TicketIcon className="w-2.5 h-2.5 shrink-0" />
+                              <span>FREE PASS:</span>
+                            </span>
+                          )}
                           <span className="font-extrabold">{(sub as any).freeSeatLinkName || (sub as any).freeSeatLinkCode}</span>
                         </span>
                       </div>
@@ -241,7 +257,8 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
                     {(sub as any).trackingLinkName && !sub.team100MemberName && !(sub as any).freeSeatLinkCode && (
                       <div className="flex items-center gap-1 mt-1">
                         <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200">
-                          <span>🔗 Partner:</span>
+                          <LinkIcon className="w-2.5 h-2.5 shrink-0" />
+                          <span>Partner:</span>
                           <span className="font-extrabold">{(sub as any).trackingLinkName}</span>
                           {(sub as any).trackingLinkCode && (
                             <span className="font-mono text-[9px] opacity-75">({(sub as any).trackingLinkCode})</span>
@@ -385,15 +402,26 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
                         <div className="flex flex-col gap-0.5">
                           <div className="flex items-center gap-1 flex-wrap">
                             {((sub as any).freeSeatLinkCode || (sub as any).freeSeatType || (sub as any).payment?.provider === 'free_complimentary' || displayAmount === 0) ? (
-                              <span className="px-2 py-0.5 rounded text-[9px] font-black uppercase border bg-purple-100 border-purple-300 text-purple-950 shadow-2xs">
-                                {((sub as any).freeSeatType === 'INFLUENCER' || (sub as any).vipCategory === 'INFLUENCER' || (sub as any).freeSeatLinkCode === 'influencer') ? '👑 100% FREE INFLUENCER' : '🎟️ 100% FREE PASS'}
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[9px] font-black uppercase border bg-purple-100 border-purple-300 text-purple-950 shadow-2xs">
+                                {((sub as any).freeSeatType === 'INFLUENCER' || (sub as any).vipCategory === 'INFLUENCER' || (sub as any).freeSeatLinkCode === 'influencer') ? (
+                                  <>
+                                    <CrownIcon className="w-2.5 h-2.5 shrink-0" />
+                                    <span>100% FREE INFLUENCER</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <TicketIcon className="w-2.5 h-2.5 shrink-0" />
+                                    <span>100% FREE PASS</span>
+                                  </>
+                                )}
                               </span>
                             ) : sub.team100MemberName ? (
                               <span
                                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[9px] font-black uppercase border bg-amber-50 border-amber-300 text-amber-950 shadow-2xs whitespace-nowrap"
                                 title={`Cash / Amount received & collected by Team 100 Ambassador: ${sub.team100MemberName}`}
                               >
-                                <span className="text-amber-700 font-black">💵 CASH:</span>
+                                <DollarSignIcon className="w-2.5 h-2.5 text-amber-700 shrink-0" />
+                                <span className="text-amber-700 font-black">CASH:</span>
                                 <span className="truncate max-w-[150px] font-black">{sub.team100MemberName.toUpperCase()}</span>
                               </span>
                             ) : (
@@ -574,7 +602,7 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
                               title={`Photo Missing: Click to request couple photo on WhatsApp from ${sub.husbandName || 'Husband'} (${husbandPhone || 'No Phone'})`}
                             >
                               <span className="text-base font-black leading-none text-red-600 select-none">?</span>
-                              {hasTwoDistinctNumbers && <span className="text-[8px] font-black ml-0.5">👨</span>}
+                              {hasTwoDistinctNumbers && <span className="text-[8px] font-black ml-0.5">H</span>}
                             </a>
                             {hasTwoDistinctNumbers && wifePhone && (
                               <a
@@ -593,7 +621,7 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
                                 title={`Photo Missing: Click to request couple photo on WhatsApp from ${sub.wifeName || 'Wife'} (${wifePhone})`}
                               >
                                 <span className="text-base font-black leading-none text-red-600 select-none">?</span>
-                                <span className="text-[8px] font-black ml-0.5">👩</span>
+                                <span className="text-[8px] font-black ml-0.5">W</span>
                               </a>
                             )}
                           </div>

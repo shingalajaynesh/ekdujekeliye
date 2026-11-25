@@ -74,7 +74,7 @@ export const CANONICAL_25OCT_TIERS = [
     id: 'zone-forever-love',
     name: 'Forever Love',
     price: 4999,
-    badge: '👑 VVIP Front Row',
+    badge: 'VVIP Front Row',
     hasPhotoFrame: true,
     accentColor: 'from-purple-600 to-indigo-600',
     borderClass: 'border-purple-300 bg-purple-50/80 text-purple-900'
@@ -83,7 +83,7 @@ export const CANONICAL_25OCT_TIERS = [
     id: 'zone-beloved',
     name: 'Beloved',
     price: 3499,
-    badge: '★ Prime Executive',
+    badge: 'Prime Executive',
     hasPhotoFrame: true,
     accentColor: 'from-blue-600 to-cyan-600',
     borderClass: 'border-blue-300 bg-blue-50/80 text-blue-900'
@@ -92,7 +92,7 @@ export const CANONICAL_25OCT_TIERS = [
     id: 'zone-pure-love',
     name: 'Pure Love',
     price: 2999,
-    badge: '♥ Center Heart',
+    badge: 'Center Heart',
     hasPhotoFrame: true,
     accentColor: 'from-rose-600 to-pink-600',
     borderClass: 'border-rose-300 bg-rose-50/80 text-rose-900'
@@ -119,7 +119,7 @@ export const CANONICAL_25OCT_TIERS = [
     id: 'zone-vvip-guest',
     name: 'Special VVIP Guest (સ્પેશિયલ VVIP ગેસ્ટ)',
     price: 0,
-    badge: '👑 Special VVIP Guest',
+    badge: 'Special VVIP Guest',
     hasPhotoFrame: true,
     accentColor: 'from-amber-600 to-rose-600',
     borderClass: 'border-amber-300 bg-amber-50/90 text-amber-950'

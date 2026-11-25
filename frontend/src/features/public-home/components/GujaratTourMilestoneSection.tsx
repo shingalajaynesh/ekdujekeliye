@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { TOUR_CITIES_SUMMARY } from '../tourHistoryData';
 import { TourArchiveModal } from './TourArchiveModal';
-import { ArrowRightIcon, CheckIcon } from '../../../components/Icons';
+import { ArrowRightIcon, CheckIcon, StarIcon } from '../../../components/Icons';
 
 export function GujaratTourMilestoneSection() {
   const [archiveModalOpen, setArchiveModalOpen] = useState(false);
@@ -22,7 +22,10 @@ export function GujaratTourMilestoneSection() {
             {/* Left Content Area */}
             <div className="space-y-3.5 max-w-2xl text-center lg:text-left">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 border border-amber-300/80 text-amber-950 text-xs font-black uppercase tracking-wider shadow-2xs">
-                <span>★ Gujarat Tour Record</span>
+                <span className="inline-flex items-center gap-1">
+                  <StarIcon className="w-3.5 h-3.5 text-amber-600" />
+                  <span>Gujarat Tour Record</span>
+                </span>
                 <span>&bull;</span>
                 <span className="text-amber-800">24 Documented Seminars</span>
               </div>

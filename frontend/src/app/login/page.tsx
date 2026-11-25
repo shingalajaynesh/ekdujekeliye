@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import { authApi } from '@/services/authApi';
+import { InfoIcon } from '@/components/Icons';
 import toast from 'react-hot-toast';
 
 function LoginContent() {
@@ -130,7 +131,9 @@ function LoginContent() {
     if (google?.accounts?.id) {
       google.accounts.id.prompt((notification: any) => {
         if (notification.isNotDisplayed()) {
-          toast('Please click the Google button above to proceed.', { icon: '👆' });
+          toast('Please click the Google button above to proceed.', {
+            icon: <InfoIcon className="w-4 h-4 text-rose-600" />
+          });
         }
       });
     } else {

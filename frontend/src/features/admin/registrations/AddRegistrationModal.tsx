@@ -8,7 +8,8 @@ import {
   WhatsappIcon,
   SparklesIcon,
   TicketIcon,
-  AlertTriangleIcon
+  AlertTriangleIcon,
+  LinkIcon
 } from '../../../components/Icons';
 import { formatToDDMMYYYY } from '../../../utils/dateFormat';
 import { compressImage } from '@/features/event-registration/utils/imageCompression';
@@ -614,7 +615,7 @@ ${selectedZoneId === 'customer-choice'
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-black text-amber-950 flex items-center gap-1.5">
-                          <span>🔗</span>
+                          <LinkIcon className="w-3.5 h-3.5 text-amber-700 shrink-0" />
                           <span>Let Customer Choose Category via Link (ગ્રાહક લિંક દ્વારા જાતે પસંદ કરશે)</span>
                         </span>
                         <span className="text-[10px] font-bold text-amber-800 bg-amber-100/80 px-2 py-0.5 rounded-full">

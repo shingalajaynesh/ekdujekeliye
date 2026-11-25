@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Submission } from '../../../../../types';
-import { CheckIcon, DownloadIcon } from '../../../../../components/Icons';
+import { CheckIcon, DownloadIcon, StarIcon, ClockIcon, SettingsIcon } from '../../../../../components/Icons';
 import { CoordField } from '../types';
 import { LivePreviewCanvas } from './LivePreviewCanvas';
 import { FrameAlignmentSliders } from './FrameAlignmentSliders';
@@ -134,8 +134,9 @@ export const FrameCard: React.FC<FrameCardProps> = React.memo(({
 
               {/* VIP Badge */}
               {sub.isVip && (
-                <span className="text-[10px] font-black px-1.5 py-0.2 rounded-md bg-amber-100 text-amber-900 border border-amber-300 shrink-0">
-                  ★ VIP
+                <span className="inline-flex items-center gap-0.5 text-[10px] font-black px-1.5 py-0.2 rounded-md bg-amber-100 text-amber-900 border border-amber-300 shrink-0">
+                  <StarIcon className="w-2.5 h-2.5 shrink-0" />
+                  <span>VIP</span>
                 </span>
               )}
 
@@ -146,8 +147,9 @@ export const FrameCard: React.FC<FrameCardProps> = React.memo(({
                   <span>PAID</span>
                 </span>
               ) : (
-                <span className="text-[10px] font-black px-1.5 py-0.2 rounded-md bg-amber-100 text-amber-800 border border-amber-300 shrink-0">
-                  ⏳ PENDING
+                <span className="inline-flex items-center gap-0.5 text-[10px] font-black px-1.5 py-0.2 rounded-md bg-amber-100 text-amber-800 border border-amber-300 shrink-0">
+                  <ClockIcon className="w-2.5 h-2.5 shrink-0" />
+                  <span>PENDING</span>
                 </span>
               )}
 
@@ -270,7 +272,14 @@ export const FrameCard: React.FC<FrameCardProps> = React.memo(({
             }`}
             title="Toggle Alignment Sliders"
           >
-            <span>{isAlignOpen ? 'Hide' : 'Align ⚙️'}</span>
+            {isAlignOpen ? (
+              <span>Hide</span>
+            ) : (
+              <span className="inline-flex items-center gap-1">
+                <span>Align</span>
+                <SettingsIcon className="w-3 h-3" />
+              </span>
+            )}
           </button>
         </div>
       </div>

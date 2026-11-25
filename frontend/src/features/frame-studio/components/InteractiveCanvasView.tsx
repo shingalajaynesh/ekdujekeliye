@@ -293,7 +293,7 @@ export function InteractiveCanvasView({
       {/* Footer info */}
       <div className="mt-3 flex items-center justify-between w-full text-[11px] text-stone-500 font-medium">
         <span>કદ: {activeFrame.width}×{activeFrame.height} HD</span>
-        <span>કીબોર્ડ: ⬅ ➡ એરો કી દ્વારા ફોટો બદલો</span>
+        <span>કીબોર્ડ: &larr; &rarr; એરો કી દ્વારા ફોટો બદલો</span>
       </div>
     </div>
   );

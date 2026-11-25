@@ -45,7 +45,10 @@ export function FeedbackMetrics({ stats }: FeedbackMetricsProps) {
           <span className="text-2xl sm:text-3xl font-extrabold text-slate-900">
             {stats ? stats.averageOverallRating.toFixed(1) : '5.0'}
           </span>
-          <span className="text-xs text-amber-500 font-black">★ / 5.0</span>
+          <span className="inline-flex items-center gap-0.5 text-xs text-amber-500 font-black">
+            <StarIcon className="w-3.5 h-3.5 fill-amber-400" />
+            <span>/ 5.0</span>
+          </span>
         </div>
         <div className="text-[11px] text-slate-500 font-medium pt-1">
           {stats?.ratingDistribution[5] ?? 0} Five-Star reviews
@@ -62,7 +65,10 @@ export function FeedbackMetrics({ stats }: FeedbackMetricsProps) {
           <span className="text-2xl sm:text-3xl font-extrabold text-slate-900">
             {stats ? stats.averageVenueRating.toFixed(1) : '5.0'}
           </span>
-          <span className="text-xs text-rose-600 font-black">★ / 5.0</span>
+          <span className="inline-flex items-center gap-0.5 text-xs text-rose-600 font-black">
+            <StarIcon className="w-3.5 h-3.5 fill-rose-500 text-rose-600" />
+            <span>/ 5.0</span>
+          </span>
         </div>
         <div className="text-[11px] text-slate-500 font-medium pt-1 truncate">
           Hall, seating &amp; hospitality

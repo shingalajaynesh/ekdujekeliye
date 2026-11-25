@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import Image from 'next/image';
+import { PlusIcon } from '../Icons';
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];
@@ -265,7 +266,7 @@ export function PwaManager() {
                 <div>
                   Scroll down the menu and choose:
                   <div className="mt-1 inline-flex items-center gap-1.5 px-2 py-1 bg-white rounded-md border border-stone-200 text-[11px] text-stone-700 font-semibold">
-                    <span className="text-stone-900 font-bold">➕</span>
+                    <PlusIcon className="w-3.5 h-3.5 text-stone-900" />
                     <span>Add to Home Screen</span>
                   </div>
                 </div>

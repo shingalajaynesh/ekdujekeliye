@@ -8,6 +8,12 @@ import { safeLocalStorage, safeSessionStorage } from '../../../utils/safeStorage
 import { PassData } from '../types';
 import { generatePassCanvas } from '../utils/canvasGenerator';
 import { trackViewPass } from '@/utils/analytics';
+import {
+  isIosDevice,
+  isInAppBrowser,
+  canvasToImageData,
+  triggerAnchorDownload
+} from '../../../utils/canvasMediaDownload';
 
 export function useDigitalPass() {
   const router = useRouter();
@@ -38,10 +44,7 @@ export function useDigitalPass() {
   const [passImageDataUrl, setPassImageDataUrl] = useState<string | null>(null);
   const [showSaveModal, setShowSaveModal] = useState<boolean>(false);
 
-  const isIos =
-    typeof navigator !== 'undefined' &&
-    (/iPad|iPhone|iPod/.test(navigator.userAgent || '') ||
-      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+  const isIos = isIosDevice();
 
   // Instantly generate QR code if pass is preloaded from cache
   useEffect(() => {
@@ -210,51 +213,16 @@ export function useDigitalPass() {
   }, [inquiryId, loadPass]);
 
   /**
-   * Helper to trigger direct browser file download using Blob URL or string
+   * Universal Download & Save helper (Desktop, Android Chrome, WhatsApp WebView & Apple iOS)
    */
-  const triggerDirectDownload = (urlOrBlob: string | Blob, customName?: string) => {
-    if (!pass) return;
-    const fileName = customName || `EDKL_Pass_${pass.inquiryId}.png`;
-    let url: string;
-    let isObjectUrl = false;
+  const triggerDirectDownload = useCallback(
+    (urlOrBlob: string | Blob, customName?: string) => {
+      const targetName = customName || `EDKL_Pass_${pass?.inquiryId || inquiryId || 'Entry'}.png`;
+      triggerAnchorDownload(urlOrBlob, targetName);
+    },
+    [pass?.inquiryId, inquiryId]
+  );
 
-    if (urlOrBlob instanceof Blob) {
-      url = URL.createObjectURL(urlOrBlob);
-      isObjectUrl = true;
-    } else if (typeof urlOrBlob === 'string' && urlOrBlob.startsWith('data:')) {
-      try {
-        const byteString = atob(urlOrBlob.split(',')[1]);
-        const mimeString = urlOrBlob.split(',')[0].split(':')[1].split(';')[0];
-        const ab = new ArrayBuffer(byteString.length);
-        const ia = new Uint8Array(ab);
-        for (let i = 0; i < byteString.length; i++) {
-          ia[i] = byteString.charCodeAt(i);
-        }
-        const blob = new Blob([ab], { type: mimeString });
-        url = URL.createObjectURL(blob);
-        isObjectUrl = true;
-      } catch (_) {
-        url = urlOrBlob;
-      }
-    } else {
-      url = urlOrBlob;
-    }
-
-    const link = document.createElement('a');
-    link.download = fileName;
-    link.href = url;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-
-    if (isObjectUrl) {
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-    }
-  };
-
-  /**
-   * Seamless Download & Save to Gallery (Universal for Android, iPhone / iOS Photos & Desktop)
-   */
   const handleDownloadPass = async () => {
     if (!pass || !qrDataUrl) return;
     setDownloading(true);
@@ -262,57 +230,24 @@ export function useDigitalPass() {
 
     try {
       const canvas = await generatePassCanvas(pass, qrDataUrl);
-      const dataUrl = canvas.toDataURL('image/png');
+      const { blob, dataUrl } = await canvasToImageData(canvas, 'image/png');
+      const fileName = `EDKL_Pass_${pass.inquiryId}.png`;
       setPassImageDataUrl(dataUrl);
 
-      canvas.toBlob(async (blob) => {
-        if (!blob) {
-          triggerDirectDownload(dataUrl);
-          setDownloadSuccess(true);
-          setDownloading(false);
-          setShowSaveModal(true);
-          return;
-        }
+      // Direct file download on Desktop & standard Mobile browsers (skip iOS/In-App WebViews that block/navigate <a download>)
+      if (!isIosDevice() && !isInAppBrowser()) {
+        triggerAnchorDownload(blob, fileName);
+      }
 
-        const fileName = `EDKL_Pass_${pass.inquiryId}.png`;
-        const file = new File([blob], fileName, { type: 'image/png' });
-
-        // 1. Mobile (Android & iOS): Native Web Share API allows saving directly to Camera Roll / Photos / Gallery / WhatsApp
-        if (
-          typeof navigator !== 'undefined' &&
-          navigator.canShare &&
-          navigator.canShare({ files: [file] })
-        ) {
-          try {
-            await navigator.share({
-              files: [file],
-              title: 'Ek Duje Ke Liye Gate Pass',
-              text: `Official Gate Pass for ${pass.coupleName} (${pass.inquiryId})`
-            });
-            setDownloadSuccess(true);
-            setDownloading(false);
-            setShowSaveModal(true);
-            return;
-          } catch (shareErr: any) {
-            // If user closed share sheet, still trigger direct download and show modal
-            triggerDirectDownload(blob, fileName);
-            setDownloadSuccess(true);
-            setDownloading(false);
-            setShowSaveModal(true);
-            return;
-          }
-        }
-
-        // 2. Android & Desktop: Direct PNG file download via Blob URL into Gallery / Downloads
-        triggerDirectDownload(blob, fileName);
-        setDownloadSuccess(true);
-        setDownloading(false);
-        setShowSaveModal(true);
-      }, 'image/png');
+      setDownloadSuccess(true);
+      setShowSaveModal(true);
     } catch (err: any) {
       console.error('Download pass error:', err);
+      if (passImageDataUrl) {
+        setShowSaveModal(true);
+      }
+    } finally {
       setDownloading(false);
-      setShowSaveModal(true);
     }
   };
 

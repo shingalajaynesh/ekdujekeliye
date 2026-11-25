@@ -7,6 +7,14 @@ import { safeLocalStorage, safeSessionStorage } from '@/utils/safeStorage';
 import { SubmissionData } from '../types';
 import { renderInvitationCard } from '../utils/invitationCanvas';
 import { formatToDDMMYYYY } from '@/utils/dateFormat';
+import {
+  isIosDevice,
+  isInAppBrowser,
+  fetchImageBlobCorsSafe,
+  blobToDataUrl,
+  canvasToImageData,
+  triggerAnchorDownload
+} from '@/utils/canvasMediaDownload';
 
 export function usePersonalizedInvitation() {
   const router = useRouter();
@@ -33,10 +41,7 @@ export function usePersonalizedInvitation() {
   const [showSaveModal, setShowSaveModal] = useState(false);
   const [modalCardImageUrl, setModalCardImageUrl] = useState('');
 
-  const isIos =
-    typeof navigator !== 'undefined' &&
-    (/iPad|iPhone|iPod/.test(navigator.userAgent || '') ||
-      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+  const isIos = isIosDevice();
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [canvasElement, setCanvasElement] = useState<HTMLCanvasElement | null>(null);
@@ -171,27 +176,8 @@ export function usePersonalizedInvitation() {
       /\s+/g,
       '_'
     );
-    const fileName = customName || `${coupleTitle}_Invitation_Card.png`;
-    let url: string;
-    let isObjectUrl = false;
-
-    if (urlOrBlob instanceof Blob) {
-      url = URL.createObjectURL(urlOrBlob);
-      isObjectUrl = true;
-    } else {
-      url = urlOrBlob;
-    }
-
-    const link = document.createElement('a');
-    link.download = fileName;
-    link.href = url;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-
-    if (isObjectUrl) {
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-    }
+    const fileName = customName || `${coupleTitle}_Invitation_Card.jpg`;
+    triggerAnchorDownload(urlOrBlob, fileName);
   };
 
   const handleDownloadCard = async () => {
@@ -202,36 +188,23 @@ export function usePersonalizedInvitation() {
       /\s+/g,
       '_'
     );
-    const coupleDisplayName =
-      `${submission.husbandName || ''} & ${submission.wifeName || ''} ${submission.surname || ''}`.trim() ||
-      'Valued Couple';
 
     try {
       let finalBlob: Blob | null = null;
-      let finalDataUrl: string = '';
-      let isJpeg = false;
+      let finalDataUrl = '';
 
-      // 1. If user adjusted framing on canvas, capture custom canvas blob
+      // 1. If user adjusted framing on canvas, capture custom canvas image cleanly
       if (hasAdjusted && canvasRef.current) {
         try {
-          finalDataUrl = canvasDataUrl || canvasRef.current.toDataURL('image/png');
-        } catch (_) {
-          finalDataUrl = canvasDataUrl;
+          const exported = await canvasToImageData(canvasRef.current, 'image/jpeg', 0.94);
+          finalBlob = exported.blob;
+          finalDataUrl = exported.dataUrl;
+        } catch {
+          // Fall through to official CDN fetch or offscreen re-render below
         }
-        finalBlob = await new Promise<Blob | null>((resolve) => {
-          if (canvasRef.current) {
-            try {
-              canvasRef.current.toBlob((b) => resolve(b), 'image/png');
-            } catch (_) {
-              resolve(null);
-            }
-          } else {
-            resolve(null);
-          }
-        });
       }
 
-      // 2. If pre-rendered official card is on R2 CDN, fetch blob for local saving
+      // 2. Fetch pre-rendered official card from R2 CDN or API endpoint (CORS-safe, zero CDN credentials)
       const defaultCardUrl = submission.invitationCardUrl
         ? submission.invitationCardUrl.startsWith('http')
           ? submission.invitationCardUrl
@@ -240,102 +213,70 @@ export function usePersonalizedInvitation() {
 
       if (!finalBlob && defaultCardUrl) {
         try {
-          const storedToken =
-            safeLocalStorage.getItem('edkl_attendee_token') ||
-            safeLocalStorage.getItem('edkl_krishna_token') ||
-            safeSessionStorage.getItem('edkl_krishna_token') ||
-            safeLocalStorage.getItem('edkl_vidura_token') ||
-            safeSessionStorage.getItem('edkl_vidura_token') ||
-            safeLocalStorage.getItem('edkl_karna_token') ||
-            safeSessionStorage.getItem('edkl_karna_token') ||
-            safeLocalStorage.getItem('edkl_staff_token') ||
-            safeSessionStorage.getItem('edkl_staff_token') ||
-            '';
-          const fetchHeaders: Record<string, string> = {};
-          if (storedToken) fetchHeaders['Authorization'] = `Bearer ${storedToken}`;
-
-          const res = await fetch(defaultCardUrl, { headers: fetchHeaders, credentials: 'include' });
-          if (res.ok) {
-            finalBlob = await res.blob();
-            finalDataUrl = defaultCardUrl;
+          const fetchedBlob = await fetchImageBlobCorsSafe(defaultCardUrl);
+          if (fetchedBlob && (fetchedBlob.type.startsWith('image/') || fetchedBlob.size > 500)) {
+            finalBlob = fetchedBlob;
+            finalDataUrl = await blobToDataUrl(fetchedBlob);
           }
-        } catch (_) {}
+        } catch {
+          // Fall through to clean local canvas rendering if CDN/network fetch fails
+        }
       }
 
-      // 3. Fallback to canvas
-      if (!finalBlob && canvasDataUrl) {
-        finalDataUrl = canvasDataUrl;
+      // 3. Guaranteed local canvas render fallback (reuses cached canvas or renders offscreen cleanly)
+      if (!finalBlob) {
+        let targetCanvas = canvasRef.current;
+        if (!targetCanvas || !canvasDataUrl) {
+          const offscreen = document.createElement('canvas');
+          offscreen.width = canvasRef.current?.width || 576;
+          offscreen.height = canvasRef.current?.height || 1024;
+          await new Promise<void>((resolve) => {
+            renderInvitationCard(
+              offscreen,
+              submission,
+              userZoom,
+              userOffsetY,
+              userOffsetX,
+              (url) => {
+                if (url) finalDataUrl = url;
+                resolve();
+              }
+            );
+          });
+          targetCanvas = offscreen;
+        }
+        const exported = await canvasToImageData(targetCanvas, 'image/jpeg', 0.94);
+        finalBlob = exported.blob;
+        if (!finalDataUrl) finalDataUrl = exported.dataUrl;
       }
 
-      let ext = 'webp';
-      let mimeType = 'image/webp';
+      if (!finalDataUrl && finalBlob) {
+        finalDataUrl = await blobToDataUrl(finalBlob);
+      }
+
+      let ext = 'jpg';
       if (finalBlob?.type) {
-        if (finalBlob.type.includes('jpeg') || finalBlob.type.includes('jpg')) {
-          ext = 'jpg';
-          mimeType = 'image/jpeg';
-        } else if (finalBlob.type.includes('png')) {
-          ext = 'png';
-          mimeType = 'image/png';
-        } else if (finalBlob.type.includes('webp')) {
-          ext = 'webp';
-          mimeType = 'image/webp';
-        }
-      } else if (defaultCardUrl) {
-        if (defaultCardUrl.endsWith('.jpg') || defaultCardUrl.endsWith('.jpeg')) {
-          ext = 'jpg';
-          mimeType = 'image/jpeg';
-        } else if (defaultCardUrl.endsWith('.png')) {
-          ext = 'png';
-          mimeType = 'image/png';
-        }
+        if (finalBlob.type.includes('png')) ext = 'png';
+        else if (finalBlob.type.includes('webp')) ext = 'webp';
       }
-
       const fileName = `${coupleTitle}_Invitation_Card.${ext}`;
 
-      // Save image preview URL for modal
-      const previewUrl =
-        finalDataUrl || (finalBlob ? URL.createObjectURL(finalBlob) : submission.invitationCardUrl || '');
-      setModalCardImageUrl(previewUrl);
-
-      // 4. Native Web Share API (Android & iOS):
-      if (finalBlob && typeof navigator !== 'undefined' && navigator.canShare) {
-        const file = new File([finalBlob], fileName, { type: mimeType });
-        if (navigator.canShare({ files: [file] })) {
-          try {
-            await navigator.share({
-              files: [file],
-              title: 'Ek Duje Ke Liye Invitation Card',
-              text: `Official Souvenir Invitation for ${coupleDisplayName} (${submission.inquiryId})`
-            });
-            setDownloadingCard(false);
-            return;
-          } catch (shareErr: any) {
-            if (shareErr.name === 'AbortError') {
-              setDownloadingCard(false);
-              return;
-            }
-          }
-        }
+      if (finalDataUrl) {
+        setModalCardImageUrl(finalDataUrl);
       }
 
-      // 5. iOS fallback: Dedicated modal to press & hold "Save to Photos"
-      if (isIos) {
-        setShowSaveModal(true);
-        setDownloadingCard(false);
-        return;
+      // Direct file download on Desktop & standard Android browsers (skip iOS / WhatsApp In-App WebViews cleanly)
+      if (!isIosDevice() && !isInAppBrowser()) {
+        triggerDirectDownload(finalBlob || finalDataUrl, fileName);
       }
 
-      // 6. Android & Desktop: Direct PNG/JPEG download into Gallery / Downloads
-      if (finalBlob) {
-        triggerDirectDownload(finalBlob, fileName);
-      } else if (finalDataUrl) {
-        triggerDirectDownload(finalDataUrl, fileName);
-      } else if (submission.invitationCardUrl) {
-        triggerDirectDownload(submission.invitationCardUrl, fileName);
-      }
       setShowSaveModal(true);
     } catch (err) {
       console.error('Download card error:', err);
+      if (canvasDataUrl || submission.invitationCardUrl) {
+        setModalCardImageUrl(canvasDataUrl || submission.invitationCardUrl || '');
+        setShowSaveModal(true);
+      }
     } finally {
       setDownloadingCard(false);
     }

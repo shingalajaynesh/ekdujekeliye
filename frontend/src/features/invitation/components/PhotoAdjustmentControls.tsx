@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { LightbulbIcon } from '../../../components/Icons';
 
 interface PhotoAdjustmentControlsProps {
   userZoom: number;
@@ -50,7 +51,7 @@ export function PhotoAdjustmentControls({
           type="button"
           onClick={handleSaveAdjustments}
           disabled={savingAdjustments}
-          className="text-xs font-extrabold text-white bg-rose-600 hover:bg-rose-700 disabled:bg-rose-300 px-3.5 py-1.5 rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
+          className="text-xs font-extrabold text-white bg-rose-600 hover:bg-rose-700 disabled:bg-rose-300 min-h-[40px] px-4 py-2 rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
         >
           {savingAdjustments ? (
             <>
@@ -71,7 +72,7 @@ export function PhotoAdjustmentControls({
 
       {/* Direct Drag Tip */}
       <div className="text-[11px] text-stone-600 bg-white border border-stone-200 rounded-xl px-3 py-2 flex items-center gap-2">
-        <span className="text-rose-600 text-sm">💡</span>
+        <LightbulbIcon className="w-4 h-4 text-rose-600 shrink-0" />
         <span>
           <strong>ટીપ:</strong> તમે કાર્ડ પર ફોટોને ટચ અથવા માઉસ વડે <strong>ડ્રેગ (Drag to Pan)</strong> કરીને પણ સેટ કરી શકો છો.
         </span>
@@ -91,12 +92,12 @@ export function PhotoAdjustmentControls({
                   setHasAdjusted(true);
                   setUserZoom(Math.max(0.85, Number((userZoom - 0.05).toFixed(2))));
                 }}
-                className="w-5 h-5 bg-white border border-stone-200 rounded text-stone-700 font-bold text-xs flex items-center justify-center hover:bg-stone-100"
+                className="min-w-[36px] min-h-[36px] sm:min-w-[32px] sm:min-h-[32px] bg-white border border-stone-200 rounded-lg text-stone-700 font-bold text-sm flex items-center justify-center hover:bg-stone-100 cursor-pointer"
                 title="Zoom Out"
               >
                 −
               </button>
-              <span className="text-[10px] text-stone-700 font-mono font-bold w-12 text-center">
+              <span className="text-[11px] text-stone-700 font-mono font-bold w-12 text-center">
                 {userZoom.toFixed(2)}x
               </span>
               <button
@@ -105,7 +106,7 @@ export function PhotoAdjustmentControls({
                   setHasAdjusted(true);
                   setUserZoom(Math.min(2.5, Number((userZoom + 0.05).toFixed(2))));
                 }}
-                className="w-5 h-5 bg-white border border-stone-200 rounded text-stone-700 font-bold text-xs flex items-center justify-center hover:bg-stone-100"
+                className="min-w-[36px] min-h-[36px] sm:min-w-[32px] sm:min-h-[32px] bg-white border border-stone-200 rounded-lg text-stone-700 font-bold text-sm flex items-center justify-center hover:bg-stone-100 cursor-pointer"
                 title="Zoom In"
               >
                 +
@@ -116,7 +117,7 @@ export function PhotoAdjustmentControls({
                   setHasAdjusted(true);
                   setUserZoom(1.0);
                 }}
-                className="text-[9px] font-bold text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200 hover:bg-rose-100 ml-1"
+                className="text-[10px] font-bold text-rose-600 bg-rose-50 min-h-[36px] sm:min-h-[32px] px-2.5 rounded-lg border border-rose-200 hover:bg-rose-100 ml-1 cursor-pointer"
                 title="Reset Zoom to 1.0x"
               >
                 1x
@@ -133,7 +134,7 @@ export function PhotoAdjustmentControls({
               setHasAdjusted(true);
               setUserZoom(Number(e.target.value));
             }}
-            className="w-full h-1.5 bg-stone-200 rounded-lg appearance-none cursor-pointer accent-rose-600"
+            className="w-full h-2 bg-stone-200 rounded-lg appearance-none cursor-pointer accent-rose-600"
           />
         </div>
 
@@ -150,12 +151,12 @@ export function PhotoAdjustmentControls({
                   setHasAdjusted(true);
                   setUserOffsetX(userOffsetX - 5);
                 }}
-                className="w-5 h-5 bg-white border border-stone-200 rounded text-stone-700 font-bold text-xs flex items-center justify-center hover:bg-stone-100"
+                className="min-w-[36px] min-h-[36px] sm:min-w-[32px] sm:min-h-[32px] bg-white border border-stone-200 rounded-lg text-stone-700 font-bold text-xs flex items-center justify-center hover:bg-stone-100 cursor-pointer"
                 title="Nudge Left"
               >
                 ◄
               </button>
-              <span className="text-[10px] text-stone-700 font-mono font-bold w-12 text-center">
+              <span className="text-[11px] text-stone-700 font-mono font-bold w-12 text-center">
                 {userOffsetX}px
               </span>
               <button
@@ -164,7 +165,7 @@ export function PhotoAdjustmentControls({
                   setHasAdjusted(true);
                   setUserOffsetX(userOffsetX + 5);
                 }}
-                className="w-5 h-5 bg-white border border-stone-200 rounded text-stone-700 font-bold text-xs flex items-center justify-center hover:bg-stone-100"
+                className="min-w-[36px] min-h-[36px] sm:min-w-[32px] sm:min-h-[32px] bg-white border border-stone-200 rounded-lg text-stone-700 font-bold text-xs flex items-center justify-center hover:bg-stone-100 cursor-pointer"
                 title="Nudge Right"
               >
                 ►
@@ -175,7 +176,7 @@ export function PhotoAdjustmentControls({
                   setHasAdjusted(true);
                   setUserOffsetX(0);
                 }}
-                className="text-[9px] font-bold text-stone-600 bg-stone-100 px-1.5 py-0.5 rounded border border-stone-200 hover:bg-stone-200 ml-1"
+                className="text-[10px] font-bold text-stone-600 bg-stone-100 min-h-[36px] sm:min-h-[32px] px-2.5 rounded-lg border border-stone-200 hover:bg-stone-200 ml-1 cursor-pointer"
                 title="Center Horizontally"
               >
                 0
@@ -192,7 +193,7 @@ export function PhotoAdjustmentControls({
               setHasAdjusted(true);
               setUserOffsetX(Number(e.target.value));
             }}
-            className="w-full h-1.5 bg-stone-200 rounded-lg appearance-none cursor-pointer accent-rose-600"
+            className="w-full h-2 bg-stone-200 rounded-lg appearance-none cursor-pointer accent-rose-600"
           />
         </div>
 
@@ -209,12 +210,12 @@ export function PhotoAdjustmentControls({
                   setHasAdjusted(true);
                   setUserOffsetY(userOffsetY - 5);
                 }}
-                className="w-5 h-5 bg-white border border-stone-200 rounded text-stone-700 font-bold text-xs flex items-center justify-center hover:bg-stone-100"
+                className="min-w-[36px] min-h-[36px] sm:min-w-[32px] sm:min-h-[32px] bg-white border border-stone-200 rounded-lg text-stone-700 font-bold text-xs flex items-center justify-center hover:bg-stone-100 cursor-pointer"
                 title="Nudge Up"
               >
                 ▲
               </button>
-              <span className="text-[10px] text-stone-700 font-mono font-bold w-12 text-center">
+              <span className="text-[11px] text-stone-700 font-mono font-bold w-12 text-center">
                 {userOffsetY}px
               </span>
               <button
@@ -223,7 +224,7 @@ export function PhotoAdjustmentControls({
                   setHasAdjusted(true);
                   setUserOffsetY(userOffsetY + 5);
                 }}
-                className="w-5 h-5 bg-white border border-stone-200 rounded text-stone-700 font-bold text-xs flex items-center justify-center hover:bg-stone-100"
+                className="min-w-[36px] min-h-[36px] sm:min-w-[32px] sm:min-h-[32px] bg-white border border-stone-200 rounded-lg text-stone-700 font-bold text-xs flex items-center justify-center hover:bg-stone-100 cursor-pointer"
                 title="Nudge Down"
               >
                 ▼
@@ -234,7 +235,7 @@ export function PhotoAdjustmentControls({
                   setHasAdjusted(true);
                   setUserOffsetY(0);
                 }}
-                className="text-[9px] font-bold text-stone-600 bg-stone-100 px-1.5 py-0.5 rounded border border-stone-200 hover:bg-stone-200 ml-1"
+                className="text-[10px] font-bold text-stone-600 bg-stone-100 min-h-[36px] sm:min-h-[32px] px-2.5 rounded-lg border border-stone-200 hover:bg-stone-200 ml-1 cursor-pointer"
                 title="Center Vertically"
               >
                 0
@@ -251,7 +252,7 @@ export function PhotoAdjustmentControls({
               setHasAdjusted(true);
               setUserOffsetY(Number(e.target.value));
             }}
-            className="w-full h-1.5 bg-stone-200 rounded-lg appearance-none cursor-pointer accent-rose-600"
+            className="w-full h-2 bg-stone-200 rounded-lg appearance-none cursor-pointer accent-rose-600"
           />
         </div>
 
@@ -265,7 +266,7 @@ export function PhotoAdjustmentControls({
               setUserOffsetX(0);
               setUserOffsetY(0);
             }}
-            className="px-2 py-1 bg-white hover:bg-stone-100 text-stone-700 font-semibold text-[10px] rounded-lg border border-stone-200"
+            className="min-h-[34px] px-2.5 py-1 bg-white hover:bg-stone-100 text-stone-700 font-semibold text-[11px] rounded-lg border border-stone-200 cursor-pointer"
           >
             Center (0,0)
           </button>
@@ -275,7 +276,7 @@ export function PhotoAdjustmentControls({
               setHasAdjusted(true);
               setUserZoom(1.0);
             }}
-            className="px-2 py-1 bg-white hover:bg-stone-100 text-stone-700 font-semibold text-[10px] rounded-lg border border-stone-200"
+            className="min-h-[34px] px-2.5 py-1 bg-white hover:bg-stone-100 text-stone-700 font-semibold text-[11px] rounded-lg border border-stone-200 cursor-pointer"
           >
             Normal (1.0x)
           </button>
@@ -285,14 +286,14 @@ export function PhotoAdjustmentControls({
               setHasAdjusted(true);
               setUserZoom(1.25);
             }}
-            className="px-2 py-1 bg-white hover:bg-stone-100 text-stone-700 font-semibold text-[10px] rounded-lg border border-stone-200"
+            className="min-h-[34px] px-2.5 py-1 bg-white hover:bg-stone-100 text-stone-700 font-semibold text-[11px] rounded-lg border border-stone-200 cursor-pointer"
           >
             Face Zoom (1.25x)
           </button>
           <button
             type="button"
             onClick={handleResetAll}
-            className="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[10px] rounded-lg border border-rose-200 ml-auto"
+            className="min-h-[34px] px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px] rounded-lg border border-rose-200 ml-auto cursor-pointer"
           >
             ↺ Reset All
           </button>

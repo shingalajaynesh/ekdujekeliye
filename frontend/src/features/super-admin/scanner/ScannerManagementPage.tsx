@@ -19,7 +19,8 @@ import {
   XIcon,
   RefreshCwIcon,
   UsersIcon,
-  ExternalLinkIcon
+  ExternalLinkIcon,
+  KeyIcon
 } from '../../../components/Icons';
 import { ScannerPage } from '../../admin/scanner/ScannerPage';
 import { clearOfflineScansForEvent } from '../../../services/scannerDb';
@@ -987,10 +988,10 @@ export const ScannerManagementPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => handleRegenerateStationPin(st)}
-                            className="text-[10px] text-stone-400 hover:text-stone-700 p-0.5 transition-colors"
+                            className="text-stone-400 hover:text-stone-700 p-1 transition-colors cursor-pointer"
                             title="Regenerate PIN"
                           >
-                            🔄
+                            <RefreshCwIcon className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </div>
@@ -1323,9 +1324,10 @@ export const ScannerManagementPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setFormPin(Math.floor(1000 + Math.random() * 9000).toString())}
-                    className="text-[10px] font-bold text-rose-600 hover:text-rose-800 cursor-pointer"
+                    className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-600 hover:text-rose-800 cursor-pointer"
                   >
-                    🎲 Generate New PIN
+                    <KeyIcon className="w-3 h-3" />
+                    <span>Generate New PIN</span>
                   </button>
                 </div>
                 <input

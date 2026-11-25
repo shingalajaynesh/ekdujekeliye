@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { AttendeeTicket } from '../types';
 import { SectionHeading, EmptyState } from './PortalShared';
 import { usePortalLanguage } from '../i18n/LanguageContext';
-import { CheckSquareIcon } from '@/components/Icons';
+import { CheckSquareIcon, StarIcon } from '@/components/Icons';
 
 export function HistorySection({ tickets }: { tickets: AttendeeTicket[] }) {
   const { t, sectionLabels, resolveBadge } = usePortalLanguage();
@@ -70,9 +70,10 @@ export function HistorySection({ tickets }: { tickets: AttendeeTicket[] }) {
               {tkt.feedbackUrl && (
                 <Link
                   href={tkt.feedbackUrl}
-                  className="text-xs font-bold text-amber-700 hover:text-amber-900 uppercase tracking-wider ml-auto"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 hover:text-amber-900 uppercase tracking-wider ml-auto"
                 >
-                  ★ {t.common.shareFeedback}
+                  <StarIcon className="w-3.5 h-3.5" />
+                  <span>{t.common.shareFeedback}</span>
                 </Link>
               )}
             </div>

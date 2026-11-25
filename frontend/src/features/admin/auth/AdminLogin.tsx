@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { authApi } from '../../../services/authApi';
 import { useAdmin } from '../context/AdminContext';
-import { ShieldCheckIcon, AlertTriangleIcon } from '../../../components/Icons';
+import { ShieldCheckIcon, AlertTriangleIcon, InfoIcon } from '../../../components/Icons';
 import toast from 'react-hot-toast';
 
 interface AdminLoginProps {
@@ -124,7 +124,9 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
     if (google?.accounts?.id) {
       google.accounts.id.prompt((notification: any) => {
         if (notification.isNotDisplayed()) {
-          toast('Please click the Google button above to proceed.', { icon: '👆' });
+          toast('Please click the Google button above to proceed.', {
+            icon: <InfoIcon className="w-4 h-4 text-rose-600" />
+          });
         }
       });
     } else {
@@ -379,22 +381,58 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
     ? '/1177/krishna'
     : (isExplicitStaff ? '/0703/karna' : '/0703/vidura');
 
+  const roleUi = isExplicitSuper
+    ? {
+        glow: 'from-purple-200/35 via-amber-100/20 to-transparent',
+        bottomGlow: 'from-purple-100/30 via-transparent to-transparent',
+        badge: 'bg-purple-50 border-purple-200 text-purple-900',
+        iconBox: 'bg-purple-50 border-purple-200 text-purple-700',
+        emailTabActive: 'bg-white text-purple-800 shadow-xs border border-purple-100/80 font-black',
+        emailTabDot: 'bg-purple-600',
+        inputFocus: 'focus:ring-purple-500/20 focus:border-purple-600',
+        submitBtn: 'from-purple-700 via-purple-800 to-purple-950 hover:from-purple-800 hover:to-purple-950 shadow-purple-950/25',
+        cardShadow: 'shadow-purple-950/10'
+      }
+    : isExplicitStaff
+      ? {
+          glow: 'from-emerald-200/35 via-amber-100/20 to-transparent',
+          bottomGlow: 'from-emerald-100/30 via-transparent to-transparent',
+          badge: 'bg-emerald-50 border-emerald-200 text-emerald-900',
+          iconBox: 'bg-emerald-50 border-emerald-200 text-emerald-700',
+          emailTabActive: 'bg-white text-emerald-800 shadow-xs border border-emerald-100/80 font-black',
+          emailTabDot: 'bg-emerald-600',
+          inputFocus: 'focus:ring-emerald-500/20 focus:border-emerald-600',
+          submitBtn: 'from-emerald-700 via-emerald-800 to-teal-900 hover:from-emerald-800 hover:to-teal-950 shadow-emerald-950/25',
+          cardShadow: 'shadow-emerald-950/10'
+        }
+      : {
+          glow: 'from-rose-200/35 via-amber-100/25 to-transparent',
+          bottomGlow: 'from-rose-100/30 via-transparent to-transparent',
+          badge: 'bg-rose-50 border-rose-200 text-rose-900',
+          iconBox: 'bg-rose-50 border-rose-200 text-rose-700',
+          emailTabActive: 'bg-white text-rose-800 shadow-xs border border-rose-100/80 font-black',
+          emailTabDot: 'bg-rose-600',
+          inputFocus: 'focus:ring-rose-500/20 focus:border-rose-600',
+          submitBtn: 'from-rose-700 via-rose-800 to-rose-900 hover:from-rose-800 hover:to-rose-950 shadow-rose-950/25',
+          cardShadow: 'shadow-rose-950/10'
+        };
+
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-slate-900 flex flex-col justify-between items-center p-4 sm:p-6 relative overflow-hidden font-sans select-none">
+    <div className="min-h-dvh bg-[#FAF9F6] text-slate-900 flex flex-col justify-between items-center p-4 sm:p-6 pb-safe relative overflow-x-clip font-sans select-none">
       {/* Background Subtle Glows */}
-      <div className="absolute top-[-10%] left-1/2 -translate-x-1/2 w-[650px] h-[380px] bg-gradient-to-b from-rose-200/35 via-amber-100/25 to-transparent rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-[-10%] left-1/2 -translate-x-1/2 w-[550px] h-[300px] bg-gradient-to-t from-rose-100/30 via-transparent to-transparent rounded-full blur-2xl pointer-events-none" />
+      <div className={`absolute top-[-10%] left-1/2 -translate-x-1/2 w-[650px] h-[380px] bg-gradient-to-b ${roleUi.glow} rounded-full blur-3xl pointer-events-none`} />
+      <div className={`absolute bottom-[-10%] left-1/2 -translate-x-1/2 w-[550px] h-[300px] bg-gradient-to-t ${roleUi.bottomGlow} rounded-full blur-2xl pointer-events-none`} />
 
       {/* Top Header Branding */}
-      <header className="w-full max-w-lg pt-4 sm:pt-6 flex items-center justify-between z-10">
-        <Link href="/" className="flex items-center gap-2.5">
+      <header className="w-full max-w-lg pt-2 sm:pt-6 flex items-center justify-between gap-2 z-10">
+        <Link href="/" className="flex items-center gap-2.5 min-h-[40px]">
           <Image src="/logo.png" alt="Ek Duje Ke Liye Logo" width={36} height={36} style={{ width: 'auto' }} className="h-8 sm:h-9 w-auto object-contain" />
           <span className="font-extrabold text-slate-900 text-sm tracking-tight hidden sm:inline">
             Ek Duje Ke Liye
           </span>
         </Link>
         <div className="flex items-center gap-2">
-          <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-900 tracking-wider">
+          <span className={`text-[10px] font-black uppercase px-2.5 py-1 rounded-lg border tracking-wider ${roleUi.badge}`}>
             {portalTitle}
           </span>
           <span className="text-[10px] font-mono font-bold text-slate-500 bg-stone-100 px-2 py-1 rounded-md border border-stone-200">
@@ -405,10 +443,10 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
 
       {/* Central Login Card */}
       <main className="max-w-lg w-full my-auto z-10 py-6 space-y-6">
-        <div className="bg-white/95 backdrop-blur-xl border border-stone-200/90 rounded-3xl p-5 sm:p-8 shadow-2xl shadow-rose-950/10 space-y-6">
+        <div className={`bg-white/95 backdrop-blur-xl border border-stone-200/90 rounded-3xl p-5 sm:p-8 shadow-2xl ${roleUi.cardShadow} space-y-6`}>
           {/* Brand & Heading */}
           <div className="text-center space-y-2">
-            <div className="inline-flex p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 shadow-xs mb-1">
+            <div className={`inline-flex p-3 rounded-2xl border shadow-xs mb-1 ${roleUi.iconBox}`}>
               <ShieldCheckIcon className="w-7 h-7" />
             </div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
@@ -424,7 +462,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
             <button
               type="button"
               onClick={() => { setAuthChannel('phone'); setOtpStep(false); }}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${authChannel === 'phone'
+              className={`flex-1 flex items-center justify-center gap-1.5 min-h-[44px] py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${authChannel === 'phone'
                   ? 'bg-white text-emerald-800 shadow-xs border border-emerald-100/80 font-black'
                   : 'text-stone-500 hover:text-stone-900'
                 }`}
@@ -435,12 +473,12 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
             <button
               type="button"
               onClick={() => { setAuthChannel('emailPassword'); }}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${authChannel === 'emailPassword'
-                  ? 'bg-white text-rose-800 shadow-xs border border-rose-100/80 font-black'
+              className={`flex-1 flex items-center justify-center gap-1.5 min-h-[44px] py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${authChannel === 'emailPassword'
+                  ? roleUi.emailTabActive
                   : 'text-stone-500 hover:text-stone-900'
                 }`}
             >
-              <span className="w-2 h-2 rounded-full bg-rose-600" />
+              <span className={`w-2 h-2 rounded-full ${roleUi.emailTabDot}`} />
               <span>Email & Password</span>
             </button>
           </div>
@@ -513,7 +551,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
                     </div>
 
                     {/* 6-Digit Code Inputs */}
-                    <div className="flex justify-between gap-1.5 sm:gap-2.5">
+                    <div className="flex justify-between gap-1 sm:gap-2.5">
                       {otpDigits.map((digit, idx) => (
                         <input
                           key={idx}
@@ -528,7 +566,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
                               otpInputRefs.current[idx - 1]?.focus();
                             }
                           }}
-                          className="w-9 sm:w-11 md:w-12 h-12 sm:h-14 text-center text-lg sm:text-xl font-mono font-black bg-stone-50 border border-stone-300 focus:bg-white focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/30 rounded-xl sm:rounded-2xl outline-none transition-all text-stone-900"
+                          className="flex-1 min-w-[38px] max-w-[48px] h-12 sm:h-14 text-center text-lg sm:text-xl font-mono font-black bg-stone-50 border border-stone-300 focus:bg-white focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/30 rounded-xl sm:rounded-2xl outline-none transition-all text-stone-900"
                         />
                       ))}
                     </div>
@@ -594,7 +632,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="name@example.com"
-                      className="block w-full pl-11 pr-4 py-3.5 bg-stone-50/50 border border-stone-300 rounded-2xl text-stone-900 text-sm font-semibold placeholder:text-stone-400 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-600 transition-all"
+                      className={`block w-full min-h-[48px] pl-11 pr-4 py-3.5 bg-stone-50/50 border border-stone-300 rounded-2xl text-stone-900 text-base md:text-sm font-semibold placeholder:text-stone-400 placeholder:font-normal focus:outline-none focus:ring-2 ${roleUi.inputFocus} transition-all`}
                     />
                   </div>
                 </div>
@@ -615,12 +653,13 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
                       value={passwordInput}
                       onChange={(e) => setPasswordInput(e.target.value)}
                       placeholder="Enter your password"
-                      className="block w-full pl-11 pr-11 py-3.5 bg-stone-50/50 border border-stone-300 rounded-2xl text-stone-900 text-sm font-semibold placeholder:text-stone-400 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-600 transition-all"
+                      className={`block w-full min-h-[48px] pl-11 pr-11 py-3.5 bg-stone-50/50 border border-stone-300 rounded-2xl text-stone-900 text-base md:text-sm font-semibold placeholder:text-stone-400 placeholder:font-normal focus:outline-none focus:ring-2 ${roleUi.inputFocus} transition-all`}
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-stone-400 hover:text-stone-600 cursor-pointer"
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute inset-y-0 right-0 px-3.5 flex items-center text-stone-400 hover:text-stone-600 cursor-pointer min-w-[44px]"
                     >
                       {showPassword ? (
                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -639,7 +678,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
                 <button
                   type="submit"
                   disabled={loading || !email.trim().includes('@') || !passwordInput}
-                  className="w-full flex justify-center items-center py-3.5 px-4 text-white font-bold text-sm uppercase tracking-wider rounded-2xl shadow-lg bg-gradient-to-r from-rose-700 via-rose-800 to-rose-900 hover:from-rose-800 hover:to-rose-950 shadow-rose-950/25 disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
+                  className={`w-full min-h-[48px] flex justify-center items-center py-3.5 px-4 text-white font-bold text-sm uppercase tracking-wider rounded-2xl shadow-lg bg-gradient-to-r ${roleUi.submitBtn} disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer`}
                 >
                   {loading ? (
                     <span className="inline-flex items-center gap-2">
@@ -705,7 +744,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
           <div className="pt-2 border-t border-stone-100 text-center">
             <Link
               href="/"
-              className="inline-block text-xs font-bold text-stone-500 hover:text-rose-700 transition-colors"
+              className="inline-flex items-center justify-center min-h-[40px] px-3 text-xs font-bold text-stone-500 hover:text-stone-900 transition-colors"
             >
               ← Return to Public Website
             </Link>

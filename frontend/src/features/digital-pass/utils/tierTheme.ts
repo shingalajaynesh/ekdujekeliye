@@ -10,6 +10,7 @@ export interface TierTheme {
   cardBorder: string;
   cardRing: string;
   accentText: string;
+  lightAccentText: string;
   badgeBg: string;
   gateBadge: string;
   gateText: string;
@@ -18,14 +19,17 @@ export interface TierTheme {
   pillBorder: string;
   canvas: {
     headerBgStart: string;
+    headerBgMid: string;
     headerBgEnd: string;
     trimColor: string;
+    trimMidColor: string;
     subColor: string;
     gateColor: string;
     badgeBg: string;
     badgeText: string;
     photoRing: string;
     accent: string;
+    cardBorder: string;
   };
 }
 
@@ -40,6 +44,7 @@ export const TIER_THEMES: Record<string, TierTheme> = {
     cardBorder: 'border-amber-500/40 hover:border-amber-400',
     cardRing: 'ring-amber-400/20',
     accentText: 'text-amber-300',
+    lightAccentText: 'text-amber-800',
     badgeBg: 'bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 text-stone-950 font-black shadow-md shadow-amber-500/25',
     gateBadge: 'bg-amber-400/10 border-amber-400/40 text-amber-300',
     gateText: 'text-amber-400',
@@ -47,15 +52,18 @@ export const TIER_THEMES: Record<string, TierTheme> = {
     photoBorder: 'border-amber-400 ring-2 ring-amber-400/30',
     pillBorder: 'border-amber-500/40',
     canvas: {
-      headerBgStart: '#201002',
-      headerBgEnd: '#0C0601',
+      headerBgStart: '#241203',
+      headerBgMid: '#3A1D05',
+      headerBgEnd: '#120801',
       trimColor: '#F59E0B',
+      trimMidColor: '#FDE047',
       subColor: '#FDE68A',
       gateColor: '#FBBF24',
-      badgeBg: '#D97706',
-      badgeText: '#FFFFFF',
-      photoRing: '#F59E0B',
-      accent: '#B45309'
+      badgeBg: '#F59E0B',
+      badgeText: '#0C0A09',
+      photoRing: '#FBBF24',
+      accent: '#92400E',
+      cardBorder: 'rgba(245, 158, 11, 0.45)'
     }
   },
   'beloved': {
@@ -68,6 +76,7 @@ export const TIER_THEMES: Record<string, TierTheme> = {
     cardBorder: 'border-indigo-500/40 hover:border-indigo-400',
     cardRing: 'ring-indigo-400/20',
     accentText: 'text-indigo-300',
+    lightAccentText: 'text-indigo-800',
     badgeBg: 'bg-gradient-to-r from-indigo-500 via-indigo-400 to-blue-500 text-white font-black shadow-md shadow-indigo-500/25',
     gateBadge: 'bg-indigo-400/10 border-indigo-400/40 text-indigo-300',
     gateText: 'text-indigo-400',
@@ -75,15 +84,18 @@ export const TIER_THEMES: Record<string, TierTheme> = {
     photoBorder: 'border-indigo-400 ring-2 ring-indigo-400/30',
     pillBorder: 'border-indigo-500/40',
     canvas: {
-      headerBgStart: '#0F172A',
-      headerBgEnd: '#1E1B4B',
-      trimColor: '#6366F1',
+      headerBgStart: '#111236',
+      headerBgMid: '#1E1B4B',
+      headerBgEnd: '#0A0A23',
+      trimColor: '#818CF8',
+      trimMidColor: '#93C5FD',
       subColor: '#C7D2FE',
       gateColor: '#818CF8',
-      badgeBg: '#4338CA',
+      badgeBg: '#6366F1',
       badgeText: '#FFFFFF',
-      photoRing: '#6366F1',
-      accent: '#3730A3'
+      photoRing: '#818CF8',
+      accent: '#3730A3',
+      cardBorder: 'rgba(99, 102, 241, 0.45)'
     }
   },
   'pure-love': {
@@ -96,6 +108,7 @@ export const TIER_THEMES: Record<string, TierTheme> = {
     cardBorder: 'border-rose-500/40 hover:border-rose-400',
     cardRing: 'ring-rose-400/20',
     accentText: 'text-rose-300',
+    lightAccentText: 'text-[#881337]',
     badgeBg: 'bg-gradient-to-r from-rose-600 via-rose-500 to-pink-500 text-white font-black shadow-md shadow-rose-500/25',
     gateBadge: 'bg-rose-400/10 border-rose-400/40 text-rose-300',
     gateText: 'text-rose-400',
@@ -104,14 +117,17 @@ export const TIER_THEMES: Record<string, TierTheme> = {
     pillBorder: 'border-rose-500/40',
     canvas: {
       headerBgStart: '#4C0519',
-      headerBgEnd: '#1C030A',
-      trimColor: '#E11D48',
+      headerBgMid: '#881337',
+      headerBgEnd: '#2A020D',
+      trimColor: '#FB7185',
+      trimMidColor: '#F9A8D4',
       subColor: '#FECDD3',
       gateColor: '#FB7185',
-      badgeBg: '#BE123C',
+      badgeBg: '#E11D48',
       badgeText: '#FFFFFF',
-      photoRing: '#E11D48',
-      accent: '#9F1239'
+      photoRing: '#FB7185',
+      accent: '#881337',
+      cardBorder: 'rgba(244, 63, 94, 0.45)'
     }
   },
   'warm-hug': {
@@ -124,6 +140,7 @@ export const TIER_THEMES: Record<string, TierTheme> = {
     cardBorder: 'border-orange-500/40 hover:border-orange-400',
     cardRing: 'ring-orange-400/20',
     accentText: 'text-orange-300',
+    lightAccentText: 'text-orange-800',
     badgeBg: 'bg-gradient-to-r from-orange-500 via-amber-500 to-orange-600 text-white font-black shadow-md shadow-orange-500/25',
     gateBadge: 'bg-orange-400/10 border-orange-400/40 text-orange-300',
     gateText: 'text-orange-400',
@@ -131,15 +148,18 @@ export const TIER_THEMES: Record<string, TierTheme> = {
     photoBorder: 'border-orange-400 ring-2 ring-orange-400/30',
     pillBorder: 'border-orange-500/40',
     canvas: {
-      headerBgStart: '#351004',
-      headerBgEnd: '#180601',
-      trimColor: '#EA580C',
+      headerBgStart: '#431407',
+      headerBgMid: '#7C2D12',
+      headerBgEnd: '#270B04',
+      trimColor: '#FB923C',
+      trimMidColor: '#FCD34D',
       subColor: '#FED7AA',
       gateColor: '#FB923C',
-      badgeBg: '#C2410C',
+      badgeBg: '#F97316',
       badgeText: '#FFFFFF',
-      photoRing: '#EA580C',
-      accent: '#9A3412'
+      photoRing: '#FB923C',
+      accent: '#9A3412',
+      cardBorder: 'rgba(249, 115, 22, 0.45)'
     }
   },
   'heartbeat': {
@@ -152,6 +172,7 @@ export const TIER_THEMES: Record<string, TierTheme> = {
     cardBorder: 'border-emerald-500/40 hover:border-emerald-400',
     cardRing: 'ring-emerald-400/20',
     accentText: 'text-emerald-300',
+    lightAccentText: 'text-emerald-800',
     badgeBg: 'bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-600 text-white font-black shadow-md shadow-emerald-500/25',
     gateBadge: 'bg-emerald-400/10 border-emerald-400/40 text-emerald-300',
     gateText: 'text-emerald-400',
@@ -160,26 +181,30 @@ export const TIER_THEMES: Record<string, TierTheme> = {
     pillBorder: 'border-emerald-500/40',
     canvas: {
       headerBgStart: '#022C22',
-      headerBgEnd: '#041A14',
-      trimColor: '#10B981',
+      headerBgMid: '#064E3B',
+      headerBgEnd: '#011712',
+      trimColor: '#34D399',
+      trimMidColor: '#5EEAD4',
       subColor: '#A7F3D0',
       gateColor: '#34D399',
-      badgeBg: '#059669',
+      badgeBg: '#10B981',
       badgeText: '#FFFFFF',
-      photoRing: '#10B981',
-      accent: '#047857'
+      photoRing: '#34D399',
+      accent: '#065F46',
+      cardBorder: 'rgba(16, 185, 129, 0.45)'
     }
   },
   'vvip': {
     id: 'vvip',
     name: 'Special VVIP Guest',
-    badge: '👑 SPECIAL VVIP GUEST',
+    badge: 'SPECIAL VVIP GUEST',
     subtitle: 'Honored Dignitary & VVIP Special Admission',
     headerGradient: 'from-amber-950 via-[#261502] to-stone-950',
     trimGradient: 'from-amber-300 via-yellow-200 to-amber-500',
     cardBorder: 'border-amber-400/80 hover:border-amber-300',
     cardRing: 'ring-amber-400/40',
     accentText: 'text-amber-300',
+    lightAccentText: 'text-amber-900',
     badgeBg: 'bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 text-stone-950 font-black shadow-lg shadow-amber-400/30',
     gateBadge: 'bg-amber-400/20 border-amber-400/50 text-amber-300',
     gateText: 'text-amber-300',
@@ -187,15 +212,18 @@ export const TIER_THEMES: Record<string, TierTheme> = {
     photoBorder: 'border-amber-400 ring-4 ring-amber-400/40',
     pillBorder: 'border-amber-400/60',
     canvas: {
-      headerBgStart: '#261502',
+      headerBgStart: '#451A03',
+      headerBgMid: '#261502',
       headerBgEnd: '#0C0A09',
-      trimColor: '#F59E0B',
+      trimColor: '#FCD34D',
+      trimMidColor: '#FEF08A',
       subColor: '#FDE68A',
       gateColor: '#FCD34D',
-      badgeBg: '#D97706',
-      badgeText: '#000000',
-      photoRing: '#F59E0B',
-      accent: '#78350F'
+      badgeBg: '#FBBF24',
+      badgeText: '#0C0A09',
+      photoRing: '#FBBF24',
+      accent: '#78350F',
+      cardBorder: 'rgba(251, 191, 36, 0.75)'
     }
   },
   'vip': {
@@ -208,6 +236,7 @@ export const TIER_THEMES: Record<string, TierTheme> = {
     cardBorder: 'border-amber-400/60 hover:border-amber-300',
     cardRing: 'ring-amber-400/30',
     accentText: 'text-amber-300',
+    lightAccentText: 'text-amber-900',
     badgeBg: 'bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 text-stone-950 font-black shadow-md shadow-amber-400/30',
     gateBadge: 'bg-amber-400/10 border-amber-400/40 text-amber-300',
     gateText: 'text-amber-300',
@@ -215,15 +244,18 @@ export const TIER_THEMES: Record<string, TierTheme> = {
     photoBorder: 'border-amber-400 ring-2 ring-amber-400/40',
     pillBorder: 'border-amber-500/50',
     canvas: {
-      headerBgStart: '#1C1917',
-      headerBgEnd: '#0C0A09',
-      trimColor: '#F59E0B',
+      headerBgStart: '#0C0A09',
+      headerBgMid: '#1C1917',
+      headerBgEnd: '#171717',
+      trimColor: '#FBBF24',
+      trimMidColor: '#FEF08A',
       subColor: '#FDE68A',
       gateColor: '#FCD34D',
-      badgeBg: '#D97706',
-      badgeText: '#000000',
-      photoRing: '#F59E0B',
-      accent: '#78350F'
+      badgeBg: '#FBBF24',
+      badgeText: '#0C0A09',
+      photoRing: '#FBBF24',
+      accent: '#78350F',
+      cardBorder: 'rgba(251, 191, 36, 0.6)'
     }
   },
   'classic': {
@@ -236,6 +268,7 @@ export const TIER_THEMES: Record<string, TierTheme> = {
     cardBorder: 'border-rose-500/30 hover:border-rose-400',
     cardRing: 'ring-rose-400/20',
     accentText: 'text-rose-300',
+    lightAccentText: 'text-[#881337]',
     badgeBg: 'bg-gradient-to-r from-rose-600 to-amber-600 text-white font-black shadow-md shadow-rose-600/20',
     gateBadge: 'bg-rose-400/10 border-rose-400/40 text-rose-300',
     gateText: 'text-rose-400',
@@ -244,14 +277,17 @@ export const TIER_THEMES: Record<string, TierTheme> = {
     pillBorder: 'border-rose-500/40',
     canvas: {
       headerBgStart: '#4C0519',
-      headerBgEnd: '#1C030A',
-      trimColor: '#E11D48',
+      headerBgMid: '#881337',
+      headerBgEnd: '#0C0A09',
+      trimColor: '#FB7185',
+      trimMidColor: '#FCD34D',
       subColor: '#FECDD3',
       gateColor: '#FB7185',
-      badgeBg: '#BE123C',
+      badgeBg: '#E11D48',
       badgeText: '#FFFFFF',
-      photoRing: '#E11D48',
-      accent: '#9F1239'
+      photoRing: '#FB7185',
+      accent: '#881337',
+      cardBorder: 'rgba(244, 63, 94, 0.35)'
     }
   }
 };

@@ -23,7 +23,7 @@ export function InvitationActions({
         type="button"
         onClick={handleDownloadCard}
         disabled={downloadingCard}
-        className="w-full py-3.5 px-4 bg-gradient-to-r from-rose-600 via-rose-700 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white font-extrabold rounded-2xl text-xs flex items-center justify-center gap-2 shadow-lg shadow-rose-600/25 transition-all cursor-pointer disabled:opacity-60"
+        className="w-full min-h-[46px] py-3.5 px-4 bg-gradient-to-r from-rose-600 via-rose-700 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white font-extrabold rounded-2xl text-xs flex items-center justify-center gap-2 shadow-lg shadow-rose-600/25 transition-all cursor-pointer disabled:opacity-60"
       >
         <DownloadIcon className="w-4 h-4" />
         <span>{downloadingCard ? 'Preparing Card...' : 'Save / Download Invitation Card'}</span>
@@ -32,7 +32,7 @@ export function InvitationActions({
       <button
         type="button"
         onClick={handleShareWhatsApp}
-        className="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 transition-all cursor-pointer"
+        className="w-full min-h-[44px] py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 transition-all cursor-pointer"
       >
         <Share2Icon className="w-4 h-4" />
         <span>Share Invitation on WhatsApp</span>
@@ -40,7 +40,7 @@ export function InvitationActions({
 
       <Link
         href={`/pass/${inquiryId}`}
-        className="w-full py-2.5 px-4 bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all"
+        className="w-full min-h-[44px] py-2.5 px-4 bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all"
       >
         <QrCodeIcon className="w-4 h-4 text-stone-600" />
         <span>View Gate Entry QR Pass →</span>

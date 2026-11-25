@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Image from 'next/image';
 import { defaultSectionLabels } from '../i18n/translations';
+import { SparklesIcon } from '@/components/Icons';
 
 export const sectionLabels = defaultSectionLabels;
 
@@ -101,8 +102,8 @@ export function EmptyState({
 }) {
   return (
     <div className="bg-white border border-stone-200/80 rounded-3xl p-8 sm:p-12 text-center space-y-4 shadow-xl shadow-stone-900/5">
-      <div className="w-14 h-14 bg-rose-50 text-rose-600 border border-rose-200 rounded-2xl flex items-center justify-center mx-auto text-xl font-bold shadow-xs">
-        ✦
+      <div className="w-14 h-14 bg-rose-50 text-rose-600 border border-rose-200 rounded-2xl flex items-center justify-center mx-auto shadow-xs">
+        <SparklesIcon className="w-6 h-6" />
       </div>
       <h2 className="text-xl font-bold text-stone-900 tracking-tight">
         {title}

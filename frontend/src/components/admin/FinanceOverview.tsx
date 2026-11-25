@@ -555,13 +555,14 @@ export const FinanceOverview = ({
               </button>
               <button
                 onClick={() => setActiveTab('cash')}
-                className={`px-3 py-1.5 rounded-lg whitespace-nowrap transition-all cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg whitespace-nowrap transition-all cursor-pointer inline-flex items-center gap-1.5 ${
                   activeTab === 'cash'
                     ? 'bg-amber-600 text-white font-bold'
                     : 'bg-amber-50 text-amber-800 hover:bg-amber-100'
                 }`}
               >
-                💵 Cash &amp; Team 100 ({data.methods?.cash?.count || 0})
+                <DollarSignIcon className="w-3.5 h-3.5 shrink-0" />
+                <span>Cash &amp; Team 100 ({data.methods?.cash?.count || 0})</span>
               </button>
               <button
                 onClick={() => setActiveTab('pending')}
@@ -692,7 +693,10 @@ export const FinanceOverview = ({
                                   className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-amber-50 border border-amber-300 text-amber-950 shadow-2xs whitespace-nowrap"
                                   title={item.collectorName ? `Cash collected by ${item.collectorName}` : 'Cash Payment'}
                                 >
-                                  <span className="text-amber-700">💵 CASH</span>
+                                  <span className="inline-flex items-center gap-1 text-amber-700">
+                                    <DollarSignIcon className="w-3 h-3 shrink-0" />
+                                    <span>CASH</span>
+                                  </span>
                                   {item.collectorName && (
                                     <span className="truncate max-w-[120px] font-black text-amber-900">: {item.collectorName.toUpperCase()}</span>
                                   )}
@@ -1009,7 +1013,7 @@ export const FinanceOverview = ({
                     {data.methods.cash && (
                       <tr className="hover:bg-amber-50/40">
                         <td className="py-2.5 px-3 font-bold text-amber-800 flex items-center gap-1.5">
-                          <span>💵</span>
+                          <DollarSignIcon className="w-3.5 h-3.5 shrink-0" />
                           <span>Team 100 Ambassador Cash</span>
                         </td>
                         <td className="py-2.5 px-3 text-slate-500">Physical Cash Handover &amp; Ambassador Roster Verified</td>

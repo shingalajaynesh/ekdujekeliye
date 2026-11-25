@@ -153,7 +153,6 @@ export const useWhatsAppDashboard = () => {
         const isAlreadyRunning = (res as any)?.alreadyRunning || sum.reason === 'CONCURRENCY_LOCK_ACTIVE';
         if (isAlreadyRunning) {
           toast('Queue worker is already actively processing in the background! Deliveries are in progress.', {
-            icon: '⚡',
             duration: 4000
           });
         } else {

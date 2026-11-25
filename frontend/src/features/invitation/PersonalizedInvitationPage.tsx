@@ -43,7 +43,7 @@ export function PersonalizedInvitationPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#FAF9F6] flex flex-col items-center justify-center p-4 text-stone-900">
+      <div className="min-h-dvh bg-[#FAF9F6] flex flex-col items-center justify-center p-4 text-stone-900">
         <div className="w-10 h-10 border-4 border-rose-600 border-t-transparent rounded-full animate-spin mb-4" />
         <p className="text-sm font-semibold text-stone-700">
           Loading your Personalized Invitation Card...
@@ -54,7 +54,7 @@ export function PersonalizedInvitationPage() {
 
   if (error || !submission) {
     return (
-      <div className="min-h-screen bg-[#FAF9F6] flex flex-col items-center justify-center p-4 text-stone-900">
+      <div className="min-h-dvh bg-[#FAF9F6] flex flex-col items-center justify-center p-4 text-stone-900">
         <div className="max-w-md w-full bg-white border border-stone-200 rounded-3xl p-6 sm:p-8 text-center space-y-4 shadow-xl">
           <div className="w-14 h-14 bg-rose-50 text-rose-600 border border-rose-200 rounded-2xl flex items-center justify-center mx-auto">
             <AlertTriangleIcon className="w-7 h-7" />
@@ -68,13 +68,13 @@ export function PersonalizedInvitationPage() {
           <div className="pt-2 flex flex-col sm:flex-row gap-2 justify-center">
             <Link
               href={`/login?redirect=${typeof window !== 'undefined' ? encodeURIComponent(window.location.pathname + window.location.search) : ''}`}
-              className="inline-block px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-rose-600/20"
+              className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-rose-600/20"
             >
               Sign In with WhatsApp
             </Link>
             <Link
               href="/"
-              className="inline-block px-5 py-2.5 bg-stone-100 hover:bg-stone-200 text-stone-800 rounded-xl text-xs font-bold transition-all"
+              className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 bg-stone-100 hover:bg-stone-200 text-stone-800 rounded-xl text-xs font-bold transition-all"
             >
               Return to Home
             </Link>
@@ -89,47 +89,51 @@ export function PersonalizedInvitationPage() {
     'Respected Couple';
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-stone-900 flex flex-col items-center justify-start p-3 sm:p-6 select-none print:bg-white print:text-black">
+    <div className="min-h-dvh bg-[#FAF9F6] text-stone-900 flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 pb-safe print:bg-white print:text-black">
       {/* Top Breadcrumb & Actions Bar */}
       <InvitationHeader inquiryId={inquiryId} />
 
-      {/* Main Card Container */}
-      <div className="w-full max-w-sm bg-white text-stone-900 rounded-3xl shadow-2xl overflow-hidden border border-stone-200/90 flex flex-col items-center p-4 sm:p-5 space-y-4">
-        <InvitationCardPreview
-          setCanvasRef={setCanvasRef}
-          useCanvasDirectly={useCanvasDirectly}
-          hasAdjusted={hasAdjusted}
-          canvasDataUrl={canvasDataUrl}
-          submission={submission}
-          coupleDisplayName={coupleDisplayName}
-          userOffsetX={userOffsetX}
-          setUserOffsetX={setUserOffsetX}
-          userOffsetY={userOffsetY}
-          setUserOffsetY={setUserOffsetY}
-          setHasAdjusted={setHasAdjusted}
-        />
+      {/* Main Studio Card Container: Stacked on Mobile, 2-Column Presentation Studio on Desktop */}
+      <div className="w-full max-w-md lg:max-w-4xl bg-white text-stone-900 rounded-3xl shadow-2xl overflow-hidden border border-stone-200/90 p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-start">
+        <div className="lg:col-span-5 flex flex-col items-center space-y-3 w-full">
+          <InvitationCardPreview
+            setCanvasRef={setCanvasRef}
+            useCanvasDirectly={useCanvasDirectly}
+            hasAdjusted={hasAdjusted}
+            canvasDataUrl={canvasDataUrl}
+            submission={submission}
+            coupleDisplayName={coupleDisplayName}
+            userOffsetX={userOffsetX}
+            setUserOffsetX={setUserOffsetX}
+            userOffsetY={userOffsetY}
+            setUserOffsetY={setUserOffsetY}
+            setHasAdjusted={setHasAdjusted}
+          />
+        </div>
 
-        <PhotoAdjustmentControls
-          userZoom={userZoom}
-          setUserZoom={setUserZoom}
-          userOffsetX={userOffsetX}
-          setUserOffsetX={setUserOffsetX}
-          userOffsetY={userOffsetY}
-          setUserOffsetY={setUserOffsetY}
-          setHasAdjusted={setHasAdjusted}
-          handleSaveAdjustments={handleSaveAdjustments}
-          savingAdjustments={savingAdjustments}
-          saveSuccessMessage={saveSuccessMessage}
-        />
+        <div className="lg:col-span-7 space-y-4 w-full">
+          <PhotoAdjustmentControls
+            userZoom={userZoom}
+            setUserZoom={setUserZoom}
+            userOffsetX={userOffsetX}
+            setUserOffsetX={setUserOffsetX}
+            userOffsetY={userOffsetY}
+            setUserOffsetY={setUserOffsetY}
+            setHasAdjusted={setHasAdjusted}
+            handleSaveAdjustments={handleSaveAdjustments}
+            savingAdjustments={savingAdjustments}
+            saveSuccessMessage={saveSuccessMessage}
+          />
 
-        <EventScheduleInfo submission={submission} />
+          <EventScheduleInfo submission={submission} />
 
-        <InvitationActions
-          downloadingCard={downloadingCard}
-          handleDownloadCard={handleDownloadCard}
-          handleShareWhatsApp={handleShareWhatsApp}
-          inquiryId={inquiryId}
-        />
+          <InvitationActions
+            downloadingCard={downloadingCard}
+            handleDownloadCard={handleDownloadCard}
+            handleShareWhatsApp={handleShareWhatsApp}
+            inquiryId={inquiryId}
+          />
+        </div>
       </div>
 
       <SaveInvitationModal

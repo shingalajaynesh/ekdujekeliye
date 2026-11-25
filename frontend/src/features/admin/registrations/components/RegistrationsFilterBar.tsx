@@ -196,7 +196,7 @@ export const RegistrationsFilterBar: React.FC<RegistrationsFilterBarProps> = ({
             { value: 'all', label: 'All Entries (Public + VIP + Team 100)', badge: 'ALL' },
             { value: 'regular', label: 'Public Registrations', badge: 'PUBLIC' },
             { value: 'vip', label: 'VIP Guest Passes', badge: 'VIP' },
-            { value: 'team100', label: '🌟 Team 100 Ambassador', badge: 'TEAM 100' }
+            { value: 'team100', label: 'Team 100 Ambassador', badge: 'TEAM 100' }
           ]}
         />
 

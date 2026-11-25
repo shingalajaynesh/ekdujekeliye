@@ -20,7 +20,8 @@ import {
   XIcon,
   EyeIcon,
   PhoneIcon,
-  EditIcon
+  EditIcon,
+  CheckCircleIcon
 } from '../../../components/Icons';
 import { trackingLinkApi } from '../../../services/admin/trackingLinkApi';
 import { TrackingLink, TrackingLinkStats, TrackingRegistrationItem } from '../../../types/tracking';
@@ -260,7 +261,9 @@ export function TrackingLinksPage() {
   const copyToClipboard = (text: string, label: string) => {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       navigator.clipboard.writeText(text);
-      toast.success(`${label} કૉપિ થઈ ગઈ!`, { icon: '📋' });
+      toast.success(`${label} કૉપિ થઈ ગઈ!`, {
+        icon: <CopyIcon className="w-4 h-4 text-emerald-600" />
+      });
     }
   };
 

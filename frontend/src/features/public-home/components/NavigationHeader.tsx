@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { TicketIcon, PhoneIcon, WhatsappIcon } from '../../../components/Icons';
+import { TicketIcon, PhoneIcon, WhatsappIcon, BookOpenIcon } from '../../../components/Icons';
 
 interface NavigationHeaderProps {
   mobileMenuOpen: boolean;
@@ -190,7 +190,8 @@ export function NavigationHeader({
               className="text-stone-700 hover:text-rose-600 py-1 font-bold flex items-center justify-between"
             >
               <span className="flex items-center gap-2">
-                <span>📖 'એક દૂજે કે લિયે' પુસ્તક</span>
+                <BookOpenIcon className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>&apos;એક દૂજે કે લિયે&apos; પુસ્તક</span>
               </span>
               <span className="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-bold border border-amber-300">₹199</span>
             </a>

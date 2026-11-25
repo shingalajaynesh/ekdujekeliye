@@ -10,16 +10,16 @@ interface InvitationHeaderProps {
 
 export function InvitationHeader({ inquiryId }: InvitationHeaderProps) {
   return (
-    <div className="w-full max-w-sm mb-3 flex items-center justify-between print:hidden">
+    <div className="w-full max-w-md lg:max-w-4xl mb-3 flex items-center justify-between gap-2 print:hidden">
       <Link
         href="/"
-        className="text-xs font-bold text-stone-600 hover:text-stone-900 flex items-center gap-1"
+        className="text-xs font-bold text-stone-600 hover:text-stone-900 inline-flex items-center gap-1 min-h-[38px] px-2 -ml-2 rounded-xl hover:bg-stone-100 transition-colors"
       >
         ← Home
       </Link>
       <Link
         href={`/pass/${inquiryId}`}
-        className="text-xs font-bold text-rose-700 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition-all"
+        className="text-xs font-bold text-rose-700 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-3 py-1.5 min-h-[38px] rounded-xl inline-flex items-center gap-1.5 transition-all"
       >
         <QrCodeIcon className="w-3.5 h-3.5" />
         <span>View Gate Pass</span>

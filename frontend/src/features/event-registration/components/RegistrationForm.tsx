@@ -7,7 +7,13 @@ import {
   ShieldCheckIcon,
   AlertTriangleIcon,
   TicketIcon,
-  SparklesIcon
+  SparklesIcon,
+  StarIcon,
+  LinkIcon,
+  BuildingIcon,
+  LockIcon,
+  PhoneIcon,
+  CrownIcon
 } from '../../../components/Icons';
 import { IndoorStadiumMap } from './IndoorStadiumMap';
 import { WorldRecordSealIcon } from '../../../components/WorldRecordSealIcon';
@@ -513,8 +519,8 @@ function MegaEventRegistrationForm({
       {ambassadorInfo && (
         <div className="p-4 bg-gradient-to-r from-amber-500/10 via-rose-500/10 to-amber-500/5 border border-amber-300 rounded-2xl flex items-center justify-between gap-3 shadow-xs animate-fadeIn">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-[#D4AF37] text-black font-black flex items-center justify-center text-lg shadow-sm shrink-0">
-              🌟
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-[#D4AF37] text-black font-black flex items-center justify-center shadow-sm shrink-0">
+              <StarIcon className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -537,8 +543,8 @@ function MegaEventRegistrationForm({
       {trackingLinkInfo && (
         <div className="p-4 bg-gradient-to-r from-rose-500/10 via-amber-500/10 to-rose-500/5 border border-rose-300 rounded-2xl flex items-center justify-between gap-3 shadow-xs animate-fadeIn">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-rose-600 to-amber-600 text-white font-black flex items-center justify-center text-lg shadow-sm shrink-0">
-              🔗
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-rose-600 to-amber-600 text-white font-black flex items-center justify-center shadow-sm shrink-0">
+              <LinkIcon className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -564,8 +570,8 @@ function MegaEventRegistrationForm({
 
       {isClosed ? (
         <div className="p-8 bg-stone-50 border border-stone-200 rounded-3xl text-center space-y-4 max-w-xl mx-auto shadow-sm">
-          <div className="w-14 h-14 rounded-full bg-stone-200 text-stone-700 flex items-center justify-center mx-auto text-2xl font-black">
-            {isCompleted ? '🏛️' : '🔒'}
+          <div className="w-14 h-14 rounded-full bg-stone-200 text-stone-700 flex items-center justify-center mx-auto font-black">
+            {isCompleted ? <BuildingIcon className="w-6 h-6" /> : <LockIcon className="w-6 h-6" />}
           </div>
           <h3 className="text-lg font-black text-stone-900">
             {isCompleted
@@ -730,7 +736,7 @@ function MegaEventRegistrationForm({
                           {(isTierPolicyLocked || isFull) && (
                             <div className="pl-7 mt-1">
                               <span className="text-[10px] font-extrabold text-rose-800 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md inline-flex items-center gap-1">
-                                <span>🔒</span>
+                                <LockIcon className="w-3 h-3 shrink-0" />
                                 <span>Housefull / Sold Out</span>
                               </span>
                             </div>
@@ -797,7 +803,12 @@ function MegaEventRegistrationForm({
                           }`}
                       >
                         {isTierPolicyLocked || isFull
-                          ? '🔒 Housefull / Sold Out'
+                          ? (
+                            <span className="inline-flex items-center gap-1.5">
+                              <LockIcon className="w-3.5 h-3.5" />
+                              <span>Housefull / Sold Out</span>
+                            </span>
+                          )
                           : isSelected
                             ? '✓ Selected Tier'
                             : 'Select This Tier'}
@@ -911,7 +922,7 @@ function MegaEventRegistrationForm({
               </button>
             ) : (
               <div className="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-bold flex items-center gap-1.5 flex-shrink-0">
-                <span>🔒</span>
+                <LockIcon className="w-3.5 h-3.5 shrink-0" />
                 <span>Tier Locked</span>
               </div>
             )}
@@ -1367,8 +1378,8 @@ function ClassicRegistrationForm(props: RegistrationFormProps) {
     <div className="lg:col-span-7 bg-white border border-stone-200/90 rounded-3xl p-6 md:p-8 shadow-xl space-y-6">
       {ambassadorInfo && (
         <div className="p-4 bg-gradient-to-r from-amber-500/10 via-rose-500/10 to-amber-500/5 border border-amber-300 rounded-2xl flex items-center gap-3 shadow-xs">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-[#D4AF37] text-black font-black flex items-center justify-center text-lg shadow-sm shrink-0">
-            🌟
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-[#D4AF37] text-black font-black flex items-center justify-center shadow-sm shrink-0">
+            <StarIcon className="w-5 h-5" />
           </div>
           <div>
             <span className="text-[10px] font-black uppercase tracking-wider text-amber-900 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full inline-block">
@@ -1396,8 +1407,8 @@ function ClassicRegistrationForm(props: RegistrationFormProps) {
 
       {isClosed ? (
         <div className="p-6 bg-stone-50 border border-stone-200 rounded-2xl text-center space-y-3">
-          <div className="w-12 h-12 rounded-full bg-stone-200 text-stone-700 flex items-center justify-center mx-auto text-xl font-black">
-            {isCompleted ? '🏛️' : '🔒'}
+          <div className="w-12 h-12 rounded-full bg-stone-200 text-stone-700 flex items-center justify-center mx-auto font-black">
+            {isCompleted ? <BuildingIcon className="w-5 h-5" /> : <LockIcon className="w-5 h-5" />}
           </div>
           <h3 className="text-lg font-bold text-stone-900">
             {isCompleted ? 'Event Concluded / કાર્યક્રમ સંપન્ન થયો' : 'Registration Closed / Housefull'}
@@ -1625,8 +1636,9 @@ function ClassicRegistrationForm(props: RegistrationFormProps) {
               <h3 className="text-base sm:text-lg font-black text-stone-900 truncate">
                 {husbandName} &amp; {wifeName} {surname}
               </h3>
-              <p className="text-xs text-stone-600 font-semibold mt-0.5">
-                📱 {phoneNumber}
+              <p className="text-xs text-stone-600 font-semibold mt-0.5 inline-flex items-center gap-1">
+                <PhoneIcon className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                <span>{phoneNumber}</span>
               </p>
             </div>
             <button
@@ -1668,11 +1680,12 @@ function ClassicRegistrationForm(props: RegistrationFormProps) {
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-2.5">
-                      <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${isPureLove
+                      <span className={`inline-flex items-center gap-1 text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${isPureLove
                           ? 'bg-amber-100 text-amber-900 border border-amber-300'
                           : 'bg-rose-100 text-rose-800 border border-rose-200'
                         }`}>
-                        {isPureLove ? '💎 Premium Couple Pass' : '✨ Classic Couple Pass'}
+                        {isPureLove ? <CrownIcon className="w-3 h-3" /> : <SparklesIcon className="w-3 h-3" />}
+                        <span>{isPureLove ? 'Premium Couple Pass' : 'Classic Couple Pass'}</span>
                       </span>
                       <div className={`w-5 h-5 rounded-full border flex items-center justify-center text-xs font-black ${isSelected ? 'bg-rose-600 border-rose-600 text-white' : 'border-stone-300 text-transparent'
                         }`}>
@@ -1697,7 +1710,7 @@ function ClassicRegistrationForm(props: RegistrationFormProps) {
                       {isPureLove ? (
                         <>
                           <li className="flex items-start gap-1.5 font-bold text-amber-950">
-                            <span className="text-amber-600 flex-shrink-0">★</span>
+                            <StarIcon className="w-3.5 h-3.5 text-amber-600 flex-shrink-0 mt-0.5" />
                             <span>Near-Stage Priority Seating (સ્ટેજની નજીક પ્રાયોરિટી બેઠક)</span>
                           </li>
                           <li className="text-[11px] text-amber-900 bg-amber-100/70 p-2 rounded-xl font-medium leading-relaxed border border-amber-300/80">

@@ -25,7 +25,9 @@ import {
   ExternalLinkIcon,
   TagIcon,
   TrendingUpIcon,
-  Share2Icon
+  Share2Icon,
+  DollarSignIcon,
+  AlertTriangleIcon
 } from '../../../components/Icons';
 import { formatToDDMMYYYY } from '../../../utils/dateFormat';
 import toast from 'react-hot-toast';
@@ -903,8 +905,9 @@ export const Team100Page: React.FC = () => {
                   <span className="text-[11px] text-slate-600 font-mono font-bold block">
                     Phone: {selectedMemberForLinks.phone} &bull; Code: {selectedMemberForLinks.referralCode}
                   </span>
-                  <span className="text-[10px] text-emerald-800 font-bold block mt-1">
-                    💵 Amount Collector: <strong>{selectedMemberForLinks.name}</strong> (Registrations via these links mark as confirmed Cash collected by {selectedMemberForLinks.name})
+                  <span className="text-[10px] text-emerald-800 font-bold flex items-center gap-1 mt-1">
+                    <DollarSignIcon className="w-3 h-3 text-emerald-700 shrink-0" />
+                    <span>Amount Collector: <strong>{selectedMemberForLinks.name}</strong> (Registrations via these links mark as confirmed Cash collected by {selectedMemberForLinks.name})</span>
                   </span>
                 </div>
                 <span className="text-[10px] font-black text-rose-800 bg-rose-100 px-2.5 py-0.5 rounded-full border border-rose-200">
@@ -1086,7 +1089,8 @@ export const Team100Page: React.FC = () => {
                             onClick={() => handleToggleTierInModal(canonical.tierId)}
                             className="w-full py-1.5 px-3 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-lg text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1"
                           >
-                            <span>⚠️ Link is currently disabled. Click to Turn ON &rarr;</span>
+                            <AlertTriangleIcon className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                            <span>Link is currently disabled. Click to Turn ON &rarr;</span>
                           </button>
                         )}
                       </div>
@@ -1525,7 +1529,7 @@ export const Team100Page: React.FC = () => {
                             </span>
                             <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded border bg-amber-50 border-amber-300 text-amber-950 block text-center whitespace-nowrap shadow-2xs">
                               {c.paymentProvider === 'cash' || c.paymentProvider === 'manual' || (c.paymentProvider === 'razorpay' && !c.promoCode?.startsWith('pay_'))
-                                ? `💵 CASH: ${selectedMemberForCouples.name.toUpperCase()}`
+                                ? `CASH: ${selectedMemberForCouples.name.toUpperCase()}`
                                 : c.paymentProvider.toUpperCase()}
                             </span>
                           </div>

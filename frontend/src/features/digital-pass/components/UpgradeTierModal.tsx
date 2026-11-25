@@ -146,7 +146,7 @@ export function UpgradeTierModal({
               throw new Error(verifyData.error || 'Payment recorded but upgrade verification failed.');
             }
 
-            toast.success(`🎉 Upgraded to ${selectedTier.name}! Updating pass...`, { id: 'upgrade-verify', duration: 4000 });
+            toast.success(`Upgraded to ${selectedTier.name}! Updating pass...`, { id: 'upgrade-verify', duration: 4000 });
             onUpgradeSuccess();
             onClose();
           } catch (verifyErr: unknown) {

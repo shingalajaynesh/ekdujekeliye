@@ -38,7 +38,7 @@ function VipEntryContent() {
   const categoryBadgeLabel = getCategoryBadgeLabel();
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-stone-900 font-sans flex flex-col justify-between selection:bg-rose-500/20 selection:text-rose-900 relative overflow-x-hidden">
+    <div className="min-h-dvh bg-[#FAF9F6] text-stone-900 font-sans flex flex-col justify-between selection:bg-rose-500/20 selection:text-rose-900 relative overflow-x-clip">
       {/* Subtle Warm Luxury Ambient Glows */}
       <div
         className="fixed inset-0 pointer-events-none z-0 opacity-70"
@@ -149,7 +149,7 @@ export function VipEntryPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#FAF9F6] flex items-center justify-center">
+        <div className="min-h-dvh bg-[#FAF9F6] flex items-center justify-center">
           <div className="w-10 h-10 border-3 border-rose-600 border-t-transparent rounded-full animate-spin" />
         </div>
       }

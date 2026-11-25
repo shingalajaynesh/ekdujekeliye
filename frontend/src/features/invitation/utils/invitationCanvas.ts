@@ -1,6 +1,7 @@
 import { SubmissionData } from '../types';
 import { formatToDDMMYYYY } from '@/utils/dateFormat';
 import { API_BASE_URL } from '../../../config';
+import { loadCorsSafeImageForCanvas } from '../../../utils/canvasMediaDownload';
 
 /**
  * Draw Gold CPL Number on Card Canvas
@@ -41,7 +42,7 @@ export const drawTextDetails = (ctx: CanvasRenderingContext2D, sub: SubmissionDa
 /**
  * Render procedural fallback card with smooth fit & zoom/pan controls
  */
-export const drawProceduralCard = (
+export const drawProceduralCard = async (
   canvas: HTMLCanvasElement,
   ctx: CanvasRenderingContext2D,
   sub: SubmissionData,
@@ -76,18 +77,22 @@ export const drawProceduralCard = (
     ctx.fillText(`Date: ${eventDateStr} • Surat`, canvas.width / 2, 102);
   }
 
-  const coupleImg = new Image();
   const photoPath = sub.couplePhoto || '/sample_couple.png';
   const coupleImgSrc =
-    photoPath.startsWith('data:') || photoPath.startsWith('http')
+    photoPath.startsWith('data:') || photoPath.startsWith('blob:') || photoPath.startsWith('http')
       ? photoPath
       : photoPath.startsWith('/')
         ? photoPath
         : `${API_BASE_URL}${photoPath}`;
 
-  if (coupleImgSrc.startsWith('http')) coupleImg.crossOrigin = 'anonymous';
-
-  coupleImg.onload = () => {
+  let loaded: Awaited<ReturnType<typeof loadCorsSafeImageForCanvas>> | null = null;
+  try {
+    try {
+      loaded = await loadCorsSafeImageForCanvas(coupleImgSrc);
+    } catch {
+      loaded = await loadCorsSafeImageForCanvas('/sample_couple.png');
+    }
+    const coupleImg = loaded.img;
     const cX = canvas.width / 2;
     const cY = 330;
     const radius = 175;
@@ -124,26 +129,23 @@ export const drawProceduralCard = (
     ctx.beginPath();
     ctx.arc(cX, cY, radius, 0, Math.PI * 2);
     ctx.stroke();
+  } catch {
+    // Photo unavailable; proceed with text details on clean background
+  } finally {
+    loaded?.cleanup();
+  }
 
-    drawTextDetails(ctx, sub);
+  drawTextDetails(ctx, sub);
 
+  try {
+    onComplete(canvas.toDataURL('image/jpeg', 0.94), false);
+  } catch {
     try {
       onComplete(canvas.toDataURL('image/png'), false);
     } catch {
       onComplete(undefined, true);
     }
-  };
-
-  coupleImg.onerror = () => {
-    drawTextDetails(ctx, sub);
-    try {
-      onComplete(canvas.toDataURL('image/png'), false);
-    } catch {
-      onComplete(undefined, true);
-    }
-  };
-
-  coupleImg.src = coupleImgSrc;
+  }
 };
 
 export const CIRCULAR_TEMPLATE_25OCT_URL =
@@ -165,32 +167,16 @@ export function getCachedImage(src: string): Promise<HTMLImageElement> {
     return pendingLoads.get(src)!;
   }
 
-  const promise = new Promise<HTMLImageElement>((resolve, reject) => {
-    const img = new Image();
-    if (src.startsWith('http')) {
-      img.crossOrigin = 'anonymous';
-    }
-
-    let retried = false;
-    img.onload = () => {
+  const promise = loadCorsSafeImageForCanvas(src)
+    .then(({ img }) => {
       imageElementCache.set(src, img);
       pendingLoads.delete(src);
-      resolve(img);
-    };
-
-    img.onerror = () => {
-      if (!retried && src.startsWith('http')) {
-        retried = true;
-        img.removeAttribute('crossOrigin');
-        img.src = src + (src.includes('?') ? '&' : '?') + 'nocache=' + Date.now();
-      } else {
-        pendingLoads.delete(src);
-        reject(new Error(`Failed to load image: ${src}`));
-      }
-    };
-
-    img.src = src;
-  });
+      return img;
+    })
+    .catch((err) => {
+      pendingLoads.delete(src);
+      throw err;
+    });
 
   pendingLoads.set(src, promise);
   return promise;
@@ -349,12 +335,22 @@ export const renderInvitationCard = async (
     // 3. Draw CPL Number / Inquiry ID in gold
     drawTextDetails(ctx, sub);
 
-    // 4. Complete render
+    // 4. Complete render with exportable data URL
+    let exportedUrl: string | undefined;
+    try {
+      exportedUrl = canvas.toDataURL('image/jpeg', 0.94);
+    } catch {
+      try {
+        exportedUrl = canvas.toDataURL('image/png');
+      } catch {
+        exportedUrl = undefined;
+      }
+    }
     if (onComplete) {
-      onComplete(undefined, true);
+      onComplete(exportedUrl, true);
     }
   } catch (err) {
     console.warn('[renderInvitationCard] Failed to render with images, using procedural fallback:', err);
-    drawProceduralCard(canvas, ctx, sub, userZoom, userOffsetY, userOffsetX, onComplete || (() => {}));
+    await drawProceduralCard(canvas, ctx, sub, userZoom, userOffsetY, userOffsetX, onComplete || (() => {}));
   }
 };

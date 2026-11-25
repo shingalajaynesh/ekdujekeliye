@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { CalendarIcon, MapPinIcon, HeartIcon, SparklesIcon, PartyPopperIcon } from './Icons';
 
 interface GuinnessCountdownTimerProps {
   variant?: 'hero' | 'event-page' | 'card' | 'compact';
@@ -119,8 +120,9 @@ function GuinnessCountdownTimerBase({
               </span>
             </div>
 
-            <div className="text-[11px] sm:text-xs font-bold text-rose-900 bg-white/90 border border-rose-200 px-3 py-1 rounded-full shadow-2xs">
-              🗓️ 25 ઑક્ટોબર 2026 &bull; બપોરે 1:30 વાગ્યે
+            <div className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold text-rose-900 bg-white/90 border border-rose-200 px-3 py-1 rounded-full shadow-2xs">
+              <CalendarIcon className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+              <span>25 ઑક્ટોબર 2026 &bull; બપોરે 1:30 વાગ્યે</span>
             </div>
           </div>
 
@@ -128,7 +130,7 @@ function GuinnessCountdownTimerBase({
           <div className="space-y-1">
             <h2 className="text-xl sm:text-2xl md:text-3xl font-black text-stone-900 tracking-tight flex items-center gap-2 flex-wrap">
               <span>પ્રેમ અને વિશ્વાસના મહા-મિલન માટે બાકી સમય</span>
-              <span className="text-rose-600 inline-block animate-heartbeat">❤️</span>
+              <HeartIcon className="w-5 h-5 sm:w-6 sm:h-6 text-rose-600 inline-block animate-heartbeat shrink-0" />
             </h2>
             <p className="text-xs sm:text-sm text-stone-600 leading-relaxed font-medium">
               વિશ્વ રેકોર્ડ ઐતિહાસિક સેમિનારમાં જોડાવા માટે આપનું મનપસંદ સીટિંગ ટિયર પસંદ કરીને પાસ સુનિશ્ચિત કરો.
@@ -137,8 +139,9 @@ function GuinnessCountdownTimerBase({
 
           {/* Live Countdown Display */}
           {timeLeft.isComplete ? (
-            <div className="p-4 rounded-2xl bg-rose-600 text-white text-center font-bold text-sm sm:text-base shadow-md">
-              🎉 ઐતિહાસિક દિવસ આવી ગયો છે! આજે બપોરે 1:30 વાગ્યે &bull; પંડિત દીનદયાળ ઉપાધ્યાય ઇન્ડોર સ્ટેડિયમ, અઠવાલાઇન્સ, સુરત
+            <div className="p-4 rounded-2xl bg-rose-600 text-white text-center font-bold text-sm sm:text-base shadow-md inline-flex items-center justify-center gap-2 w-full">
+              <PartyPopperIcon className="w-5 h-5 shrink-0" />
+              <span>ઐતિહાસિક દિવસ આવી ગયો છે! આજે બપોરે 1:30 વાગ્યે &bull; પંડિત દીનદયાળ ઉપાધ્યાય ઇન્ડોર સ્ટેડિયમ, અઠવાલાઇન્સ, સુરત</span>
             </div>
           ) : (
             <div className="grid grid-cols-4 gap-2 sm:gap-4 md:gap-6 pt-1">
@@ -200,11 +203,12 @@ function GuinnessCountdownTimerBase({
           {/* Footer Venue Strip */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-rose-100 text-[11px] sm:text-xs text-stone-600 font-semibold">
             <span className="flex items-center gap-1.5">
-              <span className="text-rose-600">📍</span>
+              <MapPinIcon className="w-3.5 h-3.5 text-rose-600 shrink-0" />
               <span>પંડિત દીનદયાળ ઉપાધ્યાય ઇન્ડોર સ્ટેડિયમ, અઠવાલાઇન્સ, સુરત</span>
             </span>
             <span className="text-rose-800 font-bold flex items-center gap-1">
-              <span>✨ પાસ સિલેક્શન માટે નીચે સ્ક્રોલ કરો</span>
+              <SparklesIcon className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+              <span>પાસ સિલેક્શન માટે નીચે સ્ક્રોલ કરો</span>
               <span>&darr;</span>
             </span>
           </div>
@@ -247,8 +251,9 @@ function GuinnessCountdownTimerBase({
 
           {/* Counter Tiles Grid */}
           {timeLeft.isComplete ? (
-            <div className="p-3 rounded-xl bg-rose-600 text-white text-center font-bold text-xs sm:text-sm shadow-xs">
-              🎉 ઐતિહાસિક દિવસ શરૂ થઈ ગયો છે! (આજે 1:30 PM &bull; સુરત)
+            <div className="p-3 rounded-xl bg-rose-600 text-white text-center font-bold text-xs sm:text-sm shadow-xs inline-flex items-center justify-center gap-1.5 w-full">
+              <PartyPopperIcon className="w-4 h-4 shrink-0" />
+              <span>ઐતિહાસિક દિવસ શરૂ થઈ ગયો છે! (આજે 1:30 PM &bull; સુરત)</span>
             </div>
           ) : (
             <div className="grid grid-cols-4 gap-2 sm:gap-3">

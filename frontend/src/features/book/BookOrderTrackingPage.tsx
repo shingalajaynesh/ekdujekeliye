@@ -15,7 +15,8 @@ import {
   PhoneIcon,
   WhatsappIcon,
   ClockIcon,
-  AlertTriangleIcon
+  AlertTriangleIcon,
+  LockIcon
 } from '../../components/Icons';
 
 export const BookOrderTrackingPage: React.FC = () => {
@@ -354,7 +355,10 @@ export const BookOrderTrackingPage: React.FC = () => {
                     )}
                   </button>
                   <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-stone-500 font-medium">
-                    <span>🔒 100% સુરક્ષિત Razorpay Checkout</span>
+                    <span className="inline-flex items-center gap-1">
+                      <LockIcon className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>100% સુરક્ષિત Razorpay Checkout</span>
+                    </span>
                     <span>&bull;</span>
                     <span>UPI, GPay, PhonePe, Paytm, Cards, NetBanking</span>
                   </div>

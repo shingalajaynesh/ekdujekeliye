@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { CopyIcon, ExternalLinkIcon, TrashIcon } from '@/components/Icons';
+import { CopyIcon, ExternalLinkIcon, TrashIcon, StarIcon } from '@/components/Icons';
 import { getOptimizedPhotoUrl } from '@/utils/mediaPresets';
 import { formatToDDMMYYYY } from '@/utils/dateFormat';
 import { FeedbackItem } from '@/types/feedback';
@@ -92,11 +92,17 @@ export function FeedbackTable({
                     {fb.isSubmitted ? (
                       <div className="space-y-0.5">
                         <div className="flex items-center gap-1 font-bold text-slate-800">
-                          <span className="text-amber-500 font-black">{fb.overallRating || 5}★</span>
+                          <span className="inline-flex items-center gap-0.5 text-amber-500 font-black">
+                            <span>{fb.overallRating || 5}</span>
+                            <StarIcon className="w-3 h-3 fill-amber-400" />
+                          </span>
                           <span className="text-[10px] text-slate-500 font-normal">Overall</span>
                         </div>
                         <div className="flex items-center gap-1 text-[11px] text-slate-500">
-                          <span className="text-rose-700 font-bold">{fb.venueRating || 5}★</span>
+                          <span className="inline-flex items-center gap-0.5 text-rose-700 font-bold">
+                            <span>{fb.venueRating || 5}</span>
+                            <StarIcon className="w-3 h-3 fill-rose-500 text-rose-600" />
+                          </span>
                           <span className="text-[10px] text-slate-400">Venue</span>
                         </div>
                       </div>
@@ -259,11 +265,13 @@ export function FeedbackTable({
               <div className="flex items-center gap-2 flex-wrap text-xs">
                 {fb.isSubmitted ? (
                   <>
-                    <span className="px-2 py-0.5 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 font-black flex items-center gap-1">
-                      <span className="text-amber-500">★</span> {fb.overallRating || 5}/5 Overall
+                    <span className="px-2 py-0.5 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 font-black inline-flex items-center gap-1">
+                      <StarIcon className="w-3 h-3 text-amber-500 fill-amber-400" />
+                      <span>{fb.overallRating || 5}/5 Overall</span>
                     </span>
-                    <span className="px-2 py-0.5 rounded-lg bg-rose-50 text-rose-900 border border-rose-200 font-bold flex items-center gap-1">
-                      Venue {fb.venueRating || 5}★
+                    <span className="px-2 py-0.5 rounded-lg bg-rose-50 text-rose-900 border border-rose-200 font-bold inline-flex items-center gap-1">
+                      <span>Venue {fb.venueRating || 5}</span>
+                      <StarIcon className="w-3 h-3 text-rose-600 fill-rose-500" />
                     </span>
                     {conn && (
                       <span className="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-900 border border-indigo-200 font-bold truncate max-w-[180px]">

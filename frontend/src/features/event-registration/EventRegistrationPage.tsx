@@ -12,6 +12,7 @@ import { PaymentSuccessView } from './components/PaymentSuccessView';
 import { PaymentPendingView } from './components/PaymentPendingView';
 import { GuinnessCountdownTimer } from '../../components/GuinnessCountdownTimer';
 import { ManishVoicePlayer } from '../public-home/components/ManishVoicePlayer';
+import { BuildingIcon, AlertTriangleIcon } from '../../components/Icons';
 
 export function EventRegistrationPage() {
   const {
@@ -154,7 +155,7 @@ export function EventRegistrationPage() {
         {isEventCompleted && paymentStatus !== 'success' && paymentStatus !== 'early_received' && (
           <div className="mb-6 p-6 sm:p-8 bg-amber-50 border-2 border-amber-300 rounded-3xl text-center space-y-3 shadow-sm">
             <div className="inline-flex items-center gap-2 px-3 py-1 bg-amber-100 text-amber-800 text-xs font-bold rounded-full uppercase tracking-wider">
-              <span>🏛️</span>
+              <BuildingIcon className="w-3.5 h-3.5 shrink-0" />
               <span>Event Concluded / કાર્યક્રમ સંપન્ન થયો</span>
             </div>
             <h2 className="text-xl sm:text-2xl font-black text-stone-900">
@@ -220,8 +221,8 @@ export function EventRegistrationPage() {
           paymentStatus !== 'early_received' && (
             isAmbassadorInactiveOrDeleted ? (
               <div className="max-w-2xl mx-auto my-8 p-8 bg-amber-50 border-2 border-amber-300 rounded-3xl shadow-sm text-center space-y-4">
-                <div className="w-16 h-16 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center mx-auto text-2xl font-black">
-                  ⚠️
+                <div className="w-16 h-16 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center mx-auto font-black">
+                  <AlertTriangleIcon className="w-8 h-8" />
                 </div>
                 <h3 className="text-xl font-black text-amber-950">
                   Ambassador Link Inactive or Deleted

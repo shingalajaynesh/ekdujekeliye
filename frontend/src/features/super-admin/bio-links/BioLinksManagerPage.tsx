@@ -23,6 +23,7 @@ import {
   MessageCircleIcon,
   VideoIcon,
   AwardIcon,
+  StarIcon,
   EditIcon,
   EyeIcon
 } from '../../../components/Icons';
@@ -548,7 +549,14 @@ export function BioLinksManagerPage() {
                             }`}
                             title="Toggle Highlight / Glow"
                           >
-                            {link.isHighlighted ? '★ Featured' : 'Normal'}
+                            {link.isHighlighted ? (
+                              <span className="inline-flex items-center gap-1">
+                                <StarIcon className="w-2.5 h-2.5 fill-current" />
+                                <span>Featured</span>
+                              </span>
+                            ) : (
+                              'Normal'
+                            )}
                           </button>
 
                           {/* Edit inline toggle */}

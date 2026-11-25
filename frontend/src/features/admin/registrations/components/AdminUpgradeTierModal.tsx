@@ -10,7 +10,8 @@ import {
   CheckIcon,
   UsersIcon,
   CopyIcon,
-  ShieldCheckIcon
+  ShieldCheckIcon,
+  AlertTriangleIcon
 } from '../../../../components/Icons';
 import { openRazorpayModal } from '../../../../components/RazorpayModal';
 import { formatToDDMMYYYY } from '../../../../utils/dateFormat';
@@ -385,7 +386,7 @@ export const AdminUpgradeTierModal: React.FC<AdminUpgradeTierModalProps> = ({
           {optionsData?.hasTierCodeMismatch && (
             <div className="p-4 bg-amber-500/10 border-2 border-amber-500/40 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
               <div className="flex items-start gap-2.5">
-                <span className="text-xl">⚠️</span>
+                <AlertTriangleIcon className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <h4 className="font-black text-amber-950 text-xs">Registration Code Mismatch Detected</h4>

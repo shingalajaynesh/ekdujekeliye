@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
-import { MapPinIcon } from '../../../components/Icons';
+import { MapPinIcon, LockIcon } from '../../../components/Icons';
 
 export interface RegistrationZone {
   id: string;
@@ -248,8 +248,13 @@ export function IndoorStadiumMap({
               <span className="text-xs sm:text-sm font-black text-stone-900 truncate">
                 {displayZone?.name || displayConfig.defaultName}
               </span>
-              <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${!displayZone ? 'bg-stone-100 text-stone-500 border-stone-200' : (!isAmbassador && (displayTierKey === 'heartbeat' || displayTierKey === 'warm-hug') ? 'bg-rose-50 text-rose-800 border-rose-200' : `${displayConfig.badgeBg} ${displayConfig.badgeText} ${displayConfig.badgeBorder}`)}`}>
-                {!displayZone ? '🔒 Not Available in this Link' : (!isAmbassador && (displayTierKey === 'heartbeat' || displayTierKey === 'warm-hug') ? '🔒 Housefull / Sold Out' : (displayZone?.badge || displayConfig.defaultBadge))}
+              <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded border ${!displayZone ? 'bg-stone-100 text-stone-500 border-stone-200' : (!isAmbassador && (displayTierKey === 'heartbeat' || displayTierKey === 'warm-hug') ? 'bg-rose-50 text-rose-800 border-rose-200' : `${displayConfig.badgeBg} ${displayConfig.badgeText} ${displayConfig.badgeBorder}`)}`}>
+                {(!displayZone || (!isAmbassador && (displayTierKey === 'heartbeat' || displayTierKey === 'warm-hug'))) && (
+                  <LockIcon className="w-2.5 h-2.5 shrink-0" />
+                )}
+                <span>
+                  {!displayZone ? 'Not Available in this Link' : (!isAmbassador && (displayTierKey === 'heartbeat' || displayTierKey === 'warm-hug') ? 'Housefull / Sold Out' : (displayZone?.badge || displayConfig.defaultBadge))}
+                </span>
               </span>
             </div>
             <div className="text-[11px] text-stone-600 font-bold">

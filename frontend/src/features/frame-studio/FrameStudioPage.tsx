@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
+import { SparklesIcon, ImageIcon, PackageCheckIcon, Trash2Icon, InfoIcon } from '@/components/Icons';
 import { FramePreset, PhotoItem, BatchExportProgress, ExportFormat, CutoutMode } from './types';
 import {
   DEFAULT_FRAME_PRESETS,
@@ -83,7 +84,9 @@ export function FrameStudioPage() {
     });
     setPhotos([]);
     setActivePhotoIndex(0);
-    toast('બધા ફોટા સાફ કરવામાં આવ્યા (All photos cleared)', { icon: '🧹' });
+    toast('બધા ફોટા સાફ કરવામાં આવ્યા (All photos cleared)', {
+      icon: <Trash2Icon className="w-4 h-4 text-stone-700" />
+    });
   }, [photos]);
 
   // Handle removing a single photo
@@ -149,7 +152,7 @@ export function FrameStudioPage() {
     );
     toast.success(
       `આ સેટિંગ્સ બધા ${photos.length} ફોટા પર લાગુ થઈ ગઈ! (Applied alignment to all ${photos.length} photos)`,
-      { icon: '✨' }
+      { icon: <SparklesIcon className="w-4 h-4 text-amber-500" /> }
     );
   }, [activePhoto, photos.length]);
 
@@ -157,7 +160,9 @@ export function FrameStudioPage() {
   const handleCustomFrameUpload = useCallback((customFrame: FramePreset) => {
     setFramePresets((prev) => [customFrame, ...prev]);
     setActiveFrame(customFrame);
-    toast.success(`કસ્ટમ ફ્રેમ અપલોડ થઈ: ${customFrame.name}`, { icon: '🖼️' });
+    toast.success(`કસ્ટમ ફ્રેમ અપલોડ થઈ: ${customFrame.name}`, {
+      icon: <ImageIcon className="w-4 h-4 text-rose-600" />
+    });
   }, []);
 
   // Handle cutout mode toggle
@@ -213,11 +218,15 @@ export function FrameStudioPage() {
 
       const zipName = `ekdujekeliye_framed_${photos.length}_photos_${Date.now()}.zip`;
       triggerBlobDownload(zipBlob, zipName);
-      toast.success(`ઝીપ ફાઇલ તૈયાર થઈ: ${zipName}`, { icon: '📦' });
+      toast.success(`ઝીપ ફાઇલ તૈયાર થઈ: ${zipName}`, {
+        icon: <PackageCheckIcon className="w-4 h-4 text-emerald-600" />
+      });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Error';
       if (msg.includes('cancelled')) {
-        toast('એક્સપોર્ટ રદ કરવામાં આવ્યો (Export cancelled)', { icon: 'ℹ️' });
+        toast('એક્સપોર્ટ રદ કરવામાં આવ્યો (Export cancelled)', {
+          icon: <InfoIcon className="w-4 h-4 text-sky-600" />
+        });
       } else {
         console.error('Batch export error:', err);
         toast.error('ઝીપ બનાવવામાં ભૂલ આવી: ' + msg);

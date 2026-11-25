@@ -9,7 +9,8 @@ import {
   PhoneIcon,
   WhatsappIcon,
   SparklesIcon,
-  QrCodeIcon
+  QrCodeIcon,
+  ZapIcon
 } from '../../../components/Icons';
 import { formatToDDMMYYYY } from '../../../utils/dateFormat';
 import { compressImage } from '@/features/event-registration/utils/imageCompression';
@@ -357,8 +358,9 @@ https://www.ekdujekeliye.in/invitation/${submission.inquiryId}
                   Couple Photo
                 </span>
                 {compressingPhoto && (
-                  <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold animate-pulse">
-                    ⚡ Optimizing Photo...
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold animate-pulse">
+                    <ZapIcon className="w-3 h-3 shrink-0" />
+                    <span>Optimizing Photo...</span>
                   </span>
                 )}
                 {!compressingPhoto && photoFile && (
