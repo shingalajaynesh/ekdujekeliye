@@ -53,6 +53,7 @@ export interface ServerGateStats {
   remaining: number;
   duplicateScans: number;
   activeDeviceCount?: number;
+  qrKeyFingerprint?: string;
   refreshedAt?: string;
 }
 

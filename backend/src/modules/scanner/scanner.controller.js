@@ -357,6 +357,10 @@ export async function getEventLiveAttendanceStats(eventId) {
   ]);
 
   const remaining = Math.max(0, totalConfirmed - presentCount);
+  const pubKeyInfo = qrPassService.getPublicKeyInfo();
+  const qrKeyFingerprint = pubKeyInfo?.publicKeySpkiBase64
+    ? crypto.createHash('sha256').update(pubKeyInfo.publicKeySpkiBase64).digest('hex').slice(0, 16)
+    : '';
 
   const stats = {
     eventId,
@@ -366,6 +370,7 @@ export async function getEventLiveAttendanceStats(eventId) {
     duplicateScans,
     conflictScans,
     activeDeviceCount: Math.max(1, activeDevices.length),
+    qrKeyFingerprint,
     refreshedAt: new Date().toISOString()
   };
 
@@ -1004,9 +1009,9 @@ export async function prepareOfflineEvent(req, res) {
     // Fetch compact revocation list for this event (passIds that are revoked)
     const revokedPasses = await Pass.find({ eventId: { $in: validOfflineEventIds }, status: 'REVOKED' }).select('passId version').lean();
 
-    // Fetch active passes with lightweight attendee roster for offline visual verification
+    // Fetch active passes with lightweight attendee roster and one-way SHA-256 token digests for offline verification
     const activePasses = await Pass.find({ eventId: { $in: validOfflineEventIds }, status: 'ACTIVE' })
-      .select('passId inquiryId registrationId')
+      .select('passId inquiryId registrationId qrToken')
       .populate({
         path: 'registrationId',
         select: 'husbandName wifeName surname couplePhoto isVip vipCategory freeSeatType tags zoneId zoneName gate phoneNumber r2Media mediaProvider'
@@ -1018,9 +1023,13 @@ export async function prepareOfflineEvent(req, res) {
       const reg = p.registrationId;
       const tierCode = extractTierCode(reg, p, p.inquiryId, event);
       const resolvedGate = resolveAssignedGateForTier(tierCode, reg?.gate, event, reg?.zoneId, reg?.zoneName) || null;
+      const tokenHash = p.qrToken
+        ? crypto.createHash('sha256').update(String(p.qrToken).trim()).digest('hex')
+        : null;
       roster[p.passId] = {
         passId: p.passId,
         inquiryId: p.inquiryId,
+        tokenHash,
         coupleName: reg ? `${reg.husbandName || ''} & ${reg.wifeName || ''} ${reg.surname || ''}`.trim() : 'Registered Couple',
         couplePhoto: resolveScannerCouplePhoto(reg),
         isVip: Boolean(reg?.isVip),
@@ -1038,6 +1047,7 @@ export async function prepareOfflineEvent(req, res) {
     return res.json({
       success: true,
       eventId: event.id,
+      validEventIds: validOfflineEventIds,
       eventName: event.name,
       eventDate: event.date,
       eventTime: event.time || '8:30 PM',
@@ -1084,7 +1094,8 @@ export async function handleOfflineSync(req, res) {
       eventId,
       canonicalEventId,
       activeEvent?.slug,
-      activeEvent?.date
+      activeEvent?.date,
+      ...getDateVariants(activeEvent?.date)
     ].filter(Boolean)));
 
     // Process scans in chronological device order
@@ -1110,13 +1121,10 @@ export async function handleOfflineSync(req, res) {
         continue;
       }
 
-      // Verify QR signature independently on server
+      // Verify QR signature independently on server (or match server-issued pass token across ephemeral key rotations)
       let verifyResult = qrPassService.verifyPassToken(qrToken);
-      if (!verifyResult.valid) {
-        const dbPass = await Pass.findOne({
-          qrToken,
-          eventId: { $in: validEventIds }
-        });
+      if (!verifyResult.valid && qrToken) {
+        const dbPass = await Pass.findOne({ qrToken: String(qrToken).trim() });
         if (dbPass) {
           verifyResult = {
             valid: true,

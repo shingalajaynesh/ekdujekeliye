@@ -165,7 +165,7 @@ export function useScanProcessor({
     const data = await res.json().catch(() => ({ error: 'Invalid server response' }));
 
     if (!res.ok) {
-      if (res.status >= 500 && preparedEvent?.publicKey?.publicKeySpkiBase64) {
+      if (res.status >= 500 && (preparedEvent?.publicKey?.publicKeySpkiBase64 || preparedEvent?.roster)) {
         throw new Error(`Server returned ${res.status}`);
       }
       playScanFeedback('INVALID');
@@ -348,7 +348,7 @@ export function useScanProcessor({
   }, [activeEventId, currentProgram?.name, deviceId, fetchServerStats, recordAdmittedPass, setServerStats]);
 
   const processOfflineScan = useCallback(async (qrToken: string, existingScanLocalId?: string) => {
-    if (!preparedEvent || !preparedEvent.publicKey?.publicKeySpkiBase64) {
+    if (!preparedEvent || (!preparedEvent.publicKey?.publicKeySpkiBase64 && !preparedEvent.roster)) {
       playScanFeedback('INVALID');
       setLatestResult({
         type: 'INVALID_SIGNATURE',
@@ -361,7 +361,11 @@ export function useScanProcessor({
       return;
     }
 
-    const verifyResult = await verifyQrTokenOffline(qrToken, preparedEvent.publicKey.publicKeySpkiBase64);
+    const verifyResult = await verifyQrTokenOffline(
+      qrToken,
+      preparedEvent.publicKey?.publicKeySpkiBase64 || '',
+      preparedEvent.roster
+    );
     if (!verifyResult.valid || !verifyResult.payload) {
       playScanFeedback('INVALID');
       const isCryptoUnavailable = verifyResult.error === 'CRYPTO_UNAVAILABLE';
@@ -378,7 +382,10 @@ export function useScanProcessor({
 
     const payload = verifyResult.payload;
 
-    if (payload.eventId !== activeEventId) {
+    const allowedOfflineEventIds = preparedEvent.validEventIds?.length
+      ? preparedEvent.validEventIds
+      : [activeEventId];
+    if (payload.eventId && !allowedOfflineEventIds.includes(payload.eventId)) {
       playScanFeedback('INVALID');
       setLatestResult({
         type: 'WRONG_EVENT',
@@ -459,7 +466,7 @@ export function useScanProcessor({
     setLatestResult({
       type: 'VALID_OFFLINE',
       title: 'ENTRY APPROVED (OFFLINE)',
-      message: 'Cryptographic Ed25519 signature verified. Saved to local device roster.',
+      message: 'Offline pass signature / roster digest verified. Saved to local device.',
       passId: payload.passId,
       inquiryId: rosterItem?.inquiryId,
       coupleName: rosterItem?.coupleName || 'Verified Attendee',
@@ -486,9 +493,9 @@ export function useScanProcessor({
           await processOnlineScan(rawQrToken, scanLocalId);
           return;
         } catch (netErr: any) {
-          // If 4G/E network drops, times out, or returns 5xx at the gate, fail open to cryptographic offline validation
-          if (preparedEvent?.publicKey?.publicKeySpkiBase64) {
-            console.warn('[Scanner] Network error during scan, failing over to offline Ed25519 validation:', netErr?.message);
+          // If 4G/E network drops, times out, or returns 5xx at the gate, fail open to offline verification
+          if (preparedEvent && (preparedEvent.publicKey?.publicKeySpkiBase64 || preparedEvent.roster)) {
+            console.warn('[Scanner] Network error during scan, failing over to offline cryptographic validation:', netErr?.message);
             await processOfflineScan(rawQrToken, scanLocalId);
             return;
           }

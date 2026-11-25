@@ -12,12 +12,12 @@ import {
   getLocalScanStats,
   PreparedEventData
 } from '../../../../services/scannerDb';
-import { canUseOfflineEd25519 } from '../../../../services/offlineCrypto';
+import { canUseOfflineCrypto, computeSha256Hex } from '../../../../services/offlineCrypto';
 import { ServerGateStats } from '../types';
 import { formatToDDMMYYYY } from '../../../../utils/dateFormat';
 import { getScannerAuthHeader, isSlowMobileConnection } from '../utils/scannerAuth';
 
-export function useScannerStats(activeEventId: string) {
+export function useScannerStats(activeEventId: string, isAuthenticated = true) {
   const [deviceId, setDeviceId] = useState<string>('EDKL-GATE-INIT');
   const [isOnline, setIsOnline] = useState<boolean>(true);
   const [preparedEvent, setPreparedEvent] = useState<PreparedEventData | null>(null);
@@ -54,10 +54,11 @@ export function useScannerStats(activeEventId: string) {
     if (!activeEventId) return;
     const prep = await getPreparedEvent(activeEventId);
     setPreparedEvent(prep);
-    if (prep?.publicKey?.publicKeySpkiBase64) {
-      const ready = await canUseOfflineEd25519(prep.publicKey.publicKeySpkiBase64);
-      setOfflineCryptoReady(ready);
-      setOfflineCryptoMessage(`Offline Cryptographic Verification: ${ready ? 'READY' : 'UNSUPPORTED'}`);
+    if (prep?.publicKey?.publicKeySpkiBase64 || prep?.roster) {
+      const hasRosterHashes = Boolean(prep?.roster && Object.values(prep.roster).some((r) => Boolean(r?.tokenHash)));
+      const status = await canUseOfflineCrypto(prep.publicKey?.publicKeySpkiBase64 || '', hasRosterHashes);
+      setOfflineCryptoReady(status.ready);
+      setOfflineCryptoMessage(`Offline Cryptographic Verification: ${status.ready ? 'READY' : 'UNSUPPORTED'}`);
     } else {
       setOfflineCryptoReady(false);
       setOfflineCryptoMessage('Offline Cryptographic Verification: UNSUPPORTED');
@@ -78,7 +79,7 @@ export function useScannerStats(activeEventId: string) {
 
   // Server Stats Polling (Abort-safe & network-adaptive so E/2G bandwidth stays free for /scan)
   const fetchServerStats = useCallback(async () => {
-    if (!isOnline || !activeEventId) return;
+    if (!isOnline || !activeEventId || !isAuthenticated) return;
     const authHeader = getScannerAuthHeader();
     if (!authHeader) return;
 
@@ -98,7 +99,7 @@ export function useScannerStats(activeEventId: string) {
         setServerStats(data);
       }
     } catch (_) {}
-  }, [isOnline, activeEventId]);
+  }, [isOnline, activeEventId, isAuthenticated]);
 
   useEffect(() => {
     fetchServerStats();
@@ -143,11 +144,12 @@ export function useScannerStats(activeEventId: string) {
       if (!res.ok) throw new Error('Failed to download offline cryptographic keys.');
 
       const data: PreparedEventData = await res.json();
-      const cryptoReady = await canUseOfflineEd25519(data.publicKey?.publicKeySpkiBase64 || '');
-      setOfflineCryptoReady(cryptoReady);
-      setOfflineCryptoMessage(`Offline Cryptographic Verification: ${cryptoReady ? 'READY' : 'UNSUPPORTED'}`);
+      const hasRosterHashes = Boolean(data.roster && Object.values(data.roster).some((r) => Boolean(r?.tokenHash)));
+      const cryptoStatus = await canUseOfflineCrypto(data.publicKey?.publicKeySpkiBase64 || '', hasRosterHashes);
+      setOfflineCryptoReady(cryptoStatus.ready);
+      setOfflineCryptoMessage(`Offline Cryptographic Verification: ${cryptoStatus.ready ? 'READY' : 'UNSUPPORTED'}`);
 
-      if (!cryptoReady) {
+      if (!cryptoStatus.ready) {
         setPreparedEvent(null);
         throw new Error('Offline secure QR verification is not supported on this browser/device.');
       }
@@ -170,9 +172,9 @@ export function useScannerStats(activeEventId: string) {
     }
   }, [activeEventId, isOnline]);
 
-  // Auto-prepare offline cryptographic keys & roster once per event when missing or stale (> 30m)
+  // Auto-prepare & refresh offline cryptographic keys & roster when unlocked, stale (> 15m), rotated, or grown
   useEffect(() => {
-    if (!isOnline || !activeEventId) return;
+    if (!isOnline || !activeEventId || !isAuthenticated) return;
     const authHeader = getScannerAuthHeader();
     if (!authHeader) return;
 
@@ -180,18 +182,33 @@ export function useScannerStats(activeEventId: string) {
     const timer = setTimeout(async () => {
       if (cancelled) return;
       const existing = await getPreparedEvent(activeEventId);
-      const isFresh = existing?.cachedAt && (Date.now() - new Date(existing.cachedAt).getTime() < 30 * 60 * 1000);
-      if (!isFresh && !autoPrepAttemptedRef.current.has(activeEventId)) {
-        autoPrepAttemptedRef.current.add(activeEventId);
+      const isFresh = Boolean(existing?.cachedAt && (Date.now() - new Date(existing.cachedAt).getTime() < 15 * 60 * 1000));
+      const cachedKeyFingerprint = existing?.publicKey?.publicKeySpkiBase64
+        ? ((await computeSha256Hex(existing.publicKey.publicKeySpkiBase64))?.slice(0, 16) || '')
+        : '';
+      const serverKeyRotated = Boolean(
+        serverStats?.qrKeyFingerprint &&
+        cachedKeyFingerprint &&
+        serverStats.qrKeyFingerprint !== cachedKeyFingerprint
+      );
+      const cachedRosterCount = existing?.roster ? Object.keys(existing.roster).length : 0;
+      const rosterGrew = Boolean(
+        typeof serverStats?.totalConfirmed === 'number' &&
+        serverStats.totalConfirmed > cachedRosterCount
+      );
+      const attemptKey = `${activeEventId}:${serverStats?.qrKeyFingerprint || 'init'}:${serverStats?.totalConfirmed ?? 0}`;
+
+      if ((!isFresh || serverKeyRotated || rosterGrew) && !autoPrepAttemptedRef.current.has(attemptKey)) {
+        autoPrepAttemptedRef.current.add(attemptKey);
         await handlePrepareOffline(true);
       }
-    }, 800);
+    }, 400);
 
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [activeEventId, isOnline, handlePrepareOffline]);
+  }, [activeEventId, isOnline, isAuthenticated, serverStats?.qrKeyFingerprint, serverStats?.totalConfirmed, handlePrepareOffline]);
 
   // Synchronize Offline Batches to MongoDB
   const handleSyncScans = useCallback(async (silent: unknown = false) => {

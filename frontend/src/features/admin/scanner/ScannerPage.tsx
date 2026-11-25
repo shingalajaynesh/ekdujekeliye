@@ -100,10 +100,10 @@ export const ScannerPage: React.FC = () => {
     recordAdmittedPass: (passId: string) => camera.recordAdmittedPass(passId)
   });
 
-  // 3. Camera Engine Hook
+  // 3. Camera Engine Hook (Keep camera active while result card is shown for rapid back-to-back QR scanning)
   const camera = useScannerCamera({
     onQrDetected: handleQrDetected,
-    isBlocked: Boolean(latestResult)
+    isBlocked: Boolean(showPhotoModal)
   });
 
   return (

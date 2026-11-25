@@ -26,17 +26,30 @@ let publicKeySpkiBase64 = '';
 function initKeys() {
   if (privateKeyObject && publicKeyObject) return;
 
-  // 1. Check if keys exist in environment
-  const envPrivKey = process.env.QR_SIGNING_PRIVATE_KEY;
-  const envPubKey = process.env.QR_SIGNING_PUBLIC_KEY;
+  // 1. Check if keys exist in environment (supports multiline PEM, single-line \n PEM, or bare base64 DER)
+  const rawPrivKey = process.env.QR_SIGNING_PRIVATE_KEY;
+  const rawPubKey = process.env.QR_SIGNING_PUBLIC_KEY;
 
-  if (envPrivKey && envPubKey) {
+  if (rawPrivKey && rawPubKey) {
     try {
-      privateKeyObject = crypto.createPrivateKey(envPrivKey);
-      publicKeyObject = crypto.createPublicKey(envPubKey);
+      const parseEnvKey = (rawVal, kind) => {
+        const cleaned = String(rawVal).trim().replace(/^["']|["']$/g, '').replace(/\\n/g, '\n').trim();
+        if (cleaned.includes('-----BEGIN ')) {
+          return kind === 'private' ? crypto.createPrivateKey(cleaned) : crypto.createPublicKey(cleaned);
+        }
+        const derBuffer = Buffer.from(cleaned.replace(/\s+/g, ''), 'base64');
+        return kind === 'private'
+          ? crypto.createPrivateKey({ key: derBuffer, format: 'der', type: 'pkcs8' })
+          : crypto.createPublicKey({ key: derBuffer, format: 'der', type: 'spki' });
+      };
+
+      privateKeyObject = parseEnvKey(rawPrivKey, 'private');
+      publicKeyObject = parseEnvKey(rawPubKey, 'public');
       publicKeySpkiBase64 = publicKeyObject.export({ type: 'spki', format: 'der' }).toString('base64');
       return;
     } catch (e) {
+      privateKeyObject = null;
+      publicKeyObject = null;
       console.warn('[QrPassService] Failed to load keys from env, falling back to local store.', e.message);
     }
   }

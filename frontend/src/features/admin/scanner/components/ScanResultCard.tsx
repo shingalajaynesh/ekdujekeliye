@@ -267,7 +267,7 @@ export const ScanResultCard: React.FC<ScanResultCardProps> = ({
         {/* CSS countdown progress bar */}
         <div className="w-full h-1.5 bg-stone-100 rounded-full overflow-hidden">
           <div
-            key={latestResult.timestamp}
+            key={`${latestResult.passId || latestResult.inquiryId || latestResult.title}-${latestResult.timestamp}`}
             className="h-full bg-rose-600 rounded-full"
             style={{
               animation: 'shrinkProgress 3600ms linear forwards'

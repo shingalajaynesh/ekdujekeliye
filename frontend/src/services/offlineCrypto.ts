@@ -50,14 +50,27 @@ export interface OfflineVerifyResult {
   message?: string;
 }
 
+export async function computeSha256Hex(value: string): Promise<string | null> {
+  if (!value || typeof window === 'undefined' || !window.crypto?.subtle) return null;
+  try {
+    const bytes = new TextEncoder().encode(value.trim());
+    const digest = await window.crypto.subtle.digest('SHA-256', bytes.slice().buffer);
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  } catch {
+    return null;
+  }
+}
+
 export async function canUseOfflineEd25519(publicKeySpkiBase64: string): Promise<boolean> {
-  if (!publicKeySpkiBase64 || !window.crypto?.subtle) return false;
+  if (!publicKeySpkiBase64 || typeof window === 'undefined' || !window.crypto?.subtle) return false;
 
   try {
     const spkiBytes = base64ToUint8Array(publicKeySpkiBase64);
     await window.crypto.subtle.importKey(
       'spki',
-      spkiBytes.buffer as ArrayBuffer,
+      spkiBytes.slice().buffer,
       { name: 'Ed25519' },
       false,
       ['verify']
@@ -68,22 +81,37 @@ export async function canUseOfflineEd25519(publicKeySpkiBase64: string): Promise
   }
 }
 
+export async function canUseOfflineCrypto(
+  publicKeySpkiBase64: string,
+  hasRosterHashes = false
+): Promise<{ ready: boolean; method: 'ED25519' | 'SHA256_ROSTER' | 'UNSUPPORTED' }> {
+  if (await canUseOfflineEd25519(publicKeySpkiBase64)) {
+    return { ready: true, method: 'ED25519' };
+  }
+  if (hasRosterHashes && typeof window !== 'undefined' && Boolean(window.crypto?.subtle)) {
+    return { ready: true, method: 'SHA256_ROSTER' };
+  }
+  return { ready: false, method: 'UNSUPPORTED' };
+}
+
 /**
- * Verify Ed25519 Signed QR Token Offline using cached Public Key
+ * Verify Ed25519 Signed QR Token Offline using cached Public Key and/or server-authenticated roster token digests
  */
 export async function verifyQrTokenOffline(
   qrToken: string,
-  publicKeySpkiBase64: string
+  publicKeySpkiBase64: string,
+  roster?: Record<string, { tokenHash?: string | null }>
 ): Promise<OfflineVerifyResult> {
-  if (!qrToken || !qrToken.includes('.')) {
+  const cleanToken = String(qrToken || '').trim();
+  if (!cleanToken || !cleanToken.includes('.')) {
     return { valid: false, error: 'INVALID_QR', message: 'Malformed QR code format.' };
   }
 
-  if (!publicKeySpkiBase64) {
+  if (!publicKeySpkiBase64 && !roster) {
     return { valid: false, error: 'UNKNOWN_KEY', message: 'Offline public key is missing or not configured for this event.' };
   }
 
-  const parts = qrToken.split('.');
+  const parts = cleanToken.split('.');
   if (parts.length !== 2) {
     return { valid: false, error: 'INVALID_QR', message: 'Invalid token structure.' };
   }
@@ -100,12 +128,13 @@ export async function verifyQrTokenOffline(
     const canonicalJson = canonicalStringify(payload);
     const canonicalBytes = new TextEncoder().encode(canonicalJson);
 
-    if (window.crypto && window.crypto.subtle) {
+    let ed25519Unavailable = !window.crypto || !window.crypto.subtle || !publicKeySpkiBase64;
+    if (window.crypto && window.crypto.subtle && publicKeySpkiBase64) {
       try {
         const spkiBytes = base64ToUint8Array(publicKeySpkiBase64);
         const cryptoKey = await window.crypto.subtle.importKey(
           'spki',
-          spkiBytes.buffer as ArrayBuffer,
+          spkiBytes.slice().buffer,
           { name: 'Ed25519' },
           false,
           ['verify']
@@ -114,29 +143,39 @@ export async function verifyQrTokenOffline(
         const isValid = await window.crypto.subtle.verify(
           'Ed25519',
           cryptoKey,
-          signatureBytes.buffer as ArrayBuffer,
-          canonicalBytes.buffer as ArrayBuffer
+          signatureBytes.slice().buffer,
+          canonicalBytes.slice().buffer
         );
 
-        if (!isValid) {
-          return { valid: false, error: 'INVALID_SIGNATURE', message: 'Signature verification failed. Potential counterfeit pass.' };
+        if (isValid) {
+          return { valid: true, payload };
         }
-
-        return { valid: true, payload };
-      } catch (cryptoErr) {
-        return {
-          valid: false,
-          error: 'CRYPTO_UNAVAILABLE',
-          message: 'Offline secure QR verification is not supported on this browser/device. Connect to the internet or use a supported device.'
-        };
+      } catch {
+        ed25519Unavailable = true;
       }
     }
 
-    return {
-      valid: false,
-      error: 'CRYPTO_UNAVAILABLE',
-      message: 'Offline secure QR verification is not supported on this browser/device. Connect to the internet or use a supported device.'
-    };
+    // Fallback: Server-authenticated SHA-256 token digest check for passes issued across ephemeral key rotations
+    const expectedHash = payload?.passId ? roster?.[payload.passId]?.tokenHash : null;
+    if (expectedHash) {
+      const actualHash = await computeSha256Hex(cleanToken);
+      if (actualHash && actualHash === expectedHash) {
+        return { valid: true, payload };
+      }
+      if (actualHash && actualHash !== expectedHash) {
+        return { valid: false, error: 'INVALID_SIGNATURE', message: 'Signature verification failed. Potential counterfeit pass.' };
+      }
+    }
+
+    if (ed25519Unavailable) {
+      return {
+        valid: false,
+        error: 'CRYPTO_UNAVAILABLE',
+        message: 'Offline secure QR verification is not supported on this browser/device. Connect to the internet or use a supported device.'
+      };
+    }
+
+    return { valid: false, error: 'INVALID_SIGNATURE', message: 'Signature verification failed. Potential counterfeit pass.' };
   } catch (err: any) {
     return { valid: false, error: 'INVALID_QR', message: err.message || 'Error decoding QR payload.' };
   }

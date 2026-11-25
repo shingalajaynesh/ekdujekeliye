@@ -236,37 +236,58 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
     recentlyAdmittedPassesRef.current.set(passId, Date.now());
   };
 
+  // Extract passId from signed base64url token or /pass/<id> URL for fast duplicate debouncing
+  const extractPassIdFromToken = (rawToken: string): string | null => {
+    const clean = rawToken.trim();
+    if (!clean) return null;
+    if (clean.includes('.')) {
+      try {
+        const part = clean.split('.')[0].replace(/-/g, '+').replace(/_/g, '/');
+        const padded = part + '='.repeat((4 - (part.length % 4)) % 4);
+        const decoded = JSON.parse(atob(padded));
+        if (decoded && typeof decoded.passId === 'string') {
+          return decoded.passId;
+        }
+      } catch (_) {}
+    }
+    const urlMatch = clean.match(/\/pass\/([A-Za-z0-9_-]+)/i);
+    return urlMatch ? urlMatch[1] : null;
+  };
+
   // Synchronous evaluate debounce before scheduling async scan
   const triggerScan = useCallback((rawToken: string) => {
     const now = Date.now();
+    const cleanToken = rawToken.trim();
+    const detectedPassId = extractPassIdFromToken(cleanToken);
 
     recentlyAdmittedPassesRef.current.forEach((time, id) => {
       if (now - time > 15000) recentlyAdmittedPassesRef.current.delete(id);
     });
 
     for (const [admittedPassId, admitTime] of recentlyAdmittedPassesRef.current.entries()) {
-      if (rawToken.includes(admittedPassId) && now - admitTime < 8000) {
+      if (now - admitTime < 8000 && (detectedPassId === admittedPassId || cleanToken.includes(admittedPassId))) {
         return;
       }
     }
 
     if (
       lastScannedTokenRef.current &&
-      lastScannedTokenRef.current.token === rawToken &&
+      lastScannedTokenRef.current.token === cleanToken &&
       now - lastScannedTokenRef.current.timestamp < 3500
     ) {
       return;
     }
 
     isProcessingRef.current = true;
-    lastScannedTokenRef.current = { token: rawToken, timestamp: now };
+    lastScannedTokenRef.current = { token: cleanToken, timestamp: now };
     setIsScanningCooldown(true);
 
-    onQrDetected(rawToken).finally(() => {
+    onQrDetected(cleanToken).finally(() => {
+      // Brief 200ms release so holding next attendee QR scans immediately while prior result card stays visible
       setTimeout(() => {
         isProcessingRef.current = false;
         setIsScanningCooldown(false);
-      }, 800);
+      }, 200);
     });
   }, [onQrDetected]);
 

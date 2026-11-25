@@ -560,6 +560,7 @@ async function runBruteForceSuite() {
     await prepareOfflineEvent(createMockReq({ body: { eventId: dec06.slug } }), prepRes);
     const prepMs = Date.now() - prepStart;
     assert.strictEqual(prepRes.statusCode, 200);
+    assert.ok(Array.isArray(prepRes.data.validEventIds) && prepRes.data.validEventIds.includes(dec06.id) && prepRes.data.validEventIds.includes(dec06.slug), 'Offline bundle must carry validEventIds aliases');
     assert.ok(Object.keys(prepRes.data.roster).length >= 100, 'Offline roster must contain all seeded active passes');
     assert.ok(prepRes.data.revokedPassIds.includes(revokedPass.passId), 'Offline bundle must carry revokedPassIds');
     assert.deepStrictEqual(prepRes.data.eventConfig.categories.map(c => c.id), ['WH', 'PL']);
@@ -572,6 +573,8 @@ async function runBruteForceSuite() {
       const rItem = prepRes.data.roster[p.passId];
       assert.ok(rItem && (rItem.tierCode === 'WH' || rItem.tierCode === 'PL'));
       assert.strictEqual(rItem.gate, null);
+      assert.strictEqual(rItem.tokenHash, crypto.createHash('sha256').update(p.qrToken).digest('hex'), 'Offline roster item must carry matching SHA-256 tokenHash');
+      assert.strictEqual(rItem.qrToken, undefined, 'Offline roster must NOT expose raw qrToken');
     }
 
     // Build 120 offline scans: 100 fresh on Device A + 20 duplicate conflicts on Device B
@@ -614,6 +617,7 @@ async function runBruteForceSuite() {
     await getScannerStats(createMockReq({ query: { eventId: dec06.id } }), statsRes);
     assert.strictEqual(statsRes.statusCode, 200);
     assert(statsRes.data.presentCount >= 110);
+    assert.ok(typeof statsRes.data.qrKeyFingerprint === 'string' && statsRes.data.qrKeyFingerprint.length === 16, 'Stats must expose 16-char qrKeyFingerprint for cache invalidation');
 
     const deltaRes = createMockRes();
     await getAdmittedPassDeltas(createMockReq({ query: { eventId: dec06.id, since: String(Date.now() - 3600000) } }), deltaRes);
@@ -640,8 +644,88 @@ async function runBruteForceSuite() {
     assert.ok(dec13PassAfterReset.firstScannedAt, 'Dec 13 passes must remain untouched during Dec 6 reset');
     console.log('  ✓ Batch 8 passed');
 
+    // =========================================================================
+    // BATCH 9: Ephemeral Key-Rotation Offline Verification (TokenHash + Sync)
+    // =========================================================================
+    console.log('[Batch 9] Simulating pass signed by older ephemeral key + offline tokenHash recovery + sync...');
+    const oldKeyPair = crypto.generateKeyPairSync('ed25519');
+    const rotatedReg = await Registration.create({
+      inquiryId: 'TEST-BF-ROT-01',
+      husbandName: 'RotatedH',
+      wifeName: 'RotatedW',
+      surname: 'Patel',
+      phoneNumber: '9890000001',
+      programId: dec06.id,
+      zoneId: 'zone-warm-hug',
+      zoneName: 'Warm Hug',
+      zonePrice: 1500,
+      status: 'approved'
+    });
+    const rotatedPassId = `EDKL-P-${crypto.randomBytes(7).toString('hex').toUpperCase()}`;
+    const rotatedPayload = {
+      v: 1,
+      eventId: dec06.slug,
+      passId: rotatedPassId,
+      version: 1,
+      issuedAt: Math.floor(Date.now() / 1000) - 86400,
+      keyId: 'edkl-k1'
+    };
+    const canonicalRot = canonicalStringify(rotatedPayload);
+    const rotSig = crypto.sign(null, Buffer.from(canonicalRot, 'utf8'), oldKeyPair.privateKey).toString('base64url');
+    const rotatedQrToken = `${Buffer.from(canonicalRot, 'utf8').toString('base64url')}.${rotSig}`;
+
+    await Pass.create({
+      passId: rotatedPassId,
+      eventId: dec06.id,
+      registrationId: rotatedReg._id,
+      inquiryId: rotatedReg.inquiryId,
+      version: 1,
+      qrVersion: 1,
+      status: 'ACTIVE',
+      qrToken: rotatedQrToken,
+      keyId: 'edkl-k1',
+      issuedAt: new Date(Date.now() - 86400000)
+    });
+
+    // Current server public key must FAIL direct Ed25519 check on old-key pass,
+    // while prepareOfflineEvent MUST provide valid SHA-256 tokenHash and handleOfflineSync MUST ACCEPT it.
+    const rotPrepRes = createMockRes();
+    await prepareOfflineEvent(createMockReq({ body: { eventId: dec06.id } }), rotPrepRes);
+    assert.strictEqual(rotPrepRes.statusCode, 200);
+    assert.strictEqual(verifyTokenWithSpki(rotatedQrToken, rotPrepRes.data.publicKey.publicKeySpkiBase64), false);
+
+    const rotRosterEntry = rotPrepRes.data.roster[rotatedPassId];
+    assert.ok(rotRosterEntry && rotRosterEntry.tokenHash, 'Rotated-key active pass must have tokenHash in offline roster');
+    const scannedHash = crypto.createHash('sha256').update(rotatedQrToken).digest('hex');
+    assert.strictEqual(rotRosterEntry.tokenHash, scannedHash, 'SHA-256 tokenHash must verify genuine rotated-key QR offline');
+    assert.notStrictEqual(rotRosterEntry.tokenHash, crypto.createHash('sha256').update(`${rotatedQrToken}x`).digest('hex'), 'Tampered QR must fail tokenHash check');
+    assert.ok(rotPrepRes.data.validEventIds.includes(dec06.slug), 'Event slug in older pass payload must match validEventIds');
+
+    const rotSyncRes = createMockRes();
+    await handleOfflineSync(
+      createMockReq({
+        body: {
+          deviceId: 'OFF-ROTATED-DEV',
+          eventId: dec06.id,
+          scans: [{
+            scanLocalId: 'ROT-OFF-1',
+            qrToken: rotatedQrToken,
+            passId: rotatedPassId,
+            scannedAtDevice: new Date().toISOString(),
+            deviceSequence: 1
+          }]
+        }
+      }),
+      rotSyncRes
+    );
+    assert.strictEqual(rotSyncRes.statusCode, 200);
+    assert.strictEqual(rotSyncRes.data.results?.[0]?.result, 'ACCEPTED', 'Offline sync must accept rotated-key pass via DB qrToken fallback');
+    const verifiedRotReg = await Registration.findById(rotatedReg._id).lean();
+    assert.strictEqual(verifiedRotReg.attendance, 'present', 'Registration attendance must be marked present after rotated-key offline sync');
+    console.log('  ✓ Batch 9 passed (rotated ephemeral key offline tokenHash + alias eventId + offline sync)');
+
     console.log('\n===============================================================');
-    console.log('ALL 8 BRUTE-FORCE EVENT-DAY SCANNER SUITES PASSED SUCCESSFULLY!');
+    console.log('ALL 9 BRUTE-FORCE EVENT-DAY SCANNER SUITES PASSED SUCCESSFULLY!');
     console.log('===============================================================');
   } finally {
     await cleanupFixtures();

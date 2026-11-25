@@ -44,6 +44,7 @@ export interface ScannerEventConfig {
 
 export interface PreparedEventData {
   eventId: string;
+  validEventIds?: string[];
   eventName: string;
   eventDate: string;
   eventTime: string;
@@ -58,6 +59,7 @@ export interface PreparedEventData {
   roster?: Record<string, {
     passId: string;
     inquiryId?: string;
+    tokenHash?: string | null;
     coupleName?: string;
     couplePhoto?: string | null;
     isVip?: boolean;

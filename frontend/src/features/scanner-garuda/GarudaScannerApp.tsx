@@ -207,13 +207,15 @@ export const GarudaScannerApp: React.FC = () => {
     deviceId,
     isOnline,
     preparedEvent,
+    isPrepping,
     pendingCount,
     isSyncing,
     refreshLocalStats,
     fetchServerStats,
     setServerStats,
+    handlePrepareOffline,
     handleSyncScans
-  } = useScannerStats(activeEventId);
+  } = useScannerStats(activeEventId, Boolean(stationNumber));
 
   // Real-Time Station Admitted Counter State (Guarantees count never reverts on result dismiss)
   const [liveAdmittedCount, setLiveAdmittedCount] = useState<number>(0);
@@ -286,10 +288,10 @@ export const GarudaScannerApp: React.FC = () => {
     onPassAdmitted: handlePassAdmitted
   });
 
-  // Camera Engine with Hardware Zoom Controls
+  // Camera Engine with Hardware Zoom Controls (Pause only during expanded photo modal for rapid multi-QR scanning)
   const camera = useScannerCamera({
     onQrDetected: handleQrDetected,
-    isBlocked: Boolean(latestResult)
+    isBlocked: Boolean(showPhotoModal)
   });
 
   // Auto-scroll ref for scan result card
@@ -457,11 +459,20 @@ export const GarudaScannerApp: React.FC = () => {
                 <span className="text-[10px] font-extrabold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200/60 whitespace-nowrap">
                   {currentStation?.gate && currentStation.gate !== 'All Gates' ? currentStation.gate : 'Common Entry'}
                 </span>
-                {preparedEvent && (
+                {preparedEvent ? (
                   <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200/70 whitespace-nowrap">
                     Offline Ready
                   </span>
-                )}
+                ) : isOnline ? (
+                  <button
+                    type="button"
+                    onClick={() => handlePrepareOffline()}
+                    disabled={isPrepping}
+                    className="text-[9px] font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 px-1.5 py-0.5 rounded border border-amber-200 whitespace-nowrap cursor-pointer disabled:opacity-50"
+                  >
+                    {isPrepping ? 'Caching...' : 'Prep Offline'}
+                  </button>
+                ) : null}
                 {pendingCount > 0 && (
                   <button
                     type="button"
