@@ -18,8 +18,9 @@ export function PersonalizedInvitationPage() {
     error,
     hasAdjusted,
     setHasAdjusted,
-    canvasDataUrl,
-    useCanvasDirectly,
+    canvasPainted,
+    touchDragEnabled,
+    setTouchDragEnabled,
     userZoom,
     setUserZoom,
     userOffsetX,
@@ -30,15 +31,10 @@ export function PersonalizedInvitationPage() {
     saveSuccessMessage,
     downloadingCard,
     downloadSuccessMessage,
-    showSaveModal,
-    setShowSaveModal,
-    modalCardImageUrl,
-    isIos,
     setCanvasRef,
     handleSaveAdjustments,
     handleDownloadCard,
-    handleShareWhatsApp,
-    triggerDirectDownload
+    handleShareWhatsApp
   } = usePersonalizedInvitation();
 
   if (loading) {
@@ -98,11 +94,14 @@ export function PersonalizedInvitationPage() {
         <div className="lg:col-span-5 flex flex-col items-center space-y-3 w-full">
           <InvitationCardPreview
             setCanvasRef={setCanvasRef}
-            useCanvasDirectly={useCanvasDirectly}
             hasAdjusted={hasAdjusted}
-            canvasDataUrl={canvasDataUrl}
+            canvasPainted={canvasPainted}
+            touchDragEnabled={touchDragEnabled}
+            setTouchDragEnabled={setTouchDragEnabled}
             submission={submission}
             coupleDisplayName={coupleDisplayName}
+            userZoom={userZoom}
+            setUserZoom={setUserZoom}
             userOffsetX={userOffsetX}
             setUserOffsetX={setUserOffsetX}
             userOffsetY={userOffsetY}

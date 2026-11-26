@@ -128,13 +128,13 @@ export function PhotoAdjustmentControls({
             type="range"
             min="0.85"
             max="2.5"
-            step="0.02"
+            step="0.01"
             value={userZoom}
             onChange={(e) => {
               setHasAdjusted(true);
               setUserZoom(Number(e.target.value));
             }}
-            className="w-full h-2 bg-stone-200 rounded-lg appearance-none cursor-pointer accent-rose-600"
+            className="w-full h-2.5 bg-stone-200 rounded-lg appearance-none cursor-pointer accent-rose-600 touch-pan-y"
           />
         </div>
 
@@ -187,13 +187,13 @@ export function PhotoAdjustmentControls({
             type="range"
             min="-280"
             max="280"
-            step="2"
+            step="1"
             value={userOffsetX}
             onChange={(e) => {
               setHasAdjusted(true);
               setUserOffsetX(Number(e.target.value));
             }}
-            className="w-full h-2 bg-stone-200 rounded-lg appearance-none cursor-pointer accent-rose-600"
+            className="w-full h-2.5 bg-stone-200 rounded-lg appearance-none cursor-pointer accent-rose-600 touch-pan-y"
           />
         </div>
 
@@ -246,13 +246,13 @@ export function PhotoAdjustmentControls({
             type="range"
             min="-280"
             max="280"
-            step="2"
+            step="1"
             value={userOffsetY}
             onChange={(e) => {
               setHasAdjusted(true);
               setUserOffsetY(Number(e.target.value));
             }}
-            className="w-full h-2 bg-stone-200 rounded-lg appearance-none cursor-pointer accent-rose-600"
+            className="w-full h-2.5 bg-stone-200 rounded-lg appearance-none cursor-pointer accent-rose-600 touch-pan-y"
           />
         </div>
 

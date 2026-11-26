@@ -5,11 +5,14 @@ import { useParams, useRouter } from 'next/navigation';
 import { API_BASE_URL } from '../../../config';
 import { safeLocalStorage, safeSessionStorage } from '@/utils/safeStorage';
 import { SubmissionData } from '../types';
-import { renderInvitationCard } from '../utils/invitationCanvas';
+import {
+  LoadedInvitationAssets,
+  drawInvitationFrameSync,
+  preloadInvitationAssets,
+  renderInvitationCard
+} from '../utils/invitationCanvas';
 import { formatToDDMMYYYY } from '@/utils/dateFormat';
 import {
-  isIosDevice,
-  isInAppBrowser,
   fetchImageBlobCorsSafe,
   blobToDataUrl,
   canvasToImageData,
@@ -29,9 +32,8 @@ export function usePersonalizedInvitation() {
 
   // Canvas States
   const [hasAdjusted, setHasAdjusted] = useState(false);
-  const [cardReady, setCardReady] = useState(false);
-  const [canvasDataUrl, setCanvasDataUrl] = useState<string>('');
-  const [useCanvasDirectly, setUseCanvasDirectly] = useState(false);
+  const [canvasPainted, setCanvasPainted] = useState(false);
+  const [touchDragEnabled, setTouchDragEnabled] = useState(false);
   const [userZoom, setUserZoom] = useState<number>(1.0);
   const [userOffsetX, setUserOffsetX] = useState<number>(0);
   const [userOffsetY, setUserOffsetY] = useState<number>(0);
@@ -39,13 +41,12 @@ export function usePersonalizedInvitation() {
   const [saveSuccessMessage, setSaveSuccessMessage] = useState('');
   const [downloadingCard, setDownloadingCard] = useState(false);
   const [downloadSuccessMessage, setDownloadSuccessMessage] = useState('');
-  const [showSaveModal, setShowSaveModal] = useState(false);
-  const [modalCardImageUrl, setModalCardImageUrl] = useState('');
-
-  const isIos = isIosDevice();
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [canvasElement, setCanvasElement] = useState<HTMLCanvasElement | null>(null);
+  const loadedAssetsRef = useRef<{ key: string; assets: LoadedInvitationAssets } | null>(null);
+  const rafIdRef = useRef<number | null>(null);
+
   const setCanvasRef = useCallback((node: HTMLCanvasElement | null) => {
     canvasRef.current = node;
     setCanvasElement(node);
@@ -111,32 +112,86 @@ export function usePersonalizedInvitation() {
     loadData();
   }, [loadData]);
 
-  const drawCard = useCallback(
-    (sub: SubmissionData) => {
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-
-      renderInvitationCard(
-        canvas,
-        sub,
-        userZoom,
-        userOffsetY,
-        userOffsetX,
-        (dataUrl, useDirect) => {
-          if (dataUrl) setCanvasDataUrl(dataUrl);
-          if (useDirect) setUseCanvasDirectly(true);
-          setCardReady(true);
-        }
-      );
-    },
-    [userZoom, userOffsetY, userOffsetX]
-  );
-
+  // Preload template & couple photo immediately on submission load and pre-paint background canvas so first adjustment never flashes blank
   useEffect(() => {
-    if (submission && canvasElement && (hasAdjusted || !submission.invitationCardUrl)) {
-      drawCard(submission);
+    if (!submission) return;
+    let cancelled = false;
+    const assetKey = `${submission.inquiryId}|${submission.program?.cardTemplateUrl || submission.cardTemplateUrl || ''}|${submission.couplePhoto || ''}`;
+
+    preloadInvitationAssets(submission)
+      .then((assets) => {
+        if (cancelled) return;
+        if (assets) {
+          loadedAssetsRef.current = { key: assetKey, assets };
+          if (canvasRef.current) {
+            drawInvitationFrameSync(canvasRef.current, submission, assets, userZoom, userOffsetY, userOffsetX);
+            setCanvasPainted(true);
+          }
+        } else if (canvasRef.current) {
+          renderInvitationCard(
+            canvasRef.current,
+            submission,
+            userZoom,
+            userOffsetY,
+            userOffsetX,
+            () => {
+              if (!cancelled) setCanvasPainted(true);
+            },
+            { skipExport: true }
+          );
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+    // Run only when submission identity changes; live drag redraws are handled cleanly below
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [submission?.inquiryId, submission?.couplePhoto, submission?.program?.cardTemplateUrl, canvasElement]);
+
+  // Locked 60fps requestAnimationFrame redraws during pan/zoom without per-frame JPEG encoding
+  useEffect(() => {
+    if (!submission || !canvasElement) return;
+    if (!hasAdjusted && submission.invitationCardUrl && !loadedAssetsRef.current) return;
+
+    if (rafIdRef.current !== null) {
+      cancelAnimationFrame(rafIdRef.current);
     }
-  }, [submission, userZoom, userOffsetY, userOffsetX, canvasElement, drawCard, hasAdjusted]);
+
+    rafIdRef.current = requestAnimationFrame(() => {
+      rafIdRef.current = null;
+      const assetKey = `${submission.inquiryId}|${submission.program?.cardTemplateUrl || submission.cardTemplateUrl || ''}|${submission.couplePhoto || ''}`;
+      if (loadedAssetsRef.current && loadedAssetsRef.current.key === assetKey) {
+        drawInvitationFrameSync(
+          canvasElement,
+          submission,
+          loadedAssetsRef.current.assets,
+          userZoom,
+          userOffsetY,
+          userOffsetX
+        );
+        setCanvasPainted(true);
+      } else {
+        renderInvitationCard(
+          canvasElement,
+          submission,
+          userZoom,
+          userOffsetY,
+          userOffsetX,
+          () => setCanvasPainted(true),
+          { skipExport: true }
+        );
+      }
+    });
+
+    return () => {
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
+    };
+  }, [submission, userZoom, userOffsetY, userOffsetX, canvasElement, hasAdjusted]);
 
   const handleSaveAdjustments = async () => {
     if (!inquiryId) return;
@@ -144,11 +199,26 @@ export function usePersonalizedInvitation() {
     setSaveSuccessMessage('');
 
     try {
+      const storedToken =
+        safeLocalStorage.getItem('edkl_attendee_token') ||
+        safeLocalStorage.getItem('edkl_krishna_token') ||
+        safeSessionStorage.getItem('edkl_krishna_token') ||
+        safeLocalStorage.getItem('edkl_vidura_token') ||
+        safeSessionStorage.getItem('edkl_vidura_token') ||
+        safeLocalStorage.getItem('edkl_karna_token') ||
+        safeSessionStorage.getItem('edkl_karna_token') ||
+        '';
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (storedToken) {
+        headers['Authorization'] = `Bearer ${storedToken}`;
+      }
+
       const res = await fetch(
         `${API_BASE_URL}/api/passes/${encodeURIComponent(inquiryId)}/adjust-photo`,
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
+          credentials: 'include',
           body: JSON.stringify({
             photoZoom: userZoom,
             photoOffsetX: userOffsetX,
@@ -194,8 +264,8 @@ export function usePersonalizedInvitation() {
       let finalBlob: Blob | null = null;
       let finalDataUrl = '';
 
-      // 1. If user adjusted framing on canvas, capture custom canvas image cleanly
-      if (hasAdjusted && canvasRef.current) {
+      // 1. If user adjusted framing on canvas, encode high-quality JPEG on demand
+      if (hasAdjusted && canvasRef.current && canvasPainted) {
         try {
           const exported = await canvasToImageData(canvasRef.current, 'image/jpeg', 0.94);
           finalBlob = exported.blob;
@@ -205,7 +275,7 @@ export function usePersonalizedInvitation() {
         }
       }
 
-      // 2. Fetch pre-rendered official card from R2 CDN or API endpoint (CORS-safe, zero CDN credentials)
+      // 2. Fetch pre-rendered official card from R2 CDN or API endpoint (CORS-safe)
       const defaultCardUrl = submission.invitationCardUrl
         ? submission.invitationCardUrl.startsWith('http')
           ? submission.invitationCardUrl
@@ -224,13 +294,13 @@ export function usePersonalizedInvitation() {
         }
       }
 
-      // 3. Guaranteed local canvas render fallback (reuses cached canvas or renders offscreen cleanly)
+      // 3. Guaranteed local canvas render fallback
       if (!finalBlob) {
         let targetCanvas = canvasRef.current;
-        if (!targetCanvas || !canvasDataUrl) {
+        if (!targetCanvas || !canvasPainted) {
           const offscreen = document.createElement('canvas');
-          offscreen.width = canvasRef.current?.width || 576;
-          offscreen.height = canvasRef.current?.height || 1024;
+          offscreen.width = 576;
+          offscreen.height = 1024;
           await new Promise<void>((resolve) => {
             renderInvitationCard(
               offscreen,
@@ -262,17 +332,13 @@ export function usePersonalizedInvitation() {
       }
       const fileName = `${coupleTitle}_Invitation_Card.${ext}`;
 
-      if (finalDataUrl) {
-        setModalCardImageUrl(finalDataUrl);
-      }
-
       // Direct file download on Desktop, Android & iOS without opening modal popup
       triggerDirectDownload(finalBlob || finalDataUrl, fileName);
       setDownloadSuccessMessage('Invitation card downloaded! Check your Downloads / Files.');
       setTimeout(() => setDownloadSuccessMessage(''), 4500);
     } catch (err) {
       console.error('Download card error:', err);
-      const fallbackUrl = canvasDataUrl || submission.invitationCardUrl || '';
+      const fallbackUrl = submission.invitationCardUrl || '';
       if (fallbackUrl) {
         triggerDirectDownload(fallbackUrl, `${coupleTitle}_Invitation_Card.jpg`);
       }
@@ -304,9 +370,9 @@ export function usePersonalizedInvitation() {
     error,
     hasAdjusted,
     setHasAdjusted,
-    cardReady,
-    canvasDataUrl,
-    useCanvasDirectly,
+    canvasPainted,
+    touchDragEnabled,
+    setTouchDragEnabled,
     userZoom,
     setUserZoom,
     userOffsetX,
@@ -317,14 +383,9 @@ export function usePersonalizedInvitation() {
     saveSuccessMessage,
     downloadingCard,
     downloadSuccessMessage,
-    showSaveModal,
-    setShowSaveModal,
-    modalCardImageUrl,
-    isIos,
     setCanvasRef,
     handleSaveAdjustments,
     handleDownloadCard,
-    handleShareWhatsApp,
-    triggerDirectDownload
+    handleShareWhatsApp
   };
 }

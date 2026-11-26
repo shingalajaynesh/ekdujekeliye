@@ -60,6 +60,16 @@ export function isSameApiOrSiteOrigin(url: string): boolean {
 function getOptionalAuthHeaders(url: string): Record<string, string> {
   if (!isSameApiOrSiteOrigin(url)) return {};
   const token =
+    safeLocalStorage.getItem('edkl_attendee_token') ||
+    safeSessionStorage.getItem('edkl_attendee_token') ||
+    safeLocalStorage.getItem('edkl_krishna_token') ||
+    safeSessionStorage.getItem('edkl_krishna_token') ||
+    safeLocalStorage.getItem('edkl_vidura_token') ||
+    safeSessionStorage.getItem('edkl_vidura_token') ||
+    safeLocalStorage.getItem('edkl_karna_token') ||
+    safeSessionStorage.getItem('edkl_karna_token') ||
+    safeLocalStorage.getItem('edkl_staff_token') ||
+    safeSessionStorage.getItem('edkl_staff_token') ||
     safeSessionStorage.getItem('edkl_admin_token') ||
     safeLocalStorage.getItem('edkl_admin_token') ||
     safeSessionStorage.getItem('edkl_scanner_token') ||

@@ -254,6 +254,122 @@ export function resolveTemplateUrl(sub: SubmissionData): string {
   return `${API_BASE_URL}${rawTemplate}`;
 }
 
+export interface LoadedInvitationAssets {
+  templateImg: HTMLImageElement;
+  coupleImg: HTMLImageElement;
+  templateImgSrc: string;
+}
+
+export function resolveCouplePhotoUrl(sub: SubmissionData): string {
+  const photoPath = sub.couplePhoto || '/sample_couple.png';
+  return photoPath.startsWith('data:') || photoPath.startsWith('blob:') || photoPath.startsWith('http')
+    ? photoPath
+    : photoPath.startsWith('/')
+      ? photoPath
+      : `${API_BASE_URL}${photoPath}`;
+}
+
+/**
+ * Preload template and couple images once into memory cache so interactive pan/zoom redraws are synchronous (<2ms).
+ */
+export async function preloadInvitationAssets(sub: SubmissionData): Promise<LoadedInvitationAssets | null> {
+  const templateImgSrc = resolveTemplateUrl(sub);
+  if (!templateImgSrc) return null;
+
+  const coupleImgSrc = resolveCouplePhotoUrl(sub);
+  const [templateImg, coupleImg] = await Promise.all([
+    getCachedImage(templateImgSrc).catch(() => getCachedImage(CIRCULAR_TEMPLATE_25OCT_URL)),
+    getCachedImage(coupleImgSrc).catch(() => getCachedImage('/sample_couple.png'))
+  ]);
+
+  return { templateImg, coupleImg, templateImgSrc };
+}
+
+/**
+ * Pure synchronous 2D canvas draw (<2ms) for smooth 60fps dragging and zooming without async pauses or JPEG encoding.
+ */
+export function drawInvitationFrameSync(
+  canvas: HTMLCanvasElement,
+  sub: SubmissionData,
+  assets: LoadedInvitationAssets,
+  userZoom: number = 1.0,
+  userOffsetY: number = 0,
+  userOffsetX: number = 0
+): void {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  if (canvas.width !== 576 || canvas.height !== 1024) {
+    canvas.width = 576;
+    canvas.height = 1024;
+  }
+
+  const { templateImg, coupleImg, templateImgSrc } = assets;
+  const is25Oct =
+    templateImgSrc.includes('25oct') ||
+    sub.program?.id === 'prog-25oct-mega-seminar-2026' ||
+    sub.inquiryId?.startsWith('EKDL-');
+
+  const hX = is25Oct ? 68 : (sub.program?.heartX ?? sub.heartX ?? 135);
+  const hY = is25Oct ? 83 : (sub.program?.heartY ?? sub.heartY ?? 91);
+  const hW = is25Oct ? 440 : (sub.program?.heartWidth ?? sub.heartWidth ?? 305);
+  const hH = is25Oct ? 440 : (sub.program?.heartHeight ?? sub.heartHeight ?? 305);
+  const isCircleCutout =
+    sub.program?.photoShape === 'circle' ||
+    is25Oct ||
+    (sub.program?.photoShape !== 'rectangle' && sub.program?.photoShape !== 'heart' && hW > 0 && Math.abs(hW - hH) <= 10);
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  const imgW = coupleImg.naturalWidth || coupleImg.width || 1;
+  const imgH = coupleImg.naturalHeight || coupleImg.height || 1;
+  const imgAspect = imgW / imgH;
+  const holeAspect = hW / hH;
+
+  let drawW = hW;
+  let drawH = hH;
+  if (imgAspect > holeAspect) {
+    drawH = hH;
+    drawW = hH * imgAspect;
+  } else {
+    drawW = hW;
+    drawH = hW / imgAspect;
+  }
+
+  const bleedFactor = 1.06;
+  drawW *= bleedFactor;
+  drawH *= bleedFactor;
+
+  const safeZoom = Math.max(0.85, userZoom || 1.0);
+  const finalW = drawW * safeZoom;
+  const finalH = drawH * safeZoom;
+
+  const maxSafeShiftY = Math.max(0, Math.floor((finalH - hH) / 2) - 2);
+  const rawPortraitShiftY = imgAspect < 0.9 ? Math.round(drawH * 0.16) : 0;
+  const defaultPortraitShiftY = Math.min(rawPortraitShiftY, maxSafeShiftY);
+  const holeCenterX = hX + hW / 2;
+  const holeCenterY = hY + hH / 2;
+  const rawFinalX = holeCenterX - finalW / 2 + (userOffsetX || 0);
+  const rawFinalY = holeCenterY - finalH / 2 + defaultPortraitShiftY + (userOffsetY || 0);
+  const finalX = (userOffsetX || 0) === 0 ? Math.min(hX, Math.max(hX + hW - finalW, rawFinalX)) : rawFinalX;
+  const finalY = (userOffsetY || 0) === 0 ? Math.min(hY, Math.max(hY + hH - finalH, rawFinalY)) : rawFinalY;
+
+  ctx.save();
+  ctx.beginPath();
+  if (isCircleCutout) {
+    const radius = Math.min(hW, hH) / 2 + 2;
+    ctx.arc(holeCenterX, holeCenterY, radius, 0, Math.PI * 2);
+  } else {
+    ctx.rect(hX - 6, hY - 6, hW + 12, hH + 12);
+  }
+  ctx.clip();
+  ctx.drawImage(coupleImg, finalX, finalY, finalW, finalH);
+  ctx.restore();
+
+  ctx.drawImage(templateImg, 0, 0, canvas.width, canvas.height);
+  drawTextDetails(ctx, sub);
+}
+
 /**
  * Render custom template card with hole cutout and perfectly fitted couple photo
  */
@@ -263,7 +379,8 @@ export const renderInvitationCard = async (
   userZoom: number = 1.0,
   userOffsetY: number = 0,
   userOffsetX: number = 0,
-  onComplete?: (dataUrl?: string, useDirect?: boolean) => void
+  onComplete?: (dataUrl?: string, useDirect?: boolean) => void,
+  options?: { skipExport?: boolean }
 ) => {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -273,103 +390,20 @@ export const renderInvitationCard = async (
     canvas.height = 1024;
   }
 
-  const templateImgSrc = resolveTemplateUrl(sub);
-  if (!templateImgSrc) {
-    drawProceduralCard(canvas, ctx, sub, userZoom, userOffsetY, userOffsetX, onComplete || (() => {}));
-    return;
-  }
-
-  const photoPath = sub.couplePhoto || '/sample_couple.png';
-  const coupleImgSrc =
-    photoPath.startsWith('data:') || photoPath.startsWith('http')
-      ? photoPath
-      : photoPath.startsWith('/')
-        ? photoPath
-        : `${API_BASE_URL}${photoPath}`;
-
   try {
-    const [templateImg, coupleImg] = await Promise.all([
-      getCachedImage(templateImgSrc).catch(() => getCachedImage(CIRCULAR_TEMPLATE_25OCT_URL)),
-      getCachedImage(coupleImgSrc).catch(() => getCachedImage('/sample_couple.png'))
-    ]);
-
-    // Determine hole coordinates:
-    // For 25 Oct World Record (576x1024), transparent circular cutout is at [68, 83, 440, 440]
-    const is25Oct =
-      templateImgSrc.includes('25oct') ||
-      sub.program?.id === 'prog-25oct-mega-seminar-2026' ||
-      sub.inquiryId?.startsWith('EKDL-');
-
-    const hX = is25Oct ? 68 : (sub.program?.heartX ?? sub.heartX ?? 135);
-    const hY = is25Oct ? 83 : (sub.program?.heartY ?? sub.heartY ?? 91);
-    const hW = is25Oct ? 440 : (sub.program?.heartWidth ?? sub.heartWidth ?? 305);
-    const hH = is25Oct ? 440 : (sub.program?.heartHeight ?? sub.heartHeight ?? 305);
-    const isCircleCutout =
-      sub.program?.photoShape === 'circle' ||
-      is25Oct ||
-      (sub.program?.photoShape !== 'rectangle' && sub.program?.photoShape !== 'heart' && hW > 0 && Math.abs(hW - hH) <= 10);
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    const imgW = coupleImg.naturalWidth || coupleImg.width || 1;
-    const imgH = coupleImg.naturalHeight || coupleImg.height || 1;
-    const imgAspect = imgW / imgH;
-    const holeAspect = hW / hH;
-
-    // Base cover scale calculation:
-    // Ensure the photo completely fills the hole in both dimensions with zero gaps
-    let drawW = hW;
-    let drawH = hH;
-
-    if (imgAspect > holeAspect) {
-      drawH = hH;
-      drawW = hH * imgAspect;
-    } else {
-      drawW = hW;
-      drawH = hW / imgAspect;
+    const assets = await preloadInvitationAssets(sub);
+    if (!assets) {
+      await drawProceduralCard(canvas, ctx, sub, userZoom, userOffsetY, userOffsetX, onComplete || (() => {}));
+      return;
     }
 
-    // Baseline 6% bleed around the hole for crisp edge antialiasing
-    const bleedFactor = 1.06;
-    drawW *= bleedFactor;
-    drawH *= bleedFactor;
+    drawInvitationFrameSync(canvas, sub, assets, userZoom, userOffsetY, userOffsetX);
 
-    // Safe zoom: normal zoom is 1.0; clamped to at least 0.85
-    const safeZoom = Math.max(0.85, userZoom || 1.0);
-    const finalW = drawW * safeZoom;
-    const finalH = drawH * safeZoom;
-
-    // Center photo inside the hole and keep edge-to-edge coverage on portrait photos without white crescents
-    const maxSafeShiftY = Math.max(0, Math.floor((finalH - hH) / 2) - 2);
-    const rawPortraitShiftY = imgAspect < 0.9 ? Math.round(drawH * 0.16) : 0;
-    const defaultPortraitShiftY = Math.min(rawPortraitShiftY, maxSafeShiftY);
-    const holeCenterX = hX + hW / 2;
-    const holeCenterY = hY + hH / 2;
-    const rawFinalX = holeCenterX - finalW / 2 + (userOffsetX || 0);
-    const rawFinalY = holeCenterY - finalH / 2 + defaultPortraitShiftY + (userOffsetY || 0);
-    const finalX = (userOffsetX || 0) === 0 ? Math.min(hX, Math.max(hX + hW - finalW, rawFinalX)) : rawFinalX;
-    const finalY = (userOffsetY || 0) === 0 ? Math.min(hY, Math.max(hY + hH - finalH, rawFinalY)) : rawFinalY;
-
-    // 1. Draw photo under the cutout hole with circular or padded rect clip
-    ctx.save();
-    ctx.beginPath();
-    if (isCircleCutout) {
-      const radius = (Math.min(hW, hH) / 2) + 2;
-      ctx.arc(holeCenterX, holeCenterY, radius, 0, Math.PI * 2);
-    } else {
-      ctx.rect(hX - 6, hY - 6, hW + 12, hH + 12);
+    if (options?.skipExport) {
+      if (onComplete) onComplete(undefined, true);
+      return;
     }
-    ctx.clip();
-    ctx.drawImage(coupleImg, finalX, finalY, finalW, finalH);
-    ctx.restore();
 
-    // 2. Draw template frame overlay on top
-    ctx.drawImage(templateImg, 0, 0, canvas.width, canvas.height);
-
-    // 3. Draw CPL Number / Inquiry ID in gold
-    drawTextDetails(ctx, sub);
-
-    // 4. Complete render with exportable data URL
     let exportedUrl: string | undefined;
     try {
       exportedUrl = canvas.toDataURL('image/jpeg', 0.94);
