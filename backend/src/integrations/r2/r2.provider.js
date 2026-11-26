@@ -91,7 +91,7 @@ export class R2StorageProvider {
 
     let buffer;
     let mimeType = contentType || 'image/jpeg';
-    let ext = 'jpg';
+    let ext = mimeType.includes('png') ? 'png' : (mimeType.includes('webp') ? 'webp' : 'jpg');
 
     if (Buffer.isBuffer(data)) {
       buffer = data;

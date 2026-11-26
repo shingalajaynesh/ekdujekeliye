@@ -202,7 +202,7 @@ export async function renderEventCard({
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, naturalW, naturalH);
 
-    // 2. Define clipping path strictly around the cutout window (arch or ellipse)
+    // 2. Define clipping path strictly around the cutout window (arch, ellipse, or rectangle)
     ctx.save();
     ctx.beginPath();
     if (scaledGeo.shape === 'ellipse' || isEllipse) {
@@ -215,6 +215,9 @@ export async function renderEventCard({
         0,
         Math.PI * 2
       );
+    } else if (scaledGeo.shape === 'rectangle' || scaledGeo.shape === 'rect') {
+      const topY = scaledGeo.centerY - (scaledGeo.height / 2);
+      ctx.rect(scaledGeo.leftX, topY, scaledGeo.width, scaledGeo.height);
     } else {
       ctx.arc(scaledGeo.centerX, scaledGeo.centerY, scaledGeo.radius, Math.PI, 0, false);
       ctx.lineTo(scaledGeo.rightX, scaledGeo.bottomY);
