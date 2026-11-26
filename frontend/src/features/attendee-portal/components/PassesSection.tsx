@@ -8,6 +8,9 @@ import { AttendeeTicket } from '../types';
 import { SectionHeading, EmptyState } from './PortalShared';
 import { usePortalLanguage } from '../i18n/LanguageContext';
 import { TicketIcon, CheckIcon } from '@/components/Icons';
+import { API_BASE_URL } from '@/config';
+import { safeLocalStorage } from '@/utils/safeStorage';
+import { triggerAnchorDownload } from '@/utils/canvasMediaDownload';
 
 // Persistent client-side memory cache for generated QR data URLs
 const qrCache = new Map<string, string>();
@@ -16,6 +19,30 @@ export function PassesSection({ tickets }: { tickets: AttendeeTicket[] }) {
   const { t, language, resolveBadge } = usePortalLanguage();
   const [filter, setFilter] = useState('CURRENT');
   const [expanded, setExpanded] = useState('');
+  const [downloadingInvId, setDownloadingInvId] = useState<string | null>(null);
+
+  const handleDirectInvitationDownload = async (inquiryId: string) => {
+    setDownloadingInvId(inquiryId);
+    try {
+      const token = safeLocalStorage.getItem('edkl_attendee_token') || '';
+      const headers: Record<string, string> = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      const res = await fetch(
+        `${API_BASE_URL}/api/invitations/${encodeURIComponent(inquiryId)}/card.jpg?download=1`,
+        { headers, credentials: 'include', cache: 'no-store' }
+      );
+      if (res.ok) {
+        const blob = await res.blob();
+        if (triggerAnchorDownload(blob, `EDKL_Invitation_${inquiryId}.jpg`)) return;
+      }
+      // Fallback: open invitation studio where card renders client-side cleanly
+      window.location.href = `/invitation/${encodeURIComponent(inquiryId)}`;
+    } catch {
+      window.location.href = `/invitation/${encodeURIComponent(inquiryId)}`;
+    } finally {
+      setDownloadingInvId(null);
+    }
+  };
 
   // Initialize immediately from cached QR codes if available (0ms render time)
   const [images, setImages] = useState<Record<string, string>>(() => {
@@ -227,13 +254,18 @@ export function PassesSection({ tickets }: { tickets: AttendeeTicket[] }) {
                     </Link>
                   )}
 
-                  <Link
-                    href={`/api/invitations/${encodeURIComponent(tk.inquiryId)}/card`}
-                    target="_blank"
-                    className="inline-flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-stone-50 text-stone-700 font-bold border border-stone-200 rounded-xl text-xs uppercase tracking-wider transition-all touch-manipulation active:scale-95"
+                  <button
+                    type="button"
+                    onClick={() => handleDirectInvitationDownload(tk.inquiryId)}
+                    disabled={downloadingInvId === tk.inquiryId}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-stone-50 text-stone-700 font-bold border border-stone-200 rounded-xl text-xs uppercase tracking-wider transition-all touch-manipulation active:scale-95 cursor-pointer disabled:opacity-60"
                   >
-                    <span>{t.common.downloadInvitation}</span>
-                  </Link>
+                    <span>
+                      {downloadingInvId === tk.inquiryId
+                        ? (language === 'gu' ? 'ડાઉનલોડ થઈ રહ્યું છે...' : language === 'hi' ? 'डाउनलोड हो रहा है...' : 'Downloading...')
+                        : t.common.downloadInvitation}
+                    </span>
+                  </button>
 
                   {tk.mapsUrl && (
                     <a

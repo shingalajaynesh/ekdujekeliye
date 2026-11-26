@@ -5,7 +5,8 @@ import {
   getAdminConfigHandler,
   updateAdminConfigHandler,
   syncLiveEventsHandler,
-  recordClickHandler
+  recordClickHandler,
+  uploadBioLinkImageHandler
 } from './bioLink.controller.js';
 
 export const bioLinkPublicRouter = Router();
@@ -20,3 +21,4 @@ bioLinkAdminRouter.use(requireAuth);
 bioLinkAdminRouter.get('/', getAdminConfigHandler);
 bioLinkAdminRouter.put('/', updateAdminConfigHandler);
 bioLinkAdminRouter.post('/sync-events', syncLiveEventsHandler);
+bioLinkAdminRouter.post('/upload-image', uploadBioLinkImageHandler);

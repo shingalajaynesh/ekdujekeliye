@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import sharp from 'sharp';
 import { EventCard } from '../../models/EventCard.js';
 import { r2Provider } from '../../integrations/r2/r2.provider.js';
 
@@ -130,6 +131,165 @@ export const DEFAULT_28NOV_CARD = {
   shareMessage: 'અમે એક દૂજે કે લિએ - આપનો કે લિએ સેમિનાર (28 & 29 નવેમ્બર 2026, શ્રી સરદાર વલ્લભભાઈ પટેલ ઓડિટોરિયમ હોલ, નિકોલ, અમદાવાદ) માં જોડાઈ રહ્યા છીએ! તમે પણ તમારું પર્સનલાઇઝ્ડ કાર્ડ ફ્રીમાં બનાવો:\nhttps://www.ekdujekeliye.in/event-card/28nov',
   order: 4
 };
+
+export async function detectFrameMetricsAndCutout(fileBuffer) {
+  const metadata = await sharp(fileBuffer).metadata();
+  const naturalW = metadata.width || 847;
+  const naturalH = metadata.height || 1505;
+
+  const { data, info } = await sharp(fileBuffer)
+    .ensureAlpha()
+    .resize({ width: 600, height: 600, fit: 'inside', withoutEnlargement: true })
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+
+  const w = info.width;
+  const h = info.height;
+  const total = w * h;
+  const isTransparent = (idx) => data[idx * 4 + 3] < 128;
+
+  // Exclude outer transparent corners/margins via border flood-fill
+  const exterior = new Uint8Array(total);
+  const queue = [];
+  let qHead = 0;
+
+  const markEdge = (x, y) => {
+    const idx = y * w + x;
+    if (!exterior[idx] && isTransparent(idx)) {
+      exterior[idx] = 1;
+      queue.push(idx);
+    }
+  };
+
+  for (let x = 0; x < w; x++) {
+    markEdge(x, 0);
+    markEdge(x, h - 1);
+  }
+  for (let y = 1; y < h - 1; y++) {
+    markEdge(0, y);
+    markEdge(w - 1, y);
+  }
+
+  while (qHead < queue.length) {
+    const idx = queue[qHead++];
+    const x = idx % w;
+    const y = (idx - x) / w;
+    if (x > 0 && !exterior[idx - 1] && isTransparent(idx - 1)) {
+      exterior[idx - 1] = 1;
+      queue.push(idx - 1);
+    }
+    if (x + 1 < w && !exterior[idx + 1] && isTransparent(idx + 1)) {
+      exterior[idx + 1] = 1;
+      queue.push(idx + 1);
+    }
+    if (y > 0 && !exterior[idx - w] && isTransparent(idx - w)) {
+      exterior[idx - w] = 1;
+      queue.push(idx - w);
+    }
+    if (y + 1 < h && !exterior[idx + w] && isTransparent(idx + w)) {
+      exterior[idx + w] = 1;
+      queue.push(idx + w);
+    }
+  }
+
+  let minX = w;
+  let maxX = -1;
+  let minY = h;
+  let maxY = -1;
+  let interiorCount = 0;
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const idx = y * w + x;
+      if (!exterior[idx] && isTransparent(idx)) {
+        interiorCount++;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+
+  if (interiorCount < 50 || maxX <= minX || maxY <= minY) {
+    const scaleX = naturalW / 847;
+    const scaleY = naturalH / 1505;
+    return {
+      frameWidth: naturalW,
+      frameHeight: naturalH,
+      archGeometry: {
+        shape: 'arch',
+        centerX: Math.round(DEFAULT_ARCH_GEOMETRY.centerX * scaleX),
+        centerY: Math.round(DEFAULT_ARCH_GEOMETRY.centerY * scaleY),
+        radius: Math.round(DEFAULT_ARCH_GEOMETRY.radius * Math.min(scaleX, scaleY)),
+        radiusX: 0,
+        radiusY: 0,
+        leftX: Math.round(DEFAULT_ARCH_GEOMETRY.leftX * scaleX),
+        rightX: Math.round(DEFAULT_ARCH_GEOMETRY.rightX * scaleX),
+        bottomY: Math.round(DEFAULT_ARCH_GEOMETRY.bottomY * scaleY),
+        topApexY: Math.round(DEFAULT_ARCH_GEOMETRY.topApexY * scaleY),
+        contentCenterY: Math.round(DEFAULT_ARCH_GEOMETRY.contentCenterY * scaleY),
+        width: Math.round(DEFAULT_ARCH_GEOMETRY.width * scaleX),
+        height: Math.round(DEFAULT_ARCH_GEOMETRY.height * scaleY)
+      }
+    };
+  }
+
+  const boxW = maxX - minX + 1;
+  const boxH = maxY - minY + 1;
+  const fillRatio = interiorCount / (boxW * boxH);
+  const padX = Math.max(1, Math.round(boxW * 0.08));
+  const padY = Math.max(1, Math.round(boxH * 0.08));
+  const topCornersOpen =
+    isTransparent((minY + padY) * w + (minX + padX)) &&
+    isTransparent((minY + padY) * w + (maxX - padX));
+  const bottomCornersOpen =
+    isTransparent((maxY - padY) * w + (minX + padX)) &&
+    isTransparent((maxY - padY) * w + (maxX - padX));
+
+  let shape = 'arch';
+  if (fillRatio >= 0.9 || (topCornersOpen && bottomCornersOpen)) {
+    shape = 'rectangle';
+  } else if (!topCornersOpen && bottomCornersOpen) {
+    shape = 'arch';
+  } else if (fillRatio < 0.86) {
+    shape = Math.abs(boxW - boxH) / Math.max(boxW, boxH) <= 0.08 ? 'circle' : 'ellipse';
+  }
+
+  const sx = naturalW / w;
+  const sy = naturalH / h;
+  const bleedX = Math.max(2, Math.round(sx * 1.5));
+  const bleedY = Math.max(2, Math.round(sy * 1.5));
+  const leftX = Math.max(0, Math.round(minX * sx) - bleedX);
+  const rightX = Math.min(naturalW, Math.round((maxX + 1) * sx) + bleedX);
+  const topY = Math.max(0, Math.round(minY * sy) - bleedY);
+  const bottomY = Math.min(naturalH, Math.round((maxY + 1) * sy) + bleedY);
+  const width = Math.max(10, rightX - leftX);
+  const height = Math.max(10, bottomY - topY);
+  const centerX = Math.round(leftX + width / 2);
+  const centerY = shape === 'arch' ? Math.round(topY + width / 2) : Math.round(topY + height / 2);
+  const radius = Math.round(Math.max(width, height) / 2);
+
+  return {
+    frameWidth: naturalW,
+    frameHeight: naturalH,
+    archGeometry: {
+      shape,
+      centerX,
+      centerY,
+      radius,
+      radiusX: shape === 'ellipse' ? Math.round(width / 2) : shape === 'circle' ? Math.round(Math.min(width, height) / 2) : 0,
+      radiusY: shape === 'ellipse' ? Math.round(height / 2) : shape === 'circle' ? Math.round(Math.min(width, height) / 2) : 0,
+      leftX,
+      rightX,
+      bottomY,
+      topApexY: topY,
+      contentCenterY: Math.round(topY + height / 2),
+      width,
+      height
+    }
+  };
+}
 
 /**
  * Save an uploaded frame overlay image to Cloudflare R2 or local uploads/frames
@@ -363,7 +523,7 @@ export async function createCard(data) {
     frameWidth: Number(data.frameWidth) || 847,
     frameHeight: Number(data.frameHeight) || 1505,
     archGeometry: data.archGeometry || DEFAULT_ARCH_GEOMETRY,
-    namingConfig: data.namingConfig || { enabled: false },
+    namingConfig: data.namingConfig ? { ...data.namingConfig, enabled: !!data.namingConfig.enabled } : { enabled: false },
     shareMessage: String(data.shareMessage || '').trim(),
     badgeText: String(data.badgeText || 'Special Event Card').trim(),
     isActive: data.isActive !== false,
@@ -398,11 +558,11 @@ export async function updateCard(id, data) {
     }
   }
 
-  if (data.isDefault && !existing.isDefault) {
+  if (data.isDefault === true) {
     await EventCard.updateMany({ _id: { $ne: id } }, { $set: { isDefault: false } });
     existing.isDefault = true;
-  } else if (data.isDefault !== undefined) {
-    existing.isDefault = !!data.isDefault;
+  } else if (data.isDefault === false) {
+    existing.isDefault = false;
   }
 
   if (data.title !== undefined) existing.title = String(data.title).trim();

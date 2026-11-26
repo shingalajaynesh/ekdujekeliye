@@ -8,7 +8,6 @@ import { InvitationCardPreview } from './components/InvitationCardPreview';
 import { PhotoAdjustmentControls } from './components/PhotoAdjustmentControls';
 import { EventScheduleInfo } from './components/EventScheduleInfo';
 import { InvitationActions } from './components/InvitationActions';
-import { SaveInvitationModal } from './components/SaveInvitationModal';
 import { AlertTriangleIcon } from '../../components/Icons';
 
 export function PersonalizedInvitationPage() {
@@ -30,6 +29,7 @@ export function PersonalizedInvitationPage() {
     savingAdjustments,
     saveSuccessMessage,
     downloadingCard,
+    downloadSuccessMessage,
     showSaveModal,
     setShowSaveModal,
     modalCardImageUrl,
@@ -129,21 +129,13 @@ export function PersonalizedInvitationPage() {
 
           <InvitationActions
             downloadingCard={downloadingCard}
+            downloadSuccessMessage={downloadSuccessMessage}
             handleDownloadCard={handleDownloadCard}
             handleShareWhatsApp={handleShareWhatsApp}
             inquiryId={inquiryId}
           />
         </div>
       </div>
-
-      <SaveInvitationModal
-        show={showSaveModal}
-        onClose={() => setShowSaveModal(false)}
-        isIos={isIos}
-        modalCardImageUrl={modalCardImageUrl}
-        inquiryId={submission.inquiryId}
-        onTriggerDownload={triggerDirectDownload}
-      />
 
       {/* Brand Footer */}
       <div className="mt-4 text-center text-xs text-stone-500 font-medium print:hidden">

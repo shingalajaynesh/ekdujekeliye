@@ -25,7 +25,8 @@ import {
   AwardIcon,
   StarIcon,
   EditIcon,
-  EyeIcon
+  EyeIcon,
+  UploadIcon
 } from '../../../components/Icons';
 import { bioLinkApi } from '../../../services/bioLinkApi';
 import { BioLinkProfile, BioLinkItem } from '../../../types/bioLink';
@@ -49,6 +50,8 @@ export function BioLinksManagerPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [uploadingImageTarget, setUploadingImageTarget] = useState<string | null>(null);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [activeTab, setActiveTab] = useState<'editor' | 'preview'>('editor');
   const [editingLinkId, setEditingLinkId] = useState<string | null>(null);
 
@@ -62,15 +65,54 @@ export function BioLinksManagerPage() {
     icon: 'Ticket',
     thumbnailUrl: '',
     group: 'Upcoming Seminars',
+    city: '',
     isActive: true,
     isHighlighted: false
   });
+
+  const updateProfileDraft = (next: BioLinkProfile) => {
+    setProfile(next);
+    setHasUnsavedChanges(true);
+  };
+
+  const handleUploadImageFile = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    targetKey: string,
+    onUploaded: (url: string) => void
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast.error('Please select a PNG, JPG, or WebP image file.');
+      return;
+    }
+    setUploadingImageTarget(targetKey);
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const res = await bioLinkApi.uploadImage(reader.result as string, file.name);
+        if (res.success && res.url) {
+          onUploaded(res.url);
+          toast.success('Image uploaded to Cloudflare R2! Click Save Changes to publish.');
+        } else {
+          toast.error('Image upload failed.');
+        }
+      } catch (err: any) {
+        toast.error(err?.message || 'Failed to upload image.');
+      } finally {
+        setUploadingImageTarget(null);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   const loadData = async () => {
     try {
       setLoading(true);
       const data = await bioLinkApi.getAdminConfig();
       setProfile(data);
+      setHasUnsavedChanges(false);
     } catch (err: any) {
       toast.error(err.message || 'Failed to load Bio Link settings');
     } finally {
@@ -88,6 +130,7 @@ export function BioLinksManagerPage() {
       setSaving(true);
       const updated = await bioLinkApi.updateAdminConfig(profile);
       setProfile(updated);
+      setHasUnsavedChanges(false);
       toast.success('Bio links updated successfully!');
     } catch (err: any) {
       toast.error(err.message || 'Failed to save changes');
@@ -101,6 +144,7 @@ export function BioLinksManagerPage() {
       setSyncing(true);
       const res = await bioLinkApi.syncLiveEvents();
       setProfile(res.config);
+      setHasUnsavedChanges(false);
       if (res.addedCount > 0) {
         toast.success(`Synced ${res.addedCount} new active event(s) to Bio Links!`);
       } else {
@@ -129,13 +173,13 @@ export function BioLinksManagerPage() {
       item.order = i;
     });
 
-    setProfile({ ...profile, links });
+    updateProfileDraft({ ...profile, links });
   };
 
   const toggleLinkActive = (id: string) => {
     if (!profile) return;
     const links = profile.links.map((l) => (l.id === id ? { ...l, isActive: !l.isActive } : l));
-    setProfile({ ...profile, links });
+    updateProfileDraft({ ...profile, links });
   };
 
   const toggleLinkHighlight = (id: string) => {
@@ -143,14 +187,14 @@ export function BioLinksManagerPage() {
     const links = profile.links.map((l) =>
       l.id === id ? { ...l, isHighlighted: !l.isHighlighted } : l
     );
-    setProfile({ ...profile, links });
+    updateProfileDraft({ ...profile, links });
   };
 
   const deleteLink = (id: string) => {
     if (!profile) return;
     if (!confirm('Are you sure you want to remove this link?')) return;
     const links = profile.links.filter((l) => l.id !== id);
-    setProfile({ ...profile, links });
+    updateProfileDraft({ ...profile, links });
   };
 
   const handleAddLinkSubmit = (e: React.FormEvent) => {
@@ -169,13 +213,14 @@ export function BioLinksManagerPage() {
       icon: newLink.icon || 'Ticket',
       thumbnailUrl: (newLink.thumbnailUrl || '').trim(),
       group: (newLink.group || 'Events').trim(),
+      city: (newLink.city || '').trim(),
       isActive: newLink.isActive !== undefined ? newLink.isActive : true,
       isHighlighted: Boolean(newLink.isHighlighted),
       order: profile.links.length,
       clickCount: 0
     };
 
-    setProfile({
+    updateProfileDraft({
       ...profile,
       links: [...profile.links, createdLink]
     });
@@ -188,6 +233,7 @@ export function BioLinksManagerPage() {
       icon: 'Ticket',
       thumbnailUrl: '',
       group: 'Upcoming Seminars',
+      city: '',
       isActive: true,
       isHighlighted: false
     });
@@ -270,6 +316,23 @@ export function BioLinksManagerPage() {
         </div>
       </div>
 
+      {/* Unsaved Changes Warning Banner */}
+      {hasUnsavedChanges && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900">
+          <span className="text-xs font-bold">
+            You have unsaved Bio Links changes. Click &ldquo;Save Changes&rdquo; to publish them to /links.
+          </span>
+          <button
+            type="button"
+            onClick={handleSaveAll}
+            disabled={saving}
+            className="px-3.5 py-1.5 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-xs font-extrabold cursor-pointer self-start sm:self-auto"
+          >
+            {saving ? 'Saving...' : 'Save Now'}
+          </button>
+        </div>
+      )}
+
       {/* Mobile Tab Switcher */}
       <div className="flex lg:hidden bg-slate-200/80 p-1 rounded-xl">
         <button
@@ -311,7 +374,7 @@ export function BioLinksManagerPage() {
                 <input
                   type="text"
                   value={profile.profileTitle}
-                  onChange={(e) => setProfile({ ...profile, profileTitle: e.target.value })}
+                  onChange={(e) => updateProfileDraft({ ...profile, profileTitle: e.target.value })}
                   placeholder="Ek Duje Ke Liye"
                   className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
                 />
@@ -324,9 +387,56 @@ export function BioLinksManagerPage() {
                 <input
                   type="text"
                   value={profile.profileTagline}
-                  onChange={(e) => setProfile({ ...profile, profileTagline: e.target.value })}
+                  onChange={(e) => updateProfileDraft({ ...profile, profileTagline: e.target.value })}
                   placeholder="by MANISH VAGHASIYA"
                   className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
+                />
+              </div>
+            </div>
+
+            {/* Profile Avatar Upload & Settings */}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
+              <div className="w-12 h-12 rounded-full bg-white border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center p-1">
+                <img
+                  src={profile.avatarUrl || '/logo.png'}
+                  alt="Profile Avatar"
+                  className="w-full h-full object-contain rounded-full"
+                />
+              </div>
+              <div className="flex-1 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer">
+                    <UploadIcon className="w-3.5 h-3.5" />
+                    <span>{uploadingImageTarget === 'avatar' ? 'Uploading...' : 'Upload Avatar Photo'}</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="hidden"
+                      onChange={(e) =>
+                        handleUploadImageFile(e, 'avatar', (url) =>
+                          updateProfileDraft({ ...profile, avatarUrl: url })
+                        )
+                      }
+                    />
+                  </label>
+                  <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-700 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(profile.autoIncludeLiveEvents)}
+                      onChange={(e) =>
+                        updateProfileDraft({ ...profile, autoIncludeLiveEvents: e.target.checked })
+                      }
+                      className="w-3.5 h-3.5 text-rose-600 rounded"
+                    />
+                    <span>Auto-include live events on sync</span>
+                  </label>
+                </div>
+                <input
+                  type="text"
+                  value={profile.avatarUrl || ''}
+                  onChange={(e) => updateProfileDraft({ ...profile, avatarUrl: e.target.value })}
+                  placeholder="/logo.png or uploaded avatar URL"
+                  className="w-full px-2.5 py-1 text-[11px] font-mono border border-slate-300 rounded-lg bg-white"
                 />
               </div>
             </div>
@@ -337,7 +447,7 @@ export function BioLinksManagerPage() {
               </label>
               <textarea
                 value={profile.profileBio}
-                onChange={(e) => setProfile({ ...profile, profileBio: e.target.value })}
+                onChange={(e) => updateProfileDraft({ ...profile, profileBio: e.target.value })}
                 rows={2}
                 placeholder="એક દૂજે કે લિયે • પતિ-પત્ની વચ્ચે પ્રેમ, વિશ્વાસ અને મધુર સંવાદ કેળવવા માટેનો વિશિષ્ટ સેમિનાર."
                 className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 resize-none"
@@ -678,6 +788,25 @@ export function BioLinksManagerPage() {
 
                           <div>
                             <label className="block text-[10px] font-bold text-slate-600 mb-0.5">
+                              City (Optional)
+                            </label>
+                            <input
+                              type="text"
+                              value={link.city || ''}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                const links = profile.links.map((l) =>
+                                  l.id === link.id ? { ...l, city: val } : l
+                                );
+                                updateProfileDraft({ ...profile, links });
+                              }}
+                              placeholder="e.g. Surat, Ahmedabad, Rajkot"
+                              className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-[10px] font-bold text-slate-600 mb-0.5">
                               Icon Symbol
                             </label>
                             <select
@@ -687,7 +816,7 @@ export function BioLinksManagerPage() {
                                 const links = profile.links.map((l) =>
                                   l.id === link.id ? { ...l, icon: val } : l
                                 );
-                                setProfile({ ...profile, links });
+                                updateProfileDraft({ ...profile, links });
                               }}
                               className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
                             >
@@ -699,23 +828,49 @@ export function BioLinksManagerPage() {
                             </select>
                           </div>
 
-                          <div className="col-span-2">
-                            <label className="block text-[10px] font-bold text-slate-600 mb-0.5">
-                              Thumbnail Image URL (Optional)
+                          <div className="sm:col-span-2">
+                            <label className="block text-[10px] font-bold text-slate-600 mb-1">
+                              Thumbnail Photo (Upload or URL)
                             </label>
-                            <input
-                              type="text"
-                              value={link.thumbnailUrl || ''}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                const links = profile.links.map((l) =>
-                                  l.id === link.id ? { ...l, thumbnailUrl: val } : l
-                                );
-                                setProfile({ ...profile, links });
-                              }}
-                              placeholder="e.g. /logo.png or image URL (leave empty to use icon)"
-                              className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg"
-                            />
+                            <div className="flex items-center gap-2">
+                              {link.thumbnailUrl && (
+                                <img
+                                  src={link.thumbnailUrl}
+                                  alt={link.title}
+                                  className="w-9 h-9 rounded-lg object-cover border border-slate-200 shrink-0"
+                                />
+                              )}
+                              <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer shrink-0">
+                                <UploadIcon className="w-3 h-3" />
+                                <span>{uploadingImageTarget === link.id ? 'Uploading...' : 'Upload'}</span>
+                                <input
+                                  type="file"
+                                  accept="image/png,image/jpeg,image/webp"
+                                  className="hidden"
+                                  onChange={(e) =>
+                                    handleUploadImageFile(e, link.id, (url) => {
+                                      const links = profile.links.map((l) =>
+                                        l.id === link.id ? { ...l, thumbnailUrl: url } : l
+                                      );
+                                      updateProfileDraft({ ...profile, links });
+                                    })
+                                  }
+                                />
+                              </label>
+                              <input
+                                type="text"
+                                value={link.thumbnailUrl || ''}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  const links = profile.links.map((l) =>
+                                    l.id === link.id ? { ...l, thumbnailUrl: val } : l
+                                  );
+                                  updateProfileDraft({ ...profile, links });
+                                }}
+                                placeholder="e.g. /logo.png or uploaded R2 image URL"
+                                className="flex-1 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg font-mono"
+                              />
+                            </div>
                           </div>
                         </div>
                       )}
@@ -961,15 +1116,51 @@ export function BioLinksManagerPage() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Thumbnail Image URL (Optional)
+                  City (Optional)
                 </label>
                 <input
                   type="text"
-                  value={newLink.thumbnailUrl || ''}
-                  onChange={(e) => setNewLink({ ...newLink, thumbnailUrl: e.target.value })}
-                  placeholder="e.g. /logo.png or image URL (leave empty to use icon)"
+                  value={newLink.city || ''}
+                  onChange={(e) => setNewLink({ ...newLink, city: e.target.value })}
+                  placeholder="e.g. Surat, Ahmedabad, Rajkot, Vadodara"
                   className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
                 />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Thumbnail Image (Upload or URL)
+                </label>
+                <div className="flex items-center gap-2">
+                  {newLink.thumbnailUrl && (
+                    <img
+                      src={newLink.thumbnailUrl}
+                      alt="New link thumbnail"
+                      className="w-9 h-9 rounded-lg object-cover border border-slate-200 shrink-0"
+                    />
+                  )}
+                  <label className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer shrink-0">
+                    <UploadIcon className="w-3.5 h-3.5" />
+                    <span>{uploadingImageTarget === 'new_link' ? 'Uploading...' : 'Upload Photo'}</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="hidden"
+                      onChange={(e) =>
+                        handleUploadImageFile(e, 'new_link', (url) =>
+                          setNewLink((prev) => ({ ...prev, thumbnailUrl: url }))
+                        )
+                      }
+                    />
+                  </label>
+                  <input
+                    type="text"
+                    value={newLink.thumbnailUrl || ''}
+                    onChange={(e) => setNewLink({ ...newLink, thumbnailUrl: e.target.value })}
+                    placeholder="e.g. /logo.png or R2 image URL"
+                    className="flex-1 px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 font-mono"
+                  />
+                </div>
               </div>
 
               <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">

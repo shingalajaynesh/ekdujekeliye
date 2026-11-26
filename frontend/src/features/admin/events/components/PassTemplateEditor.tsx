@@ -78,19 +78,25 @@ export const PassTemplateEditor: React.FC<PassTemplateEditorProps> = ({
 
           {/* Heart Coordinate Tuning */}
           <div className="bg-stone-50 p-3.5 sm:p-4 rounded-2xl border border-stone-200 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-stone-900">Heart Cutout Window (px)</span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-stone-900">Photo Cutout &amp; ID Badge (576&times;1024 px)</span>
               <button
                 type="button"
                 onClick={() =>
                   setFormData((prev) => ({
                     ...prev,
+                    photoShape: 'heart',
                     heartX: 157,
                     heartY: 91,
                     heartWidth: 260,
                     heartHeight: 312,
                     photoZoom: 0.55,
-                    photoOffsetY: 0
+                    photoOffsetY: 0,
+                    idBoxX: null,
+                    idBoxY: null,
+                    idBoxWidth: null,
+                    idBoxHeight: null,
+                    idBoxColor: ''
                   }))
                 }
                 className="text-[10px] text-rose-700 font-bold hover:underline cursor-pointer"
@@ -99,9 +105,41 @@ export const PassTemplateEditor: React.FC<PassTemplateEditorProps> = ({
               </button>
             </div>
 
+            <label className="flex items-center gap-2 p-2.5 bg-white border border-stone-200 rounded-xl cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={formData.personalizedInvitationEnabled !== false}
+                onChange={(e) =>
+                  setFormData((prev) => ({ ...prev, personalizedInvitationEnabled: e.target.checked }))
+                }
+                className="w-4 h-4 text-rose-600 rounded border-stone-300 cursor-pointer"
+              />
+              <span className="text-xs font-bold text-stone-800">
+                Enable Personalized Invitation Card for Attendees
+              </span>
+            </label>
+
+            <div>
+              <label className="block text-[10px] font-bold text-stone-600 mb-1">Cutout Mask Shape</label>
+              <select
+                value={formData.photoShape || 'heart'}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    photoShape: e.target.value as 'heart' | 'circle' | 'rectangle'
+                  }))
+                }
+                className="w-full px-2.5 py-1.5 bg-white border border-stone-300 rounded-lg text-xs font-bold text-stone-900"
+              >
+                <option value="heart">Heart / Classic Arch Cutout</option>
+                <option value="circle">Circle Cutout (e.g. 25 Oct / 6 Dec)</option>
+                <option value="rectangle">Rectangle Cutout</option>
+              </select>
+            </div>
+
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="block text-[10px] font-bold text-stone-600 mb-0.5">Heart X (px)</label>
+                <label className="block text-[10px] font-bold text-stone-600 mb-0.5">Cutout X (px)</label>
                 <input
                   type="number"
                   value={formData.heartX ?? 157}
@@ -113,7 +151,7 @@ export const PassTemplateEditor: React.FC<PassTemplateEditorProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-[10px] font-bold text-stone-600 mb-0.5">Heart Y (px)</label>
+                <label className="block text-[10px] font-bold text-stone-600 mb-0.5">Cutout Y (px)</label>
                 <input
                   type="number"
                   value={formData.heartY ?? 91}
@@ -125,7 +163,7 @@ export const PassTemplateEditor: React.FC<PassTemplateEditorProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-[10px] font-bold text-stone-600 mb-0.5">Heart Width (px)</label>
+                <label className="block text-[10px] font-bold text-stone-600 mb-0.5">Cutout Width (px)</label>
                 <input
                   type="number"
                   value={formData.heartWidth ?? 260}
@@ -137,7 +175,7 @@ export const PassTemplateEditor: React.FC<PassTemplateEditorProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-[10px] font-bold text-stone-600 mb-0.5">Heart Height (px)</label>
+                <label className="block text-[10px] font-bold text-stone-600 mb-0.5">Cutout Height (px)</label>
                 <input
                   type="number"
                   value={formData.heartHeight ?? 312}
@@ -147,6 +185,67 @@ export const PassTemplateEditor: React.FC<PassTemplateEditorProps> = ({
                   }}
                   className="w-full px-2.5 py-1.5 bg-white border border-stone-300 rounded-lg text-sm sm:text-xs font-mono"
                 />
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-stone-200 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold text-stone-700 uppercase">Registration ID Pill Box (Optional)</span>
+                {formData.idBoxX != null && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        idBoxX: null,
+                        idBoxY: null,
+                        idBoxWidth: null,
+                        idBoxHeight: null,
+                        idBoxColor: ''
+                      }))
+                    }
+                    className="text-[10px] font-bold text-stone-500 hover:text-rose-700 cursor-pointer"
+                  >
+                    Use Default Above Cutout
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-5 gap-1.5">
+                {(
+                  [
+                    ['idBoxX', 'ID X'],
+                    ['idBoxY', 'ID Y'],
+                    ['idBoxWidth', 'ID W'],
+                    ['idBoxHeight', 'ID H']
+                  ] as const
+                ).map(([field, lbl]) => (
+                  <div key={field}>
+                    <label className="block text-[9px] font-bold text-stone-500 mb-0.5">{lbl}</label>
+                    <input
+                      type="number"
+                      value={formData[field] ?? ''}
+                      placeholder="Auto"
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        setFormData((prev) => ({
+                          ...prev,
+                          [field]: raw === '' ? null : Number(raw)
+                        }));
+                      }}
+                      className="w-full px-1.5 py-1 bg-white border border-stone-300 rounded-lg text-[11px] font-mono"
+                    />
+                  </div>
+                ))}
+                <div>
+                  <label className="block text-[9px] font-bold text-stone-500 mb-0.5">Color</label>
+                  <input
+                    type="text"
+                    value={formData.idBoxColor || ''}
+                    placeholder="#7A0C1E"
+                    onChange={(e) => setFormData((prev) => ({ ...prev, idBoxColor: e.target.value }))}
+                    className="w-full px-1.5 py-1 bg-white border border-stone-300 rounded-lg text-[11px] font-mono"
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -171,7 +270,7 @@ export const PassTemplateEditor: React.FC<PassTemplateEditorProps> = ({
                 <span className="text-[9px] text-stone-400 mt-1">Upload 576x1024 PNG</span>
               </div>
             )}
-            {/* Heart cutout photo window frame */}
+            {/* Cutout photo window frame */}
             <div
               style={{
                 position: 'absolute',
@@ -180,12 +279,29 @@ export const PassTemplateEditor: React.FC<PassTemplateEditorProps> = ({
                 width: `${((formData.heartWidth ?? 260) / 576) * 100}%`,
                 height: `${((formData.heartHeight ?? 312) / 1024) * 100}%`
               }}
-              className="border-2 border-dashed border-rose-600 bg-rose-500/15 rounded-full pointer-events-none flex items-center justify-center"
+              className={`border-2 border-dashed border-rose-600 bg-rose-500/15 pointer-events-none flex items-center justify-center ${
+                formData.photoShape === 'rectangle' ? 'rounded-md' : 'rounded-full'
+              }`}
             >
               <span className="text-[8px] font-bold text-rose-800 bg-white/95 px-1 py-0.5 rounded shadow-xs">
                 Photo Window
               </span>
             </div>
+            {/* Optional Registration ID pill preview */}
+            {formData.idBoxX != null && formData.idBoxY != null && Number(formData.idBoxWidth) > 0 && (
+              <div
+                style={{
+                  position: 'absolute',
+                  left: `${(Number(formData.idBoxX) / 576) * 100}%`,
+                  top: `${(Number(formData.idBoxY) / 1024) * 100}%`,
+                  width: `${(Number(formData.idBoxWidth) / 576) * 100}%`,
+                  height: `${(Number(formData.idBoxHeight || 26) / 1024) * 100}%`
+                }}
+                className="border border-dashed border-emerald-600 bg-emerald-500/15 rounded-sm pointer-events-none flex items-center justify-center"
+              >
+                <span className="text-[6px] font-black text-emerald-900 leading-none">ID</span>
+              </div>
+            )}
           </div>
           <span className="text-[11px] text-stone-600 mt-2.5 text-center font-semibold">
             {formData.cardTemplate || formData.cardTemplateUrl ? '✓ Custom Event PNG Attached' : 'No Custom Card Attached'}

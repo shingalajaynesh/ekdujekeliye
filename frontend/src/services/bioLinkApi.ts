@@ -36,6 +36,14 @@ export const bioLinkApi = {
     return res;
   },
 
+  async uploadImage(dataUrl: string, fileName?: string): Promise<{ success: boolean; url: string; message?: string }> {
+    return apiClient<{ success: boolean; url: string; message?: string }>('/api/admin/bio-links/upload-image', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dataUrl, fileName })
+    });
+  },
+
   async recordClick(linkId: string): Promise<void> {
     try {
       await fetch(`/api/bio-links/${encodeURIComponent(linkId)}/click`, {

@@ -234,18 +234,12 @@ export function useDigitalPass() {
       const fileName = `EDKL_Pass_${pass.inquiryId}.png`;
       setPassImageDataUrl(dataUrl);
 
-      // Direct file download on Desktop & standard Mobile browsers (skip iOS/In-App WebViews that block/navigate <a download>)
-      if (!isIosDevice() && !isInAppBrowser()) {
-        triggerAnchorDownload(blob, fileName);
-      }
-
+      // Direct file download across Desktop, Android, and iOS without opening popup modal
+      triggerAnchorDownload(blob || dataUrl, fileName);
       setDownloadSuccess(true);
-      setShowSaveModal(true);
     } catch (err: any) {
       console.error('Download pass error:', err);
-      if (passImageDataUrl) {
-        setShowSaveModal(true);
-      }
+      setError(err?.message || 'Unable to download pass image right now.');
     } finally {
       setDownloading(false);
     }

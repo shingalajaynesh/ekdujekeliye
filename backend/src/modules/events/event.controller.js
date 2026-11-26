@@ -9,6 +9,7 @@ import { clearSubmissionsCache } from '../registrations/admin-registration.contr
 import { getOct25Database } from '../../db/megaEventDb.js';
 import { env } from '../../config/env.js';
 import { parseDateToISO } from '../../utils/dateFormat.js';
+import { invitationCardService } from '../../services/invitationCard.service.js';
 
 export const getPublicEvents = async (req, res) => {
   try {
@@ -115,12 +116,19 @@ export const createEvent = async (req, res) => {
     status,
     isDateFinal,
     isInquiryClosed,
+    personalizedInvitationEnabled,
+    photoShape,
     heartX,
     heartY,
     heartWidth,
     heartHeight,
     photoZoom,
     photoOffsetY,
+    idBoxX,
+    idBoxY,
+    idBoxWidth,
+    idBoxHeight,
+    idBoxColor,
     photoLink
   } = req.body;
 
@@ -181,12 +189,21 @@ export const createEvent = async (req, res) => {
       capacity: Number(capacity),
       isDateFinal: isDateFinal !== undefined ? (isDateFinal === true || isDateFinal === 'true') : true,
       isInquiryClosed: isInquiryClosed === true || isInquiryClosed === 'true',
+      personalizedInvitationEnabled: personalizedInvitationEnabled !== undefined
+        ? (personalizedInvitationEnabled === true || personalizedInvitationEnabled === 'true')
+        : true,
+      photoShape: ['heart', 'circle', 'rectangle'].includes(photoShape) ? photoShape : 'heart',
       heartX: heartX !== undefined ? Number(heartX) : 157,
       heartY: heartY !== undefined ? Number(heartY) : 91,
       heartWidth: heartWidth !== undefined ? Number(heartWidth) : 260,
       heartHeight: heartHeight !== undefined ? Number(heartHeight) : 312,
       photoZoom: photoZoom !== undefined ? Number(photoZoom) : 0.55,
       photoOffsetY: photoOffsetY !== undefined ? Number(photoOffsetY) : 0,
+      idBoxX: idBoxX !== undefined && idBoxX !== null && idBoxX !== '' ? Number(idBoxX) : null,
+      idBoxY: idBoxY !== undefined && idBoxY !== null && idBoxY !== '' ? Number(idBoxY) : null,
+      idBoxWidth: idBoxWidth !== undefined && idBoxWidth !== null && idBoxWidth !== '' ? Number(idBoxWidth) : null,
+      idBoxHeight: idBoxHeight !== undefined && idBoxHeight !== null && idBoxHeight !== '' ? Number(idBoxHeight) : null,
+      idBoxColor: idBoxColor ? String(idBoxColor).trim() : '',
       photoLink: photoLink || '',
       hasZones: Boolean(req.body.hasZones),
       isRecordAttempt: Boolean(req.body.isRecordAttempt ?? req.body.isGuinnessAttempt),
@@ -250,12 +267,18 @@ export const updateEvent = async (req, res) => {
     const previousName = event.name;
     const previousStatus = event.status;
     const previousCardTemplate = event.cardTemplate || event.cardTemplateUrl;
+    const previousPhotoShape = event.photoShape;
     const previousHeartX = event.heartX;
     const previousHeartY = event.heartY;
     const previousHeartWidth = event.heartWidth;
     const previousHeartHeight = event.heartHeight;
     const previousPhotoZoom = event.photoZoom;
     const previousPhotoOffsetY = event.photoOffsetY;
+    const previousIdBoxX = event.idBoxX;
+    const previousIdBoxY = event.idBoxY;
+    const previousIdBoxWidth = event.idBoxWidth;
+    const previousIdBoxHeight = event.idBoxHeight;
+    const previousIdBoxColor = event.idBoxColor;
 
     const updates = { ...req.body };
     delete updates._id;
@@ -294,6 +317,25 @@ export const updateEvent = async (req, res) => {
     if (updates.heartHeight !== undefined) updates.heartHeight = Number(updates.heartHeight);
     if (updates.photoZoom !== undefined) updates.photoZoom = Number(updates.photoZoom);
     if (updates.photoOffsetY !== undefined) updates.photoOffsetY = Number(updates.photoOffsetY);
+    if (updates.photoShape !== undefined) {
+      updates.photoShape = ['heart', 'circle', 'rectangle'].includes(updates.photoShape)
+        ? updates.photoShape
+        : 'heart';
+    }
+    for (const numKey of ['idBoxX', 'idBoxY', 'idBoxWidth', 'idBoxHeight']) {
+      if (updates[numKey] !== undefined) {
+        updates[numKey] =
+          updates[numKey] === null || updates[numKey] === ''
+            ? null
+            : Number(updates[numKey]);
+      }
+    }
+    if (updates.idBoxColor !== undefined) updates.idBoxColor = String(updates.idBoxColor || '').trim();
+    if (updates.personalizedInvitationEnabled !== undefined) {
+      updates.personalizedInvitationEnabled =
+        updates.personalizedInvitationEnabled === true ||
+        updates.personalizedInvitationEnabled === 'true';
+    }
     if (updates.photoLink !== undefined) updates.photoLink = String(updates.photoLink).trim();
 
     if (updates.cardTemplate !== undefined || updates.cardTemplateUrl !== undefined) {
@@ -356,12 +398,18 @@ export const updateEvent = async (req, res) => {
 
     // Invalidate cached invitation cards so newly uploaded template/coordinates reflect everywhere
     const cardVisualsChanged = (previousCardTemplate !== (event.cardTemplate || event.cardTemplateUrl)) ||
+      (previousPhotoShape !== event.photoShape) ||
       (previousHeartX !== event.heartX) ||
       (previousHeartY !== event.heartY) ||
       (previousHeartWidth !== event.heartWidth) ||
       (previousHeartHeight !== event.heartHeight) ||
       (previousPhotoZoom !== event.photoZoom) ||
-      (previousPhotoOffsetY !== event.photoOffsetY);
+      (previousPhotoOffsetY !== event.photoOffsetY) ||
+      (previousIdBoxX !== event.idBoxX) ||
+      (previousIdBoxY !== event.idBoxY) ||
+      (previousIdBoxWidth !== event.idBoxWidth) ||
+      (previousIdBoxHeight !== event.idBoxHeight) ||
+      (previousIdBoxColor !== event.idBoxColor);
 
     if (cardVisualsChanged) {
       await Registration.updateMany(
@@ -553,6 +601,12 @@ export const uploadCardTemplate = async (req, res) => {
 
     event.cardTemplate = uploadedUrl;
     event.cardTemplateUrl = uploadedUrl;
+    let detectedMetrics = null;
+    try {
+      detectedMetrics = await invitationCardService.detectTemplateMetrics(req.file.buffer);
+    } catch (detectErr) {
+      console.warn('[uploadCardTemplate] Auto-detect skipped:', detectErr.message);
+    }
     await event.save();
     await Registration.updateMany(
       { programId: { $in: [event.id, event.slug, id].filter(Boolean) } },
@@ -565,6 +619,7 @@ export const uploadCardTemplate = async (req, res) => {
       message: 'Invitation card template uploaded successfully.',
       cardTemplate: uploadedUrl,
       cardTemplateUrl: uploadedUrl,
+      detectedMetrics,
       program: event
     });
   } catch (err) {
@@ -587,6 +642,15 @@ export const uploadEventAsset = async (req, res) => {
       folder: 'event-assets',
       filename: `event_${assetType}_${id || Date.now()}_${Date.now()}`
     });
+
+    let detectedMetrics = null;
+    if (assetType === 'cardTemplate') {
+      try {
+        detectedMetrics = await invitationCardService.detectTemplateMetrics(req.file.buffer);
+      } catch (detectErr) {
+        console.warn('[uploadEventAsset] Template auto-detect skipped:', detectErr.message);
+      }
+    }
 
     if (id && id !== 'new') {
       const event = await Event.findOne({
@@ -618,7 +682,8 @@ export const uploadEventAsset = async (req, res) => {
       success: true,
       message: 'Image uploaded successfully.',
       url: uploadedUrl,
-      assetType
+      assetType,
+      detectedMetrics
     });
   } catch (err) {
     console.error('[uploadEventAsset Error]:', err);

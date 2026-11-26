@@ -32,7 +32,7 @@ const DEFAULT_PROFILE: BioLinkPublicData = {
   avatarUrl: '/logo.png',
   socialLinks: {
     instagram: 'https://instagram.com/ekdujekeliye01',
-    whatsapp: '919904936995',
+    whatsapp: '',
     youtube: '',
     website: 'https://www.ekdujekeliye.in'
   },

@@ -7,7 +7,8 @@ import {
   createCard,
   updateCard,
   deleteCard,
-  saveUploadedFrame
+  saveUploadedFrame,
+  detectFrameMetricsAndCutout
 } from './eventCard.service.js';
 
 export async function getDefaultCardHandler(req, res) {
@@ -184,10 +185,19 @@ export async function uploadFrameHandler(req, res) {
     }
 
     const savedUrl = await saveUploadedFrame(fileBuffer, fileName);
+    let metrics = null;
+    try {
+      metrics = await detectFrameMetricsAndCutout(fileBuffer);
+    } catch (detectErr) {
+      console.warn('[EventCard Admin] Cutout auto-detection skipped:', detectErr.message);
+    }
 
     return res.json({
       success: true,
       url: savedUrl,
+      frameWidth: metrics?.frameWidth,
+      frameHeight: metrics?.frameHeight,
+      archGeometry: metrics?.archGeometry,
       message: 'Frame cutout image uploaded successfully.'
     });
   } catch (error) {

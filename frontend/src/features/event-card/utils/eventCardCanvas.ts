@@ -47,9 +47,10 @@ export interface ArchGeometryConfig {
   leftX: number;
   rightX: number;
   bottomY: number;
+  topApexY?: number;
   contentCenterY: number;
-  width: number;
-  height: number;
+  width?: number;
+  height?: number;
 }
 
 export interface CardNamingConfig {
@@ -139,6 +140,187 @@ export function loadFrameImage(rawUrl: string = '/frame_template.png'): Promise<
 }
 
 /**
+ * Inspect a transparent PNG frame overlay in-browser to measure its natural pixel dimensions
+ * and enclosed transparent cutout window geometry (circle, ellipse, rectangle, or arch).
+ */
+export async function detectCutoutFromImage(
+  frameImageUrl: string
+): Promise<{
+  frameWidth: number;
+  frameHeight: number;
+  archGeometry: ArchGeometryConfig;
+}> {
+  const { img } = await loadCorsSafeImageForCanvas(resolveFrameImageUrl(frameImageUrl));
+  const naturalW = img.naturalWidth || img.width || FRAME_WIDTH;
+  const naturalH = img.naturalHeight || img.height || FRAME_HEIGHT;
+
+  const scale = Math.min(1, 600 / Math.max(naturalW, naturalH));
+  const w = Math.max(1, Math.round(naturalW * scale));
+  const h = Math.max(1, Math.round(naturalH * scale));
+
+  const offscreen = document.createElement('canvas');
+  offscreen.width = w;
+  offscreen.height = h;
+  const octx = offscreen.getContext('2d', { willReadFrequently: true });
+  if (!octx) {
+    return {
+      frameWidth: naturalW,
+      frameHeight: naturalH,
+      archGeometry: { ...ARCH_GEOMETRY, shape: 'arch' }
+    };
+  }
+
+  octx.clearRect(0, 0, w, h);
+  octx.drawImage(img, 0, 0, w, h);
+  const { data } = octx.getImageData(0, 0, w, h);
+
+  const total = w * h;
+  const isTransparent = (idx: number) => data[idx * 4 + 3] < 128;
+
+  // Exclude outer border transparency (e.g., rounded outer corners)
+  const exterior = new Uint8Array(total);
+  const queue: number[] = [];
+  let qHead = 0;
+
+  const markEdge = (x: number, y: number) => {
+    const idx = y * w + x;
+    if (!exterior[idx] && isTransparent(idx)) {
+      exterior[idx] = 1;
+      queue.push(idx);
+    }
+  };
+
+  for (let x = 0; x < w; x++) {
+    markEdge(x, 0);
+    markEdge(x, h - 1);
+  }
+  for (let y = 1; y < h - 1; y++) {
+    markEdge(0, y);
+    markEdge(w - 1, y);
+  }
+
+  while (qHead < queue.length) {
+    const idx = queue[qHead++];
+    const x = idx % w;
+    const y = (idx - x) / w;
+    if (x > 0 && !exterior[idx - 1] && isTransparent(idx - 1)) {
+      exterior[idx - 1] = 1;
+      queue.push(idx - 1);
+    }
+    if (x + 1 < w && !exterior[idx + 1] && isTransparent(idx + 1)) {
+      exterior[idx + 1] = 1;
+      queue.push(idx + 1);
+    }
+    if (y > 0 && !exterior[idx - w] && isTransparent(idx - w)) {
+      exterior[idx - w] = 1;
+      queue.push(idx - w);
+    }
+    if (y + 1 < h && !exterior[idx + w] && isTransparent(idx + w)) {
+      exterior[idx + w] = 1;
+      queue.push(idx + w);
+    }
+  }
+
+  let minX = w;
+  let maxX = -1;
+  let minY = h;
+  let maxY = -1;
+  let interiorCount = 0;
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const idx = y * w + x;
+      if (!exterior[idx] && isTransparent(idx)) {
+        interiorCount++;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+
+  if (interiorCount < 50 || maxX <= minX || maxY <= minY) {
+    const sx = naturalW / FRAME_WIDTH;
+    const sy = naturalH / FRAME_HEIGHT;
+    return {
+      frameWidth: naturalW,
+      frameHeight: naturalH,
+      archGeometry: {
+        shape: 'arch',
+        centerX: Math.round(ARCH_GEOMETRY.centerX * sx),
+        centerY: Math.round(ARCH_GEOMETRY.centerY * sy),
+        radius: Math.round(ARCH_GEOMETRY.radius * Math.min(sx, sy)),
+        radiusX: 0,
+        radiusY: 0,
+        leftX: Math.round(ARCH_GEOMETRY.leftX * sx),
+        rightX: Math.round(ARCH_GEOMETRY.rightX * sx),
+        bottomY: Math.round(ARCH_GEOMETRY.bottomY * sy),
+        topApexY: Math.round(398.5 * sy),
+        contentCenterY: Math.round(ARCH_GEOMETRY.contentCenterY * sy),
+        width: Math.round(463 * sx),
+        height: Math.round(601.5 * sy)
+      }
+    };
+  }
+
+  const boxW = maxX - minX + 1;
+  const boxH = maxY - minY + 1;
+  const fillRatio = interiorCount / (boxW * boxH);
+  const padX = Math.max(1, Math.round(boxW * 0.08));
+  const padY = Math.max(1, Math.round(boxH * 0.08));
+  const topCornersOpen =
+    isTransparent((minY + padY) * w + (minX + padX)) &&
+    isTransparent((minY + padY) * w + (maxX - padX));
+  const bottomCornersOpen =
+    isTransparent((maxY - padY) * w + (minX + padX)) &&
+    isTransparent((maxY - padY) * w + (maxX - padX));
+
+  let shape: ArchGeometryConfig['shape'] = 'arch';
+  if (fillRatio >= 0.9 || (topCornersOpen && bottomCornersOpen)) {
+    shape = 'rectangle';
+  } else if (!topCornersOpen && bottomCornersOpen) {
+    shape = 'arch';
+  } else if (fillRatio < 0.86) {
+    shape = Math.abs(boxW - boxH) / Math.max(boxW, boxH) <= 0.08 ? 'circle' : 'ellipse';
+  }
+
+  const sx = naturalW / w;
+  const sy = naturalH / h;
+  const bleedX = Math.max(2, Math.round(sx * 1.5));
+  const bleedY = Math.max(2, Math.round(sy * 1.5));
+  const leftX = Math.max(0, Math.round(minX * sx) - bleedX);
+  const rightX = Math.min(naturalW, Math.round((maxX + 1) * sx) + bleedX);
+  const topY = Math.max(0, Math.round(minY * sy) - bleedY);
+  const bottomY = Math.min(naturalH, Math.round((maxY + 1) * sy) + bleedY);
+  const width = Math.max(10, rightX - leftX);
+  const height = Math.max(10, bottomY - topY);
+  const centerX = Math.round(leftX + width / 2);
+  const centerY = shape === 'arch' ? Math.round(topY + width / 2) : Math.round(topY + height / 2);
+  const radius = Math.round(Math.max(width, height) / 2);
+
+  return {
+    frameWidth: naturalW,
+    frameHeight: naturalH,
+    archGeometry: {
+      shape,
+      centerX,
+      centerY,
+      radius,
+      radiusX: shape === 'ellipse' ? Math.round(width / 2) : shape === 'circle' ? Math.round(Math.min(width, height) / 2) : 0,
+      radiusY: shape === 'ellipse' ? Math.round(height / 2) : shape === 'circle' ? Math.round(Math.min(width, height) / 2) : 0,
+      leftX,
+      rightX,
+      bottomY,
+      topApexY: topY,
+      contentCenterY: Math.round(topY + height / 2),
+      width,
+      height
+    }
+  };
+}
+
+/**
  * Render attendee photo inside the arch cutout with zoom, pan, rotation, and dynamic aspect scaling,
  * then stamp the official transparent frame overlay on top.
  */
@@ -181,9 +363,13 @@ export async function renderEventCard({
     const scaleY = naturalH / origBaseH;
 
     const geo = archGeometry || ARCH_GEOMETRY;
-    const isEllipse = geo.shape === 'ellipse' || (!!geo.radiusX && !!geo.radiusY);
+    const explicitShape = geo.shape;
+    const isEllipse =
+      explicitShape === 'ellipse' ||
+      (!explicitShape && !!geo.radiusX && !!geo.radiusY);
+    const resolvedShape = explicitShape || (isEllipse ? 'ellipse' : 'arch');
     const scaledGeo = {
-      shape: geo.shape || (isEllipse ? 'ellipse' : 'arch'),
+      shape: resolvedShape,
       centerX: (geo.centerX || 423.5) * scaleX,
       centerY: (geo.centerY || 630) * scaleY,
       radius: (geo.radius || 231.5) * Math.min(scaleX, scaleY),
@@ -202,10 +388,12 @@ export async function renderEventCard({
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, naturalW, naturalH);
 
-    // 2. Define clipping path strictly around the cutout window (arch, ellipse, or rectangle)
+    // 2. Define clipping path strictly around the cutout window (circle, ellipse, rectangle, or arch)
     ctx.save();
     ctx.beginPath();
-    if (scaledGeo.shape === 'ellipse' || isEllipse) {
+    if (scaledGeo.shape === 'circle') {
+      ctx.arc(scaledGeo.centerX, scaledGeo.centerY, scaledGeo.radius, 0, Math.PI * 2);
+    } else if (scaledGeo.shape === 'ellipse') {
       ctx.ellipse(
         scaledGeo.centerX,
         scaledGeo.centerY,
@@ -215,7 +403,7 @@ export async function renderEventCard({
         0,
         Math.PI * 2
       );
-    } else if (scaledGeo.shape === 'rectangle' || scaledGeo.shape === 'rect') {
+    } else if (scaledGeo.shape === 'rectangle') {
       const topY = scaledGeo.centerY - (scaledGeo.height / 2);
       ctx.rect(scaledGeo.leftX, topY, scaledGeo.width, scaledGeo.height);
     } else {
@@ -357,14 +545,12 @@ export async function renderEventCard({
 }
 
 /**
- * Cross-platform download helper (Desktop, Android Chrome, WhatsApp WebView & Apple iOS)
+ * Cross-platform direct download helper (Desktop, Android & Apple iOS — no modal popup)
  */
 export async function downloadEventCardImage({
   blob,
   dataUrl,
-  fileName = 'Ek_Duje_Ke_Liye_Card.png',
-  title = 'Ek Duje Ke Liye Event Card',
-  text = 'Ek Duje Ke Liye Official Event Card'
+  fileName = 'Ek_Duje_Ke_Liye_Card.png'
 }: {
   blob: Blob;
   dataUrl?: string;
@@ -373,26 +559,6 @@ export async function downloadEventCardImage({
   text?: string;
 }): Promise<{ outcome: 'shared' | 'downloaded' | 'modal_required' | 'cancelled'; isIos: boolean }> {
   const isIos = isIosDevice();
-  const inApp = isInAppBrowser();
-
-  // Mobile-only Web Share attempt when user is on mobile device & NOT blocked inside WebView
-  if (isMobileOrTabletDevice() && !isIos && !inApp && typeof File !== 'undefined') {
-    const file = new File([blob], fileName, { type: blob.type || 'image/png' });
-    const sharedStatus = await shareImageFileNative(file, title, text);
-    if (sharedStatus === 'shared') {
-      return { outcome: 'shared', isIos };
-    }
-    if (sharedStatus === 'cancelled') {
-      return { outcome: 'cancelled', isIos };
-    }
-  }
-
-  // iOS & In-App WebViews (WhatsApp/Instagram): Open modal with synchronous Share button + long-press Data URL
-  if (isIos || inApp) {
-    return { outcome: 'modal_required', isIos };
-  }
-
-  // Desktop & standard Android browsers: Direct file download into Downloads / Gallery
   const triggered = triggerAnchorDownload(blob || dataUrl || '', fileName);
-  return { outcome: triggered ? 'downloaded' : 'modal_required', isIos: false };
+  return { outcome: triggered ? 'downloaded' : 'modal_required', isIos };
 }

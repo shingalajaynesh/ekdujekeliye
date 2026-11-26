@@ -8,6 +8,7 @@ export interface ArchGeometry {
   leftX: number;
   rightX: number;
   bottomY: number;
+  topApexY?: number;
   contentCenterY: number;
   width: number;
   height: number;

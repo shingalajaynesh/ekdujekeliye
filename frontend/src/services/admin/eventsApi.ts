@@ -45,12 +45,48 @@ export const eventsApi = {
     });
   },
 
-  async uploadEventAsset(id: string | undefined, file: File, assetType: 'heroImage' | 'posterImage' | 'speakerImage' | 'cardTemplate'): Promise<{ success: boolean; message: string; url: string; assetType: string }> {
+  async uploadEventAsset(
+    id: string | undefined,
+    file: File,
+    assetType: 'heroImage' | 'posterImage' | 'speakerImage' | 'cardTemplate'
+  ): Promise<{
+    success: boolean;
+    message: string;
+    url: string;
+    assetType: string;
+    detectedMetrics?: {
+      heartX: number;
+      heartY: number;
+      heartWidth: number;
+      heartHeight: number;
+      photoShape: 'heart' | 'circle' | 'rectangle';
+      idBoxX: number | null;
+      idBoxY: number | null;
+      idBoxWidth: number | null;
+      idBoxHeight: number | null;
+    } | null;
+  }> {
     const formData = new FormData();
     formData.append('assetFile', file);
     formData.append('assetType', assetType);
     const endpoint = id && id !== 'new' ? `/api/programs/${id}/upload-asset` : '/api/programs/upload-asset';
-    return apiClient<{ success: boolean; message: string; url: string; assetType: string }>(endpoint, {
+    return apiClient<{
+      success: boolean;
+      message: string;
+      url: string;
+      assetType: string;
+      detectedMetrics?: {
+        heartX: number;
+        heartY: number;
+        heartWidth: number;
+        heartHeight: number;
+        photoShape: 'heart' | 'circle' | 'rectangle';
+        idBoxX: number | null;
+        idBoxY: number | null;
+        idBoxWidth: number | null;
+        idBoxHeight: number | null;
+      } | null;
+    }>(endpoint, {
       method: 'POST',
       body: formData
     });

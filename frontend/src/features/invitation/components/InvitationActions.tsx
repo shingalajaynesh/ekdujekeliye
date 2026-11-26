@@ -2,10 +2,11 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { DownloadIcon, Share2Icon, QrCodeIcon } from '../../../components/Icons';
+import { DownloadIcon, Share2Icon, QrCodeIcon, CheckCircleIcon } from '../../../components/Icons';
 
 interface InvitationActionsProps {
   downloadingCard: boolean;
+  downloadSuccessMessage?: string;
   handleDownloadCard: () => void;
   handleShareWhatsApp: () => void;
   inquiryId: string;
@@ -13,6 +14,7 @@ interface InvitationActionsProps {
 
 export function InvitationActions({
   downloadingCard,
+  downloadSuccessMessage,
   handleDownloadCard,
   handleShareWhatsApp,
   inquiryId
@@ -28,6 +30,13 @@ export function InvitationActions({
         <DownloadIcon className="w-4 h-4" />
         <span>{downloadingCard ? 'Preparing Card...' : 'Save / Download Invitation Card'}</span>
       </button>
+
+      {downloadSuccessMessage && (
+        <div className="flex items-center justify-center gap-1.5 text-xs text-emerald-700 font-bold bg-emerald-50 border border-emerald-200 py-2 px-3 rounded-xl animate-in fade-in duration-200">
+          <CheckCircleIcon className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+          <span>{downloadSuccessMessage}</span>
+        </div>
+      )}
 
       <button
         type="button"

@@ -15,8 +15,26 @@ export const eventCardAdminApi = {
   /**
    * Upload custom frame image (PNG)
    */
-  async uploadFrameImage(dataUrl: string, fileName?: string, authPassword?: string): Promise<{ success: boolean; url: string; message: string }> {
-    return apiClient<{ success: boolean; url: string; message: string }>('/api/admin/event-cards/upload-frame', {
+  async uploadFrameImage(
+    dataUrl: string,
+    fileName?: string,
+    authPassword?: string
+  ): Promise<{
+    success: boolean;
+    url: string;
+    frameWidth?: number;
+    frameHeight?: number;
+    archGeometry?: EventCardData['archGeometry'];
+    message: string;
+  }> {
+    return apiClient<{
+      success: boolean;
+      url: string;
+      frameWidth?: number;
+      frameHeight?: number;
+      archGeometry?: EventCardData['archGeometry'];
+      message: string;
+    }>('/api/admin/event-cards/upload-frame', {
       method: 'POST',
       authPassword,
       headers: { 'Content-Type': 'application/json' },

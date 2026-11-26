@@ -92,6 +92,13 @@ export function useEvents() {
       capacity,
       cardTemplate: prog.cardTemplate || prog.cardTemplateUrl || '',
       cardTemplateUrl: prog.cardTemplateUrl || prog.cardTemplate || '',
+      personalizedInvitationEnabled: prog.personalizedInvitationEnabled !== false,
+      photoShape: prog.photoShape || 'heart',
+      idBoxX: prog.idBoxX ?? null,
+      idBoxY: prog.idBoxY ?? null,
+      idBoxWidth: prog.idBoxWidth ?? null,
+      idBoxHeight: prog.idBoxHeight ?? null,
+      idBoxColor: prog.idBoxColor || '',
       photoLink: prog.photoLink || ''
     });
     setActiveSection('schedule');
@@ -499,11 +506,35 @@ export function useEvents() {
       const res = await eventsApi.uploadEventAsset(editingProgram?.id, file, assetType);
       if (res.success && res.url) {
         if (assetType === 'cardTemplate') {
-          setFormData((prev) => ({ ...prev, cardTemplate: res.url, cardTemplateUrl: res.url }));
+          const dm = res.detectedMetrics;
+          setFormData((prev) => ({
+            ...prev,
+            cardTemplate: res.url,
+            cardTemplateUrl: res.url,
+            ...(dm
+              ? {
+                  heartX: dm.heartX,
+                  heartY: dm.heartY,
+                  heartWidth: dm.heartWidth,
+                  heartHeight: dm.heartHeight,
+                  photoShape: dm.photoShape,
+                  idBoxX: dm.idBoxX,
+                  idBoxY: dm.idBoxY,
+                  idBoxWidth: dm.idBoxWidth,
+                  idBoxHeight: dm.idBoxHeight,
+                  idBoxColor: dm.idBoxX != null ? (prev.idBoxColor || '#7A0C1E') : prev.idBoxColor || ''
+                }
+              : {})
+          }));
+          toast.success(
+            dm
+              ? `Invitation PNG uploaded & ${dm.photoShape} cutout auto-detected!`
+              : 'Invitation card PNG uploaded successfully!'
+          );
         } else {
           setFormData((prev) => ({ ...prev, [assetType]: res.url }));
+          toast.success('Image uploaded successfully!');
         }
-        toast.success(`${assetType === 'cardTemplate' ? 'Invitation card PNG' : 'Image'} uploaded successfully!`);
       }
     } catch (err: any) {
       toast.error(err.message || 'Failed to upload image.');

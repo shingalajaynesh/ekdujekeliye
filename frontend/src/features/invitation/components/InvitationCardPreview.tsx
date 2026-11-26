@@ -4,6 +4,7 @@ import React, { useRef } from 'react';
 import { SubmissionData } from '../types';
 import { SparklesIcon } from '../../../components/Icons';
 import { API_BASE_URL } from '../../../config';
+import { safeLocalStorage, safeSessionStorage } from '../../../utils/safeStorage';
 
 interface InvitationCardPreviewProps {
   setCanvasRef: (node: HTMLCanvasElement | null) => void;
@@ -135,11 +136,28 @@ export function InvitationCardPreview({
         {/* Static pre-rendered image shown before user adjusts */}
         {!hasAdjusted && submission?.invitationCardUrl && (
           <img
-            src={
-              submission.invitationCardUrl.startsWith('http')
-                ? submission.invitationCardUrl
-                : `${API_BASE_URL}${submission.invitationCardUrl}`
-            }
+            src={(() => {
+              const rawUrl = submission.invitationCardUrl!;
+              const resolved = rawUrl.startsWith('http') ? rawUrl : `${API_BASE_URL}${rawUrl}`;
+              if (resolved.includes('/api/invitations/') && !resolved.includes('auth_token=')) {
+                const tok =
+                  safeLocalStorage.getItem('edkl_attendee_token') ||
+                  safeLocalStorage.getItem('edkl_krishna_token') ||
+                  safeSessionStorage.getItem('edkl_krishna_token') ||
+                  safeLocalStorage.getItem('edkl_vidura_token') ||
+                  safeSessionStorage.getItem('edkl_vidura_token') ||
+                  safeLocalStorage.getItem('edkl_karna_token') ||
+                  safeSessionStorage.getItem('edkl_karna_token') ||
+                  safeLocalStorage.getItem('edkl_staff_token') ||
+                  safeSessionStorage.getItem('edkl_staff_token') ||
+                  '';
+                if (tok) {
+                  const sep = resolved.includes('?') ? '&' : '?';
+                  return `${resolved}${sep}auth_token=${encodeURIComponent(tok)}`;
+                }
+              }
+              return resolved;
+            })()}
             alt="Personalized Invitation Card"
             loading="eager"
             draggable={false}

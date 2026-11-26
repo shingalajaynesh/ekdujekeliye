@@ -32,8 +32,8 @@ export class InvitationCardService {
     const eventTime = event?.time || registration.programTime || '';
     const venue = event?.venue || '';
     const template = event?.cardTemplate || event?.cardTemplateUrl || registration?.cardTemplate || '';
-    const heartCoords = `${event?.heartX ?? 68}_${event?.heartY ?? 83}_${event?.heartWidth ?? 440}_${event?.heartHeight ?? 440}_${event?.photoZoom ?? 1.0}_${event?.photoOffsetY ?? 0}`;
-    const designVersion = 'v3_official_25oct_circle_template';
+    const heartCoords = `${event?.photoShape || 'heart'}_${event?.heartX ?? 68}_${event?.heartY ?? 83}_${event?.heartWidth ?? 440}_${event?.heartHeight ?? 440}_${event?.photoZoom ?? 1.0}_${event?.photoOffsetY ?? 0}_${event?.idBoxX ?? ''}_${event?.idBoxY ?? ''}_${event?.idBoxWidth ?? ''}_${event?.idBoxHeight ?? ''}_${event?.idBoxColor || ''}`;
+    const designVersion = 'v4_dynamic_shape_and_idbox';
 
     return crypto
       .createHash('sha256')
@@ -54,9 +54,9 @@ export class InvitationCardService {
     const coupleTitle = `${husband} & ${wife} ${surname}`.trim() || 'Respected Couple';
 
     const eventName = event?.name || registration.programName || 'Ek Duje Ke Liye Seminar';
-    const eventDate = formatToDDMMYYYY(event?.date || registration.programDate) || 'Upcoming Date';
+    const eventDate = formatToDDMMYYYY(event?.date || registration.programDate) || 'Date TBD';
     const eventTime = event?.time || registration.programTime || '8:30 PM';
-    const venue = event?.venue || 'Sardar Smruti Bhavan, Surat';
+    const venue = [event?.venue, event?.city].filter(Boolean).join(', ') || registration?.venue || event?.city || '';
     const inquiryId = registration.inquiryId;
 
     // Escape XML characters
@@ -353,6 +353,173 @@ export class InvitationCardService {
    * Generate official EDKL invitation card buffer by compositing the card template PNG,
    * the couple's photo inside the transparent heart window, and gold CPL inquiryId text
    */
+  /**
+   * Auto-detect transparent cutout bounds, shape, and optional top-right light ID pill box
+   * from a PNG invitation template normalized to the 576x1024 rendering canvas.
+   */
+  async detectTemplateMetrics(templateBuf) {
+    const width = 576;
+    const height = 1024;
+    const { data } = await sharp(templateBuf)
+      .resize(width, height, { fit: 'fill' })
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+
+    const total = width * height;
+    const isTransparent = (idx) => data[idx * 4 + 3] < 128;
+
+    const exterior = new Uint8Array(total);
+    const queue = [];
+    let qHead = 0;
+    const markEdge = (x, y) => {
+      const idx = y * width + x;
+      if (!exterior[idx] && isTransparent(idx)) {
+        exterior[idx] = 1;
+        queue.push(idx);
+      }
+    };
+    for (let x = 0; x < width; x++) {
+      markEdge(x, 0);
+      markEdge(x, height - 1);
+    }
+    for (let y = 1; y < height - 1; y++) {
+      markEdge(0, y);
+      markEdge(width - 1, y);
+    }
+    while (qHead < queue.length) {
+      const idx = queue[qHead++];
+      const x = idx % width;
+      const y = (idx - x) / width;
+      if (x > 0 && !exterior[idx - 1] && isTransparent(idx - 1)) {
+        exterior[idx - 1] = 1;
+        queue.push(idx - 1);
+      }
+      if (x + 1 < width && !exterior[idx + 1] && isTransparent(idx + 1)) {
+        exterior[idx + 1] = 1;
+        queue.push(idx + 1);
+      }
+      if (y > 0 && !exterior[idx - width] && isTransparent(idx - width)) {
+        exterior[idx - width] = 1;
+        queue.push(idx - width);
+      }
+      if (y + 1 < height && !exterior[idx + width] && isTransparent(idx + width)) {
+        exterior[idx + width] = 1;
+        queue.push(idx + width);
+      }
+    }
+
+    let minX = width;
+    let maxX = -1;
+    let minY = height;
+    let maxY = -1;
+    let count = 0;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const idx = y * width + x;
+        if (!exterior[idx] && isTransparent(idx)) {
+          count++;
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+
+    let heartX = 157;
+    let heartY = 91;
+    let heartWidth = 260;
+    let heartHeight = 312;
+    let photoShape = 'heart';
+
+    if (count > 500 && maxX > minX && maxY > minY) {
+      const boxW = maxX - minX + 1;
+      const boxH = maxY - minY + 1;
+      const fillRatio = count / (boxW * boxH);
+      const bleed = 2;
+      heartX = Math.max(0, minX - bleed);
+      heartY = Math.max(0, minY - bleed);
+      heartWidth = Math.min(width - heartX, boxW + bleed * 2);
+      heartHeight = Math.min(height - heartY, boxH + bleed * 2);
+
+      if (fillRatio >= 0.88) {
+        photoShape = 'rectangle';
+      } else if (Math.abs(boxW - boxH) <= 14 && fillRatio >= 0.72) {
+        photoShape = 'circle';
+      } else {
+        photoShape = 'heart';
+      }
+    }
+
+    const isLightBox = (x, y) => {
+      const i = (y * width + x) * 4;
+      return data[i + 3] > 200 && data[i] > 235 && data[i + 1] > 235 && data[i + 2] > 235;
+    };
+    const seen = new Uint8Array(width * 200);
+    let bestBox = null;
+    for (let y = 12; y < 180; y++) {
+      for (let x = 240; x < width - 12; x++) {
+        const idx = y * width + x;
+        if (seen[idx] || !isLightBox(x, y)) continue;
+        const bQueue = [idx];
+        seen[idx] = 1;
+        let head = 0;
+        let bMinX = x;
+        let bMaxX = x;
+        let bMinY = y;
+        let bMaxY = y;
+        while (head < bQueue.length) {
+          const cur = bQueue[head++];
+          const cx = cur % width;
+          const cy = (cur - cx) / width;
+          if (cx < bMinX) bMinX = cx;
+          if (cx > bMaxX) bMaxX = cx;
+          if (cy < bMinY) bMinY = cy;
+          if (cy > bMaxY) bMaxY = cy;
+          const nbrs = [
+            cx > 240 ? cur - 1 : -1,
+            cx + 1 < width - 8 ? cur + 1 : -1,
+            cy > 8 ? cur - width : -1,
+            cy + 1 < 190 ? cur + width : -1
+          ];
+          for (const n of nbrs) {
+            if (n >= 0 && !seen[n] && isLightBox(n % width, Math.floor(n / width))) {
+              seen[n] = 1;
+              bQueue.push(n);
+            }
+          }
+        }
+        const bw = bMaxX - bMinX + 1;
+        const bh = bMaxY - bMinY + 1;
+        const bFill = bQueue.length / (bw * bh);
+        if (bw >= 70 && bw <= 220 && bh >= 14 && bh <= 52 && bFill >= 0.72) {
+          if (!bestBox || bQueue.length > bestBox.area) {
+            bestBox = {
+              area: bQueue.length,
+              idBoxX: bMinX,
+              idBoxY: bMinY,
+              idBoxWidth: bw,
+              idBoxHeight: bh
+            };
+          }
+        }
+      }
+    }
+
+    return {
+      heartX,
+      heartY,
+      heartWidth,
+      heartHeight,
+      photoShape,
+      idBoxX: bestBox ? bestBox.idBoxX : null,
+      idBoxY: bestBox ? bestBox.idBoxY : null,
+      idBoxWidth: bestBox ? bestBox.idBoxWidth : null,
+      idBoxHeight: bestBox ? bestBox.idBoxHeight : null
+    };
+  }
+
   async generateOfficialCardBuffer(registration, event) {
     const width = 576;
     const height = 1024;
@@ -363,10 +530,14 @@ export class InvitationCardService {
     const hY = event?.heartY ?? (is25OctEvent ? 83 : 91);
     const hW = event?.heartWidth ?? (is25OctEvent ? 440 : 260);
     const hH = event?.heartHeight ?? (is25OctEvent ? 440 : 312);
+    const isCircleCutout =
+      event?.photoShape === 'circle' ||
+      is25OctEvent ||
+      (event?.photoShape !== 'rectangle' && event?.photoShape !== 'heart' && hW > 0 && Math.abs(hW - hH) <= 10);
 
     // 1. Resolve and prepare template image with transparent heart cutout (In-Memory Cached)
     const tplUrl = event?.cardTemplateUrl || event?.cardTemplate || '';
-    const cacheKey = `${tplUrl}_${hX}_${hY}_${hW}_${hH}`;
+    const cacheKey = `${tplUrl}_${event?.photoShape || 'heart'}_${hX}_${hY}_${hW}_${hH}`;
     let transparentTemplateBuf = transparentTemplateCache.get(cacheKey) || null;
 
     if (!transparentTemplateBuf && tplUrl) {
@@ -502,9 +673,14 @@ export class InvitationCardService {
 
         const finalW = Math.round(drawW * userZoom);
         const finalH = Math.round(drawH * userZoom);
-        const defaultPortraitShiftY = imgAspect < 0.9 ? Math.round(drawH * 0.20) : 0;
-        const finalX = Math.round(holeCenterX - finalW / 2 + userOffsetX);
-        const finalY = Math.round(holeCenterY - finalH / 2 + defaultPortraitShiftY + userOffsetY);
+        // Nudge portrait portraits toward top half so faces sit in center, clamped strictly so photo still covers cutout edge-to-edge
+        const maxSafeShiftY = Math.max(0, Math.floor((finalH - hH) / 2) - 2);
+        const rawPortraitShiftY = imgAspect < 0.9 ? Math.round(drawH * 0.16) : 0;
+        const defaultPortraitShiftY = Math.min(rawPortraitShiftY, maxSafeShiftY);
+        const rawFinalX = Math.round(holeCenterX - finalW / 2 + userOffsetX);
+        const rawFinalY = Math.round(holeCenterY - finalH / 2 + defaultPortraitShiftY + userOffsetY);
+        const finalX = userOffsetX === 0 ? Math.min(hX, Math.max(hX + hW - finalW, rawFinalX)) : rawFinalX;
+        const finalY = userOffsetY === 0 ? Math.min(hY, Math.max(hY + hH - finalH, rawFinalY)) : rawFinalY;
 
         const resizedPhoto = await sharp(photoBuf)
           .resize(finalW, finalH, { fit: 'fill' })
@@ -542,10 +718,10 @@ export class InvitationCardService {
             .toBuffer();
         }
 
-        if (is25OctEvent) {
+        if (isCircleCutout) {
           const circleMaskSvg = Buffer.from(`
             <svg width="${width}" height="${height}">
-              <circle cx="${holeCenterX}" cy="${holeCenterY}" r="${Math.round(hW / 2) + 2}" fill="#ffffff"/>
+              <circle cx="${holeCenterX}" cy="${holeCenterY}" r="${Math.round(Math.min(hW, hH) / 2) + 2}" fill="#ffffff"/>
             </svg>
           `);
 
@@ -579,11 +755,32 @@ export class InvitationCardService {
       }).png().toBuffer();
     }
 
-    // 4. Gold CPL text overlay
-    const textX = Math.round(hX + hW / 2);
-    const textY = is25OctEvent ? 65 : Math.max(32, hY - 18);
-    const fontSize = is25OctEvent ? 24 : 28;
-    const strokeWidth = is25OctEvent ? 4 : 5;
+    // 4. Registration ID text overlay (placed inside configured pill box if set, else centered above photo cutout)
+    const hasCustomIdBox =
+      event?.idBoxX !== null &&
+      event?.idBoxX !== undefined &&
+      event?.idBoxY !== null &&
+      event?.idBoxY !== undefined &&
+      Number(event?.idBoxWidth) > 0;
+
+    const textX = hasCustomIdBox
+      ? Math.round(Number(event.idBoxX) + Number(event.idBoxWidth) / 2)
+      : Math.round(hX + hW / 2);
+    const textY = hasCustomIdBox
+      ? Math.round(Number(event.idBoxY) + Number(event.idBoxHeight || 26) / 2)
+      : is25OctEvent
+        ? 65
+        : Math.max(32, hY - 18);
+    const fontSize = hasCustomIdBox
+      ? Math.max(12, Math.min(18, Math.round(Number(event.idBoxHeight || 26) * 0.62)))
+      : is25OctEvent
+        ? 24
+        : 28;
+    const strokeWidth = hasCustomIdBox ? 0 : is25OctEvent ? 4 : 5;
+    const idFillColor = hasCustomIdBox
+      ? ((event?.idBoxColor && String(event.idBoxColor).trim()) || '#7A0C1E')
+      : '#D4AF37';
+    const idStrokeColor = hasCustomIdBox ? 'none' : '#000000';
 
     const textSvg = `
       <svg width="${width}" height="${height}">
@@ -595,10 +792,10 @@ export class InvitationCardService {
           font-family="sans-serif"
           font-size="${fontSize}"
           font-weight="900"
-          stroke="#000000"
+          stroke="${idStrokeColor}"
           stroke-width="${strokeWidth}"
           stroke-linejoin="round"
-          fill="#D4AF37"
+          fill="${idFillColor}"
         >${inquiryId}</text>
         <text
           x="${textX}"
@@ -608,7 +805,7 @@ export class InvitationCardService {
           font-family="sans-serif"
           font-size="${fontSize}"
           font-weight="900"
-          fill="#D4AF37"
+          fill="${idFillColor}"
         >${inquiryId}</text>
       </svg>
     `;

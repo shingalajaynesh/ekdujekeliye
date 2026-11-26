@@ -47,6 +47,12 @@ export const BioLinkItemSchema = new mongoose.Schema({
     default: 'Events',
     maxlength: 80
   },
+  city: {
+    type: String,
+    trim: true,
+    default: '',
+    maxlength: 80
+  },
   isActive: {
     type: Boolean,
     default: true

@@ -3,7 +3,8 @@ import {
   getAdminBioLinkConfig,
   updateAdminBioLinkConfig,
   syncLiveEventsToBioLinks,
-  incrementBioLinkClick
+  incrementBioLinkClick,
+  uploadBioLinkImage
 } from './bioLink.service.js';
 
 export async function getPublicLinksHandler(req, res) {
@@ -81,5 +82,47 @@ export async function recordClickHandler(req, res) {
     return res.json({ success: true });
   } catch (error) {
     return res.json({ success: false });
+  }
+}
+
+export async function uploadBioLinkImageHandler(req, res) {
+  try {
+    let fileBuffer = null;
+    let fileName = req.body?.fileName || 'bio-image.png';
+    let mimeType = 'image/png';
+
+    if (req.file && req.file.buffer) {
+      fileBuffer = req.file.buffer;
+      fileName = req.file.originalname || fileName;
+      mimeType = req.file.mimetype || mimeType;
+    } else if (req.body && req.body.dataUrl) {
+      const matches = String(req.body.dataUrl).match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+      if (matches && matches[2]) {
+        mimeType = matches[1];
+        fileBuffer = Buffer.from(matches[2], 'base64');
+      } else {
+        fileBuffer = Buffer.from(String(req.body.dataUrl), 'base64');
+      }
+    }
+
+    if (!fileBuffer || fileBuffer.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'No valid image provided. Pass dataUrl or multipart file.'
+      });
+    }
+
+    const url = await uploadBioLinkImage(fileBuffer, fileName, mimeType);
+    return res.json({
+      success: true,
+      url,
+      message: 'Image uploaded successfully.'
+    });
+  } catch (error) {
+    console.error('[BioLink Admin] Error uploading image:', error);
+    return res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to upload image.'
+    });
   }
 }

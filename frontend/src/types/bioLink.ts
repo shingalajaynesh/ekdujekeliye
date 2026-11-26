@@ -21,6 +21,7 @@ export interface BioLinkItem {
   icon?: BioLinkIconType | string;
   thumbnailUrl?: string;
   group?: string;
+  city?: string;
   isActive: boolean;
   isHighlighted?: boolean;
   order: number;

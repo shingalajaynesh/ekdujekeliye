@@ -29,12 +29,19 @@ export interface SubmissionData {
     name?: string;
     date?: string;
     time?: string;
+    city?: string;
     venue?: string;
     cardTemplate?: string;
     cardTemplateUrl?: string;
+    photoShape?: 'heart' | 'circle' | 'rectangle';
     heartX?: number;
     heartY?: number;
     heartWidth?: number;
     heartHeight?: number;
+    idBoxX?: number | null;
+    idBoxY?: number | null;
+    idBoxWidth?: number | null;
+    idBoxHeight?: number | null;
+    idBoxColor?: string;
   };
 }

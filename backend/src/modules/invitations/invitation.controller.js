@@ -88,24 +88,92 @@ function isInvitationAuthorized(req, cleanInquiryId, reg) {
   return false;
 }
 
+async function findRegistrationAndEvent(rawInquiryId) {
+  const cleanInquiryId = String(rawInquiryId || '').split('?')[0].split('&')[0].trim().toUpperCase();
+  if (!cleanInquiryId) return { cleanInquiryId: '', reg: null, event: null };
+
+  let reg = await Registration.findOne({
+    inquiryId: { $regex: new RegExp(`^${cleanInquiryId}$`, 'i') },
+    isDeleted: { $ne: true }
+  });
+  if (!reg) {
+    try {
+      const { getOct25Database } = await import('../../db/megaEventDb.js');
+      reg = await getOct25Database().Registration.findOne({
+        inquiryId: { $regex: new RegExp(`^${cleanInquiryId}$`, 'i') },
+        isDeleted: { $ne: true }
+      });
+    } catch {}
+  }
+  if (!reg) return { cleanInquiryId, reg: null, event: null };
+
+  const seqMatch = /^\d+$/.test(String(reg.programId || '').trim())
+    ? [{ sequenceNumber: Number(reg.programId) }]
+    : [];
+  const eventQuery = {
+    $or: [
+      { id: reg.programId },
+      { slug: reg.programId },
+      { date: reg.programDate },
+      ...seqMatch
+    ]
+  };
+  let event = await Event.findOne(eventQuery).lean();
+  if (!event) {
+    try {
+      const { getOct25Database } = await import('../../db/megaEventDb.js');
+      event = await getOct25Database().Event.findOne(eventQuery).lean();
+    } catch {}
+  }
+  return { cleanInquiryId, reg, event };
+}
+
+async function sendOfficialTemplateJpeg(req, res, { cleanInquiryId, reg, event, forceAttachment }) {
+  const isDownload = forceAttachment || req.query.download === '1' || req.query.download === 'true';
+  const cardResult = await invitationCardService.ensureInvitationCardImage(reg, event);
+  if (cardResult && cardResult.cardUrl) {
+    if (!isDownload) {
+      return res.redirect(302, cardResult.cardUrl);
+    }
+    try {
+      const imgRes = await fetch(cardResult.cardUrl);
+      if (imgRes.ok) {
+        const buf = Buffer.from(await imgRes.arrayBuffer());
+        res.setHeader('Content-Type', 'image/jpeg');
+        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('Content-Disposition', `attachment; filename="EDKL_Invitation_${cleanInquiryId}.jpg"`);
+        return res.send(buf);
+      }
+    } catch (_) {}
+  }
+
+  const jpegBuffer = await invitationCardService.generateOfficialCardBuffer(reg, event);
+  if (!jpegBuffer) return null;
+
+  res.setHeader('Content-Type', 'image/jpeg');
+  res.setHeader('Cache-Control', isDownload ? 'no-store' : 'public, max-age=86400, stale-while-revalidate=3600');
+  res.setHeader(
+    'Content-Disposition',
+    `${isDownload ? 'attachment' : 'inline'}; filename="EDKL_Invitation_${cleanInquiryId}.jpg"`
+  );
+  return res.send(jpegBuffer);
+}
+
 export async function getInvitationCard(req, res) {
   try {
     const { inquiryId } = req.params;
     if (!inquiryId) return res.status(400).json({ error: 'Inquiry ID is required' });
-    const rawInquiryId = String(inquiryId || '').trim();
-    const cleanInquiryId = rawInquiryId.split('?')[0].split('&')[0].trim().toUpperCase();
 
-    let reg = await Registration.findOne({ inquiryId: cleanInquiryId, isDeleted: { $ne: true } });
-    if (!reg) {
-      try {
-        const { getOct25Database } = await import('../../db/megaEventDb.js');
-        reg = await getOct25Database().Registration.findOne({ inquiryId: cleanInquiryId, isDeleted: { $ne: true } });
-      } catch {}
-    }
+    const { cleanInquiryId, reg, event } = await findRegistrationAndEvent(inquiryId);
     if (!reg) return res.status(404).json({ error: 'Invitation not found' });
 
     if (!isInvitationAuthorized(req, cleanInquiryId, reg)) {
       return res.status(401).json({ error: 'Authentication required to view invitation.', requiresAuth: true });
+    }
+
+    if (event?.cardTemplateUrl || event?.cardTemplate) {
+      const sent = await sendOfficialTemplateJpeg(req, res, { cleanInquiryId, reg, event, forceAttachment: false });
+      if (sent) return sent;
     }
 
     const result = await invitationCardService.ensureInvitationCard(cleanInquiryId);
@@ -124,20 +192,17 @@ export async function downloadInvitationCard(req, res) {
   try {
     const { inquiryId } = req.params;
     if (!inquiryId) return res.status(400).json({ error: 'Inquiry ID is required' });
-    const rawInquiryId = String(inquiryId || '').trim();
-    const cleanInquiryId = rawInquiryId.split('?')[0].split('&')[0].trim().toUpperCase();
 
-    let reg = await Registration.findOne({ inquiryId: cleanInquiryId, isDeleted: { $ne: true } });
-    if (!reg) {
-      try {
-        const { getOct25Database } = await import('../../db/megaEventDb.js');
-        reg = await getOct25Database().Registration.findOne({ inquiryId: cleanInquiryId, isDeleted: { $ne: true } });
-      } catch {}
-    }
+    const { cleanInquiryId, reg, event } = await findRegistrationAndEvent(inquiryId);
     if (!reg) return res.status(404).json({ error: 'Invitation not found' });
 
     if (!isInvitationAuthorized(req, cleanInquiryId, reg)) {
       return res.status(401).json({ error: 'Authentication required to download invitation.', requiresAuth: true });
+    }
+
+    if (event?.cardTemplateUrl || event?.cardTemplate) {
+      const sent = await sendOfficialTemplateJpeg(req, res, { cleanInquiryId, reg, event, forceAttachment: true });
+      if (sent) return sent;
     }
 
     const result = await invitationCardService.ensureInvitationCard(cleanInquiryId);
@@ -160,59 +225,16 @@ export async function getInvitationCardJpeg(req, res) {
     const { inquiryId } = req.params;
     if (!inquiryId) return res.status(400).json({ error: 'Inquiry ID is required' });
 
-    const rawInquiryId = String(inquiryId || '').trim();
-    const cleanInquiryId = rawInquiryId.split('?')[0].split('&')[0].trim().toUpperCase();
-    let reg = await Registration.findOne({ inquiryId: { $regex: new RegExp(`^${cleanInquiryId}$`, 'i') } });
-    if (!reg) {
-      try {
-        const { getOct25Database } = await import('../../db/megaEventDb.js');
-        reg = await getOct25Database().Registration.findOne({ inquiryId: { $regex: new RegExp(`^${cleanInquiryId}$`, 'i') } });
-      } catch {}
-    }
+    const { cleanInquiryId, reg, event } = await findRegistrationAndEvent(inquiryId);
     if (!reg) return res.status(404).json({ error: 'Registration not found' });
 
     if (!isInvitationAuthorized(req, cleanInquiryId, reg)) {
       return res.status(401).json({ error: 'Authentication required to access invitation card.', requiresAuth: true });
     }
 
-    // Fetch Event details
-
-    let event = await Event.findOne({
-      $or: [
-        { id: reg.programId },
-        { slug: reg.programId },
-        { date: reg.programDate }
-      ]
-    }).lean();
-    if (!event) {
-      try {
-        const { getOct25Database } = await import('../../db/megaEventDb.js');
-        event = await getOct25Database().Event.findOne({
-          $or: [
-            { id: reg.programId },
-            { slug: reg.programId },
-            { date: reg.programDate }
-          ]
-        }).lean();
-      } catch {}
-    }
-
-    // Ensure valid, hash-matched card exists on R2
-    const cardResult = await invitationCardService.ensureInvitationCardImage(reg, event);
-    if (cardResult && cardResult.cardUrl) {
-      return res.redirect(302, cardResult.cardUrl);
-    }
-
-    // Fallback: Generate official JPEG composite on the fly
-    const jpegBuffer = await invitationCardService.generateOfficialCardBuffer(reg, event);
-    if (!jpegBuffer) {
-      return res.status(500).json({ error: 'Could not generate invitation card JPEG' });
-    }
-
-    res.setHeader('Content-Type', 'image/jpeg');
-    res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=3600');
-    res.setHeader('Content-Disposition', `inline; filename="invitation-${cleanInquiryId}.jpg"`);
-    return res.send(jpegBuffer);
+    const sent = await sendOfficialTemplateJpeg(req, res, { cleanInquiryId, reg, event, forceAttachment: false });
+    if (sent) return sent;
+    return res.status(500).json({ error: 'Could not generate invitation card JPEG' });
   } catch (err) {
     console.error('[getInvitationCardJpeg Error]:', err);
     return res.status(500).json({ error: 'Failed to stream invitation card JPEG' });

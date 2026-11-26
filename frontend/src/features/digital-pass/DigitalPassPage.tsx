@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useDigitalPass } from './hooks/useDigitalPass';
 import { PassCard } from './components/PassCard';
 import { PassActions } from './components/PassActions';
-import { SaveToGalleryModal } from './components/SaveToGalleryModal';
 import { AlertTriangleIcon, SparklesIcon } from '../../components/Icons';
 
 export function DigitalPassPage() {
@@ -108,16 +107,6 @@ export function DigitalPassPage() {
         downloadSuccess={downloadSuccess}
         onDownloadPass={handleDownloadPass}
         onDownloadInvitation={handleDownloadInvitation}
-      />
-
-      {/* Save to Photos & Gallery Modal (Universal for Android & iOS) */}
-      <SaveToGalleryModal
-        show={showSaveModal}
-        onClose={() => setShowSaveModal(false)}
-        isIos={isIos}
-        passImageDataUrl={passImageDataUrl}
-        inquiryId={pass.inquiryId}
-        onTriggerDownload={triggerDirectDownload}
       />
 
       {/* Brand Watermark */}

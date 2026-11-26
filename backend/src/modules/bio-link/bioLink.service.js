@@ -1,5 +1,8 @@
+import fs from 'fs';
+import path from 'path';
 import { BioLink } from '../../models/BioLink.js';
 import { Event } from '../../models/Event.js';
+import { r2Provider } from '../../integrations/r2/r2.provider.js';
 import crypto from 'crypto';
 
 const DEFAULT_LINKS = [
@@ -49,6 +52,21 @@ const DEFAULT_LINKS = [
     clickCount: 0
   },
   {
+    id: 'link_rajkot_08dec_event',
+    title: 'Ek Duje Ke Liye - 08 December - Rajkot',
+    subtitle: 'Hemu Gadhvi Hall, Tagore Marg, Rajkot • 08 December',
+    url: 'https://thanganat.co.in/events/ek-duje-k-liye-manish-vaghasiya?utm_source=whatsapp&utm_medium=social_share',
+    badge: 'Rajkot • 08 Dec',
+    icon: 'Calendar',
+    thumbnailUrl: 'https://pub-b443f0b5d5cd4f0e854c148656b56760.r2.dev/linktree/rajkot_08dec.jpg',
+    group: 'Rajkot Event',
+    city: 'Rajkot',
+    isActive: true,
+    isHighlighted: true,
+    order: 3,
+    clickCount: 0
+  },
+  {
     id: 'link_surat_13dec_event',
     title: 'Ek Duje Ke Liye - 13 December - Surat',
     subtitle: 'Sanjeev Kumar Auditorium, Adajan • 13 December',
@@ -60,7 +78,7 @@ const DEFAULT_LINKS = [
     city: 'Surat',
     isActive: true,
     isHighlighted: true,
-    order: 3,
+    order: 4,
     clickCount: 0
   },
   {
@@ -75,7 +93,7 @@ const DEFAULT_LINKS = [
     city: 'Ahmedabad',
     isActive: true,
     isHighlighted: true,
-    order: 4,
+    order: 5,
     clickCount: 0
   },
   {
@@ -90,7 +108,7 @@ const DEFAULT_LINKS = [
     city: 'Mehsana',
     isActive: true,
     isHighlighted: true,
-    order: 5,
+    order: 6,
     clickCount: 0
   },
   {
@@ -105,7 +123,7 @@ const DEFAULT_LINKS = [
     city: 'Anand',
     isActive: true,
     isHighlighted: true,
-    order: 6,
+    order: 7,
     clickCount: 0
   },
   {
@@ -120,7 +138,7 @@ const DEFAULT_LINKS = [
     city: 'All',
     isActive: true,
     isHighlighted: false,
-    order: 7,
+    order: 8,
     clickCount: 0
   },
   {
@@ -135,7 +153,7 @@ const DEFAULT_LINKS = [
     city: 'All',
     isActive: true,
     isHighlighted: false,
-    order: 8,
+    order: 9,
     clickCount: 0
   }
 ];
@@ -165,30 +183,9 @@ export async function getOrCreateBioLinkDoc() {
 export async function getPublicBioLinks() {
   const doc = await getOrCreateBioLinkDoc();
 
-  const isExcluded = (link) => {
-    const id = (link.id || '').toLowerCase();
-    const url = (link.url || '').toLowerCase();
-    const title = (link.title || '').toLowerCase();
-    const group = (link.group || '').toLowerCase();
-    return (
-      id === 'link_ekdujekeliye_book' ||
-      url === '/book' ||
-      id === 'link_event_cards' ||
-      id.includes('event_card') ||
-      url.includes('/event-card') ||
-      group.includes('special initiatives') ||
-      title.includes('event cards') ||
-      id === 'link_relationship_quiz' ||
-      id.includes('quiz') ||
-      url.includes('#quiz') ||
-      group.includes('couple assessment') ||
-      title.includes('quiz')
-    );
-  };
-
-  // Return active links ordered by order field (excluding book, special invite/event card, and quiz links)
+  // Strictly obey admin-controlled isActive flags without hardcoded exclusions
   const activeLinks = (doc.links || [])
-    .filter(link => link.isActive && !isExcluded(link))
+    .filter((link) => Boolean(link.isActive))
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
   return {
@@ -235,6 +232,7 @@ export async function updateAdminBioLinkConfig(payload = {}) {
       icon: link.icon || 'Ticket',
       thumbnailUrl: String(link.thumbnailUrl || '').trim(),
       group: String(link.group || 'Events').trim(),
+      city: String(link.city || '').trim(),
       isActive: link.isActive !== undefined ? Boolean(link.isActive) : true,
       isHighlighted: Boolean(link.isHighlighted),
       order: link.order !== undefined ? Number(link.order) : index,
@@ -244,6 +242,40 @@ export async function updateAdminBioLinkConfig(payload = {}) {
 
   await doc.save();
   return doc;
+}
+
+export async function uploadBioLinkImage(fileBuffer, originalName = 'bio-image.png', mimeType = 'image/png') {
+  const cleanName = String(originalName || 'bio-image.png').replace(/[^a-zA-Z0-9.-]/g, '_');
+  const filename = `bio_${Date.now()}_${cleanName}`;
+  const lower = cleanName.toLowerCase();
+  const resolvedContentType = mimeType && mimeType.startsWith('image/')
+    ? mimeType
+    : lower.endsWith('.jpg') || lower.endsWith('.jpeg')
+      ? 'image/jpeg'
+      : lower.endsWith('.webp')
+        ? 'image/webp'
+        : 'image/png';
+
+  if (r2Provider.enabled) {
+    try {
+      const publicUrl = await r2Provider.upload({
+        data: fileBuffer,
+        folder: 'linktree',
+        filename,
+        bucket: r2Provider.publicBucket,
+        contentType: resolvedContentType
+      });
+      if (publicUrl) return publicUrl;
+    } catch (r2Err) {
+      console.warn('[BioLink] R2 image upload failed, falling back to local storage:', r2Err.message);
+    }
+  }
+
+  const uploadsDir = path.resolve(process.cwd(), 'uploads', 'linktree');
+  fs.mkdirSync(uploadsDir, { recursive: true });
+  const targetPath = path.join(uploadsDir, filename);
+  fs.writeFileSync(targetPath, fileBuffer);
+  return `/uploads/linktree/${filename}`;
 }
 
 export async function syncLiveEventsToBioLinks() {

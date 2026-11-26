@@ -304,7 +304,7 @@ export function triggerAnchorDownload(hrefOrBlob: string | Blob, fileName: strin
           URL.revokeObjectURL(url);
         } catch {}
       }
-    }, 15000);
+    }, 60000);
     return true;
   } catch {
     if (createdObjectUrl) {

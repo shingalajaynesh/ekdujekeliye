@@ -18,24 +18,45 @@ export const drawTextDetails = (ctx: CanvasRenderingContext2D, sub: SubmissionDa
   const hY = is25Oct ? 83 : (sub.program?.heartY ?? sub.heartY ?? 91);
   const hW = is25Oct ? 440 : (sub.program?.heartWidth ?? sub.heartWidth ?? 305);
 
-  const textX = hX + hW / 2;
-  const textY = is25Oct ? 65 : Math.max(32, hY - 20);
+  const hasCustomIdBox =
+    sub.program?.idBoxX !== null &&
+    sub.program?.idBoxX !== undefined &&
+    sub.program?.idBoxY !== null &&
+    sub.program?.idBoxY !== undefined &&
+    Number(sub.program?.idBoxWidth) > 0;
+
+  const textX = hasCustomIdBox
+    ? Number(sub.program!.idBoxX) + Number(sub.program!.idBoxWidth) / 2
+    : hX + hW / 2;
+  const textY = hasCustomIdBox
+    ? Number(sub.program!.idBoxY) + Number(sub.program!.idBoxHeight || 26) / 2
+    : is25Oct
+      ? 65
+      : Math.max(32, hY - 20);
+  const boxHeight = Number(sub.program?.idBoxHeight || 26);
+  const customFontSize = Math.max(12, Math.min(18, Math.round(boxHeight * 0.62)));
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  // Dark outline for crisp contrast
-  ctx.strokeStyle = '#000000';
-  ctx.lineWidth = is25Oct ? 4 : 6;
-  ctx.lineJoin = 'round';
-  ctx.font = is25Oct
-    ? 'bold 24px "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif'
-    : 'bold 28px "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif';
-  ctx.strokeText(sub.inquiryId, textX, textY);
+  if (hasCustomIdBox) {
+    ctx.font = `bold ${customFontSize}px "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif`;
+    ctx.fillStyle = (sub.program?.idBoxColor && sub.program.idBoxColor.trim()) || '#7A0C1E';
+    ctx.fillText(sub.inquiryId, textX, textY);
+  } else {
+    // Dark outline for crisp contrast
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = is25Oct ? 4 : 6;
+    ctx.lineJoin = 'round';
+    ctx.font = is25Oct
+      ? 'bold 24px "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif'
+      : 'bold 28px "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif';
+    ctx.strokeText(sub.inquiryId, textX, textY);
 
-  // Gold text fill with gradient sheen
-  ctx.fillStyle = '#D4AF37';
-  ctx.fillText(sub.inquiryId, textX, textY);
+    // Gold text fill with gradient sheen
+    ctx.fillStyle = '#D4AF37';
+    ctx.fillText(sub.inquiryId, textX, textY);
+  }
   ctx.restore();
 };
 
@@ -71,10 +92,17 @@ export const drawProceduralCard = async (
 
   const rawEventDate = sub.program?.date || sub.programDate || '';
   const eventDateStr = formatToDDMMYYYY(rawEventDate);
-  if (eventDateStr && !eventDateStr.includes('TBD')) {
+  const venueLabel = sub.program?.venue || sub.venue || sub.program?.city || '';
+  const metaLine = [
+    eventDateStr && !eventDateStr.includes('TBD') ? `Date: ${eventDateStr}` : '',
+    venueLabel
+  ]
+    .filter(Boolean)
+    .join(' \u2022 ');
+  if (metaLine) {
     ctx.font = 'bold 15px sans-serif';
     ctx.fillStyle = '#f8fafc';
-    ctx.fillText(`Date: ${eventDateStr} • Surat`, canvas.width / 2, 102);
+    ctx.fillText(metaLine, canvas.width / 2, 102);
   }
 
   const photoPath = sub.couplePhoto || '/sample_couple.png';
@@ -276,6 +304,10 @@ export const renderInvitationCard = async (
     const hY = is25Oct ? 83 : (sub.program?.heartY ?? sub.heartY ?? 91);
     const hW = is25Oct ? 440 : (sub.program?.heartWidth ?? sub.heartWidth ?? 305);
     const hH = is25Oct ? 440 : (sub.program?.heartHeight ?? sub.heartHeight ?? 305);
+    const isCircleCutout =
+      sub.program?.photoShape === 'circle' ||
+      is25Oct ||
+      (sub.program?.photoShape !== 'rectangle' && sub.program?.photoShape !== 'heart' && hW > 0 && Math.abs(hW - hH) <= 10);
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -307,23 +339,25 @@ export const renderInvitationCard = async (
     const finalW = drawW * safeZoom;
     const finalH = drawH * safeZoom;
 
-    // Center photo inside the hole
-    // For vertical portrait photos (imgAspect < 0.9), faces naturally sit in the upper 20%-35% of the frame.
-    // Apply automatic portrait face centering shift so heads and faces are never cut off by default.
-    const defaultPortraitShiftY = imgAspect < 0.9 ? Math.round(drawH * 0.20) : 0;
+    // Center photo inside the hole and keep edge-to-edge coverage on portrait photos without white crescents
+    const maxSafeShiftY = Math.max(0, Math.floor((finalH - hH) / 2) - 2);
+    const rawPortraitShiftY = imgAspect < 0.9 ? Math.round(drawH * 0.16) : 0;
+    const defaultPortraitShiftY = Math.min(rawPortraitShiftY, maxSafeShiftY);
     const holeCenterX = hX + hW / 2;
     const holeCenterY = hY + hH / 2;
-    const finalX = holeCenterX - finalW / 2 + (userOffsetX || 0);
-    const finalY = holeCenterY - finalH / 2 + defaultPortraitShiftY + (userOffsetY || 0);
+    const rawFinalX = holeCenterX - finalW / 2 + (userOffsetX || 0);
+    const rawFinalY = holeCenterY - finalH / 2 + defaultPortraitShiftY + (userOffsetY || 0);
+    const finalX = (userOffsetX || 0) === 0 ? Math.min(hX, Math.max(hX + hW - finalW, rawFinalX)) : rawFinalX;
+    const finalY = (userOffsetY || 0) === 0 ? Math.min(hY, Math.max(hY + hH - finalH, rawFinalY)) : rawFinalY;
 
-    // 1. Draw photo under the hole with circular clip for 25-Oct circular frame
+    // 1. Draw photo under the cutout hole with circular or padded rect clip
     ctx.save();
     ctx.beginPath();
-    if (is25Oct) {
-      const radius = (hW / 2) + 2;
+    if (isCircleCutout) {
+      const radius = (Math.min(hW, hH) / 2) + 2;
       ctx.arc(holeCenterX, holeCenterY, radius, 0, Math.PI * 2);
     } else {
-      ctx.rect(hX - 35, hY - 35, hW + 70, hH + 70);
+      ctx.rect(hX - 6, hY - 6, hW + 12, hH + 12);
     }
     ctx.clip();
     ctx.drawImage(coupleImg, finalX, finalY, finalW, finalH);

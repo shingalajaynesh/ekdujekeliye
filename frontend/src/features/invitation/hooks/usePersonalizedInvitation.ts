@@ -38,6 +38,7 @@ export function usePersonalizedInvitation() {
   const [savingAdjustments, setSavingAdjustments] = useState(false);
   const [saveSuccessMessage, setSaveSuccessMessage] = useState('');
   const [downloadingCard, setDownloadingCard] = useState(false);
+  const [downloadSuccessMessage, setDownloadSuccessMessage] = useState('');
   const [showSaveModal, setShowSaveModal] = useState(false);
   const [modalCardImageUrl, setModalCardImageUrl] = useState('');
 
@@ -265,17 +266,15 @@ export function usePersonalizedInvitation() {
         setModalCardImageUrl(finalDataUrl);
       }
 
-      // Direct file download on Desktop & standard Android browsers (skip iOS / WhatsApp In-App WebViews cleanly)
-      if (!isIosDevice() && !isInAppBrowser()) {
-        triggerDirectDownload(finalBlob || finalDataUrl, fileName);
-      }
-
-      setShowSaveModal(true);
+      // Direct file download on Desktop, Android & iOS without opening modal popup
+      triggerDirectDownload(finalBlob || finalDataUrl, fileName);
+      setDownloadSuccessMessage('Invitation card downloaded! Check your Downloads / Files.');
+      setTimeout(() => setDownloadSuccessMessage(''), 4500);
     } catch (err) {
       console.error('Download card error:', err);
-      if (canvasDataUrl || submission.invitationCardUrl) {
-        setModalCardImageUrl(canvasDataUrl || submission.invitationCardUrl || '');
-        setShowSaveModal(true);
+      const fallbackUrl = canvasDataUrl || submission.invitationCardUrl || '';
+      if (fallbackUrl) {
+        triggerDirectDownload(fallbackUrl, `${coupleTitle}_Invitation_Card.jpg`);
       }
     } finally {
       setDownloadingCard(false);
@@ -317,6 +316,7 @@ export function usePersonalizedInvitation() {
     savingAdjustments,
     saveSuccessMessage,
     downloadingCard,
+    downloadSuccessMessage,
     showSaveModal,
     setShowSaveModal,
     modalCardImageUrl,

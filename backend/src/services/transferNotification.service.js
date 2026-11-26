@@ -102,7 +102,7 @@ export class TransferNotificationService {
             eventName: targetProgram.name || reg.programName || 'Ek Duje Ke Liye Seminar',
             eventDate: formatToDDMMYYYY(targetProgram.date || reg.programDate) || 'Upcoming',
             eventTime: targetProgram.time || reg.programTime || '8:30 PM',
-            venue: targetProgram.venue || reg.venue || 'Sardar Smruti Bhavan, Surat',
+            venue: targetProgram.venue || reg.venue || targetProgram.city || '',
             registrationId: activeInquiryId,
             inquiryId: activeInquiryId,
             headerImageUrl

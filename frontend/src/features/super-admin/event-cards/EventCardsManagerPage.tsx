@@ -21,9 +21,31 @@ import {
 } from '../../../components/Icons';
 import { useAdmin } from '../../admin/context/AdminContext';
 import { eventCardAdminApi } from '../../../services/admin/eventCardApi';
-import { eventCardPublicApi } from '../../../services/eventCardPublicApi';
-import { EventCardData, EventCardAnalytics } from '../../../types/eventCard';
+import { ArchGeometry, EventCardData, EventCardAnalytics } from '../../../types/eventCard';
+import {
+  ARCH_GEOMETRY,
+  FRAME_HEIGHT,
+  FRAME_WIDTH,
+  detectCutoutFromImage,
+  renderEventCard
+} from '../../event-card/utils/eventCardCanvas';
 import toast from 'react-hot-toast';
+
+const DEFAULT_MODAL_ARCH: ArchGeometry = {
+  shape: 'arch',
+  centerX: ARCH_GEOMETRY.centerX,
+  centerY: ARCH_GEOMETRY.centerY,
+  radius: ARCH_GEOMETRY.radius,
+  radiusX: 0,
+  radiusY: 0,
+  leftX: ARCH_GEOMETRY.leftX,
+  rightX: ARCH_GEOMETRY.rightX,
+  bottomY: ARCH_GEOMETRY.bottomY,
+  topApexY: 398.5,
+  contentCenterY: ARCH_GEOMETRY.contentCenterY,
+  width: 463,
+  height: 601.5
+};
 
 export function EventCardsManagerPage() {
   const { password } = useAdmin();
@@ -58,11 +80,19 @@ export function EventCardsManagerPage() {
   const [formCoachName, setFormCoachName] = useState<string>('Manish Vaghasiya');
   const [formBadgeText, setFormBadgeText] = useState<string>('Special Event Card');
   const [formFrameImageUrl, setFormFrameImageUrl] = useState<string>('/frame_template.png');
+  const [formFrameWidth, setFormFrameWidth] = useState<number>(FRAME_WIDTH);
+  const [formFrameHeight, setFormFrameHeight] = useState<number>(FRAME_HEIGHT);
+  const [formArchGeometry, setFormArchGeometry] = useState<ArchGeometry>({ ...DEFAULT_MODAL_ARCH });
+  const [formOrder, setFormOrder] = useState<number>(0);
   const [formShareMessage, setFormShareMessage] = useState<string>('');
   const [formIsActive, setFormIsActive] = useState<boolean>(true);
   const [formIsDefault, setFormIsDefault] = useState<boolean>(false);
+  const [detectingCutout, setDetectingCutout] = useState<boolean>(false);
+  const [showGeometryControls, setShowGeometryControls] = useState<boolean>(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const samplePhotoRef = useRef<HTMLImageElement | null>(null);
 
   const fetchCards = useCallback(async () => {
     setLoading(true);
@@ -98,6 +128,73 @@ export function EventCardsManagerPage() {
     setTimeout(() => setCopiedSlug(null), 2500);
   };
 
+  useEffect(() => {
+    if (!isModalOpen) return;
+    let cancelled = false;
+
+    const renderPreview = () => {
+      if (cancelled || !previewCanvasRef.current || !samplePhotoRef.current) return;
+      renderEventCard({
+        canvas: previewCanvasRef.current,
+        photoImage: samplePhotoRef.current,
+        userZoom: 1.0,
+        userOffsetX: 0,
+        userOffsetY: 0,
+        userRotation: 0,
+        fitMode: 'cover',
+        frameImageUrl: formFrameImageUrl || '/frame_template.png',
+        frameWidth: formFrameWidth || FRAME_WIDTH,
+        frameHeight: formFrameHeight || FRAME_HEIGHT,
+        archGeometry: {
+          ...DEFAULT_MODAL_ARCH,
+          ...formArchGeometry
+        }
+      });
+    };
+
+    if (samplePhotoRef.current && samplePhotoRef.current.complete && samplePhotoRef.current.naturalWidth > 0) {
+      renderPreview();
+    } else {
+      const sampleImg = new Image();
+      sampleImg.crossOrigin = 'anonymous';
+      sampleImg.onload = () => {
+        samplePhotoRef.current = sampleImg;
+        renderPreview();
+      };
+      sampleImg.src = '/sample_couple.png';
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isModalOpen, formFrameImageUrl, formFrameWidth, formFrameHeight, formArchGeometry]);
+
+  const handleAutoDetectCutout = async (targetUrl?: string, showSuccessToast = true) => {
+    const urlToScan = (targetUrl || formFrameImageUrl || '/frame_template.png').trim();
+    if (!urlToScan) return;
+    setDetectingCutout(true);
+    try {
+      const detected = await detectCutoutFromImage(urlToScan);
+      setFormFrameWidth(detected.frameWidth);
+      setFormFrameHeight(detected.frameHeight);
+      setFormArchGeometry({
+        ...DEFAULT_MODAL_ARCH,
+        ...detected.archGeometry,
+        width: detected.archGeometry.width ?? 463,
+        height: detected.archGeometry.height ?? 601.5
+      });
+      if (showSuccessToast) {
+        toast.success(`Cutout detected (${detected.archGeometry.shape || 'arch'}, ${detected.frameWidth}×${detected.frameHeight})`);
+      }
+    } catch (detectErr: any) {
+      if (showSuccessToast) {
+        toast.error(detectErr?.message || 'Could not inspect frame PNG cutout automatically.');
+      }
+    } finally {
+      setDetectingCutout(false);
+    }
+  };
+
   const handleOpenCreateModal = () => {
     setEditingCard(null);
     setFormSlug('');
@@ -109,9 +206,14 @@ export function EventCardsManagerPage() {
     setFormCoachName('Manish Vaghasiya');
     setFormBadgeText('Special Event Card');
     setFormFrameImageUrl('/frame_template.png');
+    setFormFrameWidth(FRAME_WIDTH);
+    setFormFrameHeight(FRAME_HEIGHT);
+    setFormArchGeometry({ ...DEFAULT_MODAL_ARCH });
+    setFormOrder(cards.length);
     setFormShareMessage('');
     setFormIsActive(true);
     setFormIsDefault(cards.length === 0);
+    setShowGeometryControls(false);
     setFormError(null);
     setFrameUploadSuccess(null);
     setIsModalOpen(true);
@@ -128,9 +230,17 @@ export function EventCardsManagerPage() {
     setFormCoachName(card.coachName || 'Manish Vaghasiya');
     setFormBadgeText(card.badgeText || 'Special Event Card');
     setFormFrameImageUrl(card.frameImageUrl || '/frame_template.png');
+    setFormFrameWidth(Number(card.frameWidth) || FRAME_WIDTH);
+    setFormFrameHeight(Number(card.frameHeight) || FRAME_HEIGHT);
+    setFormArchGeometry({
+      ...DEFAULT_MODAL_ARCH,
+      ...(card.archGeometry || {})
+    });
+    setFormOrder(Number(card.order) || 0);
     setFormShareMessage(card.shareMessage || '');
     setFormIsActive(card.isActive);
     setFormIsDefault(card.isDefault);
+    setShowGeometryControls(false);
     setFormError(null);
     setFrameUploadSuccess(null);
     setIsModalOpen(true);
@@ -152,19 +262,34 @@ export function EventCardsManagerPage() {
     try {
       const reader = new FileReader();
       reader.onload = async () => {
+        const dataUrl = reader.result as string;
         try {
-          const dataUrl = reader.result as string;
           const res = await eventCardAdminApi.uploadFrameImage(dataUrl, file.name, password);
           if (res.success && res.url) {
             setFormFrameImageUrl(res.url);
-            setFrameUploadSuccess(`Frame "${file.name}" uploaded successfully!`);
+            if (res.frameWidth && res.frameHeight && res.archGeometry) {
+              setFormFrameWidth(res.frameWidth);
+              setFormFrameHeight(res.frameHeight);
+              setFormArchGeometry({
+                ...DEFAULT_MODAL_ARCH,
+                ...res.archGeometry
+              });
+              setFrameUploadSuccess(
+                `Frame "${file.name}" uploaded & auto-detected (${res.archGeometry.shape || 'arch'}, ${res.frameWidth}×${res.frameHeight})!`
+              );
+            } else {
+              setFrameUploadSuccess(`Frame "${file.name}" uploaded successfully!`);
+              await handleAutoDetectCutout(res.url, false);
+            }
           } else {
             setFormError('Upload failed. Using image data directly.');
             setFormFrameImageUrl(dataUrl);
+            await handleAutoDetectCutout(dataUrl, false);
           }
         } catch (uploadErr: any) {
           console.error('Frame upload failed, using local Data URL fallback:', uploadErr);
-          setFormFrameImageUrl(reader.result as string);
+          setFormFrameImageUrl(dataUrl);
+          await handleAutoDetectCutout(dataUrl, false);
           setFrameUploadSuccess('Image loaded locally into frame preview.');
         } finally {
           setUploadingFrame(false);
@@ -205,16 +330,17 @@ export function EventCardsManagerPage() {
         eventDate: formEventDate.trim(),
         city: formCity.trim(),
         venue: formVenue.trim(),
-        coachName: formCoachName.trim(),
+        coachName: formCoachName.trim() || 'Manish Vaghasiya',
         badgeText: formBadgeText.trim(),
         frameImageUrl: formFrameImageUrl.trim(),
+        frameWidth: Number(formFrameWidth) || FRAME_WIDTH,
+        frameHeight: Number(formFrameHeight) || FRAME_HEIGHT,
+        archGeometry: formArchGeometry,
+        namingConfig: { enabled: false },
         shareMessage: formShareMessage.trim(),
         isActive: formIsActive,
         isDefault: formIsDefault,
-        ...(editingCard?.archGeometry ? { archGeometry: editingCard.archGeometry } : {}),
-        ...(editingCard?.namingConfig ? { namingConfig: editingCard.namingConfig } : {}),
-        ...(editingCard?.frameWidth ? { frameWidth: editingCard.frameWidth } : {}),
-        ...(editingCard?.frameHeight ? { frameHeight: editingCard.frameHeight } : {})
+        order: Number(formOrder) || 0
       };
 
       if (editingCard && editingCard._id) {
@@ -421,8 +547,96 @@ export function EventCardsManagerPage() {
             </button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+          <>
+            {/* Mobile Responsive Card List */}
+            <div className="md:hidden divide-y divide-slate-100">
+              {cards.map((card) => {
+                const views = Number(card.viewsCount || 0);
+                const downloads = Number(card.downloadsCount || 0);
+                const conv = views > 0 ? ((downloads / views) * 100).toFixed(1) + '%' : '0.0%';
+                return (
+                  <div key={`mobile-${card._id || card.slug}`} className="p-4 space-y-3">
+                    <div className="flex items-start gap-3">
+                      <div className="w-12 h-20 rounded-lg bg-stone-900 border border-stone-300 overflow-hidden shrink-0">
+                        <img
+                          src={card.frameImageUrl || '/frame_template.png'}
+                          alt={card.title}
+                          className="w-full h-full object-cover"
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).src = '/frame_template.png';
+                          }}
+                        />
+                      </div>
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {card.isDefault && (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-full">
+                              <StarIcon className="w-3 h-3 text-amber-700" />
+                              <span>Default</span>
+                            </span>
+                          )}
+                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${card.isActive ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-slate-100 text-slate-500 border border-slate-200'}`}>
+                            {card.isActive ? 'Active' : 'Paused'}
+                          </span>
+                        </div>
+                        <p className="text-xs font-bold text-slate-900 leading-tight">{card.title}</p>
+                        <p className="text-[11px] text-slate-500 font-medium">{card.city} &bull; {card.eventDate || 'Date TBD'}</p>
+                        <div className="flex items-center gap-2 pt-0.5">
+                          <span className="font-mono font-bold text-[11px] bg-purple-50 text-purple-900 border border-purple-200 px-2 py-0.5 rounded-md">
+                            /event-card/{card.slug}
+                          </span>
+                          <a href={`/event-card/${card.slug}`} target="_blank" rel="noopener noreferrer" className="text-purple-700 text-[11px] font-bold hover:underline">
+                            Open
+                          </a>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] text-slate-600 bg-slate-50 px-3 py-1.5 rounded-lg">
+                      <span>Visits: <strong className="text-slate-900">{views}</strong></span>
+                      <span>Downloads: <strong className="text-emerald-800">{downloads}</strong></span>
+                      <span>Conv: <strong className="text-amber-800">{conv}</strong></span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditModal(card)}
+                        className="px-2.5 py-1.5 text-[11px] font-bold text-purple-800 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-lg cursor-pointer inline-flex items-center gap-1"
+                      >
+                        <PencilIcon className="w-3.5 h-3.5" />
+                        <span>Edit</span>
+                      </button>
+                      {!card.isDefault && card.isActive && (
+                        <button
+                          type="button"
+                          onClick={() => handleSetDefault(card)}
+                          className="px-2.5 py-1.5 text-[11px] font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-lg cursor-pointer"
+                        >
+                          Make Default
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleToggleActive(card)}
+                        className="px-2.5 py-1.5 text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+                      >
+                        {card.isActive ? 'Pause' : 'Activate'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteCard(card)}
+                        className="px-2.5 py-1.5 text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg cursor-pointer ml-auto"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase tracking-wider font-extrabold text-[10px]">
                 <tr>
                   <th className="py-3 px-4">Frame & Event</th>
@@ -572,10 +786,11 @@ export function EventCardsManagerPage() {
                           <button
                             type="button"
                             onClick={() => handleOpenEditModal(card)}
-                            className="p-1.5 text-slate-500 hover:text-purple-700 hover:bg-purple-50 rounded-lg transition-colors cursor-pointer"
+                            className="px-2.5 py-1 text-[10px] font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1"
                             title="Edit Card Details"
                           >
-                            <PencilIcon className="w-4 h-4" />
+                            <PencilIcon className="w-3.5 h-3.5" />
+                            <span>Edit</span>
                           </button>
                           <button
                             type="button"
@@ -593,6 +808,7 @@ export function EventCardsManagerPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 
@@ -727,49 +943,73 @@ export function EventCardsManagerPage() {
                 </div>
               </div>
 
-              {/* Venue */}
-              <div className="space-y-1">
-                <label className="font-extrabold text-slate-700 uppercase tracking-wider text-[10px]">
-                  Venue Address / Hall Name
-                </label>
-                <input
-                  type="text"
-                  value={formVenue}
-                  onChange={(e) => setFormVenue(e.target.value)}
-                  placeholder="Shree Sardar Vallabhbhai Patel Auditorium Hall, Nikol, Ahmedabad"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-slate-900 font-medium focus:border-purple-600 focus:ring-1 focus:ring-purple-600 outline-none"
-                />
+              {/* Venue, Coach & Display Order */}
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <label className="font-extrabold text-slate-700 uppercase tracking-wider text-[10px]">
+                    Venue Address / Hall Name
+                  </label>
+                  <input
+                    type="text"
+                    value={formVenue}
+                    onChange={(e) => setFormVenue(e.target.value)}
+                    placeholder="Shree Sardar Vallabhbhai Patel Auditorium Hall, Nikol, Ahmedabad"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-slate-900 font-medium focus:border-purple-600 focus:ring-1 focus:ring-purple-600 outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="font-extrabold text-slate-700 uppercase tracking-wider text-[10px]">
+                      Coach / Speaker Name
+                    </label>
+                    <input
+                      type="text"
+                      value={formCoachName}
+                      onChange={(e) => setFormCoachName(e.target.value)}
+                      placeholder="Manish Vaghasiya"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-slate-900 font-semibold focus:border-purple-600 focus:ring-1 focus:ring-purple-600 outline-none"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="font-extrabold text-slate-700 uppercase tracking-wider text-[10px]">
+                      Sort Order (Lower shows first)
+                    </label>
+                    <input
+                      type="number"
+                      value={formOrder}
+                      onChange={(e) => setFormOrder(Number(e.target.value) || 0)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-slate-900 font-mono font-bold focus:border-purple-600 focus:ring-1 focus:ring-purple-600 outline-none"
+                    />
+                  </div>
+                </div>
               </div>
 
               {/* ============================================================== */}
-              {/* Event Frame Overlay Management (Upload, Presets, Preview)      */}
+              {/* Event Frame Overlay Management (Upload, Auto-Detect, Live Canvas) */}
               {/* ============================================================== */}
               <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="font-extrabold text-slate-800 uppercase tracking-wider text-[10px] flex items-center gap-1.5">
                     <CameraIcon className="w-3.5 h-3.5 text-purple-700" />
-                    <span>Event Card Frame Cutout Image</span>
+                    <span>Event Card Frame Cutout Image (Photo-Only Maker)</span>
                   </label>
-                  <span className="text-[10px] font-bold text-purple-700 bg-purple-100 px-2 py-0.5 rounded-full">
-                    847 × 1505 px (PNG Cutout)
+                  <span className="text-[10px] font-bold text-purple-700 bg-purple-100 px-2 py-0.5 rounded-full font-mono">
+                    {formFrameWidth} &times; {formFrameHeight} px &bull; {formArchGeometry.shape || 'arch'}
                   </span>
                 </div>
 
-                {/* Live Visual Preview & Controls */}
+                {/* Live Composite Preview & Controls */}
                 <div className="flex flex-col sm:flex-row items-center gap-4 bg-white p-3 rounded-xl border border-slate-200">
-                  {/* Thumbnail Preview */}
-                  <div className="w-20 h-32 rounded-lg bg-stone-900 border border-stone-300 overflow-hidden relative shrink-0 shadow-sm flex items-center justify-center">
-                    <img
-                      src={formFrameImageUrl || '/frame_template.png'}
-                      alt="Frame preview"
+                  {/* Live Sample Couple Composite Canvas */}
+                  <div className="w-24 h-40 rounded-lg bg-stone-900 border border-stone-300 overflow-hidden relative shrink-0 shadow-sm flex items-center justify-center">
+                    <canvas
+                      ref={previewCanvasRef}
                       className="w-full h-full object-contain"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src = '/frame_template.png';
-                      }}
                     />
                   </div>
 
-                  {/* Upload Actions & Presets */}
+                  {/* Upload Actions & Auto-Detect */}
                   <div className="flex-1 space-y-2 w-full">
                     <div className="flex flex-wrap items-center gap-2">
                       <input
@@ -786,13 +1026,27 @@ export function EventCardsManagerPage() {
                         className="px-3 py-1.5 bg-purple-700 hover:bg-purple-800 active:bg-purple-900 text-white font-bold text-xs rounded-xl transition-all cursor-pointer shadow-xs flex items-center gap-1.5 disabled:opacity-50"
                       >
                         <UploadIcon className="w-3.5 h-3.5" />
-                        <span>{uploadingFrame ? 'Uploading Image...' : 'Upload New Event Frame (PNG)'}</span>
+                        <span>{uploadingFrame ? 'Uploading...' : 'Upload PNG Frame'}</span>
                       </button>
 
-                      {/* Presets */}
                       <button
                         type="button"
-                        onClick={() => setFormFrameImageUrl('/frame_template.png')}
+                        onClick={() => handleAutoDetectCutout()}
+                        disabled={detectingCutout}
+                        className="px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold text-[11px] rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+                        title="Auto-detect frame dimensions and transparent cutout bounds"
+                      >
+                        {detectingCutout ? 'Detecting...' : 'Auto-Detect Cutout'}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFormFrameImageUrl('/frame_template.png');
+                          setFormFrameWidth(FRAME_WIDTH);
+                          setFormFrameHeight(FRAME_HEIGHT);
+                          setFormArchGeometry({ ...DEFAULT_MODAL_ARCH });
+                        }}
                         className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] rounded-xl transition-colors cursor-pointer"
                         title="Use default Ek Dooje Ke Liye Frame template"
                       >
@@ -801,7 +1055,7 @@ export function EventCardsManagerPage() {
                     </div>
 
                     {/* Manual Image Path Input */}
-                    <div className="space-y-0.5">
+                    <div className="space-y-1">
                       <input
                         type="text"
                         value={formFrameImageUrl}
@@ -809,12 +1063,94 @@ export function EventCardsManagerPage() {
                         placeholder="/frame_template.png"
                         className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono text-slate-800 text-[11px] focus:border-purple-600 focus:ring-1 focus:ring-purple-600 outline-none bg-slate-50"
                       />
-                      <p className="text-[10px] text-slate-400">
-                        Upload any high-res PNG frame with transparent arch center, or use existing image path.
-                      </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[10px] text-slate-400">
+                          Upload PNG with transparent cutout; preview updates live with sample couple photo.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setShowGeometryControls((prev) => !prev)}
+                          className="text-[10px] font-bold text-purple-700 hover:underline shrink-0 cursor-pointer"
+                        >
+                          {showGeometryControls ? 'Hide Geometry' : 'Edit Cutout Geometry'}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
+
+                {/* Cutout Geometry Fine-Tuning */}
+                {showGeometryControls && (
+                  <div className="p-3 bg-white rounded-xl border border-slate-200 space-y-3">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                      <div className="space-y-0.5">
+                        <label className="text-[10px] font-extrabold text-slate-600 uppercase">Shape</label>
+                        <select
+                          value={formArchGeometry.shape || 'arch'}
+                          onChange={(e) =>
+                            setFormArchGeometry((prev) => ({
+                              ...prev,
+                              shape: e.target.value as ArchGeometry['shape']
+                            }))
+                          }
+                          className="w-full px-2 py-1.5 rounded-lg border border-slate-300 text-slate-900 font-bold text-[11px] bg-white"
+                        >
+                          <option value="arch">Arch</option>
+                          <option value="circle">Circle</option>
+                          <option value="ellipse">Ellipse</option>
+                          <option value="rectangle">Rectangle</option>
+                        </select>
+                      </div>
+                      <div className="space-y-0.5">
+                        <label className="text-[10px] font-extrabold text-slate-600 uppercase">Frame Width</label>
+                        <input
+                          type="number"
+                          value={formFrameWidth}
+                          onChange={(e) => setFormFrameWidth(Number(e.target.value) || FRAME_WIDTH)}
+                          className="w-full px-2 py-1.5 rounded-lg border border-slate-300 font-mono font-bold text-[11px]"
+                        />
+                      </div>
+                      <div className="space-y-0.5">
+                        <label className="text-[10px] font-extrabold text-slate-600 uppercase">Frame Height</label>
+                        <input
+                          type="number"
+                          value={formFrameHeight}
+                          onChange={(e) => setFormFrameHeight(Number(e.target.value) || FRAME_HEIGHT)}
+                          className="w-full px-2 py-1.5 rounded-lg border border-slate-300 font-mono font-bold text-[11px]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                      {(
+                        [
+                          ['centerX', 'Center X'],
+                          ['centerY', 'Center Y'],
+                          ['radius', 'Radius'],
+                          ['leftX', 'Left X'],
+                          ['rightX', 'Right X'],
+                          ['bottomY', 'Bottom Y'],
+                          ['width', 'Width'],
+                          ['height', 'Height'],
+                          ['contentCenterY', 'Photo Ctr Y']
+                        ] as const
+                      ).map(([field, label]) => (
+                        <div key={field} className="space-y-0.5">
+                          <label className="text-[9px] font-bold text-slate-500 uppercase">{label}</label>
+                          <input
+                            type="number"
+                            value={Math.round(Number(formArchGeometry[field] ?? 0))}
+                            onChange={(e) => {
+                              const val = Number(e.target.value) || 0;
+                              setFormArchGeometry((prev) => ({ ...prev, [field]: val }));
+                            }}
+                            className="w-full px-2 py-1 rounded-lg border border-slate-300 font-mono text-[11px] text-slate-800"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Custom WhatsApp Share Message */}

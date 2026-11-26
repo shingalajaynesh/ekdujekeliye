@@ -16,11 +16,9 @@ import {
   LockIcon
 } from '../../components/Icons';
 import { EventCardControls } from './components/EventCardControls';
-import { EventCardSaveModal } from './components/EventCardSaveModal';
 import {
   renderEventCard,
   downloadEventCardImage,
-  isIosDevice,
   FRAME_WIDTH
 } from './utils/eventCardCanvas';
 import { EventCardData } from '../../types/eventCard';
@@ -72,8 +70,6 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
   });
 
   // Adjustment state
-  const [coupleName, setCoupleName] = useState<string>('');
-  const [nameWarning, setNameWarning] = useState<string | null>(null);
   const [userZoom, setUserZoom] = useState<number>(1.0);
   const [userOffsetX, setUserOffsetX] = useState<number>(0);
   const [userOffsetY, setUserOffsetY] = useState<number>(0);
@@ -81,40 +77,11 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
   const [fitMode, setFitMode] = useState<'cover' | 'contain'>('cover');
   const [isAdjusting, setIsAdjusting] = useState<boolean>(false);
 
-  const MAX_COUPLE_WORDS = 4;
-  const MAX_COUPLE_CHARS = 32;
-
-  const handleCoupleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const rawVal = e.target.value;
-    if (!rawVal) {
-      setCoupleName('');
-      setNameWarning(null);
-      return;
-    }
-
-    if (rawVal.length > MAX_COUPLE_CHARS) {
-      setNameWarning(`મહત્તમ ${MAX_COUPLE_CHARS} અક્ષરો (Max ${MAX_COUPLE_CHARS} characters)`);
-      return;
-    }
-
-    const words = rawVal.trim().split(/\s+/).filter(Boolean);
-    if (words.length > MAX_COUPLE_WORDS) {
-      const clamped = words.slice(0, MAX_COUPLE_WORDS).join(' ');
-      setCoupleName(clamped);
-      setNameWarning(`મહત્તમ ${MAX_COUPLE_WORDS} શબ્દોની મર્યાદા છે (Max ${MAX_COUPLE_WORDS} words allowed)`);
-      return;
-    }
-
-    setNameWarning(null);
-    setCoupleName(rawVal);
-  };
-
   // Export / Download state
   const [canvasDataUrl, setCanvasDataUrl] = useState<string>('');
   const [currentBlob, setCurrentBlob] = useState<Blob | null>(null);
   const [isRendering, setIsRendering] = useState<boolean>(false);
   const [downloading, setDownloading] = useState<boolean>(false);
-  const [showSaveModal, setShowSaveModal] = useState<boolean>(false);
   const [downloadSuccessToast, setDownloadSuccessToast] = useState<string>('');
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -148,8 +115,6 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
     initialOffsetX: 0,
     initialOffsetY: 0
   });
-
-  const isIos = isIosDevice();
 
   // Load card config dynamically if not provided in props
   useEffect(() => {
@@ -219,8 +184,6 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
       frameWidth: activeCard?.frameWidth,
       frameHeight: activeCard?.frameHeight,
       archGeometry: activeCard?.archGeometry,
-      namingConfig: activeCard?.namingConfig,
-      coupleName,
       onSuccess: ({ dataUrl, blob }) => {
         setCanvasDataUrl(dataUrl);
         setCurrentBlob(blob);
@@ -231,7 +194,7 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
         setIsRendering(false);
       }
     });
-  }, [photoLoaded, photoRevision, userZoom, userOffsetX, userOffsetY, userRotation, fitMode, activeCard, coupleName]);
+  }, [photoLoaded, photoRevision, userZoom, userOffsetX, userOffsetY, userRotation, fitMode, activeCard]);
 
   useEffect(() => {
     handleRender();
@@ -456,23 +419,25 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
       }
 
       if (result.outcome === 'downloaded') {
-        setDownloadSuccessToast('કાર્ડ તમારા ફોનમાં સેવ થઈ ગયું! (Saved to Downloads/Photos)');
+        setDownloadSuccessToast('કાર્ડ તમારા ફોનમાં ડાઉનલોડ થઈ ગયું! (Saved to Downloads/Files)');
         setTimeout(() => setDownloadSuccessToast(''), 4500);
       } else if (result.outcome === 'shared') {
         setDownloadSuccessToast('કાર્ડ સફળતાપૂર્વક શેર થઈ ગયું! (Shared)');
         setTimeout(() => setDownloadSuccessToast(''), 4500);
-      } else if (result.outcome === 'modal_required') {
-        setShowSaveModal(true);
+      } else {
+        handleDirectDownloadAgain();
+        setDownloadSuccessToast('કાર્ડ તમારા ફોનમાં ડાઉનલોડ થઈ ગયું! (Saved to Downloads/Files)');
+        setTimeout(() => setDownloadSuccessToast(''), 4500);
       }
     } catch (err) {
       console.error('Download error:', err);
-      setShowSaveModal(true);
+      handleDirectDownloadAgain();
     } finally {
       setDownloading(false);
     }
   };
 
-  // Direct trigger download helper for the modal
+  // Direct trigger download helper fallback
   const handleDirectDownloadAgain = () => {
     let blob = currentBlob;
     if (!blob && canvasRef.current) {
@@ -607,48 +572,6 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
             </p>
           )}
         </div>
-
-        {/* Couple Name / Inviter Name Input */}
-        {activeCard.namingConfig?.enabled && (
-          <div className="w-full bg-stone-50 border border-stone-200/90 rounded-2xl p-3.5 space-y-1.5 shadow-2xs">
-            <div className="flex items-center justify-between">
-              <label htmlFor="coupleNameInput" className="text-xs font-bold text-stone-800">
-                {activeCard.namingConfig?.label || 'કપલનું નામ / તમારું નામ (Couple Name)'}
-              </label>
-              <div className="flex items-center gap-1.5">
-                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
-                  coupleName.trim().split(/\s+/).filter(Boolean).length >= MAX_COUPLE_WORDS
-                    ? 'bg-amber-100 text-amber-800'
-                    : 'bg-stone-200/60 text-stone-500'
-                }`}>
-                  {coupleName.trim() ? coupleName.trim().split(/\s+/).filter(Boolean).length : 0}/{MAX_COUPLE_WORDS} શબ્દો
-                </span>
-                <span className="text-[10px] text-stone-400 font-medium">(ઓપ્શનલ)</span>
-              </div>
-            </div>
-            <input
-              id="coupleNameInput"
-              type="text"
-              value={coupleName}
-              onChange={handleCoupleNameChange}
-              placeholder={activeCard.namingConfig?.placeholder || 'દા.ત. શૈલેષ & રેશ્મા (Shailesh & Reshma)'}
-              maxLength={MAX_COUPLE_CHARS}
-              className={`w-full bg-white border rounded-xl px-3 py-2 text-xs font-semibold text-stone-900 placeholder:text-stone-400 outline-none transition-all shadow-2xs ${
-                nameWarning ? 'border-amber-400 focus:border-amber-500 focus:ring-1 focus:ring-amber-400' : 'border-stone-300 focus:border-rose-600 focus:ring-1 focus:ring-rose-600'
-              }`}
-            />
-            {nameWarning ? (
-              <p className="text-[10px] text-amber-700 font-semibold leading-tight flex items-center gap-1 animate-in fade-in">
-                <AlertTriangleIcon className="w-3 h-3 shrink-0" />
-                <span>{nameWarning}</span>
-              </p>
-            ) : (
-              <p className="text-[10px] text-stone-500 font-medium leading-tight">
-                મહત્તમ 4 શબ્દો. નામ લાલ રિબનની અંદર જ ઓટો-ફિટ થઈને સુંદર રીતે પ્રિન્ટ થશે.
-              </p>
-            )}
-          </div>
-        )}
 
         {/* Upload & Progress Section */}
         <div className="w-full space-y-2.5">
@@ -864,17 +787,6 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
           </Link>
         </div>
       </div>
-
-      {/* Cross-Platform Save Modal (iOS Save to Photos & Android confirmation) */}
-      <EventCardSaveModal
-        show={showSaveModal}
-        onClose={() => setShowSaveModal(false)}
-        isIos={isIos}
-        cardImageUrl={canvasDataUrl}
-        blob={currentBlob}
-        onTriggerDownload={handleDirectDownloadAgain}
-        onShareWhatsApp={handleShareWhatsApp}
-      />
 
       {/* Brand Footer */}
       <div className="mt-4 text-center text-xs text-stone-500 font-medium print:hidden">
