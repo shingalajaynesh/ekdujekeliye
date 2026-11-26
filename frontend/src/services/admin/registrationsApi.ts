@@ -18,8 +18,27 @@ export interface GetSubmissionsParams {
   dateRange?: string;
   startDate?: string;
   endDate?: string;
+  view?: 'frame_review';
   _t?: number;
   signal?: AbortSignal;
+}
+
+export interface FrameExportLogEntry {
+  id: string;
+  batchNumber: number | null;
+  action: 'FRAME_BATCH_EXPORT' | 'FRAME_BATCH_RESET' | string;
+  eventId: string | null;
+  status: 'EXPORTED' | 'NOT_EXPORTED' | string;
+  filename: string | null;
+  format: string | null;
+  exportedCount: number;
+  totalAttempted: number;
+  modifiedCount: number;
+  failedIds: string[];
+  inquiryIds: string[];
+  note: string | null;
+  actor: string;
+  createdAt: string;
 }
 
 export const registrationsApi = {
@@ -41,6 +60,7 @@ export const registrationsApi = {
     if (params.dateRange && params.dateRange !== 'all') query.append('dateRange', params.dateRange);
     if (params.startDate) query.append('startDate', params.startDate);
     if (params.endDate) query.append('endDate', params.endDate);
+    if (params.view) query.append('view', params.view);
     if (params._t) query.append('_t', String(params._t));
 
     const queryString = query.toString();
@@ -148,12 +168,32 @@ export const registrationsApi = {
     });
   },
 
-  async markFramesExported(inquiryIds: string[], batchNumber?: number, status: 'EXPORTED' | 'NOT_EXPORTED' = 'EXPORTED'): Promise<{ success: boolean; modifiedCount: number; exportedAt: string }> {
+  async markFramesExported(
+    inquiryIds: string[],
+    batchNumber?: number,
+    status: 'EXPORTED' | 'NOT_EXPORTED' = 'EXPORTED',
+    meta?: {
+      filename?: string;
+      programId?: string;
+      format?: string;
+      failedIds?: string[];
+      totalAttempted?: number;
+      note?: string;
+    }
+  ): Promise<{ success: boolean; modifiedCount: number; batchNumber?: number; exportedAt: string; logId?: string | null }> {
     return apiClient('/api/submissions/mark-frame-exported', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ inquiryIds, batchNumber, status })
+      body: JSON.stringify({ inquiryIds, batchNumber, status, ...(meta || {}) })
     });
+  },
+
+  async getFrameExportLogs(programId?: string, limit: number = 25): Promise<{ success: boolean; logs: FrameExportLogEntry[] }> {
+    const query = new URLSearchParams();
+    if (programId && programId !== 'all') query.append('programId', programId);
+    if (limit) query.append('limit', String(limit));
+    const qs = query.toString();
+    return apiClient(`/api/submissions/frame-export-logs${qs ? `?${qs}` : ''}`, { skipCache: true });
   },
 
   async bulkUpdateFrameAlignments(alignments: Array<{ inquiryId: string; photoZoom: number; photoOffsetX: number; photoOffsetY: number; photoRotate?: number }>): Promise<{ success: boolean; modifiedCount: number }> {

@@ -1,4 +1,6 @@
 import { Registration } from '../../models/Registration.js';
+import { Event } from '../../models/Event.js';
+import { AuditLog } from '../../models/AuditLog.js';
 import { clearSubmissionsCache } from './registration.controller.js';
 import { getOct25Database } from '../../db/megaEventDb.js';
 
@@ -83,20 +85,20 @@ export const bulkDeleteSubmissions = async (req, res) => {
 };
 
 export const markFramesExported = async (req, res) => {
-  const { inquiryIds, batchNumber, status } = req.body;
+  const { inquiryIds, batchNumber, status, filename, programId, format, failedIds, totalAttempted, note } = req.body;
   if (!Array.isArray(inquiryIds) || inquiryIds.length === 0) {
     return res.status(400).json({ error: 'No inquiry IDs provided.' });
   }
 
   try {
     const targetStatus = status === 'NOT_EXPORTED' ? 'NOT_EXPORTED' : 'EXPORTED';
+    const hasExplicitBatch = batchNumber !== undefined && batchNumber !== null && Number.isFinite(Number(batchNumber));
+    const resolvedBatchNumber = hasExplicitBatch ? Number(batchNumber) : Math.floor(Date.now() / 1000);
     const updatePayload = {
       frameExportStatus: targetStatus,
-      frameExportedAt: targetStatus === 'EXPORTED' ? new Date() : null
+      frameExportedAt: targetStatus === 'EXPORTED' ? new Date() : null,
+      frameExportBatch: targetStatus === 'EXPORTED' ? resolvedBatchNumber : null
     };
-    if (batchNumber !== undefined) {
-      updatePayload.frameExportBatch = Number(batchNumber);
-    }
 
     const query = { inquiryId: { $in: inquiryIds } };
     if (targetStatus === 'EXPORTED') {
@@ -110,14 +112,121 @@ export const markFramesExported = async (req, res) => {
     ]);
     clearSubmissionsCache();
 
+    let effectiveEventId = programId && programId !== 'all' ? String(programId).trim() : null;
+    if (!effectiveEventId && inquiryIds.length > 0) {
+      const sample = await Registration.findOne({ inquiryId: inquiryIds[0] }).select('programId').lean()
+        || await getOct25Database().Registration.findOne({ inquiryId: inquiryIds[0] }).select('programId').lean().catch(() => null);
+      if (sample?.programId && sample.programId !== 'all') {
+        effectiveEventId = sample.programId;
+      }
+    }
+
+    const modifiedCount = (result1.modifiedCount || 0) + (result2.modifiedCount || 0) || inquiryIds.length;
+    const normalizedFailedIds = Array.isArray(failedIds) ? failedIds.slice(0, 500) : [];
+    const savedLog = await AuditLog.create({
+      userId: String(req.user?.userId || req.user?.id || req.user?.email || 'admin'),
+      role: String(req.user?.role || 'ADMIN'),
+      ...(effectiveEventId ? { eventId: effectiveEventId } : {}),
+      action: targetStatus === 'NOT_EXPORTED' ? 'FRAME_BATCH_RESET' : 'FRAME_BATCH_EXPORT',
+      entityType: 'FrameExportBatch',
+      entityId: String(resolvedBatchNumber),
+      metadata: {
+        batchNumber: resolvedBatchNumber,
+        status: targetStatus,
+        filename: filename ? String(filename).slice(0, 180) : null,
+        format: format ? String(format).slice(0, 16) : null,
+        totalAttempted: Number.isFinite(Number(totalAttempted)) ? Number(totalAttempted) : inquiryIds.length,
+        exportedCount: inquiryIds.length,
+        modifiedCount,
+        failedIds: normalizedFailedIds,
+        inquiryIds: inquiryIds.slice(0, 3000),
+        note: note ? String(note).slice(0, 200) : null
+      },
+      ip: req.ip,
+      userAgent: req.get('user-agent')
+    }).catch((logErr) => {
+      console.warn('[Registration Controller] Frame export AuditLog skipped:', logErr.message);
+      return null;
+    });
+
     res.json({
       success: true,
-      modifiedCount: (result1.modifiedCount || 0) + (result2.modifiedCount || 0) || inquiryIds.length,
-      exportedAt: updatePayload.frameExportedAt
+      modifiedCount,
+      batchNumber: resolvedBatchNumber,
+      exportedAt: updatePayload.frameExportedAt,
+      logId: savedLog ? String(savedLog._id) : null
     });
   } catch (err) {
     console.error('[Registration Controller] Error marking frames exported:', err);
     res.status(500).json({ error: 'Server error marking frames exported.' });
+  }
+};
+
+export const getFrameExportLogs = async (req, res) => {
+  try {
+    const { programId, limit = 25 } = req.query;
+    const safeLimit = Math.min(Math.max(1, Number(limit) || 25), 100);
+    const query = { entityType: 'FrameExportBatch' };
+    const userRole = req.user?.role || 'ADMIN';
+
+    if (programId && programId !== 'all') {
+      const pid = String(programId).trim();
+      const matchedIds = new Set([pid]);
+      const [primEv, octEv] = await Promise.all([
+        Event.findOne({ $or: [{ id: pid }, { slug: pid }, { date: pid }] }).select('id slug date').lean().catch(() => null),
+        getOct25Database().Event.findOne({ $or: [{ id: pid }, { slug: pid }, { date: pid }] }).select('id slug date').lean().catch(() => null)
+      ]);
+      [primEv, octEv].filter(Boolean).forEach((ev) => {
+        if (ev.id) matchedIds.add(ev.id);
+        if (ev.slug) matchedIds.add(ev.slug);
+        if (ev.date) matchedIds.add(ev.date);
+      });
+      query.eventId = { $in: Array.from(matchedIds) };
+    } else if (userRole === 'STAFF') {
+      const [primStaff, octStaff] = await Promise.all([
+        Event.find({ visibleToStaff: true }).select('id slug date').lean().catch(() => []),
+        getOct25Database().Event.find({ visibleToStaff: true }).select('id slug date').lean().catch(() => [])
+      ]);
+      const allowedIds = Array.from(new Set([...primStaff, ...octStaff].flatMap((e) => [e.id, e.slug, e.date].filter(Boolean))));
+      if (allowedIds.length === 0) {
+        return res.json({ success: true, logs: [] });
+      }
+      query.eventId = { $in: allowedIds };
+    } else if (userRole === 'EVENT_ADMIN') {
+      const hiddenEvents = await Event.find({ visibleToAdmin: false }).select('id slug date').lean().catch(() => []);
+      const hiddenIds = hiddenEvents.flatMap((e) => [e.id, e.slug, e.date].filter(Boolean));
+      if (hiddenIds.length > 0) {
+        query.eventId = { $nin: hiddenIds };
+      }
+    }
+
+    const rawLogs = await AuditLog.find(query)
+      .sort({ createdAt: -1 })
+      .limit(safeLimit)
+      .lean();
+
+    const logs = rawLogs.map((log) => ({
+      id: String(log._id),
+      batchNumber: Number(log.metadata?.batchNumber || log.entityId) || null,
+      action: log.action,
+      eventId: log.eventId || null,
+      status: log.metadata?.status || (log.action === 'FRAME_BATCH_RESET' ? 'NOT_EXPORTED' : 'EXPORTED'),
+      filename: log.metadata?.filename || null,
+      format: log.metadata?.format || null,
+      exportedCount: Number(log.metadata?.exportedCount || 0),
+      totalAttempted: Number(log.metadata?.totalAttempted || 0),
+      modifiedCount: Number(log.metadata?.modifiedCount || 0),
+      failedIds: Array.isArray(log.metadata?.failedIds) ? log.metadata.failedIds : [],
+      inquiryIds: Array.isArray(log.metadata?.inquiryIds) ? log.metadata.inquiryIds : [],
+      note: log.metadata?.note || null,
+      actor: log.userId || 'admin',
+      createdAt: log.createdAt
+    }));
+
+    res.json({ success: true, logs });
+  } catch (err) {
+    console.error('[Registration Controller] Error fetching frame export logs:', err);
+    res.status(500).json({ error: 'Server error fetching frame export logs.' });
   }
 };
 

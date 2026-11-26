@@ -32,6 +32,7 @@ import {
   attendanceByAbsentees,
   bulkDeleteSubmissions,
   markFramesExported,
+  getFrameExportLogs,
   bulkUpdateFrameAlignments
 } from './registration-bulk.controller.js';
 import {
@@ -67,6 +68,7 @@ registrationRouter.post('/attendance-by-absentees', requireAuth, attendanceByAbs
 registrationRouter.post('/bulk-move', requireAuth, bulkMoveSubmissions);
 registrationRouter.post('/bulk-delete', requireSuperAuth, bulkDeleteSubmissions);
 registrationRouter.post('/mark-frame-exported', requireAuth, markFramesExported);
+registrationRouter.get('/frame-export-logs', requireAuth, getFrameExportLogs);
 registrationRouter.post('/bulk-alignments', requireAuth, bulkUpdateFrameAlignments);
 
 // Admin Single Record Operations

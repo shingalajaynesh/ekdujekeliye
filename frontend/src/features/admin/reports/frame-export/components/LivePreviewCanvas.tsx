@@ -1,28 +1,81 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { Submission } from '../../../../../types';
 import {
   loadSafeCanvasImage,
   getOptimizedPhotoUrl,
-  getCachedImage
+  getCachedImage,
+  drawFramedPhotoOnCanvas
 } from '../services/canvasUtils';
 
 interface LivePreviewCanvasProps {
-  sub: Submission;
+  inquiryId: string;
+  photoSrc?: string;
+  photoZoom?: number;
+  photoOffsetX?: number;
+  photoOffsetY?: number;
+  photoRotate?: number;
   frameImg: HTMLImageElement | null;
+  enableTouchPan?: boolean;
+  onPanOffset?: (nextX: number, nextY: number) => void;
 }
 
-export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = React.memo(({ sub, frameImg }) => {
+const clampOffset = (val: number) => Math.max(-300, Math.min(300, Math.round(val)));
+
+export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = React.memo(({
+  inquiryId,
+  photoSrc,
+  photoZoom = 1.0,
+  photoOffsetX = 0,
+  photoOffsetY = 0,
+  photoRotate = 0,
+  frameImg,
+  enableTouchPan = false,
+  onPanOffset
+}) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const rafRef = useRef<number | null>(null);
+
+  const [inViewport, setInViewport] = useState(false);
   const [coupleImg, setCoupleImg] = useState<HTMLImageElement | null>(null);
-  const [loadingImg, setLoadingImg] = useState(true);
+  const [loadingImg, setLoadingImg] = useState(false);
   const [localFrameImg, setLocalFrameImg] = useState<HTMLImageElement | null>(frameImg);
+
+  const dragStateRef = useRef<{
+    active: boolean;
+    pointerId: number;
+    startClientX: number;
+    startClientY: number;
+    baseOffsetX: number;
+    baseOffsetY: number;
+  } | null>(null);
+
+  // Lazy load only when entering or approaching scroll viewport
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setInViewport(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setInViewport(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '280px 0px', threshold: 0.01 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     if (frameImg) {
       setLocalFrameImg(frameImg);
       return;
     }
-    loadSafeCanvasImage('/frame_template.png').then((img) => {
+    loadSafeCanvasImage('/frame_template.webp').then((img) => {
       if (img) setLocalFrameImg(img);
     });
   }, [frameImg]);
@@ -30,13 +83,14 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = React.memo(({
   const activeFrame = frameImg || localFrameImg;
 
   useEffect(() => {
-    const photoSrc = sub.photoThumbnailUrl || sub.normalUrl || sub.couplePhoto;
+    if (!inViewport) return;
+
     if (!photoSrc || photoSrc.includes('sample_couple')) {
       setCoupleImg(null);
       setLoadingImg(false);
       return;
     }
-    setLoadingImg(true);
+
     const fullUrl = getOptimizedPhotoUrl(photoSrc, 360, 480);
     const cached = getCachedImage(fullUrl);
     if (cached) {
@@ -46,13 +100,14 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = React.memo(({
     }
 
     let isCancelled = false;
+    setLoadingImg(true);
+
     loadSafeCanvasImage(fullUrl, 10000).then((safeImg) => {
       if (isCancelled) return;
       if (safeImg) {
         setCoupleImg(safeImg);
         setLoadingImg(false);
       } else {
-        // Fallback for visual preview only if CORS failed (do NOT pollute safe cache)
         const directImg = new Image();
         directImg.onload = () => {
           if (isCancelled) return;
@@ -71,100 +126,119 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = React.memo(({
     return () => {
       isCancelled = true;
     };
-  }, [sub.photoThumbnailUrl, sub.normalUrl, sub.couplePhoto]);
+  }, [inViewport, photoSrc]);
 
+  // 60fps rAF scheduled canvas draw
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    if (canvas.width !== 384) canvas.width = 384;
-    if (canvas.height !== 512) canvas.height = 512;
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    const startX = canvas.width * 0.08;
-    const startY = canvas.height * 0.08;
-    const drawWidth = canvas.width * 0.84;
-    const drawHeight = canvas.height * 0.84;
-
-    const rotation = (((sub.photoRotate ?? 0) % 360) + 360) % 360;
-    const isSideways = rotation === 90 || rotation === 270;
-
-    if (coupleImg) {
-      const visualWidth = isSideways ? coupleImg.height : coupleImg.width;
-      const visualHeight = isSideways ? coupleImg.width : coupleImg.height;
-      const visualAspect = visualWidth / visualHeight;
-      const targetAspect = drawWidth / drawHeight;
-      let tempW = drawWidth;
-      let tempH = drawHeight;
-      let offsetX = 0;
-      let offsetY = 0;
-
-      if (visualAspect > targetAspect) {
-        tempW = drawHeight * visualAspect;
-        offsetX = -(tempW - drawWidth) / 2;
-      } else {
-        tempH = drawWidth / visualAspect;
-        offsetY = -(tempH - drawHeight) / 2;
-      }
-
-      const zoom = sub.photoZoom ?? 1.0;
-      const w = tempW * zoom;
-      const h = tempH * zoom;
-      const ox = offsetX - (w - tempW) / 2 + (sub.photoOffsetX ?? 0) * (canvas.width / 768);
-      const oy = offsetY - (h - tempH) / 2 + (sub.photoOffsetY ?? 0) * (canvas.height / 1024);
-
-      const centerX = startX + ox + w / 2;
-      const centerY = startY + oy + h / 2;
-      const drawImgW = isSideways ? h : w;
-      const drawImgH = isSideways ? w : h;
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(startX, startY, drawWidth, drawHeight);
-      ctx.clip();
-
-      ctx.translate(centerX, centerY);
-      if (rotation !== 0) {
-        ctx.rotate((rotation * Math.PI) / 180);
-      }
-      ctx.drawImage(coupleImg, -drawImgW / 2, -drawImgH / 2, drawImgW, drawImgH);
-      ctx.restore();
-    } else {
-      ctx.fillStyle = '#f1f5f9';
-      ctx.fillRect(startX, startY, drawWidth, drawHeight);
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = 'bold 12px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(loadingImg ? 'Loading photo...' : 'Photo Pending', canvas.width / 2, canvas.height / 2);
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
     }
 
-    if (activeFrame) {
-      ctx.drawImage(activeFrame, 0, 0, canvas.width, canvas.height);
-    }
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = null;
+      if (canvas.width !== 384) canvas.width = 384;
+      if (canvas.height !== 512) canvas.height = 512;
 
-    ctx.save();
-    ctx.fillStyle = '#7a0c0c';
-    ctx.font = 'bold 13px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(sub.inquiryId, canvas.width / 2, canvas.height * 0.95);
-    ctx.restore();
+      drawFramedPhotoOnCanvas(ctx, 384, 512, coupleImg, activeFrame, {
+        inquiryId,
+        photoZoom,
+        photoOffsetX,
+        photoOffsetY,
+        photoRotate,
+        isPreview: true,
+        placeholderText: !inViewport
+          ? 'Scroll to preview'
+          : loadingImg
+          ? 'Loading photo...'
+          : 'Photo Pending'
+      });
+    });
+
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
   }, [
     coupleImg,
     activeFrame,
-    sub.photoZoom,
-    sub.photoOffsetX,
-    sub.photoOffsetY,
-    sub.photoRotate,
-    sub.inquiryId,
-    loadingImg
+    photoZoom,
+    photoOffsetX,
+    photoOffsetY,
+    photoRotate,
+    inquiryId,
+    loadingImg,
+    inViewport
   ]);
 
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!onPanOffset) return;
+    if (e.pointerType === 'touch' && !enableTouchPan) return;
+
+    e.preventDefault();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
+    dragStateRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      baseOffsetX: photoOffsetX,
+      baseOffsetY: photoOffsetY
+    };
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const state = dragStateRef.current;
+    if (!state || !state.active || state.pointerId !== e.pointerId || !onPanOffset) return;
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    const scaleX = rect.width > 0 ? 768 / rect.width : 4;
+    const scaleY = rect.height > 0 ? 1024 / rect.height : 4;
+    const dx = (e.clientX - state.startClientX) * scaleX;
+    const dy = (e.clientY - state.startClientY) * scaleY;
+    onPanOffset(clampOffset(state.baseOffsetX + dx), clampOffset(state.baseOffsetY + dy));
+  };
+
+  const handlePointerUpOrCancel = (e: React.PointerEvent<HTMLDivElement>) => {
+    const state = dragStateRef.current;
+    if (state && state.pointerId === e.pointerId) {
+      dragStateRef.current = null;
+      try {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {}
+    }
+  };
+
   return (
-    <div className="w-[110px] h-[146px] sm:w-[124px] sm:h-[165px] relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-950 shrink-0 shadow-inner select-none">
+    <div
+      ref={containerRef}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUpOrCancel}
+      onPointerCancel={handlePointerUpOrCancel}
+      className={`w-[104px] h-[138px] sm:w-[124px] sm:h-[165px] relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-950 shrink-0 shadow-inner select-none ${
+        enableTouchPan
+          ? 'touch-none cursor-grab active:cursor-grabbing ring-2 ring-amber-400/70'
+          : 'touch-pan-y sm:cursor-grab sm:active:cursor-grabbing'
+      }`}
+      title={onPanOffset ? 'Drag photo to adjust position' : undefined}
+    >
       <canvas ref={canvasRef} className="w-full h-full object-contain block select-none pointer-events-none" />
+      {loadingImg && (
+        <div className="absolute inset-0 flex items-center justify-center bg-slate-900/35 pointer-events-none">
+          <div className="w-5 h-5 border-2 border-white/80 border-t-transparent rounded-full animate-spin" />
+        </div>
+      )}
     </div>
   );
 });

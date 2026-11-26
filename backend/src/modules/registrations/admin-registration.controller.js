@@ -986,7 +986,7 @@ function buildRegistrationSearchFilter(rawInput) {
 export const getSubmissionsList = async (req, res) => {
   try {
     const userRole = req.user?.role || 'ANON';
-    const { programId, status, attendance, paymentStatus, isVip, search, sortBy = 'createdAt', sortOrder = 'desc', page = 1, limit = 50, frameExportStatus, tier, zone, photo, dateRange, startDate, endDate } = req.query;
+    const { programId, status, attendance, paymentStatus, isVip, search, sortBy = 'createdAt', sortOrder = 'desc', page = 1, limit = 50, frameExportStatus, tier, zone, photo, dateRange, startDate, endDate, view } = req.query;
     const safeLimit = Math.min(Math.max(1, Number(limit) || 50), 10000);
     const safePage = Math.max(1, Number(page) || 1);
     const tierFilter = tier || zone;
@@ -995,7 +995,7 @@ export const getSubmissionsList = async (req, res) => {
     // Fast In-Memory Cache Check (< 1ms) - bypass if cache-buster _t is present
     const isCacheBusted = Boolean(req.query._t);
     const ambassador = req.query.ambassador;
-    const cacheKey = JSON.stringify({ userRole, programId, status, attendance, paymentStatus, isVip, ambassador, search: normalizedSearch, sortBy, sortOrder, frameExportStatus, tier: tierFilter, photo, dateRange, startDate, endDate, page: safePage, limit: safeLimit });
+    const cacheKey = JSON.stringify({ userRole, programId, status, attendance, paymentStatus, isVip, ambassador, search: normalizedSearch, sortBy, sortOrder, frameExportStatus, tier: tierFilter, photo, dateRange, startDate, endDate, view, page: safePage, limit: safeLimit });
   const now = Date.now();
   const cached = !isCacheBusted ? submissionsQueryCache.get(cacheKey) : null;
   if (cached && now < cached.expiry) {
@@ -1360,6 +1360,10 @@ export const getSubmissionsList = async (req, res) => {
 
     let submissions = [];
     let total = 0;
+    const isFrameReviewView = view === 'frame_review';
+    const selectProjection = isFrameReviewView
+      ? 'inquiryId husbandName wifeName surname husband wife phoneNumber status isVip vipCategory freeSeatLinkCode freeSeatLinkId freeSeatType team100MemberId team100MemberName team100ReferralCode zoneId zoneName zonePrice ticketTier tierCode gate couplePhoto photoThumbnailUrl r2Media mediaProvider mediaArchive cloudinaryPublicId photoZoom photoOffsetX photoOffsetY photoRotate frameExportStatus frameExportedAt frameExportBatch programId programName programDate amount payment.status payment.amount payment.provider createdAt updatedAt'
+      : '-paymentScreenshot';
 
     if (isMega) {
       const TargetReg = resolveModelsForEvent(eventObj || programId).Registration;
@@ -1368,7 +1372,7 @@ export const getSubmissionsList = async (req, res) => {
           .sort({ [sortField]: sortDirection })
           .skip(skip)
           .limit(safeLimit)
-          .select('-paymentScreenshot')
+          .select(selectProjection)
           .lean(),
         TargetReg.countDocuments(query)
       ]);
@@ -1378,7 +1382,7 @@ export const getSubmissionsList = async (req, res) => {
           .sort({ [sortField]: sortDirection })
           .skip(skip)
           .limit(safeLimit)
-          .select('-paymentScreenshot')
+          .select(selectProjection)
           .lean(),
         Registration.countDocuments(query)
       ]);
@@ -1399,14 +1403,14 @@ export const getSubmissionsList = async (req, res) => {
           .sort({ [sortField]: sortDirection })
           .skip(skip)
           .limit(safeLimit)
-          .select('-paymentScreenshot')
+          .select(selectProjection)
           .lean();
       } else if (!shouldQueryPrimary && oct25Reg) {
         submissions = await oct25Reg.find(query)
           .sort({ [sortField]: sortDirection })
           .skip(skip)
           .limit(safeLimit)
-          .select('-paymentScreenshot')
+          .select(selectProjection)
           .lean();
       } else if (oct25Count > 0 && shouldQueryPrimary) {
         const fetchLimit = skip + safeLimit;
@@ -1414,12 +1418,12 @@ export const getSubmissionsList = async (req, res) => {
           Registration.find(query)
             .sort({ [sortField]: sortDirection })
             .limit(fetchLimit)
-            .select('-paymentScreenshot')
+            .select(selectProjection)
             .lean(),
           oct25Reg.find(query)
             .sort({ [sortField]: sortDirection })
             .limit(fetchLimit)
-            .select('-paymentScreenshot')
+            .select(selectProjection)
             .lean()
         ]);
 
@@ -1454,10 +1458,12 @@ export const getSubmissionsList = async (req, res) => {
     }
     const missingPids = programIds.filter((pid) => !eventMap.has(pid));
 
-    // Only query external payments for submissions missing payment info (exclude free seat / influencer passes)
-    const neededPaymentInquiryIds = submissions
-      .filter((s) => !s.payment?.utr && !s.payment?.paymentId && !s.freeSeatLinkCode && !s.freeSeatLinkId && !s.freeSeatType && s.payment?.amount !== 0 && s.amount !== 0)
-      .map((s) => s.inquiryId);
+    // Only query external payments for submissions missing payment info (exclude free seat / influencer passes / lean frame review view)
+    const neededPaymentInquiryIds = isFrameReviewView
+      ? []
+      : submissions
+          .filter((s) => !s.payment?.utr && !s.payment?.paymentId && !s.freeSeatLinkCode && !s.freeSeatLinkId && !s.freeSeatType && s.payment?.amount !== 0 && s.amount !== 0)
+          .map((s) => s.inquiryId);
 
     const [archives, events, primaryPayments, oct25Payments] = await Promise.all([
       inquiryIds.length > 0 ? MediaArchive.find({
@@ -1624,7 +1630,7 @@ export const getSubmissionsList = async (req, res) => {
     const lastSubId = submissions[submissions.length - 1]?.inquiryId || '';
     const etag = `W/"subs-${total}-${safePage}-${safeLimit}-${firstSubId}-${lastSubId}"`;
 
-    if (safeLimit <= 100 || photo === 'uploaded') {
+    if (safeLimit <= 100 || photo === 'uploaded' || isFrameReviewView) {
       submissionsQueryCache.set(cacheKey, {
         data: responsePayload,
         etag,
