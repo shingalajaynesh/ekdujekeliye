@@ -40,6 +40,8 @@ import {
   getConversationDetails,
   replyConversation,
   replyMediaConversation,
+  replyLocationConversation,
+  reactConversationMessage,
   retryConversationMessage,
   proxyWhatsappMedia,
   templateReplyConversation,
@@ -52,11 +54,15 @@ import {
   syncHistoricalConversations,
   simulateInboundMessage
 } from './conversations/whatsapp-conversation.controller.js';
+import {
+  getWabaHealth,
+  getDeepWhatsappAnalytics
+} from './analytics/whatsapp-analytics.controller.js';
 import { requireAuth, requireSuperAuth, requireCronAuth, requireFeature } from '../../middleware/auth.js';
 
 const inboxMediaUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 16 * 1024 * 1024 }
+  limits: { fileSize: 25 * 1024 * 1024 }
 });
 
 export const whatsappRouter = Router();
@@ -64,6 +70,10 @@ export const whatsappRouter = Router();
 // Meta Webhook (GET subscription verify, POST inbound events)
 whatsappRouter.get('/webhook', handleVerification);
 whatsappRouter.post('/webhook', handleEvents);
+
+// Deep Analytics & Live Meta WABA Health
+whatsappRouter.get('/analytics/waba-health', requireFeature('whatsapp'), getWabaHealth);
+whatsappRouter.get('/analytics/deep', requireFeature('whatsapp'), getDeepWhatsappAnalytics);
 
 // Two-Way WhatsApp Support Inbox (Requires whatsapp_inbox toggle ON for this number)
 whatsappRouter.get('/conversations/stats', requireFeature('whatsapp_inbox'), getConversationStats);
@@ -76,6 +86,8 @@ whatsappRouter.get('/media/:mediaId', requireFeature('whatsapp_inbox'), proxyWha
 whatsappRouter.get('/conversations/:conversationId', requireFeature('whatsapp_inbox'), getConversationDetails);
 whatsappRouter.post('/conversations/:conversationId/reply', requireFeature('whatsapp_inbox'), replyConversation);
 whatsappRouter.post('/conversations/:conversationId/media', requireFeature('whatsapp_inbox'), inboxMediaUpload.single('file'), replyMediaConversation);
+whatsappRouter.post('/conversations/:conversationId/location', requireFeature('whatsapp_inbox'), replyLocationConversation);
+whatsappRouter.post('/conversations/:conversationId/react', requireFeature('whatsapp_inbox'), reactConversationMessage);
 whatsappRouter.post('/conversations/:conversationId/messages/:messageId/retry', requireFeature('whatsapp_inbox'), retryConversationMessage);
 whatsappRouter.post('/conversations/:conversationId/template-reply', requireFeature('whatsapp_inbox'), templateReplyConversation);
 whatsappRouter.post('/conversations/:conversationId/notes', requireFeature('whatsapp_inbox'), addConversationNote);

@@ -88,6 +88,7 @@ export const ConversationListItem: React.FC<ConversationListItemProps> = React.m
   return (
     <div
       onClick={() => onSelect(conversation)}
+      style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 68px' }}
       className={`group relative p-2.5 sm:p-3 rounded-2xl flex items-center gap-3 cursor-pointer transition-all select-none border ${
         isSelected
           ? 'bg-[#EFE9E1] border-[#881337]/30 text-slate-900 shadow-2xs'

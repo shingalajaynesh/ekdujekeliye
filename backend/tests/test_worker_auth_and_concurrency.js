@@ -128,7 +128,7 @@ async function runWorkerTests() {
       inquiryId: testInquiryId,
       recipientPhone: '918320594829',
       recipientMasked: '918320****29',
-      templateName: 'edkl_event_pass_reminder_v2',
+      templateName: 'edkl_event_pass_reminder_24h_v1',
       templateLanguage: 'en_US',
       templateCategory: 'UTILITY',
       messageType: 'reminder',

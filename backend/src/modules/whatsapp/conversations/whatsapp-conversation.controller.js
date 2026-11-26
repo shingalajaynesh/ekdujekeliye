@@ -12,11 +12,14 @@ import {
   sendUtilityTemplate,
   sendFreeTextMessage,
   sendMediaMessage,
+  sendLocationMessage,
+  sendReactionMessage,
   fetchWhatsAppMediaStream,
   hashPhoneNumber,
   normalizePhoneNumber,
   maskPhoneNumber
 } from '../../../integrations/whatsapp/whatsapp.service.js';
+import { ensureFeedbackToken } from '../../feedback/feedback.controller.js';
 import {
   invalidateConversationStatsCache,
   getCachedStats,
@@ -317,8 +320,13 @@ export const getConversationDetails = async (req, res) => {
     const { clean10, phoneVariants } = buildPhoneVariants(conversation.phone);
     void clean10;
 
-    const msgLimit = Math.min(250, Math.max(20, parseInt(req.query.limit) || 150));
-    const msgQuery = {
+    const beforeParam = req.query.before ? new Date(String(req.query.before)) : null;
+    const sinceParam = req.query.since ? new Date(String(req.query.since)) : null;
+    const hasValidBefore = Boolean(beforeParam && !Number.isNaN(beforeParam.getTime()));
+    const hasValidSince = Boolean(sinceParam && !Number.isNaN(sinceParam.getTime()) && !hasValidBefore);
+
+    const msgLimit = Math.min(250, Math.max(20, parseInt(req.query.limit, 10) || (hasValidBefore ? 50 : 60)));
+    const baseMsgFilter = {
       $or: [
         { conversationId: conversation._id },
         { recipientPhone: { $in: phoneVariants } },
@@ -328,11 +336,156 @@ export const getConversationDetails = async (req, res) => {
       ]
     };
 
+    const MESSAGE_SELECT =
+      'messageId conversationId direction status content contentType mediaId mediaUrl mediaMimeType mediaCaption mediaFilename mediaSize locationData contactsData reactions replyToMessageId templateName templateParameters messageType trigger executionSource sentByAdminName isInternalNote providerMessageId providerErrorCode providerErrorMessage lastErrorCode lastErrorMessage receivedAt sentAt deliveredAt readAt failedAt createdAt updatedAt';
+
+    const mapMessageItem = (m) => ({
+      _id: m._id,
+      messageId: m.messageId,
+      direction: m.direction || (m.executionSource === 'INBOUND_WEBHOOK' ? 'INBOUND' : 'OUTBOUND'),
+      status: m.status,
+      content: m.content || (m.templateName ? `Template: ${m.templateName}` : ''),
+      contentType: m.contentType || (m.templateName ? 'template' : 'text'),
+      mediaId: m.mediaId,
+      mediaUrl: m.mediaUrl || (m.mediaId ? `/api/whatsapp/media/${m.mediaId}` : null),
+      mediaMimeType: m.mediaMimeType,
+      mediaCaption: m.mediaCaption,
+      mediaFilename: m.mediaFilename || null,
+      mediaSize: m.mediaSize || null,
+      locationData: m.locationData || null,
+      contactsData: m.contactsData || null,
+      reactions: Array.isArray(m.reactions) ? m.reactions : [],
+      replyToMessageId: m.replyToMessageId || null,
+      templateName: m.templateName,
+      templateParameters: m.templateParameters,
+      messageType: m.messageType,
+      trigger: m.trigger,
+      executionSource: m.executionSource,
+      sentByAdminName: m.sentByAdminName,
+      isInternalNote: m.isInternalNote || false,
+      providerMessageId: m.providerMessageId,
+      providerErrorCode: m.providerErrorCode || m.lastErrorCode,
+      providerErrorMessage: m.providerErrorMessage || m.lastErrorMessage,
+      receivedAt: m.receivedAt || m.createdAt,
+      sentAt: m.sentAt,
+      deliveredAt: m.deliveredAt,
+      readAt: m.readAt,
+      failedAt: m.failedAt,
+      createdAt: m.createdAt,
+      updatedAt: m.updatedAt
+    });
+
+    const syncCursor = new Date().toISOString();
+
+    if (hasValidBefore) {
+      const olderDesc = await WhatsappMessage.find({
+        $and: [baseMsgFilter, { createdAt: { $lt: beforeParam } }]
+      })
+        .select(MESSAGE_SELECT)
+        .sort({ createdAt: -1 })
+        .limit(msgLimit + 1)
+        .lean();
+      const hasMoreMessages = olderDesc.length > msgLimit;
+      const olderMessages = (hasMoreMessages ? olderDesc.slice(0, msgLimit) : olderDesc).reverse();
+      return res.json({
+        success: true,
+        delta: false,
+        hasMoreMessages,
+        messages: olderMessages.map(mapMessageItem)
+      });
+    }
+
+    if (hasValidSince) {
+      const [deltaMsgs, lastTemplateMessage] = await Promise.all([
+        WhatsappMessage.find({
+          $and: [
+            baseMsgFilter,
+            {
+              $or: [
+                { createdAt: { $gt: sinceParam } },
+                { updatedAt: { $gt: sinceParam } }
+              ]
+            }
+          ]
+        })
+          .select(MESSAGE_SELECT)
+          .sort({ createdAt: 1 })
+          .limit(100)
+          .lean(),
+        WhatsappMessage.findOne({
+          conversationId: conversation._id,
+          direction: 'OUTBOUND',
+          contentType: 'template'
+        })
+          .sort({ createdAt: -1 })
+          .select('templateName status sentAt deliveredAt readAt failedAt lastErrorMessage createdAt')
+          .lean()
+      ]);
+
+      const unlinkedDeltaIds = deltaMsgs.filter((m) => !m.conversationId).map((m) => m._id);
+      if (unlinkedDeltaIds.length > 0) {
+        await WhatsappMessage.updateMany({ _id: { $in: unlinkedDeltaIds } }, { $set: { conversationId: conversation._id } }).catch(() => {});
+      }
+
+      if (conversation.unreadCount > 0) {
+        await WhatsappConversation.updateOne({ _id: conversation._id }, { $set: { unreadCount: 0 } }).catch(() => {});
+        await WhatsappMessage.updateMany(
+          {
+            $or: [{ conversationId: conversation._id }, { senderPhone: { $in: phoneVariants } }],
+            direction: 'INBOUND',
+            readByAdminAt: null
+          },
+          { $set: { readByAdminAt: new Date() } }
+        ).catch(() => {});
+        conversation.unreadCount = 0;
+        invalidateConversationStatsCache();
+      }
+
+      const sinceMs = sinceParam.getTime();
+      const deltaNotes = (conversation.notes || [])
+        .filter((n) => n.createdAt && new Date(n.createdAt).getTime() > sinceMs)
+        .map((n) => ({
+          _id: `note_${n._id || n.createdAt}`,
+          messageId: `NOTE-${n._id || ''}`,
+          direction: 'OUTBOUND',
+          status: 'NOTE',
+          content: n.text,
+          contentType: 'note',
+          isInternalNote: true,
+          sentByAdminId: n.adminId,
+          sentByAdminName: n.adminName || 'Admin',
+          createdAt: n.createdAt || conversation.updatedAt || conversation.createdAt
+        }));
+
+      const nowMs = Date.now();
+      const expiry = conversation.customerServiceWindowExpiresAt ? new Date(conversation.customerServiceWindowExpiresAt).getTime() : 0;
+      const isWindowOpen = expiry > nowMs;
+      const windowRemainingSeconds = isWindowOpen ? Math.floor((expiry - nowMs) / 1000) : 0;
+
+      return res.json({
+        success: true,
+        delta: true,
+        syncCursor,
+        conversation: {
+          _id: conversation._id,
+          status: conversation.status,
+          unreadCount: conversation.unreadCount,
+          customerServiceWindowExpiresAt: conversation.customerServiceWindowExpiresAt,
+          isWindowOpen,
+          windowRemainingSeconds,
+          lastInboundAt: conversation.lastInboundAt,
+          lastOutboundAt: conversation.lastOutboundAt,
+          lastTemplateMessage: lastTemplateMessage || null
+        },
+        messages: [...deltaMsgs.map(mapMessageItem), ...deltaNotes].sort(
+          (a, b) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime()
+        )
+      });
+    }
+
     // Fetch newest msgLimit messages excluding heavy rawProviderResponse blobs, then sort ascending
-    const recentDesc = await WhatsappMessage.find(msgQuery)
-      .select(
-        'messageId conversationId direction status content contentType mediaId mediaUrl mediaMimeType mediaCaption replyToMessageId templateName templateParameters messageType trigger executionSource sentByAdminName isInternalNote providerMessageId providerErrorCode providerErrorMessage lastErrorCode lastErrorMessage receivedAt sentAt deliveredAt readAt createdAt'
-      )
+    const recentDesc = await WhatsappMessage.find(baseMsgFilter)
+      .select(MESSAGE_SELECT)
       .sort({ createdAt: -1 })
       .limit(msgLimit + 1)
       .lean();
@@ -369,7 +522,7 @@ export const getConversationDetails = async (req, res) => {
       invalidateConversationStatsCache();
     }
 
-    // Look up Digital Pass if registered
+    // Look up Digital Pass + most recent template attempt for 24h window diagnostics
     let pass = null;
     if (conversation.inquiryId || conversation.registrationId) {
       const inq = conversation.inquiryId || conversation.registrationId?.inquiryId;
@@ -382,6 +535,14 @@ export const getConversationDetails = async (req, res) => {
         }).select('passId status version tier gate downloadedAt scannedAt isRevoked').lean();
       }
     }
+    const lastTemplateMessage = await WhatsappMessage.findOne({
+      conversationId: conversation._id,
+      direction: 'OUTBOUND',
+      contentType: 'template'
+    })
+      .sort({ createdAt: -1 })
+      .select('templateName status sentAt deliveredAt readAt failedAt lastErrorMessage createdAt')
+      .lean();
 
     const nowMs = Date.now();
     const expiry = conversation.customerServiceWindowExpiresAt ? new Date(conversation.customerServiceWindowExpiresAt).getTime() : 0;
@@ -391,34 +552,7 @@ export const getConversationDetails = async (req, res) => {
     const reg = typeof conversation.registrationId === 'object' ? conversation.registrationId : null;
     const paymentStatus = reg ? (reg.payment?.status === 'captured' || reg.status === 'approved' ? 'PAID' : 'PENDING') : 'UNKNOWN';
 
-    const mappedMessages = messages.map((m) => ({
-      _id: m._id,
-      messageId: m.messageId,
-      direction: m.direction || (m.executionSource === 'INBOUND_WEBHOOK' ? 'INBOUND' : 'OUTBOUND'),
-      status: m.status,
-      content: m.content || (m.templateName ? `Template: ${m.templateName}` : ''),
-      contentType: m.contentType || (m.templateName ? 'template' : 'text'),
-      mediaId: m.mediaId,
-      mediaUrl: m.mediaUrl || (m.mediaId ? `/api/whatsapp/media/${m.mediaId}` : null),
-      mediaMimeType: m.mediaMimeType,
-      mediaCaption: m.mediaCaption,
-      replyToMessageId: m.replyToMessageId || null,
-      templateName: m.templateName,
-      templateParameters: m.templateParameters,
-      messageType: m.messageType,
-      trigger: m.trigger,
-      executionSource: m.executionSource,
-      sentByAdminName: m.sentByAdminName,
-      isInternalNote: m.isInternalNote || false,
-      providerMessageId: m.providerMessageId,
-      providerErrorCode: m.providerErrorCode || m.lastErrorCode,
-      providerErrorMessage: m.providerErrorMessage || m.lastErrorMessage,
-      receivedAt: m.receivedAt || m.createdAt,
-      sentAt: m.sentAt,
-      deliveredAt: m.deliveredAt,
-      readAt: m.readAt,
-      createdAt: m.createdAt
-    }));
+    const mappedMessages = messages.map(mapMessageItem);
 
     const mappedNotes = (conversation.notes || []).map((n) => ({
       _id: `note_${n._id || n.createdAt}`,
@@ -439,12 +573,15 @@ export const getConversationDetails = async (req, res) => {
 
     res.json({
       success: true,
+      delta: false,
+      syncCursor,
       conversation: {
         ...conversation,
         isWindowOpen,
         windowRemainingSeconds,
         paymentStatus,
-        pass
+        pass,
+        lastTemplateMessage: lastTemplateMessage || null
       },
       messages: timeline,
       notes: conversation.notes || [],
@@ -550,12 +687,17 @@ export const replyMediaConversation = async (req, res) => {
       mime.startsWith('image/') ||
       /\.(jpe?g|png|webp|heic|heif|bmp|gif)$/i.test(lowerName);
 
+    const looksLikeAudioNote =
+      mime.startsWith('audio/') ||
+      mime === 'application/ogg' ||
+      /\.(ogg|opus|oga|m4a|mp3|aac|amr)$/i.test(lowerName);
+
     const mediaType = looksLikeImage
       ? 'image'
+      : looksLikeAudioNote
+      ? 'audio'
       : mime.startsWith('video/')
       ? 'video'
-      : mime.startsWith('audio/')
-      ? 'audio'
       : 'document';
 
     // Meta WhatsApp Cloud API strictly requires image/jpeg or image/png <= 5 MB
@@ -588,11 +730,22 @@ export const replyMediaConversation = async (req, res) => {
     } else if (mediaType === 'audio') {
       if (mime === 'audio/x-m4a' || mime === 'audio/m4a') mime = 'audio/mp4';
       if (mime === 'audio/mp3') mime = 'audio/mpeg';
+      if (mime === 'audio/opus' || mime === 'application/ogg' || (mime === 'video/ogg' && /\.(ogg|opus|oga)$/i.test(lowerName))) {
+        mime = 'audio/ogg';
+      }
+      if (mime === 'audio/webm' || mime === 'video/webm') {
+        return res.status(400).json({
+          error: 'WebM audio must be packaged as OGG/Opus before Meta upload. Please update or retry recording.'
+        });
+      }
       const supportedAudio = ['audio/aac', 'audio/mp4', 'audio/mpeg', 'audio/amr', 'audio/ogg'];
       if (!supportedAudio.includes(mime)) {
         return res.status(400).json({
           error: `Unsupported audio format (${mime}) for Meta WhatsApp. Use MP3, AAC, M4A, or OGG.`
         });
+      }
+      if (mediaBuffer.length > 16 * 1024 * 1024) {
+        return res.status(400).json({ error: 'Audio file exceeds Meta 16 MB limit.' });
       }
     } else if (mediaType === 'video') {
       if (mime === 'video/quicktime' || mime === 'video/x-m4v') mime = 'video/mp4';
@@ -602,6 +755,11 @@ export const replyMediaConversation = async (req, res) => {
           error: `Unsupported video format (${mime}) for Meta WhatsApp. Use MP4.`
         });
       }
+      if (mediaBuffer.length > 16 * 1024 * 1024) {
+        return res.status(400).json({ error: 'Video exceeds Meta 16 MB limit.' });
+      }
+    } else if (mediaBuffer.length > 25 * 1024 * 1024) {
+      return res.status(400).json({ error: 'Document exceeds 25 MB upload limit.' });
     }
 
     const adminId = req.user?.id || req.user?.username || 'admin';
@@ -819,11 +977,25 @@ export const templateReplyConversation = async (req, res) => {
       inquiryId: conversation.inquiryId,
       phone: conversation.phone
     });
-    const event = await findEventDualDb(conversation.eventId || reg?.programId);
+    const resolvedEventId = reg?.programId || conversation.eventId;
+    const event = await findEventDualDb(resolvedEventId);
     const inqId = reg?.inquiryId || conversation.inquiryId || '';
     const pass = inqId
       ? await Pass.findOne({ inquiryId: inqId }).select('passId gate').lean()
       : null;
+
+    if (reg?.programId && String(conversation.eventId || '') !== String(reg.programId)) {
+      WhatsappConversation.updateOne(
+        { _id: conversation._id },
+        {
+          $set: {
+            eventId: reg.programId,
+            ...(inqId ? { inquiryId: inqId } : {}),
+            ...(reg._id ? { registrationId: reg._id } : {})
+          }
+        }
+      ).catch(() => {});
+    }
 
     const customerName = reg
       ? `${reg.husbandName || ''} & ${reg.wifeName || ''}`.trim() || reg.coupleName
@@ -834,6 +1006,11 @@ export const templateReplyConversation = async (req, res) => {
       ? (reg.payment?.status === 'captured' || reg.status === 'approved' ? 'Confirmed' : 'Pending Payment')
       : 'Active Inquiry';
     const tokenVal = reg?.customerToken || inqId || '';
+    const galleryToken = inqId || tokenVal;
+    const fb = inqId
+      ? await ensureFeedbackToken(inqId, event?.id || event?.slug || resolvedEventId, customerName).catch(() => null)
+      : null;
+    const feedbackToken = fb?.token || reg?.customerToken || inqId || '';
     const formattedDate = formatToDDMMYYYY(event?.date || reg?.programDate) || '';
     const venueStr = event?.venue || reg?.programVenue || 'Event Venue';
     const timeStr = event?.time || reg?.programTime || '8:30 PM';
@@ -849,8 +1026,8 @@ export const templateReplyConversation = async (req, res) => {
       feeAmount: `₹${feeNumeric}`,
       gateNo: pass?.gate || reg?.gateNo || 'Main Gate',
       statusText,
-      galleryToken: tokenVal,
-      feedbackToken: tokenVal,
+      galleryToken,
+      feedbackToken,
       updatedDate: formattedDate,
       updatedTime: timeStr,
       updatedVenue: venueStr,
@@ -869,7 +1046,7 @@ export const templateReplyConversation = async (req, res) => {
       variables: mergedVars,
       idempotencyKey,
       registrationId: conversation.registrationId || reg?._id || null,
-      eventId: conversation.eventId || reg?.programId || null,
+      eventId: resolvedEventId || conversation.eventId || reg?.programId || null,
       inquiryId: inqId || null,
       trigger: 'admin_template_reply',
       executionSource: 'MANUAL_ADMIN'
@@ -1397,5 +1574,141 @@ export const simulateInboundMessage = async (req, res) => {
   } catch (err) {
     console.error('[simulateInboundMessage Error]:', err);
     res.status(500).json({ error: 'Failed to simulate inbound message.', details: err.message });
+  }
+};
+
+/**
+ * Send structured GPS Location pin inside an active 24h customer service window
+ */
+export const replyLocationConversation = async (req, res) => {
+  try {
+    const { conversationId } = req.params;
+    const { latitude, longitude, name = '', address = '', replyToMessageId = null } = req.body || {};
+
+    const lat = Number(latitude);
+    const lng = Number(longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      return res.status(400).json({ error: 'Valid latitude and longitude coordinates are required.' });
+    }
+
+    const conversation = await WhatsappConversation.findById(conversationId);
+    if (!conversation) {
+      return res.status(404).json({ error: 'Conversation not found.' });
+    }
+
+    const expiryMs = conversation.customerServiceWindowExpiresAt
+      ? new Date(conversation.customerServiceWindowExpiresAt).getTime()
+      : 0;
+    if (expiryMs <= Date.now()) {
+      return res.status(403).json({
+        error: 'WHATSAPP_24H_WINDOW_CLOSED',
+        message: 'The 24-hour customer service window has expired. Location replies require an open 24h window.'
+      });
+    }
+
+    const adminId = req.user?.id || req.user?.username || 'admin';
+    const adminName = req.user?.name || req.user?.username || 'Admin Support';
+
+    const sendRes = await sendLocationMessage({
+      recipientPhone: conversation.phone,
+      latitude: lat,
+      longitude: lng,
+      name,
+      address,
+      conversationId: conversation._id,
+      registrationId: conversation.registrationId,
+      eventId: conversation.eventId,
+      inquiryId: conversation.inquiryId,
+      adminId,
+      adminName,
+      replyToMessageId,
+      executionSource: 'ADMIN_REPLY'
+    });
+
+    if (!sendRes.success) {
+      return res.status(502).json({
+        error: sendRes.error || 'Failed to deliver WhatsApp location pin.',
+        code: sendRes.code,
+        message: sendRes.messageRecord
+      });
+    }
+
+    invalidateConversationStatsCache();
+    res.json({
+      success: true,
+      message: sendRes.messageRecord
+    });
+  } catch (err) {
+    console.error('[replyLocationConversation Error]:', err);
+    res.status(500).json({ error: 'Failed to send location.', details: err.message });
+  }
+};
+
+/**
+ * Send Emoji Reaction to an existing message inside an active 24h customer service window
+ */
+export const reactConversationMessage = async (req, res) => {
+  try {
+    const { conversationId } = req.params;
+    const { targetMessageId, emoji = '' } = req.body || {};
+
+    if (!targetMessageId) {
+      return res.status(400).json({ error: 'targetMessageId is required.' });
+    }
+
+    const conversation = await WhatsappConversation.findById(conversationId);
+    if (!conversation) {
+      return res.status(404).json({ error: 'Conversation not found.' });
+    }
+
+    const expiryMs = conversation.customerServiceWindowExpiresAt
+      ? new Date(conversation.customerServiceWindowExpiresAt).getTime()
+      : 0;
+    if (expiryMs <= Date.now()) {
+      return res.status(403).json({
+        error: 'WHATSAPP_24H_WINDOW_CLOSED',
+        message: 'The 24-hour customer service window has expired. Reactions require an open 24h window.'
+      });
+    }
+
+    const msgFilter = mongoose.isValidObjectId(targetMessageId)
+      ? { $or: [{ _id: targetMessageId }, { messageId: targetMessageId }, { providerMessageId: targetMessageId }] }
+      : { $or: [{ messageId: targetMessageId }, { providerMessageId: targetMessageId }] };
+
+    const targetMsg = await WhatsappMessage.findOne(msgFilter)
+      .select('_id providerMessageId conversationId isInternalNote')
+      .lean();
+
+    if (!targetMsg || targetMsg.isInternalNote || !targetMsg.providerMessageId) {
+      return res.status(400).json({
+        error: 'Only synced WhatsApp messages with a Meta message ID can receive reactions.'
+      });
+    }
+
+    const adminName = req.user?.name || req.user?.username || 'Admin Support';
+    const reactRes = await sendReactionMessage({
+      recipientPhone: conversation.phone,
+      targetMessageId: targetMsg._id,
+      targetProviderMessageId: targetMsg.providerMessageId,
+      emoji,
+      conversationId: conversation._id,
+      adminName
+    });
+
+    if (!reactRes.success) {
+      return res.status(502).json({
+        error: reactRes.error || 'Failed to send WhatsApp reaction.',
+        code: reactRes.code
+      });
+    }
+
+    res.json({
+      success: true,
+      messageId: targetMsg._id,
+      reactions: reactRes.reactions
+    });
+  } catch (err) {
+    console.error('[reactConversationMessage Error]:', err);
+    res.status(500).json({ error: 'Failed to react to message.', details: err.message });
   }
 };

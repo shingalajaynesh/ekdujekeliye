@@ -296,16 +296,192 @@ async function runInboxAndWebhookTests() {
     });
     assert(badAudioRes.status === 400, 'replyMediaConversation rejects unsupported WAV audio cleanly with 400');
 
+    // 11. OGG Opus voice note upload accepted directly
+    const oggForm = new FormData();
+    oggForm.append('file', new Blob([Buffer.from('OggS\x00\x02OpusHead')], { type: 'audio/ogg;codecs=opus' }), 'voice-test.ogg');
+    const oggRes = await fetch(`${baseUrl}/api/whatsapp/conversations/${newerConv._id}/media`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: oggForm
+    });
+    const oggJson = await oggRes.json();
+    assert(
+      oggRes.status === 200 && oggJson.messageRecord?.contentType === 'audio' && oggJson.messageRecord?.mediaFilename === 'voice-test.ogg',
+      'replyMediaConversation accepts OGG/Opus voice notes with metadata',
+      JSON.stringify(oggJson)
+    );
+
+    // 12. Location reply endpoint + inbound location & contacts webhook parsing
+    const locRes = await fetch(`${baseUrl}/api/whatsapp/conversations/${newerConv._id}/location`, {
+      method: 'POST',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        latitude: 21.1702,
+        longitude: 72.8311,
+        name: 'Sardar Patel Smruti Bhavan',
+        address: 'Surat, Gujarat'
+      })
+    });
+    const locJson = await locRes.json();
+    assert(
+      locRes.status === 200 && locJson.success && locJson.message?.contentType === 'location' && locJson.message?.locationData?.latitude === 21.1702,
+      'replyLocationConversation dispatches structured location pin inside 24h window',
+      JSON.stringify(locJson)
+    );
+
+    const contactsWamid = `wamid.MOCK_TEST_CONTACTS_${suffix}`;
+    const inboundContactsPayload = {
+      object: 'whatsapp_business_account',
+      entry: [{
+        changes: [{
+          value: {
+            metadata: { display_phone_number: '911234567890' },
+            contacts: [{ profile: { name: 'Newer Outbound Chat' } }],
+            messages: [{
+              from: newerConv.phone,
+              id: contactsWamid,
+              timestamp: String(Math.floor(Date.now() / 1000)),
+              type: 'contacts',
+              contacts: [{
+                name: { formatted_name: 'Kiran Desai' },
+                phones: [{ phone: '+919876543210', wa_id: '919876543210', type: 'CELL' }]
+              }]
+            }]
+          }
+        }]
+      }]
+    };
+    await handleWebhookEvent({ body: inboundContactsPayload }, { status: () => ({ json: () => {} }) });
+    const storedContactMsg = await WhatsappMessage.findOne({ providerMessageId: contactsWamid }).lean();
+    assert(
+      storedContactMsg?.contentType === 'contacts' && storedContactMsg?.contactsData?.[0]?.name === 'Kiran Desai',
+      'handleWebhookEvent persists inbound contacts vCard payload',
+      JSON.stringify(storedContactMsg)
+    );
+
+    // 13. Emoji Reaction outbound + inbound webhook folding (no duplicate [Reaction] row)
+    const reactRes = await fetch(`${baseUrl}/api/whatsapp/conversations/${newerConv._id}/react`, {
+      method: 'POST',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ targetMessageId: locJson.message._id, emoji: '👍' })
+    });
+    const reactJson = await reactRes.json();
+    assert(
+      reactRes.status === 200 && reactJson.reactions?.some(r => r.emoji === '👍' && r.fromPhone === 'business'),
+      'reactConversationMessage persists outbound business reaction',
+      JSON.stringify(reactJson)
+    );
+
+    await handleWebhookEvent({
+      body: {
+        object: 'whatsapp_business_account',
+        entry: [{
+          changes: [{
+            value: {
+              messages: [{
+                from: newerConv.phone,
+                id: `wamid.MOCK_TEST_REACT_${suffix}`,
+                timestamp: String(Math.floor(Date.now() / 1000)),
+                type: 'reaction',
+                reaction: { message_id: locJson.message.providerMessageId, emoji: '❤️' }
+              }]
+            }
+          }]
+        }]
+      }
+    }, { status: () => ({ json: () => {} }) });
+    const foldedTarget = await WhatsappMessage.findById(locJson.message._id).lean();
+    const strayReactionRow = await WhatsappMessage.findOne({ providerMessageId: `wamid.MOCK_TEST_REACT_${suffix}` }).lean();
+    assert(
+      !strayReactionRow && foldedTarget?.reactions?.some(r => r.emoji === '❤️'),
+      'handleWebhookEvent folds inbound reactions onto target message cleanly without stray rows'
+    );
+
+    // 14. Delta sync (?since=) & templateReplyConversation reg.programId precedence
+    const sinceIso = new Date(Date.now() - 2500).toISOString();
+    const deltaRes = await fetch(`${baseUrl}/api/whatsapp/conversations/${newerConv._id}?since=${encodeURIComponent(sinceIso)}`, {
+      headers: authHeaders
+    });
+    const deltaJson = await deltaRes.json();
+    assert(
+      deltaRes.status === 200 && deltaJson.delta === true && deltaJson.messages?.some(m => String(m._id) === String(locJson.message._id)),
+      'getConversationDetails ?since= delta mode returns newly updated/created messages cleanly',
+      JSON.stringify({ delta: deltaJson.delta, count: deltaJson.messages?.length })
+    );
+
+    const secondEventId = `prog-test-second-${suffix}`;
+    await Event.create({
+      id: secondEventId,
+      slug: secondEventId,
+      name: 'Verified Confirmed Event',
+      city: 'Rajkot',
+      venue: 'Rajkot Hall',
+      date: '2026-12-28',
+      time: '8:30 PM',
+      price: 1500,
+      capacity: 100,
+      status: 'upcoming'
+    });
+    const dualReg = await Registration.create({
+      inquiryId: `DUAL-${suffix}`,
+      customerToken: `SECRET-TOKEN-${suffix}`,
+      husbandName: 'Raviraj',
+      wifeName: 'Kiranba',
+      phoneNumber: `9197777${suffix}`,
+      programId: secondEventId,
+      programName: 'Verified Confirmed Event',
+      status: 'approved',
+      whatsappOptIn: true,
+      payment: { status: 'captured', amount: 1500 }
+    });
+    const staleConv = await WhatsappConversation.create({
+      phone: `9197777${suffix}`,
+      registrationId: dualReg._id,
+      inquiryId: dualReg.inquiryId,
+      eventId: testEventId, // stale older event!
+      customerName: 'Raviraj & Kiranba',
+      status: 'OPEN'
+    });
+    const tplFixRes = await fetch(`${baseUrl}/api/whatsapp/conversations/${staleConv._id}/template-reply`, {
+      method: 'POST',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ templateKey: 'edkl_post_event_memories_feedback_v1' })
+    });
+    const tplFixJson = await tplFixRes.json();
+    assert(
+      tplFixRes.status === 200 &&
+      tplFixJson.messageRecord?.templateParameters?.eventName === 'Verified Confirmed Event' &&
+      tplFixJson.messageRecord?.templateParameters?.galleryToken === dualReg.inquiryId,
+      'templateReplyConversation prioritizes registration programId & uses inquiryId for galleryToken',
+      JSON.stringify(tplFixJson.messageRecord?.templateParameters)
+    );
+
+    // 15. Deep analytics & WABA health endpoints
+    const [healthRes, deepRes] = await Promise.all([
+      fetch(`${baseUrl}/api/whatsapp/analytics/waba-health`, { headers: authHeaders }),
+      fetch(`${baseUrl}/api/whatsapp/analytics/deep?days=30&eventId=${testEventId}`, { headers: authHeaders })
+    ]);
+    const healthJson = await healthRes.json();
+    const deepJson = await deepRes.json();
+    assert(
+      healthRes.status === 200 && healthJson.success && Boolean(healthJson.phone?.verifiedName),
+      'GET /analytics/waba-health returns WABA phone telemetry and webhook heartbeat'
+    );
+    assert(
+      deepRes.status === 200 && deepJson.success && Array.isArray(deepJson.hourlyHeatmap) && deepJson.hourlyHeatmap.length === 24,
+      'GET /analytics/deep aggregates 24h IST heatmap, SLA, template conversion, and diagnostics'
+    );
+
     console.log(`\n================================================================`);
     console.log(`INBOX & WEBHOOK REGRESSION RESULTS: ${passed} PASSED, ${failed} FAILED`);
     console.log(`================================================================`);
     if (failed > 0) process.exit(1);
   } finally {
-    await WhatsappMessage.deleteMany({ eventId: testEventId }).catch(() => {});
+    await WhatsappMessage.deleteMany({ eventId: { $in: [testEventId, `prog-test-second-${suffix}`] } }).catch(() => {});
     await WhatsappMessage.deleteMany({ conversationId: { $exists: true }, inquiryId: testInquiryId }).catch(() => {});
-    await WhatsappConversation.deleteMany({ eventId: testEventId }).catch(() => {});
-    await Registration.deleteMany({ programId: testEventId }).catch(() => {});
-    await Event.deleteMany({ id: testEventId }).catch(() => {});
+    await WhatsappConversation.deleteMany({ eventId: { $in: [testEventId, `prog-test-second-${suffix}`] } }).catch(() => {});
+    await Registration.deleteMany({ programId: { $in: [testEventId, `prog-test-second-${suffix}`] } }).catch(() => {});
+    await Event.deleteMany({ id: { $in: [testEventId, `prog-test-second-${suffix}`] } }).catch(() => {});
     await new Promise((r) => server.close(r));
     await mongoose.disconnect();
   }

@@ -106,10 +106,10 @@ export const EventBroadcastModal: React.FC<EventBroadcastModalProps> = ({
                   sublabel: 'Event Update Notification'
                 },
                 {
-                  value: 'edkl_event_pass_reminder_v2',
-                  label: 'edkl_event_pass_reminder_v2',
+                  value: 'edkl_event_pass_reminder_24h_v1',
+                  label: 'edkl_event_pass_reminder_24h_v1',
                   badge: 'REMINDER',
-                  sublabel: '48h Pass Reminder'
+                  sublabel: '24h Digital Pass Reminder'
                 }
               ]}
               placeholder="Choose template..."

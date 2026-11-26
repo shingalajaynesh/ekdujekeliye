@@ -11,8 +11,46 @@ export interface ProtectedMediaResult {
 }
 
 const MAX_MEDIA_CACHE_ENTRIES = 60;
+const MAX_CONCURRENT_MEDIA_FETCHES = 3;
 const mediaBlobCache = new Map<string, ProtectedMediaResult>();
 const mediaInFlight = new Map<string, Promise<ProtectedMediaResult>>();
+let activeMediaFetches = 0;
+const mediaFetchQueue: Array<() => void> = [];
+
+async function runWithMediaConcurrencyLimit<T>(signal: AbortSignal | undefined, fn: () => Promise<T>): Promise<T> {
+  if (signal?.aborted) {
+    throw new DOMException('Aborted', 'AbortError');
+  }
+  if (activeMediaFetches >= MAX_CONCURRENT_MEDIA_FETCHES) {
+    await new Promise<void>((resolve, reject) => {
+      const start = () => {
+        if (signal?.aborted) {
+          reject(new DOMException('Aborted', 'AbortError'));
+          return;
+        }
+        resolve();
+      };
+      const onAbort = () => {
+        const idx = mediaFetchQueue.indexOf(start);
+        if (idx >= 0) mediaFetchQueue.splice(idx, 1);
+        reject(new DOMException('Aborted', 'AbortError'));
+      };
+      if (signal) signal.addEventListener('abort', onAbort, { once: true });
+      mediaFetchQueue.push(() => {
+        if (signal) signal.removeEventListener('abort', onAbort);
+        start();
+      });
+    });
+  }
+  activeMediaFetches++;
+  try {
+    return await fn();
+  } finally {
+    activeMediaFetches = Math.max(0, activeMediaFetches - 1);
+    const next = mediaFetchQueue.shift();
+    if (next) next();
+  }
+}
 
 function cacheMediaResult(key: string, value: ProtectedMediaResult) {
   if (mediaBlobCache.has(key)) {
@@ -467,14 +505,25 @@ export const whatsappApi = {
     return apiClient('/api/whatsapp/conversations/stats', { skipCache: true });
   },
 
-  async getConversationDetails(conversationId: string, limit = 150): Promise<{
+  async getConversationDetails(
+    conversationId: string,
+    opts: number | { limit?: number; before?: string; since?: string } = 60
+  ): Promise<{
     success: boolean;
+    delta?: boolean;
+    syncCursor?: string;
     conversation: WhatsappConversationItem;
     messages: WhatsappThreadMessage[];
-    notes: ConversationNote[];
+    notes?: ConversationNote[];
     hasMoreMessages?: boolean;
   }> {
-    return apiClient(`/api/whatsapp/conversations/${conversationId}?limit=${limit}`, { skipCache: true });
+    const options = typeof opts === 'number' ? { limit: opts } : (opts || {});
+    const query = new URLSearchParams();
+    if (options.limit) query.set('limit', String(options.limit));
+    if (options.before) query.set('before', options.before);
+    if (options.since) query.set('since', options.since);
+    const qs = query.toString();
+    return apiClient(`/api/whatsapp/conversations/${conversationId}${qs ? `?${qs}` : ''}`, { skipCache: true });
   },
 
   async replyConversation(conversationId: string, text: string, replyToMessageId?: string): Promise<{
@@ -507,6 +556,10 @@ export const whatsappApi = {
     message?: any;
     messageRecord?: any;
   }> {
+    if (file.size > 25 * 1024 * 1024) {
+      throw new Error('Attachment exceeds the 25 MB maximum size limit.');
+    }
+
     let uploadFile = file;
     const lowerName = (file.name || '').toLowerCase();
     const isCompressibleImage =
@@ -527,7 +580,7 @@ export const whatsappApi = {
     }
 
     const formData = new FormData();
-    formData.append('file', uploadFile);
+    formData.append('file', uploadFile, uploadFile.name || 'attachment');
     if (caption?.trim()) formData.append('caption', caption.trim());
     if (replyToMessageId) formData.append('replyToMessageId', replyToMessageId);
 
@@ -555,6 +608,50 @@ export const whatsappApi = {
       method: 'POST',
       body: formData
     });
+  },
+
+  async sendLocation(
+    conversationId: string,
+    payload: { latitude: number; longitude: number; name?: string; address?: string; replyToMessageId?: string }
+  ): Promise<{
+    success: boolean;
+    error?: string;
+    code?: string;
+    message?: WhatsappThreadMessage;
+  }> {
+    return apiClient(`/api/whatsapp/conversations/${conversationId}/location`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+  },
+
+  async reactToMessage(
+    conversationId: string,
+    targetMessageId: string,
+    emoji: string
+  ): Promise<{
+    success: boolean;
+    messageId: string;
+    reactions: Array<{ emoji: string; fromPhone?: string; adminName?: string; reactedAt?: string }>;
+  }> {
+    return apiClient(`/api/whatsapp/conversations/${conversationId}/react`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ targetMessageId, emoji })
+    });
+  },
+
+  async getWabaHealth(force = false): Promise<WabaHealthResponse> {
+    return apiClient(`/api/whatsapp/analytics/waba-health${force ? '?force=true' : ''}`, { skipCache: true });
+  },
+
+  async getDeepAnalytics(params: { days?: number; eventId?: string } = {}): Promise<DeepWhatsappAnalyticsResponse> {
+    const query = new URLSearchParams();
+    if (params.days) query.set('days', String(params.days));
+    if (params.eventId) query.set('eventId', params.eventId);
+    const qs = query.toString();
+    return apiClient(`/api/whatsapp/analytics/deep${qs ? `?${qs}` : ''}`, { skipCache: true });
   },
 
   async retryConversationMessage(conversationId: string, messageId: string): Promise<{
@@ -600,7 +697,7 @@ export const whatsappApi = {
       return mediaInFlight.get(cacheKey)!;
     }
 
-    const runner = (async (): Promise<ProtectedMediaResult> => {
+    const runner = runWithMediaConcurrencyLimit(signal, async (): Promise<ProtectedMediaResult> => {
       const token = resolveStoredAuthToken();
       const res = await fetch(cleanPath, {
         headers: token ? { Authorization: token.startsWith('Bearer ') ? token : `Bearer ${token}` } : {},
@@ -637,7 +734,7 @@ export const whatsappApi = {
       };
       cacheMediaResult(cacheKey, result);
       return result;
-    })();
+    });
 
     if (!signal) {
       mediaInFlight.set(cacheKey, runner);
@@ -880,11 +977,23 @@ export interface WhatsappConversationItem {
   assignedAdminName?: string;
   notesCount?: number;
   paymentStatus?: 'PAID' | 'PENDING' | 'UNKNOWN';
+  lastTemplateMessage?: {
+    templateName?: string;
+    status?: string;
+    sentAt?: string;
+    deliveredAt?: string;
+    readAt?: string;
+    failedAt?: string;
+    lastErrorMessage?: string;
+    createdAt?: string;
+  } | null;
   pass?: {
     passId?: string;
     status?: string;
     version?: number;
     tier?: string;
+    gate?: string;
+    downloadedAt?: string;
     scannedAt?: string;
     isRevoked?: boolean;
   };
@@ -904,6 +1013,27 @@ export interface WhatsappConversationItem {
   registrationId?: any;
 }
 
+export interface WhatsappMessageLocation {
+  latitude: number;
+  longitude: number;
+  name?: string;
+  address?: string;
+}
+
+export interface WhatsappMessageContact {
+  name?: string;
+  org?: string;
+  phones?: Array<{ phone?: string; waId?: string; type?: string }>;
+  emails?: string[];
+}
+
+export interface WhatsappMessageReaction {
+  emoji: string;
+  fromPhone?: string;
+  adminName?: string;
+  reactedAt?: string;
+}
+
 export interface WhatsappThreadMessage {
   _id: string;
   messageId?: string;
@@ -915,6 +1045,11 @@ export interface WhatsappThreadMessage {
   mediaUrl?: string;
   mediaMimeType?: string;
   mediaCaption?: string;
+  mediaFilename?: string | null;
+  mediaSize?: number | null;
+  locationData?: WhatsappMessageLocation | null;
+  contactsData?: WhatsappMessageContact[] | null;
+  reactions?: WhatsappMessageReaction[];
   replyToMessageId?: string | null;
   templateName?: string;
   templateParameters?: Record<string, any>;
@@ -930,5 +1065,111 @@ export interface WhatsappThreadMessage {
   sentAt?: string;
   deliveredAt?: string;
   readAt?: string;
+  failedAt?: string;
   createdAt: string;
+  updatedAt?: string;
+}
+
+export interface WabaHealthResponse {
+  success: boolean;
+  apiVersion: string;
+  mode: string;
+  phone: {
+    verifiedName: string;
+    displayPhoneNumber: string;
+    qualityRating: string;
+    messagingLimitTier: string;
+    status: string;
+    nameStatus: string;
+    platformType: string;
+    source: string;
+  };
+  webhookHeartbeat: {
+    lastInboundAt: string | null;
+    lastDeliveryStatusAt: string | null;
+  };
+}
+
+export interface DeepWhatsappAnalyticsResponse {
+  success: boolean;
+  filters: { days: number; eventId: string };
+  summary: {
+    days: number;
+    outboundTotal: number;
+    sent: number;
+    delivered: number;
+    read: number;
+    failed: number;
+    queued: number;
+    inboundTotal: number;
+    deliveryRate: number;
+    readRate: number;
+    failureRate: number;
+    optOutCount: number;
+  };
+  inboxSnapshot: {
+    totalConversations: number;
+    openTickets: number;
+    resolvedTickets: number;
+    unreadConversations: number;
+    active24hWindows: number;
+    expiringSoonWindows: number;
+    activeCustomerRepliesInPeriod: number;
+  };
+  sla: {
+    measuredSamples: number;
+    medianResponseSeconds: number | null;
+    avgResponseSeconds: number | null;
+  };
+  dailySeries: Array<{
+    date: string;
+    outbound: number;
+    sentOrBetter: number;
+    delivered: number;
+    read: number;
+    failed: number;
+    inbound: number;
+  }>;
+  hourlyHeatmap: Array<{
+    hourIst: number;
+    label: string;
+    inbound: number;
+    outboundRead: number;
+  }>;
+  templatePerformance: Array<{
+    templateName: string;
+    category: string;
+    isActiveInRegistry: boolean;
+    total: number;
+    sent: number;
+    delivered: number;
+    read: number;
+    failed: number;
+    queued: number;
+    deliveryRate: number;
+    readRate: number;
+    replyConversionRate: number;
+    repliedConversations: number;
+    lastUsedAt: string | null;
+  }>;
+  failureDiagnostics: Array<{
+    code: string;
+    count: number;
+    description: string;
+    remediation: string;
+    latestAt: string | null;
+  }>;
+  mediaBreakdown: Array<{
+    contentType: string;
+    inbound: number;
+    outbound: number;
+    total: number;
+  }>;
+  staffLeaderboard: Array<{
+    adminName: string;
+    repliesSent: number;
+    freeformCount: number;
+    templateCount: number;
+    lastActiveAt: string | null;
+  }>;
 }

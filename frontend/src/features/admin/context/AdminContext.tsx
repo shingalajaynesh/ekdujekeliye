@@ -413,7 +413,8 @@ export const AdminProvider = ({
   useEffect(() => {
     const features = currentUser?.features || null;
     if (role === 'staff') {
-      const allowedSections: AdminSection[] = ['registrations', 'scanner', 'dashboard'];
+      const allowedSections: AdminSection[] = ['registrations', 'dashboard'];
+      if (features?.scanner !== false) allowedSections.push('scanner');
       if (features?.vip_passes === true) allowedSections.push('vip_passes');
       if (features?.whatsapp === true) allowedSections.push('whatsapp');
       if (features?.finance === true) allowedSections.push('finance');

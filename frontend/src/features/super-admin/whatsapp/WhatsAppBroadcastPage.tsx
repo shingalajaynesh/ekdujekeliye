@@ -47,7 +47,7 @@ export const WhatsAppBroadcastPage: React.FC = () => {
 
   // New Campaign Modal
   const [showLaunchModal, setShowLaunchModal] = useState(false);
-  const [selectedTemplate, setSelectedTemplate] = useState('edkl_surat_25oct_pro_video_v1');
+  const [selectedTemplate, setSelectedTemplate] = useState('edkl_all_couples_invite_v1');
   const [selectedCohort, setSelectedCohort] = useState('SURAT_PAST_APPROVED_COUPLES');
   const [testPhoneNumber, setTestPhoneNumber] = useState('918320594829');
   const [sendingTest, setSendingTest] = useState(false);
@@ -689,14 +689,8 @@ export const WhatsAppBroadcastPage: React.FC = () => {
                   onChange={e => setSelectedTemplate(e.target.value)}
                   className="w-full p-2.5 bg-stone-50 border border-stone-200 rounded-xl font-medium text-stone-800 focus:outline-none focus:border-rose-500"
                 >
-                  <option value="edkl_surat_25oct_pro_video_v1">
-                    edkl_surat_25oct_pro_video_v1 (Surat 25 Oct Pro Edition - Full HD Video &amp; Buttons - MARKETING)
-                  </option>
                   <option value="edkl_all_couples_invite_v1">
                     edkl_all_couples_invite_v1 (All Couples - Married, Engaged &amp; Committed - MARKETING)
-                  </option>
-                  <option value="edkl_september_gift_share_v3">
-                    edkl_september_gift_share_v3 (Gift &amp; Share Couple Seminar - MARKETING)
                   </option>
                 </select>
               </div>

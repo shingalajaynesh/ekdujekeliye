@@ -8,7 +8,7 @@ import { MetaTemplate } from '../../../types/whatsapp';
 import { Program } from '../../../types/event';
 import { Submission } from '../../../types';
 
-export type WhatsAppSubTab = 'dashboard' | 'inbox' | 'templates' | 'logs';
+export type WhatsAppSubTab = 'dashboard' | 'inbox' | 'analytics' | 'templates' | 'logs';
 
 export type BroadcastAudience = 'ALL_CONFIRMED' | 'PAYMENT_PENDING' | 'ATTENDED';
 

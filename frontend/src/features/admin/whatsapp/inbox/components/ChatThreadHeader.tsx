@@ -1,12 +1,10 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { WhatsappConversationItem } from '@/services/admin/whatsappApi';
 import { WhatsAppAvatar } from './WhatsAppAvatar';
 import {
   ChevronLeftIcon,
   TicketIcon,
-  UsersIcon,
-  CheckCircleIcon,
-  ClockIcon
+  UsersIcon
 } from '@/components/Icons';
 
 interface ChatThreadHeaderProps {
@@ -24,7 +22,21 @@ export const ChatThreadHeader: React.FC<ChatThreadHeaderProps> = ({
   onToggleStatus,
   eventName
 }) => {
-  const isWindowActive = conversation.isWindowOpen;
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    setNowMs(Date.now());
+    const id = setInterval(() => setNowMs(Date.now()), 30000);
+    return () => clearInterval(id);
+  }, [conversation._id, conversation.customerServiceWindowExpiresAt]);
+
+  const expiryMs = conversation.customerServiceWindowExpiresAt
+    ? new Date(conversation.customerServiceWindowExpiresAt).getTime()
+    : 0;
+  const remainingSeconds = expiryMs > 0
+    ? Math.max(0, Math.floor((expiryMs - nowMs) / 1000))
+    : conversation.windowRemainingSeconds || 0;
+  const isWindowActive = expiryMs > 0 ? expiryMs > nowMs : conversation.isWindowOpen;
 
   // Format phone display nicely
   const formatPhone = (phone?: string) => {
@@ -51,8 +63,8 @@ export const ChatThreadHeader: React.FC<ChatThreadHeaderProps> = ({
     if (!sec || sec <= 0) return 'Expired';
     const hours = Math.floor(sec / 3600);
     const mins = Math.floor((sec % 3600) / 60);
-    if (hours > 0) return `${hours}h ${mins}m remaining`;
-    return `${mins}m remaining`;
+    if (hours > 0) return `${hours}h ${mins}m left`;
+    return `${mins}m left`;
   };
 
   const photoUrl =
@@ -61,17 +73,19 @@ export const ChatThreadHeader: React.FC<ChatThreadHeaderProps> = ({
     (conversation.registrationId as any)?.couplePhoto ||
     null;
 
+  const lastTplStatus = conversation.lastTemplateMessage?.status;
+
   return (
     <div className="bg-[#F5F2EB] border-b border-stone-200 select-none flex-shrink-0 w-full pt-[max(env(safe-area-inset-top),0px)]">
       {/* Primary Header Row */}
-      <div className="p-2.5 sm:p-3.5 flex items-center justify-between gap-2">
+      <div className="px-2 py-2 sm:px-3.5 sm:py-3 flex items-center justify-between gap-1.5 sm:gap-2">
         {/* Left: Mobile Back Button + DP Photo + Name */}
-        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
           {/* Mobile & Tablet Back Button (< lg) */}
           <button
             type="button"
             onClick={onBackToMobileList}
-            className="lg:hidden p-2 -ml-1 text-stone-700 hover:text-stone-900 active:bg-stone-200/60 rounded-xl transition-colors cursor-pointer flex items-center justify-center min-w-[40px] min-h-[40px]"
+            className="lg:hidden p-1.5 -ml-0.5 text-stone-700 hover:text-stone-900 active:bg-stone-200/60 rounded-xl transition-colors cursor-pointer flex items-center justify-center min-w-[38px] min-h-[40px] flex-shrink-0"
             aria-label="Back to conversations list"
             title="Back to all chats"
           >
@@ -87,12 +101,12 @@ export const ChatThreadHeader: React.FC<ChatThreadHeaderProps> = ({
           />
 
           {/* Couple Name & Metadata */}
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <h3 className="font-extrabold text-stone-900 text-xs sm:text-sm truncate max-w-[140px] sm:max-w-[220px]">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5">
+              <h3 className="font-extrabold text-stone-900 text-xs sm:text-sm truncate">
                 {displayName}
               </h3>
-              <span className="text-[10px] sm:text-[11px] font-mono text-stone-500 font-bold hidden xs:inline">
+              <span className="text-[11px] font-mono text-stone-500 font-bold hidden md:inline shrink-0">
                 {formatPhone(conversation.phone)}
               </span>
             </div>
@@ -103,7 +117,7 @@ export const ChatThreadHeader: React.FC<ChatThreadHeaderProps> = ({
                   {conversation.inquiryId}
                 </span>
               )}
-              <span className="truncate text-stone-500">{eventName || 'WhatsApp Attendee / Lead'}</span>
+              <span className="truncate text-stone-500">{eventName || formatPhone(conversation.phone)}</span>
             </div>
           </div>
         </div>
@@ -116,8 +130,9 @@ export const ChatThreadHeader: React.FC<ChatThreadHeaderProps> = ({
               href={`/pass/${conversation.inquiryId}`}
               target="_blank"
               rel="noreferrer"
-              className="px-2.5 py-1.5 bg-white hover:bg-stone-50 text-[#881337] rounded-xl text-[11px] font-bold border border-stone-200 transition-colors flex items-center gap-1 shadow-2xs cursor-pointer"
+              className="px-2 sm:px-2.5 py-1.5 bg-white hover:bg-stone-50 text-[#881337] rounded-xl text-[11px] font-bold border border-stone-200 transition-colors flex items-center justify-center gap-1 shadow-2xs cursor-pointer min-h-[36px] min-w-[36px]"
               title="View Confirmed Pass"
+              aria-label="Open Confirmed Pass"
             >
               <TicketIcon className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Pass</span>
@@ -128,31 +143,31 @@ export const ChatThreadHeader: React.FC<ChatThreadHeaderProps> = ({
           <button
             type="button"
             onClick={onOpenInfo}
-            className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border border-stone-200 bg-white hover:bg-stone-50 text-stone-800 transition-colors flex items-center gap-1 shadow-2xs cursor-pointer"
+            className="px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] font-bold border border-stone-200 bg-white hover:bg-stone-50 text-stone-800 transition-colors flex items-center justify-center gap-1 shadow-2xs cursor-pointer min-h-[36px] min-w-[36px]"
             title="View Couple Dossier & Remarks"
           >
             <UsersIcon className="w-3.5 h-3.5 text-[#881337]" />
-            <span>Info</span>
+            <span className="hidden xs:inline">Info</span>
           </button>
 
           {/* Close/Reopen Status Toggle */}
           <button
             type="button"
             onClick={onToggleStatus}
-            className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all shadow-2xs cursor-pointer ${
+            className={`px-2 sm:px-2.5 py-1.5 rounded-xl text-[10px] sm:text-[11px] font-bold transition-all shadow-2xs cursor-pointer min-h-[36px] ${
               conversation.status === 'OPEN'
                 ? 'bg-white hover:bg-stone-50 text-stone-700 border border-stone-200'
                 : 'bg-emerald-700 hover:bg-emerald-800 text-white'
             }`}
           >
-            {conversation.status === 'OPEN' ? 'Mark Resolved' : 'Reopen'}
+            {conversation.status === 'OPEN' ? 'Resolve' : 'Reopen'}
           </button>
         </div>
       </div>
 
-      {/* 24-Hour Session Status Sub-banner */}
+      {/* 24-Hour Session Status Sub-banner (Compact 1-Line) */}
       <div
-        className={`px-3 sm:px-4 py-1.5 text-[10px] sm:text-[11px] flex items-center justify-between border-t transition-colors ${
+        className={`px-3 sm:px-4 py-1 text-[10px] sm:text-[11px] flex items-center justify-between gap-2 border-t transition-colors ${
           isWindowActive
             ? 'bg-emerald-50/90 border-emerald-200 text-emerald-950 font-medium'
             : 'bg-amber-50/90 border-amber-200 text-amber-950 font-medium'
@@ -166,22 +181,22 @@ export const ChatThreadHeader: React.FC<ChatThreadHeaderProps> = ({
           />
           <span className="truncate">
             {isWindowActive
-              ? `24-Hour WhatsApp Service Window Active (${formatTimeLeft(conversation.windowRemainingSeconds)})`
-              : '24-Hour Customer Window Expired — Standard WhatsApp Meta Policy'}
+              ? `24h Live Chat Active (${formatTimeLeft(remainingSeconds)})`
+              : lastTplStatus
+              ? `24h Closed • Last template: ${lastTplStatus} (awaits customer reply)`
+              : '24h Customer Window Expired (Meta Policy)'}
           </span>
         </div>
 
-        <div className="flex items-center gap-2 flex-shrink-0">
-          <span
-            className={`px-2 py-0.2 rounded-md font-bold text-[9px] uppercase tracking-wider ${
-              isWindowActive
-                ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                : 'bg-amber-100 text-amber-800 border border-amber-200'
-            }`}
-          >
-            {isWindowActive ? '2-Way Live Chat' : 'Template Required'}
-          </span>
-        </div>
+        <span
+          className={`px-2 py-0.2 rounded-md font-bold text-[9px] uppercase tracking-wider flex-shrink-0 ${
+            isWindowActive
+              ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+              : 'bg-amber-100 text-amber-800 border border-amber-200'
+          }`}
+        >
+          {isWindowActive ? 'Open' : 'Template Only'}
+        </span>
       </div>
     </div>
   );

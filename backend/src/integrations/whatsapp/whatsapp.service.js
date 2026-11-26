@@ -118,9 +118,13 @@ export function maskPhoneNumber(phone) {
 export function formatMetaErrorMessage(code, defaultMsg = '') {
   const c = String(code || '').trim();
   if (c === '131026') return 'Phone number not reachable on WhatsApp (not registered or offline)';
-  if (c === '131047') return '24-hour customer service window is closed';
-  if (c === '131051') return 'Unsupported message type or format';
+  if (c === '131047') return '24-hour customer service window is closed (awaiting customer reply)';
+  if (c === '131049') return 'Meta ecosystem frequency limit reached for this user (wait 24-48h)';
+  if (c === '131048') return 'Meta spam rate limit hit temporarily';
+  if (c === '131050') return 'User blocked or opted out of business WhatsApp messages';
+  if (c === '131051') return 'Unsupported message type or media format';
   if (c === '130429') return 'Meta rate limit reached. Throttled temporarily';
+  if (c === '131005') return 'Access denied or invalid Meta WABA permission';
   if (c === '131000') return 'Meta service generic delivery failure';
   return defaultMsg || (c ? `Meta Error ${c}` : 'Delivery failed');
 }
@@ -301,7 +305,7 @@ export async function sendWhatsAppMessage(rawParams = {}) {
   }
 
   // Bulletproof Guard: Guarantee that personalized invitation always uses the freshest rendered official invitation card
-  if (templateKey === 'edkl_personal_invitation_24h_v2' || templateKey === 'edkl_48h_pass_reminder_v3' || messageType === 'invitation') {
+  if (templateKey === 'edkl_personal_invitation_24h_v2' || messageType === 'invitation') {
     try {
       const targetLookup = inquiryId || registrationId || variables.inquiryId || variables.registrationId;
       if (targetLookup) {
@@ -1084,6 +1088,8 @@ export async function sendMediaMessage({
     contentType: safeType,
     mediaMimeType: mimeType || null,
     mediaCaption: caption?.trim() || null,
+    mediaFilename: filename || null,
+    mediaSize: buffer?.length || null,
     replyToMessageId,
     sentByAdminId: adminId,
     sentByAdminName: adminName,
@@ -1133,12 +1139,13 @@ export async function sendMediaMessage({
   }
 
   try {
-    // 1. Upload media to Meta Graph API
+    // 1. Upload media to Meta Graph API (Meta expects clean base MIME without codec parameters)
+    const uploadMime = (mimeType || 'application/octet-stream').split(';')[0].trim().toLowerCase();
     const uploadUrl = getMetaGraphApiUrl(`${env.WHATSAPP_PHONE_NUMBER_ID}/media`);
     const form = new FormData();
     form.append('messaging_product', 'whatsapp');
-    form.append('type', mimeType || 'application/octet-stream');
-    form.append('file', new Blob([buffer], { type: mimeType || 'application/octet-stream' }), filename || 'attachment');
+    form.append('type', uploadMime);
+    form.append('file', new Blob([buffer], { type: uploadMime }), filename || 'attachment');
 
     const uploadRes = await fetch(uploadUrl, {
       method: 'POST',
@@ -1282,6 +1289,278 @@ export async function sendMediaMessage({
 }
 
 /**
+ * Send structured Location pin within open 24-hour customer service window
+ */
+export async function sendLocationMessage({
+  recipientPhone,
+  latitude,
+  longitude,
+  name = '',
+  address = '',
+  conversationId = null,
+  registrationId = null,
+  eventId = null,
+  inquiryId = null,
+  adminId = null,
+  adminName = 'Admin',
+  replyToMessageId = null,
+  executionSource = 'ADMIN_REPLY',
+  providerMode = 'META'
+}) {
+  const normalizedPhone = normalizePhoneNumber(recipientPhone);
+  if (!normalizedPhone || normalizedPhone.length < 10) {
+    throw new Error(`Invalid recipient phone: ${recipientPhone}`);
+  }
+  const lat = Number(latitude);
+  const lng = Number(longitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+    throw new Error('Valid latitude and longitude coordinates are required.');
+  }
+
+  const maskedPhone = maskPhoneNumber(normalizedPhone);
+  const cleanName = String(name || '').trim();
+  const cleanAddress = String(address || '').trim();
+  const mapsUrl = `https://maps.google.com/?q=${lat},${lng}`;
+  const previewLabel = cleanName || cleanAddress
+    ? `📍 ${[cleanName, cleanAddress].filter(Boolean).join(', ')}`
+    : `📍 Location (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
+  const idempotencyKey = `LOC_REPLY:${conversationId || normalizedPhone}:${Date.now()}:${crypto.randomBytes(4).toString('hex')}`;
+
+  const messageRecord = await WhatsappMessage.create({
+    messageId: `WA-LOC-${crypto.randomBytes(8).toString('hex')}`,
+    conversationId,
+    direction: 'OUTBOUND',
+    eventId,
+    registrationId,
+    inquiryId,
+    recipientPhone: normalizedPhone,
+    recipientMasked: maskedPhone,
+    recipientHash: hashPhoneNumber(normalizedPhone),
+    content: previewLabel,
+    contentType: 'location',
+    mediaUrl: mapsUrl,
+    locationData: {
+      latitude: lat,
+      longitude: lng,
+      name: cleanName,
+      address: cleanAddress
+    },
+    replyToMessageId,
+    sentByAdminId: adminId,
+    sentByAdminName: adminName,
+    messageType: 'admin_reply',
+    trigger: 'support_reply',
+    executionSource,
+    providerMode: (env.WHATSAPP_MODE === 'test' || env.WHATSAPP_MODE === 'mock') ? 'MOCK' : providerMode,
+    idempotencyKey,
+    status: 'SENDING',
+    attemptCount: 1,
+    lastAttemptAt: new Date()
+  });
+
+  if (providerMode === 'MOCK' || executionSource === 'AUTOMATED_TEST' || env.WHATSAPP_MODE === 'mock' || env.WHATSAPP_MODE === 'test') {
+    const mockWamid = `wamid.MOCK_LOC_${Date.now()}`;
+    messageRecord.status = 'SENT';
+    messageRecord.providerMessageId = mockWamid;
+    messageRecord.providerMode = 'MOCK';
+    messageRecord.providerAcceptedAt = new Date();
+    messageRecord.sentAt = new Date();
+    await messageRecord.save();
+    if (conversationId) {
+      await WhatsappConversation.updateOne(
+        { _id: conversationId },
+        {
+          $set: {
+            lastOutboundAt: new Date(),
+            lastMessageAt: new Date(),
+            lastMessagePreview: previewLabel,
+            lastMessageDirection: 'OUTBOUND',
+            lastMessageStatus: 'SENT'
+          }
+        }
+      ).catch(() => {});
+    }
+    return {
+      success: true,
+      status: 'SENT',
+      providerMessageId: mockWamid,
+      messageRecord: messageRecord.toObject ? messageRecord.toObject() : messageRecord
+    };
+  }
+
+  try {
+    const metaUrl = getMetaGraphApiUrl(`${env.WHATSAPP_PHONE_NUMBER_ID}/messages`);
+    const payload = {
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to: normalizedPhone,
+      type: 'location',
+      location: {
+        latitude: lat,
+        longitude: lng,
+        ...(cleanName ? { name: cleanName } : {}),
+        ...(cleanAddress ? { address: cleanAddress } : {})
+      },
+      ...(replyToMessageId ? { context: { message_id: replyToMessageId } } : {})
+    };
+
+    const response = await fetch(metaUrl, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.WHATSAPP_ACCESS_TOKEN}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    });
+    const data = await response.json();
+
+    if (!response.ok || data.error) {
+      const errCode = String(data.error?.code || response.status);
+      const errTitle = data.error?.message || `HTTP ${response.status}`;
+      const friendlyError = formatMetaErrorMessage(errCode, errTitle);
+      messageRecord.status = 'FAILED';
+      messageRecord.providerErrorCode = errCode;
+      messageRecord.providerErrorMessage = errTitle;
+      messageRecord.lastErrorCode = errCode;
+      messageRecord.lastErrorMessage = friendlyError;
+      messageRecord.failedAt = new Date();
+      messageRecord.rawProviderResponse = data;
+      await messageRecord.save();
+      if (conversationId) {
+        await WhatsappConversation.updateOne({ _id: conversationId }, { $set: { lastMessageStatus: 'FAILED' } }).catch(() => {});
+      }
+      return {
+        success: false,
+        status: 'FAILED',
+        error: friendlyError,
+        code: errCode,
+        messageRecord: messageRecord.toObject ? messageRecord.toObject() : messageRecord
+      };
+    }
+
+    const providerMessageId = data.messages?.[0]?.id || '';
+    messageRecord.status = 'SENT';
+    messageRecord.providerMessageId = providerMessageId;
+    messageRecord.providerAcceptedAt = new Date();
+    messageRecord.sentAt = new Date();
+    messageRecord.rawProviderResponse = data;
+    await messageRecord.save();
+    if (conversationId) {
+      await WhatsappConversation.updateOne(
+        { _id: conversationId },
+        {
+          $set: {
+            lastOutboundAt: new Date(),
+            lastMessageAt: new Date(),
+            lastMessagePreview: previewLabel,
+            lastMessageDirection: 'OUTBOUND',
+            lastMessageStatus: 'SENT'
+          }
+        }
+      ).catch(() => {});
+    }
+
+    return {
+      success: true,
+      status: 'SENT',
+      providerMessageId,
+      messageRecord: messageRecord.toObject ? messageRecord.toObject() : messageRecord
+    };
+  } catch (netErr) {
+    messageRecord.status = 'FAILED';
+    messageRecord.lastErrorMessage = netErr.message;
+    messageRecord.failedAt = new Date();
+    await messageRecord.save();
+    return {
+      success: false,
+      status: 'FAILED',
+      error: netErr.message,
+      messageRecord: messageRecord.toObject ? messageRecord.toObject() : messageRecord
+    };
+  }
+}
+
+/**
+ * Send Emoji Reaction to an existing message inside 24-hour customer service window
+ */
+export async function sendReactionMessage({
+  recipientPhone,
+  targetMessageId,
+  targetProviderMessageId,
+  emoji = '',
+  conversationId = null,
+  adminName = 'Staff',
+  providerMode = 'META'
+}) {
+  const normalizedPhone = normalizePhoneNumber(recipientPhone);
+  if (!normalizedPhone || !targetProviderMessageId) {
+    throw new Error('Recipient phone and providerMessageId are required for WhatsApp reactions.');
+  }
+
+  const cleanEmoji = String(emoji || '').trim();
+  const isMock = providerMode === 'MOCK' || env.WHATSAPP_MODE === 'mock' || env.WHATSAPP_MODE === 'test';
+
+  if (!isMock) {
+    const metaUrl = getMetaGraphApiUrl(`${env.WHATSAPP_PHONE_NUMBER_ID}/messages`);
+    const response = await fetch(metaUrl, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.WHATSAPP_ACCESS_TOKEN}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        recipient_type: 'individual',
+        to: normalizedPhone,
+        type: 'reaction',
+        reaction: {
+          message_id: targetProviderMessageId,
+          emoji: cleanEmoji
+        }
+      })
+    });
+    const data = await response.json();
+    if (!response.ok || data.error) {
+      const errCode = String(data.error?.code || response.status);
+      const errTitle = data.error?.message || `HTTP ${response.status}`;
+      return {
+        success: false,
+        code: errCode,
+        error: formatMetaErrorMessage(errCode, errTitle)
+      };
+    }
+  }
+
+  const filter = targetMessageId ? { _id: targetMessageId } : { providerMessageId: targetProviderMessageId };
+  await WhatsappMessage.updateOne(filter, { $pull: { reactions: { fromPhone: 'business' } } });
+  let updated = null;
+  if (cleanEmoji) {
+    updated = await WhatsappMessage.findOneAndUpdate(
+      filter,
+      {
+        $push: {
+          reactions: {
+            emoji: cleanEmoji,
+            fromPhone: 'business',
+            adminName,
+            reactedAt: new Date()
+          }
+        }
+      },
+      { returnDocument: 'after' }
+    ).lean();
+  } else {
+    updated = await WhatsappMessage.findOne(filter).lean();
+  }
+
+  return {
+    success: true,
+    reactions: updated?.reactions || [],
+    conversationId
+  };
+}
+
+/**
  * Fetch and stream WhatsApp Cloud API media bytes securely using server credentials,
  * with bounded LRU memory cache and Cloudflare R2 private-bucket durable fallback.
  */
@@ -1401,7 +1680,8 @@ const VALID_CONTENT_TYPES = new Set([
   'interactive',
   'template',
   'button',
-  'note'
+  'note',
+  'contacts'
 ]);
 
 async function findRegistrationByPhoneAcrossDbs(senderPhone) {
@@ -1549,6 +1829,9 @@ export const handleWebhookEvent = async (req, res) => {
               let mediaUrl = null;
               let mediaMimeType = null;
               let mediaCaption = null;
+              let mediaFilename = null;
+              let locationData = null;
+              let contactsData = undefined;
 
               if (rawMsgType === 'text') {
                 textBody = (msg.text?.body || '').trim();
@@ -1558,21 +1841,45 @@ export const handleWebhookEvent = async (req, res) => {
                 textBody = msg.interactive?.button_reply?.title || msg.interactive?.list_reply?.title || '';
               } else if (rawMsgType === 'location' && msg.location) {
                 const { latitude, longitude, name, address } = msg.location;
+                const latNum = Number(latitude);
+                const lngNum = Number(longitude);
+                locationData = {
+                  latitude: Number.isFinite(latNum) ? latNum : undefined,
+                  longitude: Number.isFinite(lngNum) ? lngNum : undefined,
+                  name: name || '',
+                  address: address || ''
+                };
                 textBody = name || address
                   ? `📍 Location: ${[name, address].filter(Boolean).join(', ')} (${latitude}, ${longitude})`
                   : `📍 Location: ${latitude}, ${longitude}`;
                 if (latitude !== undefined && longitude !== undefined) {
                   mediaUrl = `https://maps.google.com/?q=${latitude},${longitude}`;
                 }
+              } else if (rawMsgType === 'contacts' && Array.isArray(msg.contacts)) {
+                contentType = 'contacts';
+                contactsData = msg.contacts.map((c) => ({
+                  name: c.name?.formatted_name || [c.name?.first_name, c.name?.last_name].filter(Boolean).join(' ') || 'Contact',
+                  org: c.org?.company || '',
+                  phones: Array.isArray(c.phones)
+                    ? c.phones.map((p) => ({
+                        phone: p.phone || p.wa_id || '',
+                        waId: p.wa_id || normalizePhoneNumber(p.phone || '') || '',
+                        type: p.type || 'CELL'
+                      }))
+                    : [],
+                  emails: Array.isArray(c.emails) ? c.emails.map((e) => e.email).filter(Boolean) : []
+                }));
+                textBody = `👤 Contact: ${contactsData.map((c) => c.name).filter(Boolean).join(', ') || 'Shared Contact'}`;
               } else if (rawMsgType === 'reaction') {
                 contentType = 'text';
-                textBody = msg.reaction?.emoji ? `Reacted ${msg.reaction.emoji}` : '[Reaction]';
+                textBody = msg.reaction?.emoji ? `Reacted ${msg.reaction.emoji}` : '';
               } else if (msg[rawMsgType]) {
                 mediaId = msg[rawMsgType]?.id || null;
                 mediaUrl = mediaId ? `/api/whatsapp/media/${mediaId}` : null;
                 mediaMimeType = msg[rawMsgType]?.mime_type || null;
-                mediaCaption = msg[rawMsgType]?.caption || msg[rawMsgType]?.filename || '';
-                textBody = mediaCaption || `[${rawMsgType.toUpperCase()}]`;
+                mediaFilename = msg[rawMsgType]?.filename || null;
+                mediaCaption = msg[rawMsgType]?.caption || '';
+                textBody = mediaCaption || (mediaFilename ? `[${rawMsgType.toUpperCase()}: ${mediaFilename}]` : `[${rawMsgType.toUpperCase()}]`);
               }
 
               // Check Opt-Out Keywords
@@ -1608,6 +1915,62 @@ export const handleWebhookEvent = async (req, res) => {
                   { phone: `+91${clean10Phone}` }
                 ]
               });
+
+              // Fold inbound Meta reactions directly onto the target WhatsappMessage when present
+              if (rawMsgType === 'reaction' && msg.reaction?.message_id) {
+                const targetWamid = msg.reaction.message_id;
+                const cleanEmoji = String(msg.reaction.emoji || '').trim();
+                await WhatsappMessage.updateOne(
+                  { providerMessageId: targetWamid },
+                  { $pull: { reactions: { fromPhone: senderPhone } } }
+                );
+                let targetUpdated = null;
+                if (cleanEmoji) {
+                  targetUpdated = await WhatsappMessage.findOneAndUpdate(
+                    { providerMessageId: targetWamid },
+                    {
+                      $push: {
+                        reactions: {
+                          emoji: cleanEmoji,
+                          fromPhone: senderPhone,
+                          adminName: customerName,
+                          reactedAt: timestamp
+                        }
+                      }
+                    },
+                    { returnDocument: 'after' }
+                  ).select('_id eventId').lean();
+                } else {
+                  targetUpdated = await WhatsappMessage.findOne({ providerMessageId: targetWamid }).select('_id eventId').lean();
+                }
+
+                if (targetUpdated || !cleanEmoji) {
+                  if (conversation) {
+                    conversation.status = 'OPEN';
+                    const existingInboundMs = conversation.lastInboundAt ? new Date(conversation.lastInboundAt).getTime() : 0;
+                    if (timestamp.getTime() >= existingInboundMs) {
+                      conversation.lastInboundAt = timestamp;
+                      conversation.customerServiceWindowExpiresAt = windowExpiry;
+                    }
+                    if (cleanEmoji) {
+                      const existingLastMsgMs = conversation.lastMessageAt ? new Date(conversation.lastMessageAt).getTime() : 0;
+                      if (timestamp.getTime() >= existingLastMsgMs) {
+                        conversation.lastMessagePreview = `Reacted ${cleanEmoji}`;
+                      }
+                    }
+                    await conversation.save();
+                    import('../../modules/whatsapp/whatsapp.controller.js')
+                      .then((m) => {
+                        m.invalidateConversationStatsCache?.();
+                        if (conversation.eventId) {
+                          m.invalidateEventRegsCommCache?.(conversation.eventId);
+                        }
+                      })
+                      .catch(() => {});
+                  }
+                  continue;
+                }
+              }
 
               if (!conversation) {
                 conversation = await WhatsappConversation.create({
@@ -1673,6 +2036,9 @@ export const handleWebhookEvent = async (req, res) => {
                 mediaUrl,
                 mediaMimeType,
                 mediaCaption,
+                mediaFilename,
+                ...(locationData ? { locationData } : {}),
+                ...(contactsData ? { contactsData } : {}),
                 replyToMessageId: msg.context?.id || null,
                 messageType: 'chat_message',
                 executionSource: 'INBOUND_WEBHOOK',

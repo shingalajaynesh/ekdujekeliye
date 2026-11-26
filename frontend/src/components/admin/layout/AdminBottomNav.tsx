@@ -1,9 +1,11 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAdmin } from '../../../features/admin/context/AdminContext';
 import { AdminSection } from '../../../types';
 import { safeLocalStorage, safeSessionStorage } from '../../../utils/safeStorage';
+import { apiClient } from '../../../services/apiClient';
+import { computeBottomNavSlots, BottomNavSlotDef } from '../../../utils/adminBottomNavSlots';
 
 interface AdminBottomNavProps {
   onOpenQuickActions: () => void;
@@ -11,10 +13,7 @@ interface AdminBottomNavProps {
   isSuperAdmin?: boolean;
 }
 
-interface BottomTabItem {
-  id: AdminSection | 'menu';
-  label: string;
-  isMenuTrigger?: boolean;
+export interface BottomTabItem extends BottomNavSlotDef {
   icon: (props: { className?: string }) => React.JSX.Element;
 }
 
@@ -87,71 +86,81 @@ const MenuIcon = ({ className = "w-5 h-5" }: { className?: string }) => (
   </svg>
 );
 
+const TAB_ICONS: Record<string, (props: { className?: string }) => React.JSX.Element> = {
+  dashboard: OverviewIcon,
+  registrations: RegistrationsIcon,
+  scanner: ScannerIcon,
+  vip_passes: VipIcon,
+  whatsapp: WhatsAppIcon,
+  whatsapp_inbox: WhatsAppIcon,
+  finance: FinanceIcon,
+  programs: ProgramsIcon,
+  activities: ProgramsIcon,
+  feedback: WhatsAppIcon,
+  menu: MenuIcon
+};
+
 export const AdminBottomNav: React.FC<AdminBottomNavProps> = ({
   onOpenQuickActions,
   isSuperAdmin = false
 }) => {
   const { activeSection, setActiveSection, role, currentUser } = useAdmin();
+  const [inboxUnreadCount, setInboxUnreadCount] = useState(0);
 
-  // 5 Balanced First-Class Tabs tailored for each role
-  const getTabs = (): BottomTabItem[] => {
-    const userFeatures = currentUser?.features || (() => {
-      if (typeof window !== 'undefined') {
-        try {
-          const raw = safeLocalStorage.getItem('edkl_current_user') || safeSessionStorage.getItem('edkl_current_user');
-          if (raw) return JSON.parse(raw).features;
-        } catch {}
-      }
-      return null;
-    })();
-
-    if (role === 'staff') {
-      const staffTabs: BottomTabItem[] = [
-        { id: 'registrations', label: 'Registrations', icon: RegistrationsIcon },
-        { id: 'scanner', label: 'Scanner', icon: ScannerIcon }
-      ];
-      if (userFeatures?.vip_passes === true) {
-        staffTabs.push({ id: 'vip_passes', label: 'VIP Desk', icon: VipIcon });
-      }
-      if (userFeatures?.whatsapp === true) {
-        staffTabs.push({ id: 'whatsapp', label: 'WhatsApp', icon: WhatsAppIcon });
-      }
-      staffTabs.push({ id: 'dashboard', label: 'Overview', icon: OverviewIcon });
-      staffTabs.push({ id: 'menu', label: 'Menu', isMenuTrigger: true, icon: MenuIcon });
-      return staffTabs;
+  const userFeatures = currentUser?.features || (() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = safeLocalStorage.getItem('edkl_current_user') || safeSessionStorage.getItem('edkl_current_user');
+        if (raw) return JSON.parse(raw).features;
+      } catch {}
     }
+    return null;
+  })();
 
-    if (isSuperAdmin) {
-      return [
-        { id: 'dashboard', label: 'Overview', icon: OverviewIcon },
-        { id: 'registrations', label: 'Registrations', icon: RegistrationsIcon },
-        { id: 'scanner', label: 'Scanner', icon: ScannerIcon },
-        { id: 'finance', label: 'Finance', icon: FinanceIcon },
-        { id: 'menu', label: 'Menu', isMenuTrigger: true, icon: MenuIcon }
-      ];
+  const hasInboxFeature = Boolean(userFeatures?.whatsapp_inbox === true);
+
+  useEffect(() => {
+    const handleStatsEvent = (e: Event) => {
+      const detail = (e as CustomEvent<{ unreadCount?: number; unread?: number }>).detail;
+      const nextCount = detail?.unreadCount ?? detail?.unread;
+      if (typeof nextCount === 'number') {
+        setInboxUnreadCount(nextCount);
+      }
+    };
+    window.addEventListener('whatsapp-inbox-stats-updated', handleStatsEvent);
+
+    let cancelled = false;
+    const syncUnread = async () => {
+      if (!hasInboxFeature || isSuperAdmin) return;
+      try {
+        const res = await apiClient<{ success: boolean; stats?: { unreadCount?: number } }>('/api/whatsapp/conversations/stats', { skipCache: true });
+        if (!cancelled && typeof res?.stats?.unreadCount === 'number') {
+          setInboxUnreadCount(res.stats.unreadCount);
+        }
+      } catch {}
+    };
+
+    if (hasInboxFeature && !isSuperAdmin) {
+      syncUnread();
     }
+    const pollId = hasInboxFeature && !isSuperAdmin
+      ? window.setInterval(() => {
+          if (document.visibilityState === 'visible') syncUnread();
+        }, 60000)
+      : null;
 
-    // Default: Event Admin (Only grant finance, VIP, whatsapp if toggled ON for that number!)
-    const hasFinance = userFeatures?.finance === true;
-    const hasVip = userFeatures?.vip_passes === true;
-    const hasWhatsapp = userFeatures?.whatsapp === true;
+    return () => {
+      cancelled = true;
+      window.removeEventListener('whatsapp-inbox-stats-updated', handleStatsEvent);
+      if (pollId) window.clearInterval(pollId);
+    };
+  }, [hasInboxFeature, isSuperAdmin]);
 
-    return [
-      { id: 'dashboard', label: 'Overview', icon: OverviewIcon },
-      { id: 'registrations', label: 'Registrations', icon: RegistrationsIcon },
-      { id: 'scanner', label: 'Scanner', icon: ScannerIcon },
-      hasFinance
-        ? { id: 'finance', label: 'Finance', icon: FinanceIcon }
-        : hasVip
-        ? { id: 'vip_passes', label: 'VIP Passes', icon: VipIcon }
-        : hasWhatsapp
-        ? { id: 'whatsapp', label: 'WhatsApp', icon: WhatsAppIcon }
-        : { id: 'programs', label: 'Slots', icon: ProgramsIcon },
-      { id: 'menu', label: 'Menu', isMenuTrigger: true, icon: MenuIcon }
-    ];
-  };
-
-  const tabs = getTabs();
+  const slots = computeBottomNavSlots({ role, isSuperAdmin, userFeatures });
+  const tabs: BottomTabItem[] = slots.map((slot) => ({
+    ...slot,
+    icon: TAB_ICONS[slot.id] || OverviewIcon
+  }));
 
   return (
     <nav
@@ -164,10 +173,11 @@ export const AdminBottomNav: React.FC<AdminBottomNavProps> = ({
           const isMenu = tab.isMenuTrigger;
           const isActive = !isMenu && activeSection === tab.id;
           const Icon = tab.icon;
+          const showBadge = (tab.id === 'whatsapp_inbox' || tab.isCenterAction) && inboxUnreadCount > 0;
 
           return (
             <button
-              key={tab.id}
+              key={`${tab.id}-${tab.isCenterAction ? 'center' : 'std'}`}
               type="button"
               onClick={() => {
                 if (isMenu) {
@@ -178,22 +188,54 @@ export const AdminBottomNav: React.FC<AdminBottomNavProps> = ({
               }}
               className={`flex-1 flex flex-col items-center justify-center h-full min-w-0 transition-all active:scale-95 cursor-pointer relative ${
                 isActive
-                  ? 'text-[#881337]'
+                  ? tab.isCenterAction
+                    ? 'text-emerald-700'
+                    : 'text-[#881337]'
                   : 'text-stone-500 hover:text-stone-800'
               }`}
               aria-label={tab.label}
               aria-current={isActive ? 'page' : undefined}
             >
               {/* Active Top Bar Indicator */}
-              {isActive && (
+              {isActive && !tab.isCenterAction && (
                 <span className="absolute top-0 w-6 h-[2.5px] rounded-full bg-[#881337]" />
               )}
 
-              <Icon className={`w-5 h-5 flex-shrink-0 transition-transform ${isActive ? 'scale-105 stroke-[2.2]' : 'stroke-[1.75]'}`} />
+              {tab.isCenterAction ? (
+                <span
+                  className={`relative inline-flex items-center justify-center w-10 h-7 rounded-full transition-all ${
+                    isActive
+                      ? 'bg-[#25D366] text-white shadow-sm shadow-emerald-600/30 scale-105'
+                      : 'bg-emerald-50 text-emerald-700 border border-emerald-200/90'
+                  }`}
+                >
+                  <Icon className="w-[18px] h-[18px] flex-shrink-0 stroke-[2]" />
+                  {showBadge && (
+                    <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#BE123C] text-white text-[9px] font-black leading-none flex items-center justify-center shadow-xs">
+                      {inboxUnreadCount > 99 ? '99+' : inboxUnreadCount}
+                    </span>
+                  )}
+                </span>
+              ) : (
+                <span className="relative inline-flex items-center justify-center">
+                  <Icon className={`w-5 h-5 flex-shrink-0 transition-transform ${isActive ? 'scale-105 stroke-[2.2]' : 'stroke-[1.75]'}`} />
+                  {showBadge && (
+                    <span className="absolute -top-1 -right-2 min-w-[14px] h-[14px] px-1 rounded-full bg-[#BE123C] text-white text-[8px] font-black leading-none flex items-center justify-center">
+                      {inboxUnreadCount > 99 ? '99+' : inboxUnreadCount}
+                    </span>
+                  )}
+                </span>
+              )}
 
               <span
                 className={`text-[9.5px] sm:text-[10px] tracking-tight mt-1 truncate max-w-full px-0.5 text-center leading-none ${
-                  isActive ? 'font-black text-[#881337]' : 'font-medium text-stone-500'
+                  isActive
+                    ? tab.isCenterAction
+                      ? 'font-black text-emerald-700'
+                      : 'font-black text-[#881337]'
+                    : tab.isCenterAction
+                    ? 'font-bold text-emerald-700/90'
+                    : 'font-medium text-stone-500'
                 }`}
               >
                 {tab.label}

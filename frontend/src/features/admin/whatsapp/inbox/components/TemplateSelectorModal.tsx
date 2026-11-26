@@ -32,11 +32,6 @@ const HUMAN_FRIENDLY_TEMPLATES: Record<string, { title: string; gujarati: string
     gujarati: 'કાર્યક્રમ પહેલા 24 કલાકનું પાસ રીમાઇન્ડર',
     description: 'Reminds confirmed couples 24h before event with View Digital Pass link.'
   },
-  edkl_event_pass_reminder_v2: {
-    title: '48h Pass Reminder (Legacy)',
-    gujarati: 'કાર્યક્રમ પહેલા 48 કલાકનું પાસ રીમાઇન્ડર',
-    description: 'Legacy 48h reminder template with Digital Pass link.'
-  },
   edkl_all_couples_invite_v1: {
     title: 'All Couples Invitation',
     gujarati: 'સામાન્ય કપલ સેમિનાર આમંત્રણ',

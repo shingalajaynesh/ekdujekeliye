@@ -12,6 +12,7 @@ import { WhatsAppDashboardTab } from './components/WhatsAppDashboardTab';
 import { WhatsAppInbox } from './WhatsAppInbox';
 import { WhatsAppTemplatesTab } from './components/WhatsAppTemplatesTab';
 import { WhatsAppLogsTab } from './components/WhatsAppLogsTab';
+import { WhatsAppDeepAnalyticsTab } from './components/WhatsAppDeepAnalyticsTab';
 import { PersonTimelineModal } from './components/PersonTimelineModal';
 import { EventBroadcastModal } from './components/EventBroadcastModal';
 import { PostEventMemoriesModal } from './components/PostEventMemoriesModal';
@@ -102,6 +103,13 @@ export const WhatsAppPage: React.FC<{ isSectionActive?: boolean }> = ({
           metaTemplates={templatesState.metaTemplates}
           onOpenTimeline={timeline.openPersonDrawer}
           isActive={isSectionActive && activeTab === 'inbox'}
+        />
+      )}
+
+      {activeTab === 'analytics' && (
+        <WhatsAppDeepAnalyticsTab
+          events={dashboard.events}
+          initialEventId={dashboard.selectedEventId}
         />
       )}
 

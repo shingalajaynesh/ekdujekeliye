@@ -37,13 +37,31 @@ const WhatsappMessageSchema = new mongoose.Schema({
   content: { type: String, default: '' },
   contentType: {
     type: String,
-    enum: ['text', 'image', 'document', 'audio', 'video', 'location', 'interactive', 'template', 'button', 'note'],
+    enum: ['text', 'image', 'document', 'audio', 'video', 'location', 'interactive', 'template', 'button', 'note', 'contacts'],
     default: 'template'
   },
   mediaId: { type: String },
   mediaUrl: { type: String },
   mediaMimeType: { type: String },
   mediaCaption: { type: String },
+  mediaFilename: { type: String },
+  mediaSize: { type: Number },
+  locationData: {
+    latitude: { type: Number },
+    longitude: { type: Number },
+    name: { type: String },
+    address: { type: String }
+  },
+  contactsData: { type: [mongoose.Schema.Types.Mixed], default: undefined },
+  reactions: {
+    type: [{
+      emoji: { type: String, required: true },
+      fromPhone: { type: String },
+      adminName: { type: String },
+      reactedAt: { type: Date, default: Date.now }
+    }],
+    default: []
+  },
   replyToMessageId: { type: String },
   readByAdminAt: { type: Date, default: null },
   sentByAdminId: { type: String, default: null },
@@ -101,6 +119,7 @@ const WhatsappMessageSchema = new mongoose.Schema({
 });
 
 WhatsappMessageSchema.index({ conversationId: 1, createdAt: 1 });
+WhatsappMessageSchema.index({ conversationId: 1, updatedAt: -1 });
 WhatsappMessageSchema.index({ status: 1, createdAt: 1 });
 WhatsappMessageSchema.index({ idempotencyKey: 1 }, { unique: true });
 WhatsappMessageSchema.index({ providerMessageId: 1 }, { sparse: true });

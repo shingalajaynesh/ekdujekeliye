@@ -60,6 +60,8 @@ export {
   getConversationDetails,
   replyConversation,
   replyMediaConversation,
+  replyLocationConversation,
+  reactConversationMessage,
   retryConversationMessage,
   proxyWhatsappMedia,
   templateReplyConversation,
@@ -72,3 +74,9 @@ export {
   syncHistoricalConversations,
   simulateInboundMessage
 } from './conversations/whatsapp-conversation.controller.js';
+
+// 7. Deep WhatsApp Analytics & Meta WABA Health
+export {
+  getWabaHealth,
+  getDeepWhatsappAnalytics
+} from './analytics/whatsapp-analytics.controller.js';

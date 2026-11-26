@@ -4,7 +4,8 @@ import {
   ActivityIcon,
   MessageCircleIcon,
   FileTextIcon,
-  ClockIcon
+  ClockIcon,
+  BarChart3Icon
 } from '../../../../components/Icons';
 import { whatsappApi } from '../../../../services/admin/whatsappApi';
 import { WhatsAppSubTab } from '../types';
@@ -116,8 +117,20 @@ export const WhatsAppHeader: React.FC<WhatsAppHeaderProps> = ({
         </button>
         <button
           type="button"
-          onClick={() => onSelectTab('templates')}
+          onClick={() => onSelectTab('analytics')}
           className={`order-3 px-3 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 flex-shrink-0 justify-center min-h-[38px] ${
+            activeTab === 'analytics'
+              ? 'bg-rose-600 text-white shadow-xs'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+          }`}
+        >
+          <BarChart3Icon className="w-3.5 h-3.5" />
+          <span>Deep Analytics</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onSelectTab('templates')}
+          className={`order-4 px-3 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 flex-shrink-0 justify-center min-h-[38px] ${
             activeTab === 'templates'
               ? 'bg-rose-600 text-white shadow-xs'
               : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
@@ -129,7 +142,7 @@ export const WhatsAppHeader: React.FC<WhatsAppHeaderProps> = ({
         <button
           type="button"
           onClick={() => onSelectTab('logs')}
-          className={`order-4 px-3 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 flex-shrink-0 justify-center min-h-[38px] ${
+          className={`order-5 px-3 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 flex-shrink-0 justify-center min-h-[38px] ${
             activeTab === 'logs'
               ? 'bg-rose-600 text-white shadow-xs'
               : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'

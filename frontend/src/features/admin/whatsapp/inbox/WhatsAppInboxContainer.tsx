@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useWhatsAppConversations } from './hooks/useWhatsAppConversations';
 import { useWhatsAppThread } from './hooks/useWhatsAppThread';
 import { ChatListSidebar } from './components/ChatListSidebar';
@@ -16,7 +16,9 @@ import {
   RefreshCwIcon,
   ArrowDownIcon,
   XIcon,
-  DownloadIcon
+  DownloadIcon,
+  ExternalLinkIcon,
+  InfoIcon
 } from '@/components/Icons';
 import { formatToDDMMYYYY } from '@/utils/dateFormat';
 import { WhatsappThreadMessage } from '@/services/admin/whatsappApi';
@@ -51,18 +53,127 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
     markAllRead
   } = useWhatsAppConversations(isActive);
 
-  // 2. Active Selection State
+  // 2. Active Selection & Layered Mobile Overlay State
   const [selectedConvId, setSelectedConvId] = useState<string | null>(null);
   const [showMobileChat, setShowMobileChat] = useState(false);
   const [showContactInfo, setShowContactInfo] = useState(false);
   const [replyingTo, setReplyingTo] = useState<WhatsappThreadMessage | null>(null);
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
   const [lightboxMedia, setLightboxMedia] = useState<{ url: string; caption?: string } | null>(null);
+  const [pdfPreview, setPdfPreview] = useState<{ url: string; title?: string } | null>(null);
+  const [inspectedMessage, setInspectedMessage] = useState<WhatsappThreadMessage | null>(null);
+  const [highlightedMsgId, setHighlightedMsgId] = useState<string | null>(null);
 
   // 3. Modals
   const [showNewChatModal, setShowNewChatModal] = useState(false);
   const [showSimulatorModal, setShowSimulatorModal] = useState(false);
   const [showTemplateModal, setShowTemplateModal] = useState(false);
+
+  // History Back Stack Refs (prevents Android/iOS hardware Back from exiting Admin app when inside chat/lightbox)
+  const pushedHistoryCountRef = useRef(0);
+  const overlayRefs = useRef({
+    showMobileChat: false,
+    showContactInfo: false,
+    lightboxMedia: false,
+    pdfPreview: false,
+    inspectedMessage: false
+  });
+
+  useEffect(() => {
+    overlayRefs.current = {
+      showMobileChat,
+      showContactInfo,
+      lightboxMedia: Boolean(lightboxMedia),
+      pdfPreview: Boolean(pdfPreview),
+      inspectedMessage: Boolean(inspectedMessage)
+    };
+  }, [showMobileChat, showContactInfo, lightboxMedia, pdfPreview, inspectedMessage]);
+
+  const updateChatQueryParam = useCallback((convId: string | null, replaceOnly = false, layer = 'chat') => {
+    if (typeof window === 'undefined') return;
+    try {
+      const url = new URL(window.location.href);
+      if (convId) url.searchParams.set('chat', convId);
+      else url.searchParams.delete('chat');
+
+      const nextState = { ...(window.history.state || {}), waInboxLayer: convId ? layer : null };
+      if (replaceOnly) {
+        window.history.replaceState(nextState, '', url.toString());
+      } else {
+        window.history.pushState(nextState, '', url.toString());
+        pushedHistoryCountRef.current += 1;
+      }
+    } catch {}
+  }, []);
+
+  const pushOverlayHistory = useCallback((layer: string) => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.history.pushState(
+        { ...(window.history.state || {}), waInboxLayer: layer },
+        '',
+        window.location.href
+      );
+      pushedHistoryCountRef.current += 1;
+    } catch {}
+  }, []);
+
+  // Support deep link ?chat=<convId> on initial mount
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const initialChat = params.get('chat');
+      if (initialChat) {
+        setSelectedConvId(initialChat);
+        if (window.innerWidth < 1024) {
+          setShowMobileChat(true);
+        }
+      }
+    } catch {}
+  }, []);
+
+  // Pop top-most layer on Android/iOS hardware Back or browser swipe-back
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onPopState = () => {
+      if (pushedHistoryCountRef.current > 0) {
+        pushedHistoryCountRef.current -= 1;
+      }
+      const snap = overlayRefs.current;
+      if (snap.inspectedMessage) {
+        setInspectedMessage(null);
+        return;
+      }
+      if (snap.pdfPreview) {
+        setPdfPreview(null);
+        return;
+      }
+      if (snap.lightboxMedia) {
+        setLightboxMedia(null);
+        return;
+      }
+      if (snap.showContactInfo) {
+        setShowContactInfo(false);
+        return;
+      }
+      if (snap.showMobileChat) {
+        setShowMobileChat(false);
+        updateChatQueryParam(null, true);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [updateChatQueryParam]);
+
+  const closeTopLayer = useCallback((fallbackClose: () => void, cleanQuery = false) => {
+    if (typeof window !== 'undefined' && pushedHistoryCountRef.current > 0) {
+      window.history.back();
+      return;
+    }
+    fallbackClose();
+    if (cleanQuery) updateChatQueryParam(null, true);
+  }, [updateChatQueryParam]);
 
   // Track visual viewport cleanly for iPhone Safari & Android virtual keyboard resize
   const [mobileViewportStyle, setMobileViewportStyle] = useState<{
@@ -120,16 +231,22 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
     messages,
     notes,
     loading: loadingThread,
+    hasMoreMessages,
+    loadingOlder,
+    loadOlderMessages,
     sendingReply,
     sendingMedia,
     sendingTemplate,
     addingNote,
     sendReply,
     sendMedia,
+    sendLocation,
+    reactToMessage,
     retryMessage,
     sendTemplate,
     addNote,
     toggleStatus,
+    markUserBusy,
     refreshThread
   } = useWhatsAppThread(selectedConvId, refreshConversations, isActive);
 
@@ -138,6 +255,8 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
   const isNearBottomRef = useRef(true);
   const prevConvIdRef = useRef<string | null>(null);
   const prevMsgCountRef = useRef(0);
+  const isLoadingOlderRef = useRef(false);
+  const edgeSwipeStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
     messagesEndRef.current?.scrollIntoView({ behavior });
@@ -152,7 +271,7 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
     }
   }, [showMobileChat, mobileViewportStyle.isKeyboardOpen, scrollToBottom]);
 
-  // Smart scroll: only jump on chat switch, outbound send, or when already near bottom
+  // Smart scroll: only jump on chat switch, outbound send, or when already near bottom (skip when prepending history)
   useEffect(() => {
     const convChanged = prevConvIdRef.current !== selectedConvId;
     const msgIncreased = messages.length > prevMsgCountRef.current;
@@ -163,7 +282,7 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
       isNearBottomRef.current = true;
       setReplyingTo(null);
       setTimeout(() => scrollToBottom('auto'), 40);
-    } else if (msgIncreased) {
+    } else if (msgIncreased && !isLoadingOlderRef.current) {
       if (isNearBottomRef.current || lastIsOwn) {
         scrollToBottom('smooth');
       } else {
@@ -171,6 +290,7 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
       }
     }
 
+    isLoadingOlderRef.current = false;
     prevConvIdRef.current = selectedConvId;
     prevMsgCountRef.current = messages.length;
   }, [selectedConvId, messages, scrollToBottom]);
@@ -178,16 +298,32 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (lightboxMedia) setLightboxMedia(null);
-        else if (showContactInfo) setShowContactInfo(false);
-        else if (showMobileChat) setShowMobileChat(false);
+        if (inspectedMessage) closeTopLayer(() => setInspectedMessage(null));
+        else if (pdfPreview) closeTopLayer(() => setPdfPreview(null));
+        else if (lightboxMedia) closeTopLayer(() => setLightboxMedia(null));
+        else if (showContactInfo) closeTopLayer(() => setShowContactInfo(false));
+        else if (showMobileChat) closeTopLayer(() => setShowMobileChat(false), true);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [lightboxMedia, showContactInfo, showMobileChat]);
+  }, [inspectedMessage, pdfPreview, lightboxMedia, showContactInfo, showMobileChat, closeTopLayer]);
+
+  const handleLoadOlder = useCallback(async () => {
+    const el = chatScrollRef.current;
+    const prevScrollHeight = el?.scrollHeight || 0;
+    isLoadingOlderRef.current = true;
+    await loadOlderMessages();
+    if (el) {
+      requestAnimationFrame(() => {
+        const diff = el.scrollHeight - prevScrollHeight;
+        if (diff > 0) el.scrollTop += diff;
+      });
+    }
+  }, [loadOlderMessages]);
 
   const handleChatScroll = () => {
+    markUserBusy();
     const el = chatScrollRef.current;
     if (!el) return;
     const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
@@ -196,26 +332,110 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
     if (nearBottom) setShowJumpToLatest(false);
   };
 
+  // Left-edge swipe-right-to-back on mobile chat thread
+  const handlePaneTouchStart = (e: React.TouchEvent) => {
+    if (!showMobileChat || e.touches.length !== 1) return;
+    const x = e.touches[0].clientX;
+    if (x <= 28) {
+      edgeSwipeStartRef.current = { x, y: e.touches[0].clientY };
+    } else {
+      edgeSwipeStartRef.current = null;
+    }
+  };
+
+  const handlePaneTouchEnd = (e: React.TouchEvent) => {
+    if (!edgeSwipeStartRef.current || e.changedTouches.length !== 1) return;
+    const dx = e.changedTouches[0].clientX - edgeSwipeStartRef.current.x;
+    const dy = Math.abs(e.changedTouches[0].clientY - edgeSwipeStartRef.current.y);
+    edgeSwipeStartRef.current = null;
+    if (dx > 72 && dy < 42) {
+      closeTopLayer(() => setShowMobileChat(false), true);
+    }
+  };
+
   // Handle Chat Selection
   const handleSelectConversation = useCallback((conv: any) => {
     setSelectedConvId(conv._id);
-    setShowMobileChat(true);
-  }, []);
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setShowMobileChat(true);
+      updateChatQueryParam(conv._id, false, 'chat');
+    } else {
+      updateChatQueryParam(conv._id, true, 'chat');
+    }
+  }, [updateChatQueryParam]);
 
   const handleOpenLightbox = useCallback((url: string, caption?: string) => {
+    pushOverlayHistory('lightbox');
     setLightboxMedia({ url, caption });
+  }, [pushOverlayHistory]);
+
+  const handleOpenPdf = useCallback((url: string, title?: string) => {
+    pushOverlayHistory('pdf');
+    setPdfPreview({ url, title });
+  }, [pushOverlayHistory]);
+
+  const handleOpenContactInfo = useCallback(() => {
+    pushOverlayHistory('dossier');
+    setShowContactInfo(true);
+  }, [pushOverlayHistory]);
+
+  const handleInspectMessage = useCallback((msg: WhatsappThreadMessage) => {
+    pushOverlayHistory('inspector');
+    setInspectedMessage(msg);
+  }, [pushOverlayHistory]);
+
+  const handleScrollToMessage = useCallback((targetId: string) => {
+    const el =
+      document.getElementById(`wa-msg-${targetId}`) ||
+      document.querySelector(`[data-provider-id="${targetId}"]`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const resolvedId = el.id.replace(/^wa-msg-/, '');
+      setHighlightedMsgId(resolvedId || targetId);
+      setTimeout(() => setHighlightedMsgId(prev => (prev === (resolvedId || targetId) ? null : prev)), 1600);
+    }
   }, []);
 
-  const activeEvent = activeConv?.eventId
-    ? events.find(e => e.id === activeConv.eventId || (e as any)._id === activeConv.eventId) || null
-    : null;
+  const handleStartChatWithPhone = useCallback(async (phone: string, name?: string) => {
+    const conv = await checkOrCreatePhone(phone, name);
+    if (conv?._id) {
+      handleSelectConversation(conv);
+    }
+  }, [checkOrCreatePhone, handleSelectConversation]);
 
-  // Helper to resolve event name
-  const getEventName = (eventId?: string) => {
-    if (!eventId) return undefined;
-    const evt = events.find(e => e.id === eventId || (e as any)._id === eventId);
-    return evt ? `${evt.name} — ${formatToDDMMYYYY(evt.date) || 'TBA'}` : undefined;
-  };
+  const handleReplyToMessage = useCallback((m: WhatsappThreadMessage) => {
+    setReplyingTo(m);
+  }, []);
+
+  const activeEvent = useMemo(() => {
+    if (!activeConv?.eventId) return null;
+    return events.find(e => e.id === activeConv.eventId || (e as any)._id === activeConv.eventId) || null;
+  }, [activeConv?.eventId, events]);
+
+  const eventNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const evt of events) {
+      const label = `${evt.name} — ${formatToDDMMYYYY(evt.date) || 'TBA'}`;
+      if (evt.id) map.set(String(evt.id), label);
+      if ((evt as any)._id) map.set(String((evt as any)._id), label);
+    }
+    return map;
+  }, [events]);
+
+  const getEventName = useCallback(
+    (eventId?: string) => (eventId ? eventNameById.get(String(eventId)) : undefined),
+    [eventNameById]
+  );
+
+  // O(1) Quoted Message Lookup Map
+  const quoteTargetMap = useMemo(() => {
+    const map = new Map<string, WhatsappThreadMessage>();
+    for (const m of messages) {
+      if (m._id) map.set(String(m._id), m);
+      if (m.providerMessageId) map.set(String(m.providerMessageId), m);
+    }
+    return map;
+  }, [messages]);
 
   const formatDateDivider = (iso?: string) => {
     if (!iso) return '';
@@ -323,7 +543,7 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
       </div>
 
       {/* MAIN WHATSAPP CONTAINER (Mobile & Tablet Full-Width Drilldown < lg, 2-Pane Split >= lg) */}
-      <div className="bg-white border border-slate-200/90 rounded-2xl sm:rounded-3xl shadow-sm overflow-hidden flex flex-col lg:flex-row h-[calc(100dvh-265px)] sm:h-[calc(100dvh-245px)] lg:h-[calc(100dvh-205px)] min-h-[360px] lg:min-h-[600px] lg:max-h-[880px]">
+      <div className="bg-white border border-slate-200/90 rounded-2xl sm:rounded-3xl shadow-sm overflow-hidden flex flex-col lg:flex-row h-[calc(100dvh-165px)] sm:h-[calc(100dvh-205px)] lg:h-[calc(100dvh-195px)] min-h-[420px] lg:min-h-[600px] lg:max-h-[880px]">
         {/* LEFT DIRECTORY PANE */}
         <div className={`w-full lg:w-[350px] xl:w-[390px] flex flex-col lg:border-r border-slate-200/90 bg-[#FAF9F6] flex-shrink-0 h-full min-h-0 ${showMobileChat ? 'hidden lg:flex' : 'flex'}`}>
           <ChatListSidebar
@@ -354,6 +574,8 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
 
         {/* RIGHT CHAT PANE (VisualViewport-locked Full-Screen on Mobile & Tablet < lg, Pane on Desktop >= lg) */}
         <div
+          onTouchStart={handlePaneTouchStart}
+          onTouchEnd={handlePaneTouchEnd}
           style={
             showMobileChat && mobileViewportStyle.height
               ? { height: `${mobileViewportStyle.height}px`, top: `${mobileViewportStyle.top || 0}px` }
@@ -370,8 +592,8 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
               {/* Top Bar Header */}
               <ChatThreadHeader
                 conversation={activeConv}
-                onBackToMobileList={() => setShowMobileChat(false)}
-                onOpenInfo={() => setShowContactInfo(true)}
+                onBackToMobileList={() => closeTopLayer(() => setShowMobileChat(false), true)}
+                onOpenInfo={handleOpenContactInfo}
                 onToggleStatus={toggleStatus}
                 eventName={getEventName(activeConv.eventId)}
               />
@@ -382,6 +604,20 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
                 onScroll={handleChatScroll}
                 className="flex-1 overflow-y-auto touch-scroll p-2.5 sm:p-4 space-y-2 select-text w-full relative"
               >
+                {hasMoreMessages && (
+                  <div className="flex justify-center pb-2">
+                    <button
+                      type="button"
+                      onClick={handleLoadOlder}
+                      disabled={loadingOlder}
+                      className="px-3.5 py-1.5 rounded-full bg-white/95 hover:bg-white border border-stone-200 text-stone-700 text-[11px] font-bold shadow-2xs flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                    >
+                      {loadingOlder && <RefreshCwIcon className="w-3 h-3 animate-spin" />}
+                      <span>{loadingOlder ? 'Loading history...' : 'Load earlier messages'}</span>
+                    </button>
+                  </div>
+                )}
+
                 {loadingThread && messages.length === 0 ? (
                   <div className="flex flex-col items-center justify-center h-full text-slate-400 space-y-2">
                     <RefreshCwIcon className="w-5 h-5 animate-spin text-rose-700" />
@@ -403,7 +639,7 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
                     const currDay = formatDateDivider(msg.createdAt || msg.sentAt || msg.receivedAt);
                     const prevDay = prevMsg ? formatDateDivider(prevMsg.createdAt || prevMsg.sentAt || prevMsg.receivedAt) : '';
                     const quotedMessage = msg.replyToMessageId
-                      ? messages.find(m => m.providerMessageId === msg.replyToMessageId || m._id === msg.replyToMessageId) || null
+                      ? quoteTargetMap.get(String(msg.replyToMessageId)) || null
                       : null;
 
                     return (
@@ -419,9 +655,16 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
                           message={msg}
                           customerName={activeConv.customerName}
                           quotedMessage={quotedMessage}
-                          onReply={m => setReplyingTo(m)}
+                          isWindowActive={activeConv.isWindowOpen}
+                          highlighted={highlightedMsgId === msg._id}
+                          onReply={handleReplyToMessage}
                           onRetry={retryMessage}
+                          onReact={reactToMessage}
                           onOpenLightbox={handleOpenLightbox}
+                          onOpenPdf={handleOpenPdf}
+                          onScrollToMessage={handleScrollToMessage}
+                          onInspectMessage={handleInspectMessage}
+                          onStartChatWithPhone={handleStartChatWithPhone}
                         />
                       </React.Fragment>
                     );
@@ -447,14 +690,18 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
                 isWindowActive={activeConv.isWindowOpen}
                 onSendReply={sendReply}
                 onSendMedia={sendMedia}
+                onSendLocation={sendLocation}
                 onAddNote={addNote}
                 onOpenTemplateModal={() => setShowTemplateModal(true)}
                 sendingReply={sendingReply}
                 sendingMedia={sendingMedia}
                 addingNote={addingNote}
                 activeEvent={activeEvent}
+                activeInquiryId={activeConv.inquiryId}
+                lastTemplateMessage={activeConv.lastTemplateMessage}
                 replyingTo={replyingTo}
                 onCancelReply={() => setReplyingTo(null)}
+                onUserActivity={markUserBusy}
                 isKeyboardOpen={mobileViewportStyle.isKeyboardOpen}
               />
             </>
@@ -468,7 +715,7 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
                 WhatsApp Support Command Center
               </h3>
               <p className="text-xs text-slate-500 max-w-sm leading-relaxed">
-                Select any conversation on the left to read messages, play voice notes, inspect photos, and chat live with attendees.
+                Select any conversation on the left to read messages, play voice notes, inspect PDFs/photos, send location pins, and chat live with attendees.
               </p>
               <div className="pt-2">
                 <button
@@ -484,11 +731,11 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
         </div>
       </div>
 
-      {/* Image Fullscreen Lightbox Modal (safe across iPhone Safari, Android, Tablet & PC) */}
+      {/* Image Fullscreen Lightbox Modal */}
       {lightboxMedia && (
         <div
           className="fixed inset-0 z-[80] bg-black/92 backdrop-blur-xs flex flex-col items-center justify-between p-3 sm:p-6 pt-[max(env(safe-area-inset-top),0.75rem)] pb-[max(env(safe-area-inset-bottom),1rem)]"
-          onClick={() => setLightboxMedia(null)}
+          onClick={() => closeTopLayer(() => setLightboxMedia(null))}
           role="dialog"
           aria-modal="true"
         >
@@ -509,7 +756,7 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
               </a>
               <button
                 type="button"
-                onClick={() => setLightboxMedia(null)}
+                onClick={() => closeTopLayer(() => setLightboxMedia(null))}
                 className="p-2 rounded-xl bg-white/15 hover:bg-white/25 text-white cursor-pointer min-w-[40px] min-h-[40px] flex items-center justify-center"
                 aria-label="Close image preview"
               >
@@ -529,29 +776,171 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
         </div>
       )}
 
-      {/* ========================================================================= */}
-      {/* 3. SLIDE-OVER ATTENDEE DOSSIER DRAWER (MODAL OVERLAY - ZERO COLLISION) */}
-      {/* ========================================================================= */}
+      {/* Inline PDF Viewer Modal */}
+      {pdfPreview && (
+        <div
+          className="fixed inset-0 z-[80] bg-black/85 backdrop-blur-xs flex flex-col p-2 sm:p-5 pt-[max(env(safe-area-inset-top),0.5rem)] pb-[max(env(safe-area-inset-bottom),0.5rem)]"
+          onClick={() => closeTopLayer(() => setPdfPreview(null))}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="w-full max-w-4xl mx-auto flex items-center justify-between gap-2 text-white pb-2"
+            onClick={e => e.stopPropagation()}
+          >
+            <span className="text-xs sm:text-sm font-bold truncate">{pdfPreview.title || 'PDF Document'}</span>
+            <div className="flex items-center gap-1.5 flex-shrink-0">
+              <a
+                href={pdfPreview.url}
+                target="_blank"
+                rel="noreferrer"
+                className="px-2.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1 min-h-[38px]"
+              >
+                <ExternalLinkIcon className="w-3.5 h-3.5" />
+                <span className="hidden xs:inline">Open</span>
+              </a>
+              <a
+                href={pdfPreview.url}
+                download={pdfPreview.title || 'document.pdf'}
+                className="px-2.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1 min-h-[38px]"
+              >
+                <DownloadIcon className="w-3.5 h-3.5" />
+                <span>Save</span>
+              </a>
+              <button
+                type="button"
+                onClick={() => closeTopLayer(() => setPdfPreview(null))}
+                className="p-2 rounded-xl bg-white/15 hover:bg-white/25 text-white cursor-pointer min-w-[38px] min-h-[38px] flex items-center justify-center"
+                aria-label="Close PDF preview"
+              >
+                <XIcon className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+          <div className="flex-1 w-full max-w-4xl mx-auto overflow-hidden rounded-2xl bg-white" onClick={e => e.stopPropagation()}>
+            <iframe
+              src={pdfPreview.url}
+              title={pdfPreview.title || 'PDF Viewer'}
+              className="w-full h-full border-0"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Meta Delivery & Error Inspector Modal */}
+      {inspectedMessage && (
+        <div
+          className="fixed inset-0 z-[80] bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+          onClick={() => closeTopLayer(() => setInspectedMessage(null))}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl border border-stone-200 shadow-2xl overflow-hidden"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 bg-[#F5F2EB] border-b border-stone-200 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <InfoIcon className="w-4 h-4 text-[#881337]" />
+                <h3 className="text-sm font-black text-stone-900">Message Delivery Audit</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => closeTopLayer(() => setInspectedMessage(null))}
+                className="p-1.5 rounded-xl hover:bg-stone-200/70 text-stone-600 cursor-pointer"
+              >
+                <XIcon className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-3 text-xs pb-[max(env(safe-area-inset-bottom),1rem)]">
+              <div className="flex items-center justify-between bg-stone-50 px-3 py-2 rounded-xl border border-stone-200">
+                <span className="font-bold text-stone-600">Current Status</span>
+                <span className="font-black uppercase text-stone-900">{inspectedMessage.status}</span>
+              </div>
+
+              <div className="space-y-1.5 bg-stone-50 p-3 rounded-xl border border-stone-200 font-mono text-[11px]">
+                {inspectedMessage.templateName && (
+                  <div className="flex justify-between gap-2">
+                    <span className="text-stone-500">Template:</span>
+                    <span className="font-bold text-stone-900">{inspectedMessage.templateName}</span>
+                  </div>
+                )}
+                <div className="flex justify-between gap-2">
+                  <span className="text-stone-500">Sent At:</span>
+                  <span>{inspectedMessage.sentAt ? new Date(inspectedMessage.sentAt).toLocaleString('en-IN') : '—'}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-stone-500">Delivered At:</span>
+                  <span>{inspectedMessage.deliveredAt ? new Date(inspectedMessage.deliveredAt).toLocaleString('en-IN') : '—'}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-stone-500">Read At:</span>
+                  <span className="text-sky-700 font-bold">
+                    {inspectedMessage.readAt ? new Date(inspectedMessage.readAt).toLocaleString('en-IN') : '—'}
+                  </span>
+                </div>
+                {inspectedMessage.failedAt && (
+                  <div className="flex justify-between gap-2 text-rose-700">
+                    <span>Failed At:</span>
+                    <span>{new Date(inspectedMessage.failedAt).toLocaleString('en-IN')}</span>
+                  </div>
+                )}
+                {inspectedMessage.providerMessageId && (
+                  <div className="pt-1 border-t border-stone-200 break-all text-[10px] text-stone-500">
+                    <strong className="text-stone-700">Meta WAMID:</strong> {inspectedMessage.providerMessageId}
+                  </div>
+                )}
+              </div>
+
+              {(inspectedMessage.providerErrorCode || inspectedMessage.providerErrorMessage) && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 space-y-1">
+                  <span className="text-[10px] font-extrabold uppercase text-rose-700 block">
+                    Meta Error {inspectedMessage.providerErrorCode ? `#${inspectedMessage.providerErrorCode}` : ''}
+                  </span>
+                  <p className="text-xs font-medium">{inspectedMessage.providerErrorMessage}</p>
+                </div>
+              )}
+
+              {inspectedMessage.status === 'FAILED' && !inspectedMessage._id.startsWith('temp-') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const id = inspectedMessage._id;
+                    closeTopLayer(() => setInspectedMessage(null));
+                    retryMessage(id);
+                  }}
+                  className="w-full py-2.5 rounded-xl bg-[#881337] text-white font-bold text-xs cursor-pointer"
+                >
+                  Retry Dispatch Now
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Slide-Over Attendee Dossier Drawer */}
       {selectedConvId && activeConv && (
         <ContactDetailsDrawer
           isOpen={showContactInfo}
-          onClose={() => setShowContactInfo(false)}
+          onClose={() => closeTopLayer(() => setShowContactInfo(false))}
           conversation={activeConv}
           notes={notes}
           eventName={getEventName(activeConv.eventId)}
         />
       )}
 
-      {/* ========================================================================= */}
-      {/* 4. MODALS */}
-      {/* ========================================================================= */}
+      {/* Modals */}
       <NewChatModal
         isOpen={showNewChatModal}
         onClose={() => setShowNewChatModal(false)}
         onOpenPhone={checkOrCreatePhone}
         onSelectConversationId={id => {
           setSelectedConvId(id);
-          setShowMobileChat(true);
+          if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+            setShowMobileChat(true);
+            updateChatQueryParam(id, false, 'chat');
+          }
         }}
       />
 
