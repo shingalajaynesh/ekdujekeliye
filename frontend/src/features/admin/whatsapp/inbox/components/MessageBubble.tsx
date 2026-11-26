@@ -1,5 +1,5 @@
-import React from 'react';
-import { WhatsappThreadMessage } from '@/services/admin/whatsappApi';
+import React, { useEffect, useState } from 'react';
+import { whatsappApi, WhatsappThreadMessage } from '@/services/admin/whatsappApi';
 import {
   CheckIcon,
   CheckCheckIcon,
@@ -7,23 +7,128 @@ import {
   AlertTriangleIcon,
   LockIcon,
   BellIcon,
-  FileTextIcon
+  FileTextIcon,
+  DownloadIcon,
+  MapPinIcon,
+  RefreshCwIcon
 } from '@/components/Icons';
 
 interface MessageBubbleProps {
   message: WhatsappThreadMessage;
   customerName?: string;
+  quotedMessage?: WhatsappThreadMessage | null;
+  onReply?: (message: WhatsappThreadMessage) => void;
+  onRetry?: (messageId: string) => void;
 }
+
+const ProtectedWhatsappMedia: React.FC<{
+  mediaUrl: string;
+  contentType: string;
+  mimeType?: string;
+  caption?: string;
+  isOutbound?: boolean;
+}> = ({ mediaUrl, contentType, mimeType, caption, isOutbound }) => {
+  const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    let createdUrl: string | null = null;
+    const ctrl = new AbortController();
+
+    whatsappApi
+      .fetchProtectedMediaBlobUrl(mediaUrl, ctrl.signal)
+      .then((url) => {
+        if (!active) {
+          URL.revokeObjectURL(url);
+          return;
+        }
+        createdUrl = url;
+        setBlobUrl(url);
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      });
+
+    return () => {
+      active = false;
+      ctrl.abort();
+      if (createdUrl) URL.revokeObjectURL(createdUrl);
+    };
+  }, [mediaUrl]);
+
+  if (failed) {
+    return (
+      <div className={`px-2.5 py-2 rounded-xl text-[11px] border ${
+        isOutbound ? 'bg-white/10 border-rose-300/30 text-rose-100' : 'bg-stone-100 border-stone-200 text-stone-600'
+      }`}>
+        Media preview unavailable ({mimeType || contentType})
+      </div>
+    );
+  }
+
+  if (!blobUrl) {
+    return (
+      <div className={`px-3 py-3 rounded-xl text-[11px] flex items-center gap-2 ${
+        isOutbound ? 'bg-white/10 text-rose-100' : 'bg-stone-100 text-stone-500'
+      }`}>
+        <RefreshCwIcon className="w-3.5 h-3.5 animate-spin" />
+        <span>Loading attachment...</span>
+      </div>
+    );
+  }
+
+  if (contentType === 'image') {
+    return (
+      <a href={blobUrl} target="_blank" rel="noreferrer" className="block rounded-xl overflow-hidden border border-black/10 max-w-[260px]">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={blobUrl} alt={caption || 'WhatsApp image attachment'} className="w-full max-h-[280px] object-cover bg-stone-100" />
+      </a>
+    );
+  }
+
+  if (contentType === 'video') {
+    return (
+      <video src={blobUrl} controls className="rounded-xl max-w-[260px] max-h-[260px] bg-black" />
+    );
+  }
+
+  if (contentType === 'audio') {
+    return (
+      <audio src={blobUrl} controls className="max-w-[240px] h-9" />
+    );
+  }
+
+  return (
+    <a
+      href={blobUrl}
+      download={caption || 'whatsapp-document'}
+      className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-bold ${
+        isOutbound ? 'bg-white/15 border-rose-200/30 text-white hover:bg-white/25' : 'bg-stone-100 border-stone-200 text-stone-800 hover:bg-stone-200/70'
+      }`}
+    >
+      <FileTextIcon className="w-4 h-4 shrink-0" />
+      <span className="truncate max-w-[160px]">{caption || 'Download Document'}</span>
+      <DownloadIcon className="w-3.5 h-3.5 shrink-0 ml-auto" />
+    </a>
+  );
+};
 
 export const MessageBubble: React.FC<MessageBubbleProps> = ({
   message,
-  customerName
+  customerName,
+  quotedMessage,
+  onReply,
+  onRetry
 }) => {
   const isInbound = message.direction === 'INBOUND';
   const isAutomation =
     message.executionSource !== 'ADMIN_REPLY' &&
     message.executionSource !== 'INBOUND_WEBHOOK' &&
+    message.executionSource !== 'MANUAL_ADMIN' &&
     Boolean(message.templateName);
+  const isManualTemplate =
+    message.executionSource === 'MANUAL_ADMIN' && Boolean(message.templateName);
   const isInternalNote = message.isInternalNote;
 
   const formatMessageTime = (iso?: string) => {
@@ -56,7 +161,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
     }
     if (message.status === 'FAILED') {
       return (
-        <span className="flex items-center text-red-300" title="Failed to deliver">
+        <span className="flex items-center text-red-300" title={message.providerErrorMessage || 'Failed to deliver'}>
           <AlertTriangleIcon className="w-3.5 h-3.5" />
         </span>
       );
@@ -68,15 +173,65 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
     );
   };
 
+  const renderQuotedSnippet = (outbound: boolean) => {
+    if (!quotedMessage && !message.replyToMessageId) return null;
+    return (
+      <div
+        className={`mb-1.5 px-2.5 py-1.5 rounded-lg border-l-4 text-[11px] ${
+          outbound
+            ? 'bg-black/20 border-rose-300 text-rose-100'
+            : 'bg-stone-100 border-[#881337] text-stone-700'
+        }`}
+      >
+        <span className="font-extrabold text-[10px] block opacity-85">
+          {quotedMessage ? (quotedMessage.direction === 'INBOUND' ? (customerName || 'Attendee') : (quotedMessage.sentByAdminName || 'Staff')) : 'Replied message'}
+        </span>
+        <p className="truncate text-[10px] opacity-90">
+          {quotedMessage?.content || 'Original WhatsApp message'}
+        </p>
+      </div>
+    );
+  };
+
+  const renderMediaAttachment = (outbound: boolean) => {
+    if (message.contentType === 'location' && message.mediaUrl) {
+      return (
+        <a
+          href={message.mediaUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-bold hover:bg-emerald-100 my-1"
+        >
+          <MapPinIcon className="w-3.5 h-3.5 text-emerald-700" />
+          <span>Open Location in Maps</span>
+        </a>
+      );
+    }
+    if (message.mediaUrl && ['image', 'video', 'audio', 'document'].includes(message.contentType)) {
+      return (
+        <div className="my-1">
+          <ProtectedWhatsappMedia
+            mediaUrl={message.mediaUrl}
+            contentType={message.contentType}
+            mimeType={message.mediaMimeType}
+            caption={message.mediaCaption || message.content}
+            isOutbound={outbound}
+          />
+        </div>
+      );
+    }
+    return null;
+  };
+
   // 1. Internal Staff Note
   if (isInternalNote) {
     return (
       <div className="flex justify-center my-2 select-none w-full">
         <div className="max-w-md w-full bg-amber-50/95 border border-amber-200 rounded-2xl p-3 text-xs shadow-2xs space-y-1">
-          <div className="flex items-center justify-between text-[10px] font-extrabold text-amber-900 uppercase">
+          <div className="flex items-center justify-between text-[10px] font-extrabold text-amber-900 uppercase gap-2">
             <span className="flex items-center gap-1">
               <LockIcon className="w-3 h-3 text-amber-700" />
-              <span>Internal Staff Note</span>
+              <span>Internal Staff Note &bull; {message.sentByAdminName || 'Staff'}</span>
             </span>
             <span className="text-amber-700 font-mono">
               {formatMessageTime(message.createdAt)}
@@ -90,7 +245,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
     );
   }
 
-  // 2. Lifecycle Automation / Template Card (Structured Notification - NO AI SLOP)
+  // 2. Lifecycle Automation / Template Card
   if (isAutomation) {
     return (
       <div className="flex justify-center my-2 select-none w-full">
@@ -101,8 +256,10 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
               <span className="truncate">
                 {message.messageType === 'payment_confirmation'
                   ? 'Confirmed Pass Delivery'
+                  : message.messageType === 'invitation'
+                  ? 'Personalized Invitation'
                   : message.messageType === 'reminder'
-                  ? 'Seminar Reminder'
+                  ? 'Pass Reminder'
                   : message.messageType === 'marketing_broadcast'
                   ? 'Broadcast Invitation'
                   : 'WhatsApp Notification'}
@@ -119,7 +276,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
 
           <div className="flex items-center justify-between pt-1 border-t border-stone-100 text-[10px] text-stone-500 font-mono">
             <span>{formatMessageTime(message.sentAt || message.createdAt)}</span>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1.5">
               <span className={`font-semibold uppercase text-[9px] ${
                 message.status === 'READ'
                   ? 'text-sky-600'
@@ -131,8 +288,22 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
               }`}>
                 {message.status}
               </span>
+              {message.status === 'FAILED' && onRetry && (
+                <button
+                  type="button"
+                  onClick={() => onRetry(message._id)}
+                  className="px-1.5 py-0.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded font-bold text-[9px] cursor-pointer"
+                >
+                  Retry
+                </button>
+              )}
             </div>
           </div>
+          {message.status === 'FAILED' && message.providerErrorMessage && (
+            <p className="text-[10px] text-rose-700 bg-rose-50 px-2 py-1 rounded-lg font-medium">
+              {message.providerErrorMessage}
+            </p>
+          )}
         </div>
       </div>
     );
@@ -141,34 +312,91 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
   // 3. Inbound Attendee Message (Left Aligned Crisp White Bubble)
   if (isInbound) {
     return (
-      <div className="flex items-start gap-2 max-w-[88%] sm:max-w-[75%] my-1.5 mr-auto min-w-0">
+      <div className="group flex items-end gap-1.5 max-w-[90%] sm:max-w-[75%] my-1.5 mr-auto min-w-0">
         <div className="bg-white p-3 sm:p-3.5 rounded-2xl rounded-tl-xs shadow-2xs border border-stone-200/90 space-y-1 min-w-0 max-w-full">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[10px] font-black text-[#881337] block">
               {customerName || 'Attendee'}
             </span>
           </div>
-          <p className="text-xs text-stone-900 whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-relaxed font-medium">
-            {message.content}
-          </p>
+          {renderQuotedSnippet(false)}
+          {renderMediaAttachment(false)}
+          {message.content && message.contentType !== 'location' && (
+            <p className="text-xs sm:text-[13px] text-stone-900 whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-relaxed font-medium">
+              {message.content}
+            </p>
+          )}
           <span className="text-[9px] text-stone-400 block text-right font-mono mt-0.5">
             {formatMessageTime(message.receivedAt || message.createdAt)}
           </span>
         </div>
+        {onReply && (
+          <button
+            type="button"
+            onClick={() => onReply(message)}
+            className="opacity-70 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity p-1.5 rounded-full bg-white/80 hover:bg-white border border-stone-200 text-stone-500 hover:text-[#881337] cursor-pointer flex-shrink-0"
+            title="Quote & Reply"
+            aria-label="Reply to this message"
+          >
+            <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="9 17 4 12 9 7" />
+              <path d="M20 18v-2a4 4 0 0 0-4-4H4" />
+            </svg>
+          </button>
+        )}
       </div>
     );
   }
 
-  // 4. Outbound Operator Reply (Right Aligned Deep Maroon Bubble)
+  // 4. Outbound Operator Reply or Manual Template (Right Aligned Deep Maroon Bubble)
   return (
-    <div className="flex items-start justify-end gap-2 max-w-[88%] sm:max-w-[75%] my-1.5 ml-auto min-w-0">
+    <div className="group flex items-end justify-end gap-1.5 max-w-[90%] sm:max-w-[75%] my-1.5 ml-auto min-w-0">
+      {onReply && (
+        <button
+          type="button"
+          onClick={() => onReply(message)}
+          className="opacity-70 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity p-1.5 rounded-full bg-white/80 hover:bg-white border border-stone-200 text-stone-500 hover:text-[#881337] cursor-pointer flex-shrink-0"
+          title="Quote & Reply"
+          aria-label="Reply to this message"
+        >
+          <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="9 17 4 12 9 7" />
+            <path d="M20 18v-2a4 4 0 0 0-4-4H4" />
+          </svg>
+        </button>
+      )}
       <div className="bg-[#881337] text-white p-3 sm:p-3.5 rounded-2xl rounded-tr-xs shadow-xs space-y-1 min-w-0 max-w-full">
-        <span className="text-[10px] font-extrabold text-rose-200 block">
-          {message.sentByAdminName || 'Staff Support'}
-        </span>
-        <p className="text-xs whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-relaxed text-white font-medium">
-          {message.content}
-        </p>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[10px] font-extrabold text-rose-200 block truncate">
+            {message.sentByAdminName || 'Staff Support'}
+          </span>
+          {isManualTemplate && (
+            <span className="text-[9px] font-mono bg-white/15 px-1.5 py-0.2 rounded text-rose-100">
+              Template
+            </span>
+          )}
+        </div>
+        {renderQuotedSnippet(true)}
+        {renderMediaAttachment(true)}
+        {message.content && (
+          <p className="text-xs sm:text-[13px] whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-relaxed text-white font-medium">
+            {message.content}
+          </p>
+        )}
+        {message.status === 'FAILED' && (
+          <div className="mt-1 pt-1 border-t border-rose-300/30 flex items-center justify-between gap-2 text-[10px] text-rose-100">
+            <span className="truncate">{message.providerErrorMessage || 'Delivery failed'}</span>
+            {onRetry && !message._id.startsWith('temp-') && (
+              <button
+                type="button"
+                onClick={() => onRetry(message._id)}
+                className="px-2 py-0.5 rounded bg-white text-[#881337] font-bold text-[10px] shrink-0 cursor-pointer"
+              >
+                Retry
+              </button>
+            )}
+          </div>
+        )}
         <div className="flex items-center justify-end gap-1 text-[9px] text-rose-200/80 font-mono mt-0.5">
           <span>{formatMessageTime(message.sentAt || message.createdAt)}</span>
           <span className="ml-1">{renderDeliveryStatus()}</span>

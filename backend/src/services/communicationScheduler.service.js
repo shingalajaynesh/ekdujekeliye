@@ -74,19 +74,19 @@ export class CommunicationSchedulerService {
     return {
       eventStartAt,
       eventEndAt,
-      passReminder48hSendAt: new Date(eventStartAt.getTime() - 48 * 60 * 60 * 1000),
-      invitation24hSendAt: new Date(eventStartAt.getTime() - 24 * 60 * 60 * 1000),
-      // Backwards compatible aliases
-      invitationSendAt: new Date(eventStartAt.getTime() - 24 * 60 * 60 * 1000),
-      reminderSendAt: new Date(eventStartAt.getTime() - 48 * 60 * 60 * 1000),
-      // Post-Event combined memories & feedback: 12:00 AM (midnight IST) on the day following the event
+      invitation48hSendAt: new Date(eventStartAt.getTime() - 48 * 60 * 60 * 1000),
+      passReminder24hSendAt: new Date(eventStartAt.getTime() - 24 * 60 * 60 * 1000),
+      // Canonical aliases aligned to T-48h invitation & T-24h pass reminder
+      invitationSendAt: new Date(eventStartAt.getTime() - 48 * 60 * 60 * 1000),
+      reminderSendAt: new Date(eventStartAt.getTime() - 24 * 60 * 60 * 1000),
+      // Post-Event combined memories & feedback: 10:00 AM IST on the day following the event (allows morning gate sync + gallery upload)
       feedbackSendAt: (() => {
         const iso = parseDateToISO(date);
         if (iso && iso.includes('-')) {
           const parts = iso.split('-').map(Number);
           if (parts.length === 3) {
             const [year, month, day] = parts;
-            return new Date(Date.UTC(year, month - 1, day + 1, 0, 0, 0) - (5.5 * 60 * 60 * 1000));
+            return new Date(Date.UTC(year, month - 1, day + 1, 10, 0, 0) - (5.5 * 60 * 60 * 1000));
           }
         }
         return new Date(eventEndAt.getTime());
@@ -136,7 +136,7 @@ export class CommunicationSchedulerService {
       return { success: false, reason: 'EVENT_DATE_TBD' };
     }
 
-    const { eventStartAt, passReminder48hSendAt, invitation24hSendAt } = schedules;
+    const { eventStartAt, invitation48hSendAt, passReminder24hSendAt } = schedules;
     const inquiryId = registration.inquiryId;
     const phone = registration.phoneNumber;
     const customerName = `${registration.husbandName || ''} & ${registration.wifeName || ''}`.trim() || 'Respected Couple';
@@ -180,7 +180,7 @@ export class CommunicationSchedulerService {
     const remainingMs = eventStartAt.getTime() - now.getTime();
     const remainingMinutes = remainingMs / (60 * 1000);
 
-    let skipped48hReminder = false;
+    let skipped24hReminder = false;
     let isLateInvitationCatchUp = false;
     let skippedInvitationReason = null;
 
@@ -191,61 +191,20 @@ export class CommunicationSchedulerService {
         schedules,
         skipped: true,
         reason: 'EVENT_STARTED',
+        skipped24hReminder: true,
         skipped48hReminder: true,
         isLateInvitationCatchUp: false,
         skippedInvitationReason: 'EVENT_STARTED'
       };
     }
 
-    // 1. Milestone: 48h Pass Reminder (Only if > 48h before event and enabled)
-    if (event.passReminderEnabled !== false && passReminder48hSendAt > now) {
-      const remIdempotencyKey = `REMINDER_48H:${event.id || event.slug}:${registration._id}`;
-
-      results.passReminder = await WhatsappMessage.findOneAndUpdate(
-        { idempotencyKey: remIdempotencyKey },
-        {
-          $setOnInsert: {
-            messageId: `WA-SCH-${crypto.randomBytes(8).toString('hex')}`,
-            eventId: event.id || event.slug,
-            registrationId: registration._id,
-            inquiryId,
-            recipientPhone: normalizePhoneNumber(phone),
-            recipientMasked: maskPhoneNumber(phone),
-            templateName: 'edkl_event_pass_reminder_v2',
-            templateLanguage: 'en_US',
-            templateCategory: 'UTILITY',
-            messageType: 'reminder',
-            trigger: 'scheduled_48h_pass_reminder',
-            executionSource,
-            providerMode: env.WHATSAPP_MODE === 'test' ? 'MOCK' : 'META',
-            idempotencyKey: remIdempotencyKey,
-            status: WHATSAPP_MESSAGE_STATUSES.QUEUED,
-            scheduledFor: passReminder48hSendAt,
-            templateParameters: {
-              customerName,
-              eventName,
-              eventDate,
-              eventTime,
-              venue,
-              registrationId: inquiryId,
-              inquiryId
-            }
-          }
-        },
-        { upsert: true, returnDocument: 'after' }
-      );
-    } else {
-      skipped48hReminder = true;
-      console.log(`[CommunicationScheduler] 48h pass reminder skipped for ${inquiryId}: 48H_WINDOW_EXPIRED (remaining: ${Math.round(remainingMinutes)} mins)`);
-    }
-
-    // 2. Milestone: 24h Personalized Invitation with IMAGE Header (or Catch-Up)
+    // 1. Milestone: 48h Personalized Invitation with IMAGE Header (or Catch-Up up to T-2h)
     const isInvitationDisabled = event.personalizedInvitationEnabled === false;
     if (!isInvitationDisabled) {
       const invitationVersion = registration.invitationVersion || 1;
-      const invIdempotencyKey = `INVITATION_24H:${event.id || event.slug}:${registration._id}:v${invitationVersion}`;
+      const invIdempotencyKey = `INVITATION_48H:${event.id || event.slug}:${registration._id}:v${invitationVersion}`;
 
-      // Check if registration already has an active invitation to enforce max 1 logical invitation
+      // Check if registration already has an active invitation (including prior 24h key) to enforce max 1 logical invitation
       const existingActiveInv = await WhatsappMessage.findOne({
         inquiryId,
         messageType: 'invitation',
@@ -254,31 +213,30 @@ export class CommunicationSchedulerService {
 
       if (!existingActiveInv) {
         let scheduledFor = null;
-        let trigger = 'scheduled_24h_invitation';
+        let trigger = 'scheduled_48h_invitation';
 
-        if (invitation24hSendAt > now) {
-          // Case A & B: Paid > 24h before event -> Scheduled for normal T-24h
-          scheduledFor = invitation24hSendAt;
-          trigger = 'scheduled_24h_invitation';
+        if (invitation48hSendAt > now) {
+          // Case A: Paid > 48h before event -> Scheduled for normal T-48h
+          scheduledFor = invitation48hSendAt;
+          trigger = 'scheduled_48h_invitation';
           isLateInvitationCatchUp = false;
         } else if (remainingMinutes >= 120) {
-          // Case C & D: Paid between 2h and 24h before event (including Event Day)
-          // -> Send as CATCH-UP after a 10-minute cooldown
+          // Case B: Paid between 2h and 48h before event -> Send as CATCH-UP after cooldown
           const cooldownMins = event.lateInvitationCooldownMinutes !== undefined ? event.lateInvitationCooldownMinutes : 10;
           scheduledFor = new Date(now.getTime() + cooldownMins * 60 * 1000);
-          trigger = 'invitation_24h_catchup';
+          trigger = 'invitation_48h_catchup';
           isLateInvitationCatchUp = true;
-          console.log(`[CommunicationScheduler] Scheduling 24h invitation catch-up for ${inquiryId} at ${scheduledFor.toISOString()}`);
+          console.log(`[CommunicationScheduler] Scheduling 48h invitation catch-up for ${inquiryId} at ${scheduledFor.toISOString()}`);
         } else {
-          // Case E & F: Paid < 2 hours before event -> Skip to avoid spamming customer
+          // Case C: Paid < 2 hours before event -> Skip to avoid spamming customer
           skippedInvitationReason = 'TOO_CLOSE_TO_EVENT';
           console.log(`[CommunicationScheduler] Skipping personalized invitation for ${inquiryId}: TOO_CLOSE_TO_EVENT (${Math.round(remainingMinutes)}m remaining)`);
         }
 
         if (scheduledFor) {
-          // Resolve rendered couple invitation card or fallback photo
+          // Resolve rendered couple invitation card (skipped during bulk dashboard reconcile so worker renders non-blocking)
           let coupleCardUrl = registration.invitationCardUrl;
-          if (!coupleCardUrl) {
+          if (!coupleCardUrl && !opts.deferCardRender) {
             try {
               const cardRes = await invitationCardService.ensureInvitationCardImage(registration, event);
               coupleCardUrl = cardRes?.cardUrl;
@@ -330,7 +288,56 @@ export class CommunicationSchedulerService {
       }
     } else {
       skippedInvitationReason = 'DISABLED_FOR_EVENT';
-      console.log(`[CommunicationScheduler] Skipping 24h invitation for ${inquiryId}: DISABLED_FOR_EVENT`);
+      console.log(`[CommunicationScheduler] Skipping 48h invitation for ${inquiryId}: DISABLED_FOR_EVENT`);
+    }
+
+    // 2. Milestone: 24h Pass Reminder (Only if > 24h before event and enabled)
+    if (event.passReminderEnabled !== false && passReminder24hSendAt > now) {
+      const remIdempotencyKey = `REMINDER_24H:${event.id || event.slug}:${registration._id}`;
+      const existingActiveRem = await WhatsappMessage.findOne({
+        inquiryId,
+        messageType: 'reminder',
+        status: { $in: ['QUEUED', 'SENDING', 'SENT', 'DELIVERED', 'READ'] }
+      }).select('_id').lean();
+
+      if (!existingActiveRem) {
+        results.passReminder = await WhatsappMessage.findOneAndUpdate(
+          { idempotencyKey: remIdempotencyKey },
+          {
+            $setOnInsert: {
+              messageId: `WA-SCH-${crypto.randomBytes(8).toString('hex')}`,
+              eventId: event.id || event.slug,
+              registrationId: registration._id,
+              inquiryId,
+              recipientPhone: normalizePhoneNumber(phone),
+              recipientMasked: maskPhoneNumber(phone),
+              templateName: 'edkl_event_pass_reminder_24h_v1',
+              templateLanguage: 'en_US',
+              templateCategory: 'UTILITY',
+              messageType: 'reminder',
+              trigger: 'scheduled_24h_pass_reminder',
+              executionSource,
+              providerMode: env.WHATSAPP_MODE === 'test' ? 'MOCK' : 'META',
+              idempotencyKey: remIdempotencyKey,
+              status: WHATSAPP_MESSAGE_STATUSES.QUEUED,
+              scheduledFor: passReminder24hSendAt,
+              templateParameters: {
+                customerName,
+                eventName,
+                eventDate,
+                eventTime,
+                venue,
+                registrationId: inquiryId,
+                inquiryId
+              }
+            }
+          },
+          { upsert: true, returnDocument: 'after' }
+        );
+      }
+    } else {
+      skipped24hReminder = true;
+      console.log(`[CommunicationScheduler] 24h pass reminder skipped for ${inquiryId}: 24H_WINDOW_EXPIRED (remaining: ${Math.round(remainingMinutes)} mins)`);
     }
 
     // 3. Milestone: Post-Event Combined Memories + Feedback (edkl_post_event_memories_feedback_v1)
@@ -381,7 +388,8 @@ export class CommunicationSchedulerService {
       success: true,
       schedules,
       results,
-      skipped48hReminder,
+      skipped24hReminder,
+      skipped48hReminder: skipped24hReminder,
       isLateInvitationCatchUp,
       skippedInvitationReason
     };
@@ -683,7 +691,7 @@ export class CommunicationSchedulerService {
       // Revalidate: Lead time remaining for invitation catch-up (< 2 hours remaining -> TOO_CLOSE_TO_EVENT)
       if (job.messageType === 'invitation' && eventStartAt) {
         const leadMins = (eventStartAt.getTime() - currentNow.getTime()) / (60 * 1000);
-        if (leadMins < 120 && job.trigger === 'invitation_24h_catchup') {
+        if (leadMins < 120 && (job.trigger === 'invitation_48h_catchup' || job.trigger === 'invitation_24h_catchup')) {
           job.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
           job.lastErrorMessage = 'TOO_CLOSE_TO_EVENT';
           await job.save();
@@ -816,12 +824,12 @@ export class CommunicationSchedulerService {
           await job.save();
         }
 
-        // Throttle 800ms between messages to respect Meta Cloud API rate limits
+        // Throttle 300ms between messages to respect Meta Cloud API rate limits without stalling 60s ticks
         if (sendResult && (sendResult.code === '131048' || sendResult.code === '131056' || (sendResult.error && sendResult.error.includes('Spam')))) {
           console.warn('[CommunicationScheduler] Spam rate limit detected from Meta. Pausing scheduled processing to protect phone rating.');
           break;
         }
-        await new Promise(r => setTimeout(r, 800));
+        await new Promise(r => setTimeout(r, 300));
       } catch (err) {
         summary.failed++;
         job.status = WHATSAPP_MESSAGE_STATUSES.FAILED;
@@ -1020,12 +1028,23 @@ export class CommunicationSchedulerService {
           status: { $in: ['QUEUED', 'SENDING', 'SENT', 'DELIVERED', 'READ'] }
         }).select('trigger messageType').lean();
 
-        const has48h = activeMsgs.some(m => m.trigger === 'scheduled_48h_pass_reminder' || m.messageType === 'reminder');
-        const has24h = activeMsgs.some(m => m.trigger === 'scheduled_24h_invitation' || m.trigger === 'vip_invitation_pass' || m.messageType === 'invitation');
+        const hasInv = activeMsgs.some(m =>
+          m.trigger === 'scheduled_48h_invitation' ||
+          m.trigger === 'invitation_48h_catchup' ||
+          m.trigger === 'scheduled_24h_invitation' ||
+          m.trigger === 'invitation_24h_catchup' ||
+          m.trigger === 'vip_invitation_pass' ||
+          m.messageType === 'invitation'
+        );
+        const hasRem = activeMsgs.some(m =>
+          m.trigger === 'scheduled_24h_pass_reminder' ||
+          m.trigger === 'scheduled_48h_pass_reminder' ||
+          m.messageType === 'reminder'
+        );
         const hasPost = activeMsgs.some(m => m.trigger === 'post_event_memories_feedback' || m.messageType === 'post_event');
 
-        if (!has48h || !has24h || !hasPost) {
-          await this.scheduleRegistrationLifecycle(reg, event);
+        if (!hasInv || !hasRem || !hasPost) {
+          await this.scheduleRegistrationLifecycle(reg, event, { deferCardRender: true });
           healedCount++;
         }
       }

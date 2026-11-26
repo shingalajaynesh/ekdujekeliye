@@ -240,7 +240,50 @@ export const CORE_TEMPLATES = {
   // CORE LIFECYCLE V2 TEMPLATES (Mixed Gujarati + English & Evergreen Invitation)
   // =========================================================================
 
-  // Core 3: 48-Hour Pass / Event Reminder (Mixed Gujarati + English)
+  // Core 3a: 24-Hour Pass / Event Reminder (Mixed Gujarati + English)
+  edkl_event_pass_reminder_24h_v1: {
+    key: 'edkl_event_pass_reminder_24h_v1',
+    metaName: 'edkl_event_pass_reminder_24h_v1',
+    category: 'UTILITY',
+    section: 'CORE',
+    language: 'en_US',
+    purpose: '24-hour event reminder with digital pass check-in link (Mixed Gujarati + English)',
+    trigger: 'scheduled_24h_pass_reminder',
+    bodyVariables: ['customerName', 'eventName', 'eventDate', 'eventTime', 'venue', 'registrationId'],
+    buttonVariables: ['inquiryId'],
+    requiredVariables: ['customerName', 'eventName', 'eventDate', 'eventTime', 'venue', 'registrationId', 'inquiryId'],
+    components: [
+      {
+        type: 'BODY',
+        text: 'નમસ્તે {{1}},\n\n{{2}} માટે હવે માત્ર 24 કલાક બાકી છે.\n(Your Ek Duje Ke Liye event is coming up in 24 hours.)\n\nતારીખ (Date): {{3}}\nસમય (Time): {{4}}\nસ્થળ (Venue): {{5}}\nRegistration ID: {{6}}\n\nકૃપા કરીને તમારો Digital QR Pass તૈયાર રાખશો.\n(Please keep your Digital QR Pass ready for entry.)\n\nઆભાર,\nએક દુજે કે લિયે\nEk Duje Ke Liye',
+        example: {
+          body_text: [
+            [
+              'Jaynesh & Pooja',
+              'Ek Duje Ke Liye Seminar',
+              '07-09-2026',
+              '8:30 PM',
+              'Sardar Patel Smruti Bhavan, Surat',
+              'EK06-02'
+            ]
+          ]
+        }
+      },
+      {
+        type: 'BUTTONS',
+        buttons: [
+          {
+            type: 'URL',
+            text: 'View Digital Pass',
+            url: 'https://www.ekdujekeliye.in/pass/{{1}}',
+            example: ['EK06-02']
+          }
+        ]
+      }
+    ]
+  },
+
+  // Core 3b: Legacy 48-Hour Pass / Event Reminder (Mixed Gujarati + English)
   edkl_event_pass_reminder_v2: {
     key: 'edkl_event_pass_reminder_v2',
     metaName: 'edkl_event_pass_reminder_v2',
@@ -340,8 +383,8 @@ export const CORE_TEMPLATES = {
     category: 'UTILITY',
     section: 'CORE',
     language: 'en_US',
-    purpose: '24-hour & late-registration catch-up invitation with rendered IMAGE header card',
-    trigger: 'scheduled_24h_invitation',
+    purpose: '48-hour & late-registration catch-up invitation with rendered IMAGE header card',
+    trigger: 'scheduled_48h_invitation',
     headerType: 'IMAGE',
     bodyVariables: ['customerName', 'eventName', 'eventDate', 'eventTime', 'venue', 'registrationId'],
     buttonVariables: ['inquiryId'],
@@ -920,7 +963,13 @@ export function validateTemplateVariables(templateKey, providedVariables = {}) {
   }
 
   // Auto-fill smart aliases for reminder, pass delivery & invitation
-  if (templateKey === 'edkl_event_pass_reminder_v2' || templateKey === 'edkl_48h_pass_reminder_v3' || templateKey === 'edkl_personal_invitation_24h_v2' || templateKey === 'edkl_payment_confirmed_pass_v1') {
+  if (
+    templateKey === 'edkl_event_pass_reminder_24h_v1' ||
+    templateKey === 'edkl_event_pass_reminder_v2' ||
+    templateKey === 'edkl_48h_pass_reminder_v3' ||
+    templateKey === 'edkl_personal_invitation_24h_v2' ||
+    templateKey === 'edkl_payment_confirmed_pass_v1'
+  ) {
     if (!providedVariables.inquiryId && providedVariables.registrationId) {
       providedVariables.inquiryId = providedVariables.registrationId;
     }

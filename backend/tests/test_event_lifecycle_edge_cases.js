@@ -59,9 +59,9 @@ async function runEdgeCaseTests() {
 
   try {
     // -------------------------------------------------------------
-    // SETUP BASE EVENT: 2026-09-30 20:30:00 (8:30 PM IST)
+    // SETUP BASE EVENT: Dynamic future date (+10 days) 8:30 PM IST
     // -------------------------------------------------------------
-    const eventDateStr = '2026-09-30';
+    const eventDateStr = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
     const eventTimeStr = '8:30 PM';
     const eventStartAt = communicationSchedulerService.parseEventDateTime(eventDateStr, eventTimeStr);
     const eventId = `prog-${prefix}`;
@@ -132,7 +132,7 @@ async function runEdgeCaseTests() {
 
     // =============================================================
     // TEST A: Customer pays > 48h before event
-    // Expected: 48h Pass Reminder + 24h Invitation scheduled normally
+    // Expected: 48h Invitation + 24h Pass Reminder scheduled normally
     // =============================================================
     console.log('\n--- Running Test A: Paid > 48h before event ---');
     const inqA = `${prefix}-A`;
@@ -147,19 +147,16 @@ async function runEdgeCaseTests() {
     });
 
     const msgsA = await WhatsappMessage.find({ inquiryId: inqA });
-    const has48hA = msgsA.some(m => m.messageType === 'reminder');
-    const has24hA = msgsA.some(m => m.messageType === 'invitation');
+    const has24hRemA = msgsA.some(m => m.messageType === 'reminder');
+    const has48hInvA = msgsA.some(m => m.messageType === 'invitation');
 
-    assert(resA.skipped48hReminder === false && has48hA, 'Test A: 48h Pass Reminder scheduled');
-    assert(has24hA, 'Test A: 24h Invitation scheduled');
-    assert(resA.isLateInvitationCatchUp === false, 'Test A: Not a late catchup (scheduled at T-24h)');
+    assert(resA.skipped24hReminder === false && has24hRemA, 'Test A: 24h Pass Reminder scheduled');
+    assert(has48hInvA, 'Test A: 48h Invitation scheduled');
+    assert(resA.isLateInvitationCatchUp === false, 'Test A: Not a late catchup (scheduled at T-48h)');
 
     // =============================================================
     // TEST B: Customer pays 30h before event (between 24h and 48h)
-    // Expected: 48h skipped (48H_WINDOW_EXPIRED) + 24h Invitation scheduled at T-24h
-    // =============================================================
-    // TEST B: Customer pays 30h before event (between 24h and 48h)
-    // Expected: 48h skipped (48H_WINDOW_EXPIRED) + 24h Invitation scheduled at T-24h
+    // Expected: 48h Invitation scheduled as Catch-Up + 24h Pass Reminder scheduled at T-24h
     // =============================================================
     console.log('\n--- Running Test B: Paid 30h before event ---');
     const inqB = `${prefix}-B`;
@@ -174,16 +171,16 @@ async function runEdgeCaseTests() {
     });
 
     const msgsB = await WhatsappMessage.find({ inquiryId: inqB });
-    const has48hB = msgsB.some(m => m.messageType === 'reminder');
-    const has24hB = msgsB.some(m => m.messageType === 'invitation');
+    const has24hRemB = msgsB.some(m => m.messageType === 'reminder');
+    const has48hInvB = msgsB.some(m => m.messageType === 'invitation');
 
-    assert(resB.skipped48hReminder === true && !has48hB, 'Test B: 48h Pass Reminder skipped (48H_WINDOW_EXPIRED)');
-    assert(has24hB, 'Test B: 24h Invitation scheduled normally at T-24h');
-    assert(resB.isLateInvitationCatchUp === false, 'Test B: 24h Invitation is not catchup since >24h remain');
+    assert(resB.skipped24hReminder === false && has24hRemB, 'Test B: 24h Pass Reminder scheduled normally at T-24h');
+    assert(has48hInvB, 'Test B: Invitation scheduled');
+    assert(resB.isLateInvitationCatchUp === true, 'Test B: Invitation is catchup since <48h remain');
 
     // =============================================================
     // TEST C: Customer pays 18h before event (<24h, >2h)
-    // Expected: 48h skipped + 24h Invitation scheduled as Catch-Up after 10m cooldown
+    // Expected: 24h Pass Reminder skipped + Invitation scheduled as Catch-Up after 10m cooldown
     // =============================================================
     console.log('\n--- Running Test C: Paid 18h before event ---');
     const inqC = `${prefix}-C`;
@@ -198,11 +195,11 @@ async function runEdgeCaseTests() {
     });
 
     const msgsC = await WhatsappMessage.find({ inquiryId: inqC });
-    const has48hC = msgsC.some(m => m.messageType === 'reminder');
+    const has24hRemC = msgsC.some(m => m.messageType === 'reminder');
     const invMsgC = msgsC.find(m => m.messageType === 'invitation');
 
-    assert(!has48hC, 'Test C: 48h Pass Reminder skipped');
-    assert(resC.isLateInvitationCatchUp === true && Boolean(invMsgC), 'Test C: 24h Invitation scheduled as Catch-Up');
+    assert(resC.skipped24hReminder === true && !has24hRemC, 'Test C: 24h Pass Reminder skipped');
+    assert(resC.isLateInvitationCatchUp === true && Boolean(invMsgC), 'Test C: Invitation scheduled as Catch-Up');
     const expectedCatchupTime = new Date(payTimeC.getTime() + 10 * 60 * 1000);
     assert(
       invMsgC && Math.abs(new Date(invMsgC.scheduledFor).getTime() - expectedCatchupTime.getTime()) < 5000,
@@ -226,7 +223,7 @@ async function runEdgeCaseTests() {
     });
 
     const msgsD = await WhatsappMessage.find({ inquiryId: inqD });
-    const invMsgD = msgsD.find(m => m.trigger === 'invitation_24h_catchup');
+    const invMsgD = msgsD.find(m => m.trigger === 'invitation_48h_catchup');
 
     assert(resD.isLateInvitationCatchUp === true && Boolean(invMsgD), 'Test D: Catch-Up scheduled 3h before event');
 
@@ -434,11 +431,11 @@ async function runEdgeCaseTests() {
     // TEST K: Event date/time changed -> Recalculate schedule
     // =============================================================
     console.log('\n--- Running Test K: Event date/time recalculation ---');
-    const newDateStr = '2026-10-05';
+    const newDateStr = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
     const newTimeStr = '7:00 PM';
     const newTimes = communicationSchedulerService.calculateScheduleTimes(newDateStr, newTimeStr);
     assert(
-      Boolean(newTimes?.passReminder48hSendAt) && Boolean(newTimes?.invitation24hSendAt),
+      Boolean(newTimes?.invitation48hSendAt) && Boolean(newTimes?.passReminder24hSendAt),
       'Test K: Schedule times recalculated accurately for new date/time'
     );
 
@@ -462,7 +459,8 @@ async function runEdgeCaseTests() {
     // TEST N: Post-event midnight readiness & idempotency
     // =============================================================
     console.log('\n--- Running Test N: Post-event midnight readiness ---');
-    const midnight = calculateEventMidnightIST(eventDateStr);
+    const fixedSepDate = '2026-09-30';
+    const midnight = calculateEventMidnightIST(fixedSepDate);
     assert(Boolean(midnight), 'Test N: Local midnight calculated for event date');
     // Event is 2026-09-30. Next calendar day IST 00:00 is 2026-10-01 00:00:00 IST (2026-09-30T18:30:00.000Z)
     assert(midnight.toISOString() === '2026-09-30T18:30:00.000Z', 'Test N: Exact UTC timestamp matches 00:00 IST');

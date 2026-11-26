@@ -13,9 +13,11 @@ import { Program } from '@/types/event';
 import { MetaTemplate } from '@/types/whatsapp';
 import {
   MessageSquareIcon,
-  RefreshCwIcon
+  RefreshCwIcon,
+  ArrowDownIcon
 } from '@/components/Icons';
 import { formatToDDMMYYYY } from '@/utils/dateFormat';
+import { WhatsappThreadMessage } from '@/services/admin/whatsappApi';
 
 interface WhatsAppInboxContainerProps {
   events: Program[];
@@ -42,13 +44,16 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
     setFilters,
     refresh: refreshConversations,
     syncHistorical,
-    checkOrCreatePhone
+    checkOrCreatePhone,
+    markAllRead
   } = useWhatsAppConversations();
 
   // 2. Active Selection State
   const [selectedConvId, setSelectedConvId] = useState<string | null>(null);
   const [showMobileChat, setShowMobileChat] = useState(false);
   const [showContactInfo, setShowContactInfo] = useState(false);
+  const [replyingTo, setReplyingTo] = useState<WhatsappThreadMessage | null>(null);
+  const [showJumpToLatest, setShowJumpToLatest] = useState(false);
 
   // 3. Modals
   const [showNewChatModal, setShowNewChatModal] = useState(false);
@@ -62,21 +67,71 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
     notes,
     loading: loadingThread,
     sendingReply,
+    sendingMedia,
     sendingTemplate,
     addingNote,
     sendReply,
+    sendMedia,
+    retryMessage,
     sendTemplate,
     addNote,
     toggleStatus,
     refreshThread
   } = useWhatsAppThread(selectedConvId, refreshConversations);
 
+  const chatScrollRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const isNearBottomRef = useRef(true);
+  const prevConvIdRef = useRef<string | null>(null);
+  const prevMsgCountRef = useRef(0);
 
-  // Auto-scroll to bottom on new messages
+  const scrollToBottom = (behavior: ScrollBehavior = 'smooth') => {
+    messagesEndRef.current?.scrollIntoView({ behavior });
+    setShowJumpToLatest(false);
+  };
+
+  // Smart scroll: only jump on chat switch, outbound send, or when already near bottom
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+    const convChanged = prevConvIdRef.current !== selectedConvId;
+    const msgIncreased = messages.length > prevMsgCountRef.current;
+    const latestMsg = messages[messages.length - 1];
+    const lastIsOwn = Boolean(latestMsg && latestMsg.direction === 'OUTBOUND');
+
+    if (convChanged) {
+      isNearBottomRef.current = true;
+      setReplyingTo(null);
+      setTimeout(() => scrollToBottom('auto'), 40);
+    } else if (msgIncreased) {
+      if (isNearBottomRef.current || lastIsOwn) {
+        scrollToBottom('smooth');
+      } else {
+        setShowJumpToLatest(true);
+      }
+    }
+
+    prevConvIdRef.current = selectedConvId;
+    prevMsgCountRef.current = messages.length;
+  }, [selectedConvId, messages]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (showContactInfo) setShowContactInfo(false);
+        else if (showMobileChat) setShowMobileChat(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showContactInfo, showMobileChat]);
+
+  const handleChatScroll = () => {
+    const el = chatScrollRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const nearBottom = distanceFromBottom < 120;
+    isNearBottomRef.current = nearBottom;
+    if (nearBottom) setShowJumpToLatest(false);
+  };
 
   // Handle Chat Selection
   const handleSelectConversation = (conv: any) => {
@@ -84,11 +139,28 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
     setShowMobileChat(true);
   };
 
+  const activeEvent = activeConv?.eventId
+    ? events.find(e => e.id === activeConv.eventId || (e as any)._id === activeConv.eventId) || null
+    : null;
+
   // Helper to resolve event name
   const getEventName = (eventId?: string) => {
     if (!eventId) return undefined;
     const evt = events.find(e => e.id === eventId || (e as any)._id === eventId);
     return evt ? `${evt.name} — ${formatToDDMMYYYY(evt.date) || 'TBA'}` : undefined;
+  };
+
+  const formatDateDivider = (iso?: string) => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    const now = new Date();
+    const sameDay = (a: Date, b: Date) =>
+      a.getDate() === b.getDate() && a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear();
+    if (sameDay(d, now)) return 'Today';
+    const yest = new Date(now);
+    yest.setDate(now.getDate() - 1);
+    if (sameDay(d, yest)) return 'Yesterday';
+    return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
   };
 
   return (
@@ -296,6 +368,7 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
             onNewChatClick={() => setShowNewChatModal(true)}
             onSyncHistorical={syncHistorical}
             onRefresh={refreshConversations}
+            onMarkAllRead={markAllRead}
             unreadTotal={stats.unreadCount}
             openTotal={stats.openCount}
             totalChats={pagination.total}
@@ -307,7 +380,7 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
         {/* ========================================================================= */}
         <div className={`flex-1 flex flex-col bg-[#F0EBE3] relative overflow-hidden min-w-0 ${
           showMobileChat
-            ? 'fixed inset-0 z-50 flex flex-col bg-[#F0EBE3] md:relative md:inset-auto md:z-auto md:flex'
+            ? 'fixed inset-0 h-[100dvh] z-50 flex flex-col bg-[#F0EBE3] md:relative md:inset-auto md:h-auto md:z-auto md:flex'
             : 'hidden md:flex'
         }`}>
           {selectedConvId && activeConv ? (
@@ -322,7 +395,11 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
               />
 
               {/* Messages Canvas */}
-              <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 select-text w-full">
+              <div
+                ref={chatScrollRef}
+                onScroll={handleChatScroll}
+                className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-2.5 select-text w-full relative"
+              >
                 {loadingThread && messages.length === 0 ? (
                   <div className="flex flex-col items-center justify-center h-full text-slate-400 space-y-2">
                     <RefreshCwIcon className="w-5 h-5 animate-spin text-rose-700" />
@@ -339,25 +416,62 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
                     </p>
                   </div>
                 ) : (
-                  messages.map(msg => (
-                    <MessageBubble
-                      key={msg._id}
-                      message={msg}
-                      customerName={activeConv.customerName}
-                    />
-                  ))
+                  messages.map((msg, idx) => {
+                    const prevMsg = idx > 0 ? messages[idx - 1] : null;
+                    const currDay = formatDateDivider(msg.createdAt || msg.sentAt || msg.receivedAt);
+                    const prevDay = prevMsg ? formatDateDivider(prevMsg.createdAt || prevMsg.sentAt || prevMsg.receivedAt) : '';
+                    const quotedMessage = msg.replyToMessageId
+                      ? messages.find(m => m.providerMessageId === msg.replyToMessageId || m._id === msg.replyToMessageId) || null
+                      : null;
+
+                    return (
+                      <React.Fragment key={msg._id}>
+                        {currDay && currDay !== prevDay && (
+                          <div className="flex justify-center my-2 select-none">
+                            <span className="px-3 py-0.5 rounded-full bg-white/85 border border-stone-200 text-[10px] font-bold text-stone-600 shadow-2xs">
+                              {currDay}
+                            </span>
+                          </div>
+                        )}
+                        <MessageBubble
+                          message={msg}
+                          customerName={activeConv.customerName}
+                          quotedMessage={quotedMessage}
+                          onReply={m => setReplyingTo(m)}
+                          onRetry={retryMessage}
+                        />
+                      </React.Fragment>
+                    );
+                  })
                 )}
                 <div ref={messagesEndRef} />
               </div>
+
+              {/* Jump-to-latest Pill when reading older messages */}
+              {showJumpToLatest && (
+                <button
+                  type="button"
+                  onClick={() => scrollToBottom('smooth')}
+                  className="absolute bottom-24 right-4 z-20 px-3 py-1.5 rounded-full bg-[#881337] text-white text-xs font-bold shadow-lg flex items-center gap-1 cursor-pointer animate-bounce"
+                >
+                  <ArrowDownIcon className="w-3.5 h-3.5" />
+                  <span>Latest</span>
+                </button>
+              )}
 
               {/* Composer */}
               <ChatComposer
                 isWindowActive={activeConv.isWindowOpen}
                 onSendReply={sendReply}
+                onSendMedia={sendMedia}
                 onAddNote={addNote}
                 onOpenTemplateModal={() => setShowTemplateModal(true)}
                 sendingReply={sendingReply}
+                sendingMedia={sendingMedia}
                 addingNote={addingNote}
+                activeEvent={activeEvent}
+                replyingTo={replyingTo}
+                onCancelReply={() => setReplyingTo(null)}
               />
             </>
           ) : (

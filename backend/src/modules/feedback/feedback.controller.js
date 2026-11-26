@@ -70,7 +70,12 @@ export async function getFeedbackForm(req, res) {
       feedback = await ensureFeedbackToken(reg.inquiryId, reg.programId, coupleName);
     }
 
-    const event = await eventService.getEventBySlug(feedback.eventId);
+    let event = await eventService.getEventBySlug(feedback.eventId);
+    if (!event && feedback.eventId) {
+      try {
+        event = await getOct25Database().Event.findOne({ $or: [{ id: feedback.eventId }, { slug: feedback.eventId }] }).lean();
+      } catch (_) {}
+    }
 
     return res.json({
       token: feedback.token,
@@ -337,7 +342,7 @@ export async function getAdminFeedbackList(req, res) {
       .limit(limitNum)
       .lean();
 
-    // Enrich feedbacks with registration phone, couplePhoto, attendance
+    // Enrich feedbacks with registration phone, couplePhoto, attendance (primary + Mega Event DB)
     const inquiryIds = feedbacks.map(f => f.inquiryId).filter(Boolean);
     const registrations = await Registration.find({
       inquiryId: { $in: inquiryIds },
@@ -347,6 +352,19 @@ export async function getAdminFeedbackList(req, res) {
     const regMap = new Map();
     for (const r of registrations) {
       regMap.set(r.inquiryId, r);
+    }
+
+    const missingIds = inquiryIds.filter(id => !regMap.has(id));
+    if (missingIds.length > 0) {
+      try {
+        const octRegs = await getOct25Database().Registration.find({
+          inquiryId: { $in: missingIds },
+          isDeleted: { $ne: true }
+        }).select('inquiryId phoneNumber couplePhoto attendance programDate programName husbandName wifeName surname').lean();
+        for (const r of octRegs) {
+          regMap.set(r.inquiryId, r);
+        }
+      } catch (_) {}
     }
 
     const enriched = feedbacks.map(fb => {

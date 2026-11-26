@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import http from 'http';
 import { app } from '../src/app.js';
 import { env } from '../src/config/env.js';
+import { createSessionToken } from '../src/modules/auth/auth.service.js';
 import { WhatsappMessage, WHATSAPP_MESSAGE_STATUSES } from '../src/models/WhatsappMessage.js';
 import { Registration } from '../src/models/Registration.js';
 import { Pass } from '../src/models/Pass.js';
@@ -70,9 +71,10 @@ async function runWorkerTests() {
     assert(resValidCron.status === 200, 'Valid x-cron-secret on /run-worker is ACCEPTED');
 
     // 1e. Human Super Admin route /run-worker-admin
+    const adminToken = createSessionToken({ role: 'SUPER_ADMIN', phone: env.SUPER_ADMIN_PHONE || env.SUPER_ADMIN_PHONES?.[0] || '' }).token;
     const resAdminManual = await fetch(`${baseUrl}/api/whatsapp/run-worker-admin`, {
       method: 'POST',
-      headers: { 'Authorization': `Bearer ${env.SUPER_ADMIN_PASSWORD}` }
+      headers: { 'Authorization': `Bearer ${adminToken}` }
     });
     assert(resAdminManual.status === 200, 'Super Admin session on /run-worker-admin is ACCEPTED');
 
@@ -83,13 +85,14 @@ async function runWorkerTests() {
 
     const testInquiryId = `TEST-CONC-${Date.now().toString().slice(-4)}`;
     const testEventId = `prog-test-conc-${Date.now().toString().slice(-4)}`;
+    const futureConcDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
 
     const testEvent = await Event.create({
       id: testEventId,
       name: 'Concurrency Test Seminar',
       city: 'Surat',
       venue: 'Sardar Smruti Bhavan',
-      date: '2026-09-25',
+      date: futureConcDate,
       time: '8:30 PM',
       capacity: 500,
       price: 1500,

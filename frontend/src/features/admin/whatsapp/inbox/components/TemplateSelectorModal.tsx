@@ -22,6 +22,21 @@ const HUMAN_FRIENDLY_TEMPLATES: Record<string, { title: string; gujarati: string
     gujarati: 'પેમેન્ટ પેન્ડિંગ રીમાઇન્ડર અને લિંક',
     description: 'Sends friendly payment completion link to confirm registration.'
   },
+  edkl_personal_invitation_24h_v2: {
+    title: '48h Personalized Invitation Card',
+    gujarati: 'કપલના નામ-ફોટા સાથે ખાસ આમંત્રણ કાર્ડ',
+    description: 'Sends personalized couple invitation image card 48h before seminar.'
+  },
+  edkl_event_pass_reminder_24h_v1: {
+    title: '24h Digital Pass Reminder',
+    gujarati: 'કાર્યક્રમ પહેલા 24 કલાકનું પાસ રીમાઇન્ડર',
+    description: 'Reminds confirmed couples 24h before event with View Digital Pass link.'
+  },
+  edkl_event_pass_reminder_v2: {
+    title: '48h Pass Reminder (Legacy)',
+    gujarati: 'કાર્યક્રમ પહેલા 48 કલાકનું પાસ રીમાઇન્ડર',
+    description: 'Legacy 48h reminder template with Digital Pass link.'
+  },
   edkl_all_couples_invite_v1: {
     title: 'All Couples Invitation',
     gujarati: 'સામાન્ય કપલ સેમિનાર આમંત્રણ',
@@ -48,11 +63,17 @@ export const TemplateSelectorModal: React.FC<TemplateSelectorModalProps> = ({
 
   if (!isOpen) return null;
 
+  const selectedTemplate = metaTemplates.find(t => t.key === selectedKey);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedKey) return;
-    await onSendTemplate(selectedKey);
-    onClose();
+    try {
+      await onSendTemplate(selectedKey);
+      onClose();
+    } catch {
+      // Keep modal open so staff sees error toast and can pick another template
+    }
   };
 
   return (
@@ -118,6 +139,16 @@ export const TemplateSelectorModal: React.FC<TemplateSelectorModalProps> = ({
               );
             })}
           </div>
+
+          {/* Preview Selected Template Body */}
+          {selectedTemplate?.bodyText && (
+            <div className="p-3 rounded-2xl bg-stone-50 border border-stone-200 text-[11px] text-stone-700 whitespace-pre-wrap leading-relaxed max-h-28 overflow-y-auto">
+              <span className="text-[9px] font-extrabold uppercase tracking-wider text-stone-400 block mb-1">
+                Template Copy Preview ({selectedTemplate.language})
+              </span>
+              {selectedTemplate.bodyText}
+            </div>
+          )}
 
           {/* Actions */}
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-stone-100">

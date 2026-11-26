@@ -99,7 +99,7 @@ async function runTest() {
     // 7. Verify Pass Reminder is ENABLED
     const remJobs = await WhatsappMessage.find({
       inquiryId: testRegId,
-      templateName: { $in: ['edkl_event_pass_reminder_v2', 'edkl_event_reminder_v1'] }
+      templateName: { $in: ['edkl_event_pass_reminder_24h_v1', 'edkl_event_pass_reminder_v2', 'edkl_event_reminder_v1'] }
     });
     assert(remJobs.length > 0, 'Pass reminder must be scheduled');
     console.log(`✓ Verified: Pass Reminder scheduled for ${remJobs[0].scheduledFor}.`);

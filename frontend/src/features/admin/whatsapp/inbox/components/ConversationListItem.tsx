@@ -1,17 +1,20 @@
 import React from 'react';
 import { WhatsappConversationItem } from '@/services/admin/whatsappApi';
 import { WhatsAppAvatar } from './WhatsAppAvatar';
+import { CheckIcon, CheckCheckIcon, AlertTriangleIcon } from '@/components/Icons';
 
 interface ConversationListItemProps {
   conversation: WhatsappConversationItem;
   isSelected: boolean;
   onSelect: (conversation: WhatsappConversationItem) => void;
+  eventBadgeLabel?: string | null;
 }
 
 export const ConversationListItem: React.FC<ConversationListItemProps> = ({
   conversation,
   isSelected,
-  onSelect
+  onSelect,
+  eventBadgeLabel
 }) => {
   const isWindowActive = conversation.isWindowOpen;
 
@@ -70,17 +73,17 @@ export const ConversationListItem: React.FC<ConversationListItemProps> = ({
 
   const isOutbound = conversation.lastMessageDirection === 'OUTBOUND';
   const hasUnread = (conversation.unreadCount || 0) > 0;
+  const eventBadge = eventBadgeLabel || conversation.inquiryId || null;
 
-  // Event badge label
-  const getEventBadge = () => {
-    if (conversation.eventId === 'prog-2026-09-07') return '7 Sept';
-    if (conversation.eventId === 'prog-2026-09-11') return '11 Sept';
-    if (conversation.eventId === 'prog-2026-09-19') return '19 Sept';
-    if (conversation.inquiryId) return conversation.inquiryId;
+  const renderOutboundTick = () => {
+    if (!isOutbound) return null;
+    const st = conversation.lastMessageStatus;
+    if (st === 'READ') return <CheckCheckIcon className="w-3.5 h-3.5 text-sky-500 shrink-0" />;
+    if (st === 'DELIVERED') return <CheckCheckIcon className="w-3.5 h-3.5 text-stone-400 shrink-0" />;
+    if (st === 'FAILED') return <AlertTriangleIcon className="w-3 h-3 text-rose-500 shrink-0" />;
+    if (st === 'SENT') return <CheckIcon className="w-3.5 h-3.5 text-stone-400 shrink-0" />;
     return null;
   };
-
-  const eventBadge = getEventBadge();
 
   return (
     <div
@@ -113,10 +116,12 @@ export const ConversationListItem: React.FC<ConversationListItemProps> = ({
         </div>
 
         <div className="flex items-center justify-between gap-1 min-w-0">
-          <p className={`text-[11px] truncate min-w-0 flex-1 ${hasUnread ? 'text-slate-900 font-semibold' : 'text-slate-500'}`}>
-            {isOutbound && <span className="text-slate-400 font-normal mr-1">You:</span>}
-            {conversation.lastMessagePreview || 'No messages yet'}
-          </p>
+          <div className={`text-[11px] flex items-center gap-1 min-w-0 flex-1 ${hasUnread ? 'text-slate-900 font-semibold' : 'text-slate-500'}`}>
+            {renderOutboundTick()}
+            <p className="truncate min-w-0 flex-1">
+              {conversation.lastMessagePreview || 'No messages yet'}
+            </p>
+          </div>
 
           <div className="flex items-center gap-1.5 flex-shrink-0">
             {/* Event or Token Badge */}

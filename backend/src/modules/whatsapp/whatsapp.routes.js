@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import multer from 'multer';
 import {
   handleVerification,
   handleEvents
@@ -38,9 +39,13 @@ import {
   getConversationStats,
   getConversationDetails,
   replyConversation,
+  replyMediaConversation,
+  retryConversationMessage,
+  proxyWhatsappMedia,
   templateReplyConversation,
   addConversationNote,
   markConversationAsRead,
+  markAllConversationsRead,
   assignConversation,
   updateConversationStatus,
   checkOrCreateConversationByPhone,
@@ -48,6 +53,11 @@ import {
   simulateInboundMessage
 } from './conversations/whatsapp-conversation.controller.js';
 import { requireAuth, requireSuperAuth, requireCronAuth, requireFeature } from '../../middleware/auth.js';
+
+const inboxMediaUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 16 * 1024 * 1024 }
+});
 
 export const whatsappRouter = Router();
 
@@ -58,11 +68,15 @@ whatsappRouter.post('/webhook', handleEvents);
 // Two-Way WhatsApp Support Inbox (Requires whatsapp_inbox toggle ON for this number)
 whatsappRouter.get('/conversations/stats', requireFeature('whatsapp_inbox'), getConversationStats);
 whatsappRouter.get('/conversations', requireFeature('whatsapp_inbox'), getConversations);
+whatsappRouter.post('/conversations/mark-all-read', requireFeature('whatsapp_inbox'), markAllConversationsRead);
 whatsappRouter.post('/conversations/check-phone', requireFeature('whatsapp_inbox'), checkOrCreateConversationByPhone);
 whatsappRouter.post('/conversations/sync', requireFeature('whatsapp_inbox'), syncHistoricalConversations);
 whatsappRouter.post('/simulate-inbound', requireFeature('whatsapp_inbox'), simulateInboundMessage);
+whatsappRouter.get('/media/:mediaId', requireFeature('whatsapp_inbox'), proxyWhatsappMedia);
 whatsappRouter.get('/conversations/:conversationId', requireFeature('whatsapp_inbox'), getConversationDetails);
 whatsappRouter.post('/conversations/:conversationId/reply', requireFeature('whatsapp_inbox'), replyConversation);
+whatsappRouter.post('/conversations/:conversationId/media', requireFeature('whatsapp_inbox'), inboxMediaUpload.single('file'), replyMediaConversation);
+whatsappRouter.post('/conversations/:conversationId/messages/:messageId/retry', requireFeature('whatsapp_inbox'), retryConversationMessage);
 whatsappRouter.post('/conversations/:conversationId/template-reply', requireFeature('whatsapp_inbox'), templateReplyConversation);
 whatsappRouter.post('/conversations/:conversationId/notes', requireFeature('whatsapp_inbox'), addConversationNote);
 whatsappRouter.post('/conversations/:conversationId/read', requireFeature('whatsapp_inbox'), markConversationAsRead);

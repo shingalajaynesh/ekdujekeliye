@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import http from 'http';
 import { app } from '../src/app.js';
 import { env } from '../src/config/env.js';
+import { createSessionToken } from '../src/modules/auth/auth.service.js';
 import { WhatsappMessage, WHATSAPP_MESSAGE_STATUSES } from '../src/models/WhatsappMessage.js';
 import { Registration } from '../src/models/Registration.js';
 import { Pass } from '../src/models/Pass.js';
@@ -36,7 +37,8 @@ async function runDashboardTests() {
   await new Promise(resolve => server.listen(0, resolve));
   const port = server.address().port;
   const baseUrl = `http://127.0.0.1:${port}`;
-  const authHeaders = { 'Authorization': `Bearer ${env.SUPER_ADMIN_PASSWORD}` };
+  const adminToken = createSessionToken({ role: 'SUPER_ADMIN', phone: env.SUPER_ADMIN_PHONE || env.SUPER_ADMIN_PHONES?.[0] || '' }).token;
+  const authHeaders = { 'Authorization': `Bearer ${adminToken}` };
 
   const testEventId = `prog-test-dash-${Date.now().toString().slice(-4)}`;
   const inqPaid = `TEST-DASH-PAID-${Date.now().toString().slice(-4)}`;

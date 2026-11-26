@@ -1,4 +1,5 @@
-import { apiClient } from '../apiClient';
+import { apiClient, resolveStoredAuthToken } from '../apiClient';
+import { API_BASE_URL } from '../../config';
 import { WhatsappTemplate, MetaTemplate } from '../../types/whatsapp';
 
 export interface WhatsappLogItem {
@@ -416,7 +417,7 @@ export const whatsappApi = {
     if (params.search) query.set('search', params.search);
     if (params.filter) query.set('filter', params.filter);
     if (params.eventId) query.set('eventId', params.eventId);
-    return apiClient(`/api/whatsapp/conversations?${query.toString()}`);
+    return apiClient(`/api/whatsapp/conversations?${query.toString()}`, { skipCache: true });
   },
 
   async getConversationStats(): Promise<{
@@ -429,7 +430,7 @@ export const whatsappApi = {
       windowExpiringSoonCount: number;
     };
   }> {
-    return apiClient('/api/whatsapp/conversations/stats');
+    return apiClient('/api/whatsapp/conversations/stats', { skipCache: true });
   },
 
   async getConversationDetails(conversationId: string): Promise<{
@@ -438,14 +439,17 @@ export const whatsappApi = {
     messages: WhatsappThreadMessage[];
     notes: ConversationNote[];
   }> {
-    return apiClient(`/api/whatsapp/conversations/${conversationId}`);
+    return apiClient(`/api/whatsapp/conversations/${conversationId}`, { skipCache: true });
   },
 
   async replyConversation(conversationId: string, text: string, replyToMessageId?: string): Promise<{
     success: boolean;
     status: string;
-    providerMessageId: string;
-    message: any;
+    providerMessageId?: string;
+    error?: string;
+    code?: string;
+    message?: any;
+    messageRecord?: any;
   }> {
     return apiClient(`/api/whatsapp/conversations/${conversationId}/reply`, {
       method: 'POST',
@@ -454,11 +458,78 @@ export const whatsappApi = {
     });
   },
 
+  async replyMediaConversation(
+    conversationId: string,
+    file: File,
+    caption?: string,
+    replyToMessageId?: string
+  ): Promise<{
+    success: boolean;
+    status: string;
+    providerMessageId?: string;
+    error?: string;
+    code?: string;
+    message?: any;
+    messageRecord?: any;
+  }> {
+    const formData = new FormData();
+    formData.append('file', file);
+    if (caption?.trim()) formData.append('caption', caption.trim());
+    if (replyToMessageId) formData.append('replyToMessageId', replyToMessageId);
+    return apiClient(`/api/whatsapp/conversations/${conversationId}/media`, {
+      method: 'POST',
+      body: formData
+    });
+  },
+
+  async retryConversationMessage(conversationId: string, messageId: string): Promise<{
+    success: boolean;
+    status: string;
+    providerMessageId?: string;
+    error?: string;
+    code?: string;
+    message?: any;
+    messageRecord?: any;
+  }> {
+    return apiClient(`/api/whatsapp/conversations/${conversationId}/messages/${messageId}/retry`, {
+      method: 'POST'
+    });
+  },
+
+  async markAllConversationsRead(params: {
+    olderThanHours?: number;
+    eventId?: string;
+    closeOld?: boolean;
+  } = {}): Promise<{ success: boolean; modifiedCount: number }> {
+    return apiClient('/api/whatsapp/conversations/mark-all-read', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params)
+    });
+  },
+
+  async fetchProtectedMediaBlobUrl(mediaPath: string, signal?: AbortSignal): Promise<string> {
+    const cleanPath = mediaPath.startsWith('http')
+      ? mediaPath
+      : `${API_BASE_URL}${mediaPath.startsWith('/api') ? mediaPath : `/api${mediaPath}`}`;
+    const token = resolveStoredAuthToken();
+    const res = await fetch(cleanPath, {
+      headers: token ? { Authorization: token.startsWith('Bearer ') ? token : `Bearer ${token}` } : {},
+      signal
+    });
+    if (!res.ok) throw new Error('Unable to load media');
+    const blob = await res.blob();
+    return URL.createObjectURL(blob);
+  },
+
   async templateReplyConversation(conversationId: string, templateKey: string, variables?: Record<string, any>): Promise<{
     success: boolean;
     status: string;
-    providerMessageId: string;
-    message: string;
+    providerMessageId?: string;
+    error?: string;
+    code?: string;
+    message?: string;
+    messageRecord?: any;
   }> {
     return apiClient(`/api/whatsapp/conversations/${conversationId}/template-reply`, {
       method: 'POST',
@@ -715,6 +786,7 @@ export interface WhatsappThreadMessage {
   mediaUrl?: string;
   mediaMimeType?: string;
   mediaCaption?: string;
+  replyToMessageId?: string | null;
   templateName?: string;
   templateParameters?: Record<string, any>;
   messageType?: string;

@@ -16,10 +16,11 @@ export function useWhatsAppThread(
   const [notes, setNotes] = useState<ConversationNote[]>([]);
   const [loading, setLoading] = useState(false);
   const [sendingReply, setSendingReply] = useState(false);
+  const [sendingMedia, setSendingMedia] = useState(false);
   const [sendingTemplate, setSendingTemplate] = useState(false);
   const [addingNote, setAddingNote] = useState(false);
 
-  // Track previous message IDs to avoid full re-renders if messages haven't changed
+  // Track previous message IDs & states to avoid unnecessary re-renders while catching receipt/media/note changes
   const prevMsgSignatureRef = useRef<string>('');
 
   const fetchThread = useCallback(async (isQuiet = false) => {
@@ -38,7 +39,9 @@ export function useWhatsAppThread(
       setNotes(data.notes || []);
 
       const incomingMsgs = data.messages || [];
-      const newSignature = incomingMsgs.map(m => `${m._id}:${m.status}`).join('|');
+      const newSignature = incomingMsgs
+        .map(m => `${m._id}:${m.status}:${m.mediaUrl || ''}:${m.providerErrorMessage || ''}`)
+        .join('|');
 
       if (!isQuiet || newSignature !== prevMsgSignatureRef.current) {
         prevMsgSignatureRef.current = newSignature;
@@ -56,20 +59,30 @@ export function useWhatsAppThread(
 
   // Load immediately when selected conversation changes
   useEffect(() => {
+    prevMsgSignatureRef.current = '';
     fetchThread(false);
   }, [fetchThread]);
 
-  // Quiet polling while a thread is open (every 4 seconds for real-time chat feeling)
+  // Visibility-aware quiet polling while a thread is open (every 3 seconds for live WhatsApp feel)
   useEffect(() => {
     if (!conversationId) return;
     const timer = setInterval(() => {
-      fetchThread(true);
-    }, 4000);
-    return () => clearInterval(timer);
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        fetchThread(true);
+      }
+    }, 3000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') fetchThread(true);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [conversationId, fetchThread]);
 
-  // Optimistic Reply
-  const sendReply = useCallback(async (text: string) => {
+  // Optimistic Reply (with optional quote-reply context)
+  const sendReply = useCallback(async (text: string, replyToMessageId?: string) => {
     if (!conversationId || !text.trim()) return;
 
     const trimmed = text.trim();
@@ -79,6 +92,7 @@ export function useWhatsAppThread(
       direction: 'OUTBOUND',
       content: trimmed,
       contentType: 'text',
+      replyToMessageId: replyToMessageId || null,
       status: 'SENDING',
       createdAt: new Date().toISOString(),
       sentAt: new Date().toISOString(),
@@ -86,33 +100,78 @@ export function useWhatsAppThread(
       sentByAdminName: 'You'
     };
 
-    // Optimistically update message list
     setMessages(prev => [...prev, optimisticMsg]);
     setSendingReply(true);
 
     try {
-      const res = await whatsappApi.replyConversation(conversationId, trimmed);
+      const res = await whatsappApi.replyConversation(conversationId, trimmed, replyToMessageId);
+      const record = res.messageRecord || res.message;
 
       if (res.success) {
-        // Replace temp message with server record
-        const record = (res as any).message || (res as any).messageRecord;
         setMessages(prev =>
-          prev.map(m => (m._id === tempId ? { ...(record || optimisticMsg), status: 'SENT' } : m))
+          prev.map(m => (m._id === tempId ? { ...(record || optimisticMsg), status: res.status || 'SENT' } : m))
         );
-        // Refresh thread quietly to update window status
         fetchThread(true);
         if (onThreadUpdated) onThreadUpdated();
       } else {
-        throw new Error((res as any).error || 'Failed to dispatch reply.');
+        const errText = res.error || record?.lastErrorMessage || 'Failed to dispatch reply.';
+        setMessages(prev =>
+          prev.map(m =>
+            m._id === tempId
+              ? { ...(record || m), status: 'FAILED', providerErrorMessage: errText, providerErrorCode: res.code }
+              : m
+          )
+        );
+        toast.error(errText);
       }
     } catch (err: any) {
-      // Mark as failed
       setMessages(prev =>
-        prev.map(m => (m._id === tempId ? { ...m, status: 'FAILED' } : m))
+        prev.map(m => (m._id === tempId ? { ...m, status: 'FAILED', providerErrorMessage: err.message } : m))
       );
       toast.error(err.message || 'Error sending message.');
     } finally {
       setSendingReply(false);
+    }
+  }, [conversationId, fetchThread, onThreadUpdated]);
+
+  // Media Attachment Reply
+  const sendMedia = useCallback(async (file: File, caption?: string, replyToMessageId?: string) => {
+    if (!conversationId || !file) return;
+    const toastId = 'wa-media-send';
+    setSendingMedia(true);
+    toast.loading('Uploading & sending attachment...', { id: toastId });
+    try {
+      const res = await whatsappApi.replyMediaConversation(conversationId, file, caption, replyToMessageId);
+      if (res.success) {
+        toast.success('Attachment sent!', { id: toastId });
+        await fetchThread(true);
+        if (onThreadUpdated) onThreadUpdated();
+      } else {
+        throw new Error(res.error || 'Failed to send media attachment.');
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'Error sending media attachment.', { id: toastId });
+    } finally {
+      setSendingMedia(false);
+    }
+  }, [conversationId, fetchThread, onThreadUpdated]);
+
+  // Retry Failed Message
+  const retryMessage = useCallback(async (messageId: string) => {
+    if (!conversationId || !messageId) return;
+    const toastId = `wa-retry-${messageId}`;
+    toast.loading('Retrying message...', { id: toastId });
+    try {
+      const res = await whatsappApi.retryConversationMessage(conversationId, messageId);
+      if (res.success) {
+        toast.success('Message resent successfully!', { id: toastId });
+        await fetchThread(true);
+        if (onThreadUpdated) onThreadUpdated();
+      } else {
+        throw new Error(res.error || res.message || 'Retry failed.');
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'Error retrying message.', { id: toastId });
     }
   }, [conversationId, fetchThread, onThreadUpdated]);
 
@@ -131,10 +190,11 @@ export function useWhatsAppThread(
         await fetchThread(true);
         if (onThreadUpdated) onThreadUpdated();
       } else {
-        throw new Error((res as any).error || 'Failed to dispatch template.');
+        throw new Error(res.error || res.message || 'Failed to dispatch template.');
       }
     } catch (err: any) {
       toast.error(err.message || 'Error sending template.');
+      throw err;
     } finally {
       setSendingTemplate(false);
     }
@@ -181,9 +241,12 @@ export function useWhatsAppThread(
     notes,
     loading,
     sendingReply,
+    sendingMedia,
     sendingTemplate,
     addingNote,
     sendReply,
+    sendMedia,
+    retryMessage,
     sendTemplate,
     addNote,
     toggleStatus,

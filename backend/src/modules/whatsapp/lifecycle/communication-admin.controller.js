@@ -292,18 +292,11 @@ export const triggerPostEventSend = async (req, res) => {
       const idempotencyKey = `POST_EVENT:${event.id || event.slug}:${reg._id}:v1`;
 
       const existing = await WhatsappMessage.findOne({
+        status: { $in: ['QUEUED', 'SENDING', 'SENT', 'DELIVERED', 'READ'] },
         $or: [
           { idempotencyKey },
-          {
-            inquiryId: reg.inquiryId,
-            templateName: 'edkl_post_event_memories_feedback_v1',
-            status: { $in: ['QUEUED', 'SENDING', 'SENT', 'DELIVERED', 'READ'] }
-          },
-          {
-            registrationId: reg._id,
-            templateName: 'edkl_post_event_memories_feedback_v1',
-            status: { $in: ['QUEUED', 'SENDING', 'SENT', 'DELIVERED', 'READ'] }
-          }
+          { inquiryId: reg.inquiryId, templateName: 'edkl_post_event_memories_feedback_v1' },
+          { registrationId: reg._id, templateName: 'edkl_post_event_memories_feedback_v1' }
         ]
       }).lean();
       if (existing) {
@@ -314,31 +307,43 @@ export const triggerPostEventSend = async (req, res) => {
       const customerName = `${reg.husbandName || ''} & ${reg.wifeName || ''}`.trim() || 'Valued Couple';
       const fb = await ensureFeedbackToken(reg.inquiryId, event.id || event.slug, customerName);
 
-      await WhatsappMessage.create({
-        messageId: `WA-POST-${crypto.randomBytes(8).toString('hex')}`,
-        eventId: event.id || event.slug,
-        registrationId: reg._id,
-        inquiryId: reg.inquiryId,
-        recipientPhone: cleanPhone,
-        recipientMasked: maskPhoneNumber(cleanPhone),
-        templateName: 'edkl_post_event_memories_feedback_v1',
-        templateLanguage: 'en_US',
-        templateCategory: 'UTILITY',
-        messageType: 'post_event',
-        trigger: 'post_event_memories_feedback',
-        executionSource: 'NORMAL',
-        providerMode: env.WHATSAPP_MODE === 'test' ? 'MOCK' : 'META',
-        idempotencyKey,
-        status: WHATSAPP_MESSAGE_STATUSES.QUEUED,
-        scheduledFor: now,
-        templateParameters: {
-          customerName,
-          eventName: event.name || 'Ek Duje Ke Liye Seminar',
-          registrationId: reg.inquiryId,
-          galleryToken: reg.inquiryId,
-          feedbackToken: fb?.token || reg.inquiryId
-        }
-      });
+      // Upsert allows safely re-queueing attendees previously cancelled at midnight before offline gate attendance synced
+      await WhatsappMessage.findOneAndUpdate(
+        { idempotencyKey },
+        {
+          $setOnInsert: {
+            messageId: `WA-POST-${crypto.randomBytes(8).toString('hex')}`
+          },
+          $set: {
+            eventId: event.id || event.slug,
+            registrationId: reg._id,
+            inquiryId: reg.inquiryId,
+            recipientPhone: cleanPhone,
+            recipientMasked: maskPhoneNumber(cleanPhone),
+            templateName: 'edkl_post_event_memories_feedback_v1',
+            templateLanguage: 'en_US',
+            templateCategory: 'UTILITY',
+            messageType: 'post_event',
+            trigger: 'post_event_memories_feedback',
+            executionSource: 'NORMAL',
+            providerMode: env.WHATSAPP_MODE === 'test' ? 'MOCK' : 'META',
+            status: WHATSAPP_MESSAGE_STATUSES.QUEUED,
+            scheduledFor: now,
+            lastErrorMessage: null,
+            lastErrorCode: null,
+            cancelledAt: null,
+            cancellationReason: null,
+            templateParameters: {
+              customerName,
+              eventName: event.name || 'Ek Duje Ke Liye Seminar',
+              registrationId: reg.inquiryId,
+              galleryToken: reg.inquiryId,
+              feedbackToken: fb?.token || reg.inquiryId
+            }
+          }
+        },
+        { upsert: true }
+      );
       queuedCount++;
     }
 
@@ -472,6 +477,10 @@ export const retryEventFailedMessages = async (req, res) => {
       templateName: { $ne: 'edkl_september_special_invite_v1' },
       trigger: { $ne: 'marketing_broadcast' }
     };
+    if (!req.body?.includePermanent) {
+      query.providerErrorCode = { $ne: '131026' };
+      query.lastErrorCode = { $ne: '131026' };
+    }
 
     if (eventId && eventId !== 'all') {
       let event = await Event.findOne({

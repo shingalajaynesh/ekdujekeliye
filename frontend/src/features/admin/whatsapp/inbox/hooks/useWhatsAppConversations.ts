@@ -36,6 +36,12 @@ export function useWhatsAppConversations() {
     filter: 'all',
     selectedEventId: 'all'
   });
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(filters.search.trim()), 280);
+    return () => clearTimeout(t);
+  }, [filters.search]);
 
   const prevSignatureRef = useRef<string>('');
 
@@ -43,13 +49,17 @@ export function useWhatsAppConversations() {
     try {
       const data = await whatsappApi.getConversationStats();
       const s = data.stats || ({} as any);
-      setStats({
+      const nextStats = {
         totalConversations: s.totalConversations || 0,
         openCount: s.openCount || 0,
         unreadCount: s.unreadCount || 0,
         unassignedCount: s.unassignedCount || 0,
         windowExpiringSoonCount: s.windowExpiringSoonCount || 0
-      });
+      };
+      setStats(nextStats);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('whatsapp-inbox-stats-updated', { detail: nextStats }));
+      }
     } catch (_) {
       // Quiet fail on polling stats
     }
@@ -69,12 +79,12 @@ export function useWhatsAppConversations() {
         limit: pagination.limit,
         filter: filters.filter,
         eventId: filters.selectedEventId !== 'all' ? filters.selectedEventId : undefined,
-        search: filters.search.trim() || undefined
+        search: debouncedSearch || undefined
       });
 
       const newConvs = res.conversations || [];
       const currentSignature = newConvs
-        .map(c => `${c._id}:${c.unreadCount}:${c.lastMessageAt}:${c.status}`)
+        .map(c => `${c._id}:${c.unreadCount}:${c.lastMessageAt}:${c.lastMessageStatus || ''}:${c.lastMessageDirection || ''}:${c.status}`)
         .join('|');
 
       if (isAppend) {
@@ -105,7 +115,7 @@ export function useWhatsAppConversations() {
       if (!isQuietPoll && !isAppend) setLoading(false);
       if (isAppend) setLoadingMore(false);
     }
-  }, [filters, pagination.limit]);
+  }, [filters.filter, filters.selectedEventId, debouncedSearch, pagination.limit]);
 
   // Initial load & when search / filters change
   useEffect(() => {
@@ -113,14 +123,44 @@ export function useWhatsAppConversations() {
     fetchConversations(1, false, false);
   }, [fetchStats, fetchConversations]);
 
-  // Quiet background sync every 10 seconds (no UI flicker)
+  // Visibility-aware background sync every 8 seconds
   useEffect(() => {
     const timer = setInterval(() => {
-      fetchStats();
-      fetchConversations(1, true, false);
-    }, 10000);
-    return () => clearInterval(timer);
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        fetchStats();
+        fetchConversations(1, true, false);
+      }
+    }, 8000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        fetchStats();
+        fetchConversations(1, true, false);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [fetchStats, fetchConversations]);
+
+  const markAllRead = useCallback(async (opts: { olderThanHours?: number; eventId?: string; closeOld?: boolean } = {}) => {
+    const toastId = 'wa-mark-all-read';
+    try {
+      toast.loading('Clearing unread counters...', { id: toastId });
+      const res = await whatsappApi.markAllConversationsRead({
+        ...opts,
+        eventId: opts.eventId ?? (filters.selectedEventId !== 'all' ? filters.selectedEventId : undefined)
+      });
+      if (res.success) {
+        toast.success(`Marked ${res.modifiedCount || 0} conversations read.`, { id: toastId });
+        prevSignatureRef.current = '';
+        await Promise.all([fetchStats(), fetchConversations(1, false, false)]);
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to mark conversations read.', { id: toastId });
+    }
+  }, [filters.selectedEventId, fetchStats, fetchConversations]);
 
   // Load next page of historical chats
   const loadMore = useCallback(() => {
@@ -179,6 +219,7 @@ export function useWhatsAppConversations() {
       fetchConversations(1, false, false);
     },
     syncHistorical,
-    checkOrCreatePhone
+    checkOrCreatePhone,
+    markAllRead
   };
 }

@@ -70,7 +70,7 @@ export const PostEventMemoriesModal: React.FC<PostEventMemoriesModalProps> = ({
               ) : (
                 <span className="px-2.5 py-1 bg-amber-100 text-amber-900 border border-amber-300 rounded-lg text-xs font-extrabold flex items-center gap-1.5">
                   <ClockIcon className="w-3.5 h-3.5 text-amber-700" />
-                  NOT READY (Available next day 00:00 IST)
+                  NOT READY (Auto-queues 10:00 AM IST next day)
                 </span>
               )}
             </div>

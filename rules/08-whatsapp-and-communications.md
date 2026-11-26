@@ -19,11 +19,11 @@
 
 - All event time is IST.
 - Unpaid normal registrations receive only eligible idempotent payment reminders.
-- Approved registrations can receive T−48h pass reminder.
-- Personalized invitation targets T−24h.
-- Payment between T−24h and T−2h can use configured cooldown catch-up.
+- Approved registrations receive T−48h personalized invitation card (`edkl_personal_invitation_24h_v2`).
+- Payment between T−48h and T−2h can use configured cooldown catch-up for the invitation.
 - Inside T−2h invitation is skipped unless an explicit authorized override exists.
-- Post-event memories/feedback queues once at next-day midnight IST.
+- Approved registrations >24h before event receive T−24h digital pass reminder (`edkl_event_pass_reminder_24h_v1`).
+- Post-event memories/feedback auto-queues for 10:00 AM IST next day (manual trigger unlocked past 00:00 IST midnight with safe late-attendance re-queue).
 - Event update/cancellation reconciles future jobs.
 
 ## Worker

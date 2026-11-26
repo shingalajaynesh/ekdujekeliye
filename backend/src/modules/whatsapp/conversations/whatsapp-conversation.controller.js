@@ -5,9 +5,13 @@ import { WhatsappMessage } from '../../../models/WhatsappMessage.js';
 import { WhatsappConversation } from '../../../models/WhatsappConversation.js';
 import { Pass } from '../../../models/Pass.js';
 import { Event } from '../../../models/Event.js';
+import { getOct25Database } from '../../../db/megaEventDb.js';
+import { TEMPLATE_REGISTRY } from '../../../integrations/whatsapp/templateRegistry.js';
 import {
   sendUtilityTemplate,
   sendFreeTextMessage,
+  sendMediaMessage,
+  fetchWhatsAppMediaStream,
   hashPhoneNumber,
   normalizePhoneNumber,
   maskPhoneNumber
@@ -23,6 +27,55 @@ import {
 import { formatToDDMMYYYY } from '../../../utils/dateFormat.js';
 
 export { repairConversationStatuses, invalidateConversationStatsCache };
+
+function buildPhoneVariants(phone) {
+  const cleanPhone = phone ? normalizePhoneNumber(phone) : '';
+  if (!cleanPhone) return { cleanPhone: '', clean10: '', phoneVariants: [] };
+  const clean10 = cleanPhone.replace(/^91/, '');
+  return {
+    cleanPhone,
+    clean10,
+    phoneVariants: [cleanPhone, clean10, `91${clean10}`, `+91${clean10}`, `+${cleanPhone}`].filter(Boolean)
+  };
+}
+
+async function findRegistrationDualDb({ registrationId = null, inquiryId = null, phone = null } = {}) {
+  const queryOr = [];
+  if (registrationId && mongoose.isValidObjectId(registrationId)) queryOr.push({ _id: registrationId });
+  if (inquiryId) {
+    if (mongoose.isValidObjectId(inquiryId)) queryOr.push({ _id: inquiryId });
+    queryOr.push({ inquiryId: String(inquiryId).trim() });
+  }
+  const { clean10, phoneVariants } = buildPhoneVariants(phone);
+  if (phoneVariants.length > 0) {
+    queryOr.push({ phoneNumber: { $in: phoneVariants } });
+    if (clean10.length >= 8) {
+      queryOr.push({ phoneNumber: { $regex: `${clean10}$` } });
+    }
+  }
+  if (queryOr.length === 0) return null;
+
+  const filter = { $or: queryOr, isDeleted: { $ne: true } };
+  let regs = await Registration.find(filter).sort({ createdAt: -1 }).lean();
+  if (!regs.length) {
+    try {
+      regs = await getOct25Database().Registration.find(filter).sort({ createdAt: -1 }).lean();
+    } catch (_) {}
+  }
+  return regs.find((r) => r.status === 'approved' || r.status === 'pending') || regs[0] || null;
+}
+
+async function findEventDualDb(eventId) {
+  if (!eventId) return null;
+  const filter = { $or: [{ id: eventId }, { slug: eventId }] };
+  let event = await Event.findOne(filter).lean();
+  if (!event) {
+    try {
+      event = await getOct25Database().Event.findOne(filter).lean();
+    } catch (_) {}
+  }
+  return event;
+}
 
 /**
  * List WhatsApp conversations with pagination, search, and smart status filters
@@ -243,14 +296,20 @@ export const getConversationDetails = async (req, res) => {
       return res.status(404).json({ error: 'Conversation not found.' });
     }
 
-    const clean10 = (conversation.phone || '').replace(/^91/, '');
-    const phoneVariants = [
-      conversation.phone,
-      clean10,
-      `91${clean10}`,
-      `+91${clean10}`,
-      `+${conversation.phone}`
-    ].filter(Boolean);
+    // If registrationId did not populate from primary DB (e.g. Oct 25 isolated DB), resolve across DBs
+    if ((!conversation.registrationId || typeof conversation.registrationId === 'string' || !conversation.registrationId.inquiryId) && (conversation.inquiryId || conversation.registrationId || conversation.phone)) {
+      const octReg = await findRegistrationDualDb({
+        registrationId: conversation.registrationId,
+        inquiryId: conversation.inquiryId,
+        phone: conversation.phone
+      });
+      if (octReg) {
+        conversation.registrationId = octReg;
+      }
+    }
+
+    const { clean10, phoneVariants } = buildPhoneVariants(conversation.phone);
+    void clean10;
 
     // Look up all unified messages for this conversation / phone
     const messages = await WhatsappMessage.find({
@@ -292,16 +351,20 @@ export const getConversationDetails = async (req, res) => {
         { $set: { readByAdminAt: new Date() } }
       ).catch(() => {});
       conversation.unreadCount = 0;
+      invalidateConversationStatsCache();
     }
 
     // Look up Digital Pass if registered
     let pass = null;
     if (conversation.inquiryId || conversation.registrationId) {
       const inq = conversation.inquiryId || conversation.registrationId?.inquiryId;
-      if (inq) {
+      if (inq || conversation.registrationId) {
         pass = await Pass.findOne({
-          $or: [{ inquiryId: inq }, { registrationId: conversation.registrationId?._id || conversation.registrationId }]
-        }).select('passId status version tier downloadedAt scannedAt isRevoked').lean();
+          $or: [
+            ...(inq ? [{ inquiryId: inq }] : []),
+            ...(conversation.registrationId ? [{ registrationId: conversation.registrationId?._id || conversation.registrationId }] : [])
+          ]
+        }).select('passId status version tier gate downloadedAt scannedAt isRevoked').lean();
       }
     }
 
@@ -310,8 +373,54 @@ export const getConversationDetails = async (req, res) => {
     const isWindowOpen = expiry > nowMs;
     const windowRemainingSeconds = isWindowOpen ? Math.floor((expiry - nowMs) / 1000) : 0;
 
-    const reg = conversation.registrationId;
+    const reg = typeof conversation.registrationId === 'object' ? conversation.registrationId : null;
     const paymentStatus = reg ? (reg.payment?.status === 'captured' || reg.status === 'approved' ? 'PAID' : 'PENDING') : 'UNKNOWN';
+
+    const mappedMessages = messages.map((m) => ({
+      _id: m._id,
+      messageId: m.messageId,
+      direction: m.direction || (m.executionSource === 'INBOUND_WEBHOOK' ? 'INBOUND' : 'OUTBOUND'),
+      status: m.status,
+      content: m.content || (m.templateName ? `Template: ${m.templateName}` : ''),
+      contentType: m.contentType || (m.templateName ? 'template' : 'text'),
+      mediaId: m.mediaId,
+      mediaUrl: m.mediaUrl || (m.mediaId ? `/api/whatsapp/media/${m.mediaId}` : null),
+      mediaMimeType: m.mediaMimeType,
+      mediaCaption: m.mediaCaption,
+      replyToMessageId: m.replyToMessageId || null,
+      templateName: m.templateName,
+      templateParameters: m.templateParameters,
+      messageType: m.messageType,
+      trigger: m.trigger,
+      executionSource: m.executionSource,
+      sentByAdminName: m.sentByAdminName,
+      isInternalNote: m.isInternalNote || false,
+      providerMessageId: m.providerMessageId,
+      providerErrorCode: m.providerErrorCode || m.lastErrorCode,
+      providerErrorMessage: m.providerErrorMessage || m.lastErrorMessage,
+      receivedAt: m.receivedAt || m.createdAt,
+      sentAt: m.sentAt,
+      deliveredAt: m.deliveredAt,
+      readAt: m.readAt,
+      createdAt: m.createdAt
+    }));
+
+    const mappedNotes = (conversation.notes || []).map((n) => ({
+      _id: `note_${n._id || n.createdAt}`,
+      messageId: `NOTE-${n._id || ''}`,
+      direction: 'OUTBOUND',
+      status: 'NOTE',
+      content: n.text,
+      contentType: 'note',
+      isInternalNote: true,
+      sentByAdminId: n.adminId,
+      sentByAdminName: n.adminName || 'Admin',
+      createdAt: n.createdAt || conversation.updatedAt || conversation.createdAt
+    }));
+
+    const timeline = [...mappedMessages, ...mappedNotes].sort(
+      (a, b) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime()
+    );
 
     res.json({
       success: true,
@@ -322,33 +431,7 @@ export const getConversationDetails = async (req, res) => {
         paymentStatus,
         pass
       },
-      messages: messages.map((m) => ({
-        _id: m._id,
-        messageId: m.messageId,
-        direction: m.direction || (m.executionSource === 'INBOUND_WEBHOOK' ? 'INBOUND' : 'OUTBOUND'),
-        status: m.status,
-        content: m.content || (m.templateName ? `Template: ${m.templateName}` : ''),
-        contentType: m.contentType || (m.templateName ? 'template' : 'text'),
-        mediaId: m.mediaId,
-        mediaUrl: m.mediaUrl,
-        mediaMimeType: m.mediaMimeType,
-        mediaCaption: m.mediaCaption,
-        templateName: m.templateName,
-        templateParameters: m.templateParameters,
-        messageType: m.messageType,
-        trigger: m.trigger,
-        executionSource: m.executionSource,
-        sentByAdminName: m.sentByAdminName,
-        isInternalNote: m.isInternalNote || false,
-        providerMessageId: m.providerMessageId,
-        providerErrorCode: m.providerErrorCode,
-        providerErrorMessage: m.providerErrorMessage,
-        receivedAt: m.receivedAt || m.createdAt,
-        sentAt: m.sentAt,
-        deliveredAt: m.deliveredAt,
-        readAt: m.readAt,
-        createdAt: m.createdAt
-      })),
+      messages: timeline,
       notes: conversation.notes || []
     });
   } catch (err) {
@@ -405,11 +488,218 @@ export const replyConversation = async (req, res) => {
       success: sendRes.success,
       status: sendRes.status,
       providerMessageId: sendRes.providerMessageId,
-      message: sendRes.messageRecord
+      error: sendRes.error,
+      code: sendRes.code,
+      message: sendRes.messageRecord,
+      messageRecord: sendRes.messageRecord
     });
   } catch (err) {
     console.error('[replyConversation Error]:', err);
     res.status(500).json({ error: err.message || 'Error sending reply.' });
+  }
+};
+
+/**
+ * Send media attachment (image, document, audio, video) within 24-hour window
+ */
+export const replyMediaConversation = async (req, res) => {
+  try {
+    const { conversationId } = req.params;
+    const { caption = '', replyToMessageId = null } = req.body || {};
+
+    if (!req.file || !req.file.buffer) {
+      return res.status(400).json({ error: 'Attachment file is required.' });
+    }
+
+    const conversation = await WhatsappConversation.findById(conversationId);
+    if (!conversation) {
+      return res.status(404).json({ error: 'Conversation not found.' });
+    }
+
+    const nowMs = Date.now();
+    const expiry = conversation.customerServiceWindowExpiresAt ? new Date(conversation.customerServiceWindowExpiresAt).getTime() : 0;
+    if (expiry <= nowMs) {
+      return res.status(403).json({
+        error: 'CUSTOMER_SERVICE_WINDOW_EXPIRED',
+        message: 'The 24-hour customer service window has expired. Media replies require an open 24h window.'
+      });
+    }
+
+    const mime = req.file.mimetype || 'application/octet-stream';
+    const mediaType = mime.startsWith('image/')
+      ? 'image'
+      : mime.startsWith('video/')
+      ? 'video'
+      : mime.startsWith('audio/')
+      ? 'audio'
+      : 'document';
+
+    const adminId = req.user?.id || req.user?.username || 'admin';
+    const adminName = req.user?.name || req.user?.username || 'Admin Support';
+
+    const sendRes = await sendMediaMessage({
+      recipientPhone: conversation.phone,
+      mediaType,
+      buffer: req.file.buffer,
+      mimeType: mime,
+      filename: req.file.originalname || 'attachment',
+      caption,
+      conversationId: conversation._id,
+      registrationId: conversation.registrationId,
+      eventId: conversation.eventId,
+      inquiryId: conversation.inquiryId,
+      adminId,
+      adminName,
+      replyToMessageId,
+      executionSource: 'ADMIN_REPLY'
+    });
+
+    invalidateConversationStatsCache();
+    res.json({
+      success: sendRes.success,
+      status: sendRes.status,
+      providerMessageId: sendRes.providerMessageId,
+      error: sendRes.error,
+      code: sendRes.code,
+      message: sendRes.messageRecord,
+      messageRecord: sendRes.messageRecord
+    });
+  } catch (err) {
+    console.error('[replyMediaConversation Error]:', err);
+    res.status(500).json({ error: err.message || 'Error sending media attachment.' });
+  }
+};
+
+/**
+ * Retry a failed manual outbound chat reply
+ */
+export const retryConversationMessage = async (req, res) => {
+  try {
+    const { conversationId, messageId } = req.params;
+    const conversation = await WhatsappConversation.findById(conversationId);
+    if (!conversation) {
+      return res.status(404).json({ error: 'Conversation not found.' });
+    }
+
+    const failedMsg = await WhatsappMessage.findOne({
+      _id: messageId,
+      conversationId: conversation._id,
+      direction: 'OUTBOUND'
+    });
+    if (!failedMsg) {
+      return res.status(404).json({ error: 'Message not found in this conversation.' });
+    }
+
+    const adminId = req.user?.id || req.user?.username || 'admin';
+    const adminName = req.user?.name || req.user?.username || 'Admin Support';
+
+    if (failedMsg.templateName) {
+      req.body = { templateKey: failedMsg.templateName, variables: failedMsg.templateParameters || {} };
+      return templateReplyConversation(req, res);
+    }
+
+    const nowMs = Date.now();
+    const expiry = conversation.customerServiceWindowExpiresAt ? new Date(conversation.customerServiceWindowExpiresAt).getTime() : 0;
+    if (expiry <= nowMs) {
+      return res.status(403).json({
+        error: 'CUSTOMER_SERVICE_WINDOW_EXPIRED',
+        message: 'The 24-hour customer service window has expired. Send an approved template instead.'
+      });
+    }
+
+    const sendRes = await sendFreeTextMessage({
+      recipientPhone: conversation.phone,
+      text: failedMsg.content || '',
+      conversationId: conversation._id,
+      registrationId: conversation.registrationId,
+      eventId: conversation.eventId,
+      inquiryId: conversation.inquiryId,
+      adminId,
+      adminName,
+      replyToMessageId: failedMsg.replyToMessageId || null,
+      executionSource: 'ADMIN_REPLY'
+    });
+
+    invalidateConversationStatsCache();
+    res.json({
+      success: sendRes.success,
+      status: sendRes.status,
+      providerMessageId: sendRes.providerMessageId,
+      error: sendRes.error,
+      code: sendRes.code,
+      message: sendRes.messageRecord,
+      messageRecord: sendRes.messageRecord
+    });
+  } catch (err) {
+    console.error('[retryConversationMessage Error]:', err);
+    res.status(500).json({ error: err.message || 'Error retrying message.' });
+  }
+};
+
+/**
+ * Proxy inbound/outbound WhatsApp Cloud API media securely for Support Inbox UI
+ */
+export const proxyWhatsappMedia = async (req, res) => {
+  try {
+    const { mediaId } = req.params;
+    const result = await fetchWhatsAppMediaStream(mediaId);
+    if (!result.success) {
+      return res.status(result.status || 404).json({ error: result.error || 'Unable to load WhatsApp media.' });
+    }
+    res.set('Content-Type', result.mimeType || 'application/octet-stream');
+    res.set('Cache-Control', 'private, max-age=3600');
+    return res.send(result.buffer);
+  } catch (err) {
+    console.error('[proxyWhatsappMedia Error]:', err);
+    res.status(500).json({ error: 'Error streaming WhatsApp media.' });
+  }
+};
+
+/**
+ * Bulk clear unread counters / optionally close stale historical conversations
+ */
+export const markAllConversationsRead = async (req, res) => {
+  try {
+    const { olderThanHours = 0, eventId = '', closeOld = false } = req.body || {};
+    const convFilter = { unreadCount: { $gt: 0 } };
+    if (eventId && eventId !== 'all') {
+      convFilter.eventId = eventId;
+    }
+    const hours = Number(olderThanHours) || 0;
+    if (hours > 0) {
+      convFilter.lastMessageAt = { $lte: new Date(Date.now() - hours * 60 * 60 * 1000) };
+    }
+
+    const matchingConvs = await WhatsappConversation.find(convFilter).select('_id').lean();
+    const convIds = matchingConvs.map((c) => c._id);
+
+    const updatePayload = { $set: { unreadCount: 0 } };
+    if (closeOld) {
+      updatePayload.$set.status = 'CLOSED';
+    }
+
+    const convRes = await WhatsappConversation.updateMany(convFilter, updatePayload);
+    if (convIds.length > 0) {
+      await WhatsappMessage.updateMany(
+        { conversationId: { $in: convIds }, direction: 'INBOUND', readByAdminAt: null },
+        { $set: { readByAdminAt: new Date() } }
+      );
+    } else if (hours <= 0 && !eventId) {
+      // Fallback: clear any orphaned inbound unread timestamps when marking all read globally
+      await WhatsappMessage.updateMany(
+        { direction: 'INBOUND', readByAdminAt: null },
+        { $set: { readByAdminAt: new Date() } }
+      );
+    }
+
+    invalidateConversationStatsCache();
+    res.json({
+      success: true,
+      modifiedCount: convRes.modifiedCount || 0
+    });
+  } catch (err) {
+    console.error('[markAllConversationsRead Error]:', err);
+    res.status(500).json({ error: 'Error marking conversations read.', details: err.message });
   }
 };
 
@@ -430,37 +720,63 @@ export const templateReplyConversation = async (req, res) => {
       return res.status(404).json({ error: 'Conversation not found.' });
     }
 
-    let reg = null;
-    if (conversation.registrationId) {
-      reg = await Registration.findById(conversation.registrationId);
-    }
-    const event = conversation.eventId ? await Event.findOne({ $or: [{ id: conversation.eventId }, { slug: conversation.eventId }] }) : null;
+    const reg = await findRegistrationDualDb({
+      registrationId: conversation.registrationId,
+      inquiryId: conversation.inquiryId,
+      phone: conversation.phone
+    });
+    const event = await findEventDualDb(conversation.eventId || reg?.programId);
+    const inqId = reg?.inquiryId || conversation.inquiryId || '';
+    const pass = inqId
+      ? await Pass.findOne({ inquiryId: inqId }).select('passId gate').lean()
+      : null;
 
-    const customerName = reg ? `${reg.husbandName || ''} & ${reg.wifeName || ''}`.trim() || reg.coupleName : conversation.customerName || 'Respected Couple';
+    const customerName = reg
+      ? `${reg.husbandName || ''} & ${reg.wifeName || ''}`.trim() || reg.coupleName
+      : conversation.customerName || 'Respected Couple';
+
+    const feeNumeric = reg?.payment?.amount || reg?.amount || event?.price || 1500;
+    const statusText = reg
+      ? (reg.payment?.status === 'captured' || reg.status === 'approved' ? 'Confirmed' : 'Pending Payment')
+      : 'Active Inquiry';
+    const tokenVal = reg?.customerToken || inqId || '';
+    const formattedDate = formatToDDMMYYYY(event?.date || reg?.programDate) || '';
+    const venueStr = event?.venue || reg?.programVenue || 'Event Venue';
+    const timeStr = event?.time || reg?.programTime || '8:30 PM';
 
     const mergedVars = {
       customerName,
-      eventName: event?.name || 'Ek Duje Ke Liye Seminar',
-      eventDate: formatToDDMMYYYY(event?.date) || '',
-      eventTime: event?.time || '8:30 PM',
-      venue: event?.venue || 'Sardar Smruti Bhavan, Surat',
-      registrationId: reg?.inquiryId || conversation.inquiryId || '',
-      inquiryId: reg?.inquiryId || conversation.inquiryId || '',
+      eventName: event?.name || reg?.programName || 'Ek Duje Ke Liye Seminar',
+      eventDate: formattedDate,
+      eventTime: timeStr,
+      venue: venueStr,
+      registrationId: inqId,
+      inquiryId: inqId,
+      feeAmount: `₹${feeNumeric}`,
+      gateNo: pass?.gate || reg?.gateNo || 'Main Gate',
+      statusText,
+      galleryToken: tokenVal,
+      feedbackToken: tokenVal,
+      updatedDate: formattedDate,
+      updatedTime: timeStr,
+      updatedVenue: venueStr,
       ...variables
     };
 
+    const tplDef = TEMPLATE_REGISTRY[templateKey];
+    const resolvedLanguage = req.body.languageCode || tplDef?.language || 'en_US';
     const idempotencyKey = `TEMPLATE_REPLY:${conversation._id}:${templateKey}:${Date.now()}`;
     const adminName = req.user?.name || req.user?.username || 'Admin Support';
 
     const sendRes = await sendUtilityTemplate({
       recipientPhone: conversation.phone,
       templateKey,
-      languageCode: 'en_US',
+      languageCode: resolvedLanguage,
       variables: mergedVars,
       idempotencyKey,
-      registrationId: conversation.registrationId,
-      eventId: conversation.eventId,
-      inquiryId: conversation.inquiryId,
+      registrationId: conversation.registrationId || reg?._id || null,
+      eventId: conversation.eventId || reg?.programId || null,
+      inquiryId: inqId || null,
       trigger: 'admin_template_reply',
       executionSource: 'MANUAL_ADMIN'
     });
@@ -476,9 +792,9 @@ export const templateReplyConversation = async (req, res) => {
           $set: {
             lastOutboundAt: new Date(),
             lastMessageAt: new Date(),
-            lastMessagePreview: `[Template: ${templateKey}]`,
+            lastMessagePreview: sendRes.messageRecord.content || `[Template: ${templateKey}]`,
             lastMessageDirection: 'OUTBOUND',
-            lastMessageStatus: sendRes.status || 'SENT'
+            lastMessageStatus: sendRes.status || (sendRes.success ? 'SENT' : 'FAILED')
           }
         }
       );
@@ -489,7 +805,10 @@ export const templateReplyConversation = async (req, res) => {
       success: sendRes.success,
       status: sendRes.status,
       providerMessageId: sendRes.providerMessageId,
-      message: 'Template sent successfully.'
+      error: sendRes.error,
+      code: sendRes.code,
+      message: sendRes.success ? 'Template sent successfully.' : (sendRes.error || 'Failed to dispatch template.'),
+      messageRecord: sendRes.messageRecord
     });
   } catch (err) {
     console.error('[templateReplyConversation Error]:', err);
@@ -636,45 +955,23 @@ export const checkOrCreateConversationByPhone = async (req, res) => {
       return res.status(400).json({ error: 'Phone number or inquiryId is required.' });
     }
 
-    let cleanPhone = phone ? normalizePhoneNumber(phone) : '';
+    let { cleanPhone, phoneVariants } = buildPhoneVariants(phone);
     let targetReg = null;
 
     if (inquiryId) {
-      targetReg = await Registration.findOne({
-        $or: [
-          ...(mongoose.isValidObjectId(inquiryId) ? [{ _id: inquiryId }] : []),
-          { inquiryId }
-        ],
-        isDeleted: { $ne: true }
-      }).lean();
+      targetReg = await findRegistrationDualDb({ inquiryId });
     }
 
     if (!cleanPhone && targetReg?.phoneNumber) {
-      cleanPhone = normalizePhoneNumber(targetReg.phoneNumber);
+      ({ cleanPhone, phoneVariants } = buildPhoneVariants(targetReg.phoneNumber));
     }
 
     if (!cleanPhone && !targetReg) {
       return res.status(400).json({ error: 'Could not resolve phone number.' });
     }
 
-    const clean10 = cleanPhone.replace(/^91/, '');
-    const phoneVariants = [
-      cleanPhone,
-      clean10,
-      `91${clean10}`,
-      `+91${clean10}`,
-      `+${cleanPhone}`
-    ].filter(Boolean);
-
     if (!targetReg && cleanPhone) {
-      const regs = await Registration.find({
-        $or: [
-          { phoneNumber: { $in: phoneVariants } },
-          { phoneNumber: { $regex: clean10 + '$' } }
-        ],
-        isDeleted: { $ne: true }
-      }).sort({ createdAt: -1 }).lean();
-      targetReg = regs.find((r) => r.status === 'approved' || r.status === 'pending') || regs[0] || null;
+      targetReg = await findRegistrationDualDb({ phone: cleanPhone });
     }
 
     const customerName = targetReg
@@ -775,7 +1072,10 @@ export const checkOrCreateConversationByPhone = async (req, res) => {
  */
 export const syncHistoricalConversations = async (req, res) => {
   try {
-    const allMessages = await WhatsappMessage.find().sort({ createdAt: 1 }).lean();
+    const allMessages = await WhatsappMessage.find()
+      .select('direction executionSource senderPhone recipientPhone content templateName status createdAt conversationId readByAdminAt')
+      .sort({ createdAt: 1 })
+      .lean();
     const phoneMap = new Map();
 
     for (const msg of allMessages) {
@@ -785,8 +1085,17 @@ export const syncHistoricalConversations = async (req, res) => {
       phoneMap.get(phone).push(msg);
     }
 
-    // Also collect all registrations
-    const allRegs = await Registration.find({ isDeleted: { $ne: true } }).lean();
+    // Collect registrations across primary + Mega Event DB with tight field projection
+    const primaryRegs = await Registration.find({ isDeleted: { $ne: true } })
+      .select('_id inquiryId programId phoneNumber husbandName wifeName surname coupleName status')
+      .lean();
+    let octRegs = [];
+    try {
+      octRegs = await getOct25Database().Registration.find({ isDeleted: { $ne: true } })
+        .select('_id inquiryId programId phoneNumber husbandName wifeName surname coupleName status')
+        .lean();
+    } catch (_) {}
+    const allRegs = [...primaryRegs, ...octRegs];
     for (const reg of allRegs) {
       const phone = normalizePhoneNumber(reg.phoneNumber);
       if (phone && phone.length >= 10 && !phoneMap.has(phone)) {
@@ -905,18 +1214,10 @@ export const simulateInboundMessage = async (req, res) => {
       return res.status(400).json({ error: 'Phone number is required.' });
     }
     const msgText = (text || 'Hello! I have a question about my seminar pass.').trim();
-    const cleanPhone = normalizePhoneNumber(phone);
-    const clean10 = cleanPhone.replace(/^91/, '');
-    const phoneVariants = [cleanPhone, clean10, `91${clean10}`, `+91${clean10}`, `+${cleanPhone}`];
+    const { cleanPhone, phoneVariants } = buildPhoneVariants(phone);
 
-    // Find registration
-    const reg = await Registration.findOne({
-      $or: [
-        { phoneNumber: { $in: phoneVariants } },
-        { phoneNumber: { $regex: clean10 + '$' } }
-      ],
-      isDeleted: { $ne: true }
-    }).lean();
+    // Find registration across primary & Mega Event DBs
+    const reg = await findRegistrationDualDb({ phone: cleanPhone });
 
     const customerName = reg
       ? `${reg.husbandName || ''} & ${reg.wifeName || ''} ${reg.surname || ''}`.trim() || reg.coupleName || 'Respected Couple'
@@ -992,6 +1293,7 @@ export const simulateInboundMessage = async (req, res) => {
       receivedAt: now
     });
 
+    invalidateConversationStatsCache();
     res.json({
       success: true,
       conversationId: conversation._id,

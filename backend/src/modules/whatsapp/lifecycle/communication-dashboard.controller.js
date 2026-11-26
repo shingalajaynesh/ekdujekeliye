@@ -550,7 +550,7 @@ export const getEventCommunicationDashboard = async (req, res) => {
         type === 'gallery_ready'
       ) {
         type = 'post_event';
-      } else if (tpl === 'edkl_event_pass_reminder_v2' || type === 'reminder') {
+      } else if (tpl === 'edkl_event_pass_reminder_24h_v1' || tpl === 'edkl_event_pass_reminder_v2' || type === 'reminder') {
         type = 'reminder';
       } else if (tpl === 'edkl_personal_invitation_24h_v2' || type === 'invitation') {
         type = 'invitation';
@@ -995,11 +995,16 @@ export const getEventRegistrationsCommunication = async (req, res) => {
       const mInv = regMsgs.find((m) =>
         m.messageType === 'invitation' ||
         m.templateName?.includes('invitation') ||
-        m.trigger === 'invitation_48h'
+        m.trigger === 'scheduled_48h_invitation' ||
+        m.trigger === 'invitation_48h_catchup' ||
+        m.trigger === 'invitation_48h' ||
+        m.trigger === 'scheduled_24h_invitation'
       );
       const mRem = regMsgs.find((m) =>
         m.messageType === 'reminder' ||
-        m.templateName?.includes('reminder') ||
+        m.templateName?.includes('pass_reminder') ||
+        m.trigger === 'scheduled_24h_pass_reminder' ||
+        m.trigger === 'scheduled_48h_pass_reminder' ||
         m.trigger === 'reminder_24h'
       );
 
@@ -1085,15 +1090,15 @@ export const getEventRegistrationsCommunication = async (req, res) => {
           if (!isPaid) return 'PAYMENT_NOT_COMPLETE';
           if (!pass || pass.status !== 'ACTIVE') return 'PASS_NOT_ACTIVE';
         }
-        if (type === 'pass_reminder_48h') {
+        if (type === 'pass_reminder_24h' || type === 'pass_reminder_48h') {
           if (!isPaid) return 'PAYMENT_NOT_COMPLETE';
-          if (remainingMinutes <= 48 * 60) return '48H_WINDOW_EXPIRED';
+          if (remainingMinutes <= 24 * 60) return '24H_WINDOW_EXPIRED';
         }
-        if (type === 'invitation_24h') {
+        if (type === 'invitation_48h' || type === 'invitation_24h') {
           if (!isPaid) return 'PAYMENT_NOT_COMPLETE';
           if (event?.personalizedInvitationEnabled === false) return 'DISABLED_FOR_EVENT';
           if (remainingMinutes < 120) return 'TOO_CLOSE_TO_EVENT';
-          if (remainingMinutes < 24 * 60) return 'LATE_INVITATION_SCHEDULED';
+          if (remainingMinutes < 48 * 60) return 'LATE_INVITATION_SCHEDULED';
         }
         if (type === 'post_event') {
           if (!isPaid) return 'PAYMENT_NOT_COMPLETE';
@@ -1208,17 +1213,7 @@ export const getEventRegistrationsCommunication = async (req, res) => {
             reasonIfMissing: getReason('payment_confirmed')
           },
 
-          passReminder48h: mRem ? {
-            status: mRem.status,
-            scheduledFor: mRem.scheduledFor,
-            sentAt: mRem.sentAt,
-            deliveredAt: mRem.deliveredAt,
-            readAt: mRem.readAt,
-            failedAt: mRem.failedAt,
-            reasonIfMissing: null
-          } : { status: isPaid && remainingMinutes > 48 * 60 ? 'SCHEDULED' : 'SKIPPED', reasonIfMissing: getReason('pass_reminder_48h') },
-
-          invitation24h: mInv ? {
+          invitation48h: mInv ? {
             status: mInv.status,
             scheduledFor: mInv.scheduledFor,
             sentAt: mInv.sentAt,
@@ -1226,7 +1221,17 @@ export const getEventRegistrationsCommunication = async (req, res) => {
             readAt: mInv.readAt,
             failedAt: mInv.failedAt,
             reasonIfMissing: null
-          } : { status: isPaid && remainingMinutes >= 120 ? 'SCHEDULED' : 'SKIPPED', reasonIfMissing: getReason('invitation_24h') },
+          } : { status: isPaid && remainingMinutes >= 120 ? 'SCHEDULED' : 'SKIPPED', reasonIfMissing: getReason('invitation_48h') },
+
+          reminder24h: mRem ? {
+            status: mRem.status,
+            scheduledFor: mRem.scheduledFor,
+            sentAt: mRem.sentAt,
+            deliveredAt: mRem.deliveredAt,
+            readAt: mRem.readAt,
+            failedAt: mRem.failedAt,
+            reasonIfMissing: null
+          } : { status: isPaid && remainingMinutes > 24 * 60 ? 'SCHEDULED' : 'SKIPPED', reasonIfMissing: getReason('pass_reminder_24h') },
 
           postEvent: mPostCombined ? {
             status: mPostCombined.status,
@@ -1241,10 +1246,11 @@ export const getEventRegistrationsCommunication = async (req, res) => {
             reasonIfMissing: getReason('post_event')
           },
 
-          // Backwards compatible aliases
+          // Canonical + backwards-compatible keys
           registration: mReg ? { status: mReg.status, sentAt: mReg.sentAt, deliveredAt: mReg.deliveredAt, readAt: mReg.readAt, failedAt: mReg.failedAt, reasonIfMissing: null } : { status: !optIn ? 'SKIPPED' : 'NOT_REQUIRED', reasonIfMissing: !optIn ? 'WHATSAPP_OPT_OUT' : 'NOT_REQUIRED' },
-          invitation48h: mInv ? { status: mInv.status, scheduledFor: mInv.scheduledFor, sentAt: mInv.sentAt, deliveredAt: mInv.deliveredAt, readAt: mInv.readAt, failedAt: mInv.failedAt, reasonIfMissing: null } : { status: isPaid && remainingMinutes >= 120 ? 'SCHEDULED' : 'SKIPPED', reasonIfMissing: getReason('invitation_24h') },
-          reminder24h: mRem ? { status: mRem.status, scheduledFor: mRem.scheduledFor, sentAt: mRem.sentAt, deliveredAt: mRem.deliveredAt, readAt: mRem.readAt, failedAt: mRem.failedAt, reasonIfMissing: null } : { status: isPaid && remainingMinutes > 48 * 60 ? 'SCHEDULED' : 'SKIPPED', reasonIfMissing: getReason('pass_reminder_48h') },
+          passReminder24h: mRem ? { status: mRem.status, scheduledFor: mRem.scheduledFor, sentAt: mRem.sentAt, deliveredAt: mRem.deliveredAt, readAt: mRem.readAt, failedAt: mRem.failedAt, reasonIfMissing: null } : { status: isPaid && remainingMinutes > 24 * 60 ? 'SCHEDULED' : 'SKIPPED', reasonIfMissing: getReason('pass_reminder_24h') },
+          passReminder48h: mRem ? { status: mRem.status, scheduledFor: mRem.scheduledFor, sentAt: mRem.sentAt, deliveredAt: mRem.deliveredAt, readAt: mRem.readAt, failedAt: mRem.failedAt, reasonIfMissing: null } : { status: isPaid && remainingMinutes > 24 * 60 ? 'SCHEDULED' : 'SKIPPED', reasonIfMissing: getReason('pass_reminder_24h') },
+          invitation24h: mInv ? { status: mInv.status, scheduledFor: mInv.scheduledFor, sentAt: mInv.sentAt, deliveredAt: mInv.deliveredAt, readAt: mInv.readAt, failedAt: mInv.failedAt, reasonIfMissing: null } : { status: isPaid && remainingMinutes >= 120 ? 'SCHEDULED' : 'SKIPPED', reasonIfMissing: getReason('invitation_48h') },
           feedback: mPostCombined ? { status: mPostCombined.status } : { status: isPaid ? (nowTime < calculateEventMidnightIST(event?.date) ? 'SCHEDULED' : (isPresent ? 'WAITING' : 'NOT_ELIGIBLE')) : 'NOT_ELIGIBLE', reasonIfMissing: getReason('post_event') },
           gallery: mPostCombined ? { status: mPostCombined.status } : { status: isPaid ? (nowTime < calculateEventMidnightIST(event?.date) ? 'SCHEDULED' : (isPresent ? 'WAITING' : 'NOT_ELIGIBLE')) : 'NOT_ELIGIBLE', reasonIfMissing: getReason('post_event') }
         },

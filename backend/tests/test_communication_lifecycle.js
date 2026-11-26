@@ -63,7 +63,8 @@ async function runLifecycleTests() {
   const testEventId = `prog-test-lf-${Date.now().toString().slice(-4)}`;
 
   try {
-    // 1. Setup Test Event (scheduled for 2026-09-25 8:30 PM)
+    // 1. Setup Test Event (scheduled dynamically 10 days from now at 8:30 PM IST)
+    const future10d = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
     const testEvent = await Event.findOneAndUpdate(
       { id: testEventId },
       {
@@ -72,7 +73,7 @@ async function runLifecycleTests() {
         name: 'Ek Duje Ke Liye - Grand Seminar',
         city: 'Surat',
         venue: 'Sardar Smruti Bhavan, Surat',
-        date: '2026-09-25',
+        date: future10d,
         time: '8:30 PM',
         price: 1500,
         capacity: 500,
@@ -179,33 +180,33 @@ async function runLifecycleTests() {
     console.log('\n--- TEST 5: Automatic Scheduling on Payment Confirmation ---');
     const schedResult = await communicationSchedulerService.scheduleRegistrationLifecycle(testReg, testEvent, { executionSource: 'AUTOMATED_TEST' });
     assert(schedResult.success === true, 'Lifecycle communications scheduled upon confirmation');
-    assert(schedResult.schedules.invitationSendAt < schedResult.schedules.eventStartAt, '48h invitation scheduled before event start');
-    assert(schedResult.schedules.reminderSendAt < schedResult.schedules.eventStartAt, '24h reminder scheduled before event start');
+    assert(schedResult.schedules.invitation48hSendAt < schedResult.schedules.eventStartAt, '48h invitation scheduled before event start');
+    assert(schedResult.schedules.passReminder24hSendAt < schedResult.schedules.eventStartAt, '24h pass reminder scheduled before event start');
     assert(schedResult.schedules.feedbackSendAt > schedResult.schedules.eventEndAt, 'Feedback scheduled post event end');
 
     console.log('\n--- TEST 6: 48-Hour Simulated Time Execution ---');
-    // Simulate clock at EventStart - 47 hours (48h pass reminder is due)
-    const simTime48 = new Date(schedResult.schedules.passReminder48hSendAt.getTime() + 60 * 1000);
-    const worker48 = await communicationSchedulerService.processScheduledJobs({ simulatedNow: simTime48 });
-    assert(worker48.totalDue >= 1, '48h pass reminder job picked up by scheduled worker');
+    // Simulate clock at EventStart - 47 hours (48h invitation card is due)
+    const simTime48 = new Date(schedResult.schedules.invitation48hSendAt.getTime() + 60 * 1000);
+    const worker48 = await communicationSchedulerService.processScheduledJobs({ simulatedNow: simTime48, eventId: testEvent.id });
+    assert(worker48.totalDue >= 1, '48h invitation job picked up by scheduled worker');
 
     console.log('\n--- TEST 7: 48-Hour Duplicate Prevention ---');
-    const worker48Dup = await communicationSchedulerService.processScheduledJobs({ simulatedNow: simTime48 });
-    assert(worker48Dup.totalDue === 0, 'No duplicate 48h pass reminder dispatched on second run');
+    const worker48Dup = await communicationSchedulerService.processScheduledJobs({ simulatedNow: simTime48, eventId: testEvent.id });
+    assert(worker48Dup.totalDue === 0, 'No duplicate 48h invitation dispatched on second run');
 
-    console.log('\n--- TEST 8: 24-Hour Simulated Invitation Execution ---');
-    // Simulate clock at EventStart - 23 hours (24h personalized invitation is due)
-    const simTime24 = new Date(schedResult.schedules.invitation24hSendAt.getTime() + 60 * 1000);
-    const worker24 = await communicationSchedulerService.processScheduledJobs({ simulatedNow: simTime24 });
-    assert(worker24.totalDue >= 1, '24h invitation job picked up by scheduled worker');
+    console.log('\n--- TEST 8: 24-Hour Simulated Pass Reminder Execution ---');
+    // Simulate clock at EventStart - 23 hours (24h pass reminder is due)
+    const simTime24 = new Date(schedResult.schedules.passReminder24hSendAt.getTime() + 60 * 1000);
+    const worker24 = await communicationSchedulerService.processScheduledJobs({ simulatedNow: simTime24, eventId: testEvent.id });
+    assert(worker24.totalDue >= 1, '24h pass reminder job picked up by scheduled worker');
 
     console.log('\n--- TEST 9: No-Show Review Protection ---');
     // Set attendance to unpresent / unmarked
     testReg.attendance = 'unmarked';
     await testReg.save();
 
-    const simTimeFb = new Date(schedResult.schedules.eventEndAt.getTime() + 4 * 60 * 60 * 1000);
-    const workerFbNoShow = await communicationSchedulerService.processScheduledJobs({ simulatedNow: simTimeFb });
+    const simTimeFb = new Date(schedResult.schedules.feedbackSendAt.getTime() + 60 * 1000);
+    const workerFbNoShow = await communicationSchedulerService.processScheduledJobs({ simulatedNow: simTimeFb, eventId: testEvent.id });
     assert(workerFbNoShow.skippedIneligible >= 0 || workerFbNoShow.totalDue === 0, 'No-show attendee prevented from receiving feedback request');
 
     console.log('\n--- TEST 10: Attended Review Execution ---');
@@ -221,7 +222,7 @@ async function runLifecycleTests() {
         recipientPhone: testPhone,
         recipientMasked: '918320****29',
         templateName: 'edkl_post_event_memories_feedback_v1',
-        templateLanguage: 'gu',
+        templateLanguage: 'en_US',
         templateCategory: 'UTILITY',
         messageType: 'post_event',
         trigger: 'post_event_memories_feedback',
@@ -239,11 +240,11 @@ async function runLifecycleTests() {
     testReg.attendance = 'PRESENT';
     await testReg.save();
 
-    const workerFbAttended = await communicationSchedulerService.processScheduledJobs({ simulatedNow: simTimeFb });
+    const workerFbAttended = await communicationSchedulerService.processScheduledJobs({ simulatedNow: simTimeFb, eventId: testEvent.id });
     assert(workerFbAttended.processed >= 1, 'Attended attendee processed for post-event review');
 
     console.log('\n--- TEST 11: Event Details Update Recalculation ---');
-    testEvent.date = '2026-09-28';
+    testEvent.date = new Date(Date.now() + 13 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
     testEvent.time = '9:00 PM';
     await testEvent.save();
 

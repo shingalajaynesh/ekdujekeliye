@@ -28,8 +28,27 @@ export const WhatsAppHeader: React.FC<WhatsAppHeaderProps> = ({ activeTab, onSel
 
   useEffect(() => {
     fetchInboxStats();
-    const interval = setInterval(fetchInboxStats, 15000);
-    return () => clearInterval(interval);
+    const interval = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        fetchInboxStats();
+      }
+    }, 15000);
+    const onStatsEvent = (evt: Event) => {
+      const detail = (evt as CustomEvent<{ unreadCount?: number }>).detail;
+      if (detail && typeof detail.unreadCount === 'number') {
+        setInboxUnreadCount(detail.unreadCount);
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') fetchInboxStats();
+    };
+    window.addEventListener('whatsapp-inbox-stats-updated', onStatsEvent);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('whatsapp-inbox-stats-updated', onStatsEvent);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, []);
 
   return (

@@ -54,8 +54,11 @@ export async function runAutomaticWhatsAppWorker() {
   const now = new Date();
   let processedCount = 0;
 
-  // 1. Process QUEUED Outbound Messages
-  const queuedMessages = await WhatsappMessage.find({ status: 'QUEUED' }).limit(50);
+  // 1. Process Due QUEUED Outbound Messages Only (respect scheduledFor)
+  const queuedMessages = await WhatsappMessage.find({
+    status: 'QUEUED',
+    $or: [{ scheduledFor: { $lte: now } }, { scheduledFor: null }, { scheduledFor: { $exists: false } }]
+  }).limit(50);
   for (const msg of queuedMessages) {
     console.log(`[WhatsApp Worker] Retrying QUEUED message: ${msg.messageId} (${msg.templateName})`);
     try {
@@ -102,7 +105,7 @@ export async function runAutomaticWhatsAppWorker() {
     // -------------------------------------------------------------
     // M5: 48-Hour Personalized Invitation Card (Window: 40h - 52h before)
     // -------------------------------------------------------------
-    if (hoursUntilEvent > 40 && hoursUntilEvent <= 52) {
+    if (hoursUntilEvent > 40 && hoursUntilEvent <= 52 && ev.personalizedInvitationEnabled !== false) {
       console.log(`[WhatsApp Worker] Event '${ev.name}' is in 48h window (${hoursUntilEvent.toFixed(1)}h). Scanning confirmed couples...`);
 
       const confirmedRegistrations = await Registration.find({
@@ -113,48 +116,7 @@ export async function runAutomaticWhatsAppWorker() {
       });
 
       for (const reg of confirmedRegistrations) {
-        const idempotencyKey = `INVITATION_48H:${ev.id}:${reg.inquiryId}:v1`;
-        const customerName = `${reg.husbandName || ''} & ${reg.wifeName || ''}`.trim() || 'Guest';
-
-        const res = await sendUtilityTemplate({
-          recipientPhone: reg.phoneNumber,
-          templateKey: 'edkl_event_pass_reminder_v2',
-          languageCode: 'en_US',
-          variables: {
-            customerName,
-            eventName,
-            eventDate,
-            eventTime,
-            venue,
-            registrationId: reg.inquiryId,
-            inquiryId: reg.inquiryId
-          },
-          idempotencyKey,
-          registrationId: reg._id,
-          eventId: ev.id,
-          inquiryId: reg.inquiryId,
-          trigger: 'invitation_48h'
-        });
-
-        if (res.success && res.status === 'SENT') processedCount++;
-      }
-    }
-
-    // -------------------------------------------------------------
-    // M6: 24-Hour Event Reminder (Window: 18h - 30h before)
-    // -------------------------------------------------------------
-    if (hoursUntilEvent > 18 && hoursUntilEvent <= 30) {
-      console.log(`[WhatsApp Worker] Event '${ev.name}' is in 24h window (${hoursUntilEvent.toFixed(1)}h). Scanning confirmed couples...`);
-
-      const confirmedRegistrations = await Registration.find({
-        programId: ev.id,
-        status: 'approved',
-        isDeleted: { $ne: true },
-        whatsappOptOutAt: null
-      });
-
-      for (const reg of confirmedRegistrations) {
-        const idempotencyKey = `REMINDER_24H:${ev.id}:${reg.inquiryId}`;
+        const idempotencyKey = `INVITATION_48H:${ev.id}:${reg._id}:v${reg.invitationVersion || 1}`;
         const customerName = `${reg.husbandName || ''} & ${reg.wifeName || ''}`.trim() || 'Guest';
 
         let headerImageUrl = reg.invitationCardUrl;
@@ -188,19 +150,63 @@ export async function runAutomaticWhatsAppWorker() {
           registrationId: reg._id,
           eventId: ev.id,
           inquiryId: reg.inquiryId,
-          trigger: 'reminder_24h'
+          trigger: 'scheduled_48h_invitation'
         });
 
         if (res.success && res.status === 'SENT') processedCount++;
 
-        // If Meta returns Spam Rate Limit or Throttling, stop processing to protect sender health
+        if (res.code === '131048' || res.code === '131056' || (res.error && res.error.includes('Spam'))) {
+          console.warn(`[WhatsApp Worker] Meta Spam Rate Limit detected (${res.code}). Pausing worker execution.`);
+          break;
+        }
+        await new Promise(r => setTimeout(r, 300));
+      }
+    }
+
+    // -------------------------------------------------------------
+    // M6: 24-Hour Digital Pass Reminder (Window: 18h - 30h before)
+    // -------------------------------------------------------------
+    if (hoursUntilEvent > 18 && hoursUntilEvent <= 30 && ev.passReminderEnabled !== false) {
+      console.log(`[WhatsApp Worker] Event '${ev.name}' is in 24h window (${hoursUntilEvent.toFixed(1)}h). Scanning confirmed couples...`);
+
+      const confirmedRegistrations = await Registration.find({
+        programId: ev.id,
+        status: 'approved',
+        isDeleted: { $ne: true },
+        whatsappOptOutAt: null
+      });
+
+      for (const reg of confirmedRegistrations) {
+        const idempotencyKey = `REMINDER_24H:${ev.id}:${reg._id}`;
+        const customerName = `${reg.husbandName || ''} & ${reg.wifeName || ''}`.trim() || 'Guest';
+
+        const res = await sendUtilityTemplate({
+          recipientPhone: reg.phoneNumber,
+          templateKey: 'edkl_event_pass_reminder_24h_v1',
+          languageCode: 'en_US',
+          variables: {
+            customerName,
+            eventName,
+            eventDate,
+            eventTime,
+            venue,
+            registrationId: reg.inquiryId,
+            inquiryId: reg.inquiryId
+          },
+          idempotencyKey,
+          registrationId: reg._id,
+          eventId: ev.id,
+          inquiryId: reg.inquiryId,
+          trigger: 'scheduled_24h_pass_reminder'
+        });
+
+        if (res.success && res.status === 'SENT') processedCount++;
+
         if (res.code === '131048' || res.code === '131056' || (res.error && res.error.includes('Spam'))) {
           console.warn(`[WhatsApp Worker] Meta Spam Rate Limit detected (${res.code}). Pausing worker execution to protect sender score.`);
           break;
         }
-
-        // Respect Meta rate limits with 800ms pacing
-        await new Promise(r => setTimeout(r, 800));
+        await new Promise(r => setTimeout(r, 300));
       }
     }
 

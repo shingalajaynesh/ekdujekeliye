@@ -406,16 +406,16 @@ export const WhatsAppDashboardTab: React.FC<WhatsAppDashboardTabProps> = ({
                   })()
                 },
                 {
-                  key: 'reminder',
-                  label: '48h Pass Reminder',
-                  eligible: summary?.confirmedRegistrations ?? 0,
-                  stats: dashboardData?.messageTypeStats?.['reminder']
-                },
-                {
                   key: 'invitation',
-                  label: '24h Invitation (Image Header)',
+                  label: '48h Invitation (Image Header)',
                   eligible: summary?.confirmedRegistrations ?? 0,
                   stats: dashboardData?.messageTypeStats?.['invitation']
+                },
+                {
+                  key: 'reminder',
+                  label: '24h Pass Reminder (Digital QR Pass)',
+                  eligible: summary?.confirmedRegistrations ?? 0,
+                  stats: dashboardData?.messageTypeStats?.['reminder']
                 },
                 {
                   key: 'post_event',
@@ -424,19 +424,7 @@ export const WhatsAppDashboardTab: React.FC<WhatsAppDashboardTabProps> = ({
                     summary?.attendedRegistrations && summary.attendedRegistrations > 0
                       ? summary.attendedRegistrations
                       : summary?.confirmedRegistrations ?? 0,
-                  stats: (() => {
-                    const pe = dashboardData?.messageTypeStats?.['post_event'];
-                    const fr = dashboardData?.messageTypeStats?.['feedback_request'];
-                    const gr = dashboardData?.messageTypeStats?.['gallery_ready'];
-                    const queued = (pe?.queued || 0) + (fr?.queued || 0) + (gr?.queued || 0);
-                    const sent = (pe?.sent || 0) + (fr?.sent || 0) + (gr?.sent || 0);
-                    const delivered = (pe?.delivered || 0) + (fr?.delivered || 0) + (gr?.delivered || 0);
-                    const read = (pe?.read || 0) + (fr?.read || 0) + (gr?.read || 0);
-                    const failed = (pe?.failed || 0) + (fr?.failed || 0) + (gr?.failed || 0);
-                    const deliveryRate = sent > 0 ? Math.round((delivered / sent) * 100) : 0;
-                    const readRate = delivered > 0 ? Math.round((read / delivered) * 100) : 0;
-                    return { queued, sent, delivered, read, failed, deliveryRate, readRate };
-                  })()
+                  stats: dashboardData?.messageTypeStats?.['post_event']
                 }
               ].map((row) => {
                 const m = row.stats || {
@@ -570,8 +558,8 @@ export const WhatsAppDashboardTab: React.FC<WhatsAppDashboardTabProps> = ({
                 <th className="py-2.5 px-3">Pass</th>
                 <th className="py-2.5 px-3">Payment Reminder</th>
                 <th className="py-2.5 px-3">Payment Confirmed</th>
-                <th className="py-2.5 px-3">48h Pass Reminder</th>
-                <th className="py-2.5 px-3">24h Invitation</th>
+                <th className="py-2.5 px-3">48h Invitation</th>
+                <th className="py-2.5 px-3">24h Pass Reminder</th>
                 <th className="py-2.5 px-3">Post Event</th>
                 <th className="py-2.5 px-3">
                   <div
@@ -662,22 +650,22 @@ export const WhatsAppDashboardTab: React.FC<WhatsAppDashboardTabProps> = ({
                     <td className="py-2.5 px-3">
                       <WhatsAppStatusBadge
                         status={
-                          (row.messages as any)?.passReminder48h?.status || row.messages?.reminder24h?.status
+                          row.messages?.invitation48h?.status || (row.messages as any)?.invitation24h?.status
                         }
                         reasonIfMissing={
-                          (row.messages as any)?.passReminder48h?.reasonIfMissing ||
-                          row.messages?.reminder24h?.reasonIfMissing
+                          row.messages?.invitation48h?.reasonIfMissing ||
+                          (row.messages as any)?.invitation24h?.reasonIfMissing
                         }
                       />
                     </td>
                     <td className="py-2.5 px-3">
                       <WhatsAppStatusBadge
                         status={
-                          (row.messages as any)?.invitation24h?.status || row.messages?.invitation48h?.status
+                          row.messages?.reminder24h?.status || (row.messages as any)?.passReminder48h?.status
                         }
                         reasonIfMissing={
-                          (row.messages as any)?.invitation24h?.reasonIfMissing ||
-                          row.messages?.invitation48h?.reasonIfMissing
+                          row.messages?.reminder24h?.reasonIfMissing ||
+                          (row.messages as any)?.passReminder48h?.reasonIfMissing
                         }
                       />
                     </td>
@@ -791,17 +779,17 @@ export const WhatsAppDashboardTab: React.FC<WhatsAppDashboardTabProps> = ({
                     />
                   </div>
                   <div className="bg-slate-50 border border-slate-200/80 rounded-lg p-1.5 space-y-0.5">
-                    <span className="text-[9px] font-bold text-slate-400 uppercase block">48h Reminder</span>
+                    <span className="text-[9px] font-bold text-slate-400 uppercase block">48h Invitation</span>
                     <WhatsAppStatusBadge
-                      status={(row.messages as any)?.passReminder48h?.status || row.messages?.reminder24h?.status}
-                      reasonIfMissing={(row.messages as any)?.passReminder48h?.reasonIfMissing || row.messages?.reminder24h?.reasonIfMissing}
+                      status={row.messages?.invitation48h?.status || (row.messages as any)?.invitation24h?.status}
+                      reasonIfMissing={row.messages?.invitation48h?.reasonIfMissing || (row.messages as any)?.invitation24h?.reasonIfMissing}
                     />
                   </div>
                   <div className="bg-slate-50 border border-slate-200/80 rounded-lg p-1.5 space-y-0.5">
-                    <span className="text-[9px] font-bold text-slate-400 uppercase block">24h Invitation</span>
+                    <span className="text-[9px] font-bold text-slate-400 uppercase block">24h Pass Reminder</span>
                     <WhatsAppStatusBadge
-                      status={(row.messages as any)?.invitation24h?.status || row.messages?.invitation48h?.status}
-                      reasonIfMissing={(row.messages as any)?.invitation24h?.reasonIfMissing || row.messages?.invitation48h?.reasonIfMissing}
+                      status={row.messages?.reminder24h?.status || (row.messages as any)?.passReminder48h?.status}
+                      reasonIfMissing={row.messages?.reminder24h?.reasonIfMissing || (row.messages as any)?.passReminder48h?.reasonIfMissing}
                     />
                   </div>
                   <div className="bg-slate-50 border border-slate-200/80 rounded-lg p-1.5 space-y-0.5 col-span-2 sm:col-span-1">

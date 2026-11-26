@@ -34,76 +34,84 @@ export function clearApiClientCache() {
 
 import { safeSessionStorage, safeLocalStorage } from '../utils/safeStorage';
 
+export function resolveStoredAuthToken(): string {
+  if (typeof window === 'undefined') return '';
+  const pathname = window.location.pathname || '';
+  const isKarnaPortal =
+    pathname.startsWith('/0703/karna') ||
+    pathname.startsWith('/0703/staff') ||
+    pathname.startsWith('/staff') ||
+    pathname.startsWith('/karna') ||
+    pathname.startsWith('/0703/garuda') ||
+    pathname.startsWith('/garuda');
+  const isKrishnaPortal = pathname.startsWith('/1177/krishna') || pathname.startsWith('/krishna') || pathname.startsWith('/super-admin');
+  const isViduraPortal = pathname.startsWith('/0703/vidura') || pathname.startsWith('/0703/admin') || pathname.startsWith('/admin') || pathname.startsWith('/vidura');
+
+  if (pathname === '/dashboard' || pathname.startsWith('/dashboard/')) {
+    return safeLocalStorage.getItem('edkl_attendee_token') || '';
+  }
+  if (isKarnaPortal) {
+    return (
+      safeSessionStorage.getItem('edkl_karna_token') ||
+      safeLocalStorage.getItem('edkl_karna_token') ||
+      safeSessionStorage.getItem('edkl_staff_token') ||
+      safeLocalStorage.getItem('edkl_staff_token') ||
+      safeSessionStorage.getItem('karnaPassword') ||
+      safeLocalStorage.getItem('karnaPassword') ||
+      safeSessionStorage.getItem('staffPassword') ||
+      safeLocalStorage.getItem('staffPassword') ||
+      ''
+    );
+  }
+  if (isKrishnaPortal) {
+    return (
+      safeSessionStorage.getItem('edkl_krishna_token') ||
+      safeLocalStorage.getItem('edkl_krishna_token') ||
+      safeSessionStorage.getItem('edkl_superadmin_token') ||
+      safeLocalStorage.getItem('edkl_superadmin_token') ||
+      safeSessionStorage.getItem('krishnaPassword') ||
+      safeLocalStorage.getItem('krishnaPassword') ||
+      safeSessionStorage.getItem('superAdminPassword') ||
+      safeLocalStorage.getItem('superAdminPassword') ||
+      ''
+    );
+  }
+  if (isViduraPortal) {
+    return (
+      safeSessionStorage.getItem('edkl_vidura_token') ||
+      safeLocalStorage.getItem('edkl_vidura_token') ||
+      safeSessionStorage.getItem('edkl_admin_token') ||
+      safeLocalStorage.getItem('edkl_admin_token') ||
+      safeSessionStorage.getItem('viduraPassword') ||
+      safeLocalStorage.getItem('viduraPassword') ||
+      safeSessionStorage.getItem('adminPassword') ||
+      safeLocalStorage.getItem('adminPassword') ||
+      ''
+    );
+  }
+  return (
+    safeSessionStorage.getItem('edkl_krishna_token') ||
+    safeLocalStorage.getItem('edkl_krishna_token') ||
+    safeSessionStorage.getItem('edkl_vidura_token') ||
+    safeLocalStorage.getItem('edkl_vidura_token') ||
+    safeSessionStorage.getItem('edkl_karna_token') ||
+    safeLocalStorage.getItem('edkl_karna_token') ||
+    safeSessionStorage.getItem('edkl_superadmin_token') ||
+    safeLocalStorage.getItem('edkl_superadmin_token') ||
+    safeSessionStorage.getItem('edkl_admin_token') ||
+    safeLocalStorage.getItem('edkl_admin_token') ||
+    safeSessionStorage.getItem('edkl_staff_token') ||
+    safeLocalStorage.getItem('edkl_staff_token') ||
+    safeLocalStorage.getItem('edkl_attendee_token') ||
+    ''
+  );
+}
+
 export async function apiClient<T = any>(endpoint: string, options: RequestOptions = {}): Promise<T> {
   const { authPassword, headers, skipCache = false, ...customConfig } = options;
   const method = (customConfig.method || 'GET').toUpperCase();
 
-  let activeAuth = authPassword || '';
-  if (!activeAuth && typeof window !== 'undefined') {
-    const pathname = window.location.pathname || '';
-    const isKarnaPortal =
-      pathname.startsWith('/0703/karna') ||
-      pathname.startsWith('/0703/staff') ||
-      pathname.startsWith('/staff') ||
-      pathname.startsWith('/karna') ||
-      pathname.startsWith('/0703/garuda') ||
-      pathname.startsWith('/garuda');
-    const isKrishnaPortal = pathname.startsWith('/1177/krishna') || pathname.startsWith('/krishna') || pathname.startsWith('/super-admin');
-    const isViduraPortal = pathname.startsWith('/0703/vidura') || pathname.startsWith('/0703/admin') || pathname.startsWith('/admin') || pathname.startsWith('/vidura');
-
-    if (pathname === '/dashboard' || pathname.startsWith('/dashboard/')) {
-      activeAuth = safeLocalStorage.getItem('edkl_attendee_token') || '';
-    } else if (isKarnaPortal) {
-      activeAuth =
-        safeSessionStorage.getItem('edkl_karna_token') ||
-        safeLocalStorage.getItem('edkl_karna_token') ||
-        safeSessionStorage.getItem('edkl_staff_token') ||
-        safeLocalStorage.getItem('edkl_staff_token') ||
-        safeSessionStorage.getItem('karnaPassword') ||
-        safeLocalStorage.getItem('karnaPassword') ||
-        safeSessionStorage.getItem('staffPassword') ||
-        safeLocalStorage.getItem('staffPassword') ||
-        '';
-    } else if (isKrishnaPortal) {
-      activeAuth =
-        safeSessionStorage.getItem('edkl_krishna_token') ||
-        safeLocalStorage.getItem('edkl_krishna_token') ||
-        safeSessionStorage.getItem('edkl_superadmin_token') ||
-        safeLocalStorage.getItem('edkl_superadmin_token') ||
-        safeSessionStorage.getItem('krishnaPassword') ||
-        safeLocalStorage.getItem('krishnaPassword') ||
-        safeSessionStorage.getItem('superAdminPassword') ||
-        safeLocalStorage.getItem('superAdminPassword') ||
-        '';
-    } else if (isViduraPortal) {
-      activeAuth =
-        safeSessionStorage.getItem('edkl_vidura_token') ||
-        safeLocalStorage.getItem('edkl_vidura_token') ||
-        safeSessionStorage.getItem('edkl_admin_token') ||
-        safeLocalStorage.getItem('edkl_admin_token') ||
-        safeSessionStorage.getItem('viduraPassword') ||
-        safeLocalStorage.getItem('viduraPassword') ||
-        safeSessionStorage.getItem('adminPassword') ||
-        safeLocalStorage.getItem('adminPassword') ||
-        '';
-    } else {
-      activeAuth =
-        safeSessionStorage.getItem('edkl_krishna_token') ||
-        safeLocalStorage.getItem('edkl_krishna_token') ||
-        safeSessionStorage.getItem('edkl_vidura_token') ||
-        safeLocalStorage.getItem('edkl_vidura_token') ||
-        safeSessionStorage.getItem('edkl_karna_token') ||
-        safeLocalStorage.getItem('edkl_karna_token') ||
-        safeSessionStorage.getItem('edkl_superadmin_token') ||
-        safeLocalStorage.getItem('edkl_superadmin_token') ||
-        safeSessionStorage.getItem('edkl_admin_token') ||
-        safeLocalStorage.getItem('edkl_admin_token') ||
-        safeSessionStorage.getItem('edkl_staff_token') ||
-        safeLocalStorage.getItem('edkl_staff_token') ||
-        safeLocalStorage.getItem('edkl_attendee_token') ||
-        '';
-    }
-  }
+  const activeAuth = authPassword || resolveStoredAuthToken();
 
   const reqHeaders: Record<string, string> = {
     ...(headers as Record<string, string> || {})
