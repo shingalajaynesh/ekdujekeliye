@@ -292,11 +292,24 @@ export async function detectFrameMetricsAndCutout(fileBuffer) {
 }
 
 /**
+ * Compress & cap overlay frame/template images to max 1080x1920 crisp transparent WebP (~10x smaller than raw PNG)
+ */
+export async function optimizeOverlayToWebp(fileBuffer, maxWidth = 1080, maxHeight = 1920) {
+  return sharp(fileBuffer)
+    .ensureAlpha()
+    .resize(maxWidth, maxHeight, { fit: 'inside', withoutEnlargement: true })
+    .webp({ quality: 88, alphaQuality: 98 })
+    .toBuffer();
+}
+
+/**
  * Save an uploaded frame overlay image to Cloudflare R2 or local uploads/frames
  */
-export async function saveUploadedFrame(fileBuffer, originalName = 'event-frame.png') {
-  const safeName = String(originalName || 'event-frame.png').replace(/[^a-zA-Z0-9.-]/g, '_');
-  const filename = `frame_${Date.now()}_${safeName}`;
+export async function saveUploadedFrame(fileBuffer, originalName = 'event-frame.webp') {
+  const baseName = String(originalName || 'event-frame')
+    .replace(/\.(png|jpe?g|webp)$/i, '')
+    .replace(/[^a-zA-Z0-9.-]/g, '_');
+  const filename = `frame_${Date.now()}_${baseName}.webp`;
 
   // Try Cloudflare R2 Public Bucket first if enabled
   if (r2Provider.enabled) {
@@ -306,7 +319,7 @@ export async function saveUploadedFrame(fileBuffer, originalName = 'event-frame.
         folder: 'frames',
         filename,
         bucket: r2Provider.publicBucket,
-        contentType: 'image/png'
+        contentType: 'image/webp'
       });
       if (publicUrl) {
         return publicUrl;

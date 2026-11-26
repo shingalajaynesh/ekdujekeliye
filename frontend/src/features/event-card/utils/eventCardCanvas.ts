@@ -83,6 +83,8 @@ export interface EventCardRenderOptions {
   archGeometry?: ArchGeometryConfig;
   namingConfig?: CardNamingConfig;
   coupleName?: string;
+  maxDimension?: number;
+  skipExport?: boolean;
   onSuccess?: (result: { dataUrl: string; blob: Blob | null }) => void;
   onError?: (err: Error) => void;
 }
@@ -338,6 +340,8 @@ export async function renderEventCard({
   archGeometry = ARCH_GEOMETRY,
   namingConfig,
   coupleName,
+  maxDimension,
+  skipExport = false,
   onSuccess,
   onError
 }: EventCardRenderOptions) {
@@ -352,15 +356,20 @@ export async function renderEventCard({
 
     const naturalW = frameImg.naturalWidth || frameWidth || FRAME_WIDTH;
     const naturalH = frameImg.naturalHeight || frameHeight || FRAME_HEIGHT;
+    const dimScale = maxDimension ? Math.min(1, maxDimension / Math.max(naturalW, naturalH)) : 1;
+    const renderW = Math.max(1, Math.round(naturalW * dimScale));
+    const renderH = Math.max(1, Math.round(naturalH * dimScale));
 
-    canvas.width = naturalW;
-    canvas.height = naturalH;
+    if (canvas.width !== renderW || canvas.height !== renderH) {
+      canvas.width = renderW;
+      canvas.height = renderH;
+    }
 
-    // Dynamically scale arch geometry to match the natural frame image resolution
+    // Dynamically scale arch geometry to match current render buffer resolution
     const origBaseW = frameWidth || FRAME_WIDTH;
     const origBaseH = frameHeight || FRAME_HEIGHT;
-    const scaleX = naturalW / origBaseW;
-    const scaleY = naturalH / origBaseH;
+    const scaleX = renderW / origBaseW;
+    const scaleY = renderH / origBaseH;
 
     const geo = archGeometry || ARCH_GEOMETRY;
     const explicitShape = geo.shape;
@@ -384,9 +393,9 @@ export async function renderEventCard({
     };
 
     // 1. Clear canvas and fill arch background with clean white base
-    ctx.clearRect(0, 0, naturalW, naturalH);
+    ctx.clearRect(0, 0, renderW, renderH);
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(0, 0, naturalW, naturalH);
+    ctx.fillRect(0, 0, renderW, renderH);
 
     // 2. Define clipping path strictly around the cutout window (circle, ellipse, rectangle, or arch)
     ctx.save();
@@ -473,7 +482,7 @@ export async function renderEventCard({
     ctx.restore(); // Restore clipping path
 
     // 4. Draw frame overlay on top
-    ctx.drawImage(frameImg, 0, 0, naturalW, naturalH);
+    ctx.drawImage(frameImg, 0, 0, renderW, renderH);
 
     // 4.5. Draw Couple Name / Inviter Name onto the Ribbon inside the imaginary boundary box
     if (namingConfig?.enabled !== false && coupleName && coupleName.trim()) {
@@ -525,10 +534,16 @@ export async function renderEventCard({
       ctx.restore();
     }
 
-    // 5. High-resolution export
+    // 5. Fast return during interactive preview (avoid blocking main thread with megabyte PNG encoding)
+    if (skipExport) {
+      onSuccess?.({ dataUrl: '', blob: null });
+      return;
+    }
+
+    // High-resolution export (only on final download / save)
     let dataUrl = '';
     try {
-      dataUrl = canvas.toDataURL('image/png', 0.98);
+      dataUrl = canvas.toDataURL('image/png', 0.96);
     } catch (_) {}
 
     canvas.toBlob(
@@ -536,7 +551,7 @@ export async function renderEventCard({
         onSuccess?.({ dataUrl, blob });
       },
       'image/png',
-      0.98
+      0.96
     );
   } catch (err: any) {
     console.error('Frame rendering error:', err);

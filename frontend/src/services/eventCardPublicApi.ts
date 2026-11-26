@@ -27,7 +27,7 @@ export const eventCardPublicApi = {
   async fetchDefaultCard(): Promise<EventCardData | null> {
     try {
       const res = await fetch('/api/event-cards/default', {
-        cache: 'no-store'
+        cache: 'default'
       });
       if (!res.ok) return null;
       const data = await res.json();

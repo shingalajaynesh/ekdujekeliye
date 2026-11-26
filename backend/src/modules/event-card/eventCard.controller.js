@@ -8,7 +8,8 @@ import {
   updateCard,
   deleteCard,
   saveUploadedFrame,
-  detectFrameMetricsAndCutout
+  detectFrameMetricsAndCutout,
+  optimizeOverlayToWebp
 } from './eventCard.service.js';
 
 export async function getDefaultCardHandler(req, res) {
@@ -184,10 +185,17 @@ export async function uploadFrameHandler(req, res) {
       });
     }
 
-    const savedUrl = await saveUploadedFrame(fileBuffer, fileName);
+    let uploadBuffer = fileBuffer;
+    try {
+      uploadBuffer = await optimizeOverlayToWebp(fileBuffer, 1080, 1920);
+    } catch (optErr) {
+      console.warn('[EventCard Admin] WebP frame optimization skipped:', optErr.message);
+    }
+
+    const savedUrl = await saveUploadedFrame(uploadBuffer, fileName);
     let metrics = null;
     try {
-      metrics = await detectFrameMetricsAndCutout(fileBuffer);
+      metrics = await detectFrameMetricsAndCutout(uploadBuffer);
     } catch (detectErr) {
       console.warn('[EventCard Admin] Cutout auto-detection skipped:', detectErr.message);
     }

@@ -51,7 +51,7 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: '/:file(logo\\.png|icon\\.png|sample_couple\\.png|frame_template\\.png)',
+        source: '/:file(logo\\.png|icon\\.png|sample_couple\\.png|frame_template\\.png|frame_template\\.webp)',
         headers: [
           {
             key: 'Cache-Control',

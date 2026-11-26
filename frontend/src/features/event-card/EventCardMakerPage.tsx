@@ -19,6 +19,8 @@ import { EventCardControls } from './components/EventCardControls';
 import {
   renderEventCard,
   downloadEventCardImage,
+  loadFrameImage,
+  resolveFrameImageUrl,
   FRAME_WIDTH
 } from './utils/eventCardCanvas';
 import { EventCardData } from '../../types/eventCard';
@@ -78,11 +80,12 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
   const [isAdjusting, setIsAdjusting] = useState<boolean>(false);
 
   // Export / Download state
-  const [canvasDataUrl, setCanvasDataUrl] = useState<string>('');
+  const [canvasPainted, setCanvasPainted] = useState<boolean>(false);
   const [currentBlob, setCurrentBlob] = useState<Blob | null>(null);
   const [isRendering, setIsRendering] = useState<boolean>(false);
   const [downloading, setDownloading] = useState<boolean>(false);
   const [downloadSuccessToast, setDownloadSuccessToast] = useState<string>('');
+  const rafIdRef = useRef<number | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const photoImageRef = useRef<HTMLImageElement | null>(null);
@@ -138,6 +141,7 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
       if (isMounted) {
         if (card) {
           setActiveCard(card);
+          loadFrameImage(card.frameImageUrl || '/frame_template.png').catch(() => {});
         }
         setCardLoading(false);
       }
@@ -167,37 +171,51 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
     img.src = photoUrl;
   }, [photoUrl]);
 
-  // Re-render canvas whenever photo, adjustments, or couple name changes
+  // Re-render preview canvas at 60fps via rAF without blocking PNG export encoding per frame
   const handleRender = useCallback(() => {
     if (!canvasRef.current || !photoImageRef.current || !photoLoaded) return;
 
+    if (rafIdRef.current !== null) {
+      cancelAnimationFrame(rafIdRef.current);
+    }
     setIsRendering(true);
-    renderEventCard({
-      canvas: canvasRef.current,
-      photoImage: photoImageRef.current,
-      userZoom,
-      userOffsetX,
-      userOffsetY,
-      userRotation,
-      fitMode,
-      frameImageUrl: activeCard?.frameImageUrl || '/frame_template.png',
-      frameWidth: activeCard?.frameWidth,
-      frameHeight: activeCard?.frameHeight,
-      archGeometry: activeCard?.archGeometry,
-      onSuccess: ({ dataUrl, blob }) => {
-        setCanvasDataUrl(dataUrl);
-        setCurrentBlob(blob);
-        setIsRendering(false);
-      },
-      onError: (err) => {
-        console.error('Event card render failed:', err);
-        setIsRendering(false);
-      }
+    rafIdRef.current = requestAnimationFrame(() => {
+      rafIdRef.current = null;
+      if (!canvasRef.current || !photoImageRef.current) return;
+      renderEventCard({
+        canvas: canvasRef.current,
+        photoImage: photoImageRef.current,
+        userZoom,
+        userOffsetX,
+        userOffsetY,
+        userRotation,
+        fitMode,
+        frameImageUrl: activeCard?.frameImageUrl || '/frame_template.png',
+        frameWidth: activeCard?.frameWidth,
+        frameHeight: activeCard?.frameHeight,
+        archGeometry: activeCard?.archGeometry,
+        maxDimension: 1080,
+        skipExport: true,
+        onSuccess: () => {
+          setCanvasPainted(true);
+          setIsRendering(false);
+        },
+        onError: (err) => {
+          console.error('Event card render failed:', err);
+          setIsRendering(false);
+        }
+      });
     });
   }, [photoLoaded, photoRevision, userZoom, userOffsetX, userOffsetY, userRotation, fitMode, activeCard]);
 
   useEffect(() => {
     handleRender();
+    return () => {
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
+    };
   }, [handleRender]);
 
   // High-performance instantaneous image loader (<50ms, zero lag, client-side only)
@@ -382,24 +400,45 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
     }
   };
 
-  // Cross-Platform Download Handler (iOS & Android) - Always captures fresh canvas state
+  // Cross-Platform Download Handler (iOS & Android) - Encodes crisp PNG on demand only when downloading
   const handleDownload = async () => {
-    if (!canvasRef.current) return;
+    if (!canvasRef.current || !photoImageRef.current) return;
     setDownloading(true);
 
     try {
-      // Capture the absolute latest frame from canvas so download is ALWAYS 100% updated
-      const latestBlob = await new Promise<Blob | null>((resolve) => {
-        canvasRef.current?.toBlob((b) => resolve(b), 'image/png', 0.98);
+      const exportCanvas = document.createElement('canvas');
+      const exported = await new Promise<{ dataUrl: string; blob: Blob | null }>((resolve, reject) => {
+        renderEventCard({
+          canvas: exportCanvas,
+          photoImage: photoImageRef.current!,
+          userZoom,
+          userOffsetX,
+          userOffsetY,
+          userRotation,
+          fitMode,
+          frameImageUrl: activeCard?.frameImageUrl || '/frame_template.png',
+          frameWidth: activeCard?.frameWidth,
+          frameHeight: activeCard?.frameHeight,
+          archGeometry: activeCard?.archGeometry,
+          maxDimension: 1440,
+          skipExport: false,
+          onSuccess: (res) => resolve(res),
+          onError: (err) => reject(err)
+        });
       });
+
+      const latestBlob =
+        exported.blob ||
+        (await new Promise<Blob | null>((resolve) => {
+          exportCanvas.toBlob((b) => resolve(b), 'image/png', 0.96);
+        }));
 
       if (!latestBlob) {
         throw new Error('Failed to generate PNG blob from canvas.');
       }
 
       setCurrentBlob(latestBlob);
-      const latestDataUrl = canvasRef.current.toDataURL('image/png');
-      setCanvasDataUrl(latestDataUrl);
+      const latestDataUrl = exported.dataUrl || exportCanvas.toDataURL('image/png', 0.96);
 
       const cityClean = (activeCard?.city || 'Event').replace(/\s+/g, '_');
       const slugClean = activeCard?.slug || 'Card';
@@ -696,20 +735,26 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
             }`}
             title="Drag photo to adjust position • Pinch to zoom"
           >
-            {/* Hidden High-Res Rendering Canvas */}
-            <canvas ref={canvasRef} className="hidden" />
+            {/* Hardware-Accelerated Live Composite Canvas */}
+            <canvas
+              ref={canvasRef}
+              className={`w-full h-full object-contain pointer-events-none select-none ${
+                canvasPainted ? 'opacity-100' : 'opacity-0'
+              }`}
+            />
 
-            {/* Live Visual Canvas Preview Image */}
-            {canvasDataUrl ? (
-              <img
-                src={canvasDataUrl}
-                alt="Event Card Preview"
-                className="w-full h-full object-contain pointer-events-none select-none"
-              />
-            ) : (
-              <div className="flex flex-col items-center justify-center gap-2 text-stone-400 text-xs p-4 text-center">
-                <div className="w-8 h-8 border-2 border-rose-500 border-t-transparent rounded-full animate-spin" />
-                <span>કાર્ડ તૈયાર થઈ રહ્યું છે...</span>
+            {/* Immediate Frame Placeholder / Spinner While First Composite Paints */}
+            {!canvasPainted && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-stone-950 pointer-events-none">
+                <img
+                  src={resolveFrameImageUrl(activeCard?.frameImageUrl)}
+                  alt="Frame loading preview"
+                  className="w-full h-full object-contain opacity-65"
+                />
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white text-xs p-4 text-center bg-black/30">
+                  <div className="w-8 h-8 border-2 border-rose-400 border-t-transparent rounded-full animate-spin" />
+                  <span className="font-bold drop-shadow-xs">કાર્ડ તૈયાર થઈ રહ્યું છે...</span>
+                </div>
               </div>
             )}
 

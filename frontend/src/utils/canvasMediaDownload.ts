@@ -91,6 +91,9 @@ export async function fetchImageBlobCorsSafe(src: string): Promise<Blob> {
     return res.blob();
   }
 
+  const isDynamicApi = src.includes('/api/') || src.includes('_edkl_cors=');
+  const fetchCacheMode: RequestCache = isDynamicApi ? 'no-store' : 'force-cache';
+
   const sameOrigin = isSameApiOrSiteOrigin(src);
   if (sameOrigin) {
     try {
@@ -98,7 +101,7 @@ export async function fetchImageBlobCorsSafe(src: string): Promise<Blob> {
       const res = await fetch(src, {
         headers: Object.keys(headers).length ? headers : undefined,
         credentials: 'include',
-        cache: 'no-store'
+        cache: fetchCacheMode
       });
       if (res.ok) {
         return await res.blob();
@@ -111,7 +114,7 @@ export async function fetchImageBlobCorsSafe(src: string): Promise<Blob> {
   const res = await fetch(src, {
     mode: 'cors',
     credentials: 'omit',
-    cache: 'no-store'
+    cache: fetchCacheMode
   });
   if (!res.ok) {
     throw new Error(`CORS image fetch failed (${res.status})`);
@@ -140,6 +143,16 @@ export async function loadCorsSafeImageForCanvas(
   if (src.startsWith('data:') || src.startsWith('blob:')) {
     const img = await decodeImageElement(src, false, timeoutMs);
     return { img, cleanup: () => {} };
+  }
+
+  // Fast path for static same-origin assets (/images/*, /frame_template.png, etc.): direct browser HTTP cache without blob cloning
+  if (src.startsWith('/') && !src.startsWith('/api/') && !src.startsWith('/uploads/')) {
+    try {
+      const img = await decodeImageElement(src, false, timeoutMs);
+      return { img, cleanup: () => {} };
+    } catch {
+      // Fall through to fetch path
+    }
   }
 
   // Path 2: Fetch Blob with `cache: 'no-store'` + `objectURL` (immune to HTTP cache CORS mismatch)

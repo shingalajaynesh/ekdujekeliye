@@ -10,6 +10,7 @@ import { getOct25Database } from '../../db/megaEventDb.js';
 import { env } from '../../config/env.js';
 import { parseDateToISO } from '../../utils/dateFormat.js';
 import { invitationCardService } from '../../services/invitationCard.service.js';
+import { optimizeOverlayToWebp } from '../event-card/eventCard.service.js';
 
 export const getPublicEvents = async (req, res) => {
   try {
@@ -591,8 +592,17 @@ export const uploadCardTemplate = async (req, res) => {
     });
     if (!event) return res.status(404).json({ error: 'Event program not found.' });
 
-    // Upload to Cloudinary / storage service
-    const base64Data = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
+    let templateBuffer = req.file.buffer;
+    let templateMime = req.file.mimetype;
+    try {
+      templateBuffer = await optimizeOverlayToWebp(req.file.buffer, 1080, 1920);
+      templateMime = 'image/webp';
+    } catch (optErr) {
+      console.warn('[uploadCardTemplate] WebP optimization skipped:', optErr.message);
+    }
+
+    // Upload optimized template to R2 / storage service
+    const base64Data = `data:${templateMime};base64,${templateBuffer.toString('base64')}`;
     const uploadedUrl = await storageService.upload({
       data: base64Data,
       folder: 'event-templates',
@@ -603,7 +613,7 @@ export const uploadCardTemplate = async (req, res) => {
     event.cardTemplateUrl = uploadedUrl;
     let detectedMetrics = null;
     try {
-      detectedMetrics = await invitationCardService.detectTemplateMetrics(req.file.buffer);
+      detectedMetrics = await invitationCardService.detectTemplateMetrics(templateBuffer);
     } catch (detectErr) {
       console.warn('[uploadCardTemplate] Auto-detect skipped:', detectErr.message);
     }
@@ -636,7 +646,18 @@ export const uploadEventAsset = async (req, res) => {
       return res.status(400).json({ error: 'No image file provided.' });
     }
 
-    const base64Data = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
+    let uploadBuffer = req.file.buffer;
+    let uploadMime = req.file.mimetype;
+    if (assetType === 'cardTemplate') {
+      try {
+        uploadBuffer = await optimizeOverlayToWebp(req.file.buffer, 1080, 1920);
+        uploadMime = 'image/webp';
+      } catch (optErr) {
+        console.warn('[uploadEventAsset] Template WebP optimization skipped:', optErr.message);
+      }
+    }
+
+    const base64Data = `data:${uploadMime};base64,${uploadBuffer.toString('base64')}`;
     const uploadedUrl = await storageService.upload({
       data: base64Data,
       folder: 'event-assets',
@@ -646,7 +667,7 @@ export const uploadEventAsset = async (req, res) => {
     let detectedMetrics = null;
     if (assetType === 'cardTemplate') {
       try {
-        detectedMetrics = await invitationCardService.detectTemplateMetrics(req.file.buffer);
+        detectedMetrics = await invitationCardService.detectTemplateMetrics(uploadBuffer);
       } catch (detectErr) {
         console.warn('[uploadEventAsset] Template auto-detect skipped:', detectErr.message);
       }
