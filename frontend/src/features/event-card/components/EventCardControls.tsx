@@ -24,6 +24,7 @@ interface EventCardControlsProps {
   fitMode: 'cover' | 'contain';
   setFitMode: (mode: 'cover' | 'contain') => void;
   onReset: () => void;
+  maxOffset?: number;
 }
 
 export function EventCardControls({
@@ -37,14 +38,20 @@ export function EventCardControls({
   setUserRotation,
   fitMode,
   setFitMode,
-  onReset
+  onReset,
+  maxOffset
 }: EventCardControlsProps) {
+  const maxLimit = maxOffset || 450;
+  const nudgeStep = Math.max(15, Math.round(maxLimit / 18));
+
   const nudge = (dx: number, dy: number) => {
     if (dx !== 0) {
-      setUserOffsetX(Math.max(-450, Math.min(450, userOffsetX + dx)));
+      const step = dx > 0 ? nudgeStep : -nudgeStep;
+      setUserOffsetX(Math.max(-maxLimit, Math.min(maxLimit, userOffsetX + step)));
     }
     if (dy !== 0) {
-      setUserOffsetY(Math.max(-450, Math.min(450, userOffsetY + dy)));
+      const step = dy > 0 ? nudgeStep : -nudgeStep;
+      setUserOffsetY(Math.max(-maxLimit, Math.min(maxLimit, userOffsetY + step)));
     }
   };
 
@@ -235,9 +242,9 @@ export function EventCardControls({
           </div>
           <input
             type="range"
-            min="-450"
-            max="450"
-            step="5"
+            min={-maxLimit}
+            max={maxLimit}
+            step={Math.max(1, Math.round(maxLimit / 90))}
             value={userOffsetX}
             onChange={(e) => setUserOffsetX(Number(e.target.value))}
             className="w-full h-1.5 bg-stone-200 rounded-lg appearance-none cursor-pointer accent-rose-600"
@@ -256,9 +263,9 @@ export function EventCardControls({
           </div>
           <input
             type="range"
-            min="-450"
-            max="450"
-            step="5"
+            min={-maxLimit}
+            max={maxLimit}
+            step={Math.max(1, Math.round(maxLimit / 90))}
             value={userOffsetY}
             onChange={(e) => setUserOffsetY(Number(e.target.value))}
             className="w-full h-1.5 bg-stone-200 rounded-lg appearance-none cursor-pointer accent-rose-600"

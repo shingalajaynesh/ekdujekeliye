@@ -4,6 +4,7 @@ if (dns.setDefaultResultOrder) {
 }
 import mongoose from 'mongoose';
 import fs from 'fs';
+import { EventCardSchema } from '../../src/models/EventCard.js';
 
 function getMongoUri(envPath) {
   if (!fs.existsSync(envPath)) return null;
@@ -30,13 +31,9 @@ async function inspect(envName, uri) {
   console.log('='.repeat(70));
   console.log(`[${envName}] Connecting to ${dbName}...`);
   const conn = await mongoose.createConnection(uri, { family: 4 }).asPromise();
-  const db = conn.db;
+  const EventCardModel = conn.model('EventCard', EventCardSchema);
 
-  const cols = await db.listCollections().toArray();
-  const cardColName = cols.find(c => c.name.toLowerCase().includes('card'))?.name || 'eventcards';
-  console.log(`[${envName}] Card collection: ${cardColName}`);
-
-  const cards = await db.collection(cardColName).find({}).toArray();
+  const cards = await EventCardModel.find({}).sort({ order: 1, createdAt: 1 }).lean();
   console.log(`[${envName}] Total cards: ${cards.length}`);
   cards.forEach((c, idx) => {
     console.log(`\nCard [${idx + 1}]:`);

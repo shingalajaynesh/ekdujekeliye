@@ -371,7 +371,8 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
     e.preventDefault();
 
     const container = previewContainerRef.current;
-    const scale = container ? FRAME_WIDTH / container.clientWidth : 2.5;
+    const baseW = activeCard?.frameWidth || FRAME_WIDTH;
+    const scale = container ? baseW / container.clientWidth : 2.5;
 
     const deltaX = (e.clientX - dragRef.current.startX) * scale;
     const deltaY = (e.clientY - dragRef.current.startY) * scale;
@@ -379,8 +380,9 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
     const nextX = Math.round(dragRef.current.initialOffsetX + deltaX);
     const nextY = Math.round(dragRef.current.initialOffsetY + deltaY);
 
-    setUserOffsetX(Math.max(-450, Math.min(450, nextX)));
-    setUserOffsetY(Math.max(-450, Math.min(450, nextY)));
+    const maxLimit = Math.round(baseW * 0.5);
+    setUserOffsetX(Math.max(-maxLimit, Math.min(maxLimit, nextX)));
+    setUserOffsetY(Math.max(-maxLimit, Math.min(maxLimit, nextY)));
   };
 
   const handlePointerUp = (e: React.PointerEvent) => {
@@ -607,44 +609,46 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
         </div>
 
         {/* Couple Name / Inviter Name Input */}
-        <div className="w-full bg-stone-50 border border-stone-200/90 rounded-2xl p-3.5 space-y-1.5 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <label htmlFor="coupleNameInput" className="text-xs font-bold text-stone-800">
-              {activeCard.namingConfig?.label || 'કપલનું નામ / તમારું નામ (Couple Name)'}
-            </label>
-            <div className="flex items-center gap-1.5">
-              <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
-                coupleName.trim().split(/\s+/).filter(Boolean).length >= MAX_COUPLE_WORDS
-                  ? 'bg-amber-100 text-amber-800'
-                  : 'bg-stone-200/60 text-stone-500'
-              }`}>
-                {coupleName.trim() ? coupleName.trim().split(/\s+/).filter(Boolean).length : 0}/{MAX_COUPLE_WORDS} શબ્દો
-              </span>
-              <span className="text-[10px] text-stone-400 font-medium">(ઓપ્શનલ)</span>
+        {activeCard.namingConfig?.enabled && (
+          <div className="w-full bg-stone-50 border border-stone-200/90 rounded-2xl p-3.5 space-y-1.5 shadow-2xs">
+            <div className="flex items-center justify-between">
+              <label htmlFor="coupleNameInput" className="text-xs font-bold text-stone-800">
+                {activeCard.namingConfig?.label || 'કપલનું નામ / તમારું નામ (Couple Name)'}
+              </label>
+              <div className="flex items-center gap-1.5">
+                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
+                  coupleName.trim().split(/\s+/).filter(Boolean).length >= MAX_COUPLE_WORDS
+                    ? 'bg-amber-100 text-amber-800'
+                    : 'bg-stone-200/60 text-stone-500'
+                }`}>
+                  {coupleName.trim() ? coupleName.trim().split(/\s+/).filter(Boolean).length : 0}/{MAX_COUPLE_WORDS} શબ્દો
+                </span>
+                <span className="text-[10px] text-stone-400 font-medium">(ઓપ્શનલ)</span>
+              </div>
             </div>
+            <input
+              id="coupleNameInput"
+              type="text"
+              value={coupleName}
+              onChange={handleCoupleNameChange}
+              placeholder={activeCard.namingConfig?.placeholder || 'દા.ત. શૈલેષ & રેશ્મા (Shailesh & Reshma)'}
+              maxLength={MAX_COUPLE_CHARS}
+              className={`w-full bg-white border rounded-xl px-3 py-2 text-xs font-semibold text-stone-900 placeholder:text-stone-400 outline-none transition-all shadow-2xs ${
+                nameWarning ? 'border-amber-400 focus:border-amber-500 focus:ring-1 focus:ring-amber-400' : 'border-stone-300 focus:border-rose-600 focus:ring-1 focus:ring-rose-600'
+              }`}
+            />
+            {nameWarning ? (
+              <p className="text-[10px] text-amber-700 font-semibold leading-tight flex items-center gap-1 animate-in fade-in">
+                <AlertTriangleIcon className="w-3 h-3 shrink-0" />
+                <span>{nameWarning}</span>
+              </p>
+            ) : (
+              <p className="text-[10px] text-stone-500 font-medium leading-tight">
+                મહત્તમ 4 શબ્દો. નામ લાલ રિબનની અંદર જ ઓટો-ફિટ થઈને સુંદર રીતે પ્રિન્ટ થશે.
+              </p>
+            )}
           </div>
-          <input
-            id="coupleNameInput"
-            type="text"
-            value={coupleName}
-            onChange={handleCoupleNameChange}
-            placeholder={activeCard.namingConfig?.placeholder || 'દા.ત. શૈલેષ & રેશ્મા (Shailesh & Reshma)'}
-            maxLength={MAX_COUPLE_CHARS}
-            className={`w-full bg-white border rounded-xl px-3 py-2 text-xs font-semibold text-stone-900 placeholder:text-stone-400 outline-none transition-all shadow-2xs ${
-              nameWarning ? 'border-amber-400 focus:border-amber-500 focus:ring-1 focus:ring-amber-400' : 'border-stone-300 focus:border-rose-600 focus:ring-1 focus:ring-rose-600'
-            }`}
-          />
-          {nameWarning ? (
-            <p className="text-[10px] text-amber-700 font-semibold leading-tight flex items-center gap-1 animate-in fade-in">
-              <AlertTriangleIcon className="w-3 h-3 shrink-0" />
-              <span>{nameWarning}</span>
-            </p>
-          ) : (
-            <p className="text-[10px] text-stone-500 font-medium leading-tight">
-              મહત્તમ 4 શબ્દો. નામ લાલ રિબનની અંદર જ ઓટો-ફિટ થઈને સુંદર રીતે પ્રિન્ટ થશે.
-            </p>
-          )}
-        </div>
+        )}
 
         {/* Upload & Progress Section */}
         <div className="w-full space-y-2.5">
@@ -813,6 +817,7 @@ export function EventCardMakerPage({ initialCard, slug }: EventCardMakerPageProp
           setUserRotation={setUserRotation}
           fitMode={fitMode}
           setFitMode={setFitMode}
+          maxOffset={Math.round((activeCard?.frameWidth || FRAME_WIDTH) * 0.5)}
           onReset={() => {
             setUserZoom(1.0);
             setUserOffsetX(0);

@@ -288,7 +288,7 @@ export async function renderEventCard({
     ctx.drawImage(frameImg, 0, 0, naturalW, naturalH);
 
     // 4.5. Draw Couple Name / Inviter Name onto the Ribbon inside the imaginary boundary box
-    if (coupleName && coupleName.trim()) {
+    if (namingConfig?.enabled !== false && coupleName && coupleName.trim()) {
       const cleanName = coupleName.trim();
       const nameCfg = namingConfig || {};
       const baseNameX = nameCfg.x !== undefined ? nameCfg.x : 910;

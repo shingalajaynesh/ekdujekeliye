@@ -82,6 +82,55 @@ export const DEFAULT_SURAT_CARD = {
   order: 2
 };
 
+export const DEFAULT_28OCT_CARD = {
+  slug: '28oct',
+  title: 'Ek Duje Ke Liye - Apno Ke Liye',
+  subtitle: 'શ્રી સરદાર વલ્લભભાઈ પટેલ ઓડિટોરિયમ હોલ, નિકોલ, અમદાવાદ • 28 & 29 November',
+  eventDate: '28 & 29 November 2026',
+  city: 'Ahmedabad',
+  venue: 'Shree Sardar Vallabhbhai Patel Auditorium Hall, Nikol, Ahmedabad',
+  coachName: 'Manish Vaghasiya',
+  badgeText: 'Ahmedabad • 28-29 Nov',
+  frameImageUrl: '/images/frames/couple_invite_28oct.png',
+  frameWidth: 2520,
+  frameHeight: 4480,
+  archGeometry: {
+    shape: 'rectangle',
+    centerX: 1259.5,
+    centerY: 2070.0,
+    radius: 0,
+    radiusX: 0,
+    radiusY: 0,
+    leftX: 568,
+    rightX: 1951,
+    bottomY: 2945,
+    contentCenterY: 2070.0,
+    width: 1384,
+    height: 1751
+  },
+  namingConfig: {
+    enabled: false,
+    label: 'તમારું / કપલનું નામ (Couple Name)',
+    placeholder: 'દા.ત. શૈલેષ & રેશ્મા (Shailesh & Reshma)',
+    x: 1260,
+    y: 3000,
+    fontSize: 34,
+    color: '#FFFFFF',
+    align: 'center'
+  },
+  shareMessage: 'અમે એક દૂજે કે લિએ - આપનો કે લિએ સેમિનાર (28 & 29 નવેમ્બર 2026, શ્રી સરદાર વલ્લભભાઈ પટેલ ઓડિટોરિયમ હોલ, નિકોલ, અમદાવાદ) માં જોડાઈ રહ્યા છીએ! તમે પણ તમારું પર્સનલાઇઝ્ડ કાર્ડ ફ્રીમાં બનાવો:\nhttps://www.ekdujekeliye.in/event-card/28oct',
+  isActive: true,
+  isDefault: false,
+  order: 3
+};
+
+export const DEFAULT_28NOV_CARD = {
+  ...DEFAULT_28OCT_CARD,
+  slug: '28nov',
+  shareMessage: 'અમે એક દૂજે કે લિએ - આપનો કે લિએ સેમિનાર (28 & 29 નવેમ્બર 2026, શ્રી સરદાર વલ્લભભાઈ પટેલ ઓડિટોરિયમ હોલ, નિકોલ, અમદાવાદ) માં જોડાઈ રહ્યા છીએ! તમે પણ તમારું પર્સનલાઇઝ્ડ કાર્ડ ફ્રીમાં બનાવો:\nhttps://www.ekdujekeliye.in/event-card/28nov',
+  order: 4
+};
+
 /**
  * Save an uploaded frame overlay image to Cloudflare R2 or local uploads/frames
  */
@@ -165,6 +214,28 @@ export async function getCardBySlug(rawSlug, trackView = false) {
       return created.toObject ? created.toObject() : created;
     } catch (_) {
       return DEFAULT_SURAT_CARD;
+    }
+  }
+
+  // If slug is '28oct' and not found in database, seed it on-the-fly
+  if (!card && slug === '28oct') {
+    try {
+      const created = await EventCard.create(DEFAULT_28OCT_CARD);
+      return created.toObject ? created.toObject() : created;
+    } catch (_) {
+      return DEFAULT_28OCT_CARD;
+    }
+  }
+
+  // If slug is '28nov' or legacy '28no' and not found in database, seed it or link to 28oct
+  if (!card && (slug === '28nov' || slug === '28no')) {
+    const existingOct = await EventCard.findOne({ slug: '28oct', isActive: true }).lean();
+    if (existingOct) return existingOct;
+    try {
+      const created = await EventCard.create(DEFAULT_28NOV_CARD);
+      return created.toObject ? created.toObject() : created;
+    } catch (_) {
+      return DEFAULT_28NOV_CARD;
     }
   }
 
