@@ -69,7 +69,7 @@ export const ContactDetailsDrawer: React.FC<ContactDetailsDrawerProps> = ({
       : formatPhone(conversation.phone);
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden select-none animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-[70] overflow-hidden select-none animate-in fade-in duration-150">
       {/* 1. Backdrop Overlay */}
       <div
         className="fixed inset-0 bg-stone-900/40 backdrop-blur-xs transition-opacity cursor-pointer"

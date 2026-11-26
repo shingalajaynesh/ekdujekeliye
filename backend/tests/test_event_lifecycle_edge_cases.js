@@ -476,6 +476,11 @@ async function runEdgeCaseTests() {
     console.error('Test execution failed with error:', err);
     process.exit(1);
   } finally {
+    const cleanEventId = `prog-${prefix}`;
+    await WhatsappMessage.deleteMany({ eventId: cleanEventId }).catch(() => {});
+    await Pass.deleteMany({ eventId: cleanEventId }).catch(() => {});
+    await Registration.deleteMany({ programId: cleanEventId }).catch(() => {});
+    await Event.deleteMany({ id: cleanEventId }).catch(() => {});
     await mongoose.disconnect();
   }
 }

@@ -10,7 +10,7 @@ interface ConversationListItemProps {
   eventBadgeLabel?: string | null;
 }
 
-export const ConversationListItem: React.FC<ConversationListItemProps> = ({
+export const ConversationListItem: React.FC<ConversationListItemProps> = React.memo(({
   conversation,
   isSelected,
   onSelect,
@@ -142,4 +142,5 @@ export const ConversationListItem: React.FC<ConversationListItemProps> = ({
       </div>
     </div>
   );
-};
+});
+ConversationListItem.displayName = 'ConversationListItem';

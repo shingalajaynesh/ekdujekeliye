@@ -536,6 +536,9 @@ export class CommunicationSchedulerService {
         }
 
         summary.processed++;
+        // Isolate legacy unmodified fields (e.g. historical executionSource values) when transitioning job status
+        const persistJob = () => job.save({ validateModifiedOnly: true });
+        try {
 
         const regTargetId = candidate.registrationId || job.registrationId;
         const targetInquiryId = candidate.inquiryId || job.inquiryId;
@@ -585,8 +588,9 @@ export class CommunicationSchedulerService {
         if (!registration || registration.isDeleted) {
           if (registration && registration.isDeleted) {
             job.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
+            job.lockedAt = null;
             job.lastErrorMessage = 'Registration record was deleted.';
-            await job.save();
+            await persistJob();
             summary.skippedIneligible++;
             continue;
           }
@@ -595,14 +599,15 @@ export class CommunicationSchedulerService {
           job.attemptCount = (job.attemptCount || 0) + 1;
           if (job.attemptCount >= (job.maxAttempts || 3)) {
             job.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
+            job.lockedAt = null;
             job.lastErrorMessage = 'Registration record deleted or missing.';
-            await job.save();
+            await persistJob();
             summary.skippedIneligible++;
           } else {
             job.status = WHATSAPP_MESSAGE_STATUSES.QUEUED;
             job.lockedAt = null;
             job.lastErrorMessage = `Registration record not found (attempt ${job.attemptCount}/${job.maxAttempts || 3}), retrying...`;
-            await job.save();
+            await persistJob();
           }
           continue;
         }
@@ -610,8 +615,9 @@ export class CommunicationSchedulerService {
         // Revalidate: operational WhatsApp consent
         if (!hasOperationalWhatsappConsent(registration)) {
           job.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
+          job.lockedAt = null;
           job.lastErrorMessage = 'Recipient opted out of WhatsApp messages.';
-          await job.save();
+          await persistJob();
           summary.skippedIneligible++;
           continue;
         }
@@ -632,20 +638,6 @@ export class CommunicationSchedulerService {
 
         if (!event) {
           try {
-            const octProd = mongoose.connection.useDb('ekdujekeliye_oct25', { useCache: true });
-            const OctProdEvent = octProd.models.Program || octProd.model('Program', EventSchema);
-            event = await OctProdEvent.findOne(eventFilter);
-          } catch (_) {}
-        }
-
-        if (!event) {
-          try {
-            event = await getOct25Database('ekdujekeliye_oct25').Event.findOne(eventFilter);
-          } catch (_) {}
-        }
-
-        if (!event) {
-          try {
             event = await getOct25Database().Event.findOne(eventFilter);
           } catch (_) {}
         }
@@ -659,140 +651,149 @@ export class CommunicationSchedulerService {
         const isoEventDate = parseDateToISO(event?.date);
         if (!event || event.status === 'archived' || event.status === 'cancelled' || event.status === 'completed' || (isoEventDate && isoEventDate < '2026-09-07')) {
           job.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
+          job.lockedAt = null;
           job.lastErrorMessage = `Event ${job.eventId} is inactive, past, or cancelled.`;
-          await job.save();
+          await persistJob();
           summary.skippedIneligible++;
           continue;
         }
 
-      // Revalidate: Legacy inquiry prefix exclusion
-      const inqPrefix = (job.inquiryId || '').split('-')[0].toUpperCase();
-      if (['CPL', 'EK05', 'IP', 'EK03', 'EK01', 'EK02', 'EK04'].includes(inqPrefix)) {
-        job.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
-        job.lastErrorMessage = `Legacy inquiry prefix ${inqPrefix} excluded from automation.`;
-        await job.save();
-        summary.skippedIneligible++;
-        continue;
-      }
-
-      // Revalidate: Event Start Cutoff (Do not dispatch reminders, invitations, or payment pending after start)
-      const eventStartAt = this.parseEventDateTime(event.date, event.time || '8:30 PM');
-
-      if (eventStartAt && currentNow >= eventStartAt) {
-        if (job.messageType === 'payment_pending' || job.messageType === 'reminder' || job.messageType === 'invitation') {
+        // Revalidate: Legacy inquiry prefix exclusion
+        const inqPrefix = (job.inquiryId || '').split('-')[0].toUpperCase();
+        if (['CPL', 'EK05', 'IP', 'EK03', 'EK01', 'EK02', 'EK04'].includes(inqPrefix)) {
           job.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
-          job.lastErrorMessage = 'EVENT_STARTED';
-          await job.save();
-          summary.skippedIneligible++;
-          continue;
-        }
-      }
-
-      // Revalidate: Lead time remaining for invitation catch-up (< 2 hours remaining -> TOO_CLOSE_TO_EVENT)
-      if (job.messageType === 'invitation' && eventStartAt) {
-        const leadMins = (eventStartAt.getTime() - currentNow.getTime()) / (60 * 1000);
-        if (leadMins < 120 && (job.trigger === 'invitation_48h_catchup' || job.trigger === 'invitation_24h_catchup')) {
-          job.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
-          job.lastErrorMessage = 'TOO_CLOSE_TO_EVENT';
-          await job.save();
-          summary.skippedIneligible++;
-          continue;
-        }
-      }
-
-      // Revalidate: Payment Pending messages
-      if (job.messageType === 'payment_pending') {
-        const isPaid = registration.status === 'approved' || registration.payment?.status === 'captured';
-        if (isPaid) {
-          job.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
-          job.lastErrorMessage = 'Registration already paid. Payment reminder cancelled.';
-          await job.save();
+          job.lockedAt = null;
+          job.lastErrorMessage = `Legacy inquiry prefix ${inqPrefix} excluded from automation.`;
+          await persistJob();
           summary.skippedIneligible++;
           continue;
         }
 
-        if (event.isPaymentEnabled === false || event.earlyRegistrationMode === true || event.communicationsEnabled === false) {
-          job.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
-          job.lastErrorMessage = 'Event payment/communications are currently disabled.';
-          await job.save();
-          summary.skippedIneligible++;
-          continue;
-        }
-      } else {
-        // Revalidate: Pass status for post-payment lifecycle communications
-        const pass = await qrPassService.getPassByInquiryId(registration.inquiryId);
-        if (!pass || pass.status !== 'ACTIVE') {
-          job.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
-          job.lastErrorMessage = 'Digital Entry Pass is not ACTIVE.';
-          await job.save();
-          summary.skippedIneligible++;
-          continue;
-        }
-      }
+        // Revalidate: Event Start Cutoff (Do not dispatch reminders, invitations, or payment pending after start)
+        const eventStartAt = this.parseEventDateTime(event.date, event.time || '8:30 PM');
 
-      // Revalidate: Post-event memories & feedback message requires attendance === 'PRESENT'
-      if (
-        job.messageType === 'feedback_request' ||
-        job.messageType === 'post_event' ||
-        job.trigger === 'post_event_memories_feedback'
-      ) {
-        const isPresent =
-          registration.attendance === 'PRESENT' ||
-          registration.attendance === 'present' ||
-          registration.attendance === true;
-        if (!isPresent) {
-          job.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
-          job.lastErrorMessage = `No-show attendee (attendance: ${registration.attendance || 'unmarked'}). Post-event memories cancelled.`;
-          await job.save();
-          summary.skippedIneligible++;
-          continue;
+        if (eventStartAt && currentNow >= eventStartAt) {
+          if (job.messageType === 'payment_pending' || job.messageType === 'reminder' || job.messageType === 'invitation') {
+            job.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
+            job.lockedAt = null;
+            job.lastErrorMessage = 'EVENT_STARTED';
+            await persistJob();
+            summary.skippedIneligible++;
+            continue;
+          }
         }
-      }
 
-      // Re-verify couple photo for invitation dispatch
-      let effectiveVariables = { ...job.templateParameters };
-      if (job.messageType === 'invitation') {
-        try {
-          const cardRes = await invitationCardService.ensureInvitationCardImage(registration, event);
-          const cardUrl = cardRes?.cardUrl || registration.invitationCardUrl || registration.couplePhoto || 'https://www.ekdujekeliye.in/sample_couple.png';
-          effectiveVariables.headerImageUrl = cardUrl;
-          effectiveVariables.imageUrl = cardUrl;
-          effectiveVariables.invitationImageUrl = cardUrl;
-        } catch (_) {
-          const fallback = registration.invitationCardUrl || registration.couplePhoto || 'https://www.ekdujekeliye.in/sample_couple.png';
-          effectiveVariables.headerImageUrl = fallback;
+        // Revalidate: Lead time remaining for invitation catch-up (< 2 hours remaining -> TOO_CLOSE_TO_EVENT)
+        if (job.messageType === 'invitation' && eventStartAt) {
+          const leadMins = (eventStartAt.getTime() - currentNow.getTime()) / (60 * 1000);
+          if (leadMins < 120 && (job.trigger === 'invitation_48h_catchup' || job.trigger === 'invitation_24h_catchup')) {
+            job.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
+            job.lockedAt = null;
+            job.lastErrorMessage = 'TOO_CLOSE_TO_EVENT';
+            await persistJob();
+            summary.skippedIneligible++;
+            continue;
+          }
         }
-      }
 
-      // Check Meta Template approval status with graceful fallback
-      let effectiveTemplate = job.templateName;
-      const templateStatus = await getCachedMetaTemplateStatus(effectiveTemplate, job.templateLanguage || 'en_US');
+        // Revalidate: Payment Pending messages
+        if (job.messageType === 'payment_pending') {
+          const isPaid = registration.status === 'approved' || registration.payment?.status === 'captured';
+          if (isPaid) {
+            job.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
+            job.lockedAt = null;
+            job.lastErrorMessage = 'Registration already paid. Payment reminder cancelled.';
+            await persistJob();
+            summary.skippedIneligible++;
+            continue;
+          }
 
-      if (templateStatus && templateStatus !== 'APPROVED') {
-        const tplDef = TEMPLATE_REGISTRY[effectiveTemplate];
-        if (tplDef && tplDef.fallbackTemplateKey) {
-          const fallbackStatus = await getCachedMetaTemplateStatus(tplDef.fallbackTemplateKey, job.templateLanguage || 'en_US');
-          if (fallbackStatus === 'APPROVED' || !fallbackStatus) {
-            console.log(`[CommunicationScheduler] '${effectiveTemplate}' status is ${templateStatus}. Using approved fallback '${tplDef.fallbackTemplateKey}'.`);
-            effectiveTemplate = tplDef.fallbackTemplateKey;
-          } else {
-            job.status = WHATSAPP_MESSAGE_STATUSES.BLOCKED_TEMPLATE_PENDING;
-            job.lastErrorMessage = `Meta template '${effectiveTemplate}' status is ${templateStatus}.`;
-            await job.save();
-            summary.blockedPendingTemplate++;
+          if (event.isPaymentEnabled === false || event.earlyRegistrationMode === true || event.communicationsEnabled === false) {
+            job.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
+            job.lockedAt = null;
+            job.lastErrorMessage = 'Event payment/communications are currently disabled.';
+            await persistJob();
+            summary.skippedIneligible++;
             continue;
           }
         } else {
-          job.status = WHATSAPP_MESSAGE_STATUSES.BLOCKED_TEMPLATE_PENDING;
-          job.lastErrorMessage = `Meta template '${effectiveTemplate}' status is ${templateStatus}.`;
-          await job.save();
-          summary.blockedPendingTemplate++;
-          continue;
+          // Revalidate: Pass status for post-payment lifecycle communications
+          const pass = await qrPassService.getPassByInquiryId(registration.inquiryId);
+          if (!pass || pass.status !== 'ACTIVE') {
+            job.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
+            job.lockedAt = null;
+            job.lastErrorMessage = 'Digital Entry Pass is not ACTIVE.';
+            await persistJob();
+            summary.skippedIneligible++;
+            continue;
+          }
         }
-      }
 
-      // Dispatch message
-      try {
+        // Revalidate: Post-event memories & feedback message requires attendance === 'PRESENT'
+        if (
+          job.messageType === 'feedback_request' ||
+          job.messageType === 'post_event' ||
+          job.trigger === 'post_event_memories_feedback'
+        ) {
+          const isPresent =
+            registration.attendance === 'PRESENT' ||
+            registration.attendance === 'present' ||
+            registration.attendance === true;
+          if (!isPresent) {
+            job.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
+            job.lockedAt = null;
+            job.lastErrorMessage = `No-show attendee (attendance: ${registration.attendance || 'unmarked'}). Post-event memories cancelled.`;
+            await persistJob();
+            summary.skippedIneligible++;
+            continue;
+          }
+        }
+
+        // Re-verify couple photo for invitation dispatch
+        let effectiveVariables = { ...job.templateParameters };
+        if (job.messageType === 'invitation') {
+          try {
+            const cardRes = await invitationCardService.ensureInvitationCardImage(registration, event);
+            const cardUrl = cardRes?.cardUrl || registration.invitationCardUrl || registration.couplePhoto || 'https://www.ekdujekeliye.in/sample_couple.png';
+            effectiveVariables.headerImageUrl = cardUrl;
+            effectiveVariables.imageUrl = cardUrl;
+            effectiveVariables.invitationImageUrl = cardUrl;
+          } catch (_) {
+            const fallback = registration.invitationCardUrl || registration.couplePhoto || 'https://www.ekdujekeliye.in/sample_couple.png';
+            effectiveVariables.headerImageUrl = fallback;
+          }
+        }
+
+        // Check Meta Template approval status with graceful fallback
+        let effectiveTemplate = job.templateName;
+        const templateStatus = await getCachedMetaTemplateStatus(effectiveTemplate, job.templateLanguage || 'en_US');
+
+        if (templateStatus && templateStatus !== 'APPROVED') {
+          const tplDef = TEMPLATE_REGISTRY[effectiveTemplate];
+          if (tplDef && tplDef.fallbackTemplateKey) {
+            const fallbackStatus = await getCachedMetaTemplateStatus(tplDef.fallbackTemplateKey, job.templateLanguage || 'en_US');
+            if (fallbackStatus === 'APPROVED' || !fallbackStatus) {
+              console.log(`[CommunicationScheduler] '${effectiveTemplate}' status is ${templateStatus}. Using approved fallback '${tplDef.fallbackTemplateKey}'.`);
+              effectiveTemplate = tplDef.fallbackTemplateKey;
+            } else {
+              job.status = WHATSAPP_MESSAGE_STATUSES.BLOCKED_TEMPLATE_PENDING;
+              job.lockedAt = null;
+              job.lastErrorMessage = `Meta template '${effectiveTemplate}' status is ${templateStatus}.`;
+              await persistJob();
+              summary.blockedPendingTemplate++;
+              continue;
+            }
+          } else {
+            job.status = WHATSAPP_MESSAGE_STATUSES.BLOCKED_TEMPLATE_PENDING;
+            job.lockedAt = null;
+            job.lastErrorMessage = `Meta template '${effectiveTemplate}' status is ${templateStatus}.`;
+            await persistJob();
+            summary.blockedPendingTemplate++;
+            continue;
+          }
+        }
+
+        // Dispatch message
         const sendResult = await sendUtilityTemplate({
           recipientPhone: job.recipientPhone,
           templateKey: effectiveTemplate,
@@ -812,7 +813,7 @@ export class CommunicationSchedulerService {
           job.status = WHATSAPP_MESSAGE_STATUSES.SENT;
           job.lockedAt = null;
           job.providerMessageId = sendResult.providerMessageId || job.providerMessageId;
-          await job.save();
+          await persistJob();
         } else {
           summary.failed++;
           job.status = WHATSAPP_MESSAGE_STATUSES.FAILED;
@@ -821,7 +822,7 @@ export class CommunicationSchedulerService {
           job.providerErrorCode = sendResult.code || sendResult.status;
           job.providerErrorMessage = sendResult.message || sendResult.error;
           job.lockedAt = null;
-          await job.save();
+          await persistJob();
         }
 
         // Throttle 300ms between messages to respect Meta Cloud API rate limits without stalling 60s ticks
@@ -830,13 +831,19 @@ export class CommunicationSchedulerService {
           break;
         }
         await new Promise(r => setTimeout(r, 300));
-      } catch (err) {
-        summary.failed++;
-        job.status = WHATSAPP_MESSAGE_STATUSES.FAILED;
-        job.lastErrorMessage = err.message;
-        job.lockedAt = null;
-        await job.save();
-      }
+        } catch (jobErr) {
+          summary.failed++;
+          await WhatsappMessage.updateOne(
+            { _id: job._id },
+            {
+              $set: {
+                status: WHATSAPP_MESSAGE_STATUSES.FAILED,
+                lockedAt: null,
+                lastErrorMessage: jobErr.message || 'Worker job processing error'
+              }
+            }
+          ).catch(() => {});
+        }
     }
 
     return summary;

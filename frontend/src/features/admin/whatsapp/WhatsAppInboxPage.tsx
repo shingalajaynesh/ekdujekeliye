@@ -13,7 +13,9 @@ import {
 } from '../../../components/Icons';
 import { WhatsAppInbox } from './WhatsAppInbox';
 
-export const WhatsAppInboxPage = () => {
+export const WhatsAppInboxPage: React.FC<{ isSectionActive?: boolean }> = ({
+  isSectionActive = true
+}) => {
   const [events, setEvents] = useState<Program[]>([]);
   const [metaTemplates, setMetaTemplates] = useState<MetaTemplate[]>([]);
 
@@ -86,22 +88,22 @@ export const WhatsAppInboxPage = () => {
   };
 
   return (
-    <div className="space-y-2.5 sm:space-y-4 max-w-7xl mx-auto pb-4 md:pb-16">
-      {/* Top Header */}
-      <div className="bg-white rounded-2xl sm:rounded-3xl p-3 sm:p-5 shadow-xs border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 flex items-center justify-center shadow-xs flex-shrink-0">
-            <MessageSquareIcon className="w-5 h-5" />
+    <div className="space-y-2 sm:space-y-4 max-w-7xl mx-auto pb-2 lg:pb-14">
+      {/* Top Header (Compact on mobile so Chat List fills screen first) */}
+      <div className="bg-white rounded-2xl sm:rounded-3xl px-3.5 py-2.5 sm:p-5 shadow-xs border border-slate-200 flex items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 flex items-center justify-center shadow-xs flex-shrink-0">
+            <MessageSquareIcon className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-base sm:text-lg font-black tracking-tight text-slate-900">WhatsApp Support Inbox</h1>
-              <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-extrabold uppercase flex items-center gap-1">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-sm sm:text-lg font-black tracking-tight text-slate-900 truncate">WhatsApp Support Inbox</h1>
+              <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[9px] sm:text-[10px] font-extrabold uppercase flex items-center gap-1 shrink-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
-                Live 2-Way Chat
+                Live Chat
               </span>
             </div>
-            <p className="text-xs text-slate-500 font-medium mt-0.5">
+            <p className="hidden sm:block text-xs text-slate-500 font-medium mt-0.5">
               Direct two-way attendee inquiries, 24-hour customer window management, and staff team notes.
             </p>
           </div>
@@ -113,6 +115,7 @@ export const WhatsAppInboxPage = () => {
         events={events}
         metaTemplates={metaTemplates}
         onOpenTimeline={openPersonDrawer}
+        isActive={isSectionActive}
       />
 
       {/* Slide-out Timeline Drawer */}

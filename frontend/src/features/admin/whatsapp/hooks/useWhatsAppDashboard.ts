@@ -10,7 +10,7 @@ import { Program } from '../../../../types/event';
 import { formatToDDMMYYYY } from '../../../../utils/dateFormat';
 import toast from 'react-hot-toast';
 
-export const useWhatsAppDashboard = () => {
+export const useWhatsAppDashboard = (isActive = true) => {
   const {
     selectedProgramId: globalProgramId,
     setSelectedProgramId: setGlobalProgramId,
@@ -121,23 +121,24 @@ export const useWhatsAppDashboard = () => {
     [pagination.limit, searchQuery, paymentFilter, healthFilter]
   );
 
-  // Trigger when selectedEventId or filters change
+  // Trigger heavy dashboard + registrations fetches only when Dashboard tab is active
   useEffect(() => {
-    if (selectedEventId) {
+    if (isActive && selectedEventId) {
       fetchDashboardData(selectedEventId);
       fetchRegistrations(selectedEventId, 1);
     }
-  }, [selectedEventId, paymentFilter, healthFilter, fetchDashboardData, fetchRegistrations]);
+  }, [isActive, selectedEventId, paymentFilter, healthFilter, fetchDashboardData, fetchRegistrations]);
 
   // Debounced search trigger
   useEffect(() => {
+    if (!isActive) return;
     const timer = setTimeout(() => {
       if (selectedEventId) {
         fetchRegistrations(selectedEventId, 1);
       }
     }, 350);
     return () => clearTimeout(timer);
-  }, [searchQuery, selectedEventId, fetchRegistrations]);
+  }, [isActive, searchQuery, selectedEventId, fetchRegistrations]);
 
   const summary = dashboardData?.summary;
 

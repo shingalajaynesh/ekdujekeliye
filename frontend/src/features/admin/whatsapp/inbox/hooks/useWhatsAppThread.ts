@@ -9,7 +9,8 @@ import toast from 'react-hot-toast';
 
 export function useWhatsAppThread(
   conversationId: string | null,
-  onThreadUpdated?: () => void
+  onThreadUpdated?: () => void,
+  isActive = true
 ) {
   const [activeConv, setActiveConv] = useState<WhatsappConversationItem | null>(null);
   const [messages, setMessages] = useState<WhatsappThreadMessage[]>([]);
@@ -22,6 +23,8 @@ export function useWhatsAppThread(
 
   // Track previous message IDs & states to avoid unnecessary re-renders while catching receipt/media/note changes
   const prevMsgSignatureRef = useRef<string>('');
+  const prevConvSignatureRef = useRef<string>('');
+  const threadReqSeqRef = useRef(0);
 
   const fetchThread = useCallback(async (isQuiet = false) => {
     if (!conversationId) {
@@ -31,16 +34,27 @@ export function useWhatsAppThread(
       return;
     }
 
+    const seq = ++threadReqSeqRef.current;
     if (!isQuiet) setLoading(true);
 
     try {
       const data = await whatsappApi.getConversationDetails(conversationId);
-      setActiveConv(data.conversation || null);
-      setNotes(data.notes || []);
+      if (seq !== threadReqSeqRef.current) return;
+
+      const conv = data.conversation || null;
+      const convSig = conv
+        ? `${conv._id}:${conv.status}:${conv.isWindowOpen}:${Math.floor((conv.windowRemainingSeconds || 0) / 60)}:${conv.unreadCount}:${conv.lastMessageAt}:${conv.inquiryId || ''}:${(data.notes || []).length}`
+        : '';
+
+      if (!isQuiet || convSig !== prevConvSignatureRef.current) {
+        prevConvSignatureRef.current = convSig;
+        setActiveConv(conv);
+        setNotes(data.notes || []);
+      }
 
       const incomingMsgs = data.messages || [];
       const newSignature = incomingMsgs
-        .map(m => `${m._id}:${m.status}:${m.mediaUrl || ''}:${m.providerErrorMessage || ''}`)
+        .map(m => `${m._id}:${m.status}:${m.mediaUrl || ''}:${m.mediaId || ''}:${m.content || ''}:${m.replyToMessageId || ''}:${m.providerErrorMessage || ''}`)
         .join('|');
 
       if (!isQuiet || newSignature !== prevMsgSignatureRef.current) {
@@ -48,29 +62,31 @@ export function useWhatsAppThread(
         setMessages(incomingMsgs);
       }
     } catch (err: any) {
-      if (!isQuiet) {
+      if (!isQuiet && seq === threadReqSeqRef.current) {
         console.error('Error loading thread:', err);
         toast.error('Failed to load messages.');
       }
     } finally {
-      if (!isQuiet) setLoading(false);
+      if (!isQuiet && seq === threadReqSeqRef.current) setLoading(false);
     }
   }, [conversationId]);
 
-  // Load immediately when selected conversation changes
+  // Load immediately when selected conversation changes or section becomes active
   useEffect(() => {
+    if (!isActive) return;
     prevMsgSignatureRef.current = '';
+    prevConvSignatureRef.current = '';
     fetchThread(false);
-  }, [fetchThread]);
+  }, [isActive, fetchThread]);
 
-  // Visibility-aware quiet polling while a thread is open (every 3 seconds for live WhatsApp feel)
+  // Visibility & section-aware quiet polling while a thread is open
   useEffect(() => {
-    if (!conversationId) return;
+    if (!conversationId || !isActive) return;
     const timer = setInterval(() => {
       if (typeof document === 'undefined' || document.visibilityState === 'visible') {
         fetchThread(true);
       }
-    }, 3000);
+    }, 4000);
     const onVisibility = () => {
       if (document.visibilityState === 'visible') fetchThread(true);
     };
@@ -79,7 +95,7 @@ export function useWhatsAppThread(
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [conversationId, fetchThread]);
+  }, [conversationId, isActive, fetchThread]);
 
   // Optimistic Reply (with optional quote-reply context)
   const sendReply = useCallback(async (text: string, replyToMessageId?: string) => {
@@ -134,24 +150,68 @@ export function useWhatsAppThread(
     }
   }, [conversationId, fetchThread, onThreadUpdated]);
 
-  // Media Attachment Reply
+  // Media Attachment Reply with instant optimistic bubble + draft preservation on error
   const sendMedia = useCallback(async (file: File, caption?: string, replyToMessageId?: string) => {
     if (!conversationId || !file) return;
     const toastId = 'wa-media-send';
+    const tempId = `temp-media-${Date.now()}`;
+    const lowerName = (file.name || '').toLowerCase();
+    const isImgFile = file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(lowerName);
+    const isVidFile = file.type.startsWith('video/') || /\.(mp4|mov|3gp)$/i.test(lowerName);
+    const isAudFile = file.type.startsWith('audio/') || /\.(mp3|m4a|aac|ogg|amr)$/i.test(lowerName);
+    const localPreviewUrl = isImgFile || isVidFile || isAudFile
+      ? URL.createObjectURL(file)
+      : undefined;
+    const guessedType = isImgFile
+      ? 'image'
+      : isVidFile
+      ? 'video'
+      : isAudFile
+      ? 'audio'
+      : 'document';
+
+    const optimisticMsg: WhatsappThreadMessage = {
+      _id: tempId,
+      direction: 'OUTBOUND',
+      content: caption?.trim() || `[${guessedType.toUpperCase()}]`,
+      contentType: guessedType,
+      mediaUrl: localPreviewUrl,
+      mediaMimeType: file.type,
+      mediaCaption: caption?.trim() || file.name,
+      replyToMessageId: replyToMessageId || null,
+      status: 'SENDING',
+      createdAt: new Date().toISOString(),
+      sentAt: new Date().toISOString(),
+      executionSource: 'ADMIN_REPLY',
+      sentByAdminName: 'You'
+    };
+
+    setMessages(prev => [...prev, optimisticMsg]);
     setSendingMedia(true);
-    toast.loading('Uploading & sending attachment...', { id: toastId });
+    toast.loading('Sending attachment...', { id: toastId });
     try {
       const res = await whatsappApi.replyMediaConversation(conversationId, file, caption, replyToMessageId);
+      const record = res.messageRecord || res.message;
       if (res.success) {
         toast.success('Attachment sent!', { id: toastId });
+        if (record) {
+          setMessages(prev =>
+            prev.map(m => (m._id === tempId ? { ...record, status: res.status || 'SENT' } : m))
+          );
+        }
         await fetchThread(true);
         if (onThreadUpdated) onThreadUpdated();
       } else {
-        throw new Error(res.error || 'Failed to send media attachment.');
+        const errText = res.error || record?.lastErrorMessage || 'Failed to send media attachment.';
+        setMessages(prev => prev.filter(m => m._id !== tempId));
+        throw new Error(errText);
       }
     } catch (err: any) {
+      setMessages(prev => prev.filter(m => m._id !== tempId));
       toast.error(err.message || 'Error sending media attachment.', { id: toastId });
+      throw err;
     } finally {
+      if (localPreviewUrl) URL.revokeObjectURL(localPreviewUrl);
       setSendingMedia(false);
     }
   }, [conversationId, fetchThread, onThreadUpdated]);

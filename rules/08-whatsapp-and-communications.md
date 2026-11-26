@@ -37,6 +37,8 @@
 
 ## Inbox and broadcast
 
+- Sort inbox threads chronologically by `lastMessageAt: -1` (latest sent or received message first, backed by compound indexes on `whatsapp_conversations`) with unread/status filters separated from ordering.
+- Cache/persist inbox media in Cloudflare R2 private storage by opaque media ID and support HTTP byte-range streaming (`Accept-Ranges` / `206`) plus Safari-compatible Opus voice decoding so photos and audio play across iOS, Android, tablet, and desktop.
 - Normalize/hash/mask phones consistently and link conversations only with confident identity.
 - Free text only inside Meta’s service window; otherwise approved template.
 - Notes/assignment/status are internal and never sent.

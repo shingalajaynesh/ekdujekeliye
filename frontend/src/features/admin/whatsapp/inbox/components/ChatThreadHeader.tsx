@@ -67,11 +67,11 @@ export const ChatThreadHeader: React.FC<ChatThreadHeaderProps> = ({
       <div className="p-2.5 sm:p-3.5 flex items-center justify-between gap-2">
         {/* Left: Mobile Back Button + DP Photo + Name */}
         <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-          {/* Mobile Back Button */}
+          {/* Mobile & Tablet Back Button (< lg) */}
           <button
             type="button"
             onClick={onBackToMobileList}
-            className="md:hidden p-2 -ml-1 text-stone-700 hover:text-stone-900 active:bg-stone-200/60 rounded-xl transition-colors cursor-pointer flex items-center justify-center min-w-[36px] min-h-[36px]"
+            className="lg:hidden p-2 -ml-1 text-stone-700 hover:text-stone-900 active:bg-stone-200/60 rounded-xl transition-colors cursor-pointer flex items-center justify-center min-w-[40px] min-h-[40px]"
             aria-label="Back to conversations list"
             title="Back to all chats"
           >

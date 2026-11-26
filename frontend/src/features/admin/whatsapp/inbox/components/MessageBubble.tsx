@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { whatsappApi, WhatsappThreadMessage } from '@/services/admin/whatsappApi';
+import React, { useEffect, useRef, useState } from 'react';
+import { whatsappApi, MediaFetchError, WhatsappThreadMessage } from '@/services/admin/whatsappApi';
 import {
   CheckIcon,
   CheckCheckIcon,
@@ -10,7 +10,9 @@ import {
   FileTextIcon,
   DownloadIcon,
   MapPinIcon,
-  RefreshCwIcon
+  RefreshCwIcon,
+  PlayIcon,
+  PauseIcon
 } from '@/components/Icons';
 
 interface MessageBubbleProps {
@@ -19,7 +21,186 @@ interface MessageBubbleProps {
   quotedMessage?: WhatsappThreadMessage | null;
   onReply?: (message: WhatsappThreadMessage) => void;
   onRetry?: (messageId: string) => void;
+  onOpenLightbox?: (url: string, caption?: string) => void;
 }
+
+const formatAudioSecs = (secs: number) => {
+  if (!Number.isFinite(secs) || secs < 0) return '0:00';
+  const mins = Math.floor(secs / 60);
+  const rem = Math.floor(secs % 60);
+  return `${mins}:${rem < 10 ? '0' : ''}${rem}`;
+};
+
+const WhatsAppAudioPlayer: React.FC<{
+  src: string;
+  mediaPath: string;
+  mimeType?: string;
+  isOutbound?: boolean;
+}> = ({ src, mediaPath, mimeType, isOutbound }) => {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [audioSrc, setAudioSrc] = useState(src);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [duration, setDuration] = useState(0);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [playbackRate, setPlaybackRate] = useState<1 | 1.5 | 2>(1);
+  const [transcoding, setTranscoding] = useState(false);
+  const [audioError, setAudioError] = useState(false);
+  const triedFallbackRef = useRef(false);
+
+  useEffect(() => {
+    setAudioSrc(src);
+    setIsPlaying(false);
+    setCurrentTime(0);
+    setDuration(0);
+    setAudioError(false);
+    triedFallbackRef.current = false;
+  }, [src]);
+
+  const togglePlay = async () => {
+    const el = audioRef.current;
+    if (!el) return;
+    if (isPlaying) {
+      el.pause();
+      setIsPlaying(false);
+      return;
+    }
+    try {
+      el.playbackRate = playbackRate;
+      await el.play();
+      setIsPlaying(true);
+    } catch {
+      await tryWavFallback();
+    }
+  };
+
+  const tryWavFallback = async () => {
+    if (triedFallbackRef.current || mediaPath.startsWith('blob:')) {
+      setAudioError(true);
+      setIsPlaying(false);
+      return;
+    }
+    triedFallbackRef.current = true;
+    try {
+      setTranscoding(true);
+      const converted = await whatsappApi.fetchProtectedMediaBlob(mediaPath, undefined, {
+        forceAudioWavTranscode: true
+      });
+      setAudioSrc(converted.blobUrl);
+      setAudioError(false);
+      setTimeout(() => {
+        audioRef.current?.play().then(() => setIsPlaying(true)).catch(() => {});
+      }, 40);
+    } catch {
+      setAudioError(true);
+    } finally {
+      setTranscoding(false);
+    }
+  };
+
+  const cycleRate = () => {
+    const next: 1 | 1.5 | 2 = playbackRate === 1 ? 1.5 : playbackRate === 1.5 ? 2 : 1;
+    setPlaybackRate(next);
+    if (audioRef.current) audioRef.current.playbackRate = next;
+  };
+
+  const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = Number(e.target.value);
+    setCurrentTime(val);
+    if (audioRef.current) {
+      audioRef.current.currentTime = val;
+    }
+  };
+
+  const fileExt = (mimeType || '').includes('wav') || audioSrc === src ? (mimeType?.includes('ogg') ? 'ogg' : 'mp3') : 'wav';
+
+  return (
+    <div
+      className={`flex items-center gap-2 px-2.5 py-2 rounded-2xl border min-w-[215px] max-w-[270px] ${
+        isOutbound
+          ? 'bg-white/12 border-rose-200/30 text-white'
+          : 'bg-stone-50 border-stone-200 text-stone-800'
+      }`}
+    >
+      <audio
+        ref={audioRef}
+        src={audioSrc}
+        preload="metadata"
+        onLoadedMetadata={e => setDuration(e.currentTarget.duration || 0)}
+        onTimeUpdate={e => setCurrentTime(e.currentTarget.currentTime || 0)}
+        onEnded={() => {
+          setIsPlaying(false);
+          setCurrentTime(0);
+        }}
+        onPause={() => setIsPlaying(false)}
+        onPlay={() => setIsPlaying(true)}
+        onError={() => {
+          void tryWavFallback();
+        }}
+      />
+
+      <button
+        type="button"
+        onClick={togglePlay}
+        disabled={transcoding || audioError}
+        className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 transition-transform active:scale-95 cursor-pointer disabled:opacity-50 ${
+          isOutbound ? 'bg-white text-[#881337]' : 'bg-[#881337] text-white'
+        }`}
+        aria-label={isPlaying ? 'Pause voice message' : 'Play voice message'}
+      >
+        {transcoding ? (
+          <RefreshCwIcon className="w-4 h-4 animate-spin" />
+        ) : isPlaying ? (
+          <PauseIcon className="w-4 h-4" />
+        ) : (
+          <PlayIcon className="w-4 h-4 ml-0.5" />
+        )}
+      </button>
+
+      <div className="flex-1 min-w-0 space-y-1">
+        {audioError ? (
+          <span className="text-[10px] font-bold block opacity-85">Audio format unsupported</span>
+        ) : (
+          <input
+            type="range"
+            min={0}
+            max={duration > 0 && Number.isFinite(duration) ? duration : 1}
+            step={0.1}
+            value={Math.min(currentTime, duration || 1)}
+            onChange={handleSeek}
+            aria-label="Audio playback progress"
+            className="w-full h-1.5 accent-[#881337] cursor-pointer"
+          />
+        )}
+        <div className="flex items-center justify-between text-[10px] font-mono opacity-85">
+          <span>
+            {formatAudioSecs(currentTime)} / {formatAudioSecs(duration)}
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={cycleRate}
+              className={`px-1.5 py-0.2 rounded-full text-[9px] font-extrabold cursor-pointer ${
+                isOutbound ? 'bg-white/20 text-white' : 'bg-stone-200 text-stone-700'
+              }`}
+              title="Playback speed"
+            >
+              {playbackRate}x
+            </button>
+            <a
+              href={audioSrc}
+              download={`whatsapp-audio.${fileExt}`}
+              className="opacity-75 hover:opacity-100"
+              title="Download audio"
+              aria-label="Download audio"
+            >
+              <DownloadIcon className="w-3 h-3" />
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 const ProtectedWhatsappMedia: React.FC<{
   mediaUrl: string;
@@ -27,99 +208,197 @@ const ProtectedWhatsappMedia: React.FC<{
   mimeType?: string;
   caption?: string;
   isOutbound?: boolean;
-}> = ({ mediaUrl, contentType, mimeType, caption, isOutbound }) => {
-  const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  onOpenLightbox?: (url: string, caption?: string) => void;
+}> = ({ mediaUrl, contentType, mimeType, caption, isOutbound, onOpenLightbox }) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const isDirectLocalUrl = mediaUrl.startsWith('blob:') || mediaUrl.startsWith('data:');
+  const [shouldLoad, setShouldLoad] = useState(isDirectLocalUrl);
+  const [blobUrl, setBlobUrl] = useState<string | null>(isDirectLocalUrl ? mediaUrl : null);
+  const [resolvedMime, setResolvedMime] = useState<string | undefined>(mimeType);
+  const [errorStatus, setErrorStatus] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
+  const [retryTick, setRetryTick] = useState(0);
+
+  // Lazy-trigger download only when message is near/in viewport
+  useEffect(() => {
+    if (isDirectLocalUrl) {
+      setBlobUrl(mediaUrl);
+      setShouldLoad(true);
+      return;
+    }
+    if (shouldLoad) return;
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setShouldLoad(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      entries => {
+        if (entries.some(e => e.isIntersecting)) {
+          setShouldLoad(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '250px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [isDirectLocalUrl, mediaUrl, shouldLoad]);
 
   useEffect(() => {
+    if (!shouldLoad || isDirectLocalUrl) return;
     let active = true;
-    let createdUrl: string | null = null;
     const ctrl = new AbortController();
+    setFailed(false);
+    setErrorStatus(null);
 
     whatsappApi
-      .fetchProtectedMediaBlobUrl(mediaUrl, ctrl.signal)
-      .then((url) => {
-        if (!active) {
-          URL.revokeObjectURL(url);
-          return;
-        }
-        createdUrl = url;
-        setBlobUrl(url);
+      .fetchProtectedMediaBlob(mediaUrl, ctrl.signal)
+      .then(res => {
+        if (!active) return;
+        setBlobUrl(res.blobUrl);
+        if (res.mimeType) setResolvedMime(res.mimeType);
       })
-      .catch(() => {
-        if (active) setFailed(true);
+      .catch(err => {
+        if (!active || err?.name === 'AbortError') return;
+        setFailed(true);
+        if (err instanceof MediaFetchError) {
+          setErrorStatus(err.status);
+        }
       });
 
     return () => {
       active = false;
       ctrl.abort();
-      if (createdUrl) URL.revokeObjectURL(createdUrl);
     };
-  }, [mediaUrl]);
+  }, [shouldLoad, isDirectLocalUrl, mediaUrl, retryTick]);
+
+  const effectiveMime = resolvedMime || mimeType;
 
   if (failed) {
+    const isExpired = errorStatus === 410 || errorStatus === 404;
     return (
-      <div className={`px-2.5 py-2 rounded-xl text-[11px] border ${
-        isOutbound ? 'bg-white/10 border-rose-300/30 text-rose-100' : 'bg-stone-100 border-stone-200 text-stone-600'
-      }`}>
-        Media preview unavailable ({mimeType || contentType})
+      <div
+        ref={containerRef}
+        className={`px-2.5 py-2 rounded-xl text-[11px] border flex items-center justify-between gap-2 ${
+          isOutbound
+            ? 'bg-white/10 border-rose-300/30 text-rose-100'
+            : 'bg-stone-100 border-stone-200 text-stone-600'
+        }`}
+      >
+        <span>
+          {isExpired
+            ? 'Media expired on Meta (>30 days)'
+            : `Unable to load ${contentType}`}
+        </span>
+        {!isExpired && (
+          <button
+            type="button"
+            onClick={() => {
+              setShouldLoad(true);
+              setRetryTick(t => t + 1);
+            }}
+            className="px-2 py-0.5 rounded-lg bg-white text-[#881337] font-bold text-[10px] border border-stone-200 cursor-pointer shrink-0"
+          >
+            Retry
+          </button>
+        )}
       </div>
     );
   }
 
   if (!blobUrl) {
     return (
-      <div className={`px-3 py-3 rounded-xl text-[11px] flex items-center gap-2 ${
-        isOutbound ? 'bg-white/10 text-rose-100' : 'bg-stone-100 text-stone-500'
-      }`}>
+      <div
+        ref={containerRef}
+        onClick={() => setShouldLoad(true)}
+        className={`px-3 py-3 rounded-xl text-[11px] flex items-center gap-2 cursor-pointer ${
+          isOutbound ? 'bg-white/10 text-rose-100' : 'bg-stone-100 text-stone-500'
+        }`}
+      >
         <RefreshCwIcon className="w-3.5 h-3.5 animate-spin" />
-        <span>Loading attachment...</span>
+        <span>Loading {contentType}...</span>
       </div>
     );
   }
 
   if (contentType === 'image') {
     return (
-      <a href={blobUrl} target="_blank" rel="noreferrer" className="block rounded-xl overflow-hidden border border-black/10 max-w-[260px]">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={blobUrl} alt={caption || 'WhatsApp image attachment'} className="w-full max-h-[280px] object-cover bg-stone-100" />
-      </a>
+      <div ref={containerRef}>
+        <button
+          type="button"
+          onClick={() => onOpenLightbox?.(blobUrl, caption)}
+          className="group/img relative block rounded-xl overflow-hidden border border-black/10 max-w-[260px] w-full text-left cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#881337]"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={blobUrl}
+            alt={caption || 'WhatsApp image attachment'}
+            className="w-full max-h-[280px] min-h-[110px] object-cover bg-stone-100 transition-transform duration-200 group-hover/img:scale-[1.02]"
+          />
+          <span className="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded-md bg-black/55 text-white text-[9px] font-bold backdrop-blur-xs">
+            View
+          </span>
+        </button>
+      </div>
     );
   }
 
   if (contentType === 'video') {
     return (
-      <video src={blobUrl} controls className="rounded-xl max-w-[260px] max-h-[260px] bg-black" />
+      <div ref={containerRef}>
+        <video
+          src={blobUrl}
+          controls
+          playsInline
+          preload="metadata"
+          className="rounded-xl max-w-[260px] max-h-[260px] bg-black w-full"
+        />
+      </div>
     );
   }
 
   if (contentType === 'audio') {
     return (
-      <audio src={blobUrl} controls className="max-w-[240px] h-9" />
+      <div ref={containerRef}>
+        <WhatsAppAudioPlayer
+          src={blobUrl}
+          mediaPath={mediaUrl}
+          mimeType={effectiveMime}
+          isOutbound={isOutbound}
+        />
+      </div>
     );
   }
 
   return (
-    <a
-      href={blobUrl}
-      download={caption || 'whatsapp-document'}
-      className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-bold ${
-        isOutbound ? 'bg-white/15 border-rose-200/30 text-white hover:bg-white/25' : 'bg-stone-100 border-stone-200 text-stone-800 hover:bg-stone-200/70'
-      }`}
-    >
-      <FileTextIcon className="w-4 h-4 shrink-0" />
-      <span className="truncate max-w-[160px]">{caption || 'Download Document'}</span>
-      <DownloadIcon className="w-3.5 h-3.5 shrink-0 ml-auto" />
-    </a>
+    <div ref={containerRef}>
+      <a
+        href={blobUrl}
+        download={caption || 'whatsapp-document'}
+        className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border text-xs font-bold min-h-[40px] ${
+          isOutbound
+            ? 'bg-white/15 border-rose-200/30 text-white hover:bg-white/25'
+            : 'bg-stone-100 border-stone-200 text-stone-800 hover:bg-stone-200/70'
+        }`}
+      >
+        <FileTextIcon className="w-4 h-4 shrink-0" />
+        <span className="truncate max-w-[165px]">
+          {caption && !/^\[DOCUMENT\]$/i.test(caption.trim()) ? caption : 'Download Document'}
+        </span>
+        <DownloadIcon className="w-3.5 h-3.5 shrink-0 ml-auto" />
+      </a>
+    </div>
   );
 };
 
-export const MessageBubble: React.FC<MessageBubbleProps> = ({
+export const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({
   message,
   customerName,
   quotedMessage,
   onReply,
-  onRetry
+  onRetry,
+  onOpenLightbox
 }) => {
   const isInbound = message.direction === 'INBOUND';
   const isAutomation =
@@ -216,12 +495,20 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
             mimeType={message.mediaMimeType}
             caption={message.mediaCaption || message.content}
             isOutbound={outbound}
+            onOpenLightbox={onOpenLightbox}
           />
         </div>
       );
     }
     return null;
   };
+
+  const hasMediaAttachment = Boolean(
+    message.mediaUrl && ['image', 'video', 'audio', 'document', 'location'].includes(message.contentType)
+  );
+  const trimmedContent = (message.content || '').trim();
+  const isMediaPlaceholderText =
+    hasMediaAttachment && /^\[(IMAGE|AUDIO|VIDEO|DOCUMENT|STICKER)\]$/i.test(trimmedContent);
 
   // 1. Internal Staff Note
   if (isInternalNote) {
@@ -321,8 +608,8 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
           </div>
           {renderQuotedSnippet(false)}
           {renderMediaAttachment(false)}
-          {message.content && message.contentType !== 'location' && (
-            <p className="text-xs sm:text-[13px] text-stone-900 whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-relaxed font-medium">
+          {message.content && message.contentType !== 'location' && !isMediaPlaceholderText && (
+            <p className="text-[13px] text-stone-900 whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-relaxed font-medium">
               {message.content}
             </p>
           )}
@@ -378,8 +665,8 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
         </div>
         {renderQuotedSnippet(true)}
         {renderMediaAttachment(true)}
-        {message.content && (
-          <p className="text-xs sm:text-[13px] whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-relaxed text-white font-medium">
+        {message.content && !isMediaPlaceholderText && (
+          <p className="text-[13px] whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-relaxed text-white font-medium">
             {message.content}
           </p>
         )}
@@ -404,4 +691,5 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
       </div>
     </div>
   );
-};
+});
+MessageBubble.displayName = 'MessageBubble';

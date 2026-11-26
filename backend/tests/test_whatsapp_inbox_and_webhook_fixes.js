@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import http from 'http';
+import sharp from 'sharp';
 import { app } from '../src/app.js';
 import { env } from '../src/config/env.js';
 import { Event } from '../src/models/Event.js';
@@ -236,6 +237,64 @@ async function runInboxAndWebhookTests() {
     const markAllJson = await markAllRes.json();
     const updatedConv = await WhatsappConversation.findById(conv._id).lean();
     assert(markAllRes.status === 200 && markAllJson.success && updatedConv?.unreadCount === 0, 'markAllConversationsRead clears backlog counters cleanly');
+
+    // 8. Recent-time chronological sort (newest lastMessageAt first, regardless of older higher unreadCount or older lastInboundAt)
+    const newerConv = await WhatsappConversation.create({
+      phone: `9190000${suffix}`,
+      registrationId: lateReg._id,
+      inquiryId: lateReg.inquiryId,
+      eventId: testEventId,
+      customerName: 'Newer Outbound Chat',
+      status: 'OPEN',
+      unreadCount: 0,
+      lastInboundAt: new Date(Date.now() - 86400 * 1000),
+      lastMessageAt: new Date(Date.now() + 5000),
+      lastMessageDirection: 'OUTBOUND',
+      customerServiceWindowExpiresAt: new Date(Date.now() + 12 * 3600 * 1000)
+    });
+    await WhatsappConversation.updateOne(
+      { _id: conv._id },
+      { $set: { unreadCount: 15, lastMessageAt: new Date(Date.now() - 3600 * 1000) } }
+    );
+    const convListRes = await fetch(`${baseUrl}/api/whatsapp/conversations?eventId=${testEventId}&limit=10`, { headers: authHeaders });
+    const convListJson = await convListRes.json();
+    assert(
+      convListRes.status === 200 && convListJson.conversations?.[0]?._id === String(newerConv._id),
+      'getConversations sorts strictly by most recent lastMessageAt instead of older unreadCount or lastInboundAt',
+      JSON.stringify(convListJson.conversations?.map(c => ({ id: c._id, unread: c.unreadCount, at: c.lastMessageAt })))
+    );
+
+    // 9. getConversationDetails excludes heavy rawProviderResponse blobs
+    const firstNonNote = detailsJson.messages?.find(m => !m.isInternalNote);
+    assert(firstNonNote && firstNonNote.rawProviderResponse === undefined, 'getConversationDetails excludes rawProviderResponse from payload');
+
+    // 10. Media upload converts PNG/large image to JPEG in MOCK mode & rejects unsupported WAV audio
+    const samplePng = await sharp({
+      create: { width: 8, height: 8, channels: 3, background: { r: 180, g: 30, b: 60 } }
+    }).png().toBuffer();
+    const imgForm = new FormData();
+    imgForm.append('file', new Blob([samplePng], { type: 'image/png' }), 'test-photo.png');
+    imgForm.append('caption', 'Couple pass preview');
+    const mediaUploadRes = await fetch(`${baseUrl}/api/whatsapp/conversations/${newerConv._id}/media`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: imgForm
+    });
+    const mediaUploadJson = await mediaUploadRes.json();
+    assert(
+      mediaUploadRes.status === 200 && mediaUploadJson.success === true && mediaUploadJson.messageRecord?.contentType === 'image',
+      'replyMediaConversation accepts image upload and creates message record',
+      JSON.stringify(mediaUploadJson)
+    );
+
+    const wavForm = new FormData();
+    wavForm.append('file', new Blob([Buffer.from('RIFF0000WAVEfmt ')], { type: 'audio/wav' }), 'bad.wav');
+    const badAudioRes = await fetch(`${baseUrl}/api/whatsapp/conversations/${newerConv._id}/media`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: wavForm
+    });
+    assert(badAudioRes.status === 400, 'replyMediaConversation rejects unsupported WAV audio cleanly with 400');
 
     console.log(`\n================================================================`);
     console.log(`INBOX & WEBHOOK REGRESSION RESULTS: ${passed} PASSED, ${failed} FAILED`);

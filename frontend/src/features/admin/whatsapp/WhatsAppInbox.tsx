@@ -9,18 +9,21 @@ interface WhatsAppInboxProps {
   events: Program[];
   metaTemplates: MetaTemplate[];
   onOpenTimeline?: (inquiryId: string) => void;
+  isActive?: boolean;
 }
 
 export const WhatsAppInbox: React.FC<WhatsAppInboxProps> = ({
   events,
   metaTemplates,
-  onOpenTimeline
+  onOpenTimeline,
+  isActive = true
 }) => {
   return (
     <WhatsAppInboxContainer
       events={events}
       metaTemplates={metaTemplates}
       onOpenTimeline={onOpenTimeline}
+      isActive={isActive}
     />
   );
 };

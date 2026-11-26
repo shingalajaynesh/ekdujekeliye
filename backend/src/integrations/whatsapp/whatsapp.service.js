@@ -9,6 +9,65 @@ import { invitationCardService } from '../../services/invitationCard.service.js'
 import { formatToDDMMYYYY } from '../../utils/dateFormat.js';
 import { resolveModelsForEvent, getOct25Database } from '../../db/megaEventDb.js';
 import { qrPassService } from '../../modules/passes/qrPass.service.js';
+import { R2StorageProvider } from '../r2/r2.provider.js';
+
+const r2MediaProvider = new R2StorageProvider();
+const MEDIA_CACHE_MAX_ENTRIES = 24;
+const MEDIA_CACHE_MAX_BYTES = 12 * 1024 * 1024;
+const mediaStreamCache = new Map();
+let mediaStreamCacheBytes = 0;
+
+function getCachedMediaStream(mediaId) {
+  const cached = mediaStreamCache.get(mediaId);
+  if (!cached) return null;
+  if (Date.now() > cached.expiresAt) {
+    mediaStreamCacheBytes = Math.max(0, mediaStreamCacheBytes - cached.buffer.length);
+    mediaStreamCache.delete(mediaId);
+    return null;
+  }
+  mediaStreamCache.delete(mediaId);
+  mediaStreamCache.set(mediaId, cached);
+  return cached;
+}
+
+function setCachedMediaStream(mediaId, buffer, mimeType) {
+  if (!buffer || buffer.length === 0 || buffer.length > 4 * 1024 * 1024) return;
+  const existing = mediaStreamCache.get(mediaId);
+  if (existing) {
+    mediaStreamCacheBytes = Math.max(0, mediaStreamCacheBytes - existing.buffer.length);
+    mediaStreamCache.delete(mediaId);
+  }
+  while (
+    mediaStreamCache.size >= MEDIA_CACHE_MAX_ENTRIES ||
+    mediaStreamCacheBytes + buffer.length > MEDIA_CACHE_MAX_BYTES
+  ) {
+    const oldestKey = mediaStreamCache.keys().next().value;
+    if (!oldestKey) break;
+    const oldest = mediaStreamCache.get(oldestKey);
+    mediaStreamCacheBytes = Math.max(0, mediaStreamCacheBytes - (oldest?.buffer?.length || 0));
+    mediaStreamCache.delete(oldestKey);
+  }
+  mediaStreamCache.set(mediaId, {
+    buffer,
+    mimeType: mimeType || 'application/octet-stream',
+    expiresAt: Date.now() + 30 * 60 * 1000
+  });
+  mediaStreamCacheBytes += buffer.length;
+}
+
+function persistWhatsappMediaToR2(mediaId, buffer, mimeType) {
+  if (!r2MediaProvider.enabled || !mediaId || !buffer?.length) return;
+  const cleanId = String(mediaId).trim();
+  if (!/^[A-Za-z0-9_-]{4,128}$/.test(cleanId) || cleanId.startsWith('mock_media_')) return;
+  r2MediaProvider
+    .putObject({
+      bucket: r2MediaProvider.privateBucket,
+      key: `whatsapp-media/${cleanId}`,
+      body: buffer,
+      contentType: mimeType || 'application/octet-stream'
+    })
+    .catch(() => {});
+}
 
 // In-Memory cache of Meta template statuses (refreshed every 5 minutes)
 let metaTemplateStatusCache = new Map();
@@ -1100,6 +1159,12 @@ export async function sendMediaMessage({
       messageRecord.failedAt = new Date();
       messageRecord.rawProviderResponse = uploadData;
       await messageRecord.save();
+      if (conversationId) {
+        await WhatsappConversation.updateOne(
+          { _id: conversationId },
+          { $set: { lastMessageStatus: 'FAILED' } }
+        ).catch(() => {});
+      }
       return {
         success: false,
         status: 'FAILED',
@@ -1147,6 +1212,12 @@ export async function sendMediaMessage({
       messageRecord.failedAt = new Date();
       messageRecord.rawProviderResponse = sendData;
       await messageRecord.save();
+      if (conversationId) {
+        await WhatsappConversation.updateOne(
+          { _id: conversationId },
+          { $set: { lastMessageStatus: 'FAILED' } }
+        ).catch(() => {});
+      }
       return {
         success: false,
         status: 'FAILED',
@@ -1165,6 +1236,9 @@ export async function sendMediaMessage({
     messageRecord.sentAt = new Date();
     messageRecord.rawProviderResponse = sendData;
     await messageRecord.save();
+
+    setCachedMediaStream(uploadedMediaId, buffer, mimeType);
+    persistWhatsappMediaToR2(uploadedMediaId, buffer, mimeType);
 
     if (conversationId) {
       await WhatsappConversation.updateOne(
@@ -1192,6 +1266,12 @@ export async function sendMediaMessage({
     messageRecord.lastErrorMessage = netErr.message;
     messageRecord.failedAt = new Date();
     await messageRecord.save();
+    if (conversationId) {
+      await WhatsappConversation.updateOne(
+        { _id: conversationId },
+        { $set: { lastMessageStatus: 'FAILED' } }
+      ).catch(() => {});
+    }
     return {
       success: false,
       status: 'FAILED',
@@ -1202,7 +1282,8 @@ export async function sendMediaMessage({
 }
 
 /**
- * Fetch and stream WhatsApp Cloud API media bytes securely using server credentials
+ * Fetch and stream WhatsApp Cloud API media bytes securely using server credentials,
+ * with bounded LRU memory cache and Cloudflare R2 private-bucket durable fallback.
  */
 export async function fetchWhatsAppMediaStream(mediaId) {
   const cleanId = String(mediaId || '').trim();
@@ -1212,6 +1293,25 @@ export async function fetchWhatsAppMediaStream(mediaId) {
 
   if (cleanId.startsWith('mock_media_')) {
     return { success: false, status: 404, error: 'Media preview not available in mock mode.' };
+  }
+
+  const cached = getCachedMediaStream(cleanId);
+  if (cached) {
+    return { success: true, buffer: cached.buffer, mimeType: cached.mimeType };
+  }
+
+  // Try Private R2 durable copy first (eliminates Meta latency & survives Meta 30-day expiry)
+  if (r2MediaProvider.enabled) {
+    try {
+      const r2Key = `whatsapp-media/${cleanId}`;
+      const head = await r2MediaProvider.headObject({ bucket: r2MediaProvider.privateBucket, key: r2Key });
+      if (head?.exists) {
+        const buffer = await r2MediaProvider.getObjectBuffer({ bucket: r2MediaProvider.privateBucket, key: r2Key });
+        const mimeType = head.contentType || 'application/octet-stream';
+        setCachedMediaStream(cleanId, buffer, mimeType);
+        return { success: true, buffer, mimeType };
+      }
+    } catch (_) {}
   }
 
   if (!env.WHATSAPP_ACCESS_TOKEN) {
@@ -1225,10 +1325,13 @@ export async function fetchWhatsAppMediaStream(mediaId) {
     const metaInfo = await metaInfoRes.json();
 
     if (!metaInfoRes.ok || !metaInfo?.url) {
+      const isExpiredOnMeta = metaInfo?.error?.code === 100 || metaInfoRes.status === 404;
       return {
         success: false,
-        status: metaInfoRes.status || 404,
-        error: metaInfo?.error?.message || 'Media URL not returned by Meta.'
+        status: isExpiredOnMeta ? 410 : (metaInfoRes.status || 404),
+        error: isExpiredOnMeta
+          ? 'Media expired on Meta (older than 30 days).'
+          : (metaInfo?.error?.message || 'Media URL not returned by Meta.')
       };
     }
 
@@ -1246,10 +1349,14 @@ export async function fetchWhatsAppMediaStream(mediaId) {
     }
 
     const arrayBuffer = await binaryRes.arrayBuffer();
+    const buffer = Buffer.from(arrayBuffer);
+    const mimeType = metaInfo.mime_type || binaryRes.headers.get('content-type') || 'application/octet-stream';
+    setCachedMediaStream(cleanId, buffer, mimeType);
+    persistWhatsappMediaToR2(cleanId, buffer, mimeType);
     return {
       success: true,
-      buffer: Buffer.from(arrayBuffer),
-      mimeType: metaInfo.mime_type || binaryRes.headers.get('content-type') || 'application/octet-stream'
+      buffer,
+      mimeType
     };
   } catch (err) {
     return { success: false, status: 502, error: err.message || 'Meta media proxy failed.' };
@@ -1523,12 +1630,18 @@ export const handleWebhookEvent = async (req, res) => {
               } else {
                 conversation.status = 'OPEN'; // Reopen conversation on new inbound message
                 conversation.unreadCount = (conversation.unreadCount || 0) + 1;
-                conversation.lastMessageAt = timestamp;
-                conversation.lastMessagePreview = textBody || `[${rawMsgType.toUpperCase()}]`;
-                conversation.lastMessageDirection = 'INBOUND';
-                conversation.lastMessageStatus = 'RECEIVED';
-                conversation.lastInboundAt = timestamp;
-                conversation.customerServiceWindowExpiresAt = windowExpiry;
+                const existingLastMsgMs = conversation.lastMessageAt ? new Date(conversation.lastMessageAt).getTime() : 0;
+                if (timestamp.getTime() >= existingLastMsgMs) {
+                  conversation.lastMessageAt = timestamp;
+                  conversation.lastMessagePreview = textBody || `[${rawMsgType.toUpperCase()}]`;
+                  conversation.lastMessageDirection = 'INBOUND';
+                  conversation.lastMessageStatus = 'RECEIVED';
+                }
+                const existingInboundMs = conversation.lastInboundAt ? new Date(conversation.lastInboundAt).getTime() : 0;
+                if (timestamp.getTime() >= existingInboundMs) {
+                  conversation.lastInboundAt = timestamp;
+                  conversation.customerServiceWindowExpiresAt = windowExpiry;
+                }
                 if (activeReg) {
                   conversation.registrationId = activeReg._id;
                   conversation.inquiryId = activeReg.inquiryId;
@@ -1570,6 +1683,11 @@ export const handleWebhookEvent = async (req, res) => {
                 receivedAt: timestamp,
                 rawProviderResponse: msg
               });
+
+              // Fire-and-forget R2 durable mirror for inbound client media so it never expires after Meta's 30-day window
+              if (mediaId && r2MediaProvider.enabled && process.env.NODE_ENV !== 'test' && env.WHATSAPP_MODE !== 'mock') {
+                fetchWhatsAppMediaStream(mediaId).catch(() => {});
+              }
 
               import('../../modules/whatsapp/whatsapp.controller.js')
                 .then((m) => {

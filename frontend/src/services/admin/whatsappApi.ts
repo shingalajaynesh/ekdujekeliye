@@ -1,6 +1,40 @@
-import { apiClient, resolveStoredAuthToken } from '../apiClient';
-import { API_BASE_URL } from '../../config';
+import { apiClient, ApiError, resolveStoredAuthToken } from '../apiClient';
+import { API_BASE_URL, DIRECT_API_BASE_URL } from '../../config';
 import { WhatsappTemplate, MetaTemplate } from '../../types/whatsapp';
+import { compressImage } from '../../features/event-registration/utils/imageCompression';
+import { needsOggTranscode, convertOggOpusBlobToWavBlob } from '../../features/admin/whatsapp/inbox/utils/audioCompat';
+
+export interface ProtectedMediaResult {
+  blobUrl: string;
+  mimeType: string;
+  size: number;
+}
+
+const MAX_MEDIA_CACHE_ENTRIES = 60;
+const mediaBlobCache = new Map<string, ProtectedMediaResult>();
+const mediaInFlight = new Map<string, Promise<ProtectedMediaResult>>();
+
+function cacheMediaResult(key: string, value: ProtectedMediaResult) {
+  if (mediaBlobCache.has(key)) {
+    mediaBlobCache.delete(key);
+  }
+  while (mediaBlobCache.size >= MAX_MEDIA_CACHE_ENTRIES) {
+    const oldestKey = mediaBlobCache.keys().next().value;
+    if (!oldestKey) break;
+    const oldVal = mediaBlobCache.get(oldestKey);
+    mediaBlobCache.delete(oldestKey);
+    if (oldVal?.blobUrl) URL.revokeObjectURL(oldVal.blobUrl);
+  }
+  mediaBlobCache.set(key, value);
+}
+
+export class MediaFetchError extends Error {
+  status: number;
+  constructor(message: string, status = 500) {
+    super(message);
+    this.status = status;
+  }
+}
 
 export interface WhatsappLogItem {
   _id: string;
@@ -433,13 +467,14 @@ export const whatsappApi = {
     return apiClient('/api/whatsapp/conversations/stats', { skipCache: true });
   },
 
-  async getConversationDetails(conversationId: string): Promise<{
+  async getConversationDetails(conversationId: string, limit = 150): Promise<{
     success: boolean;
     conversation: WhatsappConversationItem;
     messages: WhatsappThreadMessage[];
     notes: ConversationNote[];
+    hasMoreMessages?: boolean;
   }> {
-    return apiClient(`/api/whatsapp/conversations/${conversationId}`, { skipCache: true });
+    return apiClient(`/api/whatsapp/conversations/${conversationId}?limit=${limit}`, { skipCache: true });
   },
 
   async replyConversation(conversationId: string, text: string, replyToMessageId?: string): Promise<{
@@ -472,10 +507,50 @@ export const whatsappApi = {
     message?: any;
     messageRecord?: any;
   }> {
+    let uploadFile = file;
+    const lowerName = (file.name || '').toLowerCase();
+    const isCompressibleImage =
+      (file.type.startsWith('image/') && !file.type.includes('heic') && !file.type.includes('heif')) ||
+      /\.(jpe?g|png|webp|bmp)$/i.test(lowerName);
+
+    if (isCompressibleImage) {
+      try {
+        const compressed = await compressImage(file, 1600, 1600, 0.84);
+        const safeName = (compressed.name || 'photo.jpg').replace(/\.[^.]+$/, '') + '.jpg';
+        uploadFile = new File([compressed], safeName, {
+          type: compressed.type || 'image/jpeg',
+          lastModified: Date.now()
+        });
+      } catch {
+        uploadFile = file;
+      }
+    }
+
     const formData = new FormData();
-    formData.append('file', file);
+    formData.append('file', uploadFile);
     if (caption?.trim()) formData.append('caption', caption.trim());
     if (replyToMessageId) formData.append('replyToMessageId', replyToMessageId);
+
+    // Files > 3.5 MB (e.g. MP4 video, large PDFs, or uncompressible HEIC) bypass Vercel's 4.5 MB rewrite cap via direct backend CORS URL
+    if (uploadFile.size > 3.5 * 1024 * 1024 && typeof window !== 'undefined' && DIRECT_API_BASE_URL) {
+      const token = resolveStoredAuthToken();
+      const response = await fetch(`${DIRECT_API_BASE_URL}/api/whatsapp/conversations/${conversationId}/media`, {
+        method: 'POST',
+        headers: token ? { Authorization: token.startsWith('Bearer ') ? token : `Bearer ${token}` } : {},
+        body: formData
+      });
+      let data: any = {};
+      try {
+        data = await response.json();
+      } catch {
+        data = { error: response.statusText || 'Media upload failed.' };
+      }
+      if (!response.ok) {
+        throw new ApiError(data.error || data.message || `Upload failed (${response.status})`, response.status, data);
+      }
+      return data;
+    }
+
     return apiClient(`/api/whatsapp/conversations/${conversationId}/media`, {
       method: 'POST',
       body: formData
@@ -508,18 +583,72 @@ export const whatsappApi = {
     });
   },
 
-  async fetchProtectedMediaBlobUrl(mediaPath: string, signal?: AbortSignal): Promise<string> {
+  async fetchProtectedMediaBlob(
+    mediaPath: string,
+    signal?: AbortSignal,
+    options: { forceAudioWavTranscode?: boolean } = {}
+  ): Promise<ProtectedMediaResult> {
     const cleanPath = mediaPath.startsWith('http')
       ? mediaPath
       : `${API_BASE_URL}${mediaPath.startsWith('/api') ? mediaPath : `/api${mediaPath}`}`;
-    const token = resolveStoredAuthToken();
-    const res = await fetch(cleanPath, {
-      headers: token ? { Authorization: token.startsWith('Bearer ') ? token : `Bearer ${token}` } : {},
-      signal
-    });
-    if (!res.ok) throw new Error('Unable to load media');
-    const blob = await res.blob();
-    return URL.createObjectURL(blob);
+    const cacheKey = `${cleanPath}${options.forceAudioWavTranscode ? ':wav' : ''}`;
+
+    const cached = mediaBlobCache.get(cacheKey);
+    if (cached) return cached;
+
+    if (!signal && mediaInFlight.has(cacheKey)) {
+      return mediaInFlight.get(cacheKey)!;
+    }
+
+    const runner = (async (): Promise<ProtectedMediaResult> => {
+      const token = resolveStoredAuthToken();
+      const res = await fetch(cleanPath, {
+        headers: token ? { Authorization: token.startsWith('Bearer ') ? token : `Bearer ${token}` } : {},
+        signal
+      });
+      if (!res.ok) {
+        let errText = 'Unable to load media';
+        try {
+          const j = await res.json();
+          if (j?.error) errText = j.error;
+        } catch {}
+        throw new MediaFetchError(errText, res.status);
+      }
+
+      let blob = await res.blob();
+      let mimeType = (res.headers.get('content-type') || blob.type || 'application/octet-stream').trim();
+
+      if (
+        (options.forceAudioWavTranscode && (mimeType.includes('ogg') || mimeType.includes('opus'))) ||
+        needsOggTranscode(mimeType)
+      ) {
+        try {
+          blob = await convertOggOpusBlobToWavBlob(blob);
+          mimeType = 'audio/wav';
+        } catch (decodeErr) {
+          console.warn('[WhatsApp Media] Ogg->WAV fallback transcode failed:', decodeErr);
+        }
+      }
+
+      const result: ProtectedMediaResult = {
+        blobUrl: URL.createObjectURL(blob),
+        mimeType,
+        size: blob.size
+      };
+      cacheMediaResult(cacheKey, result);
+      return result;
+    })();
+
+    if (!signal) {
+      mediaInFlight.set(cacheKey, runner);
+      runner.finally(() => mediaInFlight.delete(cacheKey));
+    }
+    return runner;
+  },
+
+  async fetchProtectedMediaBlobUrl(mediaPath: string, signal?: AbortSignal): Promise<string> {
+    const res = await this.fetchProtectedMediaBlob(mediaPath, signal);
+    return res.blobUrl;
   },
 
   async templateReplyConversation(conversationId: string, templateKey: string, variables?: Record<string, any>): Promise<{

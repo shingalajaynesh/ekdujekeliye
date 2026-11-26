@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { WhatsAppSubTab } from './types';
 import { useWhatsAppDashboard } from './hooks/useWhatsAppDashboard';
 import { usePersonTimeline } from './hooks/usePersonTimeline';
@@ -17,10 +17,28 @@ import { EventBroadcastModal } from './components/EventBroadcastModal';
 import { PostEventMemoriesModal } from './components/PostEventMemoriesModal';
 import { SpecificNumbersModal } from './components/SpecificNumbersModal';
 
-export const WhatsAppPage: React.FC = () => {
+export const WhatsAppPage: React.FC<{ isSectionActive?: boolean }> = ({
+  isSectionActive = true
+}) => {
   const [activeTab, setActiveTab] = useState<WhatsAppSubTab>('dashboard');
+  const hasInitializedMobileTabRef = useRef(false);
 
-  const dashboard = useWhatsAppDashboard();
+  // Mobile priority first: open Support Inbox chat directly on phone/small-tablet screens
+  useEffect(() => {
+    if (!hasInitializedMobileTabRef.current && typeof window !== 'undefined') {
+      hasInitializedMobileTabRef.current = true;
+      if (window.innerWidth < 768) {
+        setActiveTab('inbox');
+      }
+    }
+  }, []);
+
+  const handleSelectTab = (tab: WhatsAppSubTab) => {
+    hasInitializedMobileTabRef.current = true;
+    setActiveTab(tab);
+  };
+
+  const dashboard = useWhatsAppDashboard(isSectionActive && activeTab === 'dashboard');
   const timeline = usePersonTimeline();
 
   const handleRefreshAll = () => {
@@ -33,13 +51,13 @@ export const WhatsAppPage: React.FC = () => {
     onRefresh: handleRefreshAll
   });
 
-  const templatesState = useWhatsAppTemplates(activeTab === 'templates');
-  const logsState = useWhatsAppLogs(activeTab === 'logs');
+  const templatesState = useWhatsAppTemplates(isSectionActive && (activeTab === 'templates' || activeTab === 'inbox'));
+  const logsState = useWhatsAppLogs(isSectionActive && activeTab === 'logs');
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-20">
+    <div className="space-y-3 sm:space-y-5 max-w-7xl mx-auto pb-4 lg:pb-16">
       {/* 1. Header & Tab Navigation */}
-      <WhatsAppHeader activeTab={activeTab} onSelectTab={setActiveTab} />
+      <WhatsAppHeader activeTab={activeTab} onSelectTab={handleSelectTab} isActive={isSectionActive} />
 
       {/* 2. Sub-Tab Views */}
       {activeTab === 'dashboard' && (
@@ -83,6 +101,7 @@ export const WhatsAppPage: React.FC = () => {
           events={dashboard.events}
           metaTemplates={templatesState.metaTemplates}
           onOpenTimeline={timeline.openPersonDrawer}
+          isActive={isSectionActive && activeTab === 'inbox'}
         />
       )}
 

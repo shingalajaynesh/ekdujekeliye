@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useWhatsAppConversations } from './hooks/useWhatsAppConversations';
 import { useWhatsAppThread } from './hooks/useWhatsAppThread';
 import { ChatListSidebar } from './components/ChatListSidebar';
@@ -14,7 +14,9 @@ import { MetaTemplate } from '@/types/whatsapp';
 import {
   MessageSquareIcon,
   RefreshCwIcon,
-  ArrowDownIcon
+  ArrowDownIcon,
+  XIcon,
+  DownloadIcon
 } from '@/components/Icons';
 import { formatToDDMMYYYY } from '@/utils/dateFormat';
 import { WhatsappThreadMessage } from '@/services/admin/whatsappApi';
@@ -23,12 +25,13 @@ interface WhatsAppInboxContainerProps {
   events: Program[];
   metaTemplates: MetaTemplate[];
   onOpenTimeline?: (inquiryId: string) => void;
+  isActive?: boolean;
 }
 
 export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
   events,
   metaTemplates,
-  onOpenTimeline
+  isActive = true
 }) => {
   // 1. Conversations Directory State
   const {
@@ -46,7 +49,7 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
     syncHistorical,
     checkOrCreatePhone,
     markAllRead
-  } = useWhatsAppConversations();
+  } = useWhatsAppConversations(isActive);
 
   // 2. Active Selection State
   const [selectedConvId, setSelectedConvId] = useState<string | null>(null);
@@ -54,11 +57,62 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
   const [showContactInfo, setShowContactInfo] = useState(false);
   const [replyingTo, setReplyingTo] = useState<WhatsappThreadMessage | null>(null);
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
+  const [lightboxMedia, setLightboxMedia] = useState<{ url: string; caption?: string } | null>(null);
 
   // 3. Modals
   const [showNewChatModal, setShowNewChatModal] = useState(false);
   const [showSimulatorModal, setShowSimulatorModal] = useState(false);
   const [showTemplateModal, setShowTemplateModal] = useState(false);
+
+  // Track visual viewport cleanly for iPhone Safari & Android virtual keyboard resize
+  const [mobileViewportStyle, setMobileViewportStyle] = useState<{
+    height?: number;
+    top?: number;
+    isKeyboardOpen: boolean;
+  }>({ isKeyboardOpen: false });
+
+  useEffect(() => {
+    if (!showMobileChat || typeof window === 'undefined') return;
+    const isPhoneOrSmallTablet = window.innerWidth < 1024;
+    if (!isPhoneOrSmallTablet) {
+      setMobileViewportStyle({ isKeyboardOpen: false });
+      return;
+    }
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const updateViewport = () => {
+      const vv = window.visualViewport;
+      if (vv) {
+        const isKbOpen = vv.height < window.innerHeight * 0.84;
+        setMobileViewportStyle({
+          height: Math.round(vv.height),
+          top: Math.round(vv.offsetTop),
+          isKeyboardOpen: isKbOpen
+        });
+      } else {
+        setMobileViewportStyle({
+          height: window.innerHeight,
+          top: 0,
+          isKeyboardOpen: false
+        });
+      }
+    };
+
+    updateViewport();
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', updateViewport);
+    vv?.addEventListener('scroll', updateViewport);
+    window.addEventListener('resize', updateViewport);
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      vv?.removeEventListener('resize', updateViewport);
+      vv?.removeEventListener('scroll', updateViewport);
+      window.removeEventListener('resize', updateViewport);
+    };
+  }, [showMobileChat]);
 
   // 4. Thread Manager Hook
   const {
@@ -77,7 +131,7 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
     addNote,
     toggleStatus,
     refreshThread
-  } = useWhatsAppThread(selectedConvId, refreshConversations);
+  } = useWhatsAppThread(selectedConvId, refreshConversations, isActive);
 
   const chatScrollRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -85,10 +139,18 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
   const prevConvIdRef = useRef<string | null>(null);
   const prevMsgCountRef = useRef(0);
 
-  const scrollToBottom = (behavior: ScrollBehavior = 'smooth') => {
+  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
     messagesEndRef.current?.scrollIntoView({ behavior });
     setShowJumpToLatest(false);
-  };
+  }, []);
+
+  // Keep bottom messages visible when mobile keyboard opens
+  useEffect(() => {
+    if (showMobileChat && mobileViewportStyle.isKeyboardOpen && isNearBottomRef.current) {
+      const t = setTimeout(() => scrollToBottom('auto'), 60);
+      return () => clearTimeout(t);
+    }
+  }, [showMobileChat, mobileViewportStyle.isKeyboardOpen, scrollToBottom]);
 
   // Smart scroll: only jump on chat switch, outbound send, or when already near bottom
   useEffect(() => {
@@ -111,18 +173,19 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
 
     prevConvIdRef.current = selectedConvId;
     prevMsgCountRef.current = messages.length;
-  }, [selectedConvId, messages]);
+  }, [selectedConvId, messages, scrollToBottom]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (showContactInfo) setShowContactInfo(false);
+        if (lightboxMedia) setLightboxMedia(null);
+        else if (showContactInfo) setShowContactInfo(false);
         else if (showMobileChat) setShowMobileChat(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showContactInfo, showMobileChat]);
+  }, [lightboxMedia, showContactInfo, showMobileChat]);
 
   const handleChatScroll = () => {
     const el = chatScrollRef.current;
@@ -134,10 +197,14 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
   };
 
   // Handle Chat Selection
-  const handleSelectConversation = (conv: any) => {
+  const handleSelectConversation = useCallback((conv: any) => {
     setSelectedConvId(conv._id);
     setShowMobileChat(true);
-  };
+  }, []);
+
+  const handleOpenLightbox = useCallback((url: string, caption?: string) => {
+    setLightboxMedia({ url, caption });
+  }, []);
 
   const activeEvent = activeConv?.eventId
     ? events.find(e => e.id === activeConv.eventId || (e as any)._id === activeConv.eventId) || null
@@ -164,94 +231,8 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
   };
 
   return (
-    <div className="space-y-3 w-full">
-      {/* ========================================================================= */}
-      {/* 1. TOP METRICS STRIP: DESKTOP 5-CARD GRID & MOBILE INTERACTIVE PILL STRIP */}
-      {/* ========================================================================= */}
-      
-      {/* Mobile & Tablet Horizontal Pill Ribbon (< lg) */}
-      <div className={`lg:hidden flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none select-none ${showMobileChat ? 'hidden' : 'flex'}`}>
-        <button
-          type="button"
-          onClick={() => setFilters(prev => ({ ...prev, filter: 'all' }))}
-          className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all border shadow-2xs flex items-center gap-1.5 cursor-pointer ${
-            filters.filter === 'all'
-              ? 'bg-slate-900 text-white border-slate-900'
-              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-          }`}
-        >
-          <span>All Chats</span>
-          <span className="px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-800 text-[10px] font-black">
-            {stats.totalConversations}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setFilters(prev => ({ ...prev, filter: 'open' }))}
-          className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all border shadow-2xs flex items-center gap-1.5 cursor-pointer ${
-            filters.filter === 'open'
-              ? 'bg-emerald-700 text-white border-emerald-700'
-              : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100/80'
-          }`}
-        >
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
-          <span>Active Open</span>
-          <span className="px-1.5 py-0.2 rounded-full bg-white text-emerald-800 text-[10px] font-black shadow-2xs">
-            {stats.openCount}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setFilters(prev => ({ ...prev, filter: 'unread' }))}
-          className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all border shadow-2xs flex items-center gap-1.5 cursor-pointer ${
-            filters.filter === 'unread'
-              ? 'bg-rose-700 text-white border-rose-700'
-              : stats.unreadCount > 0
-              ? 'bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100'
-              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-          }`}
-        >
-          {stats.unreadCount > 0 && <span className="w-1.5 h-1.5 rounded-full bg-rose-600 animate-pulse" />}
-          <span>Unread</span>
-          <span className="px-1.5 py-0.2 rounded-full bg-white text-rose-800 text-[10px] font-black shadow-2xs">
-            {stats.unreadCount}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setFilters(prev => ({ ...prev, filter: 'window_expiring_soon' }))}
-          className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all border shadow-2xs flex items-center gap-1.5 cursor-pointer ${
-            filters.filter === 'window_expiring_soon'
-              ? 'bg-amber-700 text-white border-amber-700'
-              : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
-          }`}
-        >
-          <span>&lt; 2h Window</span>
-          <span className="px-1.5 py-0.2 rounded-full bg-white text-amber-900 text-[10px] font-black shadow-2xs">
-            {stats.windowExpiringSoonCount}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setFilters(prev => ({ ...prev, filter: 'unassigned' }))}
-          className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all border shadow-2xs flex items-center gap-1.5 cursor-pointer ${
-            filters.filter === 'unassigned'
-              ? 'bg-slate-700 text-white border-slate-700'
-              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-          }`}
-        >
-          <span>Unassigned</span>
-          <span className="px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-800 text-[10px] font-black">
-            {stats.unassignedCount}
-          </span>
-        </button>
-      </div>
-
-      {/* Desktop 5 Interactive KPI Cards (>= lg) */}
+    <div className="space-y-2.5 sm:space-y-3 w-full">
+      {/* Desktop 5 Interactive KPI Cards (>= lg only; mobile/tablet keep clean filter chips inside list header) */}
       <div className="hidden lg:grid grid-cols-5 gap-3">
         <div
           onClick={() => setFilters(prev => ({ ...prev, filter: 'all' }))}
@@ -341,14 +322,10 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
         </div>
       </div>
 
-      {/* ========================================================================= */}
-      {/* 2. MAIN WHATSAPP 2-PANE APP CONTAINER (WITH ZERO-COLLISION MOBILE VIEW) */}
-      {/* ========================================================================= */}
-      <div className="bg-white border border-slate-200/90 rounded-2xl sm:rounded-3xl shadow-sm overflow-hidden flex flex-col md:flex-row h-[calc(100dvh-170px)] md:h-[calc(100vh-210px)] md:min-h-[640px] md:max-h-[920px]">
-        {/* ========================================================================= */}
-        {/* LEFT DIRECTORY PANE (WhatsApp Web Sidebar) */}
-        {/* ========================================================================= */}
-        <div className={`w-full md:w-[370px] lg:w-[410px] flex flex-col border-r border-slate-200/90 bg-[#FAF9F6] flex-shrink-0 h-full ${showMobileChat ? 'hidden md:flex' : 'flex'}`}>
+      {/* MAIN WHATSAPP CONTAINER (Mobile & Tablet Full-Width Drilldown < lg, 2-Pane Split >= lg) */}
+      <div className="bg-white border border-slate-200/90 rounded-2xl sm:rounded-3xl shadow-sm overflow-hidden flex flex-col lg:flex-row h-[calc(100dvh-265px)] sm:h-[calc(100dvh-245px)] lg:h-[calc(100dvh-205px)] min-h-[360px] lg:min-h-[600px] lg:max-h-[880px]">
+        {/* LEFT DIRECTORY PANE */}
+        <div className={`w-full lg:w-[350px] xl:w-[390px] flex flex-col lg:border-r border-slate-200/90 bg-[#FAF9F6] flex-shrink-0 h-full min-h-0 ${showMobileChat ? 'hidden lg:flex' : 'flex'}`}>
           <ChatListSidebar
             conversations={conversations}
             selectedConvId={selectedConvId}
@@ -371,18 +348,23 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
             onMarkAllRead={markAllRead}
             unreadTotal={stats.unreadCount}
             openTotal={stats.openCount}
-            totalChats={pagination.total}
+            totalChats={stats.totalConversations || pagination.total}
           />
         </div>
 
-        {/* ========================================================================= */}
-        {/* RIGHT CHAT PANE (Full-Screen on Mobile when Chat Opened, 2-Pane on Desktop) */}
-        {/* ========================================================================= */}
-        <div className={`flex-1 flex flex-col bg-[#F0EBE3] relative overflow-hidden min-w-0 ${
-          showMobileChat
-            ? 'fixed inset-0 h-[100dvh] z-50 flex flex-col bg-[#F0EBE3] md:relative md:inset-auto md:h-auto md:z-auto md:flex'
-            : 'hidden md:flex'
-        }`}>
+        {/* RIGHT CHAT PANE (VisualViewport-locked Full-Screen on Mobile & Tablet < lg, Pane on Desktop >= lg) */}
+        <div
+          style={
+            showMobileChat && mobileViewportStyle.height
+              ? { height: `${mobileViewportStyle.height}px`, top: `${mobileViewportStyle.top || 0}px` }
+              : undefined
+          }
+          className={`flex-1 flex flex-col bg-[#EFEAE2] relative overflow-hidden min-w-0 min-h-0 ${
+            showMobileChat
+              ? 'fixed inset-x-0 z-[60] flex flex-col bg-[#EFEAE2] lg:relative lg:inset-auto lg:h-auto lg:z-auto lg:flex'
+              : 'hidden lg:flex'
+          }`}
+        >
           {selectedConvId && activeConv ? (
             <>
               {/* Top Bar Header */}
@@ -398,7 +380,7 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
               <div
                 ref={chatScrollRef}
                 onScroll={handleChatScroll}
-                className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-2.5 select-text w-full relative"
+                className="flex-1 overflow-y-auto touch-scroll p-2.5 sm:p-4 space-y-2 select-text w-full relative"
               >
                 {loadingThread && messages.length === 0 ? (
                   <div className="flex flex-col items-center justify-center h-full text-slate-400 space-y-2">
@@ -428,7 +410,7 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
                       <React.Fragment key={msg._id}>
                         {currDay && currDay !== prevDay && (
                           <div className="flex justify-center my-2 select-none">
-                            <span className="px-3 py-0.5 rounded-full bg-white/85 border border-stone-200 text-[10px] font-bold text-stone-600 shadow-2xs">
+                            <span className="px-3 py-0.5 rounded-full bg-white/90 border border-stone-200 text-[10px] font-bold text-stone-600 shadow-2xs">
                               {currDay}
                             </span>
                           </div>
@@ -439,6 +421,7 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
                           quotedMessage={quotedMessage}
                           onReply={m => setReplyingTo(m)}
                           onRetry={retryMessage}
+                          onOpenLightbox={handleOpenLightbox}
                         />
                       </React.Fragment>
                     );
@@ -447,7 +430,7 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
                 <div ref={messagesEndRef} />
               </div>
 
-              {/* Jump-to-latest Pill when reading older messages */}
+              {/* Jump-to-latest Pill */}
               {showJumpToLatest && (
                 <button
                   type="button"
@@ -472,6 +455,7 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
                 activeEvent={activeEvent}
                 replyingTo={replyingTo}
                 onCancelReply={() => setReplyingTo(null)}
+                isKeyboardOpen={mobileViewportStyle.isKeyboardOpen}
               />
             </>
           ) : (
@@ -484,7 +468,7 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
                 WhatsApp Support Command Center
               </h3>
               <p className="text-xs text-slate-500 max-w-sm leading-relaxed">
-                Select any conversation on the left to read messages, view delivery receipts, and chat live with attendees.
+                Select any conversation on the left to read messages, play voice notes, inspect photos, and chat live with attendees.
               </p>
               <div className="pt-2">
                 <button
@@ -499,6 +483,51 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
           )}
         </div>
       </div>
+
+      {/* Image Fullscreen Lightbox Modal (safe across iPhone Safari, Android, Tablet & PC) */}
+      {lightboxMedia && (
+        <div
+          className="fixed inset-0 z-[80] bg-black/92 backdrop-blur-xs flex flex-col items-center justify-between p-3 sm:p-6 pt-[max(env(safe-area-inset-top),0.75rem)] pb-[max(env(safe-area-inset-bottom),1rem)]"
+          onClick={() => setLightboxMedia(null)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-4xl flex items-center justify-between gap-3 text-white" onClick={e => e.stopPropagation()}>
+            <span className="text-xs sm:text-sm font-bold truncate text-white/90">
+              {lightboxMedia.caption && !/^\[IMAGE\]$/i.test(lightboxMedia.caption.trim())
+                ? lightboxMedia.caption
+                : 'WhatsApp Image'}
+            </span>
+            <div className="flex items-center gap-2 flex-shrink-0">
+              <a
+                href={lightboxMedia.url}
+                download={`whatsapp-image-${Date.now()}.jpg`}
+                className="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 min-h-[40px]"
+              >
+                <DownloadIcon className="w-4 h-4" />
+                <span>Save</span>
+              </a>
+              <button
+                type="button"
+                onClick={() => setLightboxMedia(null)}
+                className="p-2 rounded-xl bg-white/15 hover:bg-white/25 text-white cursor-pointer min-w-[40px] min-h-[40px] flex items-center justify-center"
+                aria-label="Close image preview"
+              >
+                <XIcon className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex-1 flex items-center justify-center w-full max-w-5xl my-3 overflow-hidden" onClick={e => e.stopPropagation()}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={lightboxMedia.url}
+              alt={lightboxMedia.caption || 'WhatsApp image'}
+              className="max-w-full max-h-[82dvh] object-contain rounded-xl shadow-2xl select-none"
+            />
+          </div>
+        </div>
+      )}
 
       {/* ========================================================================= */}
       {/* 3. SLIDE-OVER ATTENDEE DOSSIER DRAWER (MODAL OVERLAY - ZERO COLLISION) */}

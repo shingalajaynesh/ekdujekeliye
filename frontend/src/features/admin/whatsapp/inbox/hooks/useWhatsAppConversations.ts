@@ -11,7 +11,7 @@ export interface ConversationsFilterState {
   selectedEventId: string;
 }
 
-export function useWhatsAppConversations() {
+export function useWhatsAppConversations(isActive = true) {
   const [conversations, setConversations] = useState<WhatsappConversationItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -26,7 +26,7 @@ export function useWhatsAppConversations() {
 
   const [pagination, setPagination] = useState({
     page: 1,
-    limit: 50,
+    limit: 35,
     total: 0,
     totalPages: 1
   });
@@ -44,6 +44,8 @@ export function useWhatsAppConversations() {
   }, [filters.search]);
 
   const prevSignatureRef = useRef<string>('');
+  const listReqSeqRef = useRef(0);
+  const loadedCountRef = useRef(35);
 
   const fetchStats = useCallback(async () => {
     try {
@@ -56,7 +58,15 @@ export function useWhatsAppConversations() {
         unassignedCount: s.unassignedCount || 0,
         windowExpiringSoonCount: s.windowExpiringSoonCount || 0
       };
-      setStats(nextStats);
+      setStats(prev =>
+        prev.totalConversations === nextStats.totalConversations &&
+        prev.openCount === nextStats.openCount &&
+        prev.unreadCount === nextStats.unreadCount &&
+        prev.unassignedCount === nextStats.unassignedCount &&
+        prev.windowExpiringSoonCount === nextStats.windowExpiringSoonCount
+          ? prev
+          : nextStats
+      );
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('whatsapp-inbox-stats-updated', { detail: nextStats }));
       }
@@ -70,17 +80,26 @@ export function useWhatsAppConversations() {
     isQuietPoll = false,
     isAppend = false
   ) => {
+    const seq = ++listReqSeqRef.current;
     if (!isQuietPoll && !isAppend) setLoading(true);
     if (isAppend) setLoadingMore(true);
+
+    // Keep currently loaded count intact during background poll so "Load More" never snaps back
+    const effectiveLimit =
+      isQuietPoll && targetPage === 1
+        ? Math.min(150, Math.max(pagination.limit, loadedCountRef.current || pagination.limit))
+        : pagination.limit;
 
     try {
       const res = await whatsappApi.getConversations({
         page: targetPage,
-        limit: pagination.limit,
+        limit: effectiveLimit,
         filter: filters.filter,
         eventId: filters.selectedEventId !== 'all' ? filters.selectedEventId : undefined,
         search: debouncedSearch || undefined
       });
+
+      if (seq !== listReqSeqRef.current) return;
 
       const newConvs = res.conversations || [];
       const currentSignature = newConvs
@@ -91,46 +110,62 @@ export function useWhatsAppConversations() {
         setConversations(prev => {
           const existingIds = new Set(prev.map(p => p._id));
           const filteredNew = newConvs.filter(c => !existingIds.has(c._id));
-          return [...prev, ...filteredNew];
+          const merged = [...prev, ...filteredNew];
+          loadedCountRef.current = merged.length;
+          return merged;
         });
       } else if (!isQuietPoll || currentSignature !== prevSignatureRef.current) {
         prevSignatureRef.current = currentSignature;
+        if (!isQuietPoll) {
+          loadedCountRef.current = newConvs.length || pagination.limit;
+        }
         setConversations(newConvs);
       }
 
-      if (res.pagination) {
-        setPagination({
+      if (res.pagination && !isQuietPoll) {
+        setPagination(prev => ({
           page: res.pagination.page,
-          limit: res.pagination.limit,
+          limit: prev.limit,
           total: res.pagination.total,
           totalPages: res.pagination.totalPages
-        });
+        }));
+      } else if (res.pagination && isQuietPoll) {
+        setPagination(prev =>
+          prev.total === res.pagination.total
+            ? prev
+            : { ...prev, total: res.pagination.total }
+        );
       }
     } catch (err: any) {
-      if (!isQuietPoll) {
+      if (!isQuietPoll && seq === listReqSeqRef.current) {
         console.error('Error fetching conversations:', err);
         toast.error('Failed to load conversations.');
       }
     } finally {
-      if (!isQuietPoll && !isAppend) setLoading(false);
-      if (isAppend) setLoadingMore(false);
+      if (seq === listReqSeqRef.current) {
+        if (!isQuietPoll && !isAppend) setLoading(false);
+        if (isAppend) setLoadingMore(false);
+      }
     }
   }, [filters.filter, filters.selectedEventId, debouncedSearch, pagination.limit]);
 
-  // Initial load & when search / filters change
+  // Initial load & when search / filters / tab activity change
   useEffect(() => {
+    if (!isActive) return;
+    loadedCountRef.current = pagination.limit;
     fetchStats();
     fetchConversations(1, false, false);
-  }, [fetchStats, fetchConversations]);
+  }, [isActive, fetchStats, fetchConversations, pagination.limit]);
 
-  // Visibility-aware background sync every 8 seconds
+  // Visibility & activity-aware background sync every 10 seconds
   useEffect(() => {
+    if (!isActive) return;
     const timer = setInterval(() => {
       if (typeof document === 'undefined' || document.visibilityState === 'visible') {
         fetchStats();
         fetchConversations(1, true, false);
       }
-    }, 8000);
+    }, 10000);
     const onVisibility = () => {
       if (document.visibilityState === 'visible') {
         fetchStats();
@@ -142,7 +177,7 @@ export function useWhatsAppConversations() {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [fetchStats, fetchConversations]);
+  }, [isActive, fetchStats, fetchConversations]);
 
   const markAllRead = useCallback(async (opts: { olderThanHours?: number; eventId?: string; closeOld?: boolean } = {}) => {
     const toastId = 'wa-mark-all-read';

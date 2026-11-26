@@ -47,7 +47,7 @@ export const corsMiddleware = cors({
     'If-Match',
     'Range'
   ],
-  exposedHeaders: ['ETag', 'Content-Length', 'Cache-Control'],
+  exposedHeaders: ['ETag', 'Content-Length', 'Content-Range', 'Accept-Ranges', 'Cache-Control'],
   credentials: true,
   maxAge: 86400 // Cache CORS preflight approval for 24 hours
 });

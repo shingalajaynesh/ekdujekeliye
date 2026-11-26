@@ -274,12 +274,12 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
       )}
       {visitedSections.has('whatsapp') && (
         <div className={activeSection === 'whatsapp' ? 'block' : 'hidden'}>
-          <WhatsAppPage />
+          <WhatsAppPage isSectionActive={activeSection === 'whatsapp'} />
         </div>
       )}
       {visitedSections.has('whatsapp_inbox') && (
         <div className={activeSection === 'whatsapp_inbox' ? 'block' : 'hidden'}>
-          <WhatsAppInboxPage />
+          <WhatsAppInboxPage isSectionActive={activeSection === 'whatsapp_inbox'} />
         </div>
       )}
       {visitedSections.has('whatsapp_broadcast') && (

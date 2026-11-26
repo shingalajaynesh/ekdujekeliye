@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import sharp from 'sharp';
 import { env } from '../../../config/env.js';
 import { Registration } from '../../../models/Registration.js';
 import { WhatsappMessage } from '../../../models/WhatsappMessage.js';
@@ -83,58 +84,48 @@ async function findEventDualDb(eventId) {
 export const getConversations = async (req, res) => {
   try {
     const page = Math.max(1, parseInt(req.query.page) || 1);
-    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 25));
+    const limit = Math.min(150, Math.max(1, parseInt(req.query.limit) || 30));
     const search = (req.query.search || '').trim();
     const filter = req.query.filter || 'all';
     const eventId = req.query.eventId || '';
+    const sortMode = req.query.sort === 'unread_first' ? 'unread_first' : 'recent';
 
-    const query = {
-      $and: [
-        {
-          $or: [
-            { lastInboundAt: { $ne: null } },
-            { unreadCount: { $gt: 0 } },
-            { 'notes.0': { $exists: true } },
-            { registrationId: { $ne: null } }
-          ]
-        }
-      ]
-    };
+    const conditions = [];
 
     if (eventId && eventId !== 'all') {
       if (eventId === 'leads' || eventId === 'unassigned') {
-        query.$and.push({ $or: [{ eventId: null }, { eventId: { $exists: false } }] });
+        conditions.push({ $or: [{ eventId: null }, { eventId: { $exists: false } }] });
       } else {
-        query.$and.push({ eventId });
+        conditions.push({ eventId });
       }
     }
 
     const now = new Date();
 
     if (filter === 'unread') {
-      query.$and.push({ unreadCount: { $gt: 0 } });
+      conditions.push({ unreadCount: { $gt: 0 } });
     } else if (filter === 'inbound') {
-      query.$and.push({ lastInboundAt: { $ne: null } });
+      conditions.push({ lastInboundAt: { $ne: null } });
     } else if (filter === 'open') {
-      query.$and.push({ status: 'OPEN' });
+      conditions.push({ status: 'OPEN' });
     } else if (filter === 'closed') {
-      query.$and.push({ status: 'CLOSED' });
+      conditions.push({ status: 'CLOSED' });
     } else if (filter === 'unassigned') {
-      query.$and.push({ assignedAdminId: null });
+      conditions.push({ assignedAdminId: null });
     } else if (filter === 'assigned_to_me') {
       const adminId = req.user?.id || req.user?.username || 'admin';
-      query.$and.push({ assignedAdminId: adminId });
+      conditions.push({ assignedAdminId: adminId });
     } else if (filter === 'window_open') {
-      query.$and.push({ customerServiceWindowExpiresAt: { $gt: now } });
+      conditions.push({ customerServiceWindowExpiresAt: { $gt: now } });
     } else if (filter === 'window_expired') {
-      query.$and.push({ customerServiceWindowExpiresAt: { $lte: now } });
+      conditions.push({ customerServiceWindowExpiresAt: { $lte: now } });
     } else if (filter === 'window_expiring_soon') {
       const twoHoursLater = new Date(now.getTime() + 2 * 60 * 60 * 1000);
-      query.$and.push({ customerServiceWindowExpiresAt: { $gt: now, $lte: twoHoursLater } });
+      conditions.push({ customerServiceWindowExpiresAt: { $gt: now, $lte: twoHoursLater } });
     }
 
     if (search) {
-      query.$and.push({
+      conditions.push({
         $or: [
           { customerName: { $regex: search, $options: 'i' } },
           { phone: { $regex: search, $options: 'i' } },
@@ -143,11 +134,16 @@ export const getConversations = async (req, res) => {
       });
     }
 
+    const query = conditions.length > 0 ? { $and: conditions } : {};
     const skip = (page - 1) * limit;
+    // Strict WhatsApp chronological recency by default (latest sent or received message first)
+    const sortSpec = sortMode === 'unread_first'
+      ? { unreadCount: -1, lastMessageAt: -1, _id: -1 }
+      : { lastMessageAt: -1, _id: -1 };
 
     const [conversations, total] = await Promise.all([
       WhatsappConversation.find(query)
-        .sort({ unreadCount: -1, lastInboundAt: -1, lastMessageAt: -1 })
+        .sort(sortSpec)
         .skip(skip)
         .limit(limit)
         .populate({
@@ -244,16 +240,26 @@ export const getConversationStats = async (req, res) => {
     const nowDate = new Date();
     const twoHoursLater = new Date(nowDate.getTime() + 2 * 60 * 60 * 1000);
 
-    const [openCount, unreadCount, unassignedCount, windowExpiringSoonCount, totalConversations] = await Promise.all([
-      WhatsappConversation.countDocuments({ status: 'OPEN' }),
-      WhatsappConversation.countDocuments({ unreadCount: { $gt: 0 } }),
-      WhatsappConversation.countDocuments({ status: 'OPEN', assignedAdminId: null }),
-      WhatsappConversation.countDocuments({
-        status: 'OPEN',
-        customerServiceWindowExpiresAt: { $gt: nowDate, $lte: twoHoursLater }
-      }),
-      WhatsappConversation.countDocuments({})
+    const [facetRes] = await WhatsappConversation.aggregate([
+      {
+        $facet: {
+          total: [{ $count: 'n' }],
+          open: [{ $match: { status: 'OPEN' } }, { $count: 'n' }],
+          unread: [{ $match: { unreadCount: { $gt: 0 } } }, { $count: 'n' }],
+          unassigned: [{ $match: { status: 'OPEN', assignedAdminId: null } }, { $count: 'n' }],
+          expiring: [
+            { $match: { status: 'OPEN', customerServiceWindowExpiresAt: { $gt: nowDate, $lte: twoHoursLater } } },
+            { $count: 'n' }
+          ]
+        }
+      }
     ]);
+
+    const totalConversations = facetRes?.total?.[0]?.n || 0;
+    const openCount = facetRes?.open?.[0]?.n || 0;
+    const unreadCount = facetRes?.unread?.[0]?.n || 0;
+    const unassignedCount = facetRes?.unassigned?.[0]?.n || 0;
+    const windowExpiringSoonCount = facetRes?.expiring?.[0]?.n || 0;
 
     const result = {
       success: true,
@@ -311,8 +317,8 @@ export const getConversationDetails = async (req, res) => {
     const { clean10, phoneVariants } = buildPhoneVariants(conversation.phone);
     void clean10;
 
-    // Look up all unified messages for this conversation / phone
-    const messages = await WhatsappMessage.find({
+    const msgLimit = Math.min(250, Math.max(20, parseInt(req.query.limit) || 150));
+    const msgQuery = {
       $or: [
         { conversationId: conversation._id },
         { recipientPhone: { $in: phoneVariants } },
@@ -320,9 +326,18 @@ export const getConversationDetails = async (req, res) => {
         ...(conversation.registrationId ? [{ registrationId: conversation.registrationId._id || conversation.registrationId }] : []),
         ...(conversation.inquiryId ? [{ inquiryId: conversation.inquiryId }] : [])
       ]
-    })
-      .sort({ createdAt: 1 })
+    };
+
+    // Fetch newest msgLimit messages excluding heavy rawProviderResponse blobs, then sort ascending
+    const recentDesc = await WhatsappMessage.find(msgQuery)
+      .select(
+        'messageId conversationId direction status content contentType mediaId mediaUrl mediaMimeType mediaCaption replyToMessageId templateName templateParameters messageType trigger executionSource sentByAdminName isInternalNote providerMessageId providerErrorCode providerErrorMessage lastErrorCode lastErrorMessage receivedAt sentAt deliveredAt readAt createdAt'
+      )
+      .sort({ createdAt: -1 })
+      .limit(msgLimit + 1)
       .lean();
+    const hasMoreMessages = recentDesc.length > msgLimit;
+    const messages = (hasMoreMessages ? recentDesc.slice(0, msgLimit) : recentDesc).reverse();
 
     // Auto-link any unlinked message
     const unlinkedIds = messages.filter((m) => !m.conversationId).map((m) => m._id);
@@ -432,7 +447,8 @@ export const getConversationDetails = async (req, res) => {
         pass
       },
       messages: timeline,
-      notes: conversation.notes || []
+      notes: conversation.notes || [],
+      hasMoreMessages
     });
   } catch (err) {
     console.error('[getConversationDetails Error]:', err);
@@ -525,8 +541,16 @@ export const replyMediaConversation = async (req, res) => {
       });
     }
 
-    const mime = req.file.mimetype || 'application/octet-stream';
-    const mediaType = mime.startsWith('image/')
+    let mime = (req.file.mimetype || 'application/octet-stream').split(';')[0].trim().toLowerCase();
+    const lowerName = (req.file.originalname || '').toLowerCase();
+    let mediaBuffer = req.file.buffer;
+    let finalFilename = req.file.originalname || 'attachment';
+
+    const looksLikeImage =
+      mime.startsWith('image/') ||
+      /\.(jpe?g|png|webp|heic|heif|bmp|gif)$/i.test(lowerName);
+
+    const mediaType = looksLikeImage
       ? 'image'
       : mime.startsWith('video/')
       ? 'video'
@@ -534,15 +558,61 @@ export const replyMediaConversation = async (req, res) => {
       ? 'audio'
       : 'document';
 
+    // Meta WhatsApp Cloud API strictly requires image/jpeg or image/png <= 5 MB
+    if (mediaType === 'image') {
+      const needsConversion =
+        (mime !== 'image/jpeg' && mime !== 'image/png') ||
+        mediaBuffer.length > 2.5 * 1024 * 1024;
+      if (needsConversion) {
+        try {
+          mediaBuffer = await sharp(mediaBuffer)
+            .rotate()
+            .resize(1600, 1600, { fit: 'inside', withoutEnlargement: true })
+            .jpeg({ quality: 84, mozjpeg: true })
+            .toBuffer();
+          mime = 'image/jpeg';
+          finalFilename = finalFilename.replace(/\.[^.]+$/, '') + '.jpg';
+        } catch (sharpErr) {
+          if (mime !== 'image/jpeg' && mime !== 'image/png') {
+            return res.status(400).json({
+              error: `Unsupported image format (${mime}). Please send a JPEG or PNG photo.`
+            });
+          }
+        }
+      }
+      if (mediaBuffer.length > 5 * 1024 * 1024) {
+        return res.status(400).json({
+          error: 'Compressed image still exceeds Meta 5 MB photo limit.'
+        });
+      }
+    } else if (mediaType === 'audio') {
+      if (mime === 'audio/x-m4a' || mime === 'audio/m4a') mime = 'audio/mp4';
+      if (mime === 'audio/mp3') mime = 'audio/mpeg';
+      const supportedAudio = ['audio/aac', 'audio/mp4', 'audio/mpeg', 'audio/amr', 'audio/ogg'];
+      if (!supportedAudio.includes(mime)) {
+        return res.status(400).json({
+          error: `Unsupported audio format (${mime}) for Meta WhatsApp. Use MP3, AAC, M4A, or OGG.`
+        });
+      }
+    } else if (mediaType === 'video') {
+      if (mime === 'video/quicktime' || mime === 'video/x-m4v') mime = 'video/mp4';
+      const supportedVideo = ['video/mp4', 'video/3gpp'];
+      if (!supportedVideo.includes(mime)) {
+        return res.status(400).json({
+          error: `Unsupported video format (${mime}) for Meta WhatsApp. Use MP4.`
+        });
+      }
+    }
+
     const adminId = req.user?.id || req.user?.username || 'admin';
     const adminName = req.user?.name || req.user?.username || 'Admin Support';
 
     const sendRes = await sendMediaMessage({
       recipientPhone: conversation.phone,
       mediaType,
-      buffer: req.file.buffer,
+      buffer: mediaBuffer,
       mimeType: mime,
-      filename: req.file.originalname || 'attachment',
+      filename: finalFilename,
       caption,
       conversationId: conversation._id,
       registrationId: conversation.registrationId,
@@ -646,9 +716,33 @@ export const proxyWhatsappMedia = async (req, res) => {
     if (!result.success) {
       return res.status(result.status || 404).json({ error: result.error || 'Unable to load WhatsApp media.' });
     }
-    res.set('Content-Type', result.mimeType || 'application/octet-stream');
-    res.set('Cache-Control', 'private, max-age=3600');
-    return res.send(result.buffer);
+
+    const buf = result.buffer;
+    const totalLength = buf.length;
+    const contentType = result.mimeType || 'application/octet-stream';
+
+    res.set('Content-Type', contentType);
+    res.set('Accept-Ranges', 'bytes');
+    res.set('Cache-Control', 'private, max-age=86400');
+
+    const rangeHeader = req.headers.range;
+    if (rangeHeader && typeof rangeHeader === 'string' && rangeHeader.startsWith('bytes=')) {
+      const [startStr, endStr] = rangeHeader.replace(/^bytes=/, '').split('-');
+      const start = startStr ? Math.max(0, parseInt(startStr, 10)) : 0;
+      const end = endStr ? Math.min(totalLength - 1, parseInt(endStr, 10)) : totalLength - 1;
+      if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= totalLength) {
+        res.set('Content-Range', `bytes */${totalLength}`);
+        return res.status(416).end();
+      }
+      const chunk = buf.subarray(start, end + 1);
+      res.status(206);
+      res.set('Content-Range', `bytes ${start}-${end}/${totalLength}`);
+      res.set('Content-Length', String(chunk.length));
+      return res.send(chunk);
+    }
+
+    res.set('Content-Length', String(totalLength));
+    return res.send(buf);
   } catch (err) {
     console.error('[proxyWhatsappMedia Error]:', err);
     res.status(500).json({ error: 'Error streaming WhatsApp media.' });

@@ -43,7 +43,8 @@ const WhatsappConversationSchema = new mongoose.Schema({
   autoIndex: false
 });
 
-// Secondary compound indexes for fast inbox filtering and pagination
+// Secondary compound indexes for fast inbox sorting, filtering, and pagination
+WhatsappConversationSchema.index({ lastMessageAt: -1, _id: -1 });
 WhatsappConversationSchema.index({ status: 1, lastMessageAt: -1 });
 WhatsappConversationSchema.index({ unreadCount: 1, lastMessageAt: -1 });
 WhatsappConversationSchema.index({ eventId: 1, lastMessageAt: -1 });
