@@ -122,7 +122,7 @@ test('remuxWebmOpusToOggOpus creates valid OggS BOS/OpusTags/EOS pages with accu
   assert.ok(Buffer.from(ogg).includes(Buffer.from('OpusTags', 'ascii')));
 
   // Verify CRC on synthetic Ogg page matches computeOggCrc32
-  const singlePage = buildOggPage({ payloads: [pkt1], headerType: 0x04, granulePos: 960n, serialNumber: 12345, sequenceNumber: 0 });
+  const singlePage = buildOggPage({ payloads: [pkt1], headerType: 0x04, granulePos: 960, serialNumber: 12345, sequenceNumber: 0 });
   const storedCrc = new DataView(singlePage.buffer).getUint32(22, true);
   singlePage[22] = 0; singlePage[23] = 0; singlePage[24] = 0; singlePage[25] = 0;
   assert.equal(storedCrc, computeOggCrc32(singlePage));

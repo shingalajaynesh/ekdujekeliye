@@ -28,13 +28,13 @@ export function computeOggCrc32(bytes: Uint8Array): number {
 export function buildOggPage({
   payloads,
   headerType = 0,
-  granulePos = 0n,
+  granulePos = 0,
   serialNumber,
   sequenceNumber
 }: {
   payloads: Uint8Array[];
   headerType?: number;
-  granulePos?: bigint;
+  granulePos?: number;
   serialNumber: number;
   sequenceNumber: number;
 }): Uint8Array {
@@ -63,7 +63,10 @@ export function buildOggPage({
   page[4] = 0x00; // stream_structure_version
   page[5] = headerType & 0xff;
 
-  view.setBigUint64(6, granulePos, true);
+  const granuleLow = granulePos >>> 0;
+  const granuleHigh = Math.floor(granulePos / 0x100000000) >>> 0;
+  view.setUint32(6, granuleLow, true);
+  view.setUint32(10, granuleHigh, true);
   view.setUint32(14, serialNumber >>> 0, true);
   view.setUint32(18, sequenceNumber >>> 0, true);
   view.setUint32(22, 0, true); // CRC placeholder
@@ -358,7 +361,7 @@ export function remuxWebmOpusToOggOpus(webmBytes: Uint8Array): Uint8Array {
     buildOggPage({
       payloads: [opusHead],
       headerType: 0x02, // BOS
-      granulePos: 0n,
+      granulePos: 0,
       serialNumber,
       sequenceNumber: seq++
     })
@@ -368,7 +371,7 @@ export function remuxWebmOpusToOggOpus(webmBytes: Uint8Array): Uint8Array {
     buildOggPage({
       payloads: [opusTags],
       headerType: 0x00,
-      granulePos: 0n,
+      granulePos: 0,
       serialNumber,
       sequenceNumber: seq++
     })
@@ -376,12 +379,12 @@ export function remuxWebmOpusToOggOpus(webmBytes: Uint8Array): Uint8Array {
 
   // Batch up to 25 Opus packets (~0.5s) per Ogg page
   const PACKETS_PER_PAGE = 25;
-  let granulePos = BigInt(preSkip);
+  let granulePos = preSkip;
 
   for (let i = 0; i < opusPackets.length; i += PACKETS_PER_PAGE) {
     const batch = opusPackets.slice(i, i + PACKETS_PER_PAGE);
     for (const pkt of batch) {
-      granulePos += BigInt(getOpusPacketSampleCount48k(pkt));
+      granulePos += getOpusPacketSampleCount48k(pkt);
     }
     const isLast = i + PACKETS_PER_PAGE >= opusPackets.length;
     pages.push(

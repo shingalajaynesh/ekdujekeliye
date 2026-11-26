@@ -396,12 +396,20 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
     }
   }, []);
 
-  const handleStartChatWithPhone = useCallback(async (phone: string, name?: string) => {
-    const conv = await checkOrCreatePhone(phone, name);
-    if (conv?._id) {
-      handleSelectConversation(conv);
-    }
-  }, [checkOrCreatePhone, handleSelectConversation]);
+  const handleStartChatWithPhone = useCallback(async (phone: string) => {
+    try {
+      const convId = await checkOrCreatePhone(phone);
+      if (convId) {
+        setSelectedConvId(convId);
+        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+          setShowMobileChat(true);
+          updateChatQueryParam(convId, false, 'chat');
+        } else {
+          updateChatQueryParam(convId, true, 'chat');
+        }
+      }
+    } catch {}
+  }, [checkOrCreatePhone, updateChatQueryParam]);
 
   const handleReplyToMessage = useCallback((m: WhatsappThreadMessage) => {
     setReplyingTo(m);

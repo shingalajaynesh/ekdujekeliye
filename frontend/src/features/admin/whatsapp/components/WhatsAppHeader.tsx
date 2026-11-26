@@ -29,7 +29,7 @@ export const WhatsAppHeader: React.FC<WhatsAppHeaderProps> = ({
       if (res.success && res.stats) {
         setInboxUnreadCount(res.stats.unreadCount || 0);
       }
-    } catch (_) {}
+    } catch {}
   };
 
   useEffect(() => {
