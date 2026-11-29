@@ -25,6 +25,7 @@ interface BookOrderMobileCardListProps {
   onOpenFulfillModal: (order: BookOrder) => void;
   onOpenPrintModal: (order: BookOrder) => void;
   onTogglePrintStatus: (orderIds: string[], isPrinted: boolean) => void;
+  onDiscardDraft: (order: BookOrder) => void;
   getWhatsAppPaymentPendingUrl: (order: BookOrder) => string;
   getWhatsAppStatusUrl: (order: BookOrder) => string;
 }
@@ -38,6 +39,7 @@ export const BookOrderMobileCardList: React.FC<BookOrderMobileCardListProps> = (
   onOpenFulfillModal,
   onOpenPrintModal,
   onTogglePrintStatus,
+  onDiscardDraft,
   getWhatsAppPaymentPendingUrl,
   getWhatsAppStatusUrl
 }) => {
@@ -275,24 +277,35 @@ export const BookOrderMobileCardList: React.FC<BookOrderMobileCardListProps> = (
             {/* Touch-friendly Action Row */}
             {isUnpaid ? (
               <div className="grid grid-cols-2 gap-2 pt-1">
-                <a
-                  href={getWhatsAppPaymentPendingUrl(order)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="min-h-[42px] px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl inline-flex items-center justify-center gap-1.5"
-                >
-                  <WhatsappIcon className="w-3.5 h-3.5" />
-                  <span>પેમેન્ટ લિંક મોકલો</span>
-                </a>
+                {!order.supersededByOrderId && order.fulfillment?.status !== 'cancelled' && (
+                  <a
+                    href={getWhatsAppPaymentPendingUrl(order)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[42px] px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl inline-flex items-center justify-center gap-1.5"
+                  >
+                    <WhatsappIcon className="w-3.5 h-3.5" />
+                    <span>પેમેન્ટ લિંક મોકલો</span>
+                  </a>
+                )}
                 <a
                   href={`/book/track/${order.orderId}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="min-h-[42px] px-3 py-2 bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-xs rounded-xl inline-flex items-center justify-center gap-1.5 border border-stone-200"
+                  className={`${order.supersededByOrderId || order.fulfillment?.status === 'cancelled' ? 'col-span-2' : ''} min-h-[42px] px-3 py-2 bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-xs rounded-xl inline-flex items-center justify-center gap-1.5 border border-stone-200`}
                 >
                   <ExternalLinkIcon className="w-3.5 h-3.5" />
                   <span>Pay / Track Page</span>
                 </a>
+                {order.fulfillment?.status !== 'cancelled' && (
+                  <button
+                    type="button"
+                    onClick={() => onDiscardDraft(order)}
+                    className="col-span-2 min-h-[38px] px-3 py-1.5 bg-stone-50 hover:bg-rose-50 text-stone-600 hover:text-rose-800 font-bold text-xs rounded-xl border border-stone-200 cursor-pointer"
+                  >
+                    ડ્રાફ્ટ રદ કરો (Archive Lead)
+                  </button>
+                )}
               </div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">

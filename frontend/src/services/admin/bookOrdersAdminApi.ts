@@ -13,6 +13,7 @@ export interface AdminBookOrdersResponse {
   };
   stats: {
     totalOrders: number;
+    archivedDrafts?: number;
     totalCapturedOrders: number;
     paymentPending?: number;
     unprinted?: number;

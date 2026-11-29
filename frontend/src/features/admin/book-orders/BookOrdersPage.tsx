@@ -816,7 +816,7 @@ export const BookOrdersPage: React.FC = () => {
   const [isSearching, setIsSearching] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [data, setData] = useState<AdminBookOrdersResponse | null>(null);
-  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<string>('paid');
   const [localSearch, setLocalSearch] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [page, setPage] = useState<number>(1);
@@ -1000,6 +1000,20 @@ export const BookOrdersPage: React.FC = () => {
       showToast(err.message || 'WhatsApp મોકલવામાં સમસ્યા આવી.');
     } finally {
       setSendingWaKey(null);
+    }
+  };
+
+  const handleDiscardDraft = async (order: BookOrder) => {
+    try {
+      await bookOrdersAdminApi.fulfillOrder(order.orderId, {
+        status: 'cancelled',
+        internalNotes: 'Discarded unpaid draft by admin',
+        sendWhatsApp: false
+      });
+      showToast(`ડ્રાફ્ટ ${order.orderId} રદ / આર્કાઇવ થયો.`, 'success');
+      loadOrders({ silent: true });
+    } catch (err: any) {
+      showToast(err?.message || 'ડ્રાફ્ટ રદ કરવામાં નિષ્ફળ.', 'error');
     }
   };
 
@@ -1228,6 +1242,7 @@ export const BookOrdersPage: React.FC = () => {
 
   const stats = {
     totalOrders: rawStats?.totalOrders ?? allPageOrders.length,
+    archivedDrafts: rawStats?.archivedDrafts ?? 0,
     totalCapturedOrders: rawStats?.totalCapturedOrders ?? allPagePaidOrders.length,
     paymentPending: rawStats?.paymentPending ?? Math.max(0, allPageOrders.length - allPagePaidOrders.length),
     unprinted: effectiveUnprintedCount,
@@ -1548,13 +1563,15 @@ export const BookOrdersPage: React.FC = () => {
         {/* Status Tabs */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           {[
-            { id: 'all', label: 'બધા ઓર્ડર', count: stats.totalOrders },
+            { id: 'paid', label: 'કન્ફર્મ ઓર્ડર', count: stats.totalCapturedOrders, icon: CheckCircleIcon },
             { id: 'unprinted', label: 'પ્રિન્ટ બાકી', count: stats.unprinted, icon: PrinterIcon },
             { id: 'printed', label: 'પ્રિન્ટ થયેલ', count: stats.printed, icon: CheckCircleIcon },
             { id: 'needs_dispatch', label: 'ડિસ્પેચ બાકી', count: stats.needsDispatch },
             { id: 'shipped', label: 'રવાના', count: stats.shipped, icon: TruckIcon },
             { id: 'delivered', label: 'ડિલિવર થયેલ', count: stats.delivered },
-            { id: 'payment_pending', label: 'પેમેન્ટ બાકી', count: stats.paymentPending }
+            { id: 'payment_pending', label: 'પેમેન્ટ બાકી લીડ્સ', count: stats.paymentPending },
+            { id: 'archived', label: 'રદ / આર્કાઇવ', count: stats.archivedDrafts },
+            { id: 'all', label: 'સક્રિય ઓર્ડર', count: stats.totalOrders }
           ].map((tab) => {
             const IconComp = tab.icon;
             const isActive = statusFilter === tab.id;
@@ -1656,23 +1673,37 @@ export const BookOrdersPage: React.FC = () => {
                 ? `"${searchQuery}" માટે કોઈ પુસ્તક ઓર્ડર મળ્યો નથી.`
                 : 'કોઈ પુસ્તક ઓર્ડર મળ્યો નથી.'}
             </p>
-            {(searchQuery || statusFilter !== 'all' || dateRange !== 'all') && (
-              <button
-                type="button"
-                onClick={() => {
-                  setLocalSearch('');
-                  setSearchQuery('');
-                  setStatusFilter('all');
-                  setDateRange('all');
-                  setStartDate('');
-                  setEndDate('');
-                  setPage(1);
-                }}
-                className="px-3.5 py-2 bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold rounded-xl cursor-pointer"
-              >
-                બધા ફિલ્ટર સાફ કરો (Reset Filters)
-              </button>
-            )}
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {searchQuery && statusFilter !== 'all' && statusFilter !== 'archived' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter('payment_pending');
+                    setPage(1);
+                  }}
+                  className="px-3.5 py-2 bg-rose-700 hover:bg-rose-800 text-white font-bold rounded-xl cursor-pointer"
+                >
+                  પેમેન્ટ બાકી લીડ્સમાં શોધો
+                </button>
+              )}
+              {(searchQuery || statusFilter !== 'paid' || dateRange !== 'all') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLocalSearch('');
+                    setSearchQuery('');
+                    setStatusFilter('paid');
+                    setDateRange('all');
+                    setStartDate('');
+                    setEndDate('');
+                    setPage(1);
+                  }}
+                  className="px-3.5 py-2 bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold rounded-xl cursor-pointer"
+                >
+                  બધા ફિલ્ટર સાફ કરો (Reset Filters)
+                </button>
+              )}
+            </div>
           </div>
         ) : (
           <>
@@ -1686,6 +1717,7 @@ export const BookOrdersPage: React.FC = () => {
               onOpenFulfillModal={openFulfillModal}
               onOpenPrintModal={(ord) => setPrintOrder(ord)}
               onTogglePrintStatus={handleTogglePrintStatus}
+              onDiscardDraft={handleDiscardDraft}
               getWhatsAppPaymentPendingUrl={(ord) => buildBookWhatsAppUrl('PAYMENT_PENDING', ord)}
               getWhatsAppStatusUrl={(ord) =>
                 buildBookWhatsAppUrl(
@@ -1848,9 +1880,22 @@ export const BookOrdersPage: React.FC = () => {
                           <div className="space-y-1">
                             {isUnpaid ? (
                               <div className="space-y-1">
-                                <span className={`px-2 py-0.5 font-extrabold text-[10px] rounded-full inline-flex items-center gap-1 ${isFailed ? 'bg-rose-100 text-rose-800' : 'bg-orange-100 text-orange-800'
-                                  }`}>
-                                  <span>{isFailed ? 'પેમેન્ટ નિષ્ફળ (Retry Draft)' : 'પેમેન્ટ બાકી (Checkout Draft)'}</span>
+                                <span
+                                  className={`px-2 py-0.5 font-extrabold text-[10px] rounded-full inline-flex items-center gap-1 ${
+                                    order.fulfillment?.status === 'cancelled'
+                                      ? 'bg-stone-200 text-stone-700'
+                                      : isFailed
+                                      ? 'bg-rose-100 text-rose-800'
+                                      : 'bg-orange-100 text-orange-800'
+                                  }`}
+                                >
+                                  <span>
+                                    {order.fulfillment?.status === 'cancelled'
+                                      ? 'આર્કાઇવ / રદ ડ્રાફ્ટ'
+                                      : isFailed
+                                      ? 'પેમેન્ટ નિષ્ફળ (Retry Draft)'
+                                      : 'પેમેન્ટ બાકી (Checkout Draft)'}
+                                  </span>
                                 </span>
                                 {order.supersededByOrderId && (
                                   <span className="text-[10px] font-bold text-sky-800 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded-lg inline-block">
@@ -1951,16 +1996,18 @@ export const BookOrdersPage: React.FC = () => {
                           <div className="flex items-center justify-end gap-1.5 flex-wrap">
                             {isUnpaid ? (
                               <>
-                                <a
-                                  href={buildBookWhatsAppUrl('PAYMENT_PENDING', order)}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] rounded-xl transition-all shadow-2xs inline-flex items-center gap-1"
-                                  title="Open WhatsApp Web with payment reminder pre-filled"
-                                >
-                                  <WhatsappIcon className="w-3.5 h-3.5" />
-                                  <span>પેમેન્ટ લિંક</span>
-                                </a>
+                                {!order.supersededByOrderId && order.fulfillment?.status !== 'cancelled' && (
+                                  <a
+                                    href={buildBookWhatsAppUrl('PAYMENT_PENDING', order)}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] rounded-xl transition-all shadow-2xs inline-flex items-center gap-1"
+                                    title="Open WhatsApp Web with payment reminder pre-filled"
+                                  >
+                                    <WhatsappIcon className="w-3.5 h-3.5" />
+                                    <span>પેમેન્ટ લિંક</span>
+                                  </a>
+                                )}
 
                                 <button
                                   type="button"
@@ -1980,6 +2027,17 @@ export const BookOrdersPage: React.FC = () => {
                                 >
                                   <ExternalLinkIcon className="w-4 h-4" />
                                 </a>
+
+                                {order.fulfillment?.status !== 'cancelled' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDiscardDraft(order)}
+                                    className="px-2 py-1.5 bg-stone-100 hover:bg-rose-100 text-stone-600 hover:text-rose-800 font-bold text-[11px] rounded-xl transition-colors cursor-pointer border border-stone-200"
+                                    title="ડ્રાફ્ટ રદ / આર્કાઇવ કરો (Archive Unpaid Lead)"
+                                  >
+                                    ડ્રાફ્ટ રદ
+                                  </button>
+                                )}
                               </>
                             ) : (
                               <>

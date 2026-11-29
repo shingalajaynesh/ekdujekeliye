@@ -1,4 +1,4 @@
-import dns from 'dns';
+21'/import dns from 'dns';
 if (dns.setDefaultResultOrder) dns.setDefaultResultOrder('ipv4first');
 
 import fs from 'fs';
@@ -10,7 +10,9 @@ import { BookOrder } from '../../src/models/BookOrder.js';
 import { env } from '../../src/config/env.js';
 import {
   captureBookOrderPayment,
-  extractUtrFromPayment
+  extractUtrFromPayment,
+  cleanupDuplicateAndStaleBookDrafts,
+  normalizePhone10
 } from '../../src/modules/book/bookPaymentReconcile.service.js';
 
 function maskPhone(phone) {
@@ -179,8 +181,30 @@ async function runAudit() {
 
     if (apply) {
       console.log(`\nReconciled & captured ${appliedCount} book order(s) in DB.`);
-    } else if (toRecover.length > 0) {
-      console.log('\nRun with --apply to synchronize these captured payments into DB (pass --whatsapp only if recent notifications should be sent).');
+      const draftClean = await cleanupDuplicateAndStaleBookDrafts({ expireAfterDays: 7 });
+      console.log('Archived dead/duplicate/expired drafts safely (soft-cancelled):', draftClean);
+    } else {
+      const paidPhoneSet = new Set(confirmedOrders.map((o) => normalizePhone10(o.phone)).filter((p) => p.length === 10));
+      const activeUnpaid = unpaidOrders.filter((o) => o.fulfillment?.status !== 'cancelled');
+      const seenP = new Set();
+      let supCount = 0;
+      let dupCount = 0;
+      let expCount = 0;
+      let freshCount = 0;
+      const expCutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+      for (const u of activeUnpaid) {
+        if (toRecover.some((r) => r.order.orderId === u.orderId)) continue;
+        const p10 = normalizePhone10(u.phone);
+        if (p10 && paidPhoneSet.has(p10)) { supCount++; continue; }
+        if (p10 && seenP.has(p10)) { dupCount++; continue; }
+        if (u.createdAt && new Date(u.createdAt).getTime() < expCutoff) { expCount++; continue; }
+        if (p10) seenP.add(p10);
+        freshCount++;
+      }
+      console.log(`\n[Draft Hygiene] Active Unpaid: ${activeUnpaid.length} | Superseded by Paid: ${supCount} | Duplicate Unpaid: ${dupCount} | Expired >7d: ${expCount} | Clean Pending Leads: ${freshCount}`);
+      if (toRecover.length > 0 || supCount + dupCount + expCount > 0) {
+        console.log('\nRun with --apply to sync payments and auto-archive dead duplicate/stale drafts safely.');
+      }
     }
   } finally {
     await mongoose.disconnect();

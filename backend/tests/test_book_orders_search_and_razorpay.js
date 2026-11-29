@@ -11,7 +11,9 @@ import {
   reconcileAllWithRazorpay,
   verifyOrderManuallyWithRazorpay,
   autoSyncBookOrdersWithRazorpay,
-  handleBookOrderRefundWebhook
+  handleBookOrderRefundWebhook,
+  cleanupDuplicateAndStaleBookDrafts,
+  captureBookOrderPayment
 } from '../src/modules/book/bookPaymentReconcile.service.js';
 import { assertSafeTestEnvironment } from './helpers/testSafetyGuard.js';
 
@@ -515,7 +517,7 @@ async function runTests() {
     });
     // Backdate staleAutoOrder by 5 days so auto-sync heals DB without sending stale WhatsApp alert
     const fiveDaysAgo = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000);
-    await BookOrder.updateOne({ _id: staleAutoOrder._id }, { $set: { createdAt: fiveDaysAgo } });
+    await BookOrder.collection.updateOne({ _id: staleAutoOrder._id }, { $set: { createdAt: fiveDaysAgo } });
 
     const feedRefundOrder = await makeBookOrder('17', {
       payment: {
@@ -643,7 +645,94 @@ async function runTests() {
     assert.strictEqual(bulkRes.updatedOrders[0].fulfillment.trackingUrl, 'https://www.dtdc.com/track-your-shipment/');
 
     console.log('✓ DTDC-only default, auto tracking URL & bulk DTDC dispatch passed.');
-    console.log('\n🎉 ALL BOOK ORDER SEARCH, AUTO-SYNC & DTDC LOGISTICS TESTS PASSED!');
+
+    // 8. Safe Draft Archiving (Superseded, Duplicate Attempts, Expired), Filters & Auto-Restore on Late Capture
+    const dupPhoneClean = `9511${uniqueDigits.slice(0, 6)}`;
+    const olderDupDraft = await makeBookOrder('19', {
+      customerName: `OldDup ${RUN_TAG}`,
+      phone: dupPhoneClean,
+      payment: { status: 'created' }
+    });
+    const newerActiveDraft = await makeBookOrder('20', {
+      customerName: `NewLead ${RUN_TAG}`,
+      phone: dupPhoneClean,
+      payment: { status: 'created' }
+    });
+    await BookOrder.collection.updateOne(
+      { _id: olderDupDraft._id },
+      { $set: { createdAt: new Date(Date.now() - 60 * 60 * 1000) } }
+    );
+
+    const staleExpiredDraft = await makeBookOrder('21', {
+      customerName: `ExpiredLead ${RUN_TAG}`,
+      phone: `9522${uniqueDigits.slice(0, 6)}`,
+      payment: { status: 'created' }
+    });
+    await BookOrder.collection.updateOne(
+      { _id: staleExpiredDraft._id },
+      { $set: { createdAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000) } }
+    );
+
+    const cleanupStats = await cleanupDuplicateAndStaleBookDrafts({ expireAfterDays: 7 });
+    assert.ok(cleanupStats.duplicateArchived >= 1, 'Older duplicate unpaid draft must be soft-archived');
+    assert.ok(cleanupStats.expiredArchived >= 1, 'Stale >7d unpaid draft must be soft-archived');
+
+    const olderDupReloaded = await BookOrder.findOne({ orderId: olderDupDraft.orderId }).lean();
+    const newerLeadReloaded = await BookOrder.findOne({ orderId: newerActiveDraft.orderId }).lean();
+    const expiredReloaded = await BookOrder.findOne({ orderId: staleExpiredDraft.orderId }).lean();
+    assert.strictEqual(olderDupReloaded.fulfillment.status, 'cancelled');
+    assert.strictEqual(newerLeadReloaded.fulfillment.status, 'pending_packing');
+    assert.strictEqual(expiredReloaded.fulfillment.status, 'cancelled');
+
+    const pendingListCheck = await bookService.getAdminOrders({
+      status: 'payment_pending',
+      search: dupPhoneClean,
+      isSuperAdmin: true
+    });
+    const pendingListIds = pendingListCheck.orders.map((o) => o.orderId);
+    assert.ok(pendingListIds.includes(newerActiveDraft.orderId), 'Latest active lead must remain visible');
+    assert.ok(!pendingListIds.includes(olderDupDraft.orderId), 'Archived duplicate draft must not clutter pending leads');
+
+    const archivedListCheck = await bookService.getAdminOrders({
+      status: 'archived',
+      search: dupPhoneClean,
+      isSuperAdmin: true
+    });
+    assert.ok(
+      archivedListCheck.orders.some((o) => o.orderId === olderDupDraft.orderId),
+      'archived filter must surface soft-archived drafts for audit'
+    );
+
+    const activeAllCheck = await bookService.getAdminOrders({
+      status: 'all',
+      search: dupPhoneClean,
+      isSuperAdmin: true
+    });
+    assert.ok(
+      !activeAllCheck.orders.some((o) => o.orderId === olderDupDraft.orderId),
+      'active all filter must exclude archived duplicate drafts'
+    );
+
+    const latePaidRes = await captureBookOrderPayment(expiredReloaded, {
+      razorpayOrderId: `order_late_${RUN_TAG}`,
+      razorpayPaymentId: `pay_late_${RUN_TAG}`,
+      paymentEntity: {
+        id: `pay_late_${RUN_TAG}`,
+        order_id: `order_late_${RUN_TAG}`,
+        amount: 24900,
+        currency: 'INR',
+        status: 'captured',
+        method: 'upi',
+        created_at: Math.floor(Date.now() / 1000)
+      },
+      sendWhatsApp: false,
+      skipLiveFetch: true
+    });
+    assert.strictEqual(latePaidRes.order.payment.status, 'captured');
+    assert.strictEqual(latePaidRes.order.fulfillment.status, 'pending_packing', 'Late payment on auto-archived draft must restore fulfillment to pending_packing');
+
+    console.log('✓ Safe draft archiving (superseded/duplicate/expired), archived filter, active exclusion & late-capture restore passed.');
+    console.log('\n🎉 ALL BOOK ORDER SEARCH, AUTO-SYNC, DRAFT HYGIENE & DTDC LOGISTICS TESTS PASSED!');
   } finally {
     bookWhatsAppService.sendMessage = originalSendMessage;
     if (createdOrderIds.length > 0) {

@@ -176,12 +176,17 @@ export async function captureBookOrderPayment(order, {
     ? new Date(Number(resolvedEntity.created_at) * 1000)
     : new Date();
 
+  const wasAutoArchived =
+    order.fulfillment?.status === 'cancelled' &&
+    String(order.fulfillment?.internalNotes || '').startsWith('AUTO_ARCHIVED_');
+
   const updateSet = {
     'payment.provider': 'razorpay',
     'payment.status': 'captured',
     'payment.razorpayPaymentId': cleanPaymentId,
     ...(resolvedOrderId ? { 'payment.razorpayOrderId': resolvedOrderId } : {}),
     ...(razorpaySignature ? { 'payment.razorpaySignature': razorpaySignature } : {}),
+    ...(wasAutoArchived ? { 'fulfillment.status': 'pending_packing', 'fulfillment.internalNotes': '' } : {}),
     'payment.capturedAt': capturedAt,
     'payment.rawResponse': sanitizePaymentResponse(resolvedEntity, {
       verifiedVia,
@@ -199,6 +204,27 @@ export async function captureBookOrderPayment(order, {
   if (!updatedOrder) {
     const freshOrder = await BookOrder.findById(order._id);
     return { success: true, alreadyCaptured: true, order: freshOrder };
+  }
+
+  // Auto-archive any sibling unpaid drafts for this same customer phone
+  const paidPhone10 = normalizePhone10(updatedOrder.phone);
+  if (paidPhone10.length === 10) {
+    await BookOrder.updateMany(
+      {
+        _id: { $ne: updatedOrder._id },
+        phone: { $regex: `${paidPhone10.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$` },
+        'payment.status': { $in: ['created', 'failed'] },
+        'fulfillment.status': { $ne: 'cancelled' }
+      },
+      {
+        $set: {
+          'fulfillment.status': 'cancelled',
+          'fulfillment.internalNotes': `AUTO_ARCHIVED_SUPERSEDED: Customer paid on ${updatedOrder.orderId}`
+        }
+      }
+    ).catch((err) => {
+      console.warn('[BookOrder AutoSupersede] Notice:', err.message);
+    });
   }
 
   if (sendWhatsApp !== false) {
@@ -610,6 +636,9 @@ export async function autoSyncBookOrdersWithRazorpay({
       }
     }
 
+    // 4. After Razorpay reconciliation completes, soft-archive dead superseded/duplicate/expired drafts
+    await cleanupDuplicateAndStaleBookDrafts({ expireAfterDays: 7 }).catch(() => null);
+
     return summary;
   };
 
@@ -627,6 +656,112 @@ export async function autoSyncBookOrdersWithRazorpay({
   }
 
   return activeAutoSyncPromise;
+}
+
+export async function cleanupDuplicateAndStaleBookDrafts({ expireAfterDays = 7 } = {}) {
+  const activeDrafts = await BookOrder.find({
+    'payment.status': { $in: ['created', 'failed'] },
+    'fulfillment.status': { $ne: 'cancelled' }
+  })
+    .select('_id orderId phone createdAt')
+    .sort({ createdAt: -1 })
+    .lean();
+
+  if (activeDrafts.length === 0) {
+    return { supersededArchived: 0, duplicateArchived: 0, expiredArchived: 0, remainingActiveLeads: 0 };
+  }
+
+  const phones = Array.from(
+    new Set(activeDrafts.map((d) => normalizePhone10(d.phone)).filter((p) => p.length === 10))
+  );
+
+  const paidByPhone = new Map();
+  if (phones.length > 0) {
+    const paidOrders = await BookOrder.find({
+      'payment.status': 'captured',
+      phone: { $in: phones.map((p) => new RegExp(`${p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)) }
+    })
+      .select('orderId phone')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    for (const p of paidOrders) {
+      const p10 = normalizePhone10(p.phone);
+      if (p10 && !paidByPhone.has(p10)) {
+        paidByPhone.set(p10, p.orderId);
+      }
+    }
+  }
+
+  const seenActivePhone = new Set();
+  const expiryCutoffMs = expireAfterDays > 0 ? Date.now() - expireAfterDays * 24 * 60 * 60 * 1000 : 0;
+  const bulkOps = [];
+  let supersededArchived = 0;
+  let duplicateArchived = 0;
+  let expiredArchived = 0;
+  let remainingActiveLeads = 0;
+
+  for (const draft of activeDrafts) {
+    const p10 = normalizePhone10(draft.phone);
+
+    if (p10 && paidByPhone.has(p10)) {
+      supersededArchived++;
+      bulkOps.push({
+        updateOne: {
+          filter: { _id: draft._id, 'payment.status': { $in: ['created', 'failed'] } },
+          update: {
+            $set: {
+              'fulfillment.status': 'cancelled',
+              'fulfillment.internalNotes': `AUTO_ARCHIVED_SUPERSEDED: Customer paid on ${paidByPhone.get(p10)}`
+            }
+          }
+        }
+      });
+      continue;
+    }
+
+    if (p10 && seenActivePhone.has(p10)) {
+      duplicateArchived++;
+      bulkOps.push({
+        updateOne: {
+          filter: { _id: draft._id, 'payment.status': { $in: ['created', 'failed'] } },
+          update: {
+            $set: {
+              'fulfillment.status': 'cancelled',
+              'fulfillment.internalNotes': 'AUTO_ARCHIVED_DUPLICATE_ATTEMPT: Newer draft kept active for follow-up'
+            }
+          }
+        }
+      });
+      continue;
+    }
+
+    const createdMs = draft.createdAt ? new Date(draft.createdAt).getTime() : Date.now();
+    if (expiryCutoffMs > 0 && createdMs < expiryCutoffMs) {
+      expiredArchived++;
+      bulkOps.push({
+        updateOne: {
+          filter: { _id: draft._id, 'payment.status': { $in: ['created', 'failed'] } },
+          update: {
+            $set: {
+              'fulfillment.status': 'cancelled',
+              'fulfillment.internalNotes': `AUTO_ARCHIVED_EXPIRED_DRAFT: Abandoned for more than ${expireAfterDays} days`
+            }
+          }
+        }
+      });
+      continue;
+    }
+
+    if (p10) seenActivePhone.add(p10);
+    remainingActiveLeads++;
+  }
+
+  if (bulkOps.length > 0) {
+    await BookOrder.bulkWrite(bulkOps, { ordered: false });
+  }
+
+  return { supersededArchived, duplicateArchived, expiredArchived, remainingActiveLeads };
 }
 
 export async function reconcilePendingBookOrders({

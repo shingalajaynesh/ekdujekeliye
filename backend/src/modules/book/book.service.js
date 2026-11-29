@@ -205,9 +205,17 @@ function buildSearchCondition(search) {
 }
 
 function buildStatusCondition(status) {
-  if (!status || status === 'all') return {};
+  if (!status || status === 'all') {
+    return { 'fulfillment.status': { $ne: 'cancelled' } };
+  }
   if (status === 'paid') {
     return { 'payment.status': 'captured' };
+  }
+  if (status === 'archived') {
+    return {
+      'payment.status': { $in: ['created', 'failed', 'refunded'] },
+      'fulfillment.status': 'cancelled'
+    };
   }
   if (status === 'unprinted') {
     return {
@@ -235,7 +243,10 @@ function buildStatusCondition(status) {
     return { 'fulfillment.status': 'delivered' };
   }
   if (status === 'payment_pending') {
-    return { 'payment.status': { $in: ['created', 'failed'] } };
+    return {
+      'payment.status': { $in: ['created', 'failed'] },
+      'fulfillment.status': { $ne: 'cancelled' }
+    };
   }
   return { 'fulfillment.status': status };
 }
@@ -697,12 +708,28 @@ export const bookService = {
     statsPipeline.push({
       $group: {
         _id: null,
-        totalOrders: { $sum: 1 },
+        totalOrders: {
+          $sum: { $cond: [{ $ne: ['$fulfillment.status', 'cancelled'] }, 1, 0] }
+        },
+        archivedDrafts: {
+          $sum: { $cond: [{ $eq: ['$fulfillment.status', 'cancelled'] }, 1, 0] }
+        },
         totalCapturedOrders: {
           $sum: { $cond: [{ $eq: ['$payment.status', 'captured'] }, 1, 0] }
         },
         paymentPending: {
-          $sum: { $cond: [{ $in: ['$payment.status', ['created', 'failed']] }, 1, 0] }
+          $sum: {
+            $cond: [
+              {
+                $and: [
+                  { $in: ['$payment.status', ['created', 'failed']] },
+                  { $ne: ['$fulfillment.status', 'cancelled'] }
+                ]
+              },
+              1,
+              0
+            ]
+          }
         },
         unprinted: {
           $sum: {
