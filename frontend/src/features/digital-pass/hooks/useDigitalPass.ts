@@ -1,5 +1,7 @@
 'use client';
 
+import { parsePassRouteParam, buildInvitationHref } from '@/utils/passLinkUtils';
+
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import QRCode from 'qrcode';
@@ -18,9 +20,11 @@ import {
 export function useDigitalPass() {
   const router = useRouter();
   const params = useParams();
-  const rawInquiryId = (params?.inquiryId as string) || '';
-  const decoded = decodeURIComponent(rawInquiryId).trim();
-  const inquiryId = decoded.split('?')[0].split('&')[0].trim().toUpperCase();
+  const parsedRoute = parsePassRouteParam(
+    params?.inquiryId as string,
+    typeof window !== 'undefined' ? window.location.search : ''
+  );
+  const inquiryId = parsedRoute.inquiryId;
 
   // Instant SWR state: Load pass from localStorage immediately if available (0ms load at stadium gate)
   const [pass, setPass] = useState<PassData | null>(() => {
@@ -72,7 +76,10 @@ export function useDigitalPass() {
         setError(null);
       }
 
-      const searchParams = typeof window !== 'undefined' ? window.location.search : '';
+      const searchParams = parsePassRouteParam(
+        params?.inquiryId as string,
+        typeof window !== 'undefined' ? window.location.search : ''
+      ).effectiveSearch;
 
       const storedToken =
         safeLocalStorage.getItem('edkl_attendee_token') ||
@@ -247,7 +254,7 @@ export function useDigitalPass() {
 
   const handleDownloadInvitation = () => {
     if (!inquiryId) return;
-    router.push(`/invitation/${encodeURIComponent(inquiryId)}`);
+    router.push(buildInvitationHref(inquiryId, parsedRoute.effectiveSearch));
   };
 
   return {

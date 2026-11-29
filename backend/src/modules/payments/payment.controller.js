@@ -149,36 +149,16 @@ export const getPaymentStatus = async (req, res) => {
   const { inquiryId } = req.params;
   try {
     if (!inquiryId) return res.status(400).json({ error: 'Inquiry ID is required.' });
-    const formattedId = String(inquiryId).trim();
-    let submission = await Registration.findOne({
-      $or: [
-        { inquiryId: formattedId },
-        { inquiryId: formattedId.toUpperCase() },
-        { previousInquiryId: formattedId },
-        { previousInquiryId: formattedId.toUpperCase() }
-      ],
-      isDeleted: { $ne: true }
-    }).lean();
-
-    if (!submission) {
-      try {
-        submission = await getOct25Database().Registration.findOne({
-          $or: [
-            { inquiryId: formattedId },
-            { inquiryId: formattedId.toUpperCase() },
-            { previousInquiryId: formattedId },
-            { previousInquiryId: formattedId.toUpperCase() }
-          ],
-          isDeleted: { $ne: true }
-        }).lean();
-      } catch {
-        submission = null;
-      }
-    }
+    const { findPassRegistration, resolveEventForRegistration } = await import('../passes/passLookup.service.js');
+    const { registration: foundSubmission, dbContext } = await findPassRegistration(inquiryId, {
+      lean: true,
+      req
+    });
+    let submission = foundSubmission;
 
     if (!submission) return res.status(404).json({ error: 'Registration not found.' });
 
-    const program = await eventService.getEventBySlug(submission.programId) || await Event.findOne({ id: submission.programId }).lean();
+    const program = await resolveEventForRegistration(submission, dbContext);
     let isPaid = submission.payment?.status === 'captured' || submission.status === 'approved';
 
     // Self-heal: if still pending and has a Razorpay orderId, check Razorpay once before reporting pending

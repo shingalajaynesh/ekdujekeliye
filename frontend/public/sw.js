@@ -3,7 +3,7 @@
  * Enables offline shell caching, instant loading, and installability on Chrome/Android/Desktop/iOS
  */
 
-const CACHE_NAME = 'edkl-pwa-v3';
+const CACHE_NAME = 'edkl-pwa-v4';
 
 const PRECACHE_ASSETS = [
   '/',
@@ -60,10 +60,34 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigation requests (HTML pages): Network first with 2s timeout race on slow 2G/E, falling back to cache
+  const navUrl = new URL(request.url);
+  const bypassNavigationCache =
+    request.mode === 'navigate' &&
+    [
+      '/pass',
+      '/invitation',
+      '/payment',
+      '/login',
+      '/dashboard',
+      '/0703',
+      '/1177',
+      '/photo',
+      '/gallery',
+      '/track',
+      '/free-pass',
+      '/freeguest',
+      '/vip-entry',
+      '/book'
+    ].some((prefix) => navUrl.pathname === prefix || navUrl.pathname.startsWith(`${prefix}/`));
+
+  if (bypassNavigationCache) {
+    return;
+  }
+
+  // Navigation requests (static/marketing HTML pages): Network first with generous timeout, never substituting '/' for other routes
   if (request.mode === 'navigate') {
     const networkWithTimeout = new Promise((resolve, reject) => {
-      const timeoutId = setTimeout(() => reject(new Error('SW navigation timeout')), 2000);
+      const timeoutId = setTimeout(() => reject(new Error('SW navigation timeout')), 8000);
       fetch(request)
         .then((res) => {
           clearTimeout(timeoutId);
@@ -89,9 +113,11 @@ self.addEventListener('fetch', (event) => {
           if (cachedResponse) {
             return cachedResponse;
           }
-          const rootCached = await caches.match('/');
-          if (rootCached) {
-            return rootCached;
+          if (navUrl.pathname === '/') {
+            const rootCached = await caches.match('/');
+            if (rootCached) {
+              return rootCached;
+            }
           }
           return new Response(
             '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Offline - Ek Duje Ke Liye</title><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="font-family:sans-serif;background:#FAF9F6;color:#1c1917;text-align:center;padding:40px 20px;"><h2>You are currently offline</h2><p>Please check your internet connection to continue browsing Ek Duje Ke Liye.</p></body></html>',

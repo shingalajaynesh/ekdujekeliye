@@ -8,11 +8,22 @@ function PassRedirectContent() {
   const router = useRouter();
 
   useEffect(() => {
-    const id = (searchParams.get('id') || searchParams.get('inquiryId') || '').trim();
-    if (id) {
-      router.replace(`/pass/${encodeURIComponent(id)}`);
+    const rawId = (
+      searchParams.get('id') ||
+      searchParams.get('inquiryId') ||
+      searchParams.get('passId') ||
+      ''
+    ).trim();
+    if (rawId) {
+      const sp = new URLSearchParams(searchParams.toString());
+      sp.delete('id');
+      sp.delete('inquiryId');
+      sp.delete('passId');
+      const qs = sp.toString();
+      const target = `/pass/${encodeURIComponent(rawId)}${qs ? `?${qs}` : ''}`;
+      router.replace(target);
     } else {
-      router.replace('/');
+      router.replace('/login?redirect=/dashboard');
     }
   }, [searchParams, router]);
 

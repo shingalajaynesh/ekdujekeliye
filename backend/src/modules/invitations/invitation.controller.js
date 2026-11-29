@@ -5,47 +5,44 @@ import { r2Provider } from '../../integrations/r2/r2.provider.js';
 import { verifySessionToken } from '../auth/auth.service.js';
 import { qrPassService } from '../passes/qrPass.service.js';
 import { env } from '../../config/env.js';
+import {
+  extractInquiryAndEmbeddedToken,
+  collectValidSessionsFromRequest,
+  verifyPassAccessTokenForRegistration
+} from '../passes/passLookup.service.js';
 
 function isInvitationAuthorized(req, cleanInquiryId, reg) {
-  const authHeader = req.headers.authorization;
-  const bearerToken = authHeader ? authHeader.replace(/^Bearer\s+/i, '').trim() : '';
-  let cookieToken =
-    req.cookies?.edkl_krishna_token ||
-    req.cookies?.edkl_vidura_token ||
-    req.cookies?.edkl_karna_token ||
-    req.cookies?.edkl_session;
-  if (!cookieToken && req.headers?.cookie) {
-    const match = req.headers.cookie.match(/(?:^|;\s*)(?:edkl_krishna_token|edkl_vidura_token|edkl_karna_token|edkl_session)=([^;]*)/);
-    if (match) cookieToken = decodeURIComponent(match[1]);
-  }
-  const tokenQuery = req.query.token || req.query.auth_token || req.headers['x-pass-token'];
-  const sessionCandidate = bearerToken || cookieToken || (req.query?.auth_token ? String(req.query.auth_token).trim() : '');
+  const { passToken: embeddedPassToken, authTokenParam: embeddedAuthToken } = extractInquiryAndEmbeddedToken(
+    req.params?.inquiryId,
+    req
+  );
+  const tokenQuery = req.query?.token || embeddedPassToken || req.query?.auth_token || embeddedAuthToken || req.headers['x-pass-token'];
+  const validSessions = collectValidSessionsFromRequest(req, embeddedAuthToken);
 
-  if (sessionCandidate) {
-    const decoded = verifySessionToken(sessionCandidate);
-    if (decoded) {
-      if (['SUPER_ADMIN', 'EVENT_ADMIN', 'STAFF'].includes(decoded.role)) return true;
-      if (decoded.role === 'ATTENDEE') {
-        if (decoded.inquiryId && (
-          decoded.inquiryId.toUpperCase() === cleanInquiryId ||
-          (reg && reg.previousInquiryId && decoded.inquiryId.toUpperCase() === reg.previousInquiryId.toUpperCase())
-        )) return true;
-        if (reg) {
-          const cleanUserPhone = String(decoded.phone || decoded.identifier || '').replace(/\D/g, '').slice(-10);
-          const subPhones = [
-            reg.phoneNumber,
-            reg.husband?.phone,
-            reg.husband?.normalizedPhone,
-            reg.wife?.phone,
-            reg.wife?.normalizedPhone,
-            reg.partner1?.phone,
-            reg.partner2?.phone
-          ].filter(Boolean).map(p => String(p).replace(/\D/g, '').slice(-10));
-          if (cleanUserPhone && subPhones.includes(cleanUserPhone)) return true;
-          const cleanUserEmail = String(decoded.email || '').trim().toLowerCase();
-          const subEmails = [reg.email, reg.husband?.email, reg.wife?.email, reg.partner1?.email, reg.partner2?.email].filter(Boolean).map(e => String(e).trim().toLowerCase());
-          if (cleanUserEmail && subEmails.includes(cleanUserEmail)) return true;
-        }
+  for (const { decoded } of validSessions) {
+    if (!decoded) continue;
+    if (['SUPER_ADMIN', 'EVENT_ADMIN', 'STAFF'].includes(decoded.role)) return true;
+    if (decoded.role === 'ATTENDEE') {
+      if (decoded.inquiryId && (
+        decoded.inquiryId.toUpperCase() === cleanInquiryId ||
+        (reg?.inquiryId && decoded.inquiryId.toUpperCase() === reg.inquiryId.toUpperCase()) ||
+        (reg?.previousInquiryId && decoded.inquiryId.toUpperCase() === reg.previousInquiryId.toUpperCase())
+      )) return true;
+      if (reg) {
+        const cleanUserPhone = String(decoded.phone || decoded.identifier || '').replace(/\D/g, '').slice(-10);
+        const subPhones = [
+          reg.phoneNumber,
+          reg.husband?.phone,
+          reg.husband?.normalizedPhone,
+          reg.wife?.phone,
+          reg.wife?.normalizedPhone,
+          reg.partner1?.phone,
+          reg.partner2?.phone
+        ].filter(Boolean).map(p => String(p).replace(/\D/g, '').slice(-10));
+        if (cleanUserPhone && subPhones.includes(cleanUserPhone)) return true;
+        const cleanUserEmail = String(decoded.email || '').trim().toLowerCase();
+        const subEmails = [reg.email, reg.husband?.email, reg.wife?.email, reg.partner1?.email, reg.partner2?.email].filter(Boolean).map(e => String(e).trim().toLowerCase());
+        if (cleanUserEmail && subEmails.includes(cleanUserEmail)) return true;
       }
     }
   }
@@ -58,7 +55,8 @@ function isInvitationAuthorized(req, cleanInquiryId, reg) {
       if (['SUPER_ADMIN', 'EVENT_ADMIN', 'STAFF'].includes(decodedFromQuery.role)) return true;
       if (decodedFromQuery.inquiryId && (
         decodedFromQuery.inquiryId.toUpperCase() === cleanInquiryId ||
-        (reg && reg.previousInquiryId && decodedFromQuery.inquiryId.toUpperCase() === reg.previousInquiryId.toUpperCase())
+        (reg?.inquiryId && decodedFromQuery.inquiryId.toUpperCase() === reg.inquiryId.toUpperCase()) ||
+        (reg?.previousInquiryId && decodedFromQuery.inquiryId.toUpperCase() === reg.previousInquiryId.toUpperCase())
       )) return true;
       if (reg) {
         const cleanUserPhone = String(decodedFromQuery.phone || decodedFromQuery.identifier || '').replace(/\D/g, '').slice(-10);
@@ -75,9 +73,8 @@ function isInvitationAuthorized(req, cleanInquiryId, reg) {
       }
     }
 
-    // 2. Check cryptographic pass access token
-    if (qrPassService.verifyPassAccessToken(tokenStr, cleanInquiryId)) return true;
-    if (reg && reg.customerToken && reg.customerToken === tokenStr) return true;
+    // 2. Check cryptographic pass access token across canonical ID & aliases
+    if (verifyPassAccessTokenForRegistration(tokenStr, cleanInquiryId, reg, qrPassService)) return true;
   }
 
   const userAgent = String(req.headers['user-agent'] || '').toLowerCase();
@@ -89,23 +86,14 @@ function isInvitationAuthorized(req, cleanInquiryId, reg) {
 }
 
 async function findRegistrationAndEvent(rawInquiryId) {
-  const cleanInquiryId = String(rawInquiryId || '').split('?')[0].split('&')[0].trim().toUpperCase();
+  const { findPassRegistration, resolveEventForRegistration } = await import('../passes/passLookup.service.js');
+  const { cleanInquiryId, registration: reg, dbContext } = await findPassRegistration(rawInquiryId, { lean: false });
   if (!cleanInquiryId) return { cleanInquiryId: '', reg: null, event: null };
-
-  let reg = await Registration.findOne({
-    inquiryId: { $regex: new RegExp(`^${cleanInquiryId}$`, 'i') },
-    isDeleted: { $ne: true }
-  });
-  if (!reg) {
-    try {
-      const { getOct25Database } = await import('../../db/megaEventDb.js');
-      reg = await getOct25Database().Registration.findOne({
-        inquiryId: { $regex: new RegExp(`^${cleanInquiryId}$`, 'i') },
-        isDeleted: { $ne: true }
-      });
-    } catch {}
-  }
   if (!reg) return { cleanInquiryId, reg: null, event: null };
+  const resolvedEvent = await resolveEventForRegistration(reg, dbContext);
+  if (resolvedEvent) {
+    return { cleanInquiryId: reg.inquiryId || cleanInquiryId, reg, event: resolvedEvent };
+  }
 
   const seqMatch = /^\d+$/.test(String(reg.programId || '').trim())
     ? [{ sequenceNumber: Number(reg.programId) }]

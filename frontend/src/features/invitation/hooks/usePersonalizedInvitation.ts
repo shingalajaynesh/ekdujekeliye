@@ -1,5 +1,7 @@
 'use client';
 
+import { parsePassRouteParam } from '@/utils/passLinkUtils';
+
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { API_BASE_URL } from '../../../config';
@@ -22,9 +24,11 @@ import {
 export function usePersonalizedInvitation() {
   const router = useRouter();
   const params = useParams();
-  const rawInquiryId = (params?.inquiryId as string) || '';
-  const decoded = decodeURIComponent(rawInquiryId).trim();
-  const inquiryId = decoded.split('?')[0].split('&')[0].trim().toUpperCase();
+  const parsedRoute = parsePassRouteParam(
+    params?.inquiryId as string,
+    typeof window !== 'undefined' ? window.location.search : ''
+  );
+  const inquiryId = parsedRoute.inquiryId;
 
   const [submission, setSubmission] = useState<SubmissionData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -78,8 +82,12 @@ export function usePersonalizedInvitation() {
         headers['Authorization'] = `Bearer ${storedToken}`;
       }
 
+      const statusSearch = parsePassRouteParam(
+        params?.inquiryId as string,
+        typeof window !== 'undefined' ? window.location.search : ''
+      ).effectiveSearch;
       const res = await fetch(
-        `${API_BASE_URL}/api/submissions/status/${encodeURIComponent(inquiryId)}`,
+        `${API_BASE_URL}/api/submissions/status/${encodeURIComponent(inquiryId)}${statusSearch}`,
         { headers, credentials: 'include' }
       );
       const data = await res.json();

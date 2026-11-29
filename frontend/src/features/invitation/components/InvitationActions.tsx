@@ -1,5 +1,7 @@
 'use client';
 
+import { buildPassHref } from '@/utils/passLinkUtils';
+
 import React from 'react';
 import Link from 'next/link';
 import { DownloadIcon, Share2Icon, QrCodeIcon, CheckCircleIcon } from '../../../components/Icons';
@@ -48,7 +50,7 @@ export function InvitationActions({
       </button>
 
       <Link
-        href={`/pass/${inquiryId}`}
+        href={buildPassHref(inquiryId)}
         className="w-full min-h-[44px] py-2.5 px-4 bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all"
       >
         <QrCodeIcon className="w-4 h-4 text-stone-600" />

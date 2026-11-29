@@ -23,8 +23,25 @@ export async function getPassDetails(req, res) {
       return res.status(400).json({ error: 'Inquiry ID is required.' });
     }
 
-    const rawInquiryId = String(inquiryId || '').trim();
-    const cleanInquiryId = rawInquiryId.split('?')[0].split('&')[0].trim().toUpperCase();
+    const {
+      extractInquiryAndEmbeddedToken,
+      findPassRegistration,
+      findValidSessionTokenFromRequest,
+      resolveEventForRegistration,
+      verifyPassAccessTokenForRegistration
+    } = await import('./passLookup.service.js');
+    const {
+      rawInquiryId,
+      cleanInquiryId,
+      passToken: extractedPassToken,
+      authTokenParam: extractedAuthToken
+    } = extractInquiryAndEmbeddedToken(inquiryId, req);
+    if (extractedPassToken && !req.query?.token) {
+      req.query = { ...req.query, token: extractedPassToken };
+    }
+    if (extractedAuthToken && !req.query?.auth_token) {
+      req.query = { ...req.query, auth_token: extractedAuthToken };
+    }
     const publicBaseUrl = env.PUBLIC_APP_URL || 'https://www.ekdujekeliye.in';
 
     // 1. Direct browser address bar navigation guard:
@@ -71,6 +88,8 @@ export async function getPassDetails(req, res) {
     }
 
     const isOct25Pass = Boolean(
+      cleanInquiryId.startsWith('EKDL-') ||
+      cleanInquiryId.startsWith('EK25-') ||
       cleanInquiryId.startsWith('OCT25') ||
       cleanInquiryId.startsWith('EDKL-25OCT') ||
       cleanInquiryId.includes('25OCT') ||
@@ -123,6 +142,12 @@ export async function getPassDetails(req, res) {
     }
 
     if (!submission) {
+      const fallbackLookup = await findPassRegistration(cleanInquiryId, { lean: false, req });
+      if (fallbackLookup.registration) {
+        submission = fallbackLookup.registration;
+      }
+    }
+    if (!submission) {
       return res.status(404).json({ error: 'Pass not found.' });
     }
 
@@ -130,22 +155,12 @@ export async function getPassDetails(req, res) {
     let isAuthorized = false;
     let issuedSessionToken = null;
 
-    // Check A: Admin / Staff / Attendee session
-    const authHeader = req.headers.authorization;
-    const bearerToken = authHeader ? authHeader.replace(/^Bearer\s+/i, '').trim() : '';
-    let cookieToken =
-      req.cookies?.edkl_krishna_token ||
-      req.cookies?.edkl_vidura_token ||
-      req.cookies?.edkl_karna_token ||
-      req.cookies?.edkl_session;
-    if (!cookieToken && req.headers?.cookie) {
-      const match = req.headers.cookie.match(/(?:^|;\s*)(?:edkl_krishna_token|edkl_vidura_token|edkl_karna_token|edkl_session)=([^;]*)/);
-      if (match) cookieToken = decodeURIComponent(match[1]);
-    }
-    const sessionCandidate = bearerToken || cookieToken || (req.query?.auth_token ? String(req.query.auth_token).trim() : '');
+    // Check A: Admin / Staff / Attendee session (tests Bearer, all role cookies, and auth_token without letting stale tokens shadow valid cookies)
+    const validSession = findValidSessionTokenFromRequest(req, extractedAuthToken);
+    const sessionCandidate = validSession?.token || '';
 
-    if (sessionCandidate) {
-      const decoded = verifySessionToken(sessionCandidate);
+    if (validSession) {
+      const decoded = validSession.decoded;
       if (decoded) {
         if (['SUPER_ADMIN', 'EVENT_ADMIN', 'STAFF'].includes(decoded.role)) {
           isAuthorized = true;
@@ -178,6 +193,7 @@ export async function getPassDetails(req, res) {
             const isMatchedInquiry = Boolean(
               decoded.inquiryId && (
                 decoded.inquiryId.toUpperCase() === cleanInquiryId ||
+                (submission.inquiryId && decoded.inquiryId.toUpperCase() === submission.inquiryId.toUpperCase()) ||
                 (submission.previousInquiryId && decoded.inquiryId.toUpperCase() === submission.previousInquiryId.toUpperCase())
               )
             );
@@ -290,10 +306,8 @@ export async function getPassDetails(req, res) {
 
       // 2. Cryptographic HMAC pass token
       if (!isAuthorized) {
-        const verifiedPayload = qrPassService.verifyPassAccessToken(tokenStr, cleanInquiryId);
+        const verifiedPayload = verifyPassAccessTokenForRegistration(tokenStr, cleanInquiryId, submission, qrPassService);
         if (verifiedPayload) {
-          isAuthorized = true;
-        } else if (submission.customerToken && submission.customerToken === tokenStr) {
           isAuthorized = true;
         }
       }
@@ -346,10 +360,7 @@ export async function getPassDetails(req, res) {
 
 
     // Resolve event details
-    let event = null;
-    if (submission.programId) {
-      event = await eventService.getEventBySlug(submission.programId);
-    }
+    const event = await resolveEventForRegistration(submission);
 
     // Ensure asymmetric signed pass
     const pass = await qrPassService.ensurePass(submission, event);
@@ -490,8 +501,25 @@ export async function adjustPhotoPosition(req, res) {
     const { inquiryId } = req.params;
     if (!inquiryId) return res.status(400).json({ error: 'Inquiry ID is required' });
 
-    const rawInquiryId = String(inquiryId || '').trim();
-    const cleanInquiryId = rawInquiryId.split('?')[0].split('&')[0].trim().toUpperCase();
+    const {
+      extractInquiryAndEmbeddedToken,
+      findPassRegistration,
+      findValidSessionTokenFromRequest,
+      resolveEventForRegistration,
+      verifyPassAccessTokenForRegistration
+    } = await import('./passLookup.service.js');
+    const {
+      rawInquiryId,
+      cleanInquiryId,
+      passToken: extractedPassToken,
+      authTokenParam: extractedAuthToken
+    } = extractInquiryAndEmbeddedToken(inquiryId, req);
+    if (extractedPassToken && !req.query?.token) {
+      req.query = { ...req.query, token: extractedPassToken };
+    }
+    if (extractedAuthToken && !req.query?.auth_token) {
+      req.query = { ...req.query, auth_token: extractedAuthToken };
+    }
 
     const { photoZoom, photoOffsetX, photoOffsetY, photoRotate } = req.body;
 

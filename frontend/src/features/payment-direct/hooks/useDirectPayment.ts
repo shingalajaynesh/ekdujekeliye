@@ -7,11 +7,12 @@ import { openRazorpayModal, loadRazorpayScript } from '../../../components/Razor
 import { PaymentStatusResponse } from '../types';
 import toast from 'react-hot-toast';
 import { trackBeginCheckout, trackPurchase } from '@/utils/analytics';
+import { parsePassRouteParam } from '@/utils/passLinkUtils';
 
 export function useDirectPayment() {
   const params = useParams();
   const router = useRouter();
-  const inquiryId = (params?.inquiryId as string) || '';
+  const inquiryId = parsePassRouteParam(params?.inquiryId as string).inquiryId;
 
   const [statusData, setStatusData] = useState<PaymentStatusResponse | null>(() => {
     if (typeof window !== 'undefined' && inquiryId) {
