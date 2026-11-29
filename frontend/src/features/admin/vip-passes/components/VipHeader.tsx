@@ -6,9 +6,16 @@ import { SparklesIcon, DownloadIcon } from '@/components/Icons';
 interface VipHeaderProps {
   onOpenIssueModal: () => void;
   onOpenExportModal: () => void;
+  canIssue?: boolean;
+  canExport?: boolean;
 }
 
-export function VipHeader({ onOpenIssueModal, onOpenExportModal }: VipHeaderProps) {
+export function VipHeader({
+  onOpenIssueModal,
+  onOpenExportModal,
+  canIssue = true,
+  canExport = true
+}: VipHeaderProps) {
   return (
     <div className="bg-white border border-slate-200/90 shadow-xs rounded-2xl p-4 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
       <div>
@@ -27,20 +34,24 @@ export function VipHeader({ onOpenIssueModal, onOpenExportModal }: VipHeaderProp
       </div>
 
       <div className="flex flex-wrap gap-2 w-full sm:w-auto">
-        <button
-          onClick={onOpenIssueModal}
-          className="flex-1 sm:flex-none px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-extrabold transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-95"
-        >
-          <span>+ Issue New VIP Pass</span>
-        </button>
-        <button
-          onClick={onOpenExportModal}
-          className="flex-1 sm:flex-none px-4 py-2.5 bg-rose-700 hover:bg-rose-800 text-white rounded-xl text-xs font-extrabold transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-95"
-          title="Open Master Export Center for VIP Passes"
-        >
-          <DownloadIcon className="w-4 h-4 flex-shrink-0" />
-          <span>Export Center</span>
-        </button>
+        {canIssue && (
+          <button
+            onClick={onOpenIssueModal}
+            className="flex-1 sm:flex-none px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-extrabold transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-95"
+          >
+            <span>+ Issue New VIP Pass</span>
+          </button>
+        )}
+        {canExport && (
+          <button
+            onClick={onOpenExportModal}
+            className="flex-1 sm:flex-none px-4 py-2.5 bg-rose-700 hover:bg-rose-800 text-white rounded-xl text-xs font-extrabold transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-95"
+            title="Open Master Export Center for VIP Passes"
+          >
+            <DownloadIcon className="w-4 h-4 flex-shrink-0" />
+            <span>Export Center</span>
+          </button>
+        )}
       </div>
     </div>
   );

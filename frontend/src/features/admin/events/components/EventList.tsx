@@ -11,6 +11,7 @@ interface EventListProps {
   duplicatingId: string | null;
   exportingPdfId: string | null;
   isSuperAdmin: boolean;
+  canExportPdf?: boolean;
   onStartEdit: (prog: Program) => void;
   onDuplicate: (prog: Program) => void;
   onExportCheckInPdf: (prog: Program) => void;
@@ -24,6 +25,7 @@ export const EventList: React.FC<EventListProps> = ({
   duplicatingId,
   exportingPdfId,
   isSuperAdmin,
+  canExportPdf = true,
   onStartEdit,
   onDuplicate,
   onExportCheckInPdf,
@@ -56,6 +58,7 @@ export const EventList: React.FC<EventListProps> = ({
           duplicatingId={duplicatingId}
           exportingPdfId={exportingPdfId}
           isSuperAdmin={isSuperAdmin}
+          canExportPdf={canExportPdf}
           onStartEdit={onStartEdit}
           onDuplicate={onDuplicate}
           onExportCheckInPdf={onExportCheckInPdf}

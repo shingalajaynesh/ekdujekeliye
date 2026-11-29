@@ -18,6 +18,10 @@ import { ManualVipPassModal } from './components/ManualVipPassModal';
 export const VipPassesPage = () => {
   const { hasFeature } = useAdmin();
   const canExportData = hasFeature('export_data');
+  const canApproveVip = hasFeature('registrations_approve');
+  const canEditVip = hasFeature('registrations_edit');
+  const canDeleteVip = hasFeature('registrations_delete');
+  const canSendVipPass = hasFeature('send_pass');
   const {
     programs,
     setVipGuests,
@@ -118,6 +122,8 @@ export const VipPassesPage = () => {
     <div className="space-y-6 w-full min-w-0">
       {/* Top Header */}
       <VipHeader
+        canIssue={canEditVip}
+        canExport={canExportData}
         onOpenIssueModal={() => {
           setShowIssueModal(true);
           setProgramId(
@@ -192,6 +198,10 @@ export const VipPassesPage = () => {
         onDeleteVip={handleDeleteVip}
         onResendWhatsApp={handleResendWhatsApp}
         onEditGuest={setEditingGuest}
+        canApprove={canApproveVip}
+        canEdit={canEditVip}
+        canDelete={canDeleteVip}
+        canSendPass={canSendVipPass}
         onOpenIssueModal={() => {
           setShowIssueModal(true);
           setProgramId(
@@ -203,28 +213,30 @@ export const VipPassesPage = () => {
       />
 
       {/* Modal: Issue New VIP Pass */}
-      <ManualVipPassModal
-        isOpen={showIssueModal}
-        onClose={() => setShowIssueModal(false)}
-        husbandName={husbandName}
-        setHusbandName={setHusbandName}
-        wifeName={wifeName}
-        setWifeName={setWifeName}
-        surname={surname}
-        setSurname={setSurname}
-        phoneNumber={phoneNumber}
-        setPhoneNumber={setPhoneNumber}
-        programId={programId}
-        setProgramId={setProgramId}
-        couplePhotoPreview={couplePhotoPreview}
-        onPhotoSelect={handlePhotoSelect}
-        issuing={issuing}
-        issueError={issueError}
-        issueSuccess={issueSuccess}
-        newPassUrl={newPassUrl}
-        programs={programs}
-        onSubmit={handleIssueSubmit}
-      />
+      {canEditVip && (
+        <ManualVipPassModal
+          isOpen={showIssueModal}
+          onClose={() => setShowIssueModal(false)}
+          husbandName={husbandName}
+          setHusbandName={setHusbandName}
+          wifeName={wifeName}
+          setWifeName={setWifeName}
+          surname={surname}
+          setSurname={setSurname}
+          phoneNumber={phoneNumber}
+          setPhoneNumber={setPhoneNumber}
+          programId={programId}
+          setProgramId={setProgramId}
+          couplePhotoPreview={couplePhotoPreview}
+          onPhotoSelect={handlePhotoSelect}
+          issuing={issuing}
+          issueError={issueError}
+          issueSuccess={issueSuccess}
+          newPassUrl={newPassUrl}
+          programs={programs}
+          onSubmit={handleIssueSubmit}
+        />
+      )}
 
       {/* Dynamic Batch Export Center Modal */}
       {canExportData && (

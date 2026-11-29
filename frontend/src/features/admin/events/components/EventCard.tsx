@@ -20,6 +20,7 @@ interface EventCardProps {
   duplicatingId: string | null;
   exportingPdfId: string | null;
   isSuperAdmin: boolean;
+  canExportPdf?: boolean;
   onStartEdit: (prog: Program) => void;
   onDuplicate: (prog: Program) => void;
   onExportCheckInPdf: (prog: Program) => void;
@@ -32,6 +33,7 @@ export const EventCard: React.FC<EventCardProps> = ({
   duplicatingId,
   exportingPdfId,
   isSuperAdmin,
+  canExportPdf = true,
   onStartEdit,
   onDuplicate,
   onExportCheckInPdf,
@@ -204,16 +206,18 @@ export const EventCard: React.FC<EventCardProps> = ({
             </a>
           )}
 
-          <button
-            type="button"
-            disabled={exportingPdfId === prog.id}
-            onClick={() => onExportCheckInPdf(prog)}
-            className="px-2.5 py-2 bg-stone-50 hover:bg-rose-50 text-stone-700 hover:text-rose-700 font-bold text-xs rounded-xl border border-stone-200 hover:border-rose-200 flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50 min-h-[38px]"
-            title="Check-In PDF (50 tokens per sheet)"
-          >
-            <FileTextIcon className="w-3.5 h-3.5 text-rose-600" />
-            <span>{exportingPdfId === prog.id ? 'Loading...' : 'Check-In PDF'}</span>
-          </button>
+          {canExportPdf && (
+            <button
+              type="button"
+              disabled={exportingPdfId === prog.id}
+              onClick={() => onExportCheckInPdf(prog)}
+              className="px-2.5 py-2 bg-stone-50 hover:bg-rose-50 text-stone-700 hover:text-rose-700 font-bold text-xs rounded-xl border border-stone-200 hover:border-rose-200 flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50 min-h-[38px]"
+              title="Check-In PDF (50 tokens per sheet)"
+            >
+              <FileTextIcon className="w-3.5 h-3.5 text-rose-600" />
+              <span>{exportingPdfId === prog.id ? 'Loading...' : 'Check-In PDF'}</span>
+            </button>
+          )}
         </div>
 
         {isSuperAdmin && (

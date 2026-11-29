@@ -39,6 +39,7 @@ interface EventFormDrawerProps {
     assetType: 'heroImage' | 'posterImage' | 'speakerImage' | 'cardTemplate'
   ) => void;
   onExportCheckInPdf: (prog: Program) => void;
+  canExportPdf?: boolean;
   onSubmit: (e: React.FormEvent) => void;
   goToNextSection: (currentId: SectionId) => void;
   goToPrevSection: (currentId: SectionId) => void;
@@ -64,6 +65,7 @@ export const EventFormDrawer: React.FC<EventFormDrawerProps> = ({
   fileInputCardRef,
   onDirectAssetUpload,
   onExportCheckInPdf,
+  canExportPdf = true,
   onSubmit,
   goToNextSection,
   goToPrevSection
@@ -338,15 +340,27 @@ export const EventFormDrawer: React.FC<EventFormDrawerProps> = ({
       </div>
 
       <div className="space-y-3 pt-2">
-        <div>
-          <label className="block text-xs font-bold text-stone-700 mb-1">Headline (Optional)</label>
-          <input
-            type="text"
-            value={formData.headline || ''}
-            onChange={(e) => setFormData((prev) => ({ ...prev, headline: e.target.value }))}
-            placeholder="A transformative relationship seminar for married & engaged couples"
-            className="w-full px-3.5 py-2.5 bg-white border border-stone-300 rounded-xl text-base sm:text-xs font-medium text-stone-900 focus:outline-none focus:border-rose-500"
-          />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label className="block text-xs font-bold text-stone-700 mb-1">Headline (Optional)</label>
+            <input
+              type="text"
+              value={formData.headline || ''}
+              onChange={(e) => setFormData((prev) => ({ ...prev, headline: e.target.value }))}
+              placeholder="A transformative relationship seminar for married & engaged couples"
+              className="w-full px-3.5 py-2.5 bg-white border border-stone-300 rounded-xl text-base sm:text-xs font-medium text-stone-900 focus:outline-none focus:border-rose-500"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-stone-700 mb-1">Sub-Headline (Optional)</label>
+            <input
+              type="text"
+              value={formData.subheadline || ''}
+              onChange={(e) => setFormData((prev) => ({ ...prev, subheadline: e.target.value }))}
+              placeholder="Strengthen bond, communication & lifelong joy"
+              className="w-full px-3.5 py-2.5 bg-white border border-stone-300 rounded-xl text-base sm:text-xs font-medium text-stone-900 focus:outline-none focus:border-rose-500"
+            />
+          </div>
         </div>
         <div>
           <label className="block text-xs font-bold text-stone-700 mb-1">Event Description</label>
@@ -357,6 +371,37 @@ export const EventFormDrawer: React.FC<EventFormDrawerProps> = ({
             placeholder="Summary and highlights of the seminar program..."
             className="w-full px-3.5 py-2.5 bg-white border border-stone-300 rounded-xl text-base sm:text-xs font-medium text-stone-900 focus:outline-none focus:border-rose-500"
           />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label className="block text-xs font-bold text-stone-700 mb-1">
+              Key Highlights (One per line)
+            </label>
+            <textarea
+              rows={3}
+              value={Array.isArray(formData.highlights) ? formData.highlights.join('\n') : (formData.highlights || '')}
+              onChange={(e) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  highlights: e.target.value.split('\n')
+                }))
+              }
+              placeholder="Interactive couple workshop&#10;Practical communication tools&#10;Gifting & keepsakes included"
+              className="w-full px-3.5 py-2.5 bg-white border border-stone-300 rounded-xl text-base sm:text-xs font-medium text-stone-900 focus:outline-none focus:border-rose-500"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-stone-700 mb-1">
+              Registration Instructions (Public Page)
+            </label>
+            <textarea
+              rows={3}
+              value={Array.isArray(formData.instructions) ? formData.instructions.join('\n') : (formData.instructions || '')}
+              onChange={(e) => setFormData((prev) => ({ ...prev, instructions: e.target.value }))}
+              placeholder="Arrival guidelines, dress code, photo ID instructions..."
+              className="w-full px-3.5 py-2.5 bg-white border border-stone-300 rounded-xl text-base sm:text-xs font-medium text-stone-900 focus:outline-none focus:border-rose-500"
+            />
+          </div>
         </div>
       </div>
     </div>
@@ -405,6 +450,28 @@ export const EventFormDrawer: React.FC<EventFormDrawerProps> = ({
             value={formData.contactWhatsapp || ''}
             onChange={(e) => setFormData((prev) => ({ ...prev, contactWhatsapp: e.target.value }))}
             placeholder="+91 92135 32835"
+            className="w-full px-3.5 py-2.5 bg-white border border-stone-300 rounded-xl text-base sm:text-xs font-medium text-stone-900 focus:outline-none focus:border-rose-500"
+          />
+        </div>
+
+        <div className="sm:col-span-2">
+          <label className="block text-xs font-bold text-stone-700 mb-1">Contact Support Email</label>
+          <input
+            type="email"
+            value={formData.contactEmail || ''}
+            onChange={(e) => setFormData((prev) => ({ ...prev, contactEmail: e.target.value }))}
+            placeholder="support@ekdujekeliye.in"
+            className="w-full px-3.5 py-2.5 bg-white border border-stone-300 rounded-xl text-base sm:text-xs font-medium text-stone-900 focus:outline-none focus:border-rose-500"
+          />
+        </div>
+
+        <div className="sm:col-span-2">
+          <label className="block text-xs font-bold text-stone-700 mb-1">Speaker Biography (Optional)</label>
+          <textarea
+            rows={3}
+            value={formData.speakerBio || ''}
+            onChange={(e) => setFormData((prev) => ({ ...prev, speakerBio: e.target.value }))}
+            placeholder="Experience, workshops led, and couple transformation background..."
             className="w-full px-3.5 py-2.5 bg-white border border-stone-300 rounded-xl text-base sm:text-xs font-medium text-stone-900 focus:outline-none focus:border-rose-500"
           />
         </div>
@@ -467,6 +534,17 @@ export const EventFormDrawer: React.FC<EventFormDrawerProps> = ({
         </div>
 
         <div>
+          <label className="block text-xs font-bold text-stone-700 mb-1">CTA Button Label Override</label>
+          <input
+            type="text"
+            value={formData.ctaLabel || ''}
+            onChange={(e) => setFormData((prev) => ({ ...prev, ctaLabel: e.target.value }))}
+            placeholder="e.g. Reserve Couple Seat Now"
+            className="w-full px-3.5 py-2.5 bg-white border border-stone-300 rounded-xl text-base sm:text-xs font-medium text-stone-900 focus:outline-none focus:border-rose-500"
+          />
+        </div>
+
+        <div className="sm:col-span-2">
           <label className="block text-xs font-bold text-stone-700 mb-1">SEO Meta Title</label>
           <input
             type="text"
@@ -554,7 +632,7 @@ export const EventFormDrawer: React.FC<EventFormDrawerProps> = ({
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {editingProgram && (
+            {editingProgram && canExportPdf && (
               <button
                 type="button"
                 disabled={exportingPdfId === editingProgram.id}

@@ -22,7 +22,7 @@ export const scannerRouter = Router();
 
 // 1. Core Scanning Endpoints (Dynamic Feature Switchboard + Event Boundary)
 scannerRouter.post('/scan', requireAuth, requireFeature('scanner'), requireAssignedEvent, handleOnlineScan);
-scannerRouter.post('/prepare', requireAuth, requireFeature('scanner'), requireFeature('scanner_reset'), requireAssignedEvent, prepareOfflineEvent);
+scannerRouter.post('/prepare', requireAuth, requireFeature('scanner'), requireAssignedEvent, prepareOfflineEvent);
 scannerRouter.post('/sync', requireAuth, requireFeature('scanner'), requireAssignedEvent, handleOfflineSync);
 scannerRouter.post('/manual', requireAuth, requireFeature('scanner'), requireAssignedEvent, handleManualAttendance);
 scannerRouter.get('/stats', requireAuth, requireFeature('scanner'), requireAssignedEvent, getScannerStats);

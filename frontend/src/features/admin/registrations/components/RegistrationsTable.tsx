@@ -53,6 +53,9 @@ interface RegistrationsTableProps {
   onSelectImage: (url: string) => void;
   onEditSubmission: (sub: Submission) => void;
   onUpgradeSubmission?: (sub: Submission) => void;
+  canApprove?: boolean;
+  canEdit?: boolean;
+  canSendPass?: boolean;
 }
 
 const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
@@ -71,7 +74,10 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
   onOpenArchivedOriginal,
   onSelectImage,
   onEditSubmission,
-  onUpgradeSubmission
+  onUpgradeSubmission,
+  canApprove = true,
+  canEdit = true,
+  canSendPass = true
 }) => {
   const [copiedRefId, setCopiedRefId] = React.useState<string | null>(null);
   const [brokenPhotoMap, setBrokenPhotoMap] = React.useState<Record<string, boolean>>({});
@@ -655,7 +661,7 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
                   </td>
                   <td className="px-4 py-3.5 text-right">
                     <div className="flex items-center justify-end gap-1.5">
-                      {isPending && (
+                      {isPending && canApprove && (
                         <>
                           <button
                             onClick={() => onApprove(sub.inquiryId)}
@@ -692,7 +698,7 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
                           >
                             Card ↗
                           </a>
-                          {hasTwoDistinctNumbers ? (
+                          {canSendPass && (hasTwoDistinctNumbers ? (
                             <>
                               <a
                                 href={getWhatsAppMessageUrl(sub, husbandPhone)}
@@ -758,10 +764,10 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
                             >
                               <WhatsappIcon className="w-3.5 h-3.5 text-emerald-600" />
                             </a>
-                          )}
+                          ))}
                         </>
                       )}
-                      {isRejected && (
+                      {isRejected && canApprove && (
                         <button
                           onClick={() => onApprove(sub.inquiryId)}
                           className="px-2.5 py-1 bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border border-slate-200 font-bold text-[11px] rounded-lg cursor-pointer whitespace-nowrap"
@@ -770,7 +776,7 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
                           Re-Approve
                         </button>
                       )}
-                      {onUpgradeSubmission && (
+                      {onUpgradeSubmission && canEdit && (
                         <button
                           type="button"
                           onClick={() => onUpgradeSubmission(sub)}
@@ -781,14 +787,16 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
                           <span className="text-[10px] font-extrabold hidden xl:inline">Upgrade</span>
                         </button>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => onEditSubmission(sub)}
-                        className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 rounded-lg cursor-pointer transition-colors"
-                        title="Edit details, change event slot, or adjust status"
-                      >
-                        <EditIcon className="w-3.5 h-3.5" />
-                      </button>
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => onEditSubmission(sub)}
+                          className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 rounded-lg cursor-pointer transition-colors"
+                          title="Edit details, change event slot, or adjust status"
+                        >
+                          <EditIcon className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                       {onDelete && (
                         <button
                           onClick={() => onDelete(sub.inquiryId)}

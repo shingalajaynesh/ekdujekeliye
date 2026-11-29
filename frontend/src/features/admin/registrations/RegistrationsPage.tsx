@@ -40,6 +40,10 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
 }) => {
   const { role, hasFeature } = useAdmin();
   const canExport = hasFeature('export_data');
+  const canEditReg = hasFeature('registrations_edit');
+  const canApproveReg = hasFeature('registrations_approve');
+  const canDeleteReg = hasFeature('registrations_delete');
+  const canSendPass = hasFeature('send_pass');
   const isStaff = role === 'staff';
 
   const {
@@ -351,6 +355,7 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
             setPageSize={setPageSize}
             isStaff={isStaff}
             canExport={canExport}
+            canAdd={canEditReg}
             isSearching={isSearching}
           />
 
@@ -390,11 +395,14 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
                 onApprove={onApproveWithRefresh}
                 onReject={onRejectWithRefresh}
                 onAttendance={onAttendanceWithRefresh}
-                onDelete={isStaff ? undefined : onDeleteWithRefresh}
+                onDelete={canDeleteReg ? onDeleteWithRefresh : undefined}
                 onOpenArchivedOriginal={handleOpenArchivedOriginal}
                 onSelectImage={(url) => setSelectedImage(url)}
                 onEditSubmission={(sub) => setEditingSubmission(sub)}
-                onUpgradeSubmission={(sub) => setUpgradingSubmission(sub)}
+                onUpgradeSubmission={canEditReg ? (sub) => setUpgradingSubmission(sub) : undefined}
+                canApprove={canApproveReg}
+                canEdit={canEditReg}
+                canSendPass={canSendPass}
               />
             ) : (
               <RegistrationsCardsList
@@ -408,11 +416,14 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
                 onApprove={onApproveWithRefresh}
                 onReject={onRejectWithRefresh}
                 onAttendance={onAttendanceWithRefresh}
-                onDelete={isStaff ? undefined : onDeleteWithRefresh}
+                onDelete={canDeleteReg ? onDeleteWithRefresh : undefined}
                 onOpenArchivedOriginal={handleOpenArchivedOriginal}
                 onSelectImage={(url) => setSelectedImage(url)}
                 onEditSubmission={(sub) => setEditingSubmission(sub)}
-                onUpgradeSubmission={(sub) => setUpgradingSubmission(sub)}
+                onUpgradeSubmission={canEditReg ? (sub) => setUpgradingSubmission(sub) : undefined}
+                canApprove={canApproveReg}
+                canEdit={canEditReg}
+                canSendPass={canSendPass}
               />
             )}
 
@@ -464,21 +475,24 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
       )}
 
       {/* Add New Registration Modal */}
-      <AddRegistrationModal
-        isOpen={showAddModal}
-        onClose={() => setShowAddModal(false)}
-        programs={programs}
-        defaultProgramId={selectedProgramId}
-        onSuccess={(newSub) => {
-          setSubmissions((prev) => [newSub, ...prev]);
-          setTotalSubmissions((prev) => prev + 1);
-          fetchList(1);
-          fetchOverviewStats();
-        }}
-      />
+      {canEditReg && (
+        <AddRegistrationModal
+          isOpen={showAddModal}
+          onClose={() => setShowAddModal(false)}
+          programs={programs}
+          defaultProgramId={selectedProgramId}
+          onSuccess={(newSub) => {
+            setSubmissions((prev) => [newSub, ...prev]);
+            setTotalSubmissions((prev) => prev + 1);
+            fetchList(1);
+            fetchOverviewStats();
+          }}
+        />
+      )}
 
       {/* Edit Registration Details Modal */}
-      <EditRegistrationModal
+      {canEditReg && (
+        <EditRegistrationModal
         submission={editingSubmission}
         programs={programs}
         isOpen={!!editingSubmission}
@@ -500,28 +514,31 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
           fetchList(currentPage);
           fetchOverviewStats();
         }}
-      />
+        />
+      )}
 
       {/* Admin Ticket Tier Upgrade Modal */}
-      <AdminUpgradeTierModal
-        submission={upgradingSubmission}
-        isOpen={!!upgradingSubmission}
-        onClose={() => setUpgradingSubmission(null)}
-        isSuperAdmin={role === 'superadmin'}
-        onSuccess={(updatedSub) => {
-          setSubmissions((prev) =>
-            prev.map((s) =>
-              s._id === updatedSub._id ||
-              s.inquiryId === updatedSub.inquiryId ||
-              (updatedSub.previousInquiryId && s.inquiryId === updatedSub.previousInquiryId)
-                ? updatedSub
-                : s
-            )
-          );
-          fetchList(currentPage);
-          fetchOverviewStats();
-        }}
-      />
+      {canEditReg && (
+        <AdminUpgradeTierModal
+          submission={upgradingSubmission}
+          isOpen={!!upgradingSubmission}
+          onClose={() => setUpgradingSubmission(null)}
+          isSuperAdmin={role === 'superadmin'}
+          onSuccess={(updatedSub) => {
+            setSubmissions((prev) =>
+              prev.map((s) =>
+                s._id === updatedSub._id ||
+                s.inquiryId === updatedSub.inquiryId ||
+                (updatedSub.previousInquiryId && s.inquiryId === updatedSub.previousInquiryId)
+                  ? updatedSub
+                  : s
+              )
+            );
+            fetchList(currentPage);
+            fetchOverviewStats();
+          }}
+        />
+      )}
     </div>
   );
 };

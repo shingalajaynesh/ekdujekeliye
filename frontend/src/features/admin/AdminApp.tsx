@@ -237,39 +237,39 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
   return (
     <AdminLayout isSuperAdmin={false}>
       {/* Normal Admin Operational Views - Kept alive once visited for 0ms instant tab switching */}
-      {visitedSections.has('dashboard') && (
+      {hasFeature('dashboard') && visitedSections.has('dashboard') && (
         <div className={activeSection === 'dashboard' ? 'block' : 'hidden'}>
           <DashboardPage />
         </div>
       )}
       {/* Scanner accesses device hardware camera; mount strictly when active to release camera stream on tab switch */}
-      {activeSection === 'scanner' && <ScannerPage />}
-      {visitedSections.has('programs') && (
+      {hasFeature('scanner') && activeSection === 'scanner' && <ScannerPage />}
+      {hasFeature('programs') && visitedSections.has('programs') && (
         <div className={activeSection === 'programs' ? 'block' : 'hidden'}>
           <EventsPage />
         </div>
       )}
-      {visitedSections.has('registrations') && (
+      {hasFeature('registrations') && visitedSections.has('registrations') && (
         <div className={activeSection === 'registrations' ? 'block' : 'hidden'}>
           <RegistrationsPage />
         </div>
       )}
-      {visitedSections.has('vip_passes') && (
+      {hasFeature('vip_passes') && visitedSections.has('vip_passes') && (
         <div className={activeSection === 'vip_passes' ? 'block' : 'hidden'}>
           <VipPassesPage />
         </div>
       )}
-      {visitedSections.has('free_seats') && (
+      {hasFeature('free_seats') && visitedSections.has('free_seats') && (
         <div className={activeSection === 'free_seats' ? 'block' : 'hidden'}>
           <FreeSeatsPage readOnly={role !== 'superadmin'} />
         </div>
       )}
-      {visitedSections.has('book_orders') && (
+      {hasFeature('book_orders') && visitedSections.has('book_orders') && (
         <div className={activeSection === 'book_orders' ? 'block' : 'hidden'}>
           <BookOrdersPage />
         </div>
       )}
-      {visitedSections.has('team100') && (
+      {hasFeature('team100') && visitedSections.has('team100') && (
         <div className={activeSection === 'team100' ? 'block' : 'hidden'}>
           <Team100Page />
         </div>
@@ -314,37 +314,37 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
           <StoragePage />
         </div>
       )}
-      {visitedSections.has('whatsapp') && (
+      {hasFeature('whatsapp') && visitedSections.has('whatsapp') && (
         <div className={activeSection === 'whatsapp' ? 'block' : 'hidden'}>
           <WhatsAppPage isSectionActive={activeSection === 'whatsapp'} />
         </div>
       )}
-      {visitedSections.has('whatsapp_inbox') && (
+      {hasFeature('whatsapp_inbox') && visitedSections.has('whatsapp_inbox') && (
         <div className={activeSection === 'whatsapp_inbox' ? 'block' : 'hidden'}>
           <WhatsAppInboxPage isSectionActive={activeSection === 'whatsapp_inbox'} />
         </div>
       )}
-      {visitedSections.has('whatsapp_broadcast') && (
+      {hasFeature('whatsapp_broadcast') && visitedSections.has('whatsapp_broadcast') && (
         <div className={activeSection === 'whatsapp_broadcast' ? 'block' : 'hidden'}>
           <WhatsAppBroadcastPage />
         </div>
       )}
-      {visitedSections.has('feedback') && (
+      {hasFeature('feedback') && visitedSections.has('feedback') && (
         <div className={activeSection === 'feedback' ? 'block' : 'hidden'}>
           <FeedbackDashboardPage />
         </div>
       )}
-      {visitedSections.has('activities') && (
+      {hasFeature('activities') && visitedSections.has('activities') && (
         <div className={activeSection === 'activities' ? 'block' : 'hidden'}>
           <ActivitiesManagementPage />
         </div>
       )}
-      {visitedSections.has('event_cards') && (
+      {hasFeature('event_cards') && visitedSections.has('event_cards') && (
         <div className={activeSection === 'event_cards' ? 'block' : 'hidden'}>
           <EventCardsManagerPage />
         </div>
       )}
-      {visitedSections.has('settings') && (
+      {hasFeature('settings') && visitedSections.has('settings') && (
         <div className={activeSection === 'settings' ? 'block' : 'hidden'}>
           <SettingsPage />
         </div>

@@ -123,6 +123,8 @@ export const createEvent = async (req, res) => {
     isDateFinal,
     isInquiryClosed,
     personalizedInvitationEnabled,
+    cardTemplate,
+    cardTemplateUrl,
     photoShape,
     heartX,
     heartY,
@@ -135,7 +137,16 @@ export const createEvent = async (req, res) => {
     idBoxWidth,
     idBoxHeight,
     idBoxColor,
-    photoLink
+    photoLink,
+    visibleToPublic,
+    visibleToStaff,
+    visibleToAdmin,
+    isRegistrationOpen,
+    isPaymentEnabled,
+    communicationsEnabled,
+    earlyRegistrationMode,
+    paymentOpeningNote,
+    paymentAccount
   } = req.body;
 
   if (!name || !date || !capacity) {
@@ -153,6 +164,7 @@ export const createEvent = async (req, res) => {
     const isOct25 = Boolean(env.OCT25_DB_NAME && req.body.targetDatabase === env.OCT25_DB_NAME);
     const EventModelToUse = isOct25 ? getOct25Database().Event : Event;
 
+    const cleanCardTpl = String(cardTemplate || cardTemplateUrl || '').trim();
     const id = `prog-${Date.now()}`;
     const newEvent = new EventModelToUse({
       id,
@@ -171,6 +183,8 @@ export const createEvent = async (req, res) => {
       instructions: instructions || '',
       heroImage: heroImage || '',
       posterImage: posterImage || '',
+      cardTemplate: cleanCardTpl || null,
+      cardTemplateUrl: cleanCardTpl,
       price: price !== undefined ? Number(price) : 1500,
       currency: currency || 'INR',
       contactPhone: contactPhone || '',
@@ -195,6 +209,12 @@ export const createEvent = async (req, res) => {
       capacity: Number(capacity),
       isDateFinal: isDateFinal !== undefined ? (isDateFinal === true || isDateFinal === 'true') : true,
       isInquiryClosed: isInquiryClosed === true || isInquiryClosed === 'true',
+      isRegistrationOpen: isRegistrationOpen !== undefined ? (isRegistrationOpen === true || isRegistrationOpen === 'true') : true,
+      isPaymentEnabled: isPaymentEnabled !== undefined ? (isPaymentEnabled === true || isPaymentEnabled === 'true') : true,
+      communicationsEnabled: communicationsEnabled !== undefined ? (communicationsEnabled === true || communicationsEnabled === 'true') : true,
+      earlyRegistrationMode: earlyRegistrationMode === true || earlyRegistrationMode === 'true',
+      paymentOpeningNote: paymentOpeningNote ? String(paymentOpeningNote).trim() : '',
+      paymentAccount: paymentAccount ? String(paymentAccount).trim() : 'primary',
       personalizedInvitationEnabled: personalizedInvitationEnabled !== undefined
         ? (personalizedInvitationEnabled === true || personalizedInvitationEnabled === 'true')
         : true,
@@ -216,8 +236,9 @@ export const createEvent = async (req, res) => {
       recordTitle: req.body.recordTitle ? String(req.body.recordTitle).trim() : 'World Record Attempt',
       isGuinnessAttempt: Boolean(req.body.isRecordAttempt ?? req.body.isGuinnessAttempt),
       recordAttemptLogoUrl: req.body.recordAttemptLogoUrl ? String(req.body.recordAttemptLogoUrl).trim() : '',
-      visibleToPublic: req.body.visibleToPublic !== undefined ? Boolean(req.body.visibleToPublic) : true,
-      visibleToStaff: req.body.visibleToStaff !== undefined ? Boolean(req.body.visibleToStaff) : false,
+      visibleToPublic: visibleToPublic !== undefined ? Boolean(visibleToPublic) : true,
+      visibleToStaff: visibleToStaff !== undefined ? Boolean(visibleToStaff) : false,
+      visibleToAdmin: visibleToAdmin !== undefined ? Boolean(visibleToAdmin) : true,
       targetDatabase: isOct25 ? env.OCT25_DB_NAME : 'primary',
       zones: Array.isArray(req.body.zones) ? req.body.zones : []
     });
@@ -304,9 +325,11 @@ export const updateEvent = async (req, res) => {
     if (req.user?.role !== 'SUPER_ADMIN' && req.user?.role !== 'EVENT_ADMIN') {
       delete updates.visibleToPublic;
       delete updates.visibleToStaff;
+      delete updates.visibleToAdmin;
     } else {
       if (updates.visibleToStaff !== undefined) updates.visibleToStaff = Boolean(updates.visibleToStaff);
       if (updates.visibleToPublic !== undefined) updates.visibleToPublic = Boolean(updates.visibleToPublic);
+      if (updates.visibleToAdmin !== undefined) updates.visibleToAdmin = Boolean(updates.visibleToAdmin);
     }
 
     if (updates.date) {
@@ -343,14 +366,29 @@ export const updateEvent = async (req, res) => {
         updates.personalizedInvitationEnabled === 'true';
     }
     if (updates.photoLink !== undefined) updates.photoLink = String(updates.photoLink).trim();
+    for (const boolKey of ['isRegistrationOpen', 'isPaymentEnabled', 'communicationsEnabled', 'earlyRegistrationMode']) {
+      if (updates[boolKey] !== undefined) {
+        updates[boolKey] = updates[boolKey] === true || updates[boolKey] === 'true';
+      }
+    }
 
-    if (updates.cardTemplate !== undefined || updates.cardTemplateUrl !== undefined) {
-      const tpl = updates.cardTemplate || updates.cardTemplateUrl;
+    if (
+      updates.cardTemplate !== undefined ||
+      updates.cardTemplateUrl !== undefined ||
+      req.body.clearCardTemplate === true
+    ) {
+      const tpl = updates.cardTemplate ?? updates.cardTemplateUrl;
       if (tpl && String(tpl).trim()) {
         const cleanTpl = String(tpl).trim();
         updates.cardTemplate = cleanTpl;
         updates.cardTemplateUrl = cleanTpl;
-      } else if (req.body.clearCardTemplate === true) {
+      } else if (
+        req.body.clearCardTemplate === true ||
+        updates.cardTemplate === '' ||
+        updates.cardTemplate === null ||
+        updates.cardTemplateUrl === '' ||
+        updates.cardTemplateUrl === null
+      ) {
         updates.cardTemplate = null;
         updates.cardTemplateUrl = '';
       } else {

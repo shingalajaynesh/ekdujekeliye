@@ -15,118 +15,142 @@ export interface BottomNavSlotDef {
 export function computeBottomNavSlots({
   role,
   isSuperAdmin = false,
-  userFeatures
+  userFeatures,
+  isFeatureEnabled
 }: {
   role: string | null | undefined;
   isSuperAdmin?: boolean;
   userFeatures?: Record<string, any> | null;
+  isFeatureEnabled?: (key: string) => boolean;
 }): BottomNavSlotDef[] {
-  const scannerDisabled = userFeatures?.scanner === false;
-  const hasInbox = userFeatures?.whatsapp_inbox === true;
-  const hasWhatsapp = userFeatures?.whatsapp === true;
-  const hasFinance = userFeatures?.finance === true;
-  const hasVip = userFeatures?.vip_passes === true;
+  const can = (key: string): boolean => {
+    if (isSuperAdmin) return true;
+    if (isFeatureEnabled) return isFeatureEnabled(key);
+    if (userFeatures && typeof userFeatures[key] === 'boolean') return userFeatures[key];
+    return false;
+  };
+
+  const scannerDisabled = !can('scanner');
+  const hasInbox = can('whatsapp_inbox');
+  const hasWhatsapp = can('whatsapp');
+  const hasFinance = can('finance');
+  const hasVip = can('vip_passes');
+  const hasRegistrations = can('registrations');
+  const hasDashboard = can('dashboard');
+  const hasPrograms = can('programs');
+
+  let rawSlots: BottomNavSlotDef[];
 
   if (isSuperAdmin) {
-    return [
+    rawSlots = [
       { id: 'dashboard', label: 'Overview' },
       { id: 'registrations', label: 'Registrations' },
       { id: 'scanner', label: 'Scanner' },
       { id: 'finance', label: 'Finance' },
       { id: 'menu', label: 'Menu', isMenuTrigger: true }
     ];
-  }
-
-  if (role === 'staff') {
+  } else if (role === 'staff') {
     if (!scannerDisabled) {
-      const staffTabs: BottomNavSlotDef[] = [
-        { id: 'registrations', label: 'Registrations' },
-        { id: 'scanner', label: 'Scanner' }
-      ];
-      if (hasVip) {
-        staffTabs.push({ id: 'vip_passes', label: 'VIP Desk' });
-      }
+      const staffTabs: BottomNavSlotDef[] = [];
+      if (hasRegistrations) staffTabs.push({ id: 'registrations', label: 'Registrations' });
+      staffTabs.push({ id: 'scanner', label: 'Scanner' });
+      if (hasVip) staffTabs.push({ id: 'vip_passes', label: 'VIP Desk' });
       if (hasInbox) {
         staffTabs.push({ id: 'whatsapp_inbox', label: 'WA Chat' });
       } else if (hasWhatsapp) {
         staffTabs.push({ id: 'whatsapp', label: 'WhatsApp' });
       }
-      staffTabs.push({ id: 'dashboard', label: 'Overview' });
+      if (hasDashboard) staffTabs.push({ id: 'dashboard', label: 'Overview' });
       staffTabs.push({ id: 'menu', label: 'Menu', isMenuTrigger: true });
-      return staffTabs;
+      rawSlots = staffTabs;
+    } else {
+      const centerTab: BottomNavSlotDef | null = hasInbox
+        ? { id: 'whatsapp_inbox', label: 'Chat', isCenterAction: true }
+        : hasWhatsapp
+        ? { id: 'whatsapp', label: 'Chat', isCenterAction: true }
+        : hasDashboard
+        ? { id: 'dashboard', label: 'Overview', isCenterAction: false }
+        : null;
+
+      const leftSecond: BottomNavSlotDef | null = hasVip
+        ? { id: 'vip_passes', label: 'VIP Desk' }
+        : centerTab && centerTab.id !== 'dashboard' && hasDashboard
+        ? { id: 'dashboard', label: 'Overview' }
+        : null;
+
+      const usedIds = new Set<string>([
+        ...(hasRegistrations ? ['registrations'] : []),
+        ...(leftSecond ? [leftSecond.id] : []),
+        ...(centerTab ? [centerTab.id] : [])
+      ]);
+      const rightCandidates: BottomNavSlotDef[] = [
+        ...(hasWhatsapp ? [{ id: 'whatsapp' as AdminSection, label: 'WA Status' }] : []),
+        ...(hasVip ? [{ id: 'vip_passes' as AdminSection, label: 'VIP Desk' }] : []),
+        ...(hasFinance ? [{ id: 'finance' as AdminSection, label: 'Finance' }] : []),
+        ...(can('activities') ? [{ id: 'activities' as AdminSection, label: 'Activities' }] : []),
+        ...(can('feedback') ? [{ id: 'feedback' as AdminSection, label: 'Feedback' }] : []),
+        ...(hasDashboard ? [{ id: 'dashboard' as AdminSection, label: 'Overview' }] : []),
+        ...(can('book_orders') ? [{ id: 'book_orders' as AdminSection, label: 'Book Orders' }] : []),
+        ...(hasPrograms ? [{ id: 'programs' as AdminSection, label: 'Slots' }] : [])
+      ];
+      const rightSlot = rightCandidates.find((c) => !usedIds.has(c.id)) || null;
+
+      rawSlots = [
+        ...(hasRegistrations ? [{ id: 'registrations' as AdminSection, label: 'Registrations' }] : []),
+        ...(leftSecond && leftSecond.id !== 'registrations' ? [leftSecond] : []),
+        ...(centerTab ? [centerTab] : []),
+        ...(rightSlot ? [rightSlot] : []),
+        { id: 'menu', label: 'Menu', isMenuTrigger: true }
+      ];
     }
-
-    // Karna with Scanner disabled -> place WhatsApp Chat prominently in center
-    const centerTab: BottomNavSlotDef = hasInbox
+  } else if (scannerDisabled) {
+    const centerTab: BottomNavSlotDef | null = hasInbox
       ? { id: 'whatsapp_inbox', label: 'Chat', isCenterAction: true }
       : hasWhatsapp
       ? { id: 'whatsapp', label: 'Chat', isCenterAction: true }
-      : { id: 'dashboard', label: 'Overview', isCenterAction: false };
-
-    const leftSecond: BottomNavSlotDef = hasVip
-      ? { id: 'vip_passes', label: 'VIP Desk' }
-      : centerTab.id !== 'dashboard'
-      ? { id: 'dashboard', label: 'Overview' }
-      : { id: 'registrations', label: 'Registrations' };
-
-    const usedIds = new Set<string>(['registrations', leftSecond.id, centerTab.id]);
-    const rightCandidates: BottomNavSlotDef[] = [
-      ...(hasWhatsapp ? [{ id: 'whatsapp' as AdminSection, label: 'WA Status' }] : []),
-      ...(hasVip ? [{ id: 'vip_passes' as AdminSection, label: 'VIP Desk' }] : []),
-      ...(hasFinance ? [{ id: 'finance' as AdminSection, label: 'Finance' }] : []),
-      ...(userFeatures?.activities === true ? [{ id: 'activities' as AdminSection, label: 'Activities' }] : []),
-      ...(userFeatures?.feedback === true ? [{ id: 'feedback' as AdminSection, label: 'Feedback' }] : []),
-      { id: 'dashboard' as AdminSection, label: 'Overview' }
-    ];
-    const rightSlot = rightCandidates.find((c) => !usedIds.has(c.id)) || null;
-
-    return [
-      { id: 'registrations', label: 'Registrations' },
-      ...(leftSecond.id !== 'registrations' ? [leftSecond] : []),
-      centerTab,
-      ...(rightSlot ? [rightSlot] : []),
-      { id: 'menu', label: 'Menu', isMenuTrigger: true }
-    ];
-  }
-
-  // Vidura / Event Admin
-  if (scannerDisabled) {
-    const centerTab: BottomNavSlotDef = hasInbox
-      ? { id: 'whatsapp_inbox', label: 'Chat', isCenterAction: true }
-      : hasWhatsapp
-      ? { id: 'whatsapp', label: 'Chat', isCenterAction: true }
-      : { id: 'programs', label: 'Slots' };
-
-    const fourthTab: BottomNavSlotDef = hasFinance
-      ? { id: 'finance', label: 'Finance' }
-      : hasVip
-      ? { id: 'vip_passes', label: 'VIP Passes' }
-      : hasWhatsapp && centerTab.id !== 'whatsapp'
-      ? { id: 'whatsapp', label: 'WA Status' }
-      : centerTab.id !== 'programs'
+      : hasPrograms
       ? { id: 'programs', label: 'Slots' }
-      : { id: 'registrations', label: 'Registrations' };
+      : null;
 
-    return [
-      { id: 'dashboard', label: 'Overview' },
-      { id: 'registrations', label: 'Registrations' },
-      centerTab,
-      fourthTab,
+    const fourthCandidates: BottomNavSlotDef[] = [
+      ...(hasFinance ? [{ id: 'finance' as AdminSection, label: 'Finance' }] : []),
+      ...(hasVip ? [{ id: 'vip_passes' as AdminSection, label: 'VIP Passes' }] : []),
+      ...(hasWhatsapp ? [{ id: 'whatsapp' as AdminSection, label: 'WA Status' }] : []),
+      ...(hasPrograms ? [{ id: 'programs' as AdminSection, label: 'Slots' }] : []),
+      ...(can('book_orders') ? [{ id: 'book_orders' as AdminSection, label: 'Book Orders' }] : []),
+      ...(can('activities') ? [{ id: 'activities' as AdminSection, label: 'Activities' }] : []),
+      ...(can('feedback') ? [{ id: 'feedback' as AdminSection, label: 'Feedback' }] : [])
+    ];
+    const usedIds = new Set<string>([
+      ...(hasDashboard ? ['dashboard'] : []),
+      ...(hasRegistrations ? ['registrations'] : []),
+      ...(centerTab ? [centerTab.id] : [])
+    ]);
+    const fourthTab = fourthCandidates.find((c) => !usedIds.has(c.id)) || null;
+
+    rawSlots = [
+      ...(hasDashboard ? [{ id: 'dashboard' as AdminSection, label: 'Overview' }] : []),
+      ...(hasRegistrations ? [{ id: 'registrations' as AdminSection, label: 'Registrations' }] : []),
+      ...(centerTab ? [centerTab] : []),
+      ...(fourthTab ? [fourthTab] : []),
+      { id: 'menu', label: 'Menu', isMenuTrigger: true }
+    ];
+  } else {
+    const rightCandidates: BottomNavSlotDef[] = [
+      ...(hasFinance ? [{ id: 'finance' as AdminSection, label: 'Finance' }] : []),
+      ...(hasVip ? [{ id: 'vip_passes' as AdminSection, label: 'VIP Passes' }] : []),
+      ...(hasWhatsapp ? [{ id: 'whatsapp' as AdminSection, label: 'WhatsApp' }] : []),
+      ...(hasPrograms ? [{ id: 'programs' as AdminSection, label: 'Slots' }] : [])
+    ];
+
+    rawSlots = [
+      ...(hasDashboard ? [{ id: 'dashboard' as AdminSection, label: 'Overview' }] : []),
+      ...(hasRegistrations ? [{ id: 'registrations' as AdminSection, label: 'Registrations' }] : []),
+      { id: 'scanner', label: 'Scanner' },
+      ...(rightCandidates[0] ? [rightCandidates[0]] : []),
       { id: 'menu', label: 'Menu', isMenuTrigger: true }
     ];
   }
 
-  return [
-    { id: 'dashboard', label: 'Overview' },
-    { id: 'registrations', label: 'Registrations' },
-    { id: 'scanner', label: 'Scanner' },
-    hasFinance
-      ? { id: 'finance', label: 'Finance' }
-      : hasVip
-      ? { id: 'vip_passes', label: 'VIP Passes' }
-      : hasWhatsapp
-      ? { id: 'whatsapp', label: 'WhatsApp' }
-      : { id: 'programs', label: 'Slots' },
-    { id: 'menu', label: 'Menu', isMenuTrigger: true }
-  ];
+  return rawSlots.filter((slot) => slot.isMenuTrigger || slot.id === 'menu' || can(slot.id));
 }

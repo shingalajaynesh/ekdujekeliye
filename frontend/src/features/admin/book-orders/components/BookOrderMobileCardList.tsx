@@ -28,6 +28,7 @@ interface BookOrderMobileCardListProps {
   onDiscardDraft: (order: BookOrder) => void;
   getWhatsAppPaymentPendingUrl: (order: BookOrder) => string;
   getWhatsAppStatusUrl: (order: BookOrder) => string;
+  canFulfill?: boolean;
 }
 
 export const BookOrderMobileCardList: React.FC<BookOrderMobileCardListProps> = ({
@@ -41,7 +42,8 @@ export const BookOrderMobileCardList: React.FC<BookOrderMobileCardListProps> = (
   onTogglePrintStatus,
   onDiscardDraft,
   getWhatsAppPaymentPendingUrl,
-  getWhatsAppStatusUrl
+  getWhatsAppStatusUrl,
+  canFulfill = true
 }) => {
   return (
     <div className="lg:hidden divide-y divide-stone-200/80">
@@ -297,7 +299,7 @@ export const BookOrderMobileCardList: React.FC<BookOrderMobileCardListProps> = (
                   <ExternalLinkIcon className="w-3.5 h-3.5" />
                   <span>Pay / Track Page</span>
                 </a>
-                {order.fulfillment?.status !== 'cancelled' && (
+                {canFulfill && order.fulfillment?.status !== 'cancelled' && (
                   <button
                     type="button"
                     onClick={() => onDiscardDraft(order)}
@@ -309,14 +311,16 @@ export const BookOrderMobileCardList: React.FC<BookOrderMobileCardListProps> = (
               </div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => onOpenFulfillModal(order)}
-                  className="min-h-[42px] px-3 py-2 bg-stone-900 hover:bg-stone-800 text-white font-bold text-xs rounded-xl cursor-pointer inline-flex items-center justify-center gap-1"
-                >
-                  <TruckIcon className="w-3.5 h-3.5" />
-                  <span>ડિસ્પેચ</span>
-                </button>
+                {canFulfill && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenFulfillModal(order)}
+                    className="min-h-[42px] px-3 py-2 bg-stone-900 hover:bg-stone-800 text-white font-bold text-xs rounded-xl cursor-pointer inline-flex items-center justify-center gap-1"
+                  >
+                    <TruckIcon className="w-3.5 h-3.5" />
+                    <span>ડિસ્પેચ</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => onOpenPrintModal(order)}

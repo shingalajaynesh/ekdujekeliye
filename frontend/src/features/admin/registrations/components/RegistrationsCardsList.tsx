@@ -54,6 +54,9 @@ interface RegistrationsCardsListProps {
   onSelectImage: (url: string) => void;
   onEditSubmission: (sub: Submission) => void;
   onUpgradeSubmission?: (sub: Submission) => void;
+  canApprove?: boolean;
+  canEdit?: boolean;
+  canSendPass?: boolean;
 }
 
 const RegistrationsCardsListBase: React.FC<RegistrationsCardsListProps> = ({
@@ -71,7 +74,10 @@ const RegistrationsCardsListBase: React.FC<RegistrationsCardsListProps> = ({
   onOpenArchivedOriginal,
   onSelectImage,
   onEditSubmission,
-  onUpgradeSubmission
+  onUpgradeSubmission,
+  canApprove = true,
+  canEdit = true,
+  canSendPass = true
 }) => {
   const [copiedRefId, setCopiedRefId] = React.useState<string | null>(null);
   const [copiedTokenId, setCopiedTokenId] = React.useState<string | null>(null);
@@ -644,7 +650,7 @@ const RegistrationsCardsListBase: React.FC<RegistrationsCardsListProps> = ({
 
                 {/* Action Buttons */}
                 <div className="flex items-center gap-1.5 flex-shrink-0 flex-wrap">
-                  {isPending && (
+                  {isPending && canApprove && (
                     <>
                       <button
                         onClick={() => onApprove(sub.inquiryId)}
@@ -683,7 +689,7 @@ const RegistrationsCardsListBase: React.FC<RegistrationsCardsListProps> = ({
                         <span>Card</span>
                         <span>↗</span>
                       </a>
-                      {hasTwoDistinctNumbers ? (
+                      {canSendPass && (hasTwoDistinctNumbers ? (
                         <>
                           <a
                             href={getWhatsAppMessageUrl(sub, husbandPhone)}
@@ -750,10 +756,10 @@ const RegistrationsCardsListBase: React.FC<RegistrationsCardsListProps> = ({
                           <WhatsappIcon className="w-3.5 h-3.5 text-white" />
                           <span>Send</span>
                         </a>
-                      )}
+                      ))}
                     </>
                   )}
-                  {isRejected && (
+                  {isRejected && canApprove && (
                     <button
                       onClick={() => onApprove(sub.inquiryId)}
                       className="px-3 py-2 min-h-[40px] bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border border-slate-200 font-bold text-xs rounded-xl cursor-pointer whitespace-nowrap"
@@ -761,7 +767,7 @@ const RegistrationsCardsListBase: React.FC<RegistrationsCardsListProps> = ({
                       Re-Approve
                     </button>
                   )}
-                  {onUpgradeSubmission && (
+                  {onUpgradeSubmission && canEdit && (
                     <button
                       type="button"
                       onClick={() => onUpgradeSubmission(sub)}
@@ -772,15 +778,17 @@ const RegistrationsCardsListBase: React.FC<RegistrationsCardsListProps> = ({
                       <span>Upgrade</span>
                     </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => onEditSubmission(sub)}
-                    className="px-3 py-2 min-h-[40px] bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl flex items-center gap-1 cursor-pointer transition-colors"
-                    title="Edit details & transfer event"
-                  >
-                    <EditIcon className="w-3.5 h-3.5 text-slate-600" />
-                    <span>Edit</span>
-                  </button>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={() => onEditSubmission(sub)}
+                      className="px-3 py-2 min-h-[40px] bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl flex items-center gap-1 cursor-pointer transition-colors"
+                      title="Edit details & transfer event"
+                    >
+                      <EditIcon className="w-3.5 h-3.5 text-slate-600" />
+                      <span>Edit</span>
+                    </button>
+                  )}
                 </div>
               </div>
             </div>

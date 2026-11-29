@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Program } from '../../../../types';
 import { ImageIcon } from '../../../../components/Icons';
 
@@ -22,6 +22,9 @@ export const PassTemplateEditor: React.FC<PassTemplateEditorProps> = ({
   fileInputCardRef,
   onDirectAssetUpload
 }) => {
+  const [showSampleCouple, setShowSampleCouple] = useState(true);
+  const templateSrc = formData.cardTemplate || formData.cardTemplateUrl || '';
+
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -48,7 +51,7 @@ export const PassTemplateEditor: React.FC<PassTemplateEditorProps> = ({
                 className="hidden"
                 onChange={(e) => onDirectAssetUpload(e, 'cardTemplate')}
               />
-              {formData.cardTemplate && (
+              {templateSrc && (
                 <button
                   type="button"
                   onClick={() => setFormData((prev) => ({ ...prev, cardTemplate: '', cardTemplateUrl: '' }))}
@@ -69,7 +72,7 @@ export const PassTemplateEditor: React.FC<PassTemplateEditorProps> = ({
             </label>
             <input
               type="text"
-              value={formData.cardTemplate || ''}
+              value={templateSrc}
               onChange={(e) => setFormData((prev) => ({ ...prev, cardTemplate: e.target.value, cardTemplateUrl: e.target.value }))}
               placeholder="e.g. /card_template.png or https://res.cloudinary.com/..."
               className="w-full px-3.5 py-2.5 bg-white border border-stone-300 rounded-xl text-base sm:text-xs font-medium text-stone-900 focus:outline-none focus:border-rose-500 font-mono"
@@ -186,6 +189,40 @@ export const PassTemplateEditor: React.FC<PassTemplateEditorProps> = ({
                   className="w-full px-2.5 py-1.5 bg-white border border-stone-300 rounded-lg text-sm sm:text-xs font-mono"
                 />
               </div>
+              <div>
+                <label className="block text-[10px] font-bold text-stone-600 mb-0.5">
+                  Photo Zoom (0.20–2.00)
+                </label>
+                <input
+                  type="number"
+                  step="0.05"
+                  min="0.2"
+                  max="2.5"
+                  value={formData.photoZoom ?? 0.55}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    setFormData((prev) => ({ ...prev, photoZoom: val }));
+                  }}
+                  className="w-full px-2.5 py-1.5 bg-white border border-stone-300 rounded-lg text-sm sm:text-xs font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-stone-600 mb-0.5">
+                  Photo Offset Y (px)
+                </label>
+                <input
+                  type="number"
+                  step="2"
+                  min="-150"
+                  max="150"
+                  value={formData.photoOffsetY ?? 0}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    setFormData((prev) => ({ ...prev, photoOffsetY: val }));
+                  }}
+                  className="w-full px-2.5 py-1.5 bg-white border border-stone-300 rounded-lg text-sm sm:text-xs font-mono"
+                />
+              </div>
             </div>
 
             <div className="pt-2 border-t border-stone-200 space-y-2">
@@ -253,15 +290,60 @@ export const PassTemplateEditor: React.FC<PassTemplateEditorProps> = ({
 
         {/* Right: Live Interactive Card Preview */}
         <div className="flex flex-col items-center justify-center p-4 sm:p-5 bg-stone-100/70 rounded-2xl border border-stone-200">
-          <span className="text-[10px] font-extrabold text-stone-500 uppercase tracking-wider mb-2">
-            Live Card Template Preview
-          </span>
+          <div className="flex items-center justify-between gap-2 w-full mb-2">
+            <span className="text-[10px] font-extrabold text-stone-500 uppercase tracking-wider">
+              Live Card Preview
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowSampleCouple((v) => !v)}
+              className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-colors cursor-pointer ${
+                showSampleCouple
+                  ? 'bg-rose-600 text-white border-rose-600'
+                  : 'bg-white text-stone-600 border-stone-300 hover:bg-stone-50'
+              }`}
+            >
+              {showSampleCouple ? 'Hide Sample Photo' : 'Preview Couple'}
+            </button>
+          </div>
           <div className="relative w-[170px] sm:w-[190px] h-[300px] sm:h-[338px] rounded-2xl overflow-hidden border border-stone-300 shadow-md bg-white">
-            {formData.cardTemplate || formData.cardTemplateUrl ? (
+            {/* Cutout sample couple photo layer (behind template PNG cutout / or framed in cutout) */}
+            {showSampleCouple && (
+              <div
+                style={{
+                  position: 'absolute',
+                  left: `${((formData.heartX ?? 157) / 576) * 100}%`,
+                  top: `${((formData.heartY ?? 91) / 1024) * 100}%`,
+                  width: `${((formData.heartWidth ?? 260) / 576) * 100}%`,
+                  height: `${((formData.heartHeight ?? 312) / 1024) * 100}%`,
+                  clipPath:
+                    formData.photoShape === 'heart'
+                      ? 'path("M 0.5,0.22 C 0.35,0.03 0.08,0.06 0.03,0.32 C -0.02,0.58 0.25,0.78 0.5,0.96 C 0.75,0.78 1.02,0.58 0.97,0.32 C 0.92,0.06 0.65,0.03 0.5,0.22 Z")'
+                      : undefined
+                }}
+                className={`overflow-hidden bg-rose-100/40 ${
+                  formData.photoShape === 'rectangle'
+                    ? 'rounded-md'
+                    : formData.photoShape === 'circle'
+                    ? 'rounded-full'
+                    : 'rounded-[38%]'
+                }`}
+              >
+                <img
+                  src="/sample_couple.png"
+                  alt="Sample Couple"
+                  className="w-full h-full object-cover"
+                  style={{
+                    transform: `scale(${Math.max(0.4, Math.min(2.4, (Number(formData.photoZoom ?? 0.55) || 0.55) * 1.8))}) translateY(${Number(formData.photoOffsetY ?? 0)}%)`
+                  }}
+                />
+              </div>
+            )}
+            {templateSrc ? (
               <img
-                src={formData.cardTemplate || formData.cardTemplateUrl}
+                src={templateSrc}
                 alt="Template Preview"
-                className="w-full h-full object-cover"
+                className="relative z-[1] w-full h-full object-cover"
               />
             ) : (
               <div className="w-full h-full flex flex-col items-center justify-center p-3 text-center bg-stone-50 text-stone-400">
@@ -270,7 +352,7 @@ export const PassTemplateEditor: React.FC<PassTemplateEditorProps> = ({
                 <span className="text-[9px] text-stone-400 mt-1">Upload 576x1024 PNG</span>
               </div>
             )}
-            {/* Cutout photo window frame */}
+            {/* Cutout photo window guide frame */}
             <div
               style={{
                 position: 'absolute',
@@ -279,13 +361,15 @@ export const PassTemplateEditor: React.FC<PassTemplateEditorProps> = ({
                 width: `${((formData.heartWidth ?? 260) / 576) * 100}%`,
                 height: `${((formData.heartHeight ?? 312) / 1024) * 100}%`
               }}
-              className={`border-2 border-dashed border-rose-600 bg-rose-500/15 pointer-events-none flex items-center justify-center ${
+              className={`z-[2] border-2 border-dashed border-rose-600/80 ${showSampleCouple ? 'bg-transparent' : 'bg-rose-500/15'} pointer-events-none flex items-center justify-center ${
                 formData.photoShape === 'rectangle' ? 'rounded-md' : 'rounded-full'
               }`}
             >
-              <span className="text-[8px] font-bold text-rose-800 bg-white/95 px-1 py-0.5 rounded shadow-xs">
-                Photo Window
-              </span>
+              {!showSampleCouple && (
+                <span className="text-[8px] font-bold text-rose-800 bg-white/95 px-1 py-0.5 rounded shadow-xs">
+                  Photo Window
+                </span>
+              )}
             </div>
             {/* Optional Registration ID pill preview */}
             {formData.idBoxX != null && formData.idBoxY != null && Number(formData.idBoxWidth) > 0 && (
@@ -297,14 +381,14 @@ export const PassTemplateEditor: React.FC<PassTemplateEditorProps> = ({
                   width: `${(Number(formData.idBoxWidth) / 576) * 100}%`,
                   height: `${(Number(formData.idBoxHeight || 26) / 1024) * 100}%`
                 }}
-                className="border border-dashed border-emerald-600 bg-emerald-500/15 rounded-sm pointer-events-none flex items-center justify-center"
+                className="z-[3] border border-dashed border-emerald-600 bg-emerald-500/15 rounded-sm pointer-events-none flex items-center justify-center"
               >
                 <span className="text-[6px] font-black text-emerald-900 leading-none">ID</span>
               </div>
             )}
           </div>
           <span className="text-[11px] text-stone-600 mt-2.5 text-center font-semibold">
-            {formData.cardTemplate || formData.cardTemplateUrl ? '✓ Custom Event PNG Attached' : 'No Custom Card Attached'}
+            {templateSrc ? '✓ Custom Event PNG Attached' : 'No Custom Card Attached'}
           </span>
         </div>
       </div>

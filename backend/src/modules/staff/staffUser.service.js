@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import mongoose from 'mongoose';
 import { StaffUser } from '../../models/StaffUser.js';
-import { isSuperAdminPhone } from '../../config/env.js';
+import { isSuperAdminPhone, isSuperAdminEmail } from '../../config/env.js';
 import {
   DEFAULT_LOGIN_METHODS,
   LOGIN_METHOD_CATALOG,
@@ -98,26 +98,45 @@ function normalizeEventAssignment(assignedEvents, eventAccessMode, currentUser =
   };
 }
 
+function isMasterSuperAdminDoc(user) {
+  if (!user) return false;
+  return Boolean(
+    user.role === 'SUPER_ADMIN' ||
+    isSuperAdminPhone(user.phone) ||
+    isSuperAdminEmail(user.email)
+  );
+}
+
 async function formatStaffUserForResponse(u, now = new Date()) {
-  const snapshot = await resolveUserAccessSnapshot(u, now);
-  const rawAssigned = Array.isArray(u.assignedEvents) ? u.assignedEvents : [];
-  const inferredEventMode = u.eventAccessMode || (rawAssigned.length > 0 && !rawAssigned.includes('all') ? 'SELECTED' : 'ALL');
+  const isMasterSuper = isMasterSuperAdminDoc(u);
+  const snapshot = await resolveUserAccessSnapshot(
+    isMasterSuper ? { ...u, role: 'SUPER_ADMIN', status: 'ACTIVE', accessMode: 'PERMANENT' } : u,
+    now
+  );
+  const rawAssigned = isMasterSuper
+    ? ['all']
+    : (Array.isArray(u.assignedEvents) ? u.assignedEvents : []);
+  const inferredEventMode = isMasterSuper
+    ? 'ALL'
+    : (u.eventAccessMode || (rawAssigned.length > 0 && !rawAssigned.includes('all') ? 'SELECTED' : 'ALL'));
 
   return {
     ...u,
     id: String(u._id),
+    role: isMasterSuper ? 'SUPER_ADMIN' : u.role,
+    status: isMasterSuper ? 'ACTIVE' : u.status,
     eventAccessMode: inferredEventMode,
     assignedEvents: rawAssigned,
-    features: u.features || {},
+    features: isMasterSuper ? snapshot.effectiveFeatures : (u.features || {}),
     effectiveFeatures: snapshot.effectiveFeatures,
-    activeTempFeatures: snapshot.activeTempFeatures,
-    featureExpiries: u.featureExpiries || {},
-    accessMode: u.accessMode || 'PERMANENT',
-    accessStartsAt: u.accessStartsAt || null,
-    accessExpiresAt: u.accessExpiresAt || null,
-    accessExpiryNote: u.accessExpiryNote || '',
+    activeTempFeatures: isMasterSuper ? {} : snapshot.activeTempFeatures,
+    featureExpiries: isMasterSuper ? {} : (u.featureExpiries || {}),
+    accessMode: isMasterSuper ? 'PERMANENT' : (u.accessMode || 'PERMANENT'),
+    accessStartsAt: isMasterSuper ? null : (u.accessStartsAt || null),
+    accessExpiresAt: isMasterSuper ? null : (u.accessExpiresAt || null),
+    accessExpiryNote: isMasterSuper ? '' : (u.accessExpiryNote || ''),
     windowStatus: snapshot.windowStatus,
-    allowedLoginMethods: normalizeLoginMethods(u.allowedLoginMethods),
+    allowedLoginMethods: isMasterSuper ? { ...DEFAULT_LOGIN_METHODS } : normalizeLoginMethods(u.allowedLoginMethods),
     tokenVersion: u.tokenVersion || 1,
     hasQuickPin: Boolean(u.quickPinHash),
     passkeyCount: (u.passkeyCredentials || []).length
@@ -259,7 +278,7 @@ export async function updateStaffUser(userId, payload = {}, updatedBy = 'SUPER_A
     allowedLoginMethods: { ...(user.allowedLoginMethods?.toObject ? user.allowedLoginMethods.toObject() : user.allowedLoginMethods) }
   };
 
-  const isTargetMasterSuper = user.role === 'SUPER_ADMIN' && isSuperAdminPhone(user.phone);
+  const isTargetMasterSuper = isMasterSuperAdminDoc(user);
   let shouldBumpTokenVersion = false;
 
   if (payload.name !== undefined) {
@@ -322,12 +341,17 @@ export async function updateStaffUser(userId, payload = {}, updatedBy = 'SUPER_A
   }
 
   if (payload.assignedEvents !== undefined || payload.eventAccessMode !== undefined) {
-    const normalizedEvents = normalizeEventAssignment(payload.assignedEvents, payload.eventAccessMode, user);
-    user.eventAccessMode = normalizedEvents.eventAccessMode;
-    user.assignedEvents = normalizedEvents.assignedEvents;
+    if (!isTargetMasterSuper) {
+      const normalizedEvents = normalizeEventAssignment(payload.assignedEvents, payload.eventAccessMode, user);
+      user.eventAccessMode = normalizedEvents.eventAccessMode;
+      user.assignedEvents = normalizedEvents.assignedEvents;
+    } else {
+      user.eventAccessMode = 'ALL';
+      user.assignedEvents = ['all'];
+    }
   }
 
-  if (payload.allowedLoginMethods !== undefined) {
+  if (payload.allowedLoginMethods !== undefined && !isTargetMasterSuper) {
     user.allowedLoginMethods = normalizeLoginMethods(payload.allowedLoginMethods, user.allowedLoginMethods);
   }
 
@@ -341,7 +365,7 @@ export async function updateStaffUser(userId, payload = {}, updatedBy = 'SUPER_A
     }
   }
 
-  if (payload.features && typeof payload.features === 'object') {
+  if (payload.features && typeof payload.features === 'object' && !isTargetMasterSuper) {
     const dynamicCfg = await getDynamicFeatureConfig();
     const extraKeys = [
       ...Object.keys(dynamicCfg.globalFeatureFlags || {}),
@@ -352,7 +376,7 @@ export async function updateStaffUser(userId, payload = {}, updatedBy = 'SUPER_A
     user.markModified('features');
   }
 
-  if (payload.featureExpiries && typeof payload.featureExpiries === 'object') {
+  if (payload.featureExpiries && typeof payload.featureExpiries === 'object' && !isTargetMasterSuper) {
     const nextExpiries = { ...(user.featureExpiries || {}) };
     for (const [k, v] of Object.entries(payload.featureExpiries)) {
       if (!v) {
@@ -366,15 +390,15 @@ export async function updateStaffUser(userId, payload = {}, updatedBy = 'SUPER_A
     user.markModified('featureExpiries');
   }
 
-  if (payload.resetQuickPin === true) {
+  if (payload.resetQuickPin === true && !isTargetMasterSuper) {
     user.quickPinHash = null;
   }
-  if (payload.clearPasskeys === true) {
+  if (payload.clearPasskeys === true && !isTargetMasterSuper) {
     user.passkeyCredentials = [];
     user.currentChallenge = null;
     user.challengeExpiresAt = null;
   }
-  if (payload.revokeSessions === true || shouldBumpTokenVersion) {
+  if ((payload.revokeSessions === true || shouldBumpTokenVersion) && !isTargetMasterSuper) {
     user.tokenVersion = (user.tokenVersion || 1) + 1;
   }
 
@@ -413,6 +437,9 @@ export async function updateStaffFeatures(userId, payload = {}, updatedBy = 'SUP
 
   const user = await StaffUser.findById(userId);
   if (!user) throw new Error('Staff user not found.');
+  if (isMasterSuperAdminDoc(user)) {
+    throw new Error('Strictly Locked: Features cannot be turned off on the Master Super Administrator account.');
+  }
 
   const { catalog, globalFeatureFlags } = await getCombinedFeatureCatalog();
   const allowedKeys = new Set([
@@ -500,6 +527,9 @@ export async function updateStaffEvents(userId, payload, updatedBy = 'SUPER_ADMI
 
   const user = await StaffUser.findById(userId);
   if (!user) throw new Error('Staff user not found.');
+  if (isMasterSuperAdminDoc(user)) {
+    throw new Error('Strictly Locked: Master Super Administrator always retains unrestricted ALL events access.');
+  }
 
   const prev = { eventAccessMode: user.eventAccessMode, assignedEvents: [...(user.assignedEvents || [])] };
   const normalized = normalizeEventAssignment(assignedEvents, eventAccessMode, user);
@@ -527,8 +557,7 @@ export async function updateStaffEvents(userId, payload, updatedBy = 'SUPER_ADMI
 export async function updateStaffAccessTiming(userId, payload = {}, updatedBy = 'SUPER_ADMIN') {
   const user = await StaffUser.findById(userId);
   if (!user) throw new Error('Staff user not found.');
-
-  if (user.role === 'SUPER_ADMIN' && isSuperAdminPhone(user.phone)) {
+  if (isMasterSuperAdminDoc(user)) {
     throw new Error('Cannot apply temporary expiration to Master Super Administrator.');
   }
 
@@ -581,6 +610,9 @@ export async function updateStaffAccessTiming(userId, payload = {}, updatedBy = 
 export async function revokeStaffSessions(userId, { clearPin = false, clearPasskeys = false } = {}, updatedBy = 'SUPER_ADMIN') {
   const user = await StaffUser.findById(userId);
   if (!user) throw new Error('Staff user not found.');
+  if (isMasterSuperAdminDoc(user)) {
+    throw new Error('Strictly Locked: Master Super Administrator sessions cannot be forcibly revoked here.');
+  }
 
   user.tokenVersion = (user.tokenVersion || 1) + 1;
   user.currentChallenge = null;
@@ -610,7 +642,7 @@ export async function updateStaffStatus(userId, status, updatedBy = 'SUPER_ADMIN
   const existing = await StaffUser.findById(userId);
   if (!existing) throw new Error('Staff user not found.');
 
-  if (existing.role === 'SUPER_ADMIN' && isSuperAdminPhone(existing.phone) && status === 'SUSPENDED') {
+  if (isMasterSuperAdminDoc(existing) && status === 'SUSPENDED') {
     throw new Error('Cannot suspend the Master Super Administrator account.');
   }
 
@@ -639,7 +671,7 @@ export async function updateStaffStatus(userId, status, updatedBy = 'SUPER_ADMIN
 export async function deleteStaffUser(userId) {
   const target = await StaffUser.findById(userId).lean();
   if (!target) throw new Error('Staff user not found.');
-  if (target.role === 'SUPER_ADMIN' && isSuperAdminPhone(target.phone)) {
+  if (isMasterSuperAdminDoc(target)) {
     throw new Error('Cannot delete the Master Super Administrator account.');
   }
 
@@ -698,6 +730,12 @@ export async function registerPasskeyCredential(userId, { credentialId, publicKe
 
   const user = await StaffUser.findById(userId);
   if (!user) throw new Error('Staff user not found.');
+  if (isMasterSuperAdminDoc(user)) {
+    throw new Error('Strictly Locked: Master Super Administrator always retains unrestricted ALL events access.');
+  }
+  if (isMasterSuperAdminDoc(user)) {
+    throw new Error('Strictly Locked: Features cannot be turned off on the Master Super Administrator account.');
+  }
 
   user.passkeyCredentials = (user.passkeyCredentials || []).filter((c) => c.credentialId !== credentialId);
   user.passkeyCredentials.push({
@@ -748,6 +786,11 @@ export async function ensureSuperAdminStaffUser() {
     }
     if (user.accessMode !== 'PERMANENT') {
       user.accessMode = 'PERMANENT';
+      modified = true;
+    }
+    if (user.eventAccessMode !== 'ALL' || !Array.isArray(user.assignedEvents) || !user.assignedEvents.includes('all')) {
+      user.eventAccessMode = 'ALL';
+      user.assignedEvents = ['all'];
       modified = true;
     }
     if (modified) {

@@ -82,9 +82,10 @@ export const StaffUserCard: React.FC<StaffUserCardProps> = ({
   const [eventSearch, setEventSearch] = useState('');
   const [savingEvents, setSavingEvents] = useState(false);
 
-  const isSuspended = user.status === 'SUSPENDED';
+  const isMasterSuper = user.role === 'SUPER_ADMIN';
+  const isSuspended = !isMasterSuper && user.status === 'SUSPENDED';
   const effectiveMap = user.effectiveFeatures || user.features || {};
-  const activeTempMap = user.activeTempFeatures || {};
+  const activeTempMap = isMasterSuper ? {} : (user.activeTempFeatures || {});
 
   const categories = useMemo(() => {
     const seen = new Set<string>();
@@ -152,6 +153,13 @@ export const StaffUserCard: React.FC<StaffUserCardProps> = ({
   };
 
   const renderRoleBadge = () => {
+    if (isMasterSuper) {
+      return (
+        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-purple-100 text-purple-900 border border-purple-300">
+          Krishna • Master Super Admin
+        </span>
+      );
+    }
     if (user.role === 'EVENT_ADMIN') {
       return (
         <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-teal-50 text-teal-800 border border-teal-200">
@@ -167,7 +175,7 @@ export const StaffUserCard: React.FC<StaffUserCardProps> = ({
   };
 
   const renderWindowBadge = () => {
-    if (user.accessMode !== 'TEMPORARY') {
+    if (isMasterSuper || user.accessMode !== 'TEMPORARY') {
       return (
         <button
           type="button"
@@ -232,15 +240,17 @@ export const StaffUserCard: React.FC<StaffUserCardProps> = ({
     );
   }, [programs, eventSearch]);
 
-  const isAllEvents = user.eventAccessMode === 'ALL' || user.assignedEvents?.includes('all');
+  const isAllEvents = isMasterSuper || user.eventAccessMode === 'ALL' || user.assignedEvents?.includes('all');
 
   return (
     <div
       className={`bg-white rounded-2xl border transition-all shadow-sm overflow-hidden ${
         isSuspended
           ? 'border-rose-200 bg-rose-50/20'
-          : user.accessMode === 'TEMPORARY' && user.windowStatus && !user.windowStatus.allowed
+          : !isMasterSuper && user.accessMode === 'TEMPORARY' && user.windowStatus && !user.windowStatus.allowed
           ? 'border-amber-300'
+          : isMasterSuper
+          ? 'border-purple-300 ring-1 ring-purple-100'
           : 'border-slate-200 hover:border-purple-300'
       }`}
     >
@@ -249,7 +259,9 @@ export const StaffUserCard: React.FC<StaffUserCardProps> = ({
         <div className="flex items-start gap-3.5 min-w-0">
           <div
             className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 font-bold text-base shadow-sm ${
-              isSuspended
+              isMasterSuper
+                ? 'bg-purple-700 text-white'
+                : isSuspended
                 ? 'bg-rose-100 text-rose-700'
                 : user.role === 'EVENT_ADMIN'
                 ? 'bg-teal-100 text-teal-800'
@@ -319,26 +331,30 @@ export const StaffUserCard: React.FC<StaffUserCardProps> = ({
             className="min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-purple-50 hover:border-purple-300 text-slate-700 hover:text-purple-800 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
           >
             <PencilIcon className="w-3.5 h-3.5" />
-            Edit
+            {isMasterSuper ? 'Edit Profile' : 'Edit'}
           </button>
 
-          <button
-            type="button"
-            onClick={startEditingEvents}
-            className="min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-blue-50 hover:border-blue-300 text-slate-700 hover:text-blue-800 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
-          >
-            <CalendarIcon className="w-3.5 h-3.5" />
-            Events
-          </button>
+          {!isMasterSuper && (
+            <>
+              <button
+                type="button"
+                onClick={startEditingEvents}
+                className="min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-blue-50 hover:border-blue-300 text-slate-700 hover:text-blue-800 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+              >
+                <CalendarIcon className="w-3.5 h-3.5" />
+                Events
+              </button>
 
-          <button
-            type="button"
-            onClick={() => onOpenTiming(user)}
-            className="min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-amber-50 hover:border-amber-300 text-slate-700 hover:text-amber-800 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
-          >
-            <ClockIcon className="w-3.5 h-3.5" />
-            Timing
-          </button>
+              <button
+                type="button"
+                onClick={() => onOpenTiming(user)}
+                className="min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-amber-50 hover:border-amber-300 text-slate-700 hover:text-amber-800 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+              >
+                <ClockIcon className="w-3.5 h-3.5" />
+                Timing
+              </button>
+            </>
+          )}
 
           <button
             type="button"
@@ -349,37 +365,41 @@ export const StaffUserCard: React.FC<StaffUserCardProps> = ({
             Activity Logs
           </button>
 
-          <button
-            type="button"
-            onClick={() => onRevokeSessions(user)}
-            title="Force-logout all active sessions for this user"
-            className="min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
-          >
-            <KeyIcon className="w-3.5 h-3.5" />
-            Force Logout
-          </button>
+          {!isMasterSuper && (
+            <>
+              <button
+                type="button"
+                onClick={() => onRevokeSessions(user)}
+                title="Force-logout all active sessions for this user"
+                className="min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+              >
+                <KeyIcon className="w-3.5 h-3.5" />
+                Force Logout
+              </button>
 
-          <button
-            type="button"
-            onClick={() => onToggleStatus(user)}
-            className={`min-h-[40px] px-3 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
-              isSuspended
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
-            }`}
-          >
-            {isSuspended ? <CheckCircleIcon className="w-3.5 h-3.5" /> : <BanIcon className="w-3.5 h-3.5" />}
-            {isSuspended ? 'Activate' : 'Suspend'}
-          </button>
+              <button
+                type="button"
+                onClick={() => onToggleStatus(user)}
+                className={`min-h-[40px] px-3 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                  isSuspended
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                    : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                }`}
+              >
+                {isSuspended ? <CheckCircleIcon className="w-3.5 h-3.5" /> : <BanIcon className="w-3.5 h-3.5" />}
+                {isSuspended ? 'Activate' : 'Suspend'}
+              </button>
 
-          <button
-            type="button"
-            onClick={() => onDelete(user)}
-            title="Delete team member"
-            className="min-h-[40px] px-2.5 py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold inline-flex items-center justify-center transition-colors"
-          >
-            <Trash2Icon className="w-4 h-4" />
-          </button>
+              <button
+                type="button"
+                onClick={() => onDelete(user)}
+                title="Delete team member"
+                className="min-h-[40px] px-2.5 py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold inline-flex items-center justify-center transition-colors"
+              >
+                <Trash2Icon className="w-4 h-4" />
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -388,11 +408,13 @@ export const StaffUserCard: React.FC<StaffUserCardProps> = ({
         {/* Login Policy Pills */}
         <div>
           <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-            Allowed Login Methods
+            Allowed Login Methods {isMasterSuper ? '• Always Enabled (Locked)' : ''}
           </p>
           <div className="flex flex-wrap gap-1.5">
             {loginMethods.map((method) => {
-              const allowed = user.allowedLoginMethods
+              const allowed = isMasterSuper
+                ? true
+                : user.allowedLoginMethods
                 ? user.allowedLoginMethods[method.key] !== false
                 : true;
               return (
@@ -417,7 +439,7 @@ export const StaffUserCard: React.FC<StaffUserCardProps> = ({
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
               Assigned Event Scope
             </p>
-            {!editingEvents && (
+            {!isMasterSuper && !editingEvents && (
               <button
                 type="button"
                 onClick={startEditingEvents}
@@ -430,7 +452,7 @@ export const StaffUserCard: React.FC<StaffUserCardProps> = ({
           {isAllEvents ? (
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
               <CheckCircleIcon className="w-3.5 h-3.5" />
-              All Events (Unrestricted Scope)
+              {isMasterSuper ? 'All Events (Master Global Scope • Locked)' : 'All Events (Unrestricted Scope)'}
             </span>
           ) : user.assignedEvents && user.assignedEvents.length > 0 ? (
             <div className="flex flex-wrap gap-1.5">
@@ -452,7 +474,7 @@ export const StaffUserCard: React.FC<StaffUserCardProps> = ({
       </div>
 
       {/* Inline Event Assignment Editor */}
-      {editingEvents && (
+      {!isMasterSuper && editingEvents && (
         <div className="p-4 sm:p-5 bg-blue-50/40 border-b border-blue-100 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-sm font-bold text-slate-900">Assign Events for {user.name}</h4>
@@ -559,11 +581,13 @@ export const StaffUserCard: React.FC<StaffUserCardProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-slate-700">
-              Plug &amp; Play Feature Switchboard ({Object.values(effectiveMap).filter(Boolean).length}/
+              Plug &amp; Play Feature Switchboard ({isMasterSuper ? featureCatalog.length : Object.values(effectiveMap).filter(Boolean).length}/
               {featureCatalog.length} Active)
             </p>
             <p className="text-[11px] text-slate-500">
-              Toggle permanently or click the clock icon to grant temporary timed access to any module or micro-action.
+              {isMasterSuper
+                ? 'Krishna Master Account: all modules and actions are permanently active and protected from being turned OFF.'
+                : 'Toggle permanently or click the clock icon to grant temporary timed access to any module or micro-action.'}
             </p>
           </div>
 
@@ -600,13 +624,13 @@ export const StaffUserCard: React.FC<StaffUserCardProps> = ({
         {/* Switch Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
           {filteredCatalog.map((item) => {
-            const globalEnabled = globalFeatureFlags[item.key] !== false;
-            const isOn = Boolean(effectiveMap[item.key]);
+            const globalEnabled = isMasterSuper ? true : globalFeatureFlags[item.key] !== false;
+            const isOn = isMasterSuper ? true : Boolean(effectiveMap[item.key]);
             const rawUserOn = user.features ? user.features[item.key] : undefined;
             const tempExpiresIso = activeTempMap[item.key];
             const isToggling = togglingKey === `${user.id}:${item.key}`;
             const IconComponent = getFeatureIcon(item.icon);
-            const showTimerMenu = timerMenuFeature === item.key;
+            const showTimerMenu = !isMasterSuper && timerMenuFeature === item.key;
 
             return (
               <div
@@ -669,37 +693,46 @@ export const StaffUserCard: React.FC<StaffUserCardProps> = ({
                 )}
 
                 <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-slate-100/80">
-                  <button
-                    type="button"
-                    disabled={isToggling || !globalEnabled}
-                    onClick={() =>
-                      onToggleFeature(user.id, item.key, !(rawUserOn ?? isOn), { clearExpiry: true })
-                    }
-                    className={`flex-1 min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors disabled:opacity-50 ${
-                      !globalEnabled
-                        ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
-                        : isOn
-                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                        : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                    }`}
-                  >
-                    {isToggling ? '...' : !globalEnabled ? 'Disabled Globally' : isOn ? 'ON' : 'OFF'}
-                  </button>
+                  {isMasterSuper ? (
+                    <span className="flex-1 min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] font-bold bg-purple-50 text-purple-800 border border-purple-200 inline-flex items-center justify-center gap-1">
+                      <ShieldCheckIcon className="w-3.5 h-3.5" />
+                      Always ON (Locked)
+                    </span>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        disabled={isToggling || !globalEnabled}
+                        onClick={() =>
+                          onToggleFeature(user.id, item.key, !(rawUserOn ?? isOn), { clearExpiry: true })
+                        }
+                        className={`flex-1 min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors disabled:opacity-50 ${
+                          !globalEnabled
+                            ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                            : isOn
+                            ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                        }`}
+                      >
+                        {isToggling ? '...' : !globalEnabled ? 'Disabled Globally' : isOn ? 'ON' : 'OFF'}
+                      </button>
 
-                  {globalEnabled && (
-                    <button
-                      type="button"
-                      disabled={isToggling}
-                      onClick={() => setTimerMenuFeature(showTimerMenu ? null : item.key)}
-                      title="Grant temporary timed access for this feature"
-                      className={`min-h-[34px] px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors ${
-                        tempExpiresIso || showTimerMenu
-                          ? 'border-amber-300 bg-amber-50 text-amber-800'
-                          : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-600'
-                      }`}
-                    >
-                      <ClockIcon className="w-3.5 h-3.5" />
-                    </button>
+                      {globalEnabled && (
+                        <button
+                          type="button"
+                          disabled={isToggling}
+                          onClick={() => setTimerMenuFeature(showTimerMenu ? null : item.key)}
+                          title="Grant temporary timed access for this feature"
+                          className={`min-h-[34px] px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors ${
+                            tempExpiresIso || showTimerMenu
+                              ? 'border-amber-300 bg-amber-50 text-amber-800'
+                              : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-600'
+                          }`}
+                        >
+                          <ClockIcon className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </>
                   )}
                 </div>
 

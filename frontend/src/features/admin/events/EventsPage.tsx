@@ -11,6 +11,7 @@ export const EventsPage: React.FC = () => {
   const {
     programs,
     isSuperAdmin,
+    canExportPdf,
     activeSection,
     setActiveSection,
     isModalOpen,
@@ -77,6 +78,7 @@ export const EventsPage: React.FC = () => {
         duplicatingId={duplicatingId}
         exportingPdfId={exportingPdfId}
         isSuperAdmin={isSuperAdmin}
+        canExportPdf={canExportPdf}
         onStartEdit={handleStartEdit}
         onDuplicate={handleDuplicate}
         onExportCheckInPdf={handleExportCheckInPdf}
@@ -99,6 +101,7 @@ export const EventsPage: React.FC = () => {
         error={error}
         submitting={submitting}
         exportingPdfId={exportingPdfId}
+        canExportPdf={canExportPdf}
         fileInputHeroRef={fileInputHeroRef}
         fileInputPosterRef={fileInputPosterRef}
         fileInputSpeakerRef={fileInputSpeakerRef}

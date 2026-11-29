@@ -108,7 +108,7 @@ export const GarudaScannerApp: React.FC = () => {
     if (!stationNumber) return;
     try {
       const savedToken = typeof window !== 'undefined'
-        ? localStorage.getItem('edkl_garuda_token') || sessionStorage.getItem('staffPassword') || localStorage.getItem('edkl_karna_token') || ''
+        ? localStorage.getItem('edkl_garuda_token') || sessionStorage.getItem('edkl_garuda_token') || ''
         : '';
 
       const res = await fetch(`${API_BASE_URL}/api/admin/scanner/stations?eventId=${encodeURIComponent(activeEventId)}`, {
@@ -178,11 +178,10 @@ export const GarudaScannerApp: React.FC = () => {
         return;
       }
 
-      // Store authenticated session
+      // Store authenticated session (strictly isolated under Garuda token key)
       if (typeof window !== 'undefined') {
-        sessionStorage.setItem('staffPassword', data.token);
         localStorage.setItem('edkl_garuda_token', data.token);
-        localStorage.setItem('edkl_karna_token', data.token);
+        sessionStorage.setItem('edkl_garuda_token', data.token);
         localStorage.setItem('edkl_garuda_station', String(stNum));
         localStorage.setItem('edkl_garuda_guard_mobile', cleanPhone);
         if (data.station?.operatorName) {
@@ -217,8 +216,7 @@ export const GarudaScannerApp: React.FC = () => {
         localStorage.removeItem('edkl_garuda_station');
         if (activeEventId) localStorage.removeItem(`edkl_garuda_station_data_${activeEventId}`);
         localStorage.removeItem('edkl_garuda_token');
-        localStorage.removeItem('edkl_karna_token');
-        sessionStorage.removeItem('staffPassword');
+        sessionStorage.removeItem('edkl_garuda_token');
       }
     }
   };

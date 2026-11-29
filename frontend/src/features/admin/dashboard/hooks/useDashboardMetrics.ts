@@ -34,6 +34,8 @@ export interface UseDashboardMetricsParams {
   role?: string;
   activeSection?: string;
   isSuperAdmin?: boolean;
+  canViewDashboard?: boolean;
+  canViewScanner?: boolean;
 }
 
 export function useDashboardMetrics({
@@ -42,7 +44,9 @@ export function useDashboardMetrics({
   loadingPrograms,
   role,
   activeSection,
-  isSuperAdmin = false
+  isSuperAdmin = false,
+  canViewDashboard = true,
+  canViewScanner = true
 }: UseDashboardMetricsParams) {
   const initialMatched = programs.find((p) => p.id === selectedProgramId || p.slug === selectedProgramId);
   const initialCache = cachedDashboardMap.get(selectedProgramId || 'all') || cachedDashboardMap.get('all');
@@ -141,6 +145,13 @@ export function useDashboardMetrics({
   const fetchStats = useCallback(async (opts?: { manual?: boolean }) => {
     const manual = Boolean(opts?.manual);
 
+    if (!canViewDashboard) {
+      setScannerHealth(null);
+      setLoading(false);
+      setIsRefreshing(false);
+      return;
+    }
+
     if (role === 'staff' && !loadingPrograms && programs.length === 0) {
       setTotalInquiries(0);
       setApprovedCount(0);
@@ -200,17 +211,19 @@ export function useDashboardMetrics({
           startDate,
           endDate
         }),
-        apiClient<{ feed?: any[] }>(
-          `/api/admin/scanner/feed?eventId=${encodeURIComponent(effectiveProgramId || 'all')}`,
-          { skipCache: manual }
-        ).catch(() => null),
-        isSingleEvent
+        canViewScanner
+          ? apiClient<{ feed?: any[] }>(
+              `/api/admin/scanner/feed?eventId=${encodeURIComponent(effectiveProgramId || 'all')}`,
+              { skipCache: manual }
+            ).catch(() => null)
+          : Promise.resolve(null),
+        isSingleEvent && canViewScanner
           ? apiClient<{ duplicateScans?: number; activeDeviceCount?: number }>(
               `/api/admin/scanner/stats?eventId=${encodeURIComponent(effectiveProgramId!)}`,
               { skipCache: manual }
             ).catch(() => null)
           : Promise.resolve(null),
-        isSingleEvent
+        isSingleEvent && canViewScanner
           ? apiClient<{ activeStations?: number; totalStations?: number }>(
               `/api/admin/scanner/stations?eventId=${encodeURIComponent(effectiveProgramId!)}`,
               { skipCache: manual }
@@ -259,7 +272,7 @@ export function useDashboardMetrics({
         setIsRefreshing(false);
       }
     }
-  }, [selectedProgramId, programs, loadingPrograms, role, dateRange, startDate, endDate, applyDashboardData]);
+  }, [selectedProgramId, programs, loadingPrograms, role, dateRange, startDate, endDate, applyDashboardData, canViewDashboard, canViewScanner]);
 
   useEffect(() => {
     if (loadingPrograms && !selectedProgramId) return;

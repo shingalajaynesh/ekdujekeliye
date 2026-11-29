@@ -4,6 +4,7 @@ import React, { useState, useRef } from 'react';
 import { useAdmin } from '../../context/AdminContext';
 import { eventsApi } from '../../../../services/admin/eventsApi';
 import { registrationsApi } from '../../../../services/admin/registrationsApi';
+import { auditApi } from '../../../../services/admin/auditApi';
 import { Program, Submission } from '../../../../types';
 import toast from 'react-hot-toast';
 import { clearApiClientCache } from '../../../../services/apiClient';
@@ -17,8 +18,9 @@ import {
 import { parseDateToISO, formatToDDMMYYYY } from '../../../../utils/dateFormat';
 
 export function useEvents() {
-  const { programs, refreshPrograms, loadingPrograms, role } = useAdmin();
+  const { programs, refreshPrograms, loadingPrograms, role, hasFeature } = useAdmin();
   const isSuperAdmin = role === 'superadmin';
+  const canExportPdf = hasFeature('export_data');
 
   // Modal State
   const [activeSection, setActiveSection] = useState<SectionId>('schedule');
@@ -124,6 +126,10 @@ export function useEvents() {
   };
 
   const handleExportCheckInPdf = async (prog: Program) => {
+    if (!canExportPdf) {
+      toast.error('Data export permission is disabled for your account.');
+      return;
+    }
     try {
       setExportingPdfId(prog.id);
       const printWindow = window.open('', '_blank');
@@ -457,6 +463,15 @@ export function useEvents() {
         </html>
       `);
       printWindow.document.close();
+      void auditApi.trackAction({
+        category: 'EXPORT',
+        action: 'CHECKIN_LIST_EXPORT_PDF',
+        entityType: 'Event',
+        entityId: prog.id,
+        eventId: prog.id,
+        summary: `Exported Gate Check-In PDF roster for ${prog.name} (${list.length} passes)`,
+        metadata: { eventName: prog.name, count: list.length }
+      });
     } catch (err: any) {
       toast.error('Failed to generate Check-In PDF: ' + (err.message || 'Unknown error'));
     } finally {
@@ -555,7 +570,21 @@ export function useEvents() {
       setError('');
 
       const approved = editingProgram ? (editingProgram.approvedCount ?? editingProgram.bookingsCount ?? 0) : 0;
-      const finalFormData = { ...formData };
+      const finalFormData: Record<string, any> = { ...formData };
+      if (typeof finalFormData.highlights === 'string') {
+        finalFormData.highlights = finalFormData.highlights
+          .split('\n')
+          .map((line: string) => line.trim())
+          .filter(Boolean);
+      }
+      if (
+        editingProgram &&
+        !String(finalFormData.cardTemplate || finalFormData.cardTemplateUrl || '').trim()
+      ) {
+        finalFormData.cardTemplate = '';
+        finalFormData.cardTemplateUrl = '';
+        finalFormData.clearCardTemplate = true;
+      }
       if (finalFormData.capacity && finalFormData.capacity > approved && finalFormData.status === 'housefull') {
         finalFormData.status = (approved / finalFormData.capacity >= 0.85) ? 'few_seats' : 'upcoming';
       } else if (finalFormData.capacity && approved >= finalFormData.capacity && finalFormData.status !== 'completed' && finalFormData.status !== 'archived') {
@@ -676,6 +705,7 @@ export function useEvents() {
     refreshPrograms,
     loadingPrograms,
     isSuperAdmin,
+    canExportPdf,
     activeSection,
     setActiveSection,
     isModalOpen,

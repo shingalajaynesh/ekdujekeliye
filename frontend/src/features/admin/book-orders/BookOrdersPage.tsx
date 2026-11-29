@@ -813,6 +813,7 @@ export const BookOrdersPage: React.FC = () => {
   const roleLower = String(role || '').toLowerCase();
   const isSuperAdmin = roleLower === 'superadmin' || roleLower === 'super_admin';
   const canExportData = hasFeature('export_data');
+  const canFulfillOrders = hasFeature('book_fulfill');
 
   const [loading, setLoading] = useState(true);
   const [isSearching, setIsSearching] = useState(false);
@@ -1327,21 +1328,23 @@ export const BookOrdersPage: React.FC = () => {
           </div>
 
           {/* Bulk DTDC Dispatch Button */}
-          <button
-            type="button"
-            onClick={() => {
-              const selectedPaid = allPageOrders.filter(
-                (o) => selectedOrderIds.includes(o.orderId) && o.payment?.status === 'captured'
-              );
-              setBulkDtdcInitialOrders(selectedPaid);
-              setIsBulkDtdcOpen(true);
-            }}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold shadow-xs transition-all cursor-pointer min-h-[42px] sm:min-h-[38px]"
-            title="Dispatch paid book orders with DTDC tracking numbers"
-          >
-            <TruckIcon className="w-4 h-4 shrink-0" />
-            <span className="truncate">DTDC ડિસ્પેચ</span>
-          </button>
+          {canFulfillOrders && (
+            <button
+              type="button"
+              onClick={() => {
+                const selectedPaid = allPageOrders.filter(
+                  (o) => selectedOrderIds.includes(o.orderId) && o.payment?.status === 'captured'
+                );
+                setBulkDtdcInitialOrders(selectedPaid);
+                setIsBulkDtdcOpen(true);
+              }}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold shadow-xs transition-all cursor-pointer min-h-[42px] sm:min-h-[38px]"
+              title="Dispatch paid book orders with DTDC tracking numbers"
+            >
+              <TruckIcon className="w-4 h-4 shrink-0" />
+              <span className="truncate">DTDC ડિસ્પેચ</span>
+            </button>
+          )}
 
           {/* Global Print & Download Hub Button */}
           <button
@@ -1528,41 +1531,45 @@ export const BookOrdersPage: React.FC = () => {
               <span>A4 પ્રિન્ટ / PDF સેટિંગ્સ</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                const selectedPaid = allPageOrders.filter(
-                  (o) => selectedOrderIds.includes(o.orderId) && o.payment?.status === 'captured'
-                );
-                setBulkDtdcInitialOrders(selectedPaid);
-                setIsBulkDtdcOpen(true);
-              }}
-              className="px-3.5 py-2 bg-stone-900 hover:bg-stone-800 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer inline-flex items-center gap-1.5 transition-colors"
-              title="Assign DTDC tracking numbers to all selected orders"
-            >
-              <TruckIcon className="w-3.5 h-3.5" />
-              <span>DTDC ડિસ્પેચ ({selectedOrderIds.length})</span>
-            </button>
+            {canFulfillOrders && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const selectedPaid = allPageOrders.filter(
+                      (o) => selectedOrderIds.includes(o.orderId) && o.payment?.status === 'captured'
+                    );
+                    setBulkDtdcInitialOrders(selectedPaid);
+                    setIsBulkDtdcOpen(true);
+                  }}
+                  className="px-3.5 py-2 bg-stone-900 hover:bg-stone-800 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer inline-flex items-center gap-1.5 transition-colors"
+                  title="Assign DTDC tracking numbers to all selected orders"
+                >
+                  <TruckIcon className="w-3.5 h-3.5" />
+                  <span>DTDC ડિસ્પેચ ({selectedOrderIds.length})</span>
+                </button>
 
-            <button
-              type="button"
-              onClick={() => handleTogglePrintStatus(selectedOrderIds, true)}
-              className="px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer inline-flex items-center gap-1 transition-colors"
-              title="Mark all selected orders as Printed"
-            >
-              <CheckCircleIcon className="w-3.5 h-3.5" />
-              <span>પ્રિન્ટેડ માર્ક કરો</span>
-            </button>
+                <button
+                  type="button"
+                  onClick={() => handleTogglePrintStatus(selectedOrderIds, true)}
+                  className="px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer inline-flex items-center gap-1 transition-colors"
+                  title="Mark all selected orders as Printed"
+                >
+                  <CheckCircleIcon className="w-3.5 h-3.5" />
+                  <span>પ્રિન્ટેડ માર્ક કરો</span>
+                </button>
 
-            <button
-              type="button"
-              onClick={() => handleTogglePrintStatus(selectedOrderIds, false)}
-              className="px-3 py-2 bg-white border border-stone-300 hover:bg-stone-50 text-stone-700 font-bold text-xs rounded-xl cursor-pointer inline-flex items-center gap-1 transition-colors"
-              title="પ્રિન્ટરમાં ખામી થઈ હોય તો ફરી પ્રિન્ટ બાકી કતારમાં લાવો"
-            >
-              <RefreshCwIcon className="w-3.5 h-3.5 text-stone-500" />
-              <span>ફરી પ્રિન્ટ બાકી કરો</span>
-            </button>
+                <button
+                  type="button"
+                  onClick={() => handleTogglePrintStatus(selectedOrderIds, false)}
+                  className="px-3 py-2 bg-white border border-stone-300 hover:bg-stone-50 text-stone-700 font-bold text-xs rounded-xl cursor-pointer inline-flex items-center gap-1 transition-colors"
+                  title="પ્રિન્ટરમાં ખામી થઈ હોય તો ફરી પ્રિન્ટ બાકી કતારમાં લાવો"
+                >
+                  <RefreshCwIcon className="w-3.5 h-3.5 text-stone-500" />
+                  <span>ફરી પ્રિન્ટ બાકી કરો</span>
+                </button>
+              </>
+            )}
 
             <button
               type="button"
@@ -1735,6 +1742,7 @@ export const BookOrdersPage: React.FC = () => {
               onOpenPrintModal={(ord) => setPrintOrder(ord)}
               onTogglePrintStatus={handleTogglePrintStatus}
               onDiscardDraft={handleDiscardDraft}
+              canFulfill={canFulfillOrders}
               getWhatsAppPaymentPendingUrl={(ord) => buildBookWhatsAppUrl('PAYMENT_PENDING', ord)}
               getWhatsAppStatusUrl={(ord) =>
                 buildBookWhatsAppUrl(
@@ -2045,7 +2053,7 @@ export const BookOrdersPage: React.FC = () => {
                                   <ExternalLinkIcon className="w-4 h-4" />
                                 </a>
 
-                                {order.fulfillment?.status !== 'cancelled' && (
+                                {canFulfillOrders && order.fulfillment?.status !== 'cancelled' && (
                                   <button
                                     type="button"
                                     onClick={() => handleDiscardDraft(order)}
@@ -2058,13 +2066,15 @@ export const BookOrdersPage: React.FC = () => {
                               </>
                             ) : (
                               <>
-                                <button
-                                  type="button"
-                                  onClick={() => openFulfillModal(order)}
-                                  className="px-3 py-1.5 bg-stone-900 hover:bg-stone-800 text-white font-bold text-[11px] rounded-xl transition-all cursor-pointer shadow-2xs"
-                                >
-                                  ડિસ્પેચ
-                                </button>
+                                {canFulfillOrders && (
+                                  <button
+                                    type="button"
+                                    onClick={() => openFulfillModal(order)}
+                                    className="px-3 py-1.5 bg-stone-900 hover:bg-stone-800 text-white font-bold text-[11px] rounded-xl transition-all cursor-pointer shadow-2xs"
+                                  >
+                                    ડિસ્પેચ
+                                  </button>
+                                )}
 
                                 {order.fulfillment.status === 'delivered' ? (
                                   <a

@@ -56,6 +56,7 @@ export interface Program {
   isInquiryClosed?: boolean;
   isRegistrationOpen?: boolean;
   isPaymentEnabled?: boolean;
+  communicationsEnabled?: boolean;
   earlyRegistrationMode?: boolean;
   paymentOpenedAt?: string | null;
   paymentOpeningNote?: string;

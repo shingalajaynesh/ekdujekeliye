@@ -28,7 +28,7 @@ import { EventPortalVisibilityPanel } from './components/EventPortalVisibilityPa
 import toast from 'react-hot-toast';
 
 type ActiveTab = 'team' | 'events' | 'global_flags' | 'audit_logs';
-type RoleFilter = 'ALL' | 'STAFF' | 'EVENT_ADMIN';
+type RoleFilter = 'ALL' | 'STAFF' | 'EVENT_ADMIN' | 'SUPER_ADMIN';
 
 export const StaffManagementPage: React.FC = () => {
   const { programs, refreshPrograms } = useAdmin();
@@ -158,6 +158,7 @@ export const StaffManagementPage: React.FC = () => {
     });
   }, [users, roleFilter, searchQuery]);
 
+  const superAdminCount = users.filter((u) => u.role === 'SUPER_ADMIN').length;
   const karnaCount = users.filter((u) => u.role === 'STAFF').length;
   const viduraCount = users.filter((u) => u.role === 'EVENT_ADMIN').length;
   const tempCount = users.filter((u) => u.accessMode === 'TEMPORARY').length;
@@ -309,7 +310,8 @@ export const StaffManagementPage: React.FC = () => {
               {[
                 { key: 'ALL' as RoleFilter, label: `All Roles (${users.length})` },
                 { key: 'STAFF' as RoleFilter, label: `Karna • Scanner (${karnaCount})` },
-                { key: 'EVENT_ADMIN' as RoleFilter, label: `Vidura • Admin (${viduraCount})` }
+                { key: 'EVENT_ADMIN' as RoleFilter, label: `Vidura • Admin (${viduraCount})` },
+                { key: 'SUPER_ADMIN' as RoleFilter, label: `Krishna • Master (${superAdminCount})` }
               ].map((pill) => (
                 <button
                   key={pill.key}

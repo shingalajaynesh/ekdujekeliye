@@ -6,7 +6,7 @@ import { ExecutiveOperationsDashboard } from './components/ExecutiveOperationsDa
 import { useDashboardMetrics } from './hooks/useDashboardMetrics';
 
 export const DashboardPage = () => {
-  const { selectedProgramId, programs, loadingPrograms, role, activeSection } = useAdmin();
+  const { selectedProgramId, programs, loadingPrograms, role, activeSection, hasFeature } = useAdmin();
   const {
     totalInquiries,
     approvedCount,
@@ -49,7 +49,9 @@ export const DashboardPage = () => {
     loadingPrograms,
     role,
     activeSection,
-    isSuperAdmin: false
+    isSuperAdmin: false,
+    canViewDashboard: hasFeature('dashboard'),
+    canViewScanner: hasFeature('scanner')
   });
 
   return (

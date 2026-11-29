@@ -34,6 +34,7 @@ interface RegistrationsFilterBarProps {
   setPageSize: (val: number) => void;
   isStaff?: boolean;
   canExport?: boolean;
+  canAdd?: boolean;
   isSearching?: boolean;
 }
 
@@ -65,6 +66,7 @@ export const RegistrationsFilterBar: React.FC<RegistrationsFilterBarProps> = ({
   setPageSize,
   isStaff = false,
   canExport,
+  canAdd = true,
   isSearching = false
 }) => {
   const [localQuery, setLocalQuery] = React.useState(searchQuery);
@@ -161,18 +163,20 @@ export const RegistrationsFilterBar: React.FC<RegistrationsFilterBarProps> = ({
 
         {/* Unified Actions: Add Registration & Export Center */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto shrink-0">
-          <button
-            type="button"
-            onClick={onOpenAddModal}
-            className="w-full sm:w-auto px-4 py-2.5 min-h-[42px] bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all whitespace-nowrap active:scale-95"
-            title="Manually Add a Couple Registration"
-          >
-            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="12" y1="5" x2="12" y2="19" />
-              <line x1="5" y1="12" x2="19" y2="12" />
-            </svg>
-            <span>+ Add Registration</span>
-          </button>
+          {canAdd && (
+            <button
+              type="button"
+              onClick={onOpenAddModal}
+              className="w-full sm:w-auto px-4 py-2.5 min-h-[42px] bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all whitespace-nowrap active:scale-95"
+              title="Manually Add a Couple Registration"
+            >
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+              <span>+ Add Registration</span>
+            </button>
+          )}
 
           {(canExport !== undefined ? canExport : !isStaff) && (
             <button

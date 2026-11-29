@@ -173,7 +173,9 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
   extraAlertItems = [],
   isSuperAdmin = false
 }) => {
-  const { setActiveSection, selectedProgramId, setSelectedProgramId } = useAdmin();
+  const { setActiveSection, selectedProgramId, setSelectedProgramId, hasFeature } = useAdmin();
+  const canViewScanner = isSuperAdmin || hasFeature('scanner');
+  const canViewRegistrations = isSuperAdmin || hasFeature('registrations');
 
   const fillPercentage = capacity > 0 ? Math.min(100, Math.round((approvedCount / capacity) * 100)) : 0;
   const passConversionRate = totalInquiries > 0 ? parseFloat(((approvedCount / totalInquiries) * 100).toFixed(1)) : 0;
@@ -329,6 +331,7 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
     photo?: string;
     tier?: string;
   }) => {
+    if (!canViewRegistrations) return;
     if (typeof window !== 'undefined') {
       sessionStorage.setItem(
         'edkl_admin_reg_handoff',
@@ -353,7 +356,7 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
 
   const attentionItems = React.useMemo(() => {
     const items: OverviewExtraAlertItem[] = [];
-    if (pendingCount > 0) {
+    if (pendingCount > 0 && canViewRegistrations) {
       items.push({
         id: 'pending-approvals',
         label: 'Pending Approvals',
@@ -362,7 +365,7 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
         onClick: () => handleDrillDownToRegistrations({ status: 'pending' })
       });
     }
-    if (photosMissing > 0) {
+    if (photosMissing > 0 && canViewRegistrations) {
       items.push({
         id: 'missing-photos',
         label: 'Missing Photos',
@@ -371,7 +374,7 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
         onClick: () => handleDrillDownToRegistrations({ photo: 'missing' })
       });
     }
-    if (scannerHealth && scannerHealth.duplicateScans > 0) {
+    if (canViewScanner && scannerHealth && scannerHealth.duplicateScans > 0) {
       items.push({
         id: 'duplicate-scans',
         label: 'Duplicate Gate Scans',
@@ -384,7 +387,7 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
       if (extra && extra.count > 0) items.push(extra);
     });
     return items;
-  }, [pendingCount, photosMissing, scannerHealth, extraAlertItems]);
+  }, [pendingCount, photosMissing, scannerHealth, extraAlertItems, canViewRegistrations, canViewScanner]);
 
   const lastSyncedLabel = React.useMemo(() => {
     if (!lastUpdatedAt) return null;
@@ -1359,16 +1362,18 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
                 Admission Turnstile & Photo Sync
               </h3>
             </div>
-            <button
-              type="button"
-              onClick={() => setActiveSection('scanner')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 text-[11px] font-bold transition-all cursor-pointer"
-            >
-              <span>Launch QR Scanner</span>
-              <svg className="w-3.5 h-3.5 text-stone-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
-              </svg>
-            </button>
+            {canViewScanner && (
+              <button
+                type="button"
+                onClick={() => setActiveSection('scanner')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 text-[11px] font-bold transition-all cursor-pointer"
+              >
+                <span>Launch QR Scanner</span>
+                <svg className="w-3.5 h-3.5 text-stone-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+                </svg>
+              </button>
+            )}
           </div>
 
           {/* Gate Attendance Numbers */}
@@ -1555,16 +1560,18 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
             </h3>
           </div>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setActiveSection('registrations')}
-              className={`inline-flex items-center gap-1.5 text-xs font-extrabold hover:underline cursor-pointer whitespace-nowrap min-h-[36px] ${roleAccentText}`}
-            >
-              <span>View All Registrations</span>
-              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-              </svg>
-            </button>
+            {canViewRegistrations && (
+              <button
+                type="button"
+                onClick={() => setActiveSection('registrations')}
+                className={`inline-flex items-center gap-1.5 text-xs font-extrabold hover:underline cursor-pointer whitespace-nowrap min-h-[36px] ${roleAccentText}`}
+              >
+                <span>View All Registrations</span>
+                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                </svg>
+              </button>
+            )}
           </div>
         </div>
 

@@ -3,7 +3,6 @@
 import React, { useEffect, useState } from 'react';
 import { useAdmin } from '../../../features/admin/context/AdminContext';
 import { AdminSection } from '../../../types';
-import { safeLocalStorage, safeSessionStorage } from '../../../utils/safeStorage';
 import { apiClient } from '../../../services/apiClient';
 import { computeBottomNavSlots, BottomNavSlotDef } from '../../../utils/adminBottomNavSlots';
 
@@ -104,20 +103,11 @@ export const AdminBottomNav: React.FC<AdminBottomNavProps> = ({
   onOpenQuickActions,
   isSuperAdmin = false
 }) => {
-  const { activeSection, setActiveSection, role, currentUser } = useAdmin();
+  const { activeSection, setActiveSection, role, currentUser, hasFeature } = useAdmin();
   const [inboxUnreadCount, setInboxUnreadCount] = useState(0);
 
-  const userFeatures = currentUser?.features || (() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const raw = safeLocalStorage.getItem('edkl_current_user') || safeSessionStorage.getItem('edkl_current_user');
-        if (raw) return JSON.parse(raw).features;
-      } catch {}
-    }
-    return null;
-  })();
-
-  const hasInboxFeature = Boolean(userFeatures?.whatsapp_inbox === true);
+  const userFeatures = currentUser?.effectiveFeatures || currentUser?.features || null;
+  const hasInboxFeature = !isSuperAdmin && hasFeature('whatsapp_inbox');
 
   useEffect(() => {
     const handleStatsEvent = (e: Event) => {
@@ -156,7 +146,7 @@ export const AdminBottomNav: React.FC<AdminBottomNavProps> = ({
     };
   }, [hasInboxFeature, isSuperAdmin]);
 
-  const slots = computeBottomNavSlots({ role, isSuperAdmin, userFeatures });
+  const slots = computeBottomNavSlots({ role, isSuperAdmin, userFeatures, isFeatureEnabled: hasFeature });
   const tabs: BottomTabItem[] = slots.map((slot) => ({
     ...slot,
     icon: TAB_ICONS[slot.id] || OverviewIcon

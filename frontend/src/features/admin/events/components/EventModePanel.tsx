@@ -116,6 +116,24 @@ export const EventModePanel: React.FC<EventModePanelProps> = ({
           </div>
         )}
 
+        {/* Visible to Vidura Portal Toggle */}
+        <div className="sm:col-span-2 flex items-center justify-between p-3.5 bg-teal-50/70 rounded-2xl border border-teal-200/80">
+          <div className="pr-2">
+            <span className="text-xs font-extrabold text-teal-950 block">
+              Visible in Vidura Portal (/0703/vidura)
+            </span>
+            <span className="text-[11px] text-teal-800/90 block leading-tight">
+              Controls whether Event Admin accounts can view and operate this event slot in Vidura.
+            </span>
+          </div>
+          <input
+            type="checkbox"
+            checked={formData.visibleToAdmin !== false}
+            onChange={(e) => setFormData((prev) => ({ ...prev, visibleToAdmin: e.target.checked }))}
+            className="w-5 h-5 text-teal-600 rounded cursor-pointer accent-teal-600 flex-shrink-0"
+          />
+        </div>
+
         {/* Visible to Staff Portal Toggle */}
         <div className="sm:col-span-2 flex items-center justify-between p-3.5 bg-blue-50/70 rounded-2xl border border-blue-200/80">
           <div className="pr-2">
@@ -168,6 +186,88 @@ export const EventModePanel: React.FC<EventModePanelProps> = ({
             onChange={(e) => setFormData((prev) => ({ ...prev, isInquiryClosed: e.target.checked }))}
             className="w-5 h-5 text-rose-600 rounded cursor-pointer accent-rose-600 flex-shrink-0"
           />
+        </div>
+
+        {/* Fine-Grained Operational Switches: Registration Open, Payments, Communications, Early Reg */}
+        <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <label className="flex items-center justify-between gap-2 p-3 bg-white rounded-xl border border-stone-200 cursor-pointer">
+            <div>
+              <span className="text-xs font-bold text-stone-900 block">Registrations Open</span>
+              <span className="text-[10px] text-stone-500 block">Accept new couple submissions</span>
+            </div>
+            <input
+              type="checkbox"
+              checked={formData.isRegistrationOpen !== false}
+              onChange={(e) => setFormData((prev) => ({ ...prev, isRegistrationOpen: e.target.checked }))}
+              className="w-4 h-4 text-rose-600 rounded accent-rose-600"
+            />
+          </label>
+
+          <label className="flex items-center justify-between gap-2 p-3 bg-white rounded-xl border border-stone-200 cursor-pointer">
+            <div>
+              <span className="text-xs font-bold text-stone-900 block">Online Payments Enabled</span>
+              <span className="text-[10px] text-stone-500 block">Allow Razorpay / UPI checkout</span>
+            </div>
+            <input
+              type="checkbox"
+              checked={formData.isPaymentEnabled !== false}
+              onChange={(e) => setFormData((prev) => ({ ...prev, isPaymentEnabled: e.target.checked }))}
+              className="w-4 h-4 text-rose-600 rounded accent-rose-600"
+            />
+          </label>
+
+          <label className="flex items-center justify-between gap-2 p-3 bg-white rounded-xl border border-stone-200 cursor-pointer">
+            <div>
+              <span className="text-xs font-bold text-stone-900 block">Automated WhatsApp Alerts</span>
+              <span className="text-[10px] text-stone-500 block">Send reminders &amp; pass messages</span>
+            </div>
+            <input
+              type="checkbox"
+              checked={formData.communicationsEnabled !== false}
+              onChange={(e) => setFormData((prev) => ({ ...prev, communicationsEnabled: e.target.checked }))}
+              className="w-4 h-4 text-rose-600 rounded accent-rose-600"
+            />
+          </label>
+
+          <label className="flex items-center justify-between gap-2 p-3 bg-white rounded-xl border border-stone-200 cursor-pointer">
+            <div>
+              <span className="text-xs font-bold text-stone-900 block">Early Bird Pre-Registration</span>
+              <span className="text-[10px] text-stone-500 block">Accept registrations before dates finalize</span>
+            </div>
+            <input
+              type="checkbox"
+              checked={Boolean(formData.earlyRegistrationMode)}
+              onChange={(e) => setFormData((prev) => ({ ...prev, earlyRegistrationMode: e.target.checked }))}
+              className="w-4 h-4 text-rose-600 rounded accent-rose-600"
+            />
+          </label>
+        </div>
+
+        <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-bold text-stone-700 mb-1">
+              Payment Opening Note (When Payments Waitlisted)
+            </label>
+            <input
+              type="text"
+              value={formData.paymentOpeningNote || ''}
+              onChange={(e) => setFormData((prev) => ({ ...prev, paymentOpeningNote: e.target.value }))}
+              placeholder="e.g. Payment links open 10 days before seminar"
+              className="w-full px-3.5 py-2.5 bg-white border border-stone-300 rounded-xl text-base sm:text-xs font-medium text-stone-900 focus:outline-none focus:border-rose-500"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-stone-700 mb-1">
+              Payment Account Profile Key
+            </label>
+            <input
+              type="text"
+              value={formData.paymentAccount || 'primary'}
+              onChange={(e) => setFormData((prev) => ({ ...prev, paymentAccount: e.target.value }))}
+              placeholder="primary"
+              className="w-full px-3.5 py-2.5 bg-white border border-stone-300 rounded-xl text-base sm:text-xs font-mono font-medium text-stone-900 focus:outline-none focus:border-rose-500"
+            />
+          </div>
         </div>
 
         {/* World Record Attempt Toggle */}

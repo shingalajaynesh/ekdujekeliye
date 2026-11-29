@@ -2,24 +2,42 @@
  * Shared scanner authentication & network-adaptive helpers.
  */
 
-export function getScannerAuthHeader(): string {
+function findJwtByKeys(keys: string[]): string {
+  for (const key of keys) {
+    const val = localStorage.getItem(key) || sessionStorage.getItem(key);
+    if (val && val.includes('.')) return val;
+  }
+  return '';
+}
+
+export function getScannerAuthHeader(preferGaruda = false): string {
   if (typeof window === 'undefined') return '';
-  const token =
-    localStorage.getItem('edkl_garuda_token') ||
-    sessionStorage.getItem('edkl_garuda_token') ||
-    sessionStorage.getItem('staffPassword') ||
-    localStorage.getItem('staffPassword') ||
-    sessionStorage.getItem('adminPassword') ||
-    localStorage.getItem('adminPassword') ||
-    localStorage.getItem('edkl_staff_token') ||
-    sessionStorage.getItem('edkl_staff_token') ||
-    localStorage.getItem('edkl_krishna_token') ||
-    sessionStorage.getItem('edkl_krishna_token') ||
-    localStorage.getItem('edkl_karna_token') ||
-    sessionStorage.getItem('edkl_karna_token') ||
-    localStorage.getItem('edkl_vidura_token') ||
-    sessionStorage.getItem('edkl_vidura_token') ||
-    '';
+  const path = window.location.pathname || '';
+
+  let token = '';
+  if (preferGaruda || path.includes('/garuda')) {
+    token =
+      findJwtByKeys(['edkl_garuda_token']) ||
+      localStorage.getItem('edkl_garuda_token') ||
+      sessionStorage.getItem('edkl_garuda_token') ||
+      '';
+  } else if (path.includes('/1177/krishna')) {
+    token = findJwtByKeys(['edkl_krishna_token', 'edkl_superadmin_token']);
+  } else if (path.includes('/0703/karna') || path.includes('/staff')) {
+    token = findJwtByKeys(['edkl_karna_token', 'edkl_staff_token']);
+  } else if (path.includes('/0703/vidura') || path.includes('/admin')) {
+    token = findJwtByKeys(['edkl_vidura_token', 'edkl_admin_token']);
+  } else {
+    token = findJwtByKeys([
+      'edkl_krishna_token',
+      'edkl_vidura_token',
+      'edkl_karna_token',
+      'edkl_garuda_token',
+      'edkl_superadmin_token',
+      'edkl_admin_token',
+      'edkl_staff_token'
+    ]);
+  }
 
   if (!token) return '';
   return token.startsWith('Bearer ') ? token : `Bearer ${token}`;

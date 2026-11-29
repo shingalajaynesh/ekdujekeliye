@@ -149,6 +149,35 @@ function parseSectionFromUrl(): AdminSection | null {
   return null;
 }
 
+function resolveActivePortal(initialRole?: AdminRole): 'krishna' | 'karna' | 'vidura' {
+  if (typeof window !== 'undefined') {
+    const p = window.location.pathname || '';
+    if (p.includes('/1177/krishna')) return 'krishna';
+    if (p.includes('/0703/karna') || p.includes('/staff')) return 'karna';
+    if (p.includes('/0703/vidura') || p.includes('/admin')) return 'vidura';
+  }
+  if (initialRole === 'superadmin') return 'krishna';
+  if (initialRole === 'staff') return 'karna';
+  return 'vidura';
+}
+
+function getPortalToken(portal: 'krishna' | 'karna' | 'vidura'): string | null {
+  const candidates =
+    portal === 'krishna'
+      ? ['edkl_krishna_token', 'edkl_superadmin_token']
+      : portal === 'karna'
+      ? ['edkl_karna_token', 'edkl_staff_token']
+      : ['edkl_vidura_token', 'edkl_admin_token'];
+
+  for (const key of candidates) {
+    const val = safeLocalStorage.getItem(key) || safeSessionStorage.getItem(key);
+    if (val && val.includes('.')) {
+      return val;
+    }
+  }
+  return null;
+}
+
 export const AdminProvider = ({
   children,
   initialSection,
@@ -158,12 +187,17 @@ export const AdminProvider = ({
   initialSection?: AdminSection;
   initialRole?: AdminRole;
 }) => {
+  const activePortal = resolveActivePortal(initialRole);
+  const currentUserStorageKey = `edkl_current_user_${activePortal}`;
+
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [featureCatalog, setFeatureCatalog] = useState<any[]>([]);
   const [globalFeatureFlags, setGlobalFeatureFlags] = useState<Record<string, boolean>>({});
   const [currentUser, setCurrentUserState] = useState<any>(() => {
     if (typeof window !== 'undefined') {
-      const saved = safeLocalStorage.getItem('edkl_current_user') || safeSessionStorage.getItem('edkl_current_user');
+      const saved =
+        safeLocalStorage.getItem(currentUserStorageKey) ||
+        safeSessionStorage.getItem(currentUserStorageKey);
       if (saved) {
         try { return JSON.parse(saved); } catch {}
       }
@@ -175,14 +209,14 @@ export const AdminProvider = ({
     setCurrentUserState(user);
     if (typeof window !== 'undefined') {
       if (user) {
-        safeLocalStorage.setItem('edkl_current_user', JSON.stringify(user));
-        safeSessionStorage.setItem('edkl_current_user', JSON.stringify(user));
+        safeLocalStorage.setItem(currentUserStorageKey, JSON.stringify(user));
+        safeSessionStorage.setItem(currentUserStorageKey, JSON.stringify(user));
       } else {
-        safeLocalStorage.removeItem('edkl_current_user');
-        safeSessionStorage.removeItem('edkl_current_user');
+        safeLocalStorage.removeItem(currentUserStorageKey);
+        safeSessionStorage.removeItem(currentUserStorageKey);
       }
     }
-  }, []);
+  }, [currentUserStorageKey]);
 
   const [password, setPassword] = useState<string>('');
   const [role, setRole] = useState<AdminRole>(() => {
@@ -408,19 +442,7 @@ export const AdminProvider = ({
 
   const syncCurrentUser = useCallback(async () => {
     if (typeof window === 'undefined') return;
-    const token =
-      safeLocalStorage.getItem('edkl_krishna_token') ||
-      safeSessionStorage.getItem('edkl_krishna_token') ||
-      safeLocalStorage.getItem('edkl_vidura_token') ||
-      safeSessionStorage.getItem('edkl_vidura_token') ||
-      safeLocalStorage.getItem('edkl_karna_token') ||
-      safeSessionStorage.getItem('edkl_karna_token') ||
-      safeLocalStorage.getItem('edkl_staff_token') ||
-      safeSessionStorage.getItem('edkl_staff_token') ||
-      safeLocalStorage.getItem('edkl_superadmin_token') ||
-      safeSessionStorage.getItem('edkl_superadmin_token') ||
-      safeLocalStorage.getItem('edkl_admin_token') ||
-      safeSessionStorage.getItem('edkl_admin_token');
+    const token = getPortalToken(activePortal);
     if (!token) return;
 
     try {
@@ -444,7 +466,7 @@ export const AdminProvider = ({
         setCurrentUser(res.user);
         if (res.user.role) {
           const roleStr = res.user.role === 'SUPER_ADMIN' ? 'superadmin' : res.user.role === 'STAFF' ? 'staff' : 'admin';
-          const effectiveRole = initialRole === 'staff' ? 'staff' : roleStr;
+          const effectiveRole = activePortal === 'karna' ? 'staff' : roleStr;
           setRole(effectiveRole as any);
         }
       } else if (res && res.authenticated === false) {
@@ -457,7 +479,7 @@ export const AdminProvider = ({
         logoutRef.current();
       }
     }
-  }, [initialRole, setCurrentUser]);
+  }, [activePortal, setCurrentUser]);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -573,57 +595,55 @@ export const AdminProvider = ({
 
   const logout = () => {
     if (typeof window !== 'undefined') {
-      // Clear Krishna keys
-      localStorage.removeItem('edkl_krishna_token');
-      sessionStorage.removeItem('edkl_krishna_token');
-      localStorage.removeItem('krishnaPassword');
-      sessionStorage.removeItem('krishnaPassword');
-      localStorage.removeItem('krishnaRole');
-      sessionStorage.removeItem('krishnaRole');
+      if (activePortal === 'krishna') {
+        localStorage.removeItem('edkl_krishna_token');
+        sessionStorage.removeItem('edkl_krishna_token');
+        localStorage.removeItem('edkl_superadmin_token');
+        sessionStorage.removeItem('edkl_superadmin_token');
+        localStorage.removeItem('krishnaPassword');
+        sessionStorage.removeItem('krishnaPassword');
+        localStorage.removeItem('krishnaRole');
+        sessionStorage.removeItem('krishnaRole');
+        localStorage.removeItem('superAdminPassword');
+        sessionStorage.removeItem('superAdminPassword');
+        localStorage.removeItem('superAdminRole');
+        sessionStorage.removeItem('superAdminRole');
+      } else if (activePortal === 'karna') {
+        localStorage.removeItem('edkl_karna_token');
+        sessionStorage.removeItem('edkl_karna_token');
+        localStorage.removeItem('edkl_staff_token');
+        sessionStorage.removeItem('edkl_staff_token');
+        localStorage.removeItem('karnaPassword');
+        sessionStorage.removeItem('karnaPassword');
+        localStorage.removeItem('karnaRole');
+        sessionStorage.removeItem('karnaRole');
+        localStorage.removeItem('staffPassword');
+        sessionStorage.removeItem('staffPassword');
+        localStorage.removeItem('staffRole');
+        sessionStorage.removeItem('staffRole');
+        localStorage.removeItem('edkl_karna_phone');
+        localStorage.removeItem('edkl_karna_name');
+        localStorage.removeItem('edkl_karna_role');
+        localStorage.removeItem('edkl_staff_phone');
+        localStorage.removeItem('edkl_staff_name');
+        localStorage.removeItem('edkl_staff_role');
+      } else {
+        localStorage.removeItem('edkl_vidura_token');
+        sessionStorage.removeItem('edkl_vidura_token');
+        localStorage.removeItem('edkl_admin_token');
+        sessionStorage.removeItem('edkl_admin_token');
+        localStorage.removeItem('viduraPassword');
+        sessionStorage.removeItem('viduraPassword');
+        localStorage.removeItem('viduraRole');
+        sessionStorage.removeItem('viduraRole');
+        localStorage.removeItem('adminPassword');
+        sessionStorage.removeItem('adminPassword');
+        localStorage.removeItem('adminRole');
+        sessionStorage.removeItem('adminRole');
+      }
 
-      // Clear Vidura keys
-      localStorage.removeItem('edkl_vidura_token');
-      sessionStorage.removeItem('edkl_vidura_token');
-      localStorage.removeItem('viduraPassword');
-      sessionStorage.removeItem('viduraPassword');
-      localStorage.removeItem('viduraRole');
-      sessionStorage.removeItem('viduraRole');
-
-      // Clear Karna keys
-      localStorage.removeItem('edkl_karna_token');
-      sessionStorage.removeItem('edkl_karna_token');
-      localStorage.removeItem('karnaPassword');
-      sessionStorage.removeItem('karnaPassword');
-      localStorage.removeItem('karnaRole');
-      sessionStorage.removeItem('karnaRole');
-      localStorage.removeItem('edkl_karna_phone');
-      localStorage.removeItem('edkl_karna_name');
-      localStorage.removeItem('edkl_karna_role');
-
-      // Clear legacy fallback keys
-      sessionStorage.removeItem('adminPassword');
-      sessionStorage.removeItem('adminRole');
-      sessionStorage.removeItem('staffPassword');
-      sessionStorage.removeItem('staffRole');
-      sessionStorage.removeItem('superAdminPassword');
-      sessionStorage.removeItem('superAdminRole');
-      localStorage.removeItem('adminPassword');
-      localStorage.removeItem('adminRole');
-      localStorage.removeItem('staffPassword');
-      localStorage.removeItem('staffRole');
-      localStorage.removeItem('superAdminPassword');
-      localStorage.removeItem('superAdminRole');
-      localStorage.removeItem('edkl_staff_token');
-      sessionStorage.removeItem('edkl_staff_token');
-      localStorage.removeItem('edkl_admin_token');
-      sessionStorage.removeItem('edkl_admin_token');
-      localStorage.removeItem('edkl_superadmin_token');
-      sessionStorage.removeItem('edkl_superadmin_token');
-      localStorage.removeItem('edkl_staff_phone');
-      localStorage.removeItem('edkl_staff_name');
-      localStorage.removeItem('edkl_staff_role');
-      localStorage.removeItem('edkl_attendee_token');
-      sessionStorage.removeItem('edkl_attendee_token');
+      safeLocalStorage.removeItem(currentUserStorageKey);
+      safeSessionStorage.removeItem(currentUserStorageKey);
       safeLocalStorage.removeItem('edkl_current_user');
       safeSessionStorage.removeItem('edkl_current_user');
       clearApiClientCache();

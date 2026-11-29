@@ -51,7 +51,7 @@ export const StaffUserFormModal: React.FC<StaffUserFormModalProps> = ({
   onSaved
 }) => {
   const isEditing = Boolean(editingUser);
-  const isMasterSuper = Boolean(editingUser?.role === 'SUPER_ADMIN' && editingUser?.phone === '8320594829');
+  const isMasterSuper = Boolean(editingUser?.role === 'SUPER_ADMIN');
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -227,28 +227,49 @@ export const StaffUserFormModal: React.FC<StaffUserFormModalProps> = ({
     setSaving(true);
     const toastId = toast.loading(isEditing ? 'Saving team member updates...' : 'Creating team member account...');
     try {
-      const payload = {
-        name: name.trim(),
-        phone: phone.replace(/\D/g, '').slice(-10),
-        email: email.trim().toLowerCase(),
-        role: isMasterSuper ? undefined : role,
-        eventAccessMode,
-        assignedEvents: eventAccessMode === 'ALL' ? ['all'] : assignedEvents,
-        features,
-        allowedLoginMethods,
-        notes: notes.trim(),
-        ...(isMasterSuper ? {} : {
-          accessMode,
-          accessStartsAt: accessMode === 'TEMPORARY' ? startsIso : null,
-          accessExpiresAt: accessMode === 'TEMPORARY' ? expiresIso : null,
-          accessExpiryNote: accessMode === 'TEMPORARY' ? accessExpiryNote.trim() : ''
-        }),
-        ...(isEditing ? { resetQuickPin, clearPasskeys, revokeSessions } : {})
-      };
-
       const res = isEditing && editingUser
-        ? await staffUsersApi.updateStaffUser(editingUser.id, payload)
-        : await staffUsersApi.createStaffUser({ ...payload, role });
+        ? await staffUsersApi.updateStaffUser(
+            editingUser.id,
+            isMasterSuper
+              ? {
+                  name: name.trim(),
+                  email: email.trim().toLowerCase(),
+                  notes: notes.trim()
+                }
+              : {
+                  name: name.trim(),
+                  phone: phone.replace(/\D/g, '').slice(-10),
+                  email: email.trim().toLowerCase(),
+                  role,
+                  eventAccessMode,
+                  assignedEvents: eventAccessMode === 'ALL' ? ['all'] : assignedEvents,
+                  features,
+                  allowedLoginMethods,
+                  notes: notes.trim(),
+                  accessMode,
+                  accessStartsAt: accessMode === 'TEMPORARY' ? startsIso : null,
+                  accessExpiresAt: accessMode === 'TEMPORARY' ? expiresIso : null,
+                  accessExpiryNote: accessMode === 'TEMPORARY' ? accessExpiryNote.trim() : '',
+                  resetQuickPin,
+                  clearPasskeys,
+                  revokeSessions
+                }
+          )
+        : await staffUsersApi.createStaffUser({
+            name: name.trim(),
+            phone: phone.replace(/\D/g, '').slice(-10),
+            email: email.trim().toLowerCase(),
+            role,
+            eventAccessMode,
+            assignedEvents: eventAccessMode === 'ALL' ? ['all'] : assignedEvents,
+            features,
+            allowedLoginMethods,
+            notes: notes.trim(),
+            accessMode,
+            accessStartsAt: accessMode === 'TEMPORARY' ? startsIso : null,
+            accessExpiresAt: accessMode === 'TEMPORARY' ? expiresIso : null,
+            accessExpiryNote: accessMode === 'TEMPORARY' ? accessExpiryNote.trim() : ''
+          });
 
       toast.success(res.message || 'Saved successfully!', { id: toastId });
       await onSaved();
@@ -364,6 +385,19 @@ export const StaffUserFormModal: React.FC<StaffUserFormModalProps> = ({
             </div>
           </section>
 
+          {isMasterSuper ? (
+            <section className="p-4 rounded-2xl border border-purple-200 bg-purple-50 text-xs text-purple-900 space-y-1.5">
+              <p className="font-black uppercase tracking-wider flex items-center gap-1.5">
+                <ShieldCheckIcon className="w-4 h-4 text-purple-700" />
+                Krishna Master Account Protection Active
+              </p>
+              <p className="text-purple-800">
+                Only profile details (<strong>Name</strong>, <strong>Email</strong>, and <strong>Notes</strong>) can be edited here.
+                Role, primary phone, all login methods, all event scopes, and all dynamic features remain permanently unlocked and protected.
+              </p>
+            </section>
+          ) : (
+          <>
           {/* 2. Login Channel Controls */}
           <section className="space-y-3 border-t border-slate-100 pt-5">
             <h4 className="text-xs font-black uppercase tracking-wider text-purple-800 flex items-center gap-2">
@@ -702,6 +736,8 @@ export const StaffUserFormModal: React.FC<StaffUserFormModalProps> = ({
               ))}
             </div>
           </section>
+            </>
+          )}
 
           {/* Footer */}
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 sticky bottom-0 bg-white pb-1">

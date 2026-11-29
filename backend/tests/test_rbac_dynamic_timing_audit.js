@@ -7,7 +7,7 @@ import {
   evaluateAccessWindow
 } from '../src/config/featureRegistry.js';
 import { sanitizeAuditMetadata } from '../src/services/auditLog.service.js';
-import { isEventAllowedForUser } from '../src/middleware/auth.js';
+import { isEventAllowedForUser, createGarudaStationToken } from '../src/middleware/auth.js';
 import { createSessionToken } from '../src/modules/auth/auth.service.js';
 import { StaffUser } from '../src/models/StaffUser.js';
 import { Event } from '../src/models/Event.js';
@@ -125,6 +125,7 @@ async function runRbacDynamicTimingAuditTests() {
   const testPhone = `98${String(suffix).slice(-8)}`;
   const testEmail = `rbac-test-${suffix}@example.com`;
   let staffDocId = null;
+  let createdEventId = null;
   let originalGlobalSetting = null;
 
   const superToken = createSessionToken({
@@ -419,13 +420,232 @@ async function runRbacDynamicTimingAuditTests() {
         csvExportRes.rawText.includes('BATCH_EXPORT_EXCEL'),
       'Audit CSV export endpoint outputs CSV containing operator telemetry'
     );
+
+    // ------------------------------------------------------------------
+    // SECTION 4: Super Admin Lock, Scanner/Garuda, Event Slots & Public Routes
+    // ------------------------------------------------------------------
+    console.log('\n[4/4] Testing Super Admin Lock, Scanner Prepare/Garuda, Event Card Template & Public Endpoints...');
+
+    // 4a. Super Admin strict lock
+    const listAllRes = await apiReq('/api/admin/staff-users', { token: superToken });
+    const superDoc = (listAllRes.body?.users || []).find((u) => u.role === 'SUPER_ADMIN');
+    assert(
+      Boolean(superDoc) &&
+        superDoc.eventAccessMode === 'ALL' &&
+        Array.isArray(superDoc.assignedEvents) &&
+        superDoc.assignedEvents.includes('all') &&
+        superDoc.effectiveFeatures?.book_orders === true,
+      'Super Admin auto-heals to global ALL events and keeps all features unlocked'
+    );
+
+    if (superDoc) {
+      const saId = superDoc.id;
+      const saBlockFeat = await apiReq(`/api/admin/staff-users/${saId}/features`, {
+        method: 'PUT',
+        token: superToken,
+        body: { featureKey: 'book_orders', enabled: false }
+      });
+      const saBlockEvents = await apiReq(`/api/admin/staff-users/${saId}/events`, {
+        method: 'PUT',
+        token: superToken,
+        body: { eventAccessMode: 'SELECTED', assignedEvents: [evAId] }
+      });
+      const saBlockTiming = await apiReq(`/api/admin/staff-users/${saId}/access-timing`, {
+        method: 'PUT',
+        token: superToken,
+        body: { presetMinutes: 30 }
+      });
+      const saBlockStatus = await apiReq(`/api/admin/staff-users/${saId}/status`, {
+        method: 'PUT',
+        token: superToken,
+        body: { status: 'SUSPENDED' }
+      });
+      const saBlockRevoke = await apiReq(`/api/admin/staff-users/${saId}/revoke-sessions`, {
+        method: 'POST',
+        token: superToken,
+        body: {}
+      });
+      const saBlockDelete = await apiReq(`/api/admin/staff-users/${saId}`, {
+        method: 'DELETE',
+        token: superToken
+      });
+      assert(
+        saBlockFeat.status === 400 &&
+          saBlockEvents.status === 400 &&
+          saBlockTiming.status === 400 &&
+          saBlockStatus.status === 400 &&
+          saBlockRevoke.status === 400 &&
+          saBlockDelete.status === 400,
+        'Super Admin rejects feature turn-off, event restriction, temp timing, suspension, revocation, and deletion'
+      );
+
+      // Identity-only edit succeeds while forbidden permission/role/login overrides are ignored cleanly
+      const saEditRes = await apiReq(`/api/admin/staff-users/${saId}`, {
+        method: 'PUT',
+        token: superToken,
+        body: {
+          name: superDoc.name,
+          email: superDoc.email || '',
+          notes: superDoc.notes || '',
+          role: 'STAFF',
+          features: { scanner: false, book_orders: false },
+          allowedLoginMethods: { quickPin: false, whatsappOtp: false },
+          eventAccessMode: 'SELECTED',
+          assignedEvents: [evAId]
+        }
+      });
+      assert(
+        saEditRes.status === 200 &&
+          saEditRes.body?.user?.role === 'SUPER_ADMIN' &&
+          saEditRes.body?.user?.eventAccessMode === 'ALL' &&
+          saEditRes.body?.user?.effectiveFeatures?.scanner === true &&
+          saEditRes.body?.user?.effectiveFeatures?.book_orders === true &&
+          saEditRes.body?.user?.allowedLoginMethods?.whatsappOtp === true &&
+          saEditRes.body?.user?.allowedLoginMethods?.quickPin === true,
+        'Super Admin identity edit succeeds while preserving Master role, login channels, events, and all features ON'
+      );
+    }
+
+    // 4b. Scanner /prepare vs /reset & Garuda Guard independence
+    const karnaRolePutRes = await apiReq(`/api/admin/staff-users/${staffDocId}`, {
+      method: 'PUT',
+      token: superToken,
+      body: {
+        role: 'STAFF',
+        eventAccessMode: 'SELECTED',
+        assignedEvents: [evAId],
+        features: { scanner: true, scanner_reset: false }
+      }
+    });
+    const karnaToken = createSessionToken({
+      userId: staffDocId,
+      role: 'STAFF',
+      phone: testPhone,
+      email: testEmail,
+      name: 'Karna Scanner Tester',
+      assignedEvents: [evAId],
+      eventAccessMode: 'SELECTED',
+      tokenVersion: karnaRolePutRes.body?.user?.tokenVersion || 3
+    }).token;
+
+    const karnaPrepareOk = await apiReq('/api/admin/scanner/prepare', {
+      method: 'POST',
+      token: karnaToken,
+      body: { eventId: evAId }
+    });
+    const karnaResetBlocked = await apiReq('/api/admin/scanner/reset', {
+      method: 'POST',
+      token: karnaToken,
+      body: { eventId: evAId }
+    });
+    assert(
+      karnaPrepareOk.status === 200 && karnaResetBlocked.status === 403,
+      'Karna scanner can /prepare offline roster while destructive /reset remains gated by scanner_reset'
+    );
+
+    const garudaToken = createGarudaStationToken({
+      stationNumber: 1,
+      eventId: evAId,
+      gate: 'Gate A',
+      operatorName: 'Garuda Guard Test',
+      operatorPhone: '9000000001'
+    });
+    const garudaPrepareOk = await apiReq('/api/admin/scanner/prepare', {
+      method: 'POST',
+      token: garudaToken,
+      body: { eventId: evAId }
+    });
+    assert(
+      garudaPrepareOk.status === 200,
+      'Garuda Guard token (no StaffUser row required) can /prepare offline roster cleanly'
+    );
+
+    // 4c. Dynamic Event Slot Creation with cardTemplate & Reset
+    const evCreateRes = await apiReq('/api/admin/events', {
+      method: 'POST',
+      token: superToken,
+      body: {
+        name: `RBAC Dynamic Card Event ${suffix}`,
+        city: 'Rajkot',
+        date: '2026-12-28',
+        capacity: 250,
+        price: 1500,
+        cardTemplate: '/frame_template.png',
+        cardTemplateUrl: '/frame_template.png',
+        photoShape: 'circle',
+        photoZoom: 0.75,
+        photoOffsetY: -10,
+        visibleToAdmin: false,
+        visibleToStaff: true,
+        earlyRegistrationMode: true,
+        isPaymentEnabled: false,
+        communicationsEnabled: false
+      }
+    });
+    createdEventId = evCreateRes.body?.program?.id || null;
+    assert(
+      evCreateRes.status === 201 &&
+        Boolean(createdEventId) &&
+        evCreateRes.body?.program?.cardTemplate === '/frame_template.png' &&
+        evCreateRes.body?.program?.cardTemplateUrl === '/frame_template.png' &&
+        evCreateRes.body?.program?.photoShape === 'circle' &&
+        evCreateRes.body?.program?.visibleToAdmin === false &&
+        evCreateRes.body?.program?.earlyRegistrationMode === true &&
+        evCreateRes.body?.program?.isPaymentEnabled === false &&
+        evCreateRes.body?.program?.communicationsEnabled === false,
+      'Event creation persists cardTemplate, photo parameters, portal visibility, and operational flags'
+    );
+
+    if (createdEventId) {
+      const keepTplRes = await apiReq(`/api/admin/events/${createdEventId}`, {
+        method: 'PUT',
+        token: superToken,
+        body: { capacity: 300 }
+      });
+      const clearTplRes = await apiReq(`/api/admin/events/${createdEventId}`, {
+        method: 'PUT',
+        token: superToken,
+        body: { cardTemplate: '', cardTemplateUrl: '', clearCardTemplate: true }
+      });
+      assert(
+        keepTplRes.status === 200 &&
+          keepTplRes.body?.program?.cardTemplate === '/frame_template.png' &&
+          clearTplRes.status === 200 &&
+          clearTplRes.body?.program?.cardTemplate === null &&
+          clearTplRes.body?.program?.cardTemplateUrl === '',
+        'Event update preserves omitted cardTemplate and clears explicitly on Reset'
+      );
+    }
+
+    // 4d. Public Auth-Free Endpoints Reachability (must not return 401/403)
+    const publicGets = [
+      '/api/programs/public',
+      '/api/book/catalog',
+      '/api/event-cards/default',
+      '/api/bio-links',
+      '/api/team100/scoreboard',
+      '/api/passes/public-key'
+    ];
+    const publicResults = await Promise.all(publicGets.map((p) => apiReq(p)));
+    const stationLoginReachable = await apiReq('/api/admin/scanner/stations/login', {
+      method: 'POST',
+      body: {}
+    });
+    assert(
+      publicResults.every((r) => r.status !== 401 && r.status !== 403 && r.status < 500) &&
+        stationLoginReachable.status !== 401 &&
+        stationLoginReachable.status !== 403 &&
+        stationLoginReachable.status === 400,
+      'All public/auth-free routes and Garuda station login remain accessible without portal auth'
+    );
   } finally {
     // Clean up test fixtures strictly without touching real data
     if (staffDocId) {
       await AuditLog.deleteMany({ $or: [{ actorUserId: staffDocId }, { userId: staffDocId }, { actorPhone: testPhone }] }).catch(() => {});
       await StaffUser.deleteOne({ _id: staffDocId }).catch(() => {});
     }
-    await Event.deleteMany({ id: { $in: [evAId, evBId] } }).catch(() => {});
+    const evIdsToDelete = [evAId, evBId, createdEventId].filter(Boolean);
+    await Event.deleteMany({ id: { $in: evIdsToDelete } }).catch(() => {});
     if (originalGlobalSetting) {
       await Setting.findOneAndUpdate(
         { key: 'global' },

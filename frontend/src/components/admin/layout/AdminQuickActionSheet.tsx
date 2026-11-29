@@ -117,23 +117,17 @@ export const AdminQuickActionSheet: React.FC<AdminQuickActionSheetProps> = ({
     refreshPrograms,
     role,
     logout,
-    currentUser
+    currentUser,
+    hasFeature
   } = useAdmin();
 
-  const userFeatures = currentUser?.features || (() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const raw = safeLocalStorage.getItem('edkl_current_user') || safeSessionStorage.getItem('edkl_current_user');
-        if (raw) return JSON.parse(raw).features;
-      } catch {}
-    }
-    return null;
-  })();
-  const hasFinance = Boolean(isSuperAdmin || userFeatures?.finance);
-  const hasVip = Boolean(isSuperAdmin || userFeatures?.vip_passes === true);
-  const hasWhatsAppInbox = Boolean(isSuperAdmin || userFeatures?.whatsapp_inbox === true);
-  const hasScanner = Boolean(isSuperAdmin || userFeatures?.scanner !== false);
-  const hasSettings = Boolean(isSuperAdmin || userFeatures?.settings === true);
+  const hasFinance = isSuperAdmin || hasFeature('finance');
+  const hasVip = isSuperAdmin || hasFeature('vip_passes');
+  const hasRegistrations = isSuperAdmin || hasFeature('registrations');
+  const hasBookOrders = isSuperAdmin || hasFeature('book_orders');
+  const hasWhatsAppInbox = isSuperAdmin || hasFeature('whatsapp_inbox');
+  const hasScanner = isSuperAdmin || hasFeature('scanner');
+  const hasSettings = isSuperAdmin || hasFeature('settings');
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [showEventPicker, setShowEventPicker] = useState(false);
 
@@ -311,27 +305,29 @@ export const AdminQuickActionSheet: React.FC<AdminQuickActionSheetProps> = ({
             )}
 
             {/* Registrations Directory */}
-            <button
-              type="button"
-              onClick={() => handleNavigate('registrations')}
-              className={`p-3 rounded-2xl border text-left transition-all active:scale-[0.98] cursor-pointer flex items-start gap-2.5 ${
-                activeSection === 'registrations'
-                  ? 'bg-stone-100 border-stone-800 ring-1 ring-stone-800'
-                  : 'bg-white border-stone-200 hover:border-stone-400 shadow-2xs'
-              }`}
-            >
-              <div className="w-8 h-8 rounded-xl bg-stone-100 border border-stone-200 text-stone-800 flex items-center justify-center flex-shrink-0 mt-0.5">
-                <UsersDirectoryIcon className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-extrabold text-stone-900 truncate">
-                  Registrations
-                </p>
-                <span className="text-[10px] font-medium text-stone-500 block truncate">
-                  Search & verify entries
-                </span>
-              </div>
-            </button>
+            {hasRegistrations && (
+              <button
+                type="button"
+                onClick={() => handleNavigate('registrations')}
+                className={`p-3 rounded-2xl border text-left transition-all active:scale-[0.98] cursor-pointer flex items-start gap-2.5 ${
+                  activeSection === 'registrations'
+                    ? 'bg-stone-100 border-stone-800 ring-1 ring-stone-800'
+                    : 'bg-white border-stone-200 hover:border-stone-400 shadow-2xs'
+                }`}
+              >
+                <div className="w-8 h-8 rounded-xl bg-stone-100 border border-stone-200 text-stone-800 flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <UsersDirectoryIcon className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-extrabold text-stone-900 truncate">
+                    Registrations
+                  </p>
+                  <span className="text-[10px] font-medium text-stone-500 block truncate">
+                    Search & verify entries
+                  </span>
+                </div>
+              </button>
+            )}
 
             {/* VIP Entry Desk */}
             {hasVip && (
@@ -403,8 +399,8 @@ export const AdminQuickActionSheet: React.FC<AdminQuickActionSheetProps> = ({
               </div>
             </button>
 
-            {/* Book Orders (Admin & Super Admin) */}
-            {(isSuperAdmin || role !== 'staff') && (
+            {/* Book Orders */}
+            {hasBookOrders && (
               <button
                 type="button"
                 onClick={() => handleNavigate('book_orders')}
