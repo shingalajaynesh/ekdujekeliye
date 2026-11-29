@@ -126,6 +126,7 @@ export const AdminQuickActionSheet: React.FC<AdminQuickActionSheetProps> = ({
   const hasRegistrations = isSuperAdmin || hasFeature('registrations');
   const hasBookOrders = isSuperAdmin || hasFeature('book_orders');
   const hasWhatsAppInbox = isSuperAdmin || hasFeature('whatsapp_inbox');
+  const hasWhatsAppStatus = isSuperAdmin || hasFeature('whatsapp');
   const hasScanner = isSuperAdmin || hasFeature('scanner');
   const hasSettings = isSuperAdmin || hasFeature('settings');
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -354,8 +355,8 @@ export const AdminQuickActionSheet: React.FC<AdminQuickActionSheetProps> = ({
               </button>
             )}
 
-            {/* WhatsApp Live Inbox */}
-            {hasWhatsAppInbox && (
+            {/* Single Chat / WhatsApp Quick Action (Inbox takes precedence over Status so never duplicated) */}
+            {hasWhatsAppInbox ? (
               <button
                 type="button"
                 onClick={() => handleNavigate('whatsapp_inbox')}
@@ -370,14 +371,36 @@ export const AdminQuickActionSheet: React.FC<AdminQuickActionSheetProps> = ({
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-extrabold text-stone-900 truncate">
-                    WhatsApp Chat
+                    Support Inbox
                   </p>
                   <span className="text-[10px] font-medium text-stone-500 block truncate">
-                    Support & templates
+                    Live support chat
                   </span>
                 </div>
               </button>
-            )}
+            ) : hasWhatsAppStatus ? (
+              <button
+                type="button"
+                onClick={() => handleNavigate('whatsapp')}
+                className={`p-3 rounded-2xl border text-left transition-all active:scale-[0.98] cursor-pointer flex items-start gap-2.5 ${
+                  activeSection === 'whatsapp'
+                    ? 'bg-stone-100 border-stone-800 ring-1 ring-stone-800'
+                    : 'bg-white border-stone-200 hover:border-stone-400 shadow-2xs'
+                }`}
+              >
+                <div className="w-8 h-8 rounded-xl bg-stone-100 border border-stone-200 text-stone-800 flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <ChatBubbleIcon className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-extrabold text-stone-900 truncate">
+                    WhatsApp Status
+                  </p>
+                  <span className="text-[10px] font-medium text-stone-500 block truncate">
+                    Delivery logs &amp; templates
+                  </span>
+                </div>
+              </button>
+            ) : null}
 
             {/* Live Server Attendance Sync */}
             <button

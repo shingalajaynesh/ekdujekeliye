@@ -164,16 +164,6 @@ export const STAFF_ADMIN_NAVIGATION: AdminNavItem[] = [
     iconName: 'AwardIcon'
   },
   {
-    id: 'whatsapp',
-    label: 'WhatsApp Status',
-    iconName: 'MessageCircleIcon'
-  },
-  {
-    id: 'whatsapp_inbox',
-    label: 'WhatsApp Chat',
-    iconName: 'MessageSquareIcon'
-  },
-  {
     id: 'scanner',
     label: 'Gate Scanner',
     iconName: 'CameraIcon'

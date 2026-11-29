@@ -65,9 +65,9 @@ export function computeBottomNavSlots({
       rawSlots = staffTabs;
     } else {
       const centerTab: BottomNavSlotDef | null = hasInbox
-        ? { id: 'whatsapp_inbox', label: 'Chat', isCenterAction: true }
+        ? { id: 'whatsapp_inbox', label: 'Inbox', isCenterAction: true }
         : hasWhatsapp
-        ? { id: 'whatsapp', label: 'Chat', isCenterAction: true }
+        ? { id: 'whatsapp', label: 'WA Status', isCenterAction: true }
         : hasDashboard
         ? { id: 'dashboard', label: 'Overview', isCenterAction: false }
         : null;
@@ -83,8 +83,9 @@ export function computeBottomNavSlots({
         ...(leftSecond ? [leftSecond.id] : []),
         ...(centerTab ? [centerTab.id] : [])
       ]);
+      // Keep WhatsApp Status and Support Inbox strictly mutually exclusive in mobile bottom nav
+      // so two WhatsApp/chat icons never appear side-by-side on narrow screens.
       const rightCandidates: BottomNavSlotDef[] = [
-        ...(hasWhatsapp ? [{ id: 'whatsapp' as AdminSection, label: 'WA Status' }] : []),
         ...(hasVip ? [{ id: 'vip_passes' as AdminSection, label: 'VIP Desk' }] : []),
         ...(hasFinance ? [{ id: 'finance' as AdminSection, label: 'Finance' }] : []),
         ...(can('activities') ? [{ id: 'activities' as AdminSection, label: 'Activities' }] : []),
@@ -105,17 +106,17 @@ export function computeBottomNavSlots({
     }
   } else if (scannerDisabled) {
     const centerTab: BottomNavSlotDef | null = hasInbox
-      ? { id: 'whatsapp_inbox', label: 'Chat', isCenterAction: true }
+      ? { id: 'whatsapp_inbox', label: 'Inbox', isCenterAction: true }
       : hasWhatsapp
-      ? { id: 'whatsapp', label: 'Chat', isCenterAction: true }
+      ? { id: 'whatsapp', label: 'WA Status', isCenterAction: true }
       : hasPrograms
       ? { id: 'programs', label: 'Slots' }
       : null;
 
+    // Never place a second WhatsApp Status button next to the centered Inbox/WhatsApp button.
     const fourthCandidates: BottomNavSlotDef[] = [
       ...(hasFinance ? [{ id: 'finance' as AdminSection, label: 'Finance' }] : []),
       ...(hasVip ? [{ id: 'vip_passes' as AdminSection, label: 'VIP Passes' }] : []),
-      ...(hasWhatsapp ? [{ id: 'whatsapp' as AdminSection, label: 'WA Status' }] : []),
       ...(hasPrograms ? [{ id: 'programs' as AdminSection, label: 'Slots' }] : []),
       ...(can('book_orders') ? [{ id: 'book_orders' as AdminSection, label: 'Book Orders' }] : []),
       ...(can('activities') ? [{ id: 'activities' as AdminSection, label: 'Activities' }] : []),
@@ -139,7 +140,8 @@ export function computeBottomNavSlots({
     const rightCandidates: BottomNavSlotDef[] = [
       ...(hasFinance ? [{ id: 'finance' as AdminSection, label: 'Finance' }] : []),
       ...(hasVip ? [{ id: 'vip_passes' as AdminSection, label: 'VIP Passes' }] : []),
-      ...(hasWhatsapp ? [{ id: 'whatsapp' as AdminSection, label: 'WhatsApp' }] : []),
+      ...(hasInbox ? [{ id: 'whatsapp_inbox' as AdminSection, label: 'Inbox' }] : []),
+      ...(!hasInbox && hasWhatsapp ? [{ id: 'whatsapp' as AdminSection, label: 'WA Status' }] : []),
       ...(hasPrograms ? [{ id: 'programs' as AdminSection, label: 'Slots' }] : [])
     ];
 
@@ -152,5 +154,11 @@ export function computeBottomNavSlots({
     ];
   }
 
-  return rawSlots.filter((slot) => slot.isMenuTrigger || slot.id === 'menu' || can(slot.id));
+  const seen = new Set<string>();
+  return rawSlots.filter((slot) => {
+    if (!(slot.isMenuTrigger || slot.id === 'menu' || can(slot.id))) return false;
+    if (seen.has(slot.id)) return false;
+    seen.add(slot.id);
+    return true;
+  });
 }

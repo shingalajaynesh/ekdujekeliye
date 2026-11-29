@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { WhatsAppSubTab } from './types';
+import { useAdmin } from '../context/AdminContext';
 import { useWhatsAppDashboard } from './hooks/useWhatsAppDashboard';
 import { usePersonTimeline } from './hooks/usePersonTimeline';
 import { useWhatsAppBroadcasts } from './hooks/useWhatsAppBroadcasts';
@@ -21,21 +22,18 @@ import { SpecificNumbersModal } from './components/SpecificNumbersModal';
 export const WhatsAppPage: React.FC<{ isSectionActive?: boolean }> = ({
   isSectionActive = true
 }) => {
+  const { hasFeature } = useAdmin();
+  const canAccessInbox = hasFeature('whatsapp_inbox');
   const [activeTab, setActiveTab] = useState<WhatsAppSubTab>('dashboard');
-  const hasInitializedMobileTabRef = useRef(false);
 
-  // Mobile priority first: open Support Inbox chat directly on phone/small-tablet screens
+  // If Support Inbox is disabled dynamically while viewed as a sub-tab, fall back to Delivery Dashboard
   useEffect(() => {
-    if (!hasInitializedMobileTabRef.current && typeof window !== 'undefined') {
-      hasInitializedMobileTabRef.current = true;
-      if (window.innerWidth < 768) {
-        setActiveTab('inbox');
-      }
+    if (!canAccessInbox && activeTab === 'inbox') {
+      setActiveTab('dashboard');
     }
-  }, []);
+  }, [canAccessInbox, activeTab]);
 
   const handleSelectTab = (tab: WhatsAppSubTab) => {
-    hasInitializedMobileTabRef.current = true;
     setActiveTab(tab);
   };
 
@@ -97,7 +95,7 @@ export const WhatsAppPage: React.FC<{ isSectionActive?: boolean }> = ({
         />
       )}
 
-      {activeTab === 'inbox' && (
+      {canAccessInbox && activeTab === 'inbox' && (
         <WhatsAppInbox
           events={dashboard.events}
           metaTemplates={templatesState.metaTemplates}

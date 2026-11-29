@@ -8,6 +8,7 @@ import {
   BarChart3Icon
 } from '../../../../components/Icons';
 import { whatsappApi } from '../../../../services/admin/whatsappApi';
+import { useAdmin } from '../../context/AdminContext';
 import { WhatsAppSubTab } from '../types';
 
 interface WhatsAppHeaderProps {
@@ -21,9 +22,12 @@ export const WhatsAppHeader: React.FC<WhatsAppHeaderProps> = ({
   onSelectTab,
   isActive = true
 }) => {
+  const { hasFeature } = useAdmin();
+  const canAccessInbox = hasFeature('whatsapp_inbox');
   const [inboxUnreadCount, setInboxUnreadCount] = useState(0);
 
   const fetchInboxStats = async () => {
+    if (!canAccessInbox) return;
     try {
       const res = await whatsappApi.getConversationStats();
       if (res.success && res.stats) {
@@ -33,7 +37,7 @@ export const WhatsAppHeader: React.FC<WhatsAppHeaderProps> = ({
   };
 
   useEffect(() => {
-    if (!isActive) return;
+    if (!isActive || !canAccessInbox) return;
     fetchInboxStats();
     const interval = setInterval(() => {
       if (typeof document === 'undefined' || document.visibilityState === 'visible') {
@@ -56,7 +60,7 @@ export const WhatsAppHeader: React.FC<WhatsAppHeaderProps> = ({
       window.removeEventListener('whatsapp-inbox-stats-updated', onStatsEvent);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [isActive]);
+  }, [isActive, canAccessInbox]);
 
   const isCompactMobileInbox = activeTab === 'inbox';
 
@@ -82,12 +86,12 @@ export const WhatsAppHeader: React.FC<WhatsAppHeaderProps> = ({
         </div>
       </div>
 
-      {/* Tab Buttons (Support Inbox placed first on mobile for chat-first workflow) */}
+      {/* Tab Buttons */}
       <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200 overflow-x-auto scrollbar-none w-full lg:w-auto">
         <button
           type="button"
           onClick={() => onSelectTab('dashboard')}
-          className={`order-2 md:order-1 px-3 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 flex-shrink-0 justify-center min-h-[38px] ${
+          className={`px-3 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 flex-shrink-0 justify-center min-h-[38px] ${
             activeTab === 'dashboard'
               ? 'bg-rose-600 text-white shadow-xs'
               : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
@@ -96,25 +100,27 @@ export const WhatsAppHeader: React.FC<WhatsAppHeaderProps> = ({
           <ActivityIcon className="w-3.5 h-3.5" />
           <span>Dashboard</span>
         </button>
-        <button
-          type="button"
-          onClick={() => onSelectTab('inbox')}
-          className={`order-1 md:order-2 px-3.5 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 flex-shrink-0 justify-center min-h-[38px] ${
-            activeTab === 'inbox'
-              ? 'bg-rose-600 text-white shadow-xs'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-          }`}
-        >
-          <MessageCircleIcon className="w-3.5 h-3.5" />
-          <span>Support Inbox</span>
-          {inboxUnreadCount > 0 && (
-            <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black shadow-2xs ${
-              activeTab === 'inbox' ? 'bg-white text-rose-700' : 'bg-rose-600 text-white'
-            }`}>
-              {inboxUnreadCount}
-            </span>
-          )}
-        </button>
+        {canAccessInbox && (
+          <button
+            type="button"
+            onClick={() => onSelectTab('inbox')}
+            className={`px-3.5 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 flex-shrink-0 justify-center min-h-[38px] ${
+              activeTab === 'inbox'
+                ? 'bg-rose-600 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+            }`}
+          >
+            <MessageCircleIcon className="w-3.5 h-3.5" />
+            <span>Support Inbox</span>
+            {inboxUnreadCount > 0 && (
+              <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black shadow-2xs ${
+                activeTab === 'inbox' ? 'bg-white text-rose-700' : 'bg-rose-600 text-white'
+              }`}>
+                {inboxUnreadCount}
+              </span>
+            )}
+          </button>
+        )}
         <button
           type="button"
           onClick={() => onSelectTab('analytics')}
