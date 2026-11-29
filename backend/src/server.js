@@ -54,14 +54,24 @@ const startServer = async () => {
       }
     }, 3000);
 
+    let workerTick = 0;
+    let workerRunning = false;
     workerInterval = setInterval(async () => {
+      if (workerRunning) return;
+      workerRunning = true;
+      workerTick += 1;
       try {
         await communicationSchedulerService.processScheduledJobs({ batchSize: 25 });
         await runPaymentReminders();
         await paymentService.reconcilePendingFinalizations({ limit: 25 });
-        await reconcilePendingBookOrders({ limit: 30, lookbackDays: 180, scanPages: 2 });
+        // Run heavy multi-page Razorpay book reconciliation every ~3 minutes so 1-vCPU gate traffic stays snappy
+        if (workerTick % 3 === 0) {
+          await reconcilePendingBookOrders({ limit: 30, lookbackDays: 180, scanPages: 2 });
+        }
       } catch (err) {
         console.warn('[Background Worker Cron] Error processing jobs:', err.message);
+      } finally {
+        workerRunning = false;
       }
     }, 60 * 1000);
 
@@ -93,6 +103,10 @@ const startServer = async () => {
         }, 5 * 60 * 1000);
       }
     });
+
+    // Exceed typical reverse proxy (Next.js dev proxy / Nginx / DO App Platform) 60s idle timeouts to prevent ECONNRESET
+    server.keepAliveTimeout = 65 * 1000;
+    server.headersTimeout = 66 * 1000;
 
     server.on('error', (err) => {
       console.error('[Server Error]:', err.message);

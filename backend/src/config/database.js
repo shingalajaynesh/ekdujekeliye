@@ -16,8 +16,8 @@ export const connectDatabase = async () => {
     mongoose.set('autoCreate', false);
 
     const options = {
-      maxPoolSize: 10,
-      minPoolSize: 1,
+      maxPoolSize: 20,
+      minPoolSize: 2,
       serverSelectionTimeoutMS: 15000,
       socketTimeoutMS: 45000,
       family: 4

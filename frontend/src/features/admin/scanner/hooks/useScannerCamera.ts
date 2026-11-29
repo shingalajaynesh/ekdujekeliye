@@ -3,6 +3,9 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import jsQR from 'jsqr';
 import toast from 'react-hot-toast';
+import { unlockScannerAudio } from '../../../../services/scannerFeedback';
+
+const DECODE_CANVAS_SIZE = 512;
 
 interface UseScannerCameraProps {
   onQrDetected: (rawQrToken: string) => Promise<void>;
@@ -29,8 +32,18 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
   const loopTimerRef = useRef<any>(null);
   const digitalZoomRef = useRef<number>(1);
   const hardwareZoomRef = useRef<{ supported: boolean; min: number; max: number }>({ supported: false, min: 1, max: 1 });
+  const onQrDetectedRef = useRef(onQrDetected);
+  useEffect(() => {
+    onQrDetectedRef.current = onQrDetected;
+  }, [onQrDetected]);
 
-  // Dedicated offscreen 400x400 canvas for ultra-low latency (< 15ms) decoding without GC churn
+  // Web Worker offloads CPU-heavy jsQR decoding off the iOS Safari / WKWebView UI thread
+  const qrWorkerRef = useRef<Worker | null>(null);
+  const workerReqIdRef = useRef<number>(0);
+  const workerPendingRef = useRef<Map<number, (res: { text: string | null; durationMs: number }) => void>>(new Map());
+  const lastDecodeDurationMsRef = useRef<number>(20);
+
+  // Dedicated offscreen 512x512 canvas for high-density EDKL2 decoding without GC churn
   const offscreenCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const offscreenCtxRef = useRef<CanvasRenderingContext2D | null>(null);
   const isFrameBusyRef = useRef<boolean>(false);
@@ -81,7 +94,6 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
     if (video.srcObject !== stream) {
       inspectTrackCapabilities(stream);
       video.srcObject = stream;
-      video.srcObject = stream;
       video.setAttribute('playsinline', 'true');
       video.setAttribute('muted', 'true');
       video.setAttribute('autoplay', 'true');
@@ -98,8 +110,10 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
     }
   }, [inspectTrackCapabilities]);
 
-  // Initialize BarcodeDetector & offscreen canvas buffer
+  // Initialize BarcodeDetector, Web Worker QR decoder, audio unlock, & offscreen canvas buffer
   useEffect(() => {
+    unlockScannerAudio();
+
     if (typeof window !== 'undefined' && 'BarcodeDetector' in window) {
       try {
         barcodeDetectorRef.current = new (window as any).BarcodeDetector({ formats: ['qr_code'] });
@@ -108,10 +122,35 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
       }
     }
 
+    if (typeof Worker !== 'undefined') {
+      try {
+        const worker = new Worker(new URL('../utils/qrWorker.ts', import.meta.url));
+        worker.onmessage = (ev: MessageEvent<{ id: number; text: string | null; durationMs?: number }>) => {
+          const { id, text, durationMs = 20 } = ev.data || {};
+          const resolver = workerPendingRef.current.get(id);
+          if (resolver) {
+            workerPendingRef.current.delete(id);
+            resolver({ text: text || null, durationMs });
+          }
+        };
+        worker.onerror = () => {
+          // Clear any waiting decode promises so frame loop cleanly falls back to sync decode
+          for (const [, resolver] of workerPendingRef.current.entries()) {
+            resolver({ text: null, durationMs: 25 });
+          }
+          workerPendingRef.current.clear();
+          qrWorkerRef.current = null;
+        };
+        qrWorkerRef.current = worker;
+      } catch {
+        qrWorkerRef.current = null;
+      }
+    }
+
     if (typeof document !== 'undefined') {
       const offCanvas = document.createElement('canvas');
-      offCanvas.width = 400;
-      offCanvas.height = 400;
+      offCanvas.width = DECODE_CANVAS_SIZE;
+      offCanvas.height = DECODE_CANVAS_SIZE;
       offscreenCanvasRef.current = offCanvas;
       offscreenCtxRef.current = offCanvas.getContext('2d', { willReadFrequently: true });
     }
@@ -123,15 +162,22 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
     return () => {
       clearTimeout(startTimer);
       stopCamera();
+      if (qrWorkerRef.current) {
+        try {
+          qrWorkerRef.current.terminate();
+        } catch (_) {}
+        qrWorkerRef.current = null;
+      }
+      workerPendingRef.current.clear();
     };
   }, []);
 
-  // Watch for videoRef mounting (e.g. after guard logs in) to attach existing stream immediately
+  // Re-attach existing stream if videoRef mounts late (e.g. after guard station login)
   useEffect(() => {
-    if (streamRef.current && videoRef.current) {
+    if (streamRef.current && videoRef.current && videoRef.current.srcObject !== streamRef.current) {
       bindStreamToVideo(streamRef.current);
     }
-  });
+  }, [cameraActive, bindStreamToVideo]);
 
   const stopCamera = useCallback(() => {
     if (loopTimerRef.current) {
@@ -174,6 +220,15 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
         video: {
           facingMode: { ideal: facingMode },
           width: { ideal: 1280, min: 640 },
+          height: { ideal: 720, min: 480 },
+          frameRate: { ideal: 30, max: 30 }
+        },
+        audio: false
+      },
+      {
+        video: {
+          facingMode: { ideal: facingMode },
+          width: { ideal: 1280, min: 640 },
           height: { ideal: 720, min: 480 }
         },
         audio: false
@@ -208,6 +263,15 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
     try {
       streamRef.current = stream;
       inspectTrackCapabilities(stream);
+
+      // Gently prefer continuous autofocus when camera track supports it (helps iPhone Pro & Android close-up QR lock)
+      try {
+        const videoTrack = stream.getVideoTracks()[0];
+        const caps = videoTrack?.getCapabilities ? (videoTrack.getCapabilities() as any) : null;
+        if (videoTrack && Array.isArray(caps?.focusMode) && caps.focusMode.includes('continuous')) {
+          await (videoTrack as any).applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+        }
+      } catch (_) {}
 
       if (videoRef.current) {
         bindStreamToVideo(stream);
@@ -325,23 +389,69 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
     lastScannedTokenRef.current = { token: cleanToken, timestamp: now };
     setIsScanningCooldown(true);
 
-    onQrDetected(cleanToken).finally(() => {
+    Promise.resolve(onQrDetectedRef.current(cleanToken)).finally(() => {
       // Brief 200ms release so holding next attendee QR scans immediately while prior result card stays visible
       setTimeout(() => {
         isProcessingRef.current = false;
         setIsScanningCooldown(false);
       }, 200);
     });
-  }, [onQrDetected]);
+  }, []);
 
-  // Lightning-fast dual-engine auto-capture loop (< 150ms capture latency)
+  const decodeFrameWithWorker = useCallback(
+    (
+      imageData: ImageData,
+      inversionAttempts: 'dontInvert' | 'onlyInvert' | 'attemptBoth'
+    ): Promise<{ text: string | null; durationMs: number }> => {
+      const worker = qrWorkerRef.current;
+      if (!worker) {
+        const started = performance.now();
+        const code = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts });
+        return Promise.resolve({
+          text: code?.data ? code.data.trim() : null,
+          durationMs: Math.round(performance.now() - started)
+        });
+      }
+
+      const id = ++workerReqIdRef.current;
+      return new Promise((resolve) => {
+        const fallbackTimer = setTimeout(() => {
+          if (workerPendingRef.current.has(id)) {
+            workerPendingRef.current.delete(id);
+            resolve({ text: null, durationMs: 35 });
+          }
+        }, 400);
+
+        workerPendingRef.current.set(id, (res) => {
+          clearTimeout(fallbackTimer);
+          resolve(res);
+        });
+
+        try {
+          const buffer = imageData.data.buffer;
+          worker.postMessage(
+            { id, buffer, width: imageData.width, height: imageData.height, inversionAttempts },
+            [buffer]
+          );
+        } catch {
+          clearTimeout(fallbackTimer);
+          workerPendingRef.current.delete(id);
+          resolve({ text: null, durationMs: 25 });
+        }
+      });
+    },
+    []
+  );
+
+  // Off-thread Web Worker + native BarcodeDetector auto-capture loop (zero UI jank on iPhone Safari)
   const scanCurrentFrame = useCallback(async () => {
     if (
       !videoRef.current ||
       !cameraActive ||
       isProcessingRef.current ||
       isFrameBusyRef.current ||
-      isBlocked
+      isBlocked ||
+      (typeof document !== 'undefined' && document.visibilityState === 'hidden')
     ) {
       return;
     }
@@ -360,22 +470,23 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
 
       const drawCropToCanvas = (useTightCenterCrop: boolean) => {
         if (!canvas || !ctx) return false;
-        const centerScale = useTightCenterCrop ? 0.82 : 1;
+        const targetSize = canvas.width || DECODE_CANVAS_SIZE;
+        const centerScale = useTightCenterCrop ? 0.78 : 1;
         if (dz > 1.01 || useTightCenterCrop) {
           const baseW = useTightCenterCrop ? Math.min(vw, vh) : vw;
           const baseH = useTightCenterCrop ? Math.min(vw, vh) : vh;
-          const cropW = Math.max(120, Math.floor((baseW * centerScale) / dz));
-          const cropH = Math.max(120, Math.floor((baseH * centerScale) / dz));
+          const cropW = Math.max(140, Math.floor((baseW * centerScale) / dz));
+          const cropH = Math.max(140, Math.floor((baseH * centerScale) / dz));
           const sx = Math.max(0, Math.floor((vw - cropW) / 2));
           const sy = Math.max(0, Math.floor((vh - cropH) / 2));
-          ctx.drawImage(video, sx, sy, cropW, cropH, 0, 0, 400, 400);
+          ctx.drawImage(video, sx, sy, cropW, cropH, 0, 0, targetSize, targetSize);
         } else {
-          ctx.drawImage(video, 0, 0, vw, vh, 0, 0, 400, 400);
+          ctx.drawImage(video, 0, 0, vw, vh, 0, 0, targetSize, targetSize);
         }
         return true;
       };
 
-      // 1. Hardware-Accelerated Native BarcodeDetector (< 10ms execution)
+      // 1. Hardware-Accelerated Native BarcodeDetector (< 10ms execution on Android/Chrome)
       if (barcodeDetectorRef.current) {
         try {
           const detectorTarget = dz > 1.05 && drawCropToCanvas(false) && canvas ? canvas : video;
@@ -387,44 +498,45 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
               return;
             }
           }
-          // Skip heavy CPU jsQR on 3 out of 4 ticks when hardware BarcodeDetector is active
-          if (tick % 4 !== 0) {
+          // Skip Worker jsQR on 5 out of 6 ticks when hardware BarcodeDetector is active
+          if (tick % 6 !== 0) {
             return;
           }
         } catch (_) {}
       }
 
-      // 2. High-Clarity jsQR fallback on optimized 400x400 canvas (< 15ms execution)
+      // 2. Non-blocking Web Worker jsQR decoding on 512x512 canvas (smooth UI on iPhone 13 Pro Max / iOS Safari)
       if (!canvas || !ctx) return;
 
-      // Frame alternation: Even ticks check zoomed frame; Odd ticks check extra-tight center crop
+      // Frame alternation: Even ticks scan full frame; Odd ticks scan tight center crop for dense EDKL2 QR codes
       drawCropToCanvas(tick % 2 !== 0);
 
-      const imageData = ctx.getImageData(0, 0, 400, 400);
-      // Use fast single-pass decoding most ticks; run inverted pass every 4th tick for dark-mode passes
-      const code = jsQR(imageData.data, 400, 400, {
-        inversionAttempts: tick % 4 === 0 ? 'attemptBoth' : 'dontInvert'
-      });
+      const targetSize = canvas.width || DECODE_CANVAS_SIZE;
+      const imageData = ctx.getImageData(0, 0, targetSize, targetSize);
+      const inversionMode = tick % 8 === 0 ? 'attemptBoth' : 'dontInvert';
+      const decoded = await decodeFrameWithWorker(imageData, inversionMode);
+      lastDecodeDurationMsRef.current = decoded.durationMs;
 
-      if (code && code.data && code.data.trim()) {
-        triggerScan(code.data.trim());
+      if (decoded.text) {
+        triggerScan(decoded.text);
       }
     } catch (_) {
     } finally {
       isFrameBusyRef.current = false;
     }
-  }, [cameraActive, isBlocked, triggerScan]);
+  }, [cameraActive, isBlocked, triggerScan, decodeFrameWithWorker]);
 
   useEffect(() => {
     let isCancelled = false;
 
     const runLoop = async () => {
       if (isCancelled) return;
-      if (cameraActive && !isBlocked && !isScanningCooldown) {
+      if (cameraActive && !isBlocked && !isProcessingRef.current) {
         await scanCurrentFrame();
       }
       if (!isCancelled) {
-        const loopDelayMs = barcodeDetectorRef.current ? 55 : 85;
+        const adaptiveIosDelay = Math.max(85, Math.min(180, lastDecodeDurationMsRef.current * 2 + 55));
+        const loopDelayMs = barcodeDetectorRef.current ? 60 : adaptiveIosDelay;
         loopTimerRef.current = setTimeout(runLoop, loopDelayMs);
       }
     };
@@ -440,7 +552,7 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
         loopTimerRef.current = null;
       }
     };
-  }, [cameraActive, isBlocked, isScanningCooldown, scanCurrentFrame]);
+  }, [cameraActive, isBlocked, scanCurrentFrame]);
 
   // Handle uploaded QR image file
   const handleImageFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {

@@ -17,7 +17,7 @@ import {
 import { canUseOfflineCrypto, computeSha256Hex } from '../../../../services/offlineCrypto';
 import { ServerGateStats } from '../types';
 import { formatToDDMMYYYY } from '../../../../utils/dateFormat';
-import { getScannerAuthHeader, isSlowMobileConnection } from '../utils/scannerAuth';
+import { getScannerAuthHeader, isSlowMobileConnection, recordNetworkLatency } from '../utils/scannerAuth';
 
 export function useScannerStats(
   activeEventId: string,
@@ -83,6 +83,7 @@ export function useScannerStats(
 
   const statsAbortRef = useRef<AbortController | null>(null);
   const autoPrepAttemptedRef = useRef<Set<string>>(new Set());
+  const lastAutoPrepAtRef = useRef<number>(0);
   const prevPresentCountRef = useRef<number | null>(null);
   const [presentDropVersion, setPresentDropVersion] = useState<number>(0);
 
@@ -97,12 +98,14 @@ export function useScannerStats(
     }
     const controller = new AbortController();
     statsAbortRef.current = controller;
+    const startedAt = performance.now();
 
     try {
       const res = await fetch(`${API_BASE_URL}/api/admin/scanner/stats?eventId=${encodeURIComponent(activeEventId)}`, {
         headers: { Authorization: authHeader },
         signal: controller.signal
       });
+      recordNetworkLatency(performance.now() - startedAt, !res.ok && res.status >= 500);
       if (res.ok) {
         const data: ServerGateStats = await res.json();
         setServerStats(data);
@@ -131,7 +134,11 @@ export function useScannerStats(
           }
         }
       }
-    } catch (_) {}
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') {
+        recordNetworkLatency(2500, true);
+      }
+    }
   }, [isOnline, activeEventId, isAuthenticated, refreshLocalStats]);
 
   // Listen for same-browser scanner reset events dispatched from Krishna Super Admin
@@ -153,7 +160,9 @@ export function useScannerStats(
   useEffect(() => {
     fetchServerStats();
 
-    const intervalMs = isSlowMobileConnection() ? 25000 : 12000;
+    const baseInterval = isSlowMobileConnection() ? 24000 : 12000;
+    const jitterMs = Math.floor(Math.random() * 2500);
+    const intervalMs = baseInterval + jitterMs;
     const interval = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
         fetchServerStats();
@@ -245,14 +254,18 @@ export function useScannerStats(
         serverStats.qrKeyFingerprint !== cachedKeyFingerprint
       );
       const cachedRosterCount = existing?.roster ? Object.keys(existing.roster).length : 0;
-      const rosterChanged = Boolean(
+      const rosterGrew = Boolean(
         typeof serverStats?.totalConfirmed === 'number' &&
-        serverStats.totalConfirmed !== cachedRosterCount
+        serverStats.totalConfirmed > cachedRosterCount
       );
-      const attemptKey = `${activeEventId}:${serverStats?.qrKeyFingerprint || 'init'}:${serverStats?.totalConfirmed ?? 0}:d${presentDropVersion}`;
+      const rosterMissing = cachedRosterCount === 0 && (serverStats?.totalConfirmed ?? 0) > 0;
+      const autoPrepCooldownElapsed = Date.now() - lastAutoPrepAtRef.current >= 5 * 60 * 1000;
+      const shouldRefreshForRosterGrowth = rosterMissing || (rosterGrew && autoPrepCooldownElapsed);
+      const attemptKey = `${activeEventId}:${serverStats?.qrKeyFingerprint || 'init'}:c${rosterGrew ? serverStats?.totalConfirmed : cachedRosterCount}:d${presentDropVersion}`;
 
-      if ((!isFresh || serverKeyRotated || rosterChanged || presentDropVersion > 0) && !autoPrepAttemptedRef.current.has(attemptKey)) {
+      if ((!isFresh || serverKeyRotated || shouldRefreshForRosterGrowth || presentDropVersion > 0) && !autoPrepAttemptedRef.current.has(attemptKey)) {
         autoPrepAttemptedRef.current.add(attemptKey);
+        lastAutoPrepAtRef.current = Date.now();
         await handlePrepareOffline(true);
       }
     }, 400);

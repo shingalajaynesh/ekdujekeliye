@@ -122,7 +122,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           {/* Logo Brand & Mobile Close Button */}
           <div className="flex items-center justify-between pb-1 border-b border-slate-100 lg:border-none">
             <div className="flex items-center gap-3 min-w-0">
-              <Image src="/logo.png" alt="Logo" width={140} height={36} style={{ width: 'auto' }} className="h-8 sm:h-9 w-auto object-contain flex-shrink-0" />
+              <Image src="/logo.png" alt="Logo" width={36} height={36} className="h-8 w-8 sm:h-9 sm:w-9 object-contain flex-shrink-0" />
               <div className="min-w-0">
                 <h2 className="font-extrabold text-slate-900 text-sm tracking-tight truncate">
                   {isSuperAdmin ? 'EDKL EventOS' : 'Ek Duje Ke Liye'}

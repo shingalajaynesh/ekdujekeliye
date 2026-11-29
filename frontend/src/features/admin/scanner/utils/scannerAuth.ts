@@ -43,7 +43,32 @@ export function getScannerAuthHeader(preferGaruda = false): string {
   return token.startsWith('Bearer ') ? token : `Bearer ${token}`;
 }
 
+let slowNetworkUntilMs = 0;
+let consecutiveSlowSamples = 0;
+
+/**
+ * Empirically track network RTT/failures so iOS Safari (which lacks navigator.connection)
+ * can still switch to low-bandwidth polling and instant offline-first gate mode cleanly.
+ */
+export function recordNetworkLatency(durationMs: number, failed = false): void {
+  const now = Date.now();
+  if (failed || durationMs >= 1300) {
+    consecutiveSlowSamples += 1;
+    if (failed || consecutiveSlowSamples >= 2 || durationMs >= 2000) {
+      slowNetworkUntilMs = now + 45 * 1000;
+    }
+  } else if (durationMs > 0 && durationMs <= 650) {
+    consecutiveSlowSamples = 0;
+    slowNetworkUntilMs = 0;
+  }
+}
+
+export function isNetworkDegraded(): boolean {
+  return Date.now() < slowNetworkUntilMs;
+}
+
 export function isSlowMobileConnection(): boolean {
+  if (isNetworkDegraded()) return true;
   if (typeof navigator === 'undefined') return false;
   const conn = (navigator as any).connection || (navigator as any).mozConnection || (navigator as any).webkitConnection;
   if (!conn) return false;

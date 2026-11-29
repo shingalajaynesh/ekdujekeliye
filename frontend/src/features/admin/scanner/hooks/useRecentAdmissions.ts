@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { API_BASE_URL } from '../../../../config';
 import { ScanDisplayResult, ServerGateStats } from '../types';
-import { getScannerAuthHeader } from '../utils/scannerAuth';
+import { getScannerAuthHeader, isSlowMobileConnection } from '../utils/scannerAuth';
 
 interface UseRecentAdmissionsProps {
   activeEventId: string;
@@ -58,6 +58,7 @@ export function useRecentAdmissions({
 }: UseRecentAdmissionsProps) {
   const storageKey = buildStorageKey(activeEventId, stationNumber);
   const [recentScans, setRecentScans] = useState<ScanDisplayResult[]>(() => readStoredAdmissions(storageKey));
+  const lastFeedSyncAtRef = useRef<number>(0);
 
   // Reload scoped storage when event or station changes
   useEffect(() => {
@@ -87,9 +88,14 @@ export function useRecentAdmissions({
     }
   }, [isOnline, serverStats, pendingCount, recentScans.length, clearRecent]);
 
-  // Reconcile recent gate admissions with authoritative server feed
+  // Reconcile recent gate admissions with authoritative server feed (throttled under multi-device congestion)
   const syncFromFeed = useCallback(async () => {
     if (!isOnline || !activeEventId || !isAuthenticated) return;
+    const minIntervalMs = isSlowMobileConnection() ? 15000 : 4000;
+    const now = Date.now();
+    if (now - lastFeedSyncAtRef.current < minIntervalMs) return;
+    lastFeedSyncAtRef.current = now;
+
     const authHeader = getScannerAuthHeader();
     if (!authHeader) return;
 

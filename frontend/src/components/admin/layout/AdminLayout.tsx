@@ -43,7 +43,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
         {/* Mobile & Tablet Sticky Top Header */}
         <header className="lg:hidden bg-white border-b border-slate-200 px-4 py-2.5 flex justify-between items-center z-30 sticky top-0 shadow-xs">
           <div className="flex items-center gap-2.5 min-w-0">
-            <Image src="/logo.png" alt="Logo" width={120} height={28} style={{ width: 'auto' }} className="h-7 w-auto object-contain flex-shrink-0" />
+            <Image src="/logo.png" alt="Logo" width={28} height={28} className="h-7 w-7 object-contain flex-shrink-0" />
             <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
               <span className="font-extrabold text-slate-900 text-xs tracking-tight block truncate">
                 {isSuperAdmin ? 'EDKL EventOS' : 'Ek Duje Ke Liye'}

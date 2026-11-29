@@ -287,9 +287,22 @@ function resolveScannerCouplePhoto(reg) {
   }
 }
 
-// In-Memory Real-Time Attendance Stats Cache (5s TTL)
+// In-Memory Real-Time Attendance Stats Cache (5s TTL) + Dashboard Invalidation Debounce
 const liveAttendanceStatsCache = new Map();
 const STATS_CACHE_TTL_MS = 5 * 1000;
+const DASHBOARD_INVALIDATE_MIN_INTERVAL_MS = 5 * 1000;
+let lastDashboardInvalidatedAt = 0;
+
+// Short-TTL coalescing caches for 5-10 concurrent gate scanners on 1-vCPU droplets
+const prepareBundleCache = new Map(); // eventId -> { payload, etag, expiry }
+const prepareInFlightMap = new Map(); // eventId -> Promise<{ payload, etag }>
+const PREPARE_CACHE_TTL_MS = 10 * 1000;
+
+const deltasResponseCache = new Map(); // key -> { data, expiry }
+const DELTAS_CACHE_TTL_MS = 2 * 1000;
+
+const feedResponseCache = new Map(); // key -> { data, etag, expiry }
+const FEED_CACHE_TTL_MS = 2500;
 
 export function recordLiveCheckIn(eventId) {
   const cached = liveAttendanceStatsCache.get(eventId);
@@ -297,20 +310,39 @@ export function recordLiveCheckIn(eventId) {
     cached.data.presentCount = (cached.data.presentCount || 0) + 1;
     cached.data.remaining = Math.max(0, (cached.data.totalConfirmed || 0) - cached.data.presentCount);
     cached.data.refreshedAt = new Date().toISOString();
+    cached.expiry = Date.now() + STATS_CACHE_TTL_MS;
     return cached.data;
   }
   return null;
 }
 
-export function invalidateLiveAttendanceStatsCache(eventId) {
+export function invalidateLiveAttendanceStatsCache(eventId, { forceDashboard = false } = {}) {
   if (eventId) {
     liveAttendanceStatsCache.delete(eventId);
   } else {
     liveAttendanceStatsCache.clear();
   }
-  try {
-    invalidateDashboardCache();
-  } catch (_) { }
+  feedResponseCache.clear();
+  const now = Date.now();
+  if (forceDashboard || now - lastDashboardInvalidatedAt >= DASHBOARD_INVALIDATE_MIN_INTERVAL_MS) {
+    lastDashboardInvalidatedAt = now;
+    try {
+      invalidateDashboardCache();
+    } catch (_) {}
+  }
+}
+
+function invalidateScannerEndpointCaches(eventId = null) {
+  if (eventId) {
+    prepareBundleCache.delete(eventId);
+    for (const key of deltasResponseCache.keys()) {
+      if (key.startsWith(`${eventId}:`)) deltasResponseCache.delete(key);
+    }
+  } else {
+    prepareBundleCache.clear();
+    deltasResponseCache.clear();
+  }
+  feedResponseCache.clear();
 }
 
 /**
@@ -932,8 +964,19 @@ export async function handleOnlineScan(req, res) {
     const coupleName = reg ? `${reg.husbandName || ''} & ${reg.wifeName || ''} ${reg.surname || ''}`.trim() : 'Verified Attendee';
     const couplePhoto = resolveScannerCouplePhoto(reg);
 
-    invalidateLiveAttendanceStatsCache(canonicalEventId);
+    // Keep cached stats warm on sequential/concurrent scans (saves 6 Mongo count/distinct queries per scan)
     let liveStats = recordLiveCheckIn(canonicalEventId);
+    feedResponseCache.clear();
+    for (const key of deltasResponseCache.keys()) {
+      if (key.startsWith(`${canonicalEventId}:`)) deltasResponseCache.delete(key);
+    }
+    const nowMs = Date.now();
+    if (nowMs - lastDashboardInvalidatedAt >= DASHBOARD_INVALIDATE_MIN_INTERVAL_MS) {
+      lastDashboardInvalidatedAt = nowMs;
+      try {
+        invalidateDashboardCache();
+      } catch (_) {}
+    }
     if (!liveStats) {
       liveStats = await getEventLiveAttendanceStats(canonicalEventId);
     }
@@ -982,93 +1025,129 @@ export async function prepareOfflineEvent(req, res) {
       return res.status(404).json({ error: 'Event not found.' });
     }
 
-    const pubKey = qrPassService.getPublicKeyInfo();
+    const cacheKey = event.id || eventId;
+    const buildPreparedBundle = async () => {
+      const pubKey = qrPassService.getPublicKeyInfo();
 
-    const validOfflineEventIds = Array.from(new Set([
-      eventId,
-      event.id,
-      event.slug,
-      event.date,
-      ...getDateVariants(event.date)
-    ].filter(Boolean)));
+      const validOfflineEventIds = Array.from(new Set([
+        eventId,
+        event.id,
+        event.slug,
+        event.date,
+        ...getDateVariants(event.date)
+      ].filter(Boolean)));
 
-    // Auto-Heal: Ensure all approved registrations for this event have an active Pass before caching roster
-    try {
-      const approvedWithoutPass = await findRegistrationsByQuery({
-        programId: { $in: validOfflineEventIds },
-        status: 'approved',
-        isDeleted: { $ne: true }
-      }, eventId, '_id inquiryId programId');
+      // Auto-Heal: Ensure all approved registrations for this event have an active Pass before caching roster
+      try {
+        const approvedWithoutPass = await findRegistrationsByQuery({
+          programId: { $in: validOfflineEventIds },
+          status: 'approved',
+          isDeleted: { $ne: true }
+        }, eventId, '_id inquiryId programId');
 
-      const existingPassRegIds = new Set(
-        (await Pass.find({ eventId: { $in: validOfflineEventIds } }).select('registrationId').lean())
-          .map(p => String(p.registrationId))
-      );
+        const existingPassRegIds = new Set(
+          (await Pass.find({ eventId: { $in: validOfflineEventIds } }).select('registrationId').lean())
+            .map(p => String(p.registrationId))
+        );
 
-      const missingPassRegs = approvedWithoutPass.filter(r => !existingPassRegIds.has(String(r._id)));
-      for (const reg of missingPassRegs) {
-        await qrPassService.ensurePass(reg, event);
+        const missingPassRegs = approvedWithoutPass.filter(r => !existingPassRegIds.has(String(r._id)));
+        for (const reg of missingPassRegs) {
+          await qrPassService.ensurePass(reg, event);
+        }
+      } catch (healErr) {
+        console.warn('[prepareOfflineRoster] Auto-heal notice:', healErr.message);
       }
-    } catch (healErr) {
-      console.warn('[prepareOfflineRoster] Auto-heal notice:', healErr.message);
-    }
 
-    // Fetch compact revocation list and already-admitted passes for this event
-    const [revokedPasses, admittedPasses] = await Promise.all([
-      Pass.find({ eventId: { $in: validOfflineEventIds }, status: 'REVOKED' }).select('passId version').lean(),
-      Pass.find({ eventId: { $in: validOfflineEventIds }, status: 'ACTIVE', firstScannedAt: { $ne: null } }).select('passId').lean()
-    ]);
+      // Fast fingerprint pre-check: if a cached bundle < 45s matches exact counts & key, skip full populate & SHA-256 rebuild
+      const cachedBundle = prepareBundleCache.get(cacheKey);
+      const [activeCount, revokedCount, admittedCount] = await Promise.all([
+        Pass.countDocuments({ eventId: { $in: validOfflineEventIds }, status: 'ACTIVE' }),
+        Pass.countDocuments({ eventId: { $in: validOfflineEventIds }, status: 'REVOKED' }),
+        Pass.countDocuments({ eventId: { $in: validOfflineEventIds }, status: 'ACTIVE', firstScannedAt: { $ne: null } })
+      ]);
+      const bundleSignature = `${cacheKey}:${activeCount}:${revokedCount}:${admittedCount}:${pubKey?.keyId || 'k'}`;
+      if (cachedBundle && Date.now() < cachedBundle.expiry && cachedBundle.signature === bundleSignature) {
+        return cachedBundle;
+      }
 
-    // Fetch active passes with lightweight attendee roster and one-way SHA-256 token digests for offline verification
-    const activePasses = await Pass.find({ eventId: { $in: validOfflineEventIds }, status: 'ACTIVE' })
-      .select('passId inquiryId registrationId qrToken')
-      .populate({
-        path: 'registrationId',
-        select: 'husbandName wifeName surname couplePhoto isVip vipCategory freeSeatType tags zoneId zoneName gate phoneNumber r2Media mediaProvider'
-      })
-      .lean();
+      // Fetch compact revocation list and already-admitted passes for this event
+      const [revokedPasses, admittedPasses] = await Promise.all([
+        Pass.find({ eventId: { $in: validOfflineEventIds }, status: 'REVOKED' }).select('passId version').lean(),
+        Pass.find({ eventId: { $in: validOfflineEventIds }, status: 'ACTIVE', firstScannedAt: { $ne: null } }).select('passId').lean()
+      ]);
 
-    const roster = {};
-    for (const p of activePasses) {
-      const reg = p.registrationId;
-      const tierCode = extractTierCode(reg, p, p.inquiryId, event);
-      const resolvedGate = resolveAssignedGateForTier(tierCode, reg?.gate, event, reg?.zoneId, reg?.zoneName) || null;
-      const tokenHash = p.qrToken
-        ? crypto.createHash('sha256').update(String(p.qrToken).trim()).digest('hex')
-        : null;
-      roster[p.passId] = {
-        passId: p.passId,
-        inquiryId: p.inquiryId,
-        tokenHash,
-        coupleName: reg ? `${reg.husbandName || ''} & ${reg.wifeName || ''} ${reg.surname || ''}`.trim() : 'Registered Couple',
-        couplePhoto: resolveScannerCouplePhoto(reg),
-        isVip: Boolean(reg?.isVip),
-        vipCategory: reg?.vipCategory || (reg?.tags?.includes('INFLUENCER') ? 'INFLUENCER' : null),
-        freeSeatType: reg?.freeSeatType || null,
-        tags: reg?.tags || [],
-        zoneId: reg?.zoneId || null,
-        zoneName: reg?.zoneName || null,
-        tierCode: tierCode || null,
-        gate: resolvedGate,
-        phoneNumber: reg?.phoneNumber || ''
+      // Fetch active passes with lightweight attendee roster and one-way SHA-256 token digests for offline verification
+      const activePasses = await Pass.find({ eventId: { $in: validOfflineEventIds }, status: 'ACTIVE' })
+        .select('passId inquiryId registrationId qrToken')
+        .populate({
+          path: 'registrationId',
+          select: 'husbandName wifeName surname couplePhoto isVip vipCategory freeSeatType tags zoneId zoneName gate phoneNumber r2Media mediaProvider'
+        })
+        .lean();
+
+      const roster = {};
+      for (const p of activePasses) {
+        const reg = p.registrationId;
+        const tierCode = extractTierCode(reg, p, p.inquiryId, event);
+        const resolvedGate = resolveAssignedGateForTier(tierCode, reg?.gate, event, reg?.zoneId, reg?.zoneName) || null;
+        const tokenHash = p.qrToken
+          ? crypto.createHash('sha256').update(String(p.qrToken).trim()).digest('hex')
+          : null;
+        roster[p.passId] = {
+          passId: p.passId,
+          inquiryId: p.inquiryId,
+          tokenHash,
+          coupleName: reg ? `${reg.husbandName || ''} & ${reg.wifeName || ''} ${reg.surname || ''}`.trim() : 'Registered Couple',
+          couplePhoto: resolveScannerCouplePhoto(reg),
+          isVip: Boolean(reg?.isVip),
+          vipCategory: reg?.vipCategory || (reg?.tags?.includes('INFLUENCER') ? 'INFLUENCER' : null),
+          freeSeatType: reg?.freeSeatType || null,
+          tags: reg?.tags || [],
+          zoneId: reg?.zoneId || null,
+          zoneName: reg?.zoneName || null,
+          tierCode: tierCode || null,
+          gate: resolvedGate,
+          phoneNumber: reg?.phoneNumber || ''
+        };
+      }
+
+      const payload = {
+        success: true,
+        eventId: event.id,
+        validEventIds: validOfflineEventIds,
+        eventName: event.name,
+        eventDate: event.date,
+        eventTime: event.time || '8:30 PM',
+        venue: event.venue || '',
+        eventConfig: buildScannerEventConfig(event),
+        publicKey: pubKey,
+        revokedPassIds: revokedPasses.map(p => p.passId),
+        admittedPassIds: admittedPasses.map(p => p.passId),
+        roster,
+        cachedAt: new Date().toISOString()
       };
+      const entry = {
+        signature: bundleSignature,
+        etag: `W/"prep-${bundleSignature}"`,
+        payload,
+        expiry: Date.now() + 45 * 1000
+      };
+      prepareBundleCache.set(cacheKey, entry);
+      return entry;
+    };
+
+    let bundlePromise = prepareInFlightMap.get(cacheKey);
+    if (!bundlePromise) {
+      bundlePromise = buildPreparedBundle().finally(() => {
+        prepareInFlightMap.delete(cacheKey);
+      });
+      prepareInFlightMap.set(cacheKey, bundlePromise);
     }
 
-    return res.json({
-      success: true,
-      eventId: event.id,
-      validEventIds: validOfflineEventIds,
-      eventName: event.name,
-      eventDate: event.date,
-      eventTime: event.time || '8:30 PM',
-      venue: event.venue || '',
-      eventConfig: buildScannerEventConfig(event),
-      publicKey: pubKey,
-      revokedPassIds: revokedPasses.map(p => p.passId),
-      admittedPassIds: admittedPasses.map(p => p.passId),
-      roster,
-      cachedAt: new Date().toISOString()
-    });
+    const resultEntry = await bundlePromise;
+    res.set('ETag', resultEntry.etag);
+    res.set('Cache-Control', 'private, max-age=10');
+    return res.json(resultEntry.payload);
   } catch (err) {
     console.error('[Scanner Controller] Prepare offline error:', err);
     return res.status(500).json({ error: 'Failed to prepare offline event cache.' });
@@ -1344,7 +1423,8 @@ export async function handleOfflineSync(req, res) {
       }
     }
 
-    invalidateLiveAttendanceStatsCache(canonicalEventId);
+    invalidateLiveAttendanceStatsCache(canonicalEventId, { forceDashboard: true });
+    invalidateScannerEndpointCaches(canonicalEventId);
     const liveStats = await getEventLiveAttendanceStats(canonicalEventId);
 
     return res.json({
@@ -1770,8 +1850,19 @@ export async function handleManualAttendance(req, res) {
       receivedAtServer: new Date()
     });
 
-    invalidateLiveAttendanceStatsCache(canonicalEventId);
+    // Keep cached stats warm on sequential/concurrent scans (saves 6 Mongo count/distinct queries per scan)
     let liveStats = recordLiveCheckIn(canonicalEventId);
+    feedResponseCache.clear();
+    for (const key of deltasResponseCache.keys()) {
+      if (key.startsWith(`${canonicalEventId}:`)) deltasResponseCache.delete(key);
+    }
+    const nowMs = Date.now();
+    if (nowMs - lastDashboardInvalidatedAt >= DASHBOARD_INVALIDATE_MIN_INTERVAL_MS) {
+      lastDashboardInvalidatedAt = nowMs;
+      try {
+        invalidateDashboardCache();
+      } catch (_) {}
+    }
     if (!liveStats) {
       liveStats = await getEventLiveAttendanceStats(canonicalEventId);
     }
@@ -1953,8 +2044,9 @@ export async function handleResetScannerAttendance(req, res) {
       { $set: { lastScannerResetAt: resetAt } }
     );
 
-    // 4. Invalidate Cache (Stats + Event Slug Cache)
-    invalidateLiveAttendanceStatsCache();
+    // 4. Invalidate Cache (Stats, Prepare/Deltas/Feed, + Event Slug Cache)
+    invalidateLiveAttendanceStatsCache(undefined, { forceDashboard: true });
+    invalidateScannerEndpointCaches();
     eventService.invalidateCache();
 
     const stats = await getEventLiveAttendanceStats(eventId);
@@ -1987,22 +2079,52 @@ export async function getAdmittedPassDeltas(req, res) {
     }
 
     const event = await eventService.getEventBySlug(eventId);
+    const canonicalEventId = event?.id || eventId;
     const validEventIds = Array.from(new Set([
       eventId,
-      event?.id,
+      canonicalEventId,
       event?.slug,
       event?.date
     ].filter(Boolean)));
 
     const sinceDate = since ? new Date(isNaN(Number(since)) ? since : Number(since)) : new Date(Date.now() - 60 * 1000);
+    const windowCacheKey = `${canonicalEventId}:recent`;
+    const now = Date.now();
+    const tenMinAgoMs = now - 10 * 60 * 1000;
 
-    const admittedPasses = await Pass.find({
-      eventId: { $in: validEventIds },
-      lastScannedAt: { $gt: sinceDate },
-      firstScannedAt: { $ne: null }
-    })
-      .select('passId inquiryId lastScannedAt firstScannedBy')
-      .lean();
+    let admittedPasses = [];
+    const cachedWindow = deltasResponseCache.get(windowCacheKey);
+    if (sinceDate.getTime() >= tenMinAgoMs && cachedWindow && now < cachedWindow.expiry) {
+      admittedPasses = cachedWindow.data.filter(
+        (p) => p.lastScannedAt && new Date(p.lastScannedAt).getTime() > sinceDate.getTime()
+      );
+    } else if (sinceDate.getTime() >= tenMinAgoMs) {
+      const windowDocs = await Pass.find({
+        eventId: { $in: validEventIds },
+        lastScannedAt: { $gt: new Date(tenMinAgoMs) },
+        firstScannedAt: { $ne: null }
+      })
+        .select('passId inquiryId lastScannedAt firstScannedBy')
+        .sort({ lastScannedAt: -1 })
+        .limit(1000)
+        .lean();
+      deltasResponseCache.set(windowCacheKey, {
+        data: windowDocs,
+        expiry: now + DELTAS_CACHE_TTL_MS
+      });
+      admittedPasses = windowDocs.filter(
+        (p) => p.lastScannedAt && new Date(p.lastScannedAt).getTime() > sinceDate.getTime()
+      );
+    } else {
+      admittedPasses = await Pass.find({
+        eventId: { $in: validEventIds },
+        lastScannedAt: { $gt: sinceDate },
+        firstScannedAt: { $ne: null }
+      })
+        .select('passId inquiryId lastScannedAt firstScannedBy')
+        .limit(1000)
+        .lean();
+    }
 
     const passIds = admittedPasses.map(p => p.passId);
 
@@ -2440,6 +2562,16 @@ export async function getScannerLiveFeed(req, res) {
   try {
     const { eventId, stationNumber } = req.query;
     const requestedStation = stationNumber ? Number(stationNumber) : null;
+    const feedCacheKey = `${eventId || 'all'}:${requestedStation && !isNaN(requestedStation) ? requestedStation : 'all'}`;
+    const cachedFeed = feedResponseCache.get(feedCacheKey);
+    if (cachedFeed && Date.now() < cachedFeed.expiry) {
+      res.set('ETag', cachedFeed.etag);
+      res.set('Cache-Control', 'private, max-age=2');
+      if (req.headers['if-none-match'] === cachedFeed.etag) {
+        return res.status(304).end();
+      }
+      return res.json(cachedFeed.data);
+    }
 
     let queryFilter = {};
     let eventResetAt = null;
@@ -2613,12 +2745,21 @@ export async function getScannerLiveFeed(req, res) {
       }
     }
 
-    return res.json({
+    const payload = {
       success: true,
       count: feed.length,
       lastResetAt: eventResetAt,
       feed
+    };
+    const feedEtag = `W/"feed-${feedCacheKey}-${feed.length}-${feed[0]?.passId || feed[0]?.scanId || '0'}-${eventResetAt || '0'}"`;
+    feedResponseCache.set(feedCacheKey, {
+      data: payload,
+      etag: feedEtag,
+      expiry: Date.now() + FEED_CACHE_TTL_MS
     });
+    res.set('ETag', feedEtag);
+    res.set('Cache-Control', 'private, max-age=2');
+    return res.json(payload);
   } catch (err) {
     console.error('[getScannerLiveFeed Error]:', err);
     return res.status(500).json({ error: 'Failed to fetch scanner live feed.' });

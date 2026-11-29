@@ -4,19 +4,44 @@
  */
 
 let audioCtx: AudioContext | null = null;
+let audioUnlockBound = false;
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   if (!audioCtx) {
     const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
     if (AudioContextClass) {
-      audioCtx = new AudioContextClass();
+      try {
+        audioCtx = new AudioContextClass();
+      } catch {
+        return null;
+      }
     }
   }
   if (audioCtx && audioCtx.state === 'suspended') {
-    audioCtx.resume();
+    audioCtx.resume().catch(() => {});
   }
   return audioCtx;
+}
+
+/**
+ * Unlock Web Audio on first user touch/click (required by iOS Safari / WKWebView).
+ */
+export function unlockScannerAudio(): void {
+  if (typeof window === 'undefined') return;
+  const resumeAudio = () => {
+    const ctx = getAudioContext();
+    if (ctx && ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+  };
+  resumeAudio();
+  if (!audioUnlockBound) {
+    audioUnlockBound = true;
+    const onceOpts = { passive: true, once: true };
+    window.addEventListener('touchstart', resumeAudio, onceOpts);
+    window.addEventListener('pointerdown', resumeAudio, onceOpts);
+  }
 }
 
 export function playScanFeedback(type: 'VALID' | 'ALREADY_SCANNED' | 'INVALID' | 'CONFLICT') {

@@ -173,20 +173,45 @@ export async function apiClient<T = any>(endpoint: string, options: RequestOptio
 
   const fetchPromise = (async () => {
     try {
-      const response = await fetch(url, {
-        headers: reqHeaders,
-        ...customConfig
-      });
+      const executeFetch = async () => {
+        const res = await fetch(url, {
+          headers: reqHeaders,
+          ...customConfig
+        });
 
-      if (!response.ok) {
-        let errorData: any = {};
-        try {
-          errorData = await response.json();
-        } catch (_) {
-          errorData = { error: response.statusText };
+        if (!res.ok) {
+          let errorData: any = {};
+          let parsedJson = false;
+          try {
+            errorData = await res.json();
+            parsedJson = true;
+          } catch (_) {
+            errorData = { error: res.statusText || 'Internal Server Error' };
+          }
+          const message = errorData.error || errorData.message || `Request failed with status ${res.status}`;
+          const apiErr = new ApiError(message, res.status, errorData);
+          (apiErr as any).isProxyReset = !parsedJson && res.status >= 500;
+          throw apiErr;
         }
-        const message = errorData.error || errorData.message || `Request failed with status ${response.status}`;
-        throw new ApiError(message, response.status, errorData);
+        return res;
+      };
+
+      let response: Response;
+      try {
+        response = await executeFetch();
+      } catch (firstErr: any) {
+        const canRetryTransientGet =
+          method === 'GET' &&
+          !customConfig.signal?.aborted &&
+          firstErr?.name !== 'AbortError' &&
+          ((firstErr instanceof ApiError && ((firstErr as any).isProxyReset || firstErr.status >= 502)) ||
+            !(firstErr instanceof ApiError));
+
+        if (!canRetryTransientGet) {
+          throw firstErr;
+        }
+        await new Promise((r) => setTimeout(r, 250));
+        response = await executeFetch();
       }
 
       if (response.status === 204) {

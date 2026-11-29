@@ -19,7 +19,7 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
     <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 lg:gap-4 border-b border-slate-200 pb-3 lg:pb-5 w-full min-w-0">
       {/* Title & Badge (Desktop Only to avoid duplicate header on mobile & tablet) */}
       <div className="hidden lg:flex items-center gap-2.5 sm:gap-3 min-w-0 w-full lg:w-auto">
-        <Image src="/logo.png" alt="Ek Duje Ke Liye Logo" width={140} height={36} style={{ width: 'auto' }} className="h-8 sm:h-9 w-auto object-contain flex-shrink-0" />
+        <Image src="/logo.png" alt="Ek Duje Ke Liye Logo" width={36} height={36} className="h-8 w-8 sm:h-9 sm:w-9 object-contain flex-shrink-0" />
         <div className="min-w-0 flex-1">
           <h1 className="text-base sm:text-xl md:text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2 flex-wrap leading-tight">
             <span>{isSuperAdmin ? 'EDKL EventOS' : 'Ek Duje Ke Liye'}</span>

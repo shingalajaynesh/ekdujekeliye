@@ -13,7 +13,7 @@ import {
 import { verifyQrTokenOffline } from '../../../../services/offlineCrypto';
 import { playScanFeedback } from '../../../../services/scannerFeedback';
 import { ScanDisplayResult, ServerGateStats } from '../types';
-import { getScannerAuthHeader, isSlowMobileConnection } from '../utils/scannerAuth';
+import { getScannerAuthHeader, isSlowMobileConnection, isNetworkDegraded, recordNetworkLatency } from '../utils/scannerAuth';
 
 interface UseScanProcessorProps {
   activeEventId: string;
@@ -205,10 +205,12 @@ export function useScanProcessor({
 
       try {
         const sinceTs = lastDeltaTimeRef.current;
+        const deltaStarted = performance.now();
         const res = await fetch(`${API_BASE_URL}/api/admin/scanner/deltas?eventId=${encodeURIComponent(activeEventId)}&since=${sinceTs}`, {
           headers: { Authorization: authHeader },
           signal: controller.signal
         });
+        recordNetworkLatency(performance.now() - deltaStarted, !res.ok && res.status >= 500);
         if (res.ok) {
           const data = await res.json();
           if (isSubscribed && data.admittedPassIds && Array.isArray(data.admittedPassIds)) {
@@ -218,14 +220,18 @@ export function useScanProcessor({
             }
           }
         }
-      } catch (_) {
+      } catch (err: any) {
+        if (err?.name !== 'AbortError') {
+          recordNetworkLatency(2500, true);
+        }
       } finally {
         deltaBusyRef.current = false;
       }
     };
 
     fetchDeltas();
-    const intervalMs = isSlowMobileConnection() ? 8000 : 4000;
+    const baseDeltaMs = isSlowMobileConnection() ? 10000 : 5000;
+    const intervalMs = baseDeltaMs + Math.floor(Math.random() * 1200);
     const interval = setInterval(fetchDeltas, intervalMs);
     return () => {
       isSubscribed = false;
@@ -241,6 +247,7 @@ export function useScanProcessor({
     // 2500ms realistic 4G/E timeout before seamlessly failing over to instant Ed25519 offline check
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 2500);
+    const scanStartedAt = performance.now();
 
     let res: Response;
     try {
@@ -262,7 +269,9 @@ export function useScanProcessor({
         }),
         signal: controller.signal
       });
+      recordNetworkLatency(performance.now() - scanStartedAt, res.status >= 500);
     } catch (fetchErr: any) {
+      recordNetworkLatency(performance.now() - scanStartedAt, true);
       // Re-throw so handleQrDetected can failover to offline cryptographic check in < 5ms
       throw fetchErr;
     } finally {
@@ -651,14 +660,20 @@ export function useScanProcessor({
 
   const handleQrDetected = useCallback(async (rawQrToken: string) => {
     const scanLocalId = `SCN-${deviceId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const hasOfflineRoster = Boolean(
+      preparedEvent && (preparedEvent.publicKey?.publicKeySpkiBase64 || preparedEvent.roster)
+    );
+
     try {
-      if (isOnline) {
+      // When venue network is down or severely congested (>1.3s/timeout) and local Ed25519 cache is ready,
+      // admit immediately in <10ms and sync batched scans automatically once signal stabilizes.
+      if (isOnline && !(isNetworkDegraded() && hasOfflineRoster)) {
         try {
           await processOnlineScan(rawQrToken, scanLocalId);
           return;
         } catch (netErr: any) {
           // If 4G/E network drops, times out, or returns 5xx at the gate, fail open to offline verification
-          if (preparedEvent && (preparedEvent.publicKey?.publicKeySpkiBase64 || preparedEvent.roster)) {
+          if (hasOfflineRoster) {
             console.warn('[Scanner] Network error during scan, failing over to offline cryptographic validation:', netErr?.message);
             await processOfflineScan(rawQrToken, scanLocalId);
             return;

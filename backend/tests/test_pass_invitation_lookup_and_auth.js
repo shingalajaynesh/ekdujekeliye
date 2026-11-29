@@ -57,7 +57,7 @@ function createMockRes() {
 async function runTests() {
   console.log('=== RUNNING PASS & INVITATION LOOKUP / AUTH REGRESSION TESTS ===\n');
   assertSafeTestEnvironment({ requireSafeFlag: false });
-  await mongoose.connect(env.MONGO_URI);
+  await mongoose.connect(env.MONGO_URI, { family: 4, serverSelectionTimeoutMS: 15000 });
 
   const testSlug = 'test-pass-lookup-event';
   const oct25Slug = 'test-oct25-pass-event';

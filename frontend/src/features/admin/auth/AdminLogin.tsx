@@ -426,7 +426,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ isStaffPortal = false, i
       {/* Top Header Branding */}
       <header className="w-full max-w-lg pt-2 sm:pt-6 flex items-center justify-between gap-2 z-10">
         <Link href="/" className="flex items-center gap-2.5 min-h-[40px]">
-          <Image src="/logo.png" alt="Ek Duje Ke Liye Logo" width={36} height={36} style={{ width: 'auto' }} className="h-8 sm:h-9 w-auto object-contain" />
+          <Image src="/logo.png" alt="Ek Duje Ke Liye Logo" width={36} height={36} className="h-8 w-8 sm:h-9 sm:w-9 object-contain" />
           <span className="font-extrabold text-slate-900 text-sm tracking-tight hidden sm:inline">
             Ek Duje Ke Liye
           </span>
