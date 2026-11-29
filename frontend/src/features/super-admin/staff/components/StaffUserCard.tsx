@@ -20,7 +20,8 @@ import {
   MapPinIcon,
   ShieldCheckIcon,
   SearchIcon,
-  XIcon
+  XIcon,
+  ChevronDownIcon
 } from '../../../../components/Icons';
 import { getFeatureIcon, formatIstDateTime, formatRemainingDuration } from './featureIcons';
 import toast from 'react-hot-toast';
@@ -71,6 +72,7 @@ export const StaffUserCard: React.FC<StaffUserCardProps> = ({
   onToggleStatus,
   onDelete
 }) => {
+  const [isExpanded, setIsExpanded] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [featureSearch, setFeatureSearch] = useState('');
   const [timerMenuFeature, setTimerMenuFeature] = useState<string | null>(null);
@@ -177,55 +179,40 @@ export const StaffUserCard: React.FC<StaffUserCardProps> = ({
   const renderWindowBadge = () => {
     if (isMasterSuper || user.accessMode !== 'TEMPORARY') {
       return (
-        <button
-          type="button"
-          onClick={() => onOpenTiming(user)}
-          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 hover:bg-purple-50 hover:text-purple-800 transition-colors"
-          title="Configure Temporary Access Window"
-        >
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700">
           <ClockIcon className="w-3 h-3" />
           Permanent Access
-        </button>
+        </span>
       );
     }
 
     const ws = user.windowStatus;
     if (ws && !ws.allowed && (ws.reason === 'ACCESS_NOT_YET_ACTIVE' || ws.reason === 'ACCESS_NOT_STARTED')) {
       return (
-        <button
-          type="button"
-          onClick={() => onOpenTiming(user)}
-          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100"
-        >
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-800 border border-blue-200">
           <ClockIcon className="w-3 h-3" />
           Scheduled: {formatIstDateTime(user.accessStartsAt)}
-        </button>
+        </span>
       );
     }
 
     if (ws && !ws.allowed && ws.reason === 'ACCESS_EXPIRED') {
       return (
-        <button
-          type="button"
-          onClick={() => onOpenTiming(user)}
-          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100"
-        >
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-800 border border-rose-200">
           <ClockIcon className="w-3 h-3" />
           Temp Access Expired
-        </button>
+        </span>
       );
     }
 
     return (
-      <button
-        type="button"
-        onClick={() => onOpenTiming(user)}
-        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-300 hover:bg-amber-100"
+      <span
+        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-300"
         title={`Expires at ${formatIstDateTime(user.accessExpiresAt)}`}
       >
         <ClockIcon className="w-3 h-3" />
         Temp: {user.accessExpiresAt ? formatRemainingDuration(user.accessExpiresAt) : 'Active'}
-      </button>
+      </span>
     );
   };
 
@@ -241,6 +228,12 @@ export const StaffUserCard: React.FC<StaffUserCardProps> = ({
   }, [programs, eventSearch]);
 
   const isAllEvents = isMasterSuper || user.eventAccessMode === 'ALL' || user.assignedEvents?.includes('all');
+  const activeFeatureCount = isMasterSuper
+    ? featureCatalog.length
+    : Object.values(effectiveMap).filter(Boolean).length;
+  const eventScopeSummary = isAllEvents
+    ? 'All Events'
+    : `${user.assignedEvents?.length || 0} Event${(user.assignedEvents?.length || 0) === 1 ? '' : 's'}`;
 
   return (
     <div
@@ -254,9 +247,16 @@ export const StaffUserCard: React.FC<StaffUserCardProps> = ({
           : 'border-slate-200 hover:border-purple-300'
       }`}
     >
-      {/* Top Identity & Actions Header */}
-      <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
-        <div className="flex items-start gap-3.5 min-w-0">
+      {/* Compact Clickable User Summary Row */}
+      <button
+        type="button"
+        onClick={() => setIsExpanded((prev) => !prev)}
+        aria-expanded={isExpanded}
+        className={`w-full text-left p-4 sm:p-5 flex items-center justify-between gap-3 transition-colors hover:bg-slate-50/70 ${
+          isExpanded ? 'border-b border-slate-100' : ''
+        }`}
+      >
+        <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
           <div
             className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 font-bold text-base shadow-sm ${
               isMasterSuper
@@ -271,8 +271,8 @@ export const StaffUserCard: React.FC<StaffUserCardProps> = ({
             {(user.name || 'U').trim().slice(0, 2).toUpperCase()}
           </div>
 
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <h3 className="text-base sm:text-lg font-bold text-slate-900 truncate">{user.name}</h3>
               {renderRoleBadge()}
               {isSuspended ? (
@@ -287,44 +287,78 @@ export const StaffUserCard: React.FC<StaffUserCardProps> = ({
               {renderWindowBadge()}
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
               <span className="font-mono font-semibold text-slate-800">{user.phone}</span>
-              {user.email && <span className="truncate max-w-[260px]">{user.email}</span>}
-              <span className="inline-flex items-center gap-1 text-slate-500">
-                <ShieldCheckIcon className="w-3.5 h-3.5 text-purple-600" />
-                PIN: {user.hasQuickPin ? 'Set' : 'No'} • Biometrics: {user.passkeyCount || 0} • Session v{user.tokenVersion ?? 1}
+              <span className="text-slate-400">•</span>
+              <span className="font-semibold text-purple-700">
+                {activeFeatureCount}/{featureCatalog.length} Features
               </span>
+              <span className="text-slate-400">•</span>
+              <span className="text-slate-600">{eventScopeSummary}</span>
             </div>
-
-            {(user.lastLoginAt || user.lastActiveAt || user.lastLoginLocation) && (
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
-                {user.lastLoginAt && <span>Last Login: {formatIstDateTime(user.lastLoginAt)}</span>}
-                {user.lastActiveAt && <span>Last Active: {formatIstDateTime(user.lastActiveAt)}</span>}
-                {(user.lastLoginLocation || user.lastLoginIp) && (
-                  <span className="inline-flex items-center gap-1">
-                    <MapPinIcon className="w-3 h-3 text-slate-400" />
-                    {[user.lastLoginLocation, user.lastLoginIp].filter(Boolean).join(' • ')}
-                  </span>
-                )}
-              </div>
-            )}
-
-            {user.accessMode === 'TEMPORARY' && (user.accessStartsAt || user.accessExpiresAt) && (
-              <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1 inline-flex flex-wrap items-center gap-2">
-                <span className="font-semibold">
-                  Window (IST): {user.accessStartsAt ? formatIstDateTime(user.accessStartsAt) : 'Immediate'} →{' '}
-                  {user.accessExpiresAt ? formatIstDateTime(user.accessExpiresAt) : 'No end'}
-                </span>
-                {user.accessExpiryNote && <span className="text-amber-700">({user.accessExpiryNote})</span>}
-              </div>
-            )}
-
-            {user.notes && <p className="text-xs text-slate-500 italic">Note: {user.notes}</p>}
           </div>
         </div>
 
-        {/* Action Toolbar */}
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="hidden sm:inline-block text-xs font-semibold text-purple-700">
+            {isExpanded ? 'Hide' : 'Edit & Features'}
+          </span>
+          <span
+            className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors ${
+              isExpanded
+                ? 'bg-purple-50 border-purple-200 text-purple-700'
+                : 'bg-slate-50 border-slate-200 text-slate-600'
+            }`}
+          >
+            <ChevronDownIcon
+              className={`w-4 h-4 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
+            />
+          </span>
+        </div>
+      </button>
+
+      {/* Expandable User Details, Actions, Events & Feature Switchboard */}
+      {isExpanded && (
+        <>
+          {/* Extended Identity & Action Toolbar */}
+          <div className="px-4 sm:px-5 py-3.5 bg-slate-50/50 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+                {user.email && <span className="truncate max-w-[260px]">{user.email}</span>}
+                <span className="inline-flex items-center gap-1 text-slate-500">
+                  <ShieldCheckIcon className="w-3.5 h-3.5 text-purple-600" />
+                  PIN: {user.hasQuickPin ? 'Set' : 'No'} • Biometrics: {user.passkeyCount || 0} • Session v{user.tokenVersion ?? 1}
+                </span>
+              </div>
+
+              {(user.lastLoginAt || user.lastActiveAt || user.lastLoginLocation) && (
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
+                  {user.lastLoginAt && <span>Last Login: {formatIstDateTime(user.lastLoginAt)}</span>}
+                  {user.lastActiveAt && <span>Last Active: {formatIstDateTime(user.lastActiveAt)}</span>}
+                  {(user.lastLoginLocation || user.lastLoginIp) && (
+                    <span className="inline-flex items-center gap-1">
+                      <MapPinIcon className="w-3 h-3 text-slate-400" />
+                      {[user.lastLoginLocation, user.lastLoginIp].filter(Boolean).join(' • ')}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {user.accessMode === 'TEMPORARY' && (user.accessStartsAt || user.accessExpiresAt) && (
+                <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1 inline-flex flex-wrap items-center gap-2">
+                  <span className="font-semibold">
+                    Window (IST): {user.accessStartsAt ? formatIstDateTime(user.accessStartsAt) : 'Immediate'} →{' '}
+                    {user.accessExpiresAt ? formatIstDateTime(user.accessExpiresAt) : 'No end'}
+                  </span>
+                  {user.accessExpiryNote && <span className="text-amber-700">({user.accessExpiryNote})</span>}
+                </div>
+              )}
+
+              {user.notes && <p className="text-xs text-slate-500 italic">Note: {user.notes}</p>}
+            </div>
+
+            {/* Action Toolbar */}
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => onEdit(user)}
@@ -771,6 +805,8 @@ export const StaffUserCard: React.FC<StaffUserCardProps> = ({
           })}
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 };
