@@ -11,6 +11,8 @@ import { env } from '../../config/env.js';
 import { parseDateToISO } from '../../utils/dateFormat.js';
 import { invitationCardService } from '../../services/invitationCard.service.js';
 import { optimizeOverlayToWebp } from '../event-card/eventCard.service.js';
+import { isEventAllowedForUser } from '../../middleware/auth.js';
+import { recordAuditLog } from '../../services/auditLog.service.js';
 
 export const getPublicEvents = async (req, res) => {
   try {
@@ -51,7 +53,10 @@ export const getAdminEvents = async (req, res) => {
     const isExplicitAdminRoute = req.baseUrl?.includes('/admin') || req.path?.includes('/summary');
     if (!req.user || !req.user.authenticated) {
       if (isExplicitAdminRoute) {
-        return res.status(401).json({ error: 'Unauthorized. Administrator credentials required.' });
+        return res.status(req.authError?.status || 401).json({
+          error: req.authError?.error || 'Unauthorized. Administrator credentials required.',
+          code: req.authError?.code
+        });
       }
       return await getPublicEvents(req, res);
     }
@@ -60,14 +65,14 @@ export const getAdminEvents = async (req, res) => {
     res.setHeader('Pragma', 'no-cache');
     res.setHeader('Expires', '0');
 
-    // Root business boundary: Enforce event scoping by role
+    // Root business boundary: Enforce event scoping by role + per-user assignedEvents
     const userRole = req.user?.role;
     if (userRole === 'STAFF') {
-      const staffEvents = events.filter((e) => e.visibleToStaff === true);
+      const staffEvents = events.filter((e) => e.visibleToStaff === true && isEventAllowedForUser(req.user, e));
       return res.json(staffEvents);
     }
     if (userRole === 'EVENT_ADMIN') {
-      const adminEvents = events.filter((e) => e.visibleToAdmin !== false);
+      const adminEvents = events.filter((e) => e.visibleToAdmin !== false && isEventAllowedForUser(req.user, e));
       return res.json(adminEvents);
     }
 

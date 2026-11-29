@@ -26,6 +26,8 @@ import { formatToDDMMYYYY } from '../../utils/dateFormat.js';
 import { paymentService } from '../payments/payment.service.js';
 import { phonePeService } from '../../integrations/phonepe/phonepe.service.js';
 import { getRazorpayInstance } from '../../integrations/razorpay/razorpay.service.js';
+import { isEventAllowedForUser } from '../../middleware/auth.js';
+import { recordAuditLog } from '../../services/auditLog.service.js';
 
 // High-speed In-Memory Query Cache for Admin Registrations List (8s TTL to deduplicate polling without persisting stale data)
 const submissionsQueryCache = new Map();
@@ -48,6 +50,9 @@ export const approveRegistration = async (req, res) => {
       }
     }
     if (!sub) return res.status(404).json({ error: 'Registration not found.' });
+    if (!isEventAllowedForUser(req.user, sub.programId)) {
+      return res.status(403).json({ error: 'Access Denied: You are not assigned to this registration event.' });
+    }
 
     const userRole = req.user?.role || 'STAFF';
     const isSuperAdmin = userRole === 'SUPER_ADMIN';
@@ -358,6 +363,25 @@ export const approveRegistration = async (req, res) => {
       ).catch(() => {});
     }
 
+    void recordAuditLog({
+      req,
+      res,
+      category: 'REGISTRATION',
+      action: 'REGISTRATION_APPROVED',
+      entityType: 'Registration',
+      entityId: sub.inquiryId,
+      eventId: sub.programId,
+      summary: `Approved registration ${sub.inquiryId} (${sub.husbandName || ''} & ${sub.wifeName || ''})${cleanUtr ? ` [UTR: ${cleanUtr}]` : ''}`,
+      metadata: {
+        inquiryId: sub.inquiryId,
+        coupleName: `${sub.husbandName || ''} & ${sub.wifeName || ''} ${sub.surname || ''}`.trim(),
+        amount: finalAmount,
+        utr: cleanUtr || null,
+        verificationMethod,
+        provider: resolvedProvider
+      }
+    });
+
     res.json({ success: true, message: 'Registration approved successfully.', submission: sub });
   } catch (err) {
     console.error('[approveRegistration Error]:', err);
@@ -456,6 +480,18 @@ export const rejectRegistration = async (req, res) => {
     clearSubmissionsCache();
     invalidateRegistrationMediaCache(sub.inquiryId);
 
+    void recordAuditLog({
+      req,
+      res,
+      category: 'REGISTRATION',
+      action: 'REGISTRATION_REJECTED',
+      entityType: 'Registration',
+      entityId: sub.inquiryId,
+      eventId: sub.programId,
+      summary: `Rejected registration ${sub.inquiryId}${reason ? `: ${reason}` : ''}`,
+      metadata: { inquiryId: sub.inquiryId, reason: reason || 'Declined by administrator', wasApproved }
+    });
+
     res.json({ success: true, message: 'Registration rejected.', submission: updated || sub });
   } catch (err) {
     console.error('[rejectRegistration Error]:', err);
@@ -532,6 +568,18 @@ export const markAttendance = async (req, res) => {
     }
     invalidateLiveAttendanceStatsCache(sub.programId);
     clearSubmissionsCache();
+
+    void recordAuditLog({
+      req,
+      res,
+      category: 'SCANNER',
+      action: 'REGISTRATION_ATTENDANCE_UPDATED',
+      entityType: 'Registration',
+      entityId: sub.inquiryId,
+      eventId: sub.programId,
+      summary: `Marked attendance "${updated?.attendance || resolvedAttendance}" for ${sub.inquiryId}`,
+      metadata: { inquiryId: sub.inquiryId, attendance: updated?.attendance || resolvedAttendance }
+    });
 
     res.json({ success: true, attendance: updated?.attendance || resolvedAttendance, markedAt });
   } catch (err) {
@@ -833,6 +881,25 @@ export const adminCreateRegistration = async (req, res) => {
     }
 
     const paymentUrl = `https://www.ekdujekeliye.in/payment/${inquiryId}`;
+
+    void recordAuditLog({
+      req,
+      res,
+      category: 'REGISTRATION',
+      action: 'REGISTRATION_ADMIN_CREATED',
+      entityType: 'Registration',
+      entityId: sub.inquiryId,
+      eventId: sub.programId,
+      summary: `Created manual registration ${sub.inquiryId} for ${sub.husbandName || ''} & ${sub.wifeName || ''}`,
+      metadata: {
+        inquiryId: sub.inquiryId,
+        programId: sub.programId,
+        status: sub.status,
+        paymentStatus: sub.payment?.status,
+        amount: sub.payment?.amount
+      }
+    });
+
     res.status(201).json({
       success: true,
       message: 'Registration created successfully.',
@@ -995,7 +1062,10 @@ export const getSubmissionsList = async (req, res) => {
     // Fast In-Memory Cache Check (< 1ms) - bypass if cache-buster _t is present
     const isCacheBusted = Boolean(req.query._t);
     const ambassador = req.query.ambassador;
-    const cacheKey = JSON.stringify({ userRole, programId, status, attendance, paymentStatus, isVip, ambassador, search: normalizedSearch, sortBy, sortOrder, frameExportStatus, tier: tierFilter, photo, dateRange, startDate, endDate, view, page: safePage, limit: safeLimit });
+    const userEventScope = req.user?.role === 'SUPER_ADMIN'
+      ? 'SUPER_ALL'
+      : `${req.user?.eventAccessMode || 'ALL'}:${(req.user?.assignedEvents || []).join(',')}`;
+    const cacheKey = JSON.stringify({ userRole, userEventScope, programId, status, attendance, paymentStatus, isVip, ambassador, search: normalizedSearch, sortBy, sortOrder, frameExportStatus, tier: tierFilter, photo, dateRange, startDate, endDate, view, page: safePage, limit: safeLimit });
   const now = Date.now();
   const cached = !isCacheBusted ? submissionsQueryCache.get(cacheKey) : null;
   if (cached && now < cached.expiry) {
@@ -1028,7 +1098,7 @@ export const getSubmissionsList = async (req, res) => {
       const id = e.id || e.slug || e._id;
       if (!id || seen.has(id)) return false;
       seen.add(id);
-      return true;
+      return isEventAllowedForUser(req.user, e);
     });
 
     // If staff has NO assigned events, they cannot view ANY registrations
@@ -1069,10 +1139,45 @@ export const getSubmissionsList = async (req, res) => {
     }
   }
 
+  let adminScopedEvents = null;
   if (userRole === 'EVENT_ADMIN') {
-    const hiddenEvents = await Event.find({ visibleToAdmin: false })
-      .select('id slug date')
-      .lean();
+    const [hiddenEvents, allVisibleEvents] = await Promise.all([
+      Event.find({ visibleToAdmin: false }).select('id slug date').lean(),
+      req.user?.eventAccessMode === 'SELECTED'
+        ? Event.find({ visibleToAdmin: { $ne: false } }).select('id slug date isMegaEvent targetDatabase').lean()
+        : Promise.resolve([])
+    ]);
+
+    if (req.user?.eventAccessMode === 'SELECTED') {
+      adminScopedEvents = allVisibleEvents.filter((e) => isEventAllowedForUser(req.user, e));
+      if (adminScopedEvents.length === 0) {
+        return res.json({
+          success: true,
+          submissions: [],
+          totalSubmissions: 0,
+          total: 0,
+          currentPage: safePage,
+          page: safePage,
+          totalPages: 1
+        });
+      }
+      if (programId && programId !== 'all') {
+        const isAllowed = adminScopedEvents.some(
+          (e) => e.id === programId || e.slug === programId || e.date === programId
+        );
+        if (!isAllowed) {
+          return res.json({
+            success: true,
+            submissions: [],
+            totalSubmissions: 0,
+            total: 0,
+            currentPage: safePage,
+            page: safePage,
+            totalPages: 1
+          });
+        }
+      }
+    }
 
     if (hiddenEvents && hiddenEvents.length > 0) {
       if (programId && programId !== 'all') {
@@ -1109,14 +1214,24 @@ export const getSubmissionsList = async (req, res) => {
   }
 
   if (userRole === 'EVENT_ADMIN' && (!programId || programId === 'all')) {
-    const hiddenEvents = await Event.find({ visibleToAdmin: false })
-      .select('id slug date')
-      .lean();
-    if (hiddenEvents && hiddenEvents.length > 0) {
-      const hiddenIds = hiddenEvents.flatMap((e) => [e.id, e.slug, e.date].filter(Boolean));
+    if (adminScopedEvents) {
+      const allowedIds = adminScopedEvents.flatMap((e) => [e.id, e.slug, e.date].filter(Boolean));
       andConditions.push({
-        programId: { $nin: hiddenIds }
+        $or: [
+          { programId: { $in: allowedIds } },
+          { programDate: { $in: adminScopedEvents.map((e) => e.date).filter(Boolean) } }
+        ]
       });
+    } else {
+      const hiddenEvents = await Event.find({ visibleToAdmin: false })
+        .select('id slug date')
+        .lean();
+      if (hiddenEvents && hiddenEvents.length > 0) {
+        const hiddenIds = hiddenEvents.flatMap((e) => [e.id, e.slug, e.date].filter(Boolean));
+        andConditions.push({
+          programId: { $nin: hiddenIds }
+        });
+      }
     }
   }
 
@@ -1765,6 +1880,15 @@ export const restoreSubmission = async (req, res) => {
       } catch {}
     }
     clearSubmissionsCache();
+    void recordAuditLog({
+      req,
+      res,
+      category: 'REGISTRATION',
+      action: 'REGISTRATION_RESTORED',
+      entityType: 'Registration',
+      entityId: inquiryId,
+      summary: `Restored registration ${inquiryId} from trash`
+    });
     res.json({ success: true, message: 'Submission restored.' });
   } catch (err) {
     res.status(500).json({ error: 'Server error restoring submission.' });
@@ -1781,6 +1905,15 @@ export const permanentDeleteSubmission = async (req, res) => {
       } catch {}
     }
     clearSubmissionsCache();
+    void recordAuditLog({
+      req,
+      res,
+      category: 'REGISTRATION',
+      action: 'REGISTRATION_PURGED',
+      entityType: 'Registration',
+      entityId: inquiryId,
+      summary: `Permanently purged registration ${inquiryId}`
+    });
     res.json({ success: true, message: 'Submission permanently deleted.' });
   } catch (err) {
     res.status(500).json({ error: 'Server error permanently deleting submission.' });
@@ -1800,6 +1933,15 @@ export const softDeleteSubmission = async (req, res) => {
       } catch {}
     }
     clearSubmissionsCache();
+    void recordAuditLog({
+      req,
+      res,
+      category: 'REGISTRATION',
+      action: 'REGISTRATION_SOFT_DELETED',
+      entityType: 'Registration',
+      entityId: inquiryId,
+      summary: `Moved registration ${inquiryId} to trash`
+    });
     res.json({ success: true, message: 'Submission moved to trash.' });
   } catch (err) {
     res.status(500).json({ error: 'Server error deleting submission.' });
@@ -1847,6 +1989,9 @@ export const updateSubmission = async (req, res) => {
       }
     }
     if (!existing) return res.status(404).json({ error: 'Submission not found.' });
+    if (!isEventAllowedForUser(req.user, existing.programId)) {
+      return res.status(403).json({ error: 'Access Denied: You are not assigned to this registration event.' });
+    }
     if (existing.programId === 'prog-25oct-mega-seminar-2026' || existing.programDate === '25-10-2026' || existing.inquiryId?.startsWith('EKDL-')) {
       isOct25 = true;
     }
@@ -2188,6 +2333,26 @@ export const updateSubmission = async (req, res) => {
       amount: rawUpdated?.payment?.amount,
       ...mediaState
     };
+
+    void recordAuditLog({
+      req,
+      res,
+      category: 'REGISTRATION',
+      action: isEventTransferred ? 'REGISTRATION_TRANSFERRED' : 'REGISTRATION_UPDATED',
+      entityType: 'Registration',
+      entityId: finalSubmission.inquiryId || existing.inquiryId,
+      eventId: finalSubmission.programId || existing.programId,
+      summary: isEventTransferred
+        ? `Transferred ${existing.inquiryId} -> ${finalSubmission.inquiryId} (${targetEventObj?.name || finalSubmission.programId})`
+        : `Updated registration ${existing.inquiryId} (${finalSubmission.husbandName || ''} & ${finalSubmission.wifeName || ''})`,
+      metadata: {
+        oldInquiryId: existing.inquiryId,
+        newInquiryId: finalSubmission.inquiryId,
+        updatedFields: Object.keys(req.body || {}),
+        newPhotoUploaded
+      }
+    });
+
     res.json({ success: true, submission: finalSubmission });
   } catch (err) {
     console.error('[Registration Controller] Error updating submission:', err);

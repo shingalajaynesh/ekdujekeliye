@@ -23,11 +23,21 @@ import {
 import {
   getStaffUsers,
   postStaffUser,
+  putStaffUser,
   putStaffFeatures,
   putStaffEvents,
+  putStaffAccessTiming,
+  postRevokeStaffSessions,
   putStaffStatus,
-  deleteStaff
+  deleteStaff,
+  getFeatureConfigHandler,
+  putFeatureConfigHandler
 } from '../staff/staffUser.controller.js';
+import {
+  trackClientAuditActivity,
+  getUserAuditLogs,
+  exportUserAuditLogs
+} from './audit.controller.js';
 import { requireAuth, requireSuperAuth, requireFeature } from '../../middleware/auth.js';
 
 export const adminRouter = Router();
@@ -46,10 +56,22 @@ adminRouter.delete('/promo-codes/:id', requireSuperAuth, deletePromoCode);
 // Team & Staff Access Management (Super Admin Only)
 adminRouter.get('/staff-users', requireSuperAuth, getStaffUsers);
 adminRouter.post('/staff-users', requireSuperAuth, postStaffUser);
+adminRouter.put('/staff-users/:id', requireSuperAuth, putStaffUser);
 adminRouter.put('/staff-users/:id/features', requireSuperAuth, putStaffFeatures);
 adminRouter.put('/staff-users/:id/events', requireSuperAuth, putStaffEvents);
+adminRouter.put('/staff-users/:id/access-timing', requireSuperAuth, putStaffAccessTiming);
+adminRouter.post('/staff-users/:id/revoke-sessions', requireSuperAuth, postRevokeStaffSessions);
 adminRouter.put('/staff-users/:id/status', requireSuperAuth, putStaffStatus);
 adminRouter.delete('/staff-users/:id', requireSuperAuth, deleteStaff);
+
+// Dynamic Production Feature Switchboard (Super Admin Only)
+adminRouter.get('/feature-config', requireSuperAuth, getFeatureConfigHandler);
+adminRouter.put('/feature-config', requireSuperAuth, putFeatureConfigHandler);
+
+// Micro-Activity Audit Trail & Client Action Tracking
+adminRouter.post('/audit/track', requireAuth, trackClientAuditActivity);
+adminRouter.get('/audit/logs', requireSuperAuth, getUserAuditLogs);
+adminRouter.get('/audit/logs/export', requireSuperAuth, exportUserAuditLogs);
 
 // System, Resources, Backups & Destructive Actions (Super Admin Only)
 adminRouter.get('/system/resources', requireSuperAuth, getSystemResources);

@@ -1,5 +1,5 @@
 import express from 'express';
-import { requireAuth } from '../../middleware/auth.js';
+import { requireAuth, requireFeature } from '../../middleware/auth.js';
 import {
   getAdminTrackingLinks,
   createTrackingLink,
@@ -18,9 +18,10 @@ trackingPublicRouter.get('/resolve', resolveTrackingCode);
 trackingPublicRouter.get('/stats/:code', getPublicTrackingStats);
 trackingPublicRouter.get('/:code', getPublicTrackingStats);
 
-// Super Admin endpoints (require auth)
-trackingAdminRouter.get('/', requireAuth, getAdminTrackingLinks);
-trackingAdminRouter.post('/', requireAuth, createTrackingLink);
-trackingAdminRouter.patch('/:id', requireAuth, updateTrackingLink);
-trackingAdminRouter.delete('/:id', requireAuth, deleteTrackingLink);
-trackingAdminRouter.get('/:id/registrations', requireAuth, getTrackingLinkRegistrations);
+// Admin / Super Admin endpoints (Dynamic Feature Switchboard)
+trackingAdminRouter.use(requireAuth, requireFeature('tracking_links'));
+trackingAdminRouter.get('/', getAdminTrackingLinks);
+trackingAdminRouter.post('/', createTrackingLink);
+trackingAdminRouter.patch('/:id', updateTrackingLink);
+trackingAdminRouter.delete('/:id', deleteTrackingLink);
+trackingAdminRouter.get('/:id/registrations', getTrackingLinkRegistrations);

@@ -1,6 +1,7 @@
 import { bookService } from './book.service.js';
 import { bookWhatsAppService } from './bookWhatsApp.service.js';
 import { BookOrder } from '../../models/BookOrder.js';
+import { recordAuditLog } from '../../services/auditLog.service.js';
 
 export const bookController = {
   /**
@@ -122,6 +123,16 @@ export const bookController = {
     try {
       const { orderId } = req.params;
       const result = await bookService.fulfillOrder(orderId, req.body);
+      void recordAuditLog({
+        req,
+        res,
+        category: 'BOOK_ORDER',
+        action: 'BOOK_ORDER_FULFILLED',
+        entityType: 'BookOrder',
+        entityId: orderId,
+        summary: `Updated book order ${orderId} fulfillment (${req.body?.status || 'updated'})`,
+        metadata: { orderId, status: req.body?.status, courierName: req.body?.courierName, awbNumber: req.body?.awbNumber }
+      });
       return res.status(200).json(result);
     } catch (err) {
       console.error('[BookController fulfillOrder Error]:', err);
@@ -139,6 +150,16 @@ export const bookController = {
         defaultCourierName: courierName,
         defaultStatus: status,
         sendWhatsApp
+      });
+      void recordAuditLog({
+        req,
+        res,
+        category: 'BOOK_ORDER',
+        action: 'BOOK_ORDERS_BULK_FULFILLED',
+        entityType: 'BookOrder',
+        entityId: `batch:${Array.isArray(items) ? items.length : 0}`,
+        summary: `Bulk fulfilled ${Array.isArray(items) ? items.length : 0} book order(s) via ${courierName}`,
+        metadata: { count: Array.isArray(items) ? items.length : 0, courierName, status, sendWhatsApp }
       });
       return res.status(200).json(result);
     } catch (err) {
@@ -189,6 +210,16 @@ export const bookController = {
           code: result.code
         });
       }
+      void recordAuditLog({
+        req,
+        res,
+        category: 'WHATSAPP',
+        action: 'BOOK_ORDER_WHATSAPP_SENT',
+        entityType: 'BookOrder',
+        entityId: orderId,
+        summary: `Sent manual WhatsApp (${type}) for book order ${orderId}`,
+        metadata: { orderId, type }
+      });
       return res.status(200).json({
         success: true,
         message: 'WhatsApp મેસેજ સફળતાપૂર્વક રવાના થયો!',
@@ -279,6 +310,18 @@ export const bookController = {
       const { status, search, dateRange, startDate, endDate } = req.query;
       const csvData = await bookService.exportOrdersToCsv({ status, search, dateRange, startDate, endDate });
       const filename = `book_orders_${new Date().toISOString().slice(0, 10)}.csv`;
+      const rowCount = Math.max(0, String(csvData || '').split('\n').length - 1);
+
+      void recordAuditLog({
+        req,
+        res,
+        category: 'EXPORT',
+        action: 'EXPORT_BOOK_ORDERS_CSV',
+        entityType: 'BookOrder',
+        entityId: filename,
+        summary: `Exported ${rowCount} book order(s) as CSV (${filename})`,
+        metadata: { format: 'CSV', filename, exportedCount: rowCount, filters: { status, search, dateRange, startDate, endDate } }
+      });
 
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);

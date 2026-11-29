@@ -7,6 +7,7 @@ import { authApi } from '../../../services/authApi';
 import { apiClient, clearApiClientCache } from '../../../services/apiClient';
 import { parseDateToISO } from '../../../utils/dateFormat';
 import { safeLocalStorage, safeSessionStorage } from '../../../utils/safeStorage';
+import toast from 'react-hot-toast';
 
 interface AdminContextType {
   isAuthenticated: boolean;
@@ -25,6 +26,10 @@ interface AdminContextType {
   logout: () => void;
   currentUser?: any;
   setCurrentUser: (user: any) => void;
+  featureCatalog: any[];
+  globalFeatureFlags: Record<string, boolean>;
+  isScopedToSelectedEvents: boolean;
+  hasFeature: (featureKey: string) => boolean;
 }
 
 const AdminContext = createContext<AdminContextType | null>(null);
@@ -116,6 +121,11 @@ function parseSectionFromUrl(): AdminSection | null {
   const secParam = (urlParams.get('section') || urlParams.get('tab') || '').toLowerCase().trim();
   if (!secParam) return null;
   if (secParam === 'vip' || secParam === 'vip_passes' || secParam === 'vip-passes') return 'vip_passes';
+  if (secParam === 'free_seats' || secParam === 'free-seats' || secParam === 'freeseats') return 'free_seats';
+  if (secParam === 'vvip_guests' || secParam === 'vvip-guests' || secParam === 'vvip') return 'vvip_guests';
+  if (secParam === 'book_orders' || secParam === 'book-orders' || secParam === 'books') return 'book_orders';
+  if (secParam === 'tracking_links' || secParam === 'tracking-links') return 'tracking_links';
+  if (secParam === 'organizer_agreements' || secParam === 'agreements') return 'organizer_agreements';
   if (secParam === 'team100' || secParam === 'team-100' || secParam === 'scoreboard') return 'team100';
   if (secParam === 'registrations') return 'registrations';
   if (secParam === 'programs' || secParam === 'events') return 'programs';
@@ -149,6 +159,8 @@ export const AdminProvider = ({
   initialRole?: AdminRole;
 }) => {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [featureCatalog, setFeatureCatalog] = useState<any[]>([]);
+  const [globalFeatureFlags, setGlobalFeatureFlags] = useState<Record<string, boolean>>({});
   const [currentUser, setCurrentUserState] = useState<any>(() => {
     if (typeof window !== 'undefined') {
       const saved = safeLocalStorage.getItem('edkl_current_user') || safeSessionStorage.getItem('edkl_current_user');
@@ -183,6 +195,55 @@ export const AdminProvider = ({
     }
     return 'admin';
   });
+
+  const isScopedToSelectedEvents = React.useMemo(() => {
+    if (role === 'superadmin' || role === 'guest') return false;
+    if (!currentUser) return role === 'staff';
+    if (currentUser.eventAccessMode === 'ALL') return false;
+    if (currentUser.eventAccessMode === 'SELECTED') {
+      return !Array.isArray(currentUser.assignedEvents) || !currentUser.assignedEvents.includes('all');
+    }
+    if (Array.isArray(currentUser.assignedEvents) && currentUser.assignedEvents.length > 0) {
+      return !currentUser.assignedEvents.includes('all');
+    }
+    return false;
+  }, [role, currentUser]);
+
+  const hasFeature = useCallback(
+    (featureKey: string): boolean => {
+      if (!featureKey) return true;
+      if (role === 'superadmin') return true;
+      if (globalFeatureFlags && globalFeatureFlags[featureKey] === false) return false;
+
+      const effective = currentUser?.effectiveFeatures || currentUser?.features || null;
+      if (effective && typeof effective[featureKey] === 'boolean') {
+        return effective[featureKey];
+      }
+
+      // Safe defaults while /api/auth/me hydrates
+      if (role === 'staff') {
+        return ['registrations', 'scanner', 'dashboard'].includes(featureKey);
+      }
+      if (role === 'admin') {
+        return [
+          'dashboard',
+          'programs',
+          'registrations',
+          'scanner',
+          'book_orders',
+          'team100',
+          'event_cards',
+          'free_seats',
+          'export_data',
+          'send_pass',
+          'registrations_edit',
+          'registrations_approve'
+        ].includes(featureKey);
+      }
+      return false;
+    },
+    [role, currentUser, globalFeatureFlags]
+  );
   const [activeSection, setActiveSectionState] = useState<AdminSection>(() => {
     const fromUrl = parseSectionFromUrl();
     if (fromUrl) return fromUrl;
@@ -263,6 +324,20 @@ export const AdminProvider = ({
         list = list.filter((p) => p.visibleToAdmin !== false);
       }
 
+      // Per-user assigned event scoping (Karna & Vidura)
+      if (role !== 'superadmin' && currentUser) {
+        const mode = currentUser.eventAccessMode;
+        const assigned = Array.isArray(currentUser.assignedEvents) ? currentUser.assignedEvents : [];
+        const hasAllToken = assigned.includes('all');
+        const enforceSelected =
+          mode === 'SELECTED' || (mode !== 'ALL' && assigned.length > 0 && !hasAllToken);
+
+        if (enforceSelected && !hasAllToken) {
+          const allowedSet = new Set(assigned.map((id: any) => String(id)));
+          list = list.filter((p) => allowedSet.has(String(p.id || p._id || '')) || allowedSet.has(String(p.slug || '')));
+        }
+      }
+
       setPrograms((prev) => {
         if (prev.length === list.length) {
           const isIdentical = prev.every((p, idx) => {
@@ -278,8 +353,8 @@ export const AdminProvider = ({
       const defaultEvent = computeDefaultUpcomingEvent(list);
       const savedId = typeof window !== 'undefined' ? sessionStorage.getItem('admin_selected_program_id') : null;
 
-      if (role === 'staff') {
-        // Staff cannot view 'all' global view; force single/scoped event
+      if (role === 'staff' || isScopedToSelectedEvents) {
+        // Scoped operators & Staff cannot view 'all' global view; force single/scoped event
         if (list.length === 1) {
           setSelectedProgramIdState(list[0].id);
           if (typeof window !== 'undefined') sessionStorage.setItem('admin_selected_program_id', list[0].id);
@@ -293,9 +368,10 @@ export const AdminProvider = ({
           if (typeof window !== 'undefined') sessionStorage.setItem('admin_selected_program_id', list[0].id);
         } else {
           setSelectedProgramIdState('');
+          if (typeof window !== 'undefined') sessionStorage.removeItem('admin_selected_program_id');
         }
       } else {
-        // Admins and Super Admins
+        // Unrestricted Admins and Super Admins
         if (savedId === 'all') {
           // Explicitly preserve 'all' scope when chosen by Admin or Super Admin!
           setSelectedProgramIdState('all');
@@ -325,9 +401,10 @@ export const AdminProvider = ({
       setLoadingPrograms(false);
       isFetchingRef.current = false;
     }
-  }, [role, isAuthenticated]);
+  }, [role, isAuthenticated, currentUser, isScopedToSelectedEvents]);
 
   const lastUserSyncAtRef = React.useRef(0);
+  const logoutRef = React.useRef<() => void>(() => {});
 
   const syncCurrentUser = useCallback(async () => {
     if (typeof window === 'undefined') return;
@@ -348,10 +425,21 @@ export const AdminProvider = ({
 
     try {
       lastUserSyncAtRef.current = Date.now();
-      const res = await apiClient<{ authenticated: boolean; user?: any }>('/api/auth/me', {
+      const res = await apiClient<{
+        authenticated: boolean;
+        user?: any;
+        featureCatalog?: any[];
+        globalFeatureFlags?: Record<string, boolean>;
+      }>('/api/auth/me', {
         headers: { Authorization: `Bearer ${token}` },
         skipCache: true
       });
+      if (Array.isArray(res.featureCatalog)) {
+        setFeatureCatalog(res.featureCatalog);
+      }
+      if (res.globalFeatureFlags && typeof res.globalFeatureFlags === 'object') {
+        setGlobalFeatureFlags(res.globalFeatureFlags);
+      }
       if (res.authenticated && res.user) {
         setCurrentUser(res.user);
         if (res.user.role) {
@@ -359,8 +447,16 @@ export const AdminProvider = ({
           const effectiveRole = initialRole === 'staff' ? 'staff' : roleStr;
           setRole(effectiveRole as any);
         }
+      } else if (res && res.authenticated === false) {
+        toast.error('Your session has ended or been revoked.');
+        logoutRef.current();
       }
-    } catch {}
+    } catch (err: any) {
+      if (err?.status === 401 || err?.status === 403) {
+        toast.error(err.message || 'Your access session has been revoked, suspended, or expired.');
+        logoutRef.current();
+      }
+    }
   }, [initialRole, setCurrentUser]);
 
   useEffect(() => {
@@ -409,64 +505,71 @@ export const AdminProvider = ({
     };
   }, [isAuthenticated, refreshPrograms, syncCurrentUser]);
 
-  // Protect staff and event admin from restricted/toggled-off sections
+  // Protect staff and event admin from restricted/toggled-off sections dynamically
   useEffect(() => {
-    const features = currentUser?.features || null;
-    if (role === 'staff') {
-      const allowedSections: AdminSection[] = ['registrations', 'dashboard'];
-      if (features?.scanner !== false) allowedSections.push('scanner');
-      if (features?.vip_passes === true) allowedSections.push('vip_passes');
-      if (features?.whatsapp === true) allowedSections.push('whatsapp');
-      if (features?.finance === true) allowedSections.push('finance');
-      if (features?.feedback === true) allowedSections.push('feedback');
-      if (features?.activities === true) allowedSections.push('activities');
-      if (features?.whatsapp_broadcast === true) allowedSections.push('whatsapp_broadcast');
-      if (features?.whatsapp_inbox === true) allowedSections.push('whatsapp_inbox');
-      if (!allowedSections.includes(activeSection)) {
-        setActiveSection('registrations');
-      }
-    } else if (role === 'admin') {
-      const superAdminOnlySections: AdminSection[] = [
-        'staff',
-        'promo_codes',
-        'storage',
-        'influencers',
-        'resources',
-        'integrations'
-      ];
-      if (superAdminOnlySections.includes(activeSection)) {
-        setActiveSection('dashboard');
-        return;
-      }
+    if (!isAuthenticated || role === 'superadmin' || role === 'guest') return;
 
-      // Base desk switchboard checks
-      if (activeSection === 'registrations' && features?.registrations === false) {
-        setActiveSection('dashboard');
-        return;
-      }
-      if (activeSection === 'scanner' && features?.scanner === false) {
-        setActiveSection('dashboard');
-        return;
-      }
+    const superAdminOnlySections: AdminSection[] = ['staff', 'resources', 'integrations'];
+    if (superAdminOnlySections.includes(activeSection) || !hasFeature(activeSection)) {
+      const candidateOrder: AdminSection[] =
+        role === 'staff'
+          ? [
+              'registrations',
+              'scanner',
+              'dashboard',
+              'programs',
+              'book_orders',
+              'vip_passes',
+              'free_seats',
+              'vvip_guests',
+              'team100',
+              'event_cards',
+              'tracking_links',
+              'promo_codes',
+              'bio_links',
+              'whatsapp',
+              'whatsapp_inbox',
+              'whatsapp_broadcast',
+              'feedback',
+              'activities',
+              'finance',
+              'organizer_agreements',
+              'influencers',
+              'storage',
+              'settings'
+            ]
+          : [
+              'dashboard',
+              'registrations',
+              'scanner',
+              'programs',
+              'book_orders',
+              'vip_passes',
+              'free_seats',
+              'vvip_guests',
+              'team100',
+              'event_cards',
+              'tracking_links',
+              'promo_codes',
+              'bio_links',
+              'whatsapp',
+              'whatsapp_inbox',
+              'whatsapp_broadcast',
+              'feedback',
+              'activities',
+              'finance',
+              'organizer_agreements',
+              'influencers',
+              'storage',
+              'settings'
+            ];
 
-      // Sensitive switchboard features strictly require features[key] === true
-      const sensitiveSections: AdminSection[] = [
-        'finance',
-        'whatsapp_broadcast',
-        'feedback',
-        'activities',
-        'settings',
-        'whatsapp_inbox',
-        'whatsapp',
-        'vip_passes'
-      ];
-      if (sensitiveSections.includes(activeSection)) {
-        if (!features || features[activeSection] !== true) {
-          setActiveSection('dashboard');
-        }
+      const fallback = candidateOrder.find((sec) => hasFeature(sec));
+      if (fallback && fallback !== activeSection) {
+        setActiveSection(fallback);
       }
     }
-  }, [role, activeSection, currentUser, setActiveSection]);
+  }, [isAuthenticated, role, activeSection, hasFeature, setActiveSection]);
 
   const logout = () => {
     if (typeof window !== 'undefined') {
@@ -533,6 +636,10 @@ export const AdminProvider = ({
     setPrograms([]);
   };
 
+  useEffect(() => {
+    logoutRef.current = logout;
+  });
+
   return (
     <AdminContext.Provider
       value={{
@@ -551,7 +658,11 @@ export const AdminProvider = ({
         loadingPrograms,
         logout,
         currentUser,
-        setCurrentUser
+        setCurrentUser,
+        featureCatalog,
+        globalFeatureFlags,
+        isScopedToSelectedEvents,
+        hasFeature
       }}
     >
       {children}

@@ -3,6 +3,7 @@ import { Event } from '../../models/Event.js';
 import { AuditLog } from '../../models/AuditLog.js';
 import { clearSubmissionsCache } from './registration.controller.js';
 import { getOct25Database } from '../../db/megaEventDb.js';
+import { extractAuditActor, recordAuditLog } from '../../services/auditLog.service.js';
 
 export const bulkUpdateAttendance = async (req, res) => {
   const { inquiryIds, attendance } = req.body;
@@ -123,13 +124,25 @@ export const markFramesExported = async (req, res) => {
 
     const modifiedCount = (result1.modifiedCount || 0) + (result2.modifiedCount || 0) || inquiryIds.length;
     const normalizedFailedIds = Array.isArray(failedIds) ? failedIds.slice(0, 500) : [];
+    const actor = extractAuditActor(req);
     const savedLog = await AuditLog.create({
-      userId: String(req.user?.userId || req.user?.id || req.user?.email || 'admin'),
-      role: String(req.user?.role || 'ADMIN'),
+      userId: actor.userId,
+      actorUserId: actor.actorUserId,
+      actorName: actor.actorName,
+      actorPhone: actor.actorPhone,
+      actorEmail: actor.actorEmail,
+      role: actor.role,
+      category: 'EXPORT',
       ...(effectiveEventId ? { eventId: effectiveEventId } : {}),
       action: targetStatus === 'NOT_EXPORTED' ? 'FRAME_BATCH_RESET' : 'FRAME_BATCH_EXPORT',
       entityType: 'FrameExportBatch',
       entityId: String(resolvedBatchNumber),
+      summary: targetStatus === 'NOT_EXPORTED'
+        ? `Reset frame export status for ${inquiryIds.length} registration(s)`
+        : `Exported ${inquiryIds.length} frame(s) [${format || 'ZIP'}] (${filename || `Batch #${resolvedBatchNumber}`})`,
+      method: req.method,
+      path: req.originalUrl?.split('?')[0] || '',
+      status: 'SUCCESS',
       metadata: {
         batchNumber: resolvedBatchNumber,
         status: targetStatus,
@@ -148,6 +161,7 @@ export const markFramesExported = async (req, res) => {
       console.warn('[Registration Controller] Frame export AuditLog skipped:', logErr.message);
       return null;
     });
+    if (res.locals) res.locals.auditRecorded = true;
 
     res.json({
       success: true,

@@ -5,6 +5,7 @@ import { WhatsappTemplate } from '../../../models/WhatsappTemplate.js';
 import { Registration } from '../../../models/Registration.js';
 import { Event } from '../../../models/Event.js';
 import { invitationCardService } from '../../../services/invitationCard.service.js';
+import { recordAuditLog } from '../../../services/auditLog.service.js';
 
 /**
  * Get all official Meta approved WhatsApp templates configured in system (filtering out deprecated and fallback-only)
@@ -136,6 +137,21 @@ export const sendTestMessage = async (req, res) => {
     });
 
     if (result.success) {
+      void recordAuditLog({
+        req,
+        res,
+        category: tplKey.toLowerCase().includes('pass') || tplKey.toLowerCase().includes('invitation') ? 'PASS' : 'WHATSAPP',
+        action: targetRegistration ? 'WHATSAPP_MANUAL_PASS_SENT' : 'WHATSAPP_TEST_SENT',
+        entityType: targetRegistration ? 'Registration' : 'WhatsappMessage',
+        entityId: targetRegistration?.inquiryId || cleanPhone,
+        eventId: targetRegistration?.programId || null,
+        summary: `Sent "${tplKey}" WhatsApp to ${cleanPhone} (${customerName})`,
+        metadata: {
+          inquiryId: targetRegistration?.inquiryId || null,
+          templateKey: tplKey,
+          recipientPhone: cleanPhone
+        }
+      });
       return res.json({
         success: true,
         message: `WhatsApp message '${tplKey}' sent successfully to ${cleanPhone} (${customerName})!`,

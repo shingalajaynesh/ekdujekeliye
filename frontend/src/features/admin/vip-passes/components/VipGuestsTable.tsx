@@ -16,6 +16,7 @@ import { LuxurySelect } from '@/components/LuxurySelect';
 import { Submission } from '@/types';
 import { formatToDDMMYYYY } from '@/utils/dateFormat';
 import { resolveDisplayImageUrl } from '@/utils/mediaPresets';
+import { auditApi } from '@/services/admin/auditApi';
 
 interface VipGuestsTableProps {
   loading: boolean;
@@ -350,6 +351,17 @@ export function VipGuestsTable({
                             href={getWhatsAppMessageUrl(g)}
                             target="_blank"
                             rel="noopener noreferrer"
+                            onClick={() =>
+                              void auditApi.trackAction({
+                                category: 'PASS',
+                                action: 'VIP_PASS_WHATSAPP_OPEN',
+                                entityType: 'Registration',
+                                entityId: g.inquiryId,
+                                eventId: typeof g.programId === 'string' ? g.programId : '',
+                                summary: `Opened manual VIP Pass WhatsApp (wa.me) for ${g.husbandName} & ${g.wifeName} (${g.inquiryId})`,
+                                metadata: { phone: g.phoneNumber }
+                              })
+                            }
                             className="p-1.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 rounded-lg cursor-pointer transition-colors"
                             title="Open in WhatsApp Web (wa.me)"
                           >
@@ -638,6 +650,17 @@ export function VipGuestsTable({
                         href={getWhatsAppMessageUrl(g)}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() =>
+                          void auditApi.trackAction({
+                            category: 'PASS',
+                            action: 'VIP_PASS_WHATSAPP_OPEN',
+                            entityType: 'Registration',
+                            entityId: g.inquiryId,
+                            eventId: typeof g.programId === 'string' ? g.programId : '',
+                            summary: `Opened manual VIP Pass WhatsApp (wa.me) for ${g.husbandName} & ${g.wifeName} (${g.inquiryId})`,
+                            metadata: { phone: g.phoneNumber }
+                          })
+                        }
                         className="px-2.5 py-1.5 min-h-[34px] bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-bold text-xs rounded-xl flex items-center gap-1"
                         title="Open in WhatsApp Web (wa.me)"
                       >

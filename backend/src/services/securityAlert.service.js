@@ -31,15 +31,23 @@ export async function sendSecurityAlert({
 
   // 1. Persist to MongoDB AuditLog Collection for full telemetry & audit trails
   try {
+    const cleanActorPhone = String(actorPhone || '').replace(/\D/g, '').slice(-10);
     await AuditLog.create({
-      userId: actorPhone || 'anonymous',
+      userId: cleanActorPhone || 'anonymous',
+      actorPhone: cleanActorPhone,
+      actorName: actorName || '',
       role: actorRole || 'UNKNOWN',
+      category: 'AUTH',
       action: type,
       entityType: 'SECURITY_ALERT',
-      entityId: actorPhone || ip || 'unknown',
+      entityId: cleanActorPhone || ip || 'unknown',
+      summary: details || `${type} (${actorName || cleanActorPhone || 'Unknown'})`,
+      status: severity === 'CRITICAL' ? 'DENIED' : 'SUCCESS',
+      location: locationStr,
       metadata: {
         severity,
         actorName,
+        actorPhone: cleanActorPhone,
         actorRole,
         location: locationStr,
         targetUrl,

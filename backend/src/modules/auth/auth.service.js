@@ -36,7 +36,9 @@ export function createSessionToken({
   inquiryId = '',
   userId = '',
   assignedEvents = [],
+  eventAccessMode = 'ALL',
   features = {},
+  tokenVersion = 1,
   unlockedUntil = null
 }) {
   // 21 Days overall session lifetime for all authenticated users including staff
@@ -52,7 +54,9 @@ export function createSessionToken({
     name,
     inquiryId,
     assignedEvents,
+    eventAccessMode,
     features,
+    tokenVersion: Number(tokenVersion) || 1,
     unlockedUntil: unlockedUntil || (nowSec + (24 * 60 * 60)), // 24h fast unlock limit
     iat: nowSec,
     exp: nowSec + expSeconds,

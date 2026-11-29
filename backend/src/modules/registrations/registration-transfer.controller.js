@@ -1,5 +1,6 @@
 import { registrationTransferService } from './registration-transfer.service.js';
 import { clearSubmissionsCache } from './registration.controller.js';
+import { recordAuditLog } from '../../services/auditLog.service.js';
 
 /**
  * Bulk Move / Transfer registrations across seminar dates
@@ -13,6 +14,23 @@ export const bulkMoveSubmissions = async (req, res) => {
   try {
     const result = await registrationTransferService.transferSubmissions(inquiryIds, targetProgramId);
     clearSubmissionsCache();
+
+    void recordAuditLog({
+      req,
+      res,
+      category: 'REGISTRATION',
+      action: 'REGISTRATIONS_BULK_TRANSFERRED',
+      entityType: 'Registration',
+      entityId: inquiryIds.slice(0, 5).join(','),
+      eventId: targetProgramId,
+      summary: `Transferred ${result.transferred.length} registration(s) to ${result.targetProgram.name}`,
+      metadata: {
+        targetProgramId,
+        targetProgramName: result.targetProgram.name,
+        inquiryIds: inquiryIds.slice(0, 100),
+        transferredCount: result.transferred.length
+      }
+    });
 
     res.json({
       success: true,

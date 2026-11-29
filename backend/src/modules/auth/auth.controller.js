@@ -14,7 +14,39 @@ import { sendSecurityAlert } from '../../services/securityAlert.service.js';
 import { sendAuthOtpEmail } from '../../services/email.service.js';
 import { getClientIp, getClientLocation } from '../../utils/geoIp.js';
 import { resolveModelsForEvent } from '../../db/megaEventDb.js';
+import { evaluateAccessWindow } from '../../config/featureRegistry.js';
+import { resolveUserAccessSnapshot, getCombinedFeatureCatalog } from '../../services/featureConfig.service.js';
+import { recordAuditLog } from '../../services/auditLog.service.js';
 import mongoose from 'mongoose';
+
+async function findStaffForAuth({ userId = '', phone = '', email = '' }) {
+  if (mongoose.connection.readyState !== 1) return null;
+  if (userId && mongoose.Types.ObjectId.isValid(userId)) {
+    const byId = await StaffUser.findById(userId);
+    if (byId) return byId;
+  }
+  if (phone) {
+    const byPhone = await StaffUser.findOne({ phone });
+    if (byPhone) return byPhone;
+  }
+  if (email) {
+    const byEmail = await StaffUser.findOne({ email });
+    if (byEmail) return byEmail;
+  }
+  return null;
+}
+
+function checkLoginMethodAllowed(dbStaff, methodKey) {
+  if (!dbStaff || dbStaff.role === 'SUPER_ADMIN') return { allowed: true };
+  const methods = dbStaff.allowedLoginMethods;
+  if (methods && methods[methodKey] === false) {
+    return {
+      allowed: false,
+      error: `This sign-in method (${methodKey}) is disabled for your account by Super Administrator.`
+    };
+  }
+  return { allowed: true };
+}
 
 /**
  * POST /api/auth/otp/send
@@ -38,7 +70,7 @@ export const sendOtp = async (req, res) => {
         return res.status(400).json({ error: 'Please enter a valid email address.' });
       }
 
-      let dbStaff = await StaffUser.findOne({ email: cleanEmail, status: 'ACTIVE' });
+      const dbStaff = await StaffUser.findOne({ email: cleanEmail });
       const isSuper = isSuperAdminEmail(cleanEmail) || (dbStaff && dbStaff.role === 'SUPER_ADMIN');
 
       if (purpose === 'SUPER_ADMIN_LOGIN') {
@@ -68,7 +100,27 @@ export const sendOtp = async (req, res) => {
         }
       }
 
-      // Rate-limit: 45 seconds cooldown
+      if (dbStaff && !isSuper) {
+        const win = evaluateAccessWindow(dbStaff);
+        if (!win.allowed) {
+          await recordAuditLog({
+            req,
+            user: { userId: String(dbStaff._id), name: dbStaff.name, phone: dbStaff.phone, email: dbStaff.email, role: dbStaff.role },
+            category: 'AUTH',
+            action: 'LOGIN_OTP_BLOCKED',
+            entityType: 'StaffUser',
+            entityId: String(dbStaff._id),
+            status: 'DENIED',
+            summary: `Blocked Email OTP request for ${dbStaff.name} (${win.reason})`
+          });
+          return res.status(403).json({ error: win.message, code: win.reason });
+        }
+        const methodCheck = checkLoginMethodAllowed(dbStaff, 'emailOtp');
+        if (!methodCheck.allowed) {
+          return res.status(403).json({ error: methodCheck.error, code: 'LOGIN_METHOD_DISABLED' });
+        }
+      }
+
       const recentOtp = await OtpVerification.findOne({
         identifier: cleanEmail,
         purpose,
@@ -83,7 +135,7 @@ export const sendOtp = async (req, res) => {
 
       const otp = generateOtp();
       const otpHash = hashOtp(otp);
-      const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+      const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
       await OtpVerification.create({
         identifier: cleanEmail,
@@ -128,7 +180,8 @@ export const sendOtp = async (req, res) => {
       return res.status(400).json({ error: 'Please enter a valid 10-digit Indian mobile number.' });
     }
 
-    // Strict Authorization: Verify phone number eligibility for privileged roles
+    const dbStaff = await StaffUser.findOne({ phone: cleanPhone });
+
     if (purpose === 'SUPER_ADMIN_LOGIN') {
       if (!isSuperAdminPhone(cleanPhone)) {
         const clientIp = getClientIp(req);
@@ -150,7 +203,6 @@ export const sendOtp = async (req, res) => {
         return res.status(403).json({ error: errorMsg, message: errorMsg });
       }
     } else if (purpose === 'STAFF_LOGIN' || purpose === 'ADMIN_LOGIN') {
-      const dbStaff = await StaffUser.findOne({ phone: cleanPhone, status: 'ACTIVE' });
       const isEnvStaff = isAuthorizedStaffPhone(cleanPhone);
       const isEnvAdmin = isAuthorizedAdminPhone(cleanPhone);
       if (!dbStaff && !isEnvStaff && !isEnvAdmin) {
@@ -159,9 +211,29 @@ export const sendOtp = async (req, res) => {
       }
     }
 
+    if (dbStaff && !isSuperAdminPhone(cleanPhone)) {
+      const win = evaluateAccessWindow(dbStaff);
+      if (!win.allowed) {
+        await recordAuditLog({
+          req,
+          user: { userId: String(dbStaff._id), name: dbStaff.name, phone: dbStaff.phone, email: dbStaff.email, role: dbStaff.role },
+          category: 'AUTH',
+          action: 'LOGIN_OTP_BLOCKED',
+          entityType: 'StaffUser',
+          entityId: String(dbStaff._id),
+          status: 'DENIED',
+          summary: `Blocked WhatsApp OTP request for ${dbStaff.name} (${win.reason})`
+        });
+        return res.status(403).json({ error: win.message, code: win.reason });
+      }
+      const methodCheck = checkLoginMethodAllowed(dbStaff, 'whatsappOtp');
+      if (!methodCheck.allowed) {
+        return res.status(403).json({ error: methodCheck.error, code: 'LOGIN_METHOD_DISABLED' });
+      }
+    }
+
     const normalizedIdentifier = `91${cleanPhone}`;
 
-    // Rate-limit: 45 seconds
     const recentOtp = await OtpVerification.findOne({
       identifier: normalizedIdentifier,
       purpose,
@@ -176,7 +248,7 @@ export const sendOtp = async (req, res) => {
 
     const otp = generateOtp();
     const otpHash = hashOtp(otp);
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
     await OtpVerification.create({
       identifier: normalizedIdentifier,
@@ -254,7 +326,6 @@ export const verifyOtp = async (req, res) => {
       }).sort({ createdAt: -1 });
     }
 
-    // Grace window: duplicate verification protection
     let isAlreadyVerified = false;
     if (!record) {
       const candidateHash = hashOtp(cleanOtp);
@@ -300,23 +371,36 @@ export const verifyOtp = async (req, res) => {
       });
     }
 
-    // Role resolution
-    let dbStaff = null;
-    if (isEmail) {
-      dbStaff = await StaffUser.findOne({ email: cleanEmail, status: 'ACTIVE' });
-      if (!dbStaff && isSuperAdminEmail(cleanEmail)) {
-        dbStaff = await ensureSuperAdminStaffUser();
-      }
-    } else {
-      dbStaff = await StaffUser.findOne({ phone: cleanPhone, status: 'ACTIVE' });
-      if (!dbStaff && isSuperAdminPhone(cleanPhone)) {
-        dbStaff = await ensureSuperAdminStaffUser();
-      }
+    // Role resolution (lookup even suspended/expired staff so we enforce blocks cleanly)
+    let dbStaff = await findStaffForAuth({ phone: cleanPhone, email: cleanEmail });
+    if (!dbStaff && ((cleanEmail && isSuperAdminEmail(cleanEmail)) || (cleanPhone && isSuperAdminPhone(cleanPhone)))) {
+      dbStaff = await ensureSuperAdminStaffUser();
     }
 
     const isEnvStaff = cleanPhone ? isAuthorizedStaffPhone(cleanPhone) : false;
     const isEnvAdmin = cleanPhone ? isAuthorizedAdminPhone(cleanPhone) : false;
     const isSuper = (cleanPhone && isSuperAdminPhone(cleanPhone)) || (cleanEmail && isSuperAdminEmail(cleanEmail)) || (dbStaff && dbStaff.role === 'SUPER_ADMIN');
+
+    if (dbStaff && !isSuper) {
+      const win = evaluateAccessWindow(dbStaff);
+      if (!win.allowed) {
+        await recordAuditLog({
+          req,
+          user: { userId: String(dbStaff._id), name: dbStaff.name, phone: dbStaff.phone, email: dbStaff.email, role: dbStaff.role },
+          category: 'AUTH',
+          action: 'LOGIN_BLOCKED',
+          entityType: 'StaffUser',
+          entityId: String(dbStaff._id),
+          status: 'DENIED',
+          summary: `Blocked login for ${dbStaff.name} (${win.reason})`
+        });
+        return res.status(403).json({ error: win.message, code: win.reason });
+      }
+      const methodCheck = checkLoginMethodAllowed(dbStaff, isEmail ? 'emailOtp' : 'whatsappOtp');
+      if (!methodCheck.allowed) {
+        return res.status(403).json({ error: methodCheck.error, code: 'LOGIN_METHOD_DISABLED' });
+      }
+    }
 
     const effectivePurpose = record.purpose || purpose;
     let role = 'ATTENDEE';
@@ -324,12 +408,9 @@ export const verifyOtp = async (req, res) => {
     if (isSuper) {
       role = 'SUPER_ADMIN';
     } else if (effectivePurpose === 'SUPER_ADMIN_LOGIN' || purpose === 'SUPER_ADMIN_LOGIN') {
-      if (!isSuper) {
-        return res.status(403).json({
-          error: 'Access Denied: Only the authorized Super Administrator can log in as Super Admin.'
-        });
-      }
-      role = 'SUPER_ADMIN';
+      return res.status(403).json({
+        error: 'Access Denied: Only the authorized Super Administrator can log in as Super Admin.'
+      });
     } else if (effectivePurpose === 'STAFF_LOGIN' || effectivePurpose === 'ADMIN_LOGIN' || purpose === 'STAFF_LOGIN' || purpose === 'ADMIN_LOGIN') {
       if (!dbStaff && !isEnvStaff && !isEnvAdmin) {
         return res.status(403).json({ error: 'This account is not authorized for Staff or Admin access.' });
@@ -343,12 +424,11 @@ export const verifyOtp = async (req, res) => {
       }
     }
 
-    // Lookup attendee records
     const lookupQuery = isEmail ? { email: cleanEmail } : { phone: cleanPhone };
     const userRegs = await findRegistrationsForUser(lookupQuery);
     const latestReg = userRegs[0] || null;
 
-    let displayName = isSuper
+    const displayName = isSuper
       ? (dbStaff?.name || 'Super Administrator')
       : (dbStaff
           ? dbStaff.name
@@ -371,10 +451,17 @@ export const verifyOtp = async (req, res) => {
     const clientIp = getClientIp(req);
     const clientLocation = await getClientLocation(req);
 
+    let effectiveSnapshot = null;
     if (dbStaff) {
+      effectiveSnapshot = await resolveUserAccessSnapshot(dbStaff.toObject ? dbStaff.toObject() : dbStaff);
+      const rawAssigned = Array.isArray(dbStaff.assignedEvents) ? dbStaff.assignedEvents : [];
+      const eventAccessMode = dbStaff.eventAccessMode || (rawAssigned.length > 0 && !rawAssigned.includes('all') ? 'SELECTED' : 'ALL');
+
       tokenPayload.userId = String(dbStaff._id);
-      tokenPayload.assignedEvents = dbStaff.assignedEvents || [];
-      tokenPayload.features = dbStaff.features || {};
+      tokenPayload.assignedEvents = rawAssigned;
+      tokenPayload.eventAccessMode = eventAccessMode;
+      tokenPayload.features = effectiveSnapshot.effectiveFeatures;
+      tokenPayload.tokenVersion = dbStaff.tokenVersion || 1;
       tokenPayload.unlockedUntil = Math.floor(Date.now() / 1000) + (24 * 60 * 60);
       tokenPayload.sessionExpiresAt = Math.floor(Date.now() / 1000) + (21 * 24 * 60 * 60);
 
@@ -382,6 +469,7 @@ export const verifyOtp = async (req, res) => {
       dbStaff.lastLoginIp = clientIp;
       dbStaff.lastLoginLocation = clientLocation.formatted;
       dbStaff.lastUnlockedAt = new Date();
+      dbStaff.lastActiveAt = new Date();
       await dbStaff.save();
     }
 
@@ -403,7 +491,6 @@ export const verifyOtp = async (req, res) => {
 
     const session = createSessionToken(tokenPayload);
 
-    // Set secure HTTP-only session cookies
     const cookieOpts = {
       httpOnly: true,
       secure: env.APP_ENV === 'production',
@@ -412,7 +499,6 @@ export const verifyOtp = async (req, res) => {
     };
 
     res.cookie('edkl_session', session.token, cookieOpts);
-
     if (role === 'SUPER_ADMIN') {
       res.cookie('edkl_krishna_token', session.token, cookieOpts);
     } else if (role === 'EVENT_ADMIN') {
@@ -453,8 +539,15 @@ export const verifyOtp = async (req, res) => {
         totalEvents: userRegs.length,
         role,
         userId: tokenPayload.userId,
+        eventAccessMode: tokenPayload.eventAccessMode || 'ALL',
         assignedEvents: tokenPayload.assignedEvents || [],
         features: tokenPayload.features || {},
+        effectiveFeatures: tokenPayload.features || {},
+        activeTempFeatures: effectiveSnapshot?.activeTempFeatures || {},
+        accessMode: dbStaff?.accessMode || 'PERMANENT',
+        accessStartsAt: dbStaff?.accessStartsAt || null,
+        accessExpiresAt: dbStaff?.accessExpiresAt || null,
+        allowedLoginMethods: dbStaff?.allowedLoginMethods || {},
         unlockedUntil: tokenPayload.unlockedUntil,
         sessionExpiresAt: tokenPayload.sessionExpiresAt,
         ip: clientIp,
@@ -470,7 +563,7 @@ export const verifyOtp = async (req, res) => {
 
 /**
  * POST /api/auth/google
- * Google One-Tap & OAuth Sign-In (Free Forever)
+ * Google One-Tap & OAuth Sign-In
  */
 export const googleLogin = async (req, res) => {
   try {
@@ -490,10 +583,31 @@ export const googleLogin = async (req, res) => {
     const email = googleData.email.toLowerCase().trim();
     const googleName = googleData.name || 'Google User';
 
-    let dbStaff = await StaffUser.findOne({ email, status: 'ACTIVE' });
+    let dbStaff = await StaffUser.findOne({ email });
     const isSuper = isSuperAdminEmail(email) || (dbStaff && dbStaff.role === 'SUPER_ADMIN');
     if (!dbStaff && isSuper) {
       dbStaff = await ensureSuperAdminStaffUser();
+    }
+
+    if (dbStaff && !isSuper) {
+      const win = evaluateAccessWindow(dbStaff);
+      if (!win.allowed) {
+        await recordAuditLog({
+          req,
+          user: { userId: String(dbStaff._id), name: dbStaff.name, phone: dbStaff.phone, email: dbStaff.email, role: dbStaff.role },
+          category: 'AUTH',
+          action: 'GOOGLE_LOGIN_BLOCKED',
+          entityType: 'StaffUser',
+          entityId: String(dbStaff._id),
+          status: 'DENIED',
+          summary: `Blocked Google Sign-In for ${dbStaff.name} (${win.reason})`
+        });
+        return res.status(403).json({ error: win.message, code: win.reason });
+      }
+      const methodCheck = checkLoginMethodAllowed(dbStaff, 'googleOAuth');
+      if (!methodCheck.allowed) {
+        return res.status(403).json({ error: methodCheck.error, code: 'LOGIN_METHOD_DISABLED' });
+      }
     }
 
     let role = 'ATTENDEE';
@@ -509,7 +623,6 @@ export const googleLogin = async (req, res) => {
       targetUrl = '/0703/karna';
     }
 
-    // Lookup matching registration in databases
     const userRegs = await findRegistrationsForUser({ email });
     const latestReg = userRegs[0] || null;
 
@@ -533,10 +646,17 @@ export const googleLogin = async (req, res) => {
       inquiryId: latestReg?.inquiryId || ''
     };
 
+    let effectiveSnapshot = null;
     if (dbStaff) {
+      effectiveSnapshot = await resolveUserAccessSnapshot(dbStaff.toObject ? dbStaff.toObject() : dbStaff);
+      const rawAssigned = Array.isArray(dbStaff.assignedEvents) ? dbStaff.assignedEvents : [];
+      const eventAccessMode = dbStaff.eventAccessMode || (rawAssigned.length > 0 && !rawAssigned.includes('all') ? 'SELECTED' : 'ALL');
+
       tokenPayload.userId = String(dbStaff._id);
-      tokenPayload.assignedEvents = dbStaff.assignedEvents || [];
-      tokenPayload.features = dbStaff.features || {};
+      tokenPayload.assignedEvents = rawAssigned;
+      tokenPayload.eventAccessMode = eventAccessMode;
+      tokenPayload.features = effectiveSnapshot.effectiveFeatures;
+      tokenPayload.tokenVersion = dbStaff.tokenVersion || 1;
       tokenPayload.unlockedUntil = Math.floor(Date.now() / 1000) + (24 * 60 * 60);
       tokenPayload.sessionExpiresAt = Math.floor(Date.now() / 1000) + (21 * 24 * 60 * 60);
 
@@ -544,6 +664,7 @@ export const googleLogin = async (req, res) => {
       dbStaff.lastLoginIp = clientIp;
       dbStaff.lastLoginLocation = clientLocation.formatted;
       dbStaff.lastUnlockedAt = new Date();
+      dbStaff.lastActiveAt = new Date();
       await dbStaff.save();
     }
 
@@ -586,7 +707,6 @@ export const googleLogin = async (req, res) => {
     };
 
     res.cookie('edkl_session', session.token, cookieOpts);
-
     if (role === 'SUPER_ADMIN') {
       res.cookie('edkl_krishna_token', session.token, cookieOpts);
     } else if (role === 'EVENT_ADMIN') {
@@ -608,8 +728,15 @@ export const googleLogin = async (req, res) => {
         totalEvents: userRegs.length,
         role,
         userId: tokenPayload.userId,
+        eventAccessMode: tokenPayload.eventAccessMode || 'ALL',
         assignedEvents: tokenPayload.assignedEvents || [],
         features: tokenPayload.features || {},
+        effectiveFeatures: tokenPayload.features || {},
+        activeTempFeatures: effectiveSnapshot?.activeTempFeatures || {},
+        accessMode: dbStaff?.accessMode || 'PERMANENT',
+        accessStartsAt: dbStaff?.accessStartsAt || null,
+        accessExpiresAt: dbStaff?.accessExpiresAt || null,
+        allowedLoginMethods: dbStaff?.allowedLoginMethods || {},
         unlockedUntil: tokenPayload.unlockedUntil,
         sessionExpiresAt: tokenPayload.sessionExpiresAt,
         ip: clientIp,
@@ -625,7 +752,7 @@ export const googleLogin = async (req, res) => {
 
 /**
  * POST /api/auth/clerk
- * Authenticate via Clerk verified user session (Email, Phone, Social)
+ * Authenticate via Clerk verified user session
  */
 export const clerkLogin = async (req, res) => {
   try {
@@ -638,13 +765,7 @@ export const clerkLogin = async (req, res) => {
       return res.status(400).json({ error: 'Valid verified email or phone number is required from Clerk.' });
     }
 
-    let dbStaff = null;
-    if (cleanEmail) {
-      dbStaff = await StaffUser.findOne({ email: cleanEmail, status: 'ACTIVE' });
-    }
-    if (!dbStaff && cleanPhone) {
-      dbStaff = await StaffUser.findOne({ phone: cleanPhone, status: 'ACTIVE' });
-    }
+    let dbStaff = await findStaffForAuth({ phone: cleanPhone, email: cleanEmail });
 
     const isSuper = (cleanEmail && isSuperAdminEmail(cleanEmail)) ||
                     (cleanPhone && isSuperAdminPhone(cleanPhone)) ||
@@ -652,6 +773,27 @@ export const clerkLogin = async (req, res) => {
 
     if (!dbStaff && isSuper) {
       dbStaff = await ensureSuperAdminStaffUser();
+    }
+
+    if (dbStaff && !isSuper) {
+      const win = evaluateAccessWindow(dbStaff);
+      if (!win.allowed) {
+        await recordAuditLog({
+          req,
+          user: { userId: String(dbStaff._id), name: dbStaff.name, phone: dbStaff.phone, email: dbStaff.email, role: dbStaff.role },
+          category: 'AUTH',
+          action: 'CLERK_LOGIN_BLOCKED',
+          entityType: 'StaffUser',
+          entityId: String(dbStaff._id),
+          status: 'DENIED',
+          summary: `Blocked Clerk Sign-In for ${dbStaff.name} (${win.reason})`
+        });
+        return res.status(403).json({ error: win.message, code: win.reason });
+      }
+      const methodCheck = checkLoginMethodAllowed(dbStaff, 'emailPassword');
+      if (!methodCheck.allowed) {
+        return res.status(403).json({ error: methodCheck.error, code: 'LOGIN_METHOD_DISABLED' });
+      }
     }
 
     let role = 'ATTENDEE';
@@ -667,7 +809,6 @@ export const clerkLogin = async (req, res) => {
       targetUrl = '/0703/karna';
     }
 
-    // Lookup matching registration in databases
     const lookupQuery = cleanEmail ? { email: cleanEmail } : { phone: cleanPhone };
     const userRegs = await findRegistrationsForUser(lookupQuery);
     const latestReg = userRegs[0] || null;
@@ -693,10 +834,17 @@ export const clerkLogin = async (req, res) => {
       clerkId: clerkId || ''
     };
 
+    let effectiveSnapshot = null;
     if (dbStaff) {
+      effectiveSnapshot = await resolveUserAccessSnapshot(dbStaff.toObject ? dbStaff.toObject() : dbStaff);
+      const rawAssigned = Array.isArray(dbStaff.assignedEvents) ? dbStaff.assignedEvents : [];
+      const eventAccessMode = dbStaff.eventAccessMode || (rawAssigned.length > 0 && !rawAssigned.includes('all') ? 'SELECTED' : 'ALL');
+
       tokenPayload.userId = String(dbStaff._id);
-      tokenPayload.assignedEvents = dbStaff.assignedEvents || [];
-      tokenPayload.features = dbStaff.features || {};
+      tokenPayload.assignedEvents = rawAssigned;
+      tokenPayload.eventAccessMode = eventAccessMode;
+      tokenPayload.features = effectiveSnapshot.effectiveFeatures;
+      tokenPayload.tokenVersion = dbStaff.tokenVersion || 1;
       tokenPayload.unlockedUntil = Math.floor(Date.now() / 1000) + (24 * 60 * 60);
       tokenPayload.sessionExpiresAt = Math.floor(Date.now() / 1000) + (21 * 24 * 60 * 60);
 
@@ -704,6 +852,7 @@ export const clerkLogin = async (req, res) => {
       dbStaff.lastLoginIp = clientIp;
       dbStaff.lastLoginLocation = clientLocation.formatted;
       dbStaff.lastUnlockedAt = new Date();
+      dbStaff.lastActiveAt = new Date();
       await dbStaff.save();
     }
 
@@ -746,7 +895,6 @@ export const clerkLogin = async (req, res) => {
     };
 
     res.cookie('edkl_session', session.token, cookieOpts);
-
     if (role === 'SUPER_ADMIN') {
       res.cookie('edkl_krishna_token', session.token, cookieOpts);
     } else if (role === 'EVENT_ADMIN') {
@@ -767,8 +915,15 @@ export const clerkLogin = async (req, res) => {
         totalEvents: userRegs.length,
         role,
         userId: tokenPayload.userId,
+        eventAccessMode: tokenPayload.eventAccessMode || 'ALL',
         assignedEvents: tokenPayload.assignedEvents || [],
         features: tokenPayload.features || {},
+        effectiveFeatures: tokenPayload.features || {},
+        activeTempFeatures: effectiveSnapshot?.activeTempFeatures || {},
+        accessMode: dbStaff?.accessMode || 'PERMANENT',
+        accessStartsAt: dbStaff?.accessStartsAt || null,
+        accessExpiresAt: dbStaff?.accessExpiresAt || null,
+        allowedLoginMethods: dbStaff?.allowedLoginMethods || {},
         unlockedUntil: tokenPayload.unlockedUntil,
         sessionExpiresAt: tokenPayload.sessionExpiresAt,
         ip: clientIp,
@@ -795,7 +950,18 @@ export const emailPasswordLogin = async (req, res) => {
       return res.status(400).json({ error: 'Email and password are required.' });
     }
 
-    // 1. Verify credentials via Clerk REST API using CLERK_SECRET_KEY
+    const dbStaffPrecheck = await StaffUser.findOne({ email: cleanEmail });
+    if (dbStaffPrecheck && !isSuperAdminEmail(cleanEmail)) {
+      const win = evaluateAccessWindow(dbStaffPrecheck);
+      if (!win.allowed) {
+        return res.status(403).json({ error: win.message, code: win.reason });
+      }
+      const methodCheck = checkLoginMethodAllowed(dbStaffPrecheck, 'emailPassword');
+      if (!methodCheck.allowed) {
+        return res.status(403).json({ error: methodCheck.error, code: 'LOGIN_METHOD_DISABLED' });
+      }
+    }
+
     if (env.CLERK_SECRET_KEY) {
       try {
         const clerkRes = await fetch(`https://api.clerk.com/v1/users?email_address=${encodeURIComponent(cleanEmail)}`, {
@@ -839,7 +1005,6 @@ export const emailPasswordLogin = async (req, res) => {
       }
     }
 
-    // 2. Fallback check: StaffUser in MongoDB
     const dbStaff = await StaffUser.findOne({ email: cleanEmail, status: 'ACTIVE' });
     const isSuper = isSuperAdminEmail(cleanEmail);
 
@@ -856,7 +1021,7 @@ export const emailPasswordLogin = async (req, res) => {
 
 /**
  * GET /api/auth/me
- * Validate current active session
+ * Validate current active session & live sync dynamic features, temporary access timing, and event scope
  */
 export const getMe = async (req, res) => {
   try {
@@ -883,18 +1048,68 @@ export const getMe = async (req, res) => {
     }
 
     const cleanPhone = String(decoded.phone || decoded.identifier || '').replace(/\D/g, '').slice(-10);
+    const cleanEmail = String(decoded.email || (String(decoded.identifier || '').includes('@') ? decoded.identifier : '')).trim().toLowerCase();
+    const isSuper = isSuperAdminPhone(cleanPhone) || isSuperAdminEmail(cleanEmail);
 
-    // Sync latest features, assigned events, and role from StaffUser in database
-    if (cleanPhone && mongoose.connection.readyState === 1) {
+    let activeTempFeatures = {};
+    let featureConfig = null;
+
+    if (mongoose.connection.readyState === 1) {
       try {
-        const dbStaff = await StaffUser.findOne({ phone: cleanPhone, status: 'ACTIVE' }).lean();
+        const dbStaff = await findStaffForAuth({
+          userId: decoded.userId,
+          phone: cleanPhone,
+          email: cleanEmail
+        });
+
+        if (decoded.userId && !dbStaff && !isSuper) {
+          return res.status(401).json({
+            authenticated: false,
+            code: 'ACCOUNT_REMOVED',
+            error: 'Your account has been removed. Please sign in again.'
+          });
+        }
+
         if (dbStaff) {
+          const dbIsSuper = isSuperAdminPhone(dbStaff.phone) || isSuperAdminEmail(dbStaff.email);
+          if (!dbIsSuper && decoded.tokenVersion && (dbStaff.tokenVersion || 1) !== Number(decoded.tokenVersion)) {
+            return res.status(401).json({
+              authenticated: false,
+              code: 'SESSION_REVOKED',
+              error: 'Your session was revoked by Super Administrator.'
+            });
+          }
+
+          if (!dbIsSuper) {
+            const win = evaluateAccessWindow(dbStaff);
+            if (!win.allowed) {
+              return res.status(403).json({
+                authenticated: false,
+                code: win.reason,
+                error: win.message
+              });
+            }
+          }
+
+          const snapshot = await resolveUserAccessSnapshot(dbStaff.toObject ? dbStaff.toObject() : dbStaff);
+          const rawAssigned = Array.isArray(dbStaff.assignedEvents) ? dbStaff.assignedEvents : [];
+          const eventAccessMode = dbStaff.eventAccessMode || (rawAssigned.length > 0 && !rawAssigned.includes('all') ? 'SELECTED' : 'ALL');
+
           decoded.userId = String(dbStaff._id);
-          decoded.features = dbStaff.features || {};
-          decoded.assignedEvents = dbStaff.assignedEvents || [];
+          decoded.features = snapshot.effectiveFeatures;
+          decoded.effectiveFeatures = snapshot.effectiveFeatures;
+          activeTempFeatures = snapshot.activeTempFeatures;
+          decoded.assignedEvents = rawAssigned;
+          decoded.eventAccessMode = eventAccessMode;
+          decoded.accessMode = dbStaff.accessMode || 'PERMANENT';
+          decoded.accessStartsAt = dbStaff.accessStartsAt || null;
+          decoded.accessExpiresAt = dbStaff.accessExpiresAt || null;
+          decoded.allowedLoginMethods = dbStaff.allowedLoginMethods || {};
           if (dbStaff.name) decoded.name = dbStaff.name;
+          if (dbStaff.phone) decoded.phone = dbStaff.phone;
+          if (dbStaff.email) decoded.email = dbStaff.email;
           if (dbStaff.role) {
-            decoded.role = isSuperAdminPhone(cleanPhone)
+            decoded.role = dbIsSuper
               ? 'SUPER_ADMIN'
               : (dbStaff.role === 'SUPER_ADMIN' ? 'EVENT_ADMIN' : dbStaff.role);
           }
@@ -904,12 +1119,14 @@ export const getMe = async (req, res) => {
       }
     }
 
-    // Strict Super Admin phone guard: authoritative phones can hold SUPER_ADMIN session
-    if (isSuperAdminPhone(cleanPhone)) {
+    if (isSuper) {
       decoded.role = 'SUPER_ADMIN';
       const superStaff = await ensureSuperAdminStaffUser();
       if (superStaff) {
+        const snapshot = await resolveUserAccessSnapshot(superStaff.toObject ? superStaff.toObject() : superStaff);
         decoded.userId = String(superStaff._id);
+        decoded.features = snapshot.effectiveFeatures;
+        decoded.effectiveFeatures = snapshot.effectiveFeatures;
         if (!decoded.name || decoded.name.startsWith('Attendee (') || decoded.name === 'Staff Member') {
           decoded.name = superStaff.name || 'Super Administrator';
         }
@@ -918,8 +1135,9 @@ export const getMe = async (req, res) => {
       decoded.role = 'EVENT_ADMIN';
     }
 
-    // Query registrations across both primary DB and old DB (getOct25Database)
-    const cleanEmail = decoded.email || (String(decoded.identifier || '').includes('@') ? decoded.identifier : '');
+    if (['STAFF', 'EVENT_ADMIN', 'SUPER_ADMIN'].includes(decoded.role)) {
+      featureConfig = await getCombinedFeatureCatalog();
+    }
 
     let userRegistrations = [];
     if (cleanPhone || cleanEmail) {
@@ -935,7 +1153,8 @@ export const getMe = async (req, res) => {
       authenticated: true,
       user: {
         ...decoded,
-        registrations: userRegistrations.map(r => ({
+        activeTempFeatures,
+        registrations: userRegistrations.map((r) => ({
           inquiryId: r.inquiryId,
           programId: r.programId,
           programName: r.programName || r.event || 'Ek Duje Ke Liye',
@@ -952,7 +1171,11 @@ export const getMe = async (req, res) => {
           status: latestReg.status
         } : null,
         totalEvents: userRegistrations.length
-      }
+      },
+      ...(featureConfig ? {
+        featureCatalog: featureConfig.catalog,
+        globalFeatureFlags: featureConfig.globalFeatureFlags
+      } : {})
     });
   } catch (err) {
     return res.status(401).json({ authenticated: false, error: 'Session validation error.' });

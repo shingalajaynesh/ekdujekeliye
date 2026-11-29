@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { DEFAULT_LOGIN_METHODS } from '../config/featureRegistry.js';
 
 const StaffUserSchema = new mongoose.Schema({
   name: {
@@ -32,25 +33,75 @@ const StaffUserSchema = new mongoose.Schema({
     default: 'ACTIVE',
     index: true
   },
-  // Array of Event IDs this user is authorized to access. Empty or ['all'] = all events
+  // Explicit event access scope: 'ALL' grants all events, 'SELECTED' strictly scopes to assignedEvents
+  eventAccessMode: {
+    type: String,
+    enum: ['ALL', 'SELECTED'],
+    default: 'ALL'
+  },
+  // Array of Event IDs this user is authorized to access. ['all'] = all events
   assignedEvents: {
     type: [String],
     default: [],
     index: true
   },
-  // Granular feature permissions for plug-and-play toggling
+  // Dynamic plug-and-play feature & action switchboard map (Mixed allows zero-downtime dynamic flags)
   features: {
-    scanner: { type: Boolean, default: true },
-    registrations: { type: Boolean, default: true },
-    vip_passes: { type: Boolean, default: false },
-    free_seats: { type: Boolean, default: false },
-    whatsapp: { type: Boolean, default: false },
-    whatsapp_inbox: { type: Boolean, default: false },
-    whatsapp_broadcast: { type: Boolean, default: false },
-    finance: { type: Boolean, default: false },
-    feedback: { type: Boolean, default: false },
-    activities: { type: Boolean, default: false },
-    settings: { type: Boolean, default: false }
+    type: mongoose.Schema.Types.Mixed,
+    default: () => ({
+      dashboard: true,
+      scanner: true,
+      registrations: true,
+      vip_passes: false,
+      free_seats: false,
+      whatsapp: false,
+      whatsapp_inbox: false,
+      whatsapp_broadcast: false,
+      finance: false,
+      feedback: false,
+      activities: false,
+      settings: false
+    })
+  },
+  // Temporary per-feature expiration timestamps (ISO / Date) keyed by featureKey
+  featureExpiries: {
+    type: mongoose.Schema.Types.Mixed,
+    default: () => ({})
+  },
+  // Account-level temporary access timing window
+  accessMode: {
+    type: String,
+    enum: ['PERMANENT', 'TEMPORARY'],
+    default: 'PERMANENT',
+    index: true
+  },
+  accessStartsAt: {
+    type: Date,
+    default: null
+  },
+  accessExpiresAt: {
+    type: Date,
+    default: null,
+    index: true
+  },
+  accessExpiryNote: {
+    type: String,
+    default: '',
+    maxlength: 300
+  },
+  // Per-user allowed login channel controls
+  allowedLoginMethods: {
+    whatsappOtp: { type: Boolean, default: DEFAULT_LOGIN_METHODS.whatsappOtp },
+    emailOtp: { type: Boolean, default: DEFAULT_LOGIN_METHODS.emailOtp },
+    googleOAuth: { type: Boolean, default: DEFAULT_LOGIN_METHODS.googleOAuth },
+    emailPassword: { type: Boolean, default: DEFAULT_LOGIN_METHODS.emailPassword },
+    quickPin: { type: Boolean, default: DEFAULT_LOGIN_METHODS.quickPin },
+    passkey: { type: Boolean, default: DEFAULT_LOGIN_METHODS.passkey }
+  },
+  // Increment to immediately revoke all active JWT sessions & cookies for this user
+  tokenVersion: {
+    type: Number,
+    default: 1
   },
   // Hashed 4 or 6 digit PIN for fast device unlock without OTP
   quickPinHash: {
@@ -90,12 +141,20 @@ const StaffUserSchema = new mongoose.Schema({
     type: Date,
     default: null
   },
+  lastActiveAt: {
+    type: Date,
+    default: null
+  },
   notes: {
     type: String,
     default: '',
     maxlength: 500
   },
   createdBy: {
+    type: String,
+    default: 'SYSTEM'
+  },
+  updatedBy: {
     type: String,
     default: 'SYSTEM'
   }
@@ -120,6 +179,8 @@ const StaffUserSchema = new mongoose.Schema({
 });
 
 StaffUserSchema.index({ phone: 1, status: 1 });
+StaffUserSchema.index({ email: 1, status: 1 });
 StaffUserSchema.index({ role: 1, status: 1 });
+StaffUserSchema.index({ accessMode: 1, accessExpiresAt: 1 });
 
 export const StaffUser = mongoose.models.StaffUser || mongoose.model('StaffUser', StaffUserSchema);

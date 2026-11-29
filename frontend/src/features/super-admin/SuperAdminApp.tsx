@@ -210,6 +210,9 @@ const SuperAdminAppContent = () => {
     }
     setIsLocked(false);
     setLockedUser(user);
+    if (user) {
+      setCurrentUser(user);
+    }
     setIsAuthenticated(true);
     refreshPrograms();
   };

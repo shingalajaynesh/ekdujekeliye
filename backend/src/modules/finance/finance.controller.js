@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { financeService } from './finance.service.js';
 import { Event } from '../../models/Event.js';
+import { recordAuditLog } from '../../services/auditLog.service.js';
 
 export const getFinancialSummary = async (req, res) => {
   const { eventId, programId } = req.query;
@@ -61,6 +62,16 @@ export const downloadAuditPdf = async (req, res) => {
 
   for (const p of candidatePaths) {
     if (fs.existsSync(p)) {
+      void recordAuditLog({
+        req,
+        res,
+        category: 'EXPORT',
+        action: 'EXPORT_FINANCE_AUDIT_PDF',
+        entityType: 'FinanceReport',
+        entityId: fileName,
+        summary: `Downloaded financial audit PDF (${fileName})`,
+        metadata: { format: 'PDF', filename: fileName, isDirectOnly }
+      });
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
       return fs.createReadStream(p).pipe(res);

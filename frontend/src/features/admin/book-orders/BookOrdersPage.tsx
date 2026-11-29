@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import toast from 'react-hot-toast';
 import { useAdmin } from '../context/AdminContext';
 import { bookOrdersAdminApi, AdminBookOrdersResponse } from '../../../services/admin/bookOrdersAdminApi';
+import { auditApi } from '../../../services/admin/auditApi';
 import { BookOrder } from '../../../types/book';
 import { LuxuryDateRangePicker } from '../../../components/LuxuryDateRangePicker';
 import { BookOrderMobileCardList } from './components/BookOrderMobileCardList';
@@ -808,9 +809,10 @@ function buildSlipsPrintDocument(orders: BookOrder[], layout: PrintLayoutMode, o
 }
 
 export const BookOrdersPage: React.FC = () => {
-  const { role } = useAdmin();
+  const { role, hasFeature } = useAdmin();
   const roleLower = String(role || '').toLowerCase();
   const isSuperAdmin = roleLower === 'superadmin' || roleLower === 'super_admin';
+  const canExportData = hasFeature('export_data');
 
   const [loading, setLoading] = useState(true);
   const [isSearching, setIsSearching] = useState(false);
@@ -1162,6 +1164,10 @@ export const BookOrdersPage: React.FC = () => {
 
   // Export CSV
   const handleExportCsv = async () => {
+    if (!canExportData) {
+      showToast('Data export is disabled for your account.');
+      return;
+    }
     try {
       showToast('Generating courier export manifest...');
       const blob = await bookOrdersAdminApi.exportCsv({
@@ -1180,6 +1186,15 @@ export const BookOrdersPage: React.FC = () => {
       a.click();
       a.remove();
       window.URL.revokeObjectURL(url);
+      void auditApi.trackAction({
+        category: 'EXPORT',
+        action: 'BOOK_ORDERS_EXPORT_CSV',
+        entityType: 'BookOrder',
+        entityId: statusFilter,
+        eventId: 'all',
+        summary: `Exported book orders courier CSV (${statusFilter})`,
+        metadata: { statusFilter, searchQuery, dateRange, startDate, endDate }
+      });
     } catch (err: any) {
       showToast(err.message || 'Export failed');
     }
@@ -1348,14 +1363,16 @@ export const BookOrdersPage: React.FC = () => {
             <span className="truncate">પ્રિન્ટ / PDF</span>
           </button>
 
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-stone-200 hover:bg-stone-50 text-stone-700 text-xs font-bold shadow-2xs transition-all cursor-pointer min-h-[42px] sm:min-h-[38px]"
-          >
-            <DownloadIcon className="w-4 h-4 text-stone-600 shrink-0" />
-            <span className="truncate">Export Excel</span>
-          </button>
+          {canExportData && (
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-stone-200 hover:bg-stone-50 text-stone-700 text-xs font-bold shadow-2xs transition-all cursor-pointer min-h-[42px] sm:min-h-[38px]"
+            >
+              <DownloadIcon className="w-4 h-4 text-stone-600 shrink-0" />
+              <span className="truncate">Export Excel</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -2054,6 +2071,16 @@ export const BookOrdersPage: React.FC = () => {
                                     href={buildBookWhatsAppUrl('ORDER_DELIVERED', order)}
                                     target="_blank"
                                     rel="noopener noreferrer"
+                                    onClick={() =>
+                                      void auditApi.trackAction({
+                                        category: 'WHATSAPP',
+                                        action: 'BOOK_ORDER_WHATSAPP_OPEN',
+                                        entityType: 'BookOrder',
+                                        entityId: order.orderId,
+                                        summary: `Opened WhatsApp (Delivered/Feedback) for book order ${order.orderId}`,
+                                        metadata: { messageType: 'ORDER_DELIVERED', customer: order.customerName }
+                                      })
+                                    }
                                     className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-800 font-bold text-[11px] rounded-xl transition-all border border-rose-200 inline-flex items-center gap-1"
                                     title="Send WhatsApp feedback link to reader via wa.me"
                                   >
@@ -2065,6 +2092,16 @@ export const BookOrdersPage: React.FC = () => {
                                     href={buildBookWhatsAppUrl('ORDER_DISPATCHED', order)}
                                     target="_blank"
                                     rel="noopener noreferrer"
+                                    onClick={() =>
+                                      void auditApi.trackAction({
+                                        category: 'WHATSAPP',
+                                        action: 'BOOK_ORDER_WHATSAPP_OPEN',
+                                        entityType: 'BookOrder',
+                                        entityId: order.orderId,
+                                        summary: `Opened WhatsApp (Tracking/Dispatched) for book order ${order.orderId}`,
+                                        metadata: { messageType: 'ORDER_DISPATCHED', customer: order.customerName }
+                                      })
+                                    }
                                     className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold text-[11px] rounded-xl transition-all border border-blue-200 inline-flex items-center gap-1"
                                     title="Send WhatsApp tracking link via wa.me"
                                   >
@@ -2076,6 +2113,16 @@ export const BookOrdersPage: React.FC = () => {
                                     href={buildBookWhatsAppUrl('ORDER_CONFIRMED', order)}
                                     target="_blank"
                                     rel="noopener noreferrer"
+                                    onClick={() =>
+                                      void auditApi.trackAction({
+                                        category: 'WHATSAPP',
+                                        action: 'BOOK_ORDER_WHATSAPP_OPEN',
+                                        entityType: 'BookOrder',
+                                        entityId: order.orderId,
+                                        summary: `Opened WhatsApp (Confirmation) for book order ${order.orderId}`,
+                                        metadata: { messageType: 'ORDER_CONFIRMED', customer: order.customerName }
+                                      })
+                                    }
                                     className="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-[11px] rounded-xl transition-all border border-emerald-200 inline-flex items-center gap-1"
                                     title="Send WhatsApp order confirmation via wa.me"
                                   >

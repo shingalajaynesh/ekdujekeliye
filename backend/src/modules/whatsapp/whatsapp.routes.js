@@ -97,7 +97,7 @@ whatsappRouter.patch('/conversations/:conversationId/status', requireFeature('wh
 
 // Meta Approved Templates & Live Test Tool
 whatsappRouter.get('/meta-templates', requireFeature('whatsapp'), getMetaTemplates);
-whatsappRouter.post('/send-test', requireFeature('whatsapp'), sendTestMessage);
+whatsappRouter.post('/send-test', requireFeature('whatsapp'), requireFeature('send_pass'), sendTestMessage);
 whatsappRouter.get('/logs', requireFeature('whatsapp'), getWhatsappLogs);
 
 // Communication Timeline, Dashboard & Manual Operations
@@ -109,11 +109,11 @@ whatsappRouter.post('/broadcasts', requireFeature('whatsapp_broadcast'), createE
 whatsappRouter.post('/broadcasts/specific-preview', requireFeature('whatsapp_broadcast'), previewSpecificBroadcast);
 whatsappRouter.post('/broadcasts/specific-send', requireFeature('whatsapp_broadcast'), sendSpecificBroadcast);
 whatsappRouter.get('/events/:eventId/post-event-status', requireFeature('whatsapp'), getPostEventStatus);
-whatsappRouter.post('/events/:eventId/post-event-send', requireFeature('whatsapp'), triggerPostEventSend);
-whatsappRouter.post('/events/:eventId/gallery-ready', requireFeature('whatsapp'), triggerGalleryReady);
-whatsappRouter.post('/resend', requireFeature('whatsapp'), resendMessage);
-whatsappRouter.post('/events/:eventId/retry-failed', requireFeature('whatsapp'), retryEventFailedMessages);
-whatsappRouter.post('/retry-failed', requireFeature('whatsapp'), retryEventFailedMessages);
+whatsappRouter.post('/events/:eventId/post-event-send', requireFeature('whatsapp'), requireFeature('send_pass'), triggerPostEventSend);
+whatsappRouter.post('/events/:eventId/gallery-ready', requireFeature('whatsapp'), requireFeature('send_pass'), triggerGalleryReady);
+whatsappRouter.post('/resend', requireFeature('whatsapp'), requireFeature('send_pass'), resendMessage);
+whatsappRouter.post('/events/:eventId/retry-failed', requireFeature('whatsapp'), requireFeature('send_pass'), retryEventFailedMessages);
+whatsappRouter.post('/retry-failed', requireFeature('whatsapp'), requireFeature('send_pass'), retryEventFailedMessages);
 whatsappRouter.post('/run-worker', requireCronAuth, runSchedulerWorker);
 whatsappRouter.post('/run-worker-admin', requireSuperAuth, runSchedulerWorker);
 

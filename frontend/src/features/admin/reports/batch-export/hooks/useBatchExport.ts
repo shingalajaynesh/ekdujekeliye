@@ -4,6 +4,7 @@ import { registrationsApi } from '../../../../../services/admin/registrationsApi
 import { Submission } from '../../../../../types';
 import { Program } from '../../../../../types/event';
 import { ExportFormat, ExportType } from '../types';
+import { auditApi } from '@/services/admin/auditApi';
 import {
   generateExcelDownload,
   generatePdfPrintView,
@@ -31,7 +32,7 @@ export const useBatchExport = ({
   defaultType = 'all',
   onClose
 }: UseBatchExportOptions) => {
-  const { programs } = useAdmin();
+  const { programs, hasFeature } = useAdmin();
 
   // Filter state
   const [selectedFormat, setSelectedFormat] = useState<ExportFormat>('excel');
@@ -170,6 +171,10 @@ export const useBatchExport = ({
   }, [exportProgramId, exportStatus, exportPaymentStatus, exportAttendance, exportType, searchQuery]);
 
   const handleExport = async () => {
+    if (!hasFeature('export_data')) {
+      toast.error('Data export permission is disabled for your account.');
+      return;
+    }
     try {
       setIsExporting(true);
       setZipProgress('Fetching records...');
@@ -194,6 +199,25 @@ export const useBatchExport = ({
       } else if (selectedFormat === 'raw_zip') {
         await handleDownloadRawZip(list, progName, setZipProgress, onClose);
       }
+
+      void auditApi.trackAction({
+        category: 'EXPORT',
+        action: `BATCH_EXPORT_${String(selectedFormat).toUpperCase()}`,
+        entityType: 'Registration',
+        entityId: progName,
+        eventId: exportProgramId || 'all',
+        summary: `Exported ${list.length} registration record(s) as ${String(selectedFormat).toUpperCase()} (${progName})`,
+        metadata: {
+          format: selectedFormat,
+          exportedCount: list.length,
+          exportProgramId: exportProgramId || 'all',
+          exportStatus,
+          exportPaymentStatus,
+          exportAttendance,
+          exportType,
+          searchQuery
+        }
+      });
     } catch (err: any) {
       toast.error('Export failed: ' + (err.message || 'Unknown error'));
     } finally {

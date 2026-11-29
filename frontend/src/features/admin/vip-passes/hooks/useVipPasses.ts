@@ -8,6 +8,7 @@ import { API_BASE_URL } from '@/config';
 import { Submission } from '@/types';
 import { formatToDDMMYYYY } from '@/utils/dateFormat';
 import { registrationsApi } from '@/services/admin/registrationsApi';
+import { auditApi } from '@/services/admin/auditApi';
 import { VipCategory, VipLinkItem, VIP_TIER_PRESETS } from '../types';
 
 export function useVipPasses() {
@@ -16,7 +17,8 @@ export function useVipPasses() {
     password,
     selectedProgramId: globalProgramId,
     setSelectedProgramId: setGlobalProgramId,
-    role
+    role,
+    hasFeature
   } = useAdmin();
 
   const [vipGuests, setVipGuests] = useState<Submission[]>([]);
@@ -542,6 +544,10 @@ export function useVipPasses() {
   const pendingCheckinCount = totalVipCount - presentCount;
 
   const exportVipCsv = () => {
+    if (!hasFeature('export_data')) {
+      toast.error('Data export is disabled for your account.');
+      return;
+    }
     if (filteredGuests.length === 0) {
       toast.error('No VIP guests to export.');
       return;
@@ -588,10 +594,23 @@ export function useVipPasses() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    void auditApi.trackAction({
+      category: 'EXPORT',
+      action: 'VIP_PASSES_EXPORT_CSV',
+      entityType: 'VipPass',
+      entityId: selectedProgramId || 'all',
+      eventId: selectedProgramId || 'all',
+      summary: `Exported ${filteredGuests.length} VIP pass(es) as CSV`,
+      metadata: { exportedCount: filteredGuests.length, selectedProgramId }
+    });
     toast.success('VIP CSV exported successfully!');
   };
 
   const exportVipPdf = () => {
+    if (!hasFeature('export_data')) {
+      toast.error('Data export is disabled for your account.');
+      return;
+    }
     if (filteredGuests.length === 0) {
       toast.error('No VIP guests to export.');
       return;
@@ -659,6 +678,15 @@ export function useVipPasses() {
       </html>
     `);
     printWindow.document.close();
+    void auditApi.trackAction({
+      category: 'EXPORT',
+      action: 'VIP_PASSES_EXPORT_PDF',
+      entityType: 'VipPass',
+      entityId: selectedProgramId || 'all',
+      eventId: selectedProgramId || 'all',
+      summary: `Opened PDF print roster for ${filteredGuests.length} VIP pass(es)`,
+      metadata: { exportedCount: filteredGuests.length, selectedProgramId }
+    });
   };
 
   return {

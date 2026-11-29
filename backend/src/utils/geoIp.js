@@ -50,6 +50,28 @@ function isPrivateIp(ip) {
 }
 
 /**
+ * Fast synchronous edge-header / cached GeoIP lookup for audit logging (0ms latency).
+ */
+export function getClientLocationSync(req) {
+  const ip = getClientIp(req);
+  const headerCity = req?.headers?.['cf-ipcity'] || req?.headers?.['x-vercel-ip-city'];
+  const headerRegion = req?.headers?.['cf-region'] || req?.headers?.['cf-region-code'] || req?.headers?.['x-vercel-ip-country-region'];
+  const headerCountry = req?.headers?.['cf-ipcountry'] || req?.headers?.['x-vercel-ip-country'] || '';
+  if (headerCity) {
+    const formatted = [headerCity, headerRegion, headerCountry].filter(Boolean).join(', ');
+    return { ip, city: headerCity, region: headerRegion || '', country: headerCountry, formatted };
+  }
+  const cached = geoCache.get(ip);
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached.data;
+  }
+  if (isPrivateIp(ip)) {
+    return { ip, city: 'Localhost', region: '', country: 'IN', formatted: 'Local Network' };
+  }
+  return { ip, city: '', region: '', country: headerCountry || '', formatted: headerCountry || '' };
+}
+
+/**
  * Resolve geographical location for an incoming HTTP request
  * Returns: { city, region, country, isp, formatted }
  */

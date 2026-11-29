@@ -20,7 +20,7 @@ feedbackRouter.get('/public/testimonials', getPublicTestimonials);
 // Admin & Super Admin feedback management (Must precede /:token, requires feedback toggle ON)
 feedbackRouter.get('/admin/stats', requireFeature('feedback'), getAdminFeedbackStats);
 feedbackRouter.get('/admin/list', requireFeature('feedback'), getAdminFeedbackList);
-feedbackRouter.get('/admin/export', requireFeature('feedback'), exportFeedbackData);
+feedbackRouter.get('/admin/export', requireFeature('feedback'), requireFeature('export_data'), exportFeedbackData);
 feedbackRouter.post('/admin/:id/toggle-testimonial', requireFeature('feedback'), toggleTestimonialPermission);
 feedbackRouter.post('/admin/:id/reset', requireFeature('feedback'), resetFeedbackSubmission);
 feedbackRouter.delete('/admin/:id', requireSuperAuth, deleteFeedbackRecord);

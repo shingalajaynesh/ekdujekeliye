@@ -6,9 +6,10 @@ import { env } from '../../config/env.js';
 import { getOct25Database } from '../../db/megaEventDb.js';
 import { invalidateLiveAttendanceStatsCache } from '../scanner/scanner.controller.js';
 import { clearSubmissionsCache } from '../registrations/admin-registration.controller.js';
-import { createStaffSessionToken } from '../../middleware/auth.js';
+import { createStaffSessionToken, isEventAllowedForUser } from '../../middleware/auth.js';
 import { formatToDDMMYYYY, parseDateToISO } from '../../utils/dateFormat.js';
 import { qrPassService } from '../passes/qrPass.service.js';
+import { recordAuditLog } from '../../services/auditLog.service.js';
 
 function getDateVariants(dateStr) {
   if (!dateStr || dateStr === 'TBD' || dateStr === 'TBA') return [];
@@ -133,7 +134,7 @@ export const getStaffEvents = async (req, res) => {
       const key = p.id || p.slug;
       if (key) eventMap.set(key, p);
     }
-    const combined = Array.from(eventMap.values());
+    const combined = Array.from(eventMap.values()).filter((e) => isEventAllowedForUser(req.user, e));
 
     // Sort: earliest date first
     combined.sort((a, b) => {
@@ -406,6 +407,23 @@ export const staffCheckin = async (req, res) => {
     invalidateLiveAttendanceStatsCache(eventId);
     clearSubmissionsCache();
 
+    void recordAuditLog({
+      req,
+      res,
+      category: 'SCANNER',
+      action: attendance === 'present' ? 'STAFF_CHECKIN_MARKED' : 'STAFF_CHECKIN_UNMARKED',
+      entityType: 'Registration',
+      entityId: registration.inquiryId,
+      eventId: registration.programId || eventId,
+      summary: `${attendance === 'present' ? 'Checked in' : 'Unmarked'} ${registration.inquiryId} (${registration.husbandName || ''} & ${registration.wifeName || ''})`,
+      metadata: {
+        inquiryId: registration.inquiryId,
+        attendance: registration.attendance,
+        previousAttendance,
+        markPaid: Boolean(req.body.markPaid)
+      }
+    });
+
     return res.json({
       success: true,
       message: attendance === 'present' ? 'Check-in successful.' : 'Attendance unmarked.',
@@ -572,6 +590,23 @@ export const staffVipIssue = async (req, res) => {
 
     await newVip.save();
     clearSubmissionsCache();
+
+    void recordAuditLog({
+      req,
+      res,
+      category: 'PASS',
+      action: 'STAFF_VIP_PASS_ISSUED',
+      entityType: 'Registration',
+      entityId: vipInquiryId,
+      eventId: event.id,
+      summary: `Issued VIP Pass ${vipInquiryId} for ${husbandName.trim()} & ${wifeName.trim()} (${vipCategory.trim()})`,
+      metadata: {
+        inquiryId: vipInquiryId,
+        recipientPhone: cleanPhone,
+        vipCategory: vipCategory.trim(),
+        sponsorName: sponsorName.trim()
+      }
+    });
 
     return res.json({
       success: true,

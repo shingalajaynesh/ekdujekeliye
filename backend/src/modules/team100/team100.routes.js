@@ -1,5 +1,5 @@
 import express from 'express';
-import { requireAuth } from '../../middleware/auth.js';
+import { requireAuth, requireFeature } from '../../middleware/auth.js';
 import {
   getPublicScoreboard,
   getAmbassadorByCode,
@@ -17,9 +17,10 @@ export const team100AdminRouter = express.Router();
 team100PublicRouter.get('/scoreboard', getPublicScoreboard);
 team100PublicRouter.get('/ambassador/:code', getAmbassadorByCode);
 
-// Admin protected endpoints
-team100AdminRouter.get('/members', requireAuth, getTeam100Members);
-team100AdminRouter.get('/members/:id/registrations', requireAuth, getTeam100MemberRegistrations);
-team100AdminRouter.post('/members', requireAuth, createTeam100Member);
-team100AdminRouter.patch('/members/:id', requireAuth, updateTeam100Member);
-team100AdminRouter.delete('/members/:id', requireAuth, deleteTeam100Member);
+// Admin protected endpoints (Dynamic Feature Switchboard)
+team100AdminRouter.use(requireAuth, requireFeature('team100'));
+team100AdminRouter.get('/members', getTeam100Members);
+team100AdminRouter.get('/members/:id/registrations', getTeam100MemberRegistrations);
+team100AdminRouter.post('/members', createTeam100Member);
+team100AdminRouter.patch('/members/:id', updateTeam100Member);
+team100AdminRouter.delete('/members/:id', deleteTeam100Member);

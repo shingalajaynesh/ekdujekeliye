@@ -33,6 +33,7 @@ interface RegistrationsFilterBarProps {
   pageSize: number;
   setPageSize: (val: number) => void;
   isStaff?: boolean;
+  canExport?: boolean;
   isSearching?: boolean;
 }
 
@@ -63,6 +64,7 @@ export const RegistrationsFilterBar: React.FC<RegistrationsFilterBarProps> = ({
   pageSize,
   setPageSize,
   isStaff = false,
+  canExport,
   isSearching = false
 }) => {
   const [localQuery, setLocalQuery] = React.useState(searchQuery);
@@ -172,7 +174,7 @@ export const RegistrationsFilterBar: React.FC<RegistrationsFilterBarProps> = ({
             <span>+ Add Registration</span>
           </button>
 
-          {!isStaff && (
+          {(canExport !== undefined ? canExport : !isStaff) && (
             <button
               type="button"
               onClick={onOpenExportModal}

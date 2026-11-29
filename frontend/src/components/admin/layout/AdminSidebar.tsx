@@ -31,7 +31,10 @@ import {
   FileTextIcon,
   SparklesIcon,
   CrownIcon,
-  BookOpenIcon
+  BookOpenIcon,
+  CalendarIcon,
+  GlobeIcon,
+  ClockIcon
 } from '../../Icons';
 
 interface AdminSidebarProps {
@@ -63,7 +66,10 @@ const iconMap: Record<string, React.FC<{ className?: string }>> = {
   FileTextIcon,
   SparklesIcon,
   CrownIcon,
-  BookOpenIcon
+  BookOpenIcon,
+  CalendarIcon,
+  GlobeIcon,
+  ClockIcon
 };
 
 export const AdminSidebar: React.FC<AdminSidebarProps> = ({
@@ -71,7 +77,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   setMobileOpen,
   isSuperAdmin = false
 }) => {
-  const { activeSection, setActiveSection, role, logout, currentUser } = useAdmin();
+  const { activeSection, setActiveSection, role, logout, currentUser, hasFeature } = useAdmin();
   // Determine user features (from context or safe storage fallback)
   const userFeatures = currentUser?.features || (() => {
     if (typeof window !== 'undefined') {
@@ -89,49 +95,9 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       ? STAFF_ADMIN_NAVIGATION
       : NORMAL_ADMIN_NAVIGATION;
 
-  // Granular Plug & Play Switchboard Filtering for non-superadmin accounts
+  // Dynamic Plug & Play Switchboard Filtering for non-superadmin accounts
   if (!isSuperAdmin) {
-    navigationItems = navigationItems.filter((item) => {
-      // Unrestricted general operational items
-      if (['dashboard', 'programs', 'team100', 'event_cards', 'book_orders'].includes(item.id)) {
-        return true;
-      }
-
-      // Base desk: registrations and scanner (same as staff)
-      if (item.id === 'registrations') {
-        return userFeatures ? userFeatures.registrations !== false : true;
-      }
-      if (item.id === 'scanner') {
-        return userFeatures ? userFeatures.scanner !== false : true;
-      }
-
-      // ALL other switchboard features require EXPLICIT TRUE on this particular number's toggle!
-      // (finance, whatsapp_broadcast, feedback, activities, settings, whatsapp_inbox, whatsapp, vip_passes)
-      if (!userFeatures) return false;
-
-      switch (item.id) {
-        case 'finance':
-          return false; // Strictly restricted to Super Admin (Krishna)
-        case 'whatsapp_broadcast':
-          return userFeatures.whatsapp_broadcast === true;
-        case 'feedback':
-          return userFeatures.feedback === true;
-        case 'activities':
-          return userFeatures.activities === true;
-        case 'settings':
-          return userFeatures.settings === true;
-        case 'whatsapp_inbox':
-          return userFeatures.whatsapp_inbox === true;
-        case 'whatsapp':
-          return userFeatures.whatsapp === true;
-        case 'vip_passes':
-          return userFeatures.vip_passes === true;
-        case 'free_seats':
-          return userFeatures.free_seats === true;
-        default:
-          return false;
-      }
-    });
+    navigationItems = navigationItems.filter((item) => hasFeature(item.id));
   }
 
   // Lock body scroll when mobile sidebar drawer is open
@@ -297,6 +263,24 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                       <span className="text-[10px] text-amber-800 font-bold flex items-center gap-1">
                         <span className="w-1.5 h-1.5 rounded-full bg-amber-500 inline-block" />
                         Static Password Login
+                      </span>
+                    </div>
+                  )}
+
+                  {currentUser?.accessMode === 'TEMPORARY' && (
+                    <div className="mt-1 px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[10px] font-bold text-amber-900 flex items-center gap-1">
+                      <ClockIcon className="w-3 h-3 text-amber-600 shrink-0" />
+                      <span className="truncate">
+                        {currentUser?.accessExpiresAt
+                          ? `Temp till ${new Intl.DateTimeFormat('en-IN', {
+                              timeZone: 'Asia/Kolkata',
+                              day: '2-digit',
+                              month: 'short',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                              hour12: true
+                            }).format(new Date(currentUser.accessExpiresAt))}`
+                          : 'Temporary Access'}
                       </span>
                     </div>
                   )}

@@ -48,7 +48,12 @@ const SettingSchema = new mongoose.Schema({
   defaultSpeakerTitle: { type: String, default: 'Couple Relationship Counselor & Life Coach' },
   defaultRegistrationInstructions: { type: String, default: '' },
   defaultPassInstructions: { type: String, default: '' },
-  defaultFooterCopy: { type: String, default: '' }
+  defaultFooterCopy: { type: String, default: '' },
+
+  // Dynamic Production Feature Switchboard (Global kill-switches & custom role defaults)
+  globalFeatureFlags: { type: mongoose.Schema.Types.Mixed, default: {} },
+  roleFeatureTemplates: { type: mongoose.Schema.Types.Mixed, default: {} },
+  customFeatureDefinitions: { type: [mongoose.Schema.Types.Mixed], default: [] }
 }, {
   collection: 'setting',
   timestamps: true,

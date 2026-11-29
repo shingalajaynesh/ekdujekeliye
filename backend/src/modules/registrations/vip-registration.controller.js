@@ -13,6 +13,7 @@ import { sendUtilityTemplate } from '../../integrations/whatsapp/whatsapp.servic
 import { communicationSchedulerService } from '../../services/communicationScheduler.service.js';
 import { clearSubmissionsCache } from './registration.controller.js';
 import { resolveModelsForEvent } from '../../db/megaEventDb.js';
+import { recordAuditLog } from '../../services/auditLog.service.js';
 
 export const manualInviteeRegistration = async (req, res) => {
   const { husbandName, wifeName, surname, phoneNumber, programId, zoneId, targetZoneId } = req.body;
@@ -224,6 +225,22 @@ export const manualInviteeRegistration = async (req, res) => {
       .catch((passErr) => console.warn('[ManualInvitee] Background Pass or WhatsApp notice:', passErr.message));
 
     clearSubmissionsCache();
+    void recordAuditLog({
+      req,
+      res,
+      category: 'PASS',
+      action: 'VIP_PASS_MANUAL_CREATED',
+      entityType: 'Registration',
+      entityId: inquiryId,
+      eventId: program.id,
+      summary: `Issued manual VIP pass ${inquiryId} for ${husbandName} & ${wifeName} (+91 ${cleanPhone})`,
+      metadata: {
+        inquiryId,
+        recipientPhone: cleanPhone,
+        programId: program.id,
+        zoneName: resolvedZone?.name || null
+      }
+    });
     res.json({ success: true, data: sub });
   } catch (err) {
     console.error('[ManualInvitee] Error creating manual invitee:', err);

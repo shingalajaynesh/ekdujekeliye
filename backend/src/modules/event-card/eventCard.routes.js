@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { requireAuth } from '../../middleware/auth.js';
+import { requireAuth, requireFeature } from '../../middleware/auth.js';
 import {
   getDefaultCardHandler,
   getCardBySlugHandler,
@@ -21,8 +21,8 @@ eventCardPublicRouter.get('/:slug', getCardBySlugHandler);
 eventCardPublicRouter.post('/:slug/download', recordDownloadHandler);
 eventCardPublicRouter.post('/:slug/share', recordShareHandler);
 
-// Admin Routes (Protected with Super Admin / Admin auth)
-eventCardAdminRouter.use(requireAuth);
+// Admin Routes (Protected with Dynamic Feature Switchboard)
+eventCardAdminRouter.use(requireAuth, requireFeature('event_cards'));
 eventCardAdminRouter.get('/', getAdminCardsHandler);
 eventCardAdminRouter.post('/upload-frame', uploadFrameHandler);
 eventCardAdminRouter.post('/', createAdminCardHandler);

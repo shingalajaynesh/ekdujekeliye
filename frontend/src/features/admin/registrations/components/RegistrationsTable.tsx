@@ -21,6 +21,7 @@ import {
 } from '../../../../components/Icons';
 import { resolveDisplayImageUrl } from '../../../../utils/mediaPresets';
 import { formatToDDMMYYYY } from '../../../../utils/dateFormat';
+import { auditApi } from '../../../../services/admin/auditApi';
 import {
   getCleanDigits,
   getDirectWhatsAppUrl,
@@ -697,6 +698,17 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
                                 href={getWhatsAppMessageUrl(sub, husbandPhone)}
                                 target="_blank"
                                 rel="noreferrer"
+                                onClick={() =>
+                                  void auditApi.trackAction({
+                                    category: 'PASS',
+                                    action: 'REGISTRATION_PASS_WHATSAPP_OPEN',
+                                    entityType: 'Registration',
+                                    entityId: sub.inquiryId,
+                                    eventId: typeof sub.programId === 'string' ? sub.programId : '',
+                                    summary: `Opened WhatsApp pass/card link (Husband) for ${sub.inquiryId} (${sub.husbandName || ''})`,
+                                    metadata: { target: 'husband', phone: husbandPhone }
+                                  })
+                                }
                                 className="p-1.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 rounded-lg cursor-pointer transition-colors flex items-center gap-0.5"
                                 title="Send Pass & Card to Husband on WhatsApp"
                               >
@@ -707,6 +719,17 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
                                 href={getWhatsAppMessageUrl(sub, wifePhone)}
                                 target="_blank"
                                 rel="noreferrer"
+                                onClick={() =>
+                                  void auditApi.trackAction({
+                                    category: 'PASS',
+                                    action: 'REGISTRATION_PASS_WHATSAPP_OPEN',
+                                    entityType: 'Registration',
+                                    entityId: sub.inquiryId,
+                                    eventId: typeof sub.programId === 'string' ? sub.programId : '',
+                                    summary: `Opened WhatsApp pass/card link (Wife) for ${sub.inquiryId} (${sub.wifeName || ''})`,
+                                    metadata: { target: 'wife', phone: wifePhone }
+                                  })
+                                }
                                 className="p-1.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 rounded-lg cursor-pointer transition-colors flex items-center gap-0.5"
                                 title="Send Pass & Card to Wife on WhatsApp"
                               >
@@ -719,6 +742,17 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
                               href={getWhatsAppMessageUrl(sub)}
                               target="_blank"
                               rel="noreferrer"
+                              onClick={() =>
+                                void auditApi.trackAction({
+                                  category: 'PASS',
+                                  action: 'REGISTRATION_PASS_WHATSAPP_OPEN',
+                                  entityType: 'Registration',
+                                  entityId: sub.inquiryId,
+                                  eventId: typeof sub.programId === 'string' ? sub.programId : '',
+                                  summary: `Opened WhatsApp pass/card link for ${sub.inquiryId} (${sub.husbandName || ''} & ${sub.wifeName || ''})`,
+                                  metadata: { target: 'primary', phone: sub.phoneNumber }
+                                })
+                              }
                               className="p-1.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 rounded-lg cursor-pointer transition-colors"
                               title="Send Pass & Card on WhatsApp"
                             >

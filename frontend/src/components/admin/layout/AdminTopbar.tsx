@@ -12,7 +12,7 @@ interface AdminTopbarProps {
 export const AdminTopbar: React.FC<AdminTopbarProps> = ({
   isSuperAdmin = false
 }) => {
-  const { selectedProgramId, setSelectedProgramId, programs, role } = useAdmin();
+  const { selectedProgramId, setSelectedProgramId, programs, role, isScopedToSelectedEvents } = useAdmin();
   const defaultUpcoming = computeDefaultUpcomingEvent(programs);
 
   return (
@@ -53,6 +53,7 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
           defaultUpcoming={defaultUpcoming}
           role={role}
           isSuperAdmin={isSuperAdmin}
+          isScopedToSelectedEvents={isScopedToSelectedEvents}
         />
       </div>
     </div>

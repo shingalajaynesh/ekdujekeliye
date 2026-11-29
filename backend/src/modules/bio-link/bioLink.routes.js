@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { requireAuth } from '../../middleware/auth.js';
+import { requireAuth, requireFeature } from '../../middleware/auth.js';
 import {
   getPublicLinksHandler,
   getAdminConfigHandler,
@@ -16,8 +16,8 @@ export const bioLinkAdminRouter = Router();
 bioLinkPublicRouter.get('/', getPublicLinksHandler);
 bioLinkPublicRouter.post('/:linkId/click', recordClickHandler);
 
-// Admin Routes (Protected with Admin / Super Admin credentials)
-bioLinkAdminRouter.use(requireAuth);
+// Admin Routes (Protected with Dynamic Feature Switchboard)
+bioLinkAdminRouter.use(requireAuth, requireFeature('bio_links'));
 bioLinkAdminRouter.get('/', getAdminConfigHandler);
 bioLinkAdminRouter.put('/', updateAdminConfigHandler);
 bioLinkAdminRouter.post('/sync-events', syncLiveEventsHandler);

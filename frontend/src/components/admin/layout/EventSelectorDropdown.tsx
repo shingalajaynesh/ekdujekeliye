@@ -18,6 +18,7 @@ interface EventSelectorDropdownProps {
   defaultUpcoming?: Program | null;
   role?: string;
   isSuperAdmin?: boolean;
+  isScopedToSelectedEvents?: boolean;
 }
 
 export const EventSelectorDropdown: React.FC<EventSelectorDropdownProps> = ({
@@ -26,7 +27,8 @@ export const EventSelectorDropdown: React.FC<EventSelectorDropdownProps> = ({
   onSelectProgram,
   defaultUpcoming,
   role,
-  isSuperAdmin = false
+  isSuperAdmin = false,
+  isScopedToSelectedEvents = false
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -159,7 +161,7 @@ export const EventSelectorDropdown: React.FC<EventSelectorDropdownProps> = ({
 
           <div className="max-h-[340px] overflow-y-auto divide-y divide-slate-100 p-1.5 space-y-1">
             {/* Global Workspace Option (Hidden for Staff) */}
-            {role !== 'staff' && (
+            {role !== 'staff' && !isScopedToSelectedEvents && (
               <div className="pb-1">
                 <button
                   type="button"

@@ -4,6 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import { corsMiddleware } from './config/cors.js';
 import { requestLogger } from './middleware/requestLogger.js';
+import { auditActivityMiddleware } from './middleware/auditActivity.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { rootRouter } from './routes/index.js';
 
@@ -66,7 +67,8 @@ app.get('/sample_couple.png', (req, res) => {
   return res.redirect(302, 'https://www.ekdujekeliye.in/sample_couple.png');
 });
 
-// Mount Canonical Application Router
+// Mount Micro-Activity Audit Middleware & Canonical Application Router
+app.use(auditActivityMiddleware);
 app.use(rootRouter);
 
 // Centralized Global Error Handler

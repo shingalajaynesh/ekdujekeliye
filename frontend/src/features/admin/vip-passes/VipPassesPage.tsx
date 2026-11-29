@@ -4,6 +4,7 @@ import React from 'react';
 import { XIcon } from '@/components/Icons';
 import { resolveDisplayImageUrl } from '@/utils/mediaPresets';
 import { BatchExportModal } from '../reports/BatchExportModal';
+import { useAdmin } from '@/features/admin/context/AdminContext';
 import { EditRegistrationModal } from '../registrations/EditRegistrationModal';
 import { useVipPasses } from './hooks/useVipPasses';
 import { VipHeader } from './components/VipHeader';
@@ -15,6 +16,8 @@ import { VipLinkModal } from './components/VipLinkModal';
 import { ManualVipPassModal } from './components/ManualVipPassModal';
 
 export const VipPassesPage = () => {
+  const { hasFeature } = useAdmin();
+  const canExportData = hasFeature('export_data');
   const {
     programs,
     setVipGuests,
@@ -224,12 +227,14 @@ export const VipPassesPage = () => {
       />
 
       {/* Dynamic Batch Export Center Modal */}
-      <BatchExportModal
-        isOpen={showExportModal}
-        onClose={() => setShowExportModal(false)}
-        defaultProgramId={selectedProgramId !== 'all' ? selectedProgramId : ''}
-        defaultType="vip"
-      />
+      {canExportData && (
+        <BatchExportModal
+          isOpen={showExportModal}
+          onClose={() => setShowExportModal(false)}
+          defaultProgramId={selectedProgramId !== 'all' ? selectedProgramId : ''}
+          defaultType="vip"
+        />
+      )}
 
       {/* Image Preview Lightbox Modal */}
       {selectedImage && (

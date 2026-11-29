@@ -38,7 +38,8 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
   externalPhotoFilter,
   onFilterChange
 }) => {
-  const { role } = useAdmin();
+  const { role, hasFeature } = useAdmin();
+  const canExport = hasFeature('export_data');
   const isStaff = role === 'staff';
 
   const {
@@ -349,11 +350,12 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
             pageSize={pageSize}
             setPageSize={setPageSize}
             isStaff={isStaff}
+            canExport={canExport}
             isSearching={isSearching}
           />
 
-          {/* Bulk Transfer Action Bar (Admin/Super Admin only) */}
-          {!isStaff && (
+          {/* Bulk Transfer Action Bar (Permission-based) */}
+          {hasFeature('registrations_transfer') && (
             <BulkTransferBar
               selectedCount={selectedIds.length}
               targetProgramId={targetProgramId}
@@ -448,8 +450,8 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
         onClose={() => setArchivedViewer((prev) => ({ ...prev, isOpen: false }))}
       />
 
-      {/* Dynamic Data Export Center Modal (Admin/Super Admin only) */}
-      {!isStaff && (
+      {/* Dynamic Data Export Center Modal (Permission-based) */}
+      {canExport && (
         <BatchExportModal
           isOpen={showExportModal}
           onClose={() => setShowExportModal(false)}

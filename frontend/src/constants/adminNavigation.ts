@@ -14,6 +14,13 @@ export type NormalAdminSection =
   | 'activities'
   | 'settings'
   | 'free_seats'
+  | 'vvip_guests'
+  | 'tracking_links'
+  | 'promo_codes'
+  | 'bio_links'
+  | 'organizer_agreements'
+  | 'influencers'
+  | 'storage'
   | 'book_orders';
 
 export interface AdminNavItem {
@@ -99,6 +106,46 @@ export const NORMAL_ADMIN_NAVIGATION: AdminNavItem[] = [
     iconName: 'SendIcon'
   },
   {
+    id: 'vvip_guests',
+    label: 'VVIP Guests',
+    iconName: 'CrownIcon'
+  },
+  {
+    id: 'tracking_links',
+    label: 'Tracking Links',
+    iconName: 'LinkIcon'
+  },
+  {
+    id: 'promo_codes',
+    label: 'Promo Codes',
+    iconName: 'TagIcon'
+  },
+  {
+    id: 'bio_links',
+    label: 'Bio Links Hub',
+    iconName: 'GlobeIcon'
+  },
+  {
+    id: 'finance',
+    label: 'Finance & Revenue',
+    iconName: 'DollarSignIcon'
+  },
+  {
+    id: 'organizer_agreements',
+    label: 'Agreements',
+    iconName: 'FileTextIcon'
+  },
+  {
+    id: 'influencers',
+    label: 'Influencers',
+    iconName: 'VideoIcon'
+  },
+  {
+    id: 'storage',
+    label: 'Media Storage',
+    iconName: 'ArchiveIcon'
+  },
+  {
     id: 'settings',
     label: 'Settings',
     iconName: 'SettingsIcon'
@@ -135,6 +182,101 @@ export const STAFF_ADMIN_NAVIGATION: AdminNavItem[] = [
     id: 'dashboard',
     label: 'Event Overview',
     iconName: 'LayoutDashboardIcon'
+  },
+  {
+    id: 'programs',
+    label: 'Events & Venues',
+    iconName: 'CalendarIcon'
+  },
+  {
+    id: 'book_orders',
+    label: 'Book Orders',
+    iconName: 'BookOpenIcon'
+  },
+  {
+    id: 'free_seats',
+    label: 'Free Seats (Read-Only)',
+    iconName: 'LinkIcon'
+  },
+  {
+    id: 'vvip_guests',
+    label: 'VVIP Guests',
+    iconName: 'StarIcon'
+  },
+  {
+    id: 'team100',
+    label: 'Team 100',
+    iconName: 'TrophyIcon'
+  },
+  {
+    id: 'tracking_links',
+    label: 'Tracking Links',
+    iconName: 'LinkIcon'
+  },
+  {
+    id: 'promo_codes',
+    label: 'Promo Codes',
+    iconName: 'TagIcon'
+  },
+  {
+    id: 'event_cards',
+    label: 'Event Cards',
+    iconName: 'ImageIcon'
+  },
+  {
+    id: 'bio_links',
+    label: 'Bio Links Hub',
+    iconName: 'GlobeIcon'
+  },
+  {
+    id: 'whatsapp',
+    label: 'WhatsApp Status',
+    iconName: 'MessageCircleIcon'
+  },
+  {
+    id: 'whatsapp_inbox',
+    label: 'Support Inbox',
+    iconName: 'MessageSquareIcon'
+  },
+  {
+    id: 'whatsapp_broadcast',
+    label: 'Broadcasts',
+    iconName: 'SendIcon'
+  },
+  {
+    id: 'feedback',
+    label: 'Feedback & Ratings',
+    iconName: 'StarIcon'
+  },
+  {
+    id: 'activities',
+    label: 'Activities & Polls',
+    iconName: 'SparklesIcon'
+  },
+  {
+    id: 'finance',
+    label: 'Finance & Revenue',
+    iconName: 'DollarSignIcon'
+  },
+  {
+    id: 'organizer_agreements',
+    label: 'Agreements',
+    iconName: 'FileTextIcon'
+  },
+  {
+    id: 'influencers',
+    label: 'Influencers',
+    iconName: 'VideoIcon'
+  },
+  {
+    id: 'storage',
+    label: 'Media Storage',
+    iconName: 'ArchiveIcon'
+  },
+  {
+    id: 'settings',
+    label: 'Settings',
+    iconName: 'SettingsIcon'
   }
 ];
 

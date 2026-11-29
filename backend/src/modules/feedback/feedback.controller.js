@@ -6,6 +6,7 @@ import { Pass } from '../../models/Pass.js';
 import { Event } from '../../models/Event.js';
 import { eventService } from '../events/event.service.js';
 import { getOct25Database } from '../../db/megaEventDb.js';
+import { recordAuditLog } from '../../services/auditLog.service.js';
 
 /**
  * Cross-database lookup for registration by inquiryId or customerToken
@@ -537,6 +538,18 @@ export async function exportFeedbackData(req, res) {
     }
 
     const records = await Feedback.find(query).sort({ submittedAt: -1 }).lean();
+
+    void recordAuditLog({
+      req,
+      res,
+      category: 'EXPORT',
+      action: 'EXPORT_FEEDBACK_DATA',
+      entityType: 'Feedback',
+      entityId: `feedbacks-${eventId || 'all'}`,
+      eventId: eventId && eventId !== 'all' ? eventId : null,
+      summary: `Exported ${records.length} feedback record(s) as ${String(format).toUpperCase()}`,
+      metadata: { format: String(format).toUpperCase(), exportedCount: records.length, eventId: eventId || 'all' }
+    });
 
     if (format === 'json') {
       res.setHeader('Content-Type', 'application/json');

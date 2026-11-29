@@ -10,6 +10,7 @@ import { sendUtilityTemplate, normalizePhoneNumber, maskPhoneNumber } from '../.
 import { ensureFeedbackToken } from '../../feedback/feedback.controller.js';
 import { formatToDDMMYYYY, parseDateToISO } from '../../../utils/dateFormat.js';
 import { runPaymentReminders } from '../../../jobs/paymentReminders.job.js';
+import { recordAuditLog } from '../../../services/auditLog.service.js';
 
 /**
  * Calculate Local Midnight (00:00 Asia/Kolkata) on the calendar day following the event date
@@ -453,6 +454,24 @@ export const resendMessage = async (req, res) => {
       inquiryId: reg.inquiryId,
       trigger: 'admin_manual_resend',
       executionSource: 'MANUAL_ADMIN'
+    });
+
+    void recordAuditLog({
+      req,
+      res,
+      category: templateKey.toLowerCase().includes('pass') || templateKey.toLowerCase().includes('invitation') ? 'PASS' : 'WHATSAPP',
+      action: 'WHATSAPP_PASS_RESENT',
+      entityType: 'Registration',
+      entityId: reg.inquiryId,
+      eventId: reg.programId,
+      status: sendRes.success ? 'SUCCESS' : 'FAILED',
+      summary: `${sendRes.success ? 'Sent' : 'Failed to send'} ${templateKey} via WhatsApp to ${reg.inquiryId} (+91 ${String(reg.phoneNumber || '').slice(-10)})`,
+      metadata: {
+        inquiryId: reg.inquiryId,
+        templateKey,
+        recipientPhone: String(reg.phoneNumber || '').slice(-10),
+        providerMessageId: sendRes.providerMessageId || null
+      }
     });
 
     res.json({

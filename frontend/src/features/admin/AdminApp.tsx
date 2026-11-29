@@ -32,6 +32,12 @@ const WhatsAppBroadcastPage = dynamic(() => import('../super-admin/whatsapp/What
 const ActivitiesManagementPage = dynamic(() => import('../super-admin/activities/ActivitiesManagementPage').then((m) => m.ActivitiesManagementPage), { ssr: false, loading: TabLoader });
 const FreeSeatsPage = dynamic(() => import('../super-admin/free-seats/FreeSeatsPage').then((m) => m.FreeSeatsPage), { ssr: false, loading: TabLoader });
 const BookOrdersPage = dynamic(() => import('./book-orders/BookOrdersPage').then((m) => m.BookOrdersPage), { ssr: false, loading: TabLoader });
+const TrackingLinksPage = dynamic(() => import('./tracking-links/TrackingLinksPage').then((m) => m.TrackingLinksPage), { ssr: false, loading: TabLoader });
+const PromoCodesPage = dynamic(() => import('../super-admin/promo-codes/PromoCodesPage').then((m) => m.PromoCodesPage), { ssr: false, loading: TabLoader });
+const BioLinksManagerPage = dynamic(() => import('../super-admin/bio-links/BioLinksManagerPage').then((m) => m.BioLinksManagerPage), { ssr: false, loading: TabLoader });
+const OrganizerAgreementsPage = dynamic(() => import('../super-admin/organizer-agreements/OrganizerAgreementsPage').then((m) => m.OrganizerAgreementsPage), { ssr: false, loading: TabLoader });
+const InfluencersPage = dynamic(() => import('../super-admin/influencers/InfluencersPage').then((m) => m.InfluencersPage), { ssr: false, loading: TabLoader });
+const StoragePage = dynamic(() => import('../super-admin/storage/StoragePage').then((m) => m.StoragePage), { ssr: false, loading: TabLoader });
 
 interface AdminAppProps {
   initialSection?: AdminSection;
@@ -46,6 +52,7 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
     role,
     setRole,
     activeSection,
+    hasFeature,
     logout,
     refreshPrograms,
     setCurrentUser
@@ -267,9 +274,44 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
           <Team100Page />
         </div>
       )}
-      {role === 'superadmin' && visitedSections.has('finance') && (
+      {hasFeature('finance') && visitedSections.has('finance') && (
         <div className={activeSection === 'finance' ? 'block' : 'hidden'}>
           <FinancePage />
+        </div>
+      )}
+      {hasFeature('vvip_guests') && visitedSections.has('vvip_guests') && (
+        <div className={activeSection === 'vvip_guests' ? 'block' : 'hidden'}>
+          <FreeSeatsPage initialTab="VVIP_GUEST" readOnly={role !== 'superadmin'} />
+        </div>
+      )}
+      {hasFeature('tracking_links') && visitedSections.has('tracking_links') && (
+        <div className={activeSection === 'tracking_links' ? 'block' : 'hidden'}>
+          <TrackingLinksPage />
+        </div>
+      )}
+      {hasFeature('promo_codes') && visitedSections.has('promo_codes') && (
+        <div className={activeSection === 'promo_codes' ? 'block' : 'hidden'}>
+          <PromoCodesPage />
+        </div>
+      )}
+      {hasFeature('bio_links') && visitedSections.has('bio_links') && (
+        <div className={activeSection === 'bio_links' ? 'block' : 'hidden'}>
+          <BioLinksManagerPage />
+        </div>
+      )}
+      {hasFeature('organizer_agreements') && visitedSections.has('organizer_agreements') && (
+        <div className={activeSection === 'organizer_agreements' ? 'block' : 'hidden'}>
+          <OrganizerAgreementsPage />
+        </div>
+      )}
+      {hasFeature('influencers') && visitedSections.has('influencers') && (
+        <div className={activeSection === 'influencers' ? 'block' : 'hidden'}>
+          <InfluencersPage />
+        </div>
+      )}
+      {hasFeature('storage') && visitedSections.has('storage') && (
+        <div className={activeSection === 'storage' ? 'block' : 'hidden'}>
+          <StoragePage />
         </div>
       )}
       {visitedSections.has('whatsapp') && (
@@ -309,7 +351,7 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
       )}
 
       {/* Export Modal (Admin/Super Admin only) */}
-      {role !== 'staff' && (
+      {hasFeature('export_data') && (
         <BatchExportModal
           isOpen={showExportModal}
           onClose={() => setShowExportModal(false)}
