@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { bookApi } from '../../services/bookApi';
@@ -16,7 +16,9 @@ import {
   WhatsappIcon,
   ClockIcon,
   AlertTriangleIcon,
-  LockIcon
+  LockIcon,
+  RefreshCwIcon,
+  CopyIcon
 } from '../../components/Icons';
 
 export const BookOrderTrackingPage: React.FC = () => {
@@ -30,48 +32,65 @@ export const BookOrderTrackingPage: React.FC = () => {
 
   // Online Payment Retry States
   const [paying, setPaying] = useState(false);
+  const [checkingStatus, setCheckingStatus] = useState(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
+  const [copiedAwb, setCopiedAwb] = useState(false);
 
   useEffect(() => {
     // Preload Razorpay Checkout SDK
     loadRazorpayScript().catch(() => {});
   }, []);
 
-  useEffect(() => {
+  const fetchOrderStatus = useCallback(async ({ silent = false }: { silent?: boolean } = {}) => {
     if (!orderId) {
       setError('ઓર્ડર નંબર ઉપલબ્ધ નથી');
       setLoading(false);
-      return;
+      return null;
     }
 
-    let isMounted = true;
-    setLoading(true);
+    if (!silent) {
+      setLoading(true);
+    }
 
-    bookApi
-      .getOrderTracking(orderId)
-      .then((res) => {
-        if (!isMounted) return;
-        if (res.success && res.order) {
-          setOrder(res.order);
-          setError(null);
-        } else {
-          setError('આ ઓર્ડર નંબર પ્રાપ્ત થયો નથી. કૃપા કરીને ઓર્ડર નંબર ચકાસો.');
-        }
-      })
-      .catch((err) => {
-        if (!isMounted) return;
+    try {
+      const res = await bookApi.getOrderTracking(orderId);
+      if (res.success && res.order) {
+        setOrder(res.order);
+        setError(null);
+        return res.order;
+      } else if (!silent) {
+        setError('આ ઓર્ડર નંબર પ્રાપ્ત થયો નથી. કૃપા કરીને ઓર્ડર નંબર ચકાસો.');
+      }
+    } catch (err: any) {
+      if (!silent) {
         setError(err.message || 'ઓર્ડર શોધવામાં સમસ્યા આવી છે.');
-      })
-      .finally(() => {
-        if (isMounted) setLoading(false);
-      });
+      }
+    } finally {
+      if (!silent) {
+        setLoading(false);
+      }
+    }
 
-    return () => {
-      isMounted = false;
-    };
+    return null;
   }, [orderId]);
 
-  const isPendingPayment = order ? (order.paymentStatus === 'created' || order.paymentStatus === 'pending') : false;
+  useEffect(() => {
+    fetchOrderStatus();
+  }, [fetchOrderStatus]);
+
+  const isPaid = order?.paymentStatus === 'captured';
+  const isRefunded = order?.paymentStatus === 'refunded';
+  const isPendingPayment = Boolean(order && !isPaid && !isRefunded);
+
+  const handleRefreshPaymentStatus = async () => {
+    setCheckingStatus(true);
+    setPaymentError(null);
+    const updated = await fetchOrderStatus({ silent: true });
+    setCheckingStatus(false);
+    if (updated && updated.paymentStatus !== 'captured') {
+      setPaymentError('પેમેન્ટ હજી Razorpay તરફથી કન્ફર્મ થયું નથી. જો રકમ કપાઈ ગઈ હોય તો થોડી ક્ષણોમાં ફરી ચકાસો અથવા સપોર્ટનો સંપર્ક કરો.');
+    }
+  };
 
   const handlePayNow = async () => {
     if (!order) return;
@@ -90,7 +109,10 @@ export const BookOrderTrackingPage: React.FC = () => {
       }
 
       if (res.alreadyPaid) {
-        setOrder((prev) => (prev ? { ...prev, paymentStatus: 'captured', paidAt: new Date().toISOString() } : null));
+        const synced = await fetchOrderStatus({ silent: true });
+        if (!synced) {
+          setOrder((prev) => (prev ? { ...prev, paymentStatus: 'captured', paidAt: new Date().toISOString() } : null));
+        }
         setPaying(false);
         return;
       }
@@ -126,27 +148,42 @@ export const BookOrderTrackingPage: React.FC = () => {
             });
 
             if (verifyRes.success) {
-              setOrder((prev) => (prev ? { ...prev, paymentStatus: 'captured', paidAt: new Date().toISOString() } : null));
+              const synced = await fetchOrderStatus({ silent: true });
+              if (!synced) {
+                setOrder((prev) => (prev ? { ...prev, paymentStatus: 'captured', paidAt: new Date().toISOString() } : null));
+              }
             } else {
-              setPaymentError('Payment verification pending. Please check WhatsApp for confirmation.');
+              const synced = await fetchOrderStatus({ silent: true });
+              if (synced?.paymentStatus !== 'captured') {
+                setPaymentError('Payment verification pending. Please check WhatsApp or tap Refresh Status.');
+              }
             }
           } catch (verErr: any) {
-            setPaymentError(verErr.message || 'Payment confirmation failed. If debited, your order is safe.');
+            const synced = await fetchOrderStatus({ silent: true });
+            if (synced?.paymentStatus !== 'captured') {
+              setPaymentError(verErr.message || 'Payment confirmation failed. If debited, your order is safe.');
+            }
           } finally {
             setPaying(false);
           }
         },
         modal: {
           ondismiss: () => {
-            setPaying(false);
+            // UPI app switches can close checkout slightly before confirmation arrives; self-heal via backend
+            fetchOrderStatus({ silent: true }).finally(() => setPaying(false));
           }
         }
       };
 
       const rzp = new (window as any).Razorpay(options);
       rzp.on('payment.failed', (failRes: any) => {
-        setPaymentError(failRes.error?.description || 'Payment was cancelled or failed.');
-        setPaying(false);
+        fetchOrderStatus({ silent: true })
+          .then((synced) => {
+            if (synced?.paymentStatus !== 'captured') {
+              setPaymentError(failRes.error?.description || 'Payment was cancelled or failed.');
+            }
+          })
+          .finally(() => setPaying(false));
       });
       rzp.open();
     } catch (err: any) {
@@ -160,9 +197,9 @@ export const BookOrderTrackingPage: React.FC = () => {
     const status = order.fulfillment.status;
 
     if (step === 'payment') {
-      return order.paymentStatus === 'captured' ? 'completed' : 'current';
+      return isPaid ? 'completed' : 'current';
     }
-    if (isPendingPayment) {
+    if (!isPaid) {
       return 'upcoming';
     }
     if (step === 'packing') {
@@ -238,6 +275,11 @@ export const BookOrderTrackingPage: React.FC = () => {
                         <ClockIcon className="w-3.5 h-3.5 text-amber-700" />
                         <span>પેમેન્ટ બાકી (Checkout Draft)</span>
                       </span>
+                    ) : isRefunded ? (
+                      <span className="px-2.5 py-0.5 rounded-full bg-stone-200 text-stone-800 text-[11px] font-extrabold uppercase tracking-wider inline-flex items-center gap-1">
+                        <AlertTriangleIcon className="w-3.5 h-3.5 text-stone-600" />
+                        <span>રિફંડ / રદ (Refunded)</span>
+                      </span>
                     ) : (
                       <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold uppercase tracking-wider inline-flex items-center gap-1">
                         <CheckCircleIcon className="w-3.5 h-3.5 text-emerald-700" />
@@ -266,6 +308,8 @@ export const BookOrderTrackingPage: React.FC = () => {
                   <p className="text-xs sm:text-sm text-stone-600 font-medium">
                     {isPendingPayment
                       ? "તમારા 'એક દૂજે કે લિયે' પુસ્તકનો ઓર્ડર કન્ફર્મ કરવા અને સુરક્ષિત હોમ ડિલિવરી મેળવવા નીચે ચૂકવણી પૂર્ણ કરો."
+                      : isRefunded
+                      ? 'આ ઓર્ડર માટે ચૂકવણી રિફંડ / રદ કરવામાં આવી છે.'
                       : "તમારા 'એક દૂજે કે લિયે' પુસ્તકનો ઓર્ડર સફળતાપૂર્વક સ્વીકારાયો છે."}
                   </p>
                 </div>
@@ -289,6 +333,8 @@ export const BookOrderTrackingPage: React.FC = () => {
                 <div className={isPendingPayment ? 'text-amber-800 font-extrabold' : 'text-rose-700 font-bold'}>
                   {isPendingPayment
                     ? `કુલ ચૂકવવાપાત્ર રકમ: ₹${order.totalAmount} (બાકી)`
+                    : isRefunded
+                    ? `કુલ રકમ: ₹${order.totalAmount} (Refunded)`
                     : `કુલ ચૂકવેલ રકમ: ₹${order.totalAmount}`}
                 </div>
               </div>
@@ -296,7 +342,7 @@ export const BookOrderTrackingPage: React.FC = () => {
 
             {/* Pending Payment Action Card (Prominent Call to Action) */}
             {isPendingPayment && (
-              <div className="p-6 bg-gradient-to-br from-amber-50/90 via-rose-50/30 to-white border-2 border-amber-300 rounded-3xl shadow-sm space-y-4">
+              <div className="p-4 sm:p-6 bg-gradient-to-br from-amber-50/90 via-rose-50/30 to-white border-2 border-amber-300 rounded-3xl shadow-sm space-y-4">
                 <div className="flex items-start gap-3">
                   <div className="w-10 h-10 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-xs font-bold text-lg">
                     ₹
@@ -338,9 +384,9 @@ export const BookOrderTrackingPage: React.FC = () => {
                 <div className="space-y-2 pt-1">
                   <button
                     type="button"
-                    disabled={paying}
+                    disabled={paying || checkingStatus}
                     onClick={handlePayNow}
-                    className="w-full py-3.5 px-6 bg-gradient-to-r from-rose-700 via-rose-600 to-amber-600 hover:from-rose-800 hover:to-amber-700 text-white font-extrabold text-sm sm:text-base rounded-2xl shadow-md transition-all hover:scale-[1.01] active:scale-98 cursor-pointer flex items-center justify-center gap-2.5 disabled:opacity-60"
+                    className="w-full min-h-[48px] py-3.5 px-6 bg-gradient-to-r from-rose-700 via-rose-600 to-amber-600 hover:from-rose-800 hover:to-amber-700 text-white font-extrabold text-sm sm:text-base rounded-2xl shadow-md transition-all hover:scale-[1.01] active:scale-98 cursor-pointer flex items-center justify-center gap-2.5 disabled:opacity-60"
                   >
                     {paying ? (
                       <>
@@ -353,6 +399,19 @@ export const BookOrderTrackingPage: React.FC = () => {
                         <span>હમણાં ચૂકવણી કરો &bull; ₹{order.totalAmount} (Pay Now)</span>
                       </>
                     )}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={paying || checkingStatus}
+                    onClick={handleRefreshPaymentStatus}
+                    className="w-full min-h-[44px] py-2.5 px-4 bg-white hover:bg-stone-50 text-stone-700 border border-stone-300 font-bold text-xs sm:text-sm rounded-2xl transition-colors flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+                  >
+                    <RefreshCwIcon className={`w-4 h-4 ${checkingStatus ? 'animate-spin text-rose-600' : 'text-stone-500'}`} />
+                    <span>
+                      {checkingStatus
+                        ? 'Razorpay સ્ટેટસ ચકાસાઈ રહ્યું છે...'
+                        : 'ચૂકવણી થઈ ગઈ છે? સ્ટેટસ ચકાસો (Refresh Status)'}
+                    </span>
                   </button>
                   <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-stone-500 font-medium">
                     <span className="inline-flex items-center gap-1">
@@ -377,12 +436,12 @@ export const BookOrderTrackingPage: React.FC = () => {
                 <div className="flex items-start gap-4 relative">
                   <div
                     className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 z-10 shadow-xs ${
-                      !isPendingPayment
+                      isPaid
                         ? 'bg-emerald-600 text-white'
                         : 'bg-amber-500 text-white ring-4 ring-amber-100'
                     }`}
                   >
-                    {!isPendingPayment ? (
+                    {isPaid ? (
                       <CheckCircleIcon className="w-5 h-5" />
                     ) : (
                       <ClockIcon className="w-5 h-5" />
@@ -390,11 +449,13 @@ export const BookOrderTrackingPage: React.FC = () => {
                   </div>
                   <div className="pt-1">
                     <h3 className="text-sm font-bold text-stone-900">
-                      {!isPendingPayment ? 'ઓર્ડર સ્વીકૃત અને પેમેન્ટ સફળ' : 'ઓર્ડર વિગતો નોંધાઈ (પેમેન્ટ બાકી)'}
+                      {isPaid ? 'ઓર્ડર સ્વીકૃત અને પેમેન્ટ સફળ' : isRefunded ? 'ઓર્ડર રદ / રિફંડ' : 'ઓર્ડર વિગતો નોંધાઈ (પેમેન્ટ બાકી)'}
                     </h3>
                     <p className="text-xs text-stone-500 mt-0.5">
-                      {!isPendingPayment
+                      {isPaid
                         ? 'Razorpay દ્વારા સુરક્ષિત વ્યવહાર પૂર્ણ થયો છે. ઓર્ડર પેકિંગ લાઇન માટે તૈયાર છે.'
+                        : isRefunded
+                        ? 'આ ઓર્ડર માટે ચૂકવેલ રકમ રિફંડ / રદ કરવામાં આવી છે.'
                         : "તમારો ઓર્ડર ડ્રાફ્ટ તરીકે સચવાયેલ છે. ઉપર આપેલા 'હમણાં ચૂકવણી કરો' બટન પરથી ચૂકવણી પૂર્ણ કરો."}
                     </p>
                   </div>
@@ -416,7 +477,7 @@ export const BookOrderTrackingPage: React.FC = () => {
                   <div className="pt-1">
                     <h3 className="text-sm font-bold text-stone-900">સુરક્ષિત પેકિંગ</h3>
                     <p className="text-xs text-stone-500 mt-0.5">
-                      {!isPendingPayment
+                      {isPaid
                         ? 'પુસ્તકને બબલ રેપ અને વોટરપ્રૂફ કવરમાં સુરક્ષિત રીતે પેક કરવામાં આવી રહ્યું છે.'
                         : 'પેમેન્ટ પૂર્ણ થયા પછી વોટરપ્રૂફ કવરમાં પુસ્તક પેક કરવામાં આવશે.'}
                     </p>
@@ -436,34 +497,82 @@ export const BookOrderTrackingPage: React.FC = () => {
                   >
                     <TruckIcon className="w-5 h-5" />
                   </div>
-                  <div className="pt-1 flex-1">
+                  <div className="pt-1 flex-1 min-w-0">
                     <h3 className="text-sm font-bold text-stone-900">કુરિયર રવાના (In Transit)</h3>
-                    {order.fulfillment.courierName ? (
-                      <div className="mt-2 p-3 bg-stone-50 border border-stone-200 rounded-xl space-y-1.5 text-xs text-stone-700">
-                        <div className="flex justify-between">
-                          <span className="text-stone-500">કુરિયર પાર્ટનર:</span>
-                          <span className="font-bold">{order.fulfillment.courierName}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-stone-500">ટ્રેકિંગ / AWB નંબર:</span>
-                          <span className="font-mono font-bold text-stone-900">
-                            {order.fulfillment.trackingNumber || 'જનરેટ થઈ રહ્યો છે'}
-                          </span>
-                        </div>
-                        {order.fulfillment.trackingUrl && (
-                          <div className="pt-1.5">
-                            <a
-                              href={order.fulfillment.trackingUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-700 text-white font-bold rounded-lg text-xs hover:bg-rose-800 transition-colors"
-                            >
-                              <span>કુરિયર પોર્ટલ પર ટ્રેક કરો</span>
-                              <ExternalLinkIcon className="w-3.5 h-3.5" />
-                            </a>
+                    {(order.fulfillment.courierName || order.fulfillment.trackingNumber || order.fulfillment.status === 'shipped' || order.fulfillment.status === 'delivered') ? (
+                      (() => {
+                        const displayCourier = order.fulfillment.courierName || 'DTDC';
+                        const awb = order.fulfillment.trackingNumber?.trim() || '';
+                        const trackPortalUrl =
+                          order.fulfillment.trackingUrl?.trim() ||
+                          (displayCourier.toUpperCase() === 'DTDC' ? 'https://www.dtdc.com/track-your-shipment/' : '');
+                        const handleCopyAwb = () => {
+                          if (!awb || typeof navigator === 'undefined') return;
+                          navigator.clipboard?.writeText(awb).catch(() => {});
+                          setCopiedAwb(true);
+                          setTimeout(() => setCopiedAwb(false), 2000);
+                        };
+                        return (
+                          <div className="mt-2 p-3.5 bg-stone-50 border border-stone-200 rounded-2xl space-y-2.5 text-xs text-stone-700">
+                            <div className="flex justify-between items-center gap-2">
+                              <span className="text-stone-500">કુરિયર પાર્ટનર:</span>
+                              <span className="font-extrabold text-stone-900">{displayCourier}</span>
+                            </div>
+                            <div className="flex flex-wrap justify-between items-center gap-2">
+                              <span className="text-stone-500">ટ્રેકિંગ / AWB નંબર:</span>
+                              {awb ? (
+                                <button
+                                  type="button"
+                                  onClick={handleCopyAwb}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white border border-stone-300 hover:border-rose-400 rounded-lg font-mono font-black text-stone-900 cursor-pointer"
+                                  title="Tap to copy AWB number"
+                                >
+                                  <span>{awb}</span>
+                                  <CopyIcon className="w-3.5 h-3.5 text-rose-700" />
+                                  {copiedAwb && (
+                                    <span className="text-[10px] font-sans font-bold text-emerald-700">કોપી થયું</span>
+                                  )}
+                                </button>
+                              ) : (
+                                <span className="font-mono font-bold text-stone-600">જનરેટ થઈ રહ્યો છે</span>
+                              )}
+                            </div>
+                            {trackPortalUrl && (
+                              <div className="pt-1 space-y-1.5">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  {awb && (
+                                    <button
+                                      type="button"
+                                      onClick={handleCopyAwb}
+                                      className="min-h-[38px] px-3 py-1.5 bg-white border border-stone-300 hover:bg-stone-100 text-stone-800 font-bold rounded-xl text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                                    >
+                                      <CopyIcon className="w-3.5 h-3.5 text-stone-600" />
+                                      <span>{copiedAwb ? 'AWB નંબર કોપી થયો ✓' : 'AWB નંબર કોપી કરો'}</span>
+                                    </button>
+                                  )}
+                                  <a
+                                    href={trackPortalUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    onClick={() => {
+                                      if (awb) handleCopyAwb();
+                                    }}
+                                    className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-rose-700 text-white font-bold rounded-xl text-xs hover:bg-rose-800 transition-colors"
+                                  >
+                                    <span>{displayCourier} પર ટ્રેક કરો</span>
+                                    <ExternalLinkIcon className="w-3.5 h-3.5" />
+                                  </a>
+                                </div>
+                                {displayCourier.toUpperCase() === 'DTDC' && awb && (
+                                  <p className="text-[11px] text-stone-500 font-medium">
+                                    ટિપ: બટન દબાવતા જ AWB નંબર આપોઆપ કોપી થઈ જશે — DTDC પેજ પર પેસ્ટ કરીને લાઈવ લોકેશન જુઓ.
+                                  </p>
+                                )}
+                              </div>
+                            )}
                           </div>
-                        )}
-                      </div>
+                        );
+                      })()
                     ) : (
                       <p className="text-xs text-stone-500 mt-0.5">
                         {!isPendingPayment

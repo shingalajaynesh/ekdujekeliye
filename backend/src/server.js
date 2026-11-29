@@ -12,6 +12,7 @@ import { ensureEarlyRegistrationEvents } from './services/eventInit.service.js';
 import { communicationSchedulerService } from './services/communicationScheduler.service.js';
 import { runPaymentReminders } from './jobs/paymentReminders.job.js';
 import { paymentService } from './modules/payments/payment.service.js';
+import { reconcilePendingBookOrders } from './modules/book/bookPaymentReconcile.service.js';
 import sharp from 'sharp';
 
 // Strictly constrain Sharp memory & concurrency for 512MB container environments
@@ -44,12 +45,21 @@ const startServer = async () => {
     // 3. Initialize scheduled cron tasks
     initializeBackupCron();
 
-    // 4. Initialize in-process WhatsApp Communication & Payment Reconciliation Worker (Every 60s)
+    // 4. Initialize in-process WhatsApp Communication & Payment Reconciliation Worker (Every 60s + initial catch-up)
+    setTimeout(async () => {
+      try {
+        await reconcilePendingBookOrders({ limit: 80, lookbackDays: 180, scanPages: 5 });
+      } catch (err) {
+        console.warn('[Startup BookOrder Sync] Notice:', err.message);
+      }
+    }, 3000);
+
     workerInterval = setInterval(async () => {
       try {
         await communicationSchedulerService.processScheduledJobs({ batchSize: 25 });
         await runPaymentReminders();
         await paymentService.reconcilePendingFinalizations({ limit: 25 });
+        await reconcilePendingBookOrders({ limit: 30, lookbackDays: 180, scanPages: 2 });
       } catch (err) {
         console.warn('[Background Worker Cron] Error processing jobs:', err.message);
       }

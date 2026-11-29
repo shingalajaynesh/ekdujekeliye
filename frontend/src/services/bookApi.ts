@@ -26,12 +26,15 @@ export const bookApi = {
     quantity?: number;
   }): Promise<{
     success: boolean;
+    alreadyPaid?: boolean;
+    reusedDraft?: boolean;
+    trackingUrl?: string;
     orderId: string;
-    razorpayOrderId: string;
-    amount: number;
-    currency: string;
-    keyId: string;
-    customer: {
+    razorpayOrderId?: string;
+    amount?: number;
+    currency?: string;
+    keyId?: string;
+    customer?: {
       name: string;
       phone: string;
       email?: string;

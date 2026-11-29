@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { env, normalizePhoneNumber } from '../../config/env.js';
+import { BookOrder } from '../../models/BookOrder.js';
 import { WhatsappMessage } from '../../models/WhatsappMessage.js';
 import { sendFreeTextMessage } from '../../integrations/whatsapp/whatsapp.service.js';
 
@@ -20,9 +21,12 @@ export const bookWhatsAppService = {
     const city = order.shippingAddress?.city || 'તમારું શહેર';
     const state = order.shippingAddress?.state || 'Gujarat';
     const pincode = order.shippingAddress?.pincode || '';
-    const courierName = order.fulfillment?.courierName || 'Shree Maruti Courier';
+    const courierName = order.fulfillment?.courierName || 'DTDC';
     const trackingNumber = order.fulfillment?.trackingNumber || '';
-    const trackingUrl = order.fulfillment?.trackingUrl || `https://ekdujekeliye.in/book/track/${orderId}`;
+    const portalTrackingUrl = courierName.toUpperCase() === 'DTDC'
+      ? (order.fulfillment?.trackingUrl || 'https://www.dtdc.com/track-your-shipment/')
+      : (order.fulfillment?.trackingUrl || `https://ekdujekeliye.in/book/track/${orderId}`);
+    const orderPageUrl = `https://ekdujekeliye.in/book/track/${orderId}`;
     const feedbackUrl = `https://ekdujekeliye.in/book/feedback?orderId=${orderId}`;
 
     switch (type) {
@@ -81,8 +85,9 @@ export const bookWhatsAppService = {
           `• ટ્રેકિંગ નંબર (AWB No): ${trackingNumber || 'જનરેટ થઈ રહ્યો છે'}`,
           `• અંદાજિત સમય (Est. Delivery): 2-3 દિવસ (Business Days)`,
           ``,
-          `🌐 લાઈવ કુરિયર ટ્રેકિંગ (Track Shipment):`,
-          `👉 ${trackingUrl}`,
+          `🌐 ઓર્ડર પેજ & 1-ક્લિક AWB ટ્રેકિંગ:`,
+          `👉 ${orderPageUrl}`,
+          `🚚 ${courierName} પોર્ટલ: ${portalTrackingUrl}`,
           ``,
           `કુરિયર એક્ઝિક્યુટિવ તમારા આપેલા મોબાઈલ નંબર પર સંપર્ક કરશે.`,
           `(The courier delivery executive will contact you on your phone upon arrival.)`,
@@ -200,7 +205,11 @@ export const bookWhatsAppService = {
         order.whatsapp.deliveryFeedbackSent = true;
         order.whatsapp.deliveryFeedbackSentAt = new Date();
       }
-      await order.save();
+      if (typeof order.save === 'function') {
+        await order.save();
+      } else if (order.orderId) {
+        await BookOrder.updateOne({ orderId: order.orderId }, { $set: { whatsapp: order.whatsapp } });
+      }
 
       return {
         success: true,

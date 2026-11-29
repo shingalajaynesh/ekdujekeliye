@@ -2,13 +2,15 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { bookApi } from '../../../services/bookApi';
+import { loadRazorpayScript } from '../../../components/RazorpayModal';
 import {
   XIcon,
   ShieldCheckIcon,
   TruckIcon,
-  CheckCircleIcon,
-  AlertTriangleIcon
+  AlertTriangleIcon,
+  RefreshCwIcon
 } from '../../../components/Icons';
 
 interface BookCheckoutDrawerProps {
@@ -56,6 +58,8 @@ export const BookCheckoutDrawer: React.FC<BookCheckoutDrawerProps> = ({
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [draftOrder, setDraftOrder] = useState<{ orderId: string; signatureKey: string } | null>(null);
+  const [checkingPayment, setCheckingPayment] = useState(false);
 
   // Lock body scroll when drawer is open
   useEffect(() => {
@@ -81,19 +85,21 @@ export const BookCheckoutDrawer: React.FC<BookCheckoutDrawerProps> = ({
   const bookSubtotal = unitPrice * quantity;
   const totalAmount = bookSubtotal + shippingFee;
 
-  // Load Razorpay Checkout script dynamically
-  const loadRazorpayScript = (): Promise<boolean> => {
-    return new Promise((resolve) => {
-      if ((window as any).Razorpay) {
-        resolve(true);
-        return;
+  const checkExistingOrderPayment = async (orderId: string): Promise<boolean> => {
+    try {
+      setCheckingPayment(true);
+      const trackRes = await bookApi.getOrderTracking(orderId);
+      if (trackRes.success && trackRes.order?.paymentStatus === 'captured') {
+        onClose();
+        router.push(`/book/track/${orderId}`);
+        return true;
       }
-      const script = document.createElement('script');
-      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-      script.onload = () => resolve(true);
-      script.onerror = () => resolve(false);
-      document.body.appendChild(script);
-    });
+    } catch {
+      // Ignore silent reconcile lookup error
+    } finally {
+      setCheckingPayment(false);
+    }
+    return false;
   };
 
   const handleProceedToPayment = async (e: React.FormEvent) => {
@@ -123,6 +129,20 @@ export const BookCheckoutDrawer: React.FC<BookCheckoutDrawerProps> = ({
       return;
     }
 
+    const currentSigKey = JSON.stringify({
+      customerName: customerName.trim(),
+      cleanPhone,
+      alternatePhone: alternatePhone.trim(),
+      email: email.trim(),
+      addressLine1: addressLine1.trim(),
+      addressLine2: addressLine2.trim(),
+      landmark: landmark.trim(),
+      city: city.trim(),
+      state: state.trim(),
+      cleanPin,
+      quantity
+    });
+
     setSubmitting(true);
 
     try {
@@ -132,34 +152,72 @@ export const BookCheckoutDrawer: React.FC<BookCheckoutDrawerProps> = ({
         throw new Error('Payment gateway failed to load. Check your internet connection.');
       }
 
-      // 2. Create order on backend
-      const res = await bookApi.createOrder({
-        customerName: customerName.trim(),
-        phone: cleanPhone,
-        alternatePhone: alternatePhone.trim(),
-        email: email.trim(),
-        addressLine1: addressLine1.trim(),
-        addressLine2: addressLine2.trim(),
-        landmark: landmark.trim(),
-        city: city.trim(),
-        state: state.trim(),
-        pincode: cleanPin,
-        quantity
-      });
+      // 2. Reuse existing session draft order if user didn't change details (prevents duplicate drafts)
+      let activeOrderId = '';
+      let activeRazorpayOrderId = '';
+      let activeAmount = totalAmount;
+      let activeKeyId = '';
 
-      if (!res.success || !res.razorpayOrderId) {
-        throw new Error('Order creation failed. Please try again.');
+      if (draftOrder && draftOrder.signatureKey === currentSigKey) {
+        const retryRes = await bookApi.retryPayment(draftOrder.orderId);
+        if (retryRes.alreadyPaid) {
+          onClose();
+          router.push(`/book/track/${draftOrder.orderId}`);
+          return;
+        }
+        if (retryRes.success && retryRes.razorpayOrderId && retryRes.keyId) {
+          activeOrderId = retryRes.orderId;
+          activeRazorpayOrderId = retryRes.razorpayOrderId;
+          activeAmount = retryRes.amount || totalAmount;
+          activeKeyId = retryRes.keyId;
+        }
+      }
+
+      if (!activeRazorpayOrderId) {
+        const res = await bookApi.createOrder({
+          customerName: customerName.trim(),
+          phone: cleanPhone,
+          alternatePhone: alternatePhone.trim(),
+          email: email.trim(),
+          addressLine1: addressLine1.trim(),
+          addressLine2: addressLine2.trim(),
+          landmark: landmark.trim(),
+          city: city.trim(),
+          state: state.trim(),
+          pincode: cleanPin,
+          quantity
+        });
+
+        if (!res.success) {
+          throw new Error('Order creation failed. Please try again.');
+        }
+
+        if (res.alreadyPaid) {
+          onClose();
+          router.push(`/book/track/${res.orderId}`);
+          return;
+        }
+
+        if (!res.razorpayOrderId || !res.keyId || !res.amount) {
+          throw new Error('Order creation failed. Please try again.');
+        }
+
+        activeOrderId = res.orderId;
+        activeRazorpayOrderId = res.razorpayOrderId;
+        activeAmount = res.amount;
+        activeKeyId = res.keyId;
+        setDraftOrder({ orderId: activeOrderId, signatureKey: currentSigKey });
       }
 
       // 3. Launch Razorpay Checkout Modal
       const options = {
-        key: res.keyId,
-        amount: res.amount * 100, // paise
+        key: activeKeyId,
+        amount: activeAmount * 100, // paise
         currency: 'INR',
         name: 'Ek Duje Ke Liye',
-        description: `પુસ્તક ઓર્ડર (#${res.orderId}) - ${quantity} નકલ`,
+        description: `પુસ્તક ઓર્ડર (#${activeOrderId}) - ${quantity} નકલ`,
         image: '/images/book/front-cover.jpg',
-        order_id: res.razorpayOrderId,
+        order_id: activeRazorpayOrderId,
         prefill: {
           name: customerName,
           contact: cleanPhone,
@@ -171,7 +229,7 @@ export const BookCheckoutDrawer: React.FC<BookCheckoutDrawerProps> = ({
         handler: async (response: any) => {
           try {
             const verifyRes = await bookApi.verifyPayment({
-              orderId: res.orderId,
+              orderId: activeOrderId,
               razorpay_order_id: response.razorpay_order_id,
               razorpay_payment_id: response.razorpay_payment_id,
               razorpay_signature: response.razorpay_signature
@@ -179,27 +237,43 @@ export const BookCheckoutDrawer: React.FC<BookCheckoutDrawerProps> = ({
 
             if (verifyRes.success) {
               onClose();
-              router.push(`/book/track/${res.orderId}`);
-            } else {
-              setErrorMessage('Payment verification pending. Please check WhatsApp for confirmation.');
+              router.push(`/book/track/${activeOrderId}`);
+              return;
             }
           } catch (verErr: any) {
-            setErrorMessage(verErr.message || 'Payment confirmation failed. If debited, your order is safe.');
-          } finally {
+            // Fallback self-heal lookup in case webhook captured or network fluctuated after UPI switch
+            const healed = await checkExistingOrderPayment(activeOrderId);
+            if (healed) return;
+            setErrorMessage(
+              verErr.message ||
+                `પેમેન્ટ કન્ફર્મ કરવામાં વિલંબ થયો. તમારો ઓર્ડર નંબર ${activeOrderId} સુરક્ષિત છે.`
+            );
             setSubmitting(false);
+            return;
           }
+
+          const healed = await checkExistingOrderPayment(activeOrderId);
+          if (!healed) {
+            setErrorMessage('Payment verification pending. Please check your Order Tracking page.');
+          }
+          setSubmitting(false);
         },
         modal: {
-          ondismiss: () => {
+          ondismiss: async () => {
             setSubmitting(false);
+            // Mobile UPI apps often complete payment just as modal closes; auto-check once
+            await checkExistingOrderPayment(activeOrderId);
           }
         }
       };
 
       const rzp = new (window as any).Razorpay(options);
-      rzp.on('payment.failed', (failRes: any) => {
-        setErrorMessage(failRes.error?.description || 'Payment was cancelled or failed.');
+      rzp.on('payment.failed', async (failRes: any) => {
         setSubmitting(false);
+        const healed = await checkExistingOrderPayment(activeOrderId);
+        if (!healed) {
+          setErrorMessage(failRes.error?.description || 'Payment was cancelled or failed. You can retry safely.');
+        }
       });
       rzp.open();
     } catch (err: any) {
@@ -239,11 +313,33 @@ export const BookCheckoutDrawer: React.FC<BookCheckoutDrawerProps> = ({
         </div>
 
         {/* Scrollable Form Body */}
-        <form onSubmit={handleProceedToPayment} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
+        <form onSubmit={handleProceedToPayment} className="flex-1 overflow-y-auto touch-scroll p-4 sm:p-6 pb-safe space-y-5">
           {errorMessage && (
-            <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-2.5 text-xs text-rose-800 font-medium">
-              <AlertTriangleIcon className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-              <span>{errorMessage}</span>
+            <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl space-y-2 text-xs text-rose-800 font-medium">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangleIcon className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <span>{errorMessage}</span>
+              </div>
+              {draftOrder && (
+                <div className="flex flex-wrap items-center gap-2 pt-1 pl-6">
+                  <button
+                    type="button"
+                    disabled={checkingPayment}
+                    onClick={() => checkExistingOrderPayment(draftOrder.orderId)}
+                    className="px-3 py-1.5 bg-white border border-rose-300 text-rose-800 font-bold rounded-lg inline-flex items-center gap-1 cursor-pointer hover:bg-rose-100/60"
+                  >
+                    <RefreshCwIcon className={`w-3 h-3 ${checkingPayment ? 'animate-spin' : ''}`} />
+                    <span>{checkingPayment ? 'Checking...' : 'પેમેન્ટ સ્ટેટસ ચકાસો'}</span>
+                  </button>
+                  <Link
+                    href={`/book/track/${draftOrder.orderId}`}
+                    onClick={onClose}
+                    className="px-3 py-1.5 bg-rose-700 text-white font-bold rounded-lg"
+                  >
+                    Order #{draftOrder.orderId} ખોલો &rarr;
+                  </Link>
+                </div>
+              )}
             </div>
           )}
 
@@ -311,7 +407,7 @@ export const BookCheckoutDrawer: React.FC<BookCheckoutDrawerProps> = ({
                   WhatsApp મોબાઈલ નંબર <span className="text-rose-600">*</span>
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3.5 top-2.5 text-xs text-stone-400 font-semibold">+91</span>
+                  <span className="absolute inset-y-0 left-3.5 flex items-center text-xs text-stone-400 font-semibold pointer-events-none">+91</span>
                   <input
                     type="tel"
                     required
@@ -401,8 +497,8 @@ export const BookCheckoutDrawer: React.FC<BookCheckoutDrawerProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2.5">
-              <div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <div className="col-span-2 sm:col-span-1">
                 <label className="block text-xs font-medium text-stone-700 mb-1">
                   શહેર (City) <span className="text-rose-600">*</span>
                 </label>

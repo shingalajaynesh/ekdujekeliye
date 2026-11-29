@@ -1,10 +1,13 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import toast from 'react-hot-toast';
 import { useAdmin } from '../context/AdminContext';
 import { bookOrdersAdminApi, AdminBookOrdersResponse } from '../../../services/admin/bookOrdersAdminApi';
 import { BookOrder } from '../../../types/book';
 import { LuxuryDateRangePicker } from '../../../components/LuxuryDateRangePicker';
+import { BookOrderMobileCardList } from './components/BookOrderMobileCardList';
+import { BulkDtdcDispatchModal } from './components/BulkDtdcDispatchModal';
 import {
   BookOpenIcon,
   SearchIcon,
@@ -20,18 +23,23 @@ import {
   StarIcon,
   CheckCircleIcon,
   RefreshCwIcon,
-  InfoIcon
+  InfoIcon,
+  AlertTriangleIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon
 } from '../../../components/Icons';
 
 const COURIER_PARTNERS = [
-  { name: 'Shree Maruti Courier', trackingBaseUrl: 'https://www.shreemaruticourier.com/track-shipment/?tracking_no=' },
-  { name: 'Tirupati Courier', trackingBaseUrl: 'https://shreetirupaticourier.net/Frm_DocTrack.aspx?docno=' },
-  { name: 'India Post Speed Post', trackingBaseUrl: 'https://www.indiapost.gov.in/_layouts/15/dpt.cept.tracking/trackconsignment.aspx' },
-  { name: 'Delhivery', trackingBaseUrl: 'https://www.delhivery.com/track/package/' },
-  { name: 'DTDC', trackingBaseUrl: 'https://www.dtdc.in/tracking.asp' },
-  { name: 'Blue Dart', trackingBaseUrl: 'https://www.bluedart.com/tracking' },
-  { name: 'Other', trackingBaseUrl: '' }
+  { name: 'DTDC', trackingBaseUrl: 'https://www.dtdc.com/track-your-shipment/', appendNumber: false },
+  { name: 'Shree Maruti Courier', trackingBaseUrl: 'https://www.shreemaruticourier.com/track-shipment/?tracking_no=', appendNumber: true },
+  { name: 'Tirupati Courier', trackingBaseUrl: 'https://shreetirupaticourier.net/Frm_DocTrack.aspx?docno=', appendNumber: true },
+  { name: 'India Post Speed Post', trackingBaseUrl: 'https://www.indiapost.gov.in/_layouts/15/dpt.cept.tracking/trackconsignment.aspx', appendNumber: false },
+  { name: 'Delhivery', trackingBaseUrl: 'https://www.delhivery.com/track/package/', appendNumber: true },
+  { name: 'Blue Dart', trackingBaseUrl: 'https://www.bluedart.com/tracking', appendNumber: false },
+  { name: 'Other', trackingBaseUrl: '', appendNumber: false }
 ];
+
+const DTDC_PORTAL_URL = 'https://www.dtdc.com/track-your-shipment/';
 
 export type BookWhatsAppMessageType = 'PAYMENT_PENDING' | 'ORDER_CONFIRMED' | 'ORDER_DISPATCHED' | 'ORDER_DELIVERED';
 export type PrintLayoutMode = '4' | '2' | '1';
@@ -44,9 +52,12 @@ export function buildBookWhatsAppText(type: BookWhatsAppMessageType, order: Part
   const city = order.shippingAddress?.city || 'તમારું શહેર';
   const state = order.shippingAddress?.state || 'Gujarat';
   const pincode = order.shippingAddress?.pincode || '';
-  const courierName = order.fulfillment?.courierName || 'Shree Maruti Courier';
+  const courierName = order.fulfillment?.courierName || 'DTDC';
   const trackingNumber = order.fulfillment?.trackingNumber || '';
-  const trackingUrl = order.fulfillment?.trackingUrl || `https://ekdujekeliye.in/book/track/${orderId}`;
+  const portalUrl =
+    order.fulfillment?.trackingUrl ||
+    (courierName.toUpperCase() === 'DTDC' ? DTDC_PORTAL_URL : `https://ekdujekeliye.in/book/track/${orderId}`);
+  const trackingUrl = `https://ekdujekeliye.in/book/track/${orderId}`;
   const feedbackUrl = `https://ekdujekeliye.in/book/feedback?orderId=${orderId}`;
 
   switch (type) {
@@ -105,8 +116,9 @@ export function buildBookWhatsAppText(type: BookWhatsAppMessageType, order: Part
         `• ટ્રેકિંગ નંબર (AWB No): ${trackingNumber || 'જનરેટ થઈ રહ્યો છે'}`,
         `• અંદાજિત સમય: 2-3 દિવસ`,
         ``,
-        `લાઈવ કુરિયર ટ્રેકિંગ:`,
+        `ઓર્ડર પેજ & 1-ક્લિક AWB ટ્રેકિંગ:`,
         `${trackingUrl}`,
+        `કુરિયર પોર્ટલ: ${portalUrl}`,
         ``,
         `કુરિયર એક્ઝિક્યુટિવ તમારા આપેલા મોબાઈલ નંબર પર સંપર્ક કરશે.`,
         `એક દૂજે કે લિયે (Ek Duje Ke Liye)`
@@ -758,7 +770,10 @@ function buildSlipsPrintDocument(orders: BookOrder[], layout: PrintLayoutMode, o
       <body>
         ${pagesHtml}
         <script>
+          let hasPrinted = false;
           function triggerPrint() {
+            if (hasPrinted) return;
+            hasPrinted = true;
             window.focus();
             window.print();
             setTimeout(function() {
@@ -798,11 +813,22 @@ export const BookOrdersPage: React.FC = () => {
   const isSuperAdmin = roleLower === 'superadmin' || roleLower === 'super_admin';
 
   const [loading, setLoading] = useState(true);
+  const [isSearching, setIsSearching] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [data, setData] = useState<AdminBookOrdersResponse | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [localSearch, setLocalSearch] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [page, setPage] = useState<number>(1);
   const [sendingWaKey, setSendingWaKey] = useState<string | null>(null);
+
+  const fetchSeqRef = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const hasLoadedRef = useRef(false);
+
+  // Bulk DTDC Dispatch Modal State
+  const [isBulkDtdcOpen, setIsBulkDtdcOpen] = useState(false);
+  const [bulkDtdcInitialOrders, setBulkDtdcInitialOrders] = useState<BookOrder[]>([]);
 
   // Canonical Date Period Filter
   const [dateRange, setDateRange] = useState<string>('all');
@@ -825,7 +851,7 @@ export const BookOrdersPage: React.FC = () => {
   // Selected Order for Fulfillment Drawer / Modal
   const [selectedOrder, setSelectedOrder] = useState<BookOrder | null>(null);
   const [fulfillmentStatus, setFulfillmentStatus] = useState<string>('shipped');
-  const [courierName, setCourierName] = useState<string>('Shree Maruti Courier');
+  const [courierName, setCourierName] = useState<string>('DTDC');
   const [trackingNumber, setTrackingNumber] = useState<string>('');
   const [trackingUrl, setTrackingUrl] = useState<string>('');
   const [internalNotes, setInternalNotes] = useState<string>('');
@@ -835,18 +861,22 @@ export const BookOrdersPage: React.FC = () => {
   // Printable slip preview modal (single order)
   const [printOrder, setPrintOrder] = useState<BookOrder | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
+  const showToast = (msg: string, type: 'info' | 'success' | 'error' = 'info') => {
+    if (type === 'success') toast.success(msg);
+    else if (type === 'error') toast.error(msg);
+    else toast(msg);
   };
 
-  const copyToClipboard = (text: string, id: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    showToast('Copied to clipboard');
-    setTimeout(() => setCopiedId(null), 2000);
+  const copyToClipboard = async (text: string, id: string, customToast?: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      toast.success(customToast || 'Copied to clipboard');
+      setTimeout(() => setCopiedId(null), 2000);
+    } catch {
+      toast.error('Unable to copy to clipboard');
+    }
   };
 
   const printHtmlViaIframe = (htmlContent: string) => {
@@ -973,9 +1003,35 @@ export const BookOrdersPage: React.FC = () => {
     }
   };
 
-  const loadOrders = useCallback(async () => {
+  // Debounce search input so typing never floods backend or races stale responses
+  useEffect(() => {
+    const trimmed = localSearch.trim();
+    if (trimmed === searchQuery.trim()) return;
+    if (trimmed.length === 1) return;
+
+    const timer = setTimeout(() => {
+      setPage(1);
+      setSearchQuery(trimmed);
+    }, trimmed === '' ? 50 : 380);
+
+    return () => clearTimeout(timer);
+  }, [localSearch, searchQuery]);
+
+  const loadOrders = useCallback(async ({ silent = false }: { silent?: boolean } = {}) => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    const currentSeq = ++fetchSeqRef.current;
+
     try {
-      setLoading(true);
+      setFetchError(null);
+      if (silent || hasLoadedRef.current) {
+        setIsSearching(true);
+      } else {
+        setLoading(true);
+      }
       const res = await bookOrdersAdminApi.getOrders({
         status: statusFilter,
         search: searchQuery,
@@ -983,26 +1039,57 @@ export const BookOrdersPage: React.FC = () => {
         startDate: startDate || undefined,
         endDate: endDate || undefined,
         page,
-        limit: 25
+        limit: 25,
+        signal: controller.signal
       });
+      if (currentSeq !== fetchSeqRef.current) return;
+      hasLoadedRef.current = true;
       setData(res);
     } catch (err: any) {
-      showToast(err.message || 'Failed to load book orders');
+      if (err?.name === 'AbortError') return;
+      if (currentSeq === fetchSeqRef.current) {
+        const errMsg = err?.message || 'ઓર્ડર લોડ કરવામાં સમસ્યા આવી.';
+        setFetchError(errMsg);
+        toast.error(errMsg);
+      }
     } finally {
-      setLoading(false);
+      if (currentSeq === fetchSeqRef.current) {
+        setLoading(false);
+        setIsSearching(false);
+      }
     }
   }, [statusFilter, searchQuery, dateRange, startDate, endDate, page]);
 
   useEffect(() => {
     loadOrders();
+    return () => {
+      abortControllerRef.current?.abort();
+    };
   }, [loadOrders]);
+
+  // Escape key closes open secondary modals smoothly
+  useEffect(() => {
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (printOrder) setPrintOrder(null);
+      else if (whatsappModalOrder) setWhatsappModalOrder(null);
+      else if (selectedOrder) setSelectedOrder(null);
+      else if (isPrintHubOpen) setIsPrintHubOpen(false);
+      else if (isBulkDtdcOpen) setIsBulkDtdcOpen(false);
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [printOrder, whatsappModalOrder, selectedOrder, isPrintHubOpen, isBulkDtdcOpen]);
 
   // Courier partner change
   const handleCourierChange = (partnerName: string) => {
     setCourierName(partnerName);
     const partner = COURIER_PARTNERS.find((p) => p.name === partnerName);
-    if (partner && partner.trackingBaseUrl && trackingNumber) {
-      setTrackingUrl(`${partner.trackingBaseUrl}${trackingNumber.trim()}`);
+    if (!partner || !partner.trackingBaseUrl) return;
+    if (partner.appendNumber && trackingNumber.trim()) {
+      setTrackingUrl(`${partner.trackingBaseUrl}${trackingNumber.trim().toUpperCase()}`);
+    } else if (!partner.appendNumber) {
+      setTrackingUrl(partner.trackingBaseUrl);
     }
   };
 
@@ -1010,18 +1097,26 @@ export const BookOrdersPage: React.FC = () => {
   const handleTrackingNumberChange = (num: string) => {
     setTrackingNumber(num);
     const partner = COURIER_PARTNERS.find((p) => p.name === courierName);
-    if (partner && partner.trackingBaseUrl && num.trim()) {
-      setTrackingUrl(`${partner.trackingBaseUrl}${num.trim()}`);
+    if (!partner || !partner.trackingBaseUrl) return;
+    if (partner.appendNumber && num.trim()) {
+      setTrackingUrl(`${partner.trackingBaseUrl}${num.trim().toUpperCase()}`);
+    } else if (!partner.appendNumber && num.trim()) {
+      setTrackingUrl(partner.trackingBaseUrl);
     }
   };
 
   // Open fulfillment modal for an order
   const openFulfillModal = (order: BookOrder) => {
+    const resolvedCourier = order.fulfillment.courierName || 'DTDC';
+    const existingNumber = order.fulfillment.trackingNumber || '';
+    const defaultUrl =
+      order.fulfillment.trackingUrl ||
+      (resolvedCourier.toUpperCase() === 'DTDC' ? DTDC_PORTAL_URL : '');
     setSelectedOrder(order);
     setFulfillmentStatus(order.fulfillment.status === 'delivered' ? 'delivered' : 'shipped');
-    setCourierName(order.fulfillment.courierName || 'Shree Maruti Courier');
-    setTrackingNumber(order.fulfillment.trackingNumber || '');
-    setTrackingUrl(order.fulfillment.trackingUrl || '');
+    setCourierName(resolvedCourier);
+    setTrackingNumber(existingNumber);
+    setTrackingUrl(defaultUrl);
     setInternalNotes(order.fulfillment.internalNotes || '');
     setSendWhatsApp(true);
   };
@@ -1041,11 +1136,11 @@ export const BookOrdersPage: React.FC = () => {
         internalNotes: internalNotes.trim(),
         sendWhatsApp
       });
-      showToast(`Order ${selectedOrder.orderId} updated successfully`);
+      showToast(`Order ${selectedOrder.orderId} updated successfully`, 'success');
       setSelectedOrder(null);
-      loadOrders();
+      loadOrders({ silent: true });
     } catch (err: any) {
-      showToast(err.message || 'Failed to update order fulfillment');
+      showToast(err.message || 'Failed to update order fulfillment', 'error');
     } finally {
       setUpdating(false);
     }
@@ -1057,6 +1152,7 @@ export const BookOrdersPage: React.FC = () => {
       showToast('Generating courier export manifest...');
       const blob = await bookOrdersAdminApi.exportCsv({
         status: statusFilter,
+        search: searchQuery,
         dateRange: dateRange !== 'all' ? dateRange : undefined,
         startDate: startDate || undefined,
         endDate: endDate || undefined
@@ -1076,7 +1172,7 @@ export const BookOrdersPage: React.FC = () => {
   };
 
   // Checkbox Selection - Focus on paid orders eligible for packaging and shipping
-  const allPageOrders = data?.orders || [];
+  const allPageOrders = useMemo(() => data?.orders || [], [data?.orders]);
   const allPagePaidOrders = useMemo(() => {
     return allPageOrders.filter((o) => o.payment.status === 'captured');
   }, [allPageOrders]);
@@ -1121,17 +1217,13 @@ export const BookOrdersPage: React.FC = () => {
 
   const rawStats = data?.stats;
   const effectiveUnprintedCount =
-    typeof rawStats?.unprinted === 'number' && rawStats.unprinted > 0
+    typeof rawStats?.unprinted === 'number'
       ? rawStats.unprinted
-      : rawStats?.needsDispatch && rawStats.needsDispatch > 0
-      ? Math.max(0, rawStats.needsDispatch - (rawStats?.printed || 0))
       : pagePaidUnprintedOrders.length;
 
   const effectivePrintedCount =
-    typeof rawStats?.printed === 'number' && rawStats.printed > 0
+    typeof rawStats?.printed === 'number'
       ? rawStats.printed
-      : rawStats?.needsDispatch && rawStats.needsDispatch > 0
-      ? Math.max(0, (rawStats.totalCapturedOrders || allPagePaidOrders.length) - effectiveUnprintedCount)
       : pagePaidPrintedOrders.length;
 
   const stats = {
@@ -1151,56 +1243,75 @@ export const BookOrdersPage: React.FC = () => {
     printScope === 'selected'
       ? selectedOrderIds.length
       : printScope === 'unprinted'
-      ? effectiveUnprintedCount
-      : allPagePaidOrders.length;
+        ? effectiveUnprintedCount
+        : allPagePaidOrders.length;
 
   const modalPagesNeeded =
     printLayout === '4'
       ? Math.ceil(modalTargetCount / 4)
       : printLayout === '2'
-      ? Math.ceil(modalTargetCount / 2)
-      : modalTargetCount;
+        ? Math.ceil(modalTargetCount / 2)
+        : modalTargetCount;
+
+  const paginationTotal = data?.pagination?.total || 0;
+  const paginationPage = data?.pagination?.page || page;
+  const paginationLimit = data?.pagination?.limit || 25;
+  const paginationTotalPages = data?.pagination?.totalPages || 1;
+  const showingFrom = paginationTotal === 0 ? 0 : (paginationPage - 1) * paginationLimit + 1;
+  const showingTo = Math.min(paginationTotal, paginationPage * paginationLimit);
 
   return (
-    <div className="space-y-5 max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed top-5 right-5 z-[200] px-4 py-2.5 bg-stone-900 text-white text-xs font-bold rounded-xl shadow-lg animate-in fade-in">
-          {toastMessage}
-        </div>
-      )}
-
+    <div className="space-y-4 sm:space-y-5 max-w-7xl mx-auto">
       {/* Header & Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <span className="p-2 rounded-xl bg-rose-100 text-rose-800">
+            <span className="p-2 rounded-xl bg-rose-100 text-rose-800 shrink-0">
               <BookOpenIcon className="w-5 h-5" />
             </span>
-            <h1 className="text-xl sm:text-2xl font-black text-stone-900">
+            <h1 className="text-lg sm:text-2xl font-black text-stone-900 truncate">
               પુસ્તક ઓર્ડર મેનેજમેન્ટ (Book Orders)
             </h1>
           </div>
           <p className="text-xs sm:text-sm text-stone-500 font-medium mt-1">
-            'એક દૂજે કે લિયે' શિપિંગ સ્લિપ પ્રિન્ટ (A4 લેઆઉટ), કુરિયર ટ્રેકિંગ (AWB) અને લોજિસ્ટિક્સ
+            'એક દૂજે કે લિયે' શિપિંગ સ્લિપ પ્રિન્ટ (A4 લેઆઉટ), Razorpay ચેક &amp; કુરિયર ટ્રેકિંગ
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="grid grid-cols-2 sm:flex sm:items-end gap-2 sm:flex-wrap">
           {/* Canonical Luxury Date Range Picker */}
-          <LuxuryDateRangePicker
-            dateRange={dateRange}
-            startDate={startDate}
-            endDate={endDate}
-            onRangeChange={(range, start, end) => {
-              setDateRange(range);
-              setStartDate(start || '');
-              setEndDate(end || '');
-              setPage(1);
+          <div className="col-span-2 sm:w-48">
+            <LuxuryDateRangePicker
+              dateRange={dateRange}
+              startDate={startDate}
+              endDate={endDate}
+              onRangeChange={(range, start, end) => {
+                setDateRange(range);
+                setStartDate(start || '');
+                setEndDate(end || '');
+                setPage(1);
+              }}
+              label="ઓર્ડર તારીખ"
+              size="sm"
+            />
+          </div>
+
+          {/* Bulk DTDC Dispatch Button */}
+          <button
+            type="button"
+            onClick={() => {
+              const selectedPaid = allPageOrders.filter(
+                (o) => selectedOrderIds.includes(o.orderId) && o.payment?.status === 'captured'
+              );
+              setBulkDtdcInitialOrders(selectedPaid);
+              setIsBulkDtdcOpen(true);
             }}
-            label="ઓર્ડર તારીખ"
-            size="sm"
-          />
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold shadow-xs transition-all cursor-pointer min-h-[42px] sm:min-h-[38px]"
+            title="Dispatch paid book orders with DTDC tracking numbers"
+          >
+            <TruckIcon className="w-4 h-4 shrink-0" />
+            <span className="truncate">DTDC ડિસ્પેચ</span>
+          </button>
 
           {/* Global Print & Download Hub Button */}
           <button
@@ -1215,33 +1326,43 @@ export const BookOrdersPage: React.FC = () => {
               }
               setIsPrintHubOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold shadow-xs transition-all cursor-pointer min-h-[36px]"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold shadow-xs transition-all cursor-pointer min-h-[42px] sm:min-h-[38px]"
             title="Open Print & PDF Download Hub"
           >
-            <PrinterIcon className="w-4 h-4" />
-            <span>પ્રિન્ટ / PDF ડાઉનલોડ</span>
+            <PrinterIcon className="w-4 h-4 shrink-0" />
+            <span className="truncate">પ્રિન્ટ / PDF</span>
           </button>
 
           <button
             type="button"
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-stone-200 hover:bg-stone-50 text-stone-700 text-xs font-bold shadow-2xs transition-all cursor-pointer min-h-[36px]"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-stone-200 hover:bg-stone-50 text-stone-700 text-xs font-bold shadow-2xs transition-all cursor-pointer min-h-[42px] sm:min-h-[38px]"
           >
-            <DownloadIcon className="w-4 h-4 text-stone-600" />
-            <span>Export Manifest (Excel)</span>
+            <DownloadIcon className="w-4 h-4 text-stone-600 shrink-0" />
+            <span className="truncate">Export Excel</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => loadOrders({ silent: true })}
+            disabled={isSearching}
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-stone-200 hover:bg-stone-50 text-stone-700 text-xs font-bold shadow-2xs transition-all cursor-pointer min-h-[42px] sm:min-h-[38px] disabled:opacity-50"
+            title="Refresh Orders"
+          >
+            <RefreshCwIcon className={`w-4 h-4 text-stone-600 shrink-0 ${isSearching ? 'animate-spin' : ''}`} />
+            <span className="sm:hidden">Refresh</span>
           </button>
         </div>
       </div>
 
       {/* Stats Summary Ribbon (Interactive Filter Cards) */}
-      <div className={`grid grid-cols-2 ${isSuperAdmin ? 'sm:grid-cols-3 lg:grid-cols-7' : 'sm:grid-cols-2 lg:grid-cols-6'} gap-3`}>
+      <div className={`grid grid-cols-2 ${isSuperAdmin ? 'sm:grid-cols-3 lg:grid-cols-7' : 'sm:grid-cols-2 lg:grid-cols-6'} gap-2.5 sm:gap-3`}>
         {/* Total Captured */}
         <button
           type="button"
-          onClick={() => { setStatusFilter('all'); setPage(1); }}
-          className={`p-4 bg-white rounded-2xl border text-left transition-all cursor-pointer shadow-2xs space-y-1 ${
-            statusFilter === 'all' ? 'border-rose-700 ring-2 ring-rose-700/20' : 'border-stone-200/90 hover:border-stone-300'
-          }`}
+          onClick={() => { setStatusFilter('paid'); setPage(1); }}
+          className={`p-3.5 sm:p-4 bg-white rounded-2xl border text-left transition-all cursor-pointer shadow-2xs space-y-1 ${statusFilter === 'paid' ? 'border-rose-700 ring-2 ring-rose-700/20' : 'border-stone-200/90 hover:border-stone-300'
+            }`}
         >
           <span className="text-[11px] font-bold text-stone-500 uppercase tracking-wider block">
             કુલ પેઇડ ઓર્ડર
@@ -1254,11 +1375,10 @@ export const BookOrdersPage: React.FC = () => {
         <button
           type="button"
           onClick={() => { setStatusFilter('unprinted'); setPage(1); }}
-          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer shadow-2xs space-y-1 ${
-            statusFilter === 'unprinted'
-              ? 'bg-amber-50 border-amber-500 ring-2 ring-amber-500/20'
-              : 'bg-white border-stone-200/90 hover:border-amber-300'
-          }`}
+          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer shadow-2xs space-y-1 ${statusFilter === 'unprinted'
+            ? 'bg-amber-50 border-amber-500 ring-2 ring-amber-500/20'
+            : 'bg-white border-stone-200/90 hover:border-amber-300'
+            }`}
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-amber-900 uppercase tracking-wider block">
@@ -1278,11 +1398,10 @@ export const BookOrdersPage: React.FC = () => {
         <button
           type="button"
           onClick={() => { setStatusFilter('printed'); setPage(1); }}
-          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer shadow-2xs space-y-1 ${
-            statusFilter === 'printed'
-              ? 'bg-blue-50 border-blue-600 ring-2 ring-blue-600/20'
-              : 'bg-white border-stone-200/90 hover:border-blue-300'
-          }`}
+          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer shadow-2xs space-y-1 ${statusFilter === 'printed'
+            ? 'bg-blue-50 border-blue-600 ring-2 ring-blue-600/20'
+            : 'bg-white border-stone-200/90 hover:border-blue-300'
+            }`}
         >
           <span className="text-[11px] font-bold text-blue-900 uppercase tracking-wider block">
             પ્રિન્ટ થયેલ
@@ -1295,11 +1414,10 @@ export const BookOrdersPage: React.FC = () => {
         <button
           type="button"
           onClick={() => { setStatusFilter('needs_dispatch'); setPage(1); }}
-          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer shadow-2xs space-y-1 ${
-            statusFilter === 'needs_dispatch'
-              ? 'bg-rose-50 border-rose-600 ring-2 ring-rose-600/20'
-              : 'bg-white border-stone-200/90 hover:border-rose-300'
-          }`}
+          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer shadow-2xs space-y-1 ${statusFilter === 'needs_dispatch'
+            ? 'bg-rose-50 border-rose-600 ring-2 ring-rose-600/20'
+            : 'bg-white border-stone-200/90 hover:border-rose-300'
+            }`}
         >
           <span className="text-[11px] font-bold text-rose-800 uppercase tracking-wider block">
             ડિસ્પેચ બાકી
@@ -1312,11 +1430,10 @@ export const BookOrdersPage: React.FC = () => {
         <button
           type="button"
           onClick={() => { setStatusFilter('shipped'); setPage(1); }}
-          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer shadow-2xs space-y-1 ${
-            statusFilter === 'shipped'
-              ? 'bg-emerald-50 border-emerald-600 ring-2 ring-emerald-600/20'
-              : 'bg-white border-stone-200/90 hover:border-emerald-300'
-          }`}
+          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer shadow-2xs space-y-1 ${statusFilter === 'shipped'
+            ? 'bg-emerald-50 border-emerald-600 ring-2 ring-emerald-600/20'
+            : 'bg-white border-stone-200/90 hover:border-emerald-300'
+            }`}
         >
           <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider block">
             રવાના થયેલ
@@ -1329,11 +1446,10 @@ export const BookOrdersPage: React.FC = () => {
         <button
           type="button"
           onClick={() => { setStatusFilter('payment_pending'); setPage(1); }}
-          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer shadow-2xs space-y-1 ${
-            statusFilter === 'payment_pending'
-              ? 'bg-orange-50 border-orange-500 ring-2 ring-orange-500/20'
-              : 'bg-white border-stone-200/90 hover:border-orange-300'
-          }`}
+          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer shadow-2xs space-y-1 ${statusFilter === 'payment_pending'
+            ? 'bg-orange-50 border-orange-500 ring-2 ring-orange-500/20'
+            : 'bg-white border-stone-200/90 hover:border-orange-300'
+            }`}
         >
           <span className="text-[11px] font-bold text-orange-800 uppercase tracking-wider block">
             પેમેન્ટ બાકી
@@ -1378,6 +1494,22 @@ export const BookOrdersPage: React.FC = () => {
             >
               <PrinterIcon className="w-3.5 h-3.5" />
               <span>A4 પ્રિન્ટ / PDF સેટિંગ્સ</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                const selectedPaid = allPageOrders.filter(
+                  (o) => selectedOrderIds.includes(o.orderId) && o.payment?.status === 'captured'
+                );
+                setBulkDtdcInitialOrders(selectedPaid);
+                setIsBulkDtdcOpen(true);
+              }}
+              className="px-3.5 py-2 bg-stone-900 hover:bg-stone-800 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer inline-flex items-center gap-1.5 transition-colors"
+              title="Assign DTDC tracking numbers to all selected orders"
+            >
+              <TruckIcon className="w-3.5 h-3.5" />
+              <span>DTDC ડિસ્પેચ ({selectedOrderIds.length})</span>
             </button>
 
             <button
@@ -1434,19 +1566,17 @@ export const BookOrdersPage: React.FC = () => {
                   setStatusFilter(tab.id);
                   setPage(1);
                 }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
-                  isActive
-                    ? 'bg-rose-700 text-white shadow-2xs'
-                    : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
-                }`}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${isActive
+                  ? 'bg-rose-700 text-white shadow-2xs'
+                  : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                  }`}
               >
                 {IconComp && <IconComp className="w-3 h-3" />}
                 <span>{tab.label}</span>
                 {typeof tab.count === 'number' && (
                   <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
-                      isActive ? 'bg-white/20 text-white' : 'bg-stone-200/80 text-stone-700'
-                    }`}
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${isActive ? 'bg-white/20 text-white' : 'bg-stone-200/80 text-stone-700'
+                      }`}
                   >
                     {tab.count}
                   </span>
@@ -1457,244 +1587,352 @@ export const BookOrdersPage: React.FC = () => {
         </div>
 
         {/* Search Field */}
-        <div className="relative w-full md:w-80">
-          <SearchIcon className="w-4 h-4 text-stone-400 absolute left-3 top-2.5" />
+        <div className="relative w-full md:w-88 shrink-0">
+          <SearchIcon className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setPage(1);
+            value={localSearch}
+            onChange={(e) => setLocalSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                setPage(1);
+                setSearchQuery(localSearch.trim());
+              }
             }}
-            placeholder="Order ID, નામ, ફોન, શહેર, AWB..."
-            className="w-full pl-9 pr-3.5 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs focus:outline-none focus:border-rose-600 focus:bg-white"
+            placeholder="Order ID, નામ, +91 ફોન, શહેર, PIN, pay_..."
+            className="w-full min-h-[42px] sm:min-h-[38px] pl-9 pr-14 py-2 bg-stone-50 border border-stone-200 rounded-xl text-base md:text-xs focus:outline-none focus:border-rose-600 focus:bg-white"
           />
+          <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+            {isSearching && (
+              <div className="w-3.5 h-3.5 border-2 border-rose-600 border-t-transparent rounded-full animate-spin" />
+            )}
+            {localSearch && (
+              <button
+                type="button"
+                onClick={() => {
+                  setLocalSearch('');
+                  setSearchQuery('');
+                  setPage(1);
+                }}
+                className="p-1 text-stone-400 hover:text-stone-700 rounded-lg hover:bg-stone-200/60 cursor-pointer"
+                aria-label="Clear search"
+              >
+                <XIcon className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Orders Table */}
+      {/* Inline Error Banner */}
+      {fetchError && (
+        <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-rose-900">
+          <div className="flex items-center gap-2 font-semibold">
+            <AlertTriangleIcon className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{fetchError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => loadOrders()}
+            className="px-3.5 py-1.5 bg-rose-700 hover:bg-rose-800 text-white font-bold rounded-xl cursor-pointer self-start sm:self-auto"
+          >
+            ફરી પ્રયાસ કરો (Retry)
+          </button>
+        </div>
+      )}
+
+      {/* Orders List (Mobile Cards < lg, Desktop Table >= lg) */}
       <div className="bg-white rounded-2xl border border-stone-200/90 shadow-2xs overflow-hidden">
-        {loading ? (
-          <div className="p-12 text-center text-xs font-semibold text-stone-500">
-            ઓર્ડર ડેટા લોડ થઈ રહ્યો છે...
+        {loading && !data ? (
+          <div className="p-12 text-center text-xs font-semibold text-stone-500 space-y-2">
+            <div className="w-6 h-6 border-2 border-rose-600 border-t-transparent rounded-full animate-spin mx-auto" />
+            <p>ઓર્ડર ડેટા લોડ થઈ રહ્યો છે...</p>
           </div>
         ) : !data || data.orders.length === 0 ? (
-          <div className="p-12 text-center text-xs font-medium text-stone-500">
-            કોઈ પુસ્તક ઓર્ડર મળ્યો નથી.
+          <div className="p-10 text-center text-xs font-medium text-stone-500 space-y-3">
+            <p>
+              {searchQuery
+                ? `"${searchQuery}" માટે કોઈ પુસ્તક ઓર્ડર મળ્યો નથી.`
+                : 'કોઈ પુસ્તક ઓર્ડર મળ્યો નથી.'}
+            </p>
+            {(searchQuery || statusFilter !== 'all' || dateRange !== 'all') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setLocalSearch('');
+                  setSearchQuery('');
+                  setStatusFilter('all');
+                  setDateRange('all');
+                  setStartDate('');
+                  setEndDate('');
+                  setPage(1);
+                }}
+                className="px-3.5 py-2 bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold rounded-xl cursor-pointer"
+              >
+                બધા ફિલ્ટર સાફ કરો (Reset Filters)
+              </button>
+            )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-stone-50 border-b border-stone-200 text-stone-600 font-bold uppercase tracking-wider">
-                  <th className="py-3 px-3 w-10 text-center">
-                    <input
-                      type="checkbox"
-                      checked={isAllPageSelected}
-                      onChange={handleSelectAllOnPage}
-                      className="w-4 h-4 rounded border-stone-300 text-rose-700 focus:ring-rose-600 cursor-pointer"
-                      title="Select all on this page"
-                    />
-                  </th>
-                  <th className="py-3 px-3">Order ID &amp; તારીખ</th>
-                  <th className="py-3 px-3">ગ્રાહક અને સંપર્ક</th>
-                  <th className="py-3 px-3">ડિલિવરી એડ્રેસ</th>
-                  <th className="py-3 px-3">રકમ &bull; પેમેન્ટ</th>
-                  <th className="py-3 px-3">સ્ટેટસ &bull; કુરિયર</th>
-                  <th className="py-3 px-3">પ્રિન્ટ સ્ટેટસ</th>
-                  <th className="py-3 px-3 text-right">ક્રિયા (Action)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-100">
-                {data.orders.map((order) => {
-                  const addr = order.shippingAddress;
-                  const formattedAddress = `${addr.addressLine1}${addr.addressLine2 ? `, ${addr.addressLine2}` : ''}${
-                    addr.landmark ? ` (Near ${addr.landmark})` : ''
-                  }, ${addr.city}, ${addr.state} - ${addr.pincode}`;
-                  const isSelected = selectedOrderIds.includes(order.orderId);
-                  const isPrinted = Boolean(order.fulfillment?.isPrinted);
+          <>
+            {/* Mobile & Tablet Card List */}
+            <BookOrderMobileCardList
+              orders={data.orders}
+              selectedOrderIds={selectedOrderIds}
+              onToggleSelect={handleToggleSelectOrder}
+              onCopy={(txt, lbl) => copyToClipboard(txt, txt, lbl)}
+              onOpenWhatsAppModal={(ord) => setWhatsappModalOrder(ord)}
+              onOpenFulfillModal={openFulfillModal}
+              onOpenPrintModal={(ord) => setPrintOrder(ord)}
+              onTogglePrintStatus={handleTogglePrintStatus}
+              getWhatsAppPaymentPendingUrl={(ord) => buildBookWhatsAppUrl('PAYMENT_PENDING', ord)}
+              getWhatsAppStatusUrl={(ord) =>
+                buildBookWhatsAppUrl(
+                  ord.fulfillment?.status === 'delivered'
+                    ? 'ORDER_DELIVERED'
+                    : ord.fulfillment?.status === 'shipped'
+                      ? 'ORDER_DISPATCHED'
+                      : 'ORDER_CONFIRMED',
+                  ord
+                )
+              }
+            />
 
-                  return (
-                    <tr
-                      key={order._id}
-                      className={`transition-colors ${
-                        isSelected ? 'bg-rose-50/50 hover:bg-rose-50/70' : 'hover:bg-stone-50/70'
-                      }`}
-                    >
-                      {/* Checkbox */}
-                      <td className="py-3.5 px-3 text-center">
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() => handleToggleSelectOrder(order.orderId)}
-                          className="w-4 h-4 rounded border-stone-300 text-rose-700 focus:ring-rose-600 cursor-pointer"
-                        />
-                      </td>
+            {/* Desktop Table */}
+            <div className="hidden lg:block overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-stone-50 border-b border-stone-200 text-stone-600 font-bold uppercase tracking-wider">
+                    <th className="py-3 px-3 w-10 text-center">
+                      <input
+                        type="checkbox"
+                        checked={isAllPageSelected}
+                        onChange={handleSelectAllOnPage}
+                        className="w-4 h-4 rounded border-stone-300 text-rose-700 focus:ring-rose-600 cursor-pointer"
+                        title="Select all paid orders on this page"
+                      />
+                    </th>
+                    <th className="py-3 px-3">Order ID &amp; તારીખ</th>
+                    <th className="py-3 px-3">ગ્રાહક અને સંપર્ક</th>
+                    <th className="py-3 px-3">ડિલિવરી એડ્રેસ</th>
+                    <th className="py-3 px-3">રકમ &bull; પેમેન્ટ</th>
+                    <th className="py-3 px-3">સ્ટેટસ &bull; કુરિયર</th>
+                    <th className="py-3 px-3">પ્રિન્ટ સ્ટેટસ</th>
+                    <th className="py-3 px-3 text-right">ક્રિયા (Action)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100">
+                  {data.orders.map((order) => {
+                    const addr = order.shippingAddress;
+                    const formattedAddress = `${addr.addressLine1}${addr.addressLine2 ? `, ${addr.addressLine2}` : ''}${addr.landmark ? ` (Near ${addr.landmark})` : ''
+                      }, ${addr.city}, ${addr.state} - ${addr.pincode}`;
+                    const isPaid = order.payment?.status === 'captured';
+                    const isFailed = order.payment?.status === 'failed';
+                    const isRefunded = order.payment?.status === 'refunded';
+                    const isUnpaid = !isPaid && !isRefunded;
+                    const isSelected = selectedOrderIds.includes(order.orderId);
+                    const isPrinted = Boolean(order.fulfillment?.isPrinted);
 
-                      {/* Order ID */}
-                      <td className="py-3.5 px-3 font-mono">
-                        <div className="flex items-center gap-1.5 font-bold text-stone-900">
-                          <span>{order.orderId}</span>
-                          <button
-                            type="button"
-                            onClick={() => copyToClipboard(order.orderId, order.orderId)}
-                            className="text-stone-400 hover:text-stone-700 cursor-pointer"
-                            title="Copy Order ID"
-                          >
-                            <CopyIcon className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                        <span className="text-[10px] text-stone-400 block mt-0.5">
-                          {new Date(order.createdAt).toLocaleDateString('en-IN', {
-                            day: 'numeric',
-                            month: 'short',
-                            year: 'numeric'
-                          })}
-                        </span>
-                      </td>
+                    return (
+                      <tr
+                        key={order._id}
+                        className={`transition-colors ${isSelected ? 'bg-rose-50/50 hover:bg-rose-50/70' : 'hover:bg-stone-50/70'
+                          }`}
+                      >
+                        {/* Checkbox */}
+                        <td className="py-3.5 px-3 text-center">
+                          <input
+                            type="checkbox"
+                            disabled={!isPaid}
+                            checked={isSelected}
+                            onChange={() => handleToggleSelectOrder(order.orderId)}
+                            className="w-4 h-4 rounded border-stone-300 text-rose-700 focus:ring-rose-600 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                          />
+                        </td>
 
-                      {/* Customer & Contacts */}
-                      <td className="py-3.5 px-3">
-                        <span className="font-bold text-stone-900 block">{order.customerName}</span>
-                        <div className="flex items-center gap-2 mt-1">
-                          <span className="text-[11px] font-mono text-stone-600 font-medium">
-                            +91 {order.phone}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setWhatsappModalOrder(order)}
-                            className="text-emerald-700 hover:text-emerald-800 p-1 hover:bg-emerald-50 rounded cursor-pointer"
-                            title="WhatsApp મેસેજ સેન્ટર ખોલો"
-                          >
-                            <WhatsappIcon className="w-3.5 h-3.5" />
-                          </button>
-                          <a
-                            href={`tel:+91${order.phone}`}
-                            className="text-stone-500 hover:text-stone-800 p-1 hover:bg-stone-100 rounded"
-                            title="Call Customer"
-                          >
-                            <PhoneIcon className="w-3.5 h-3.5" />
-                          </a>
-                        </div>
-                      </td>
-
-                      {/* Shipping Address */}
-                      <td className="py-3.5 px-3 max-w-xs">
-                        <div className="text-stone-700 line-clamp-2 text-[11px] leading-relaxed">
-                          {formattedAddress}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => copyToClipboard(formattedAddress, `addr_${order.orderId}`)}
-                          className="text-[10px] text-rose-700 hover:underline font-bold mt-0.5 inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <CopyIcon className="w-3 h-3" />
-                          <span>સરનામું કોપી કરો</span>
-                        </button>
-                      </td>
-
-                      {/* Pricing & Payment */}
-                      <td className="py-3.5 px-3">
-                        <span className="font-bold text-stone-900 block">
-                          ₹{order.pricing.totalAmount}
-                        </span>
-                        <span className="text-[10px] text-stone-500 block">
-                          ({order.pricing.quantity} x પુસ્તક + ₹50 કુરિયર)
-                        </span>
-                        <div className="mt-1">
-                          {order.payment.status === 'captured' ? (
-                            <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 font-extrabold text-[10px] rounded-full inline-block">
-                              PAID (Razorpay)
-                            </span>
-                          ) : (
-                            <span className="px-2 py-0.5 bg-amber-100 text-amber-800 font-bold text-[10px] rounded-full inline-block">
-                              {order.payment.status}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Fulfillment & Courier */}
-                      <td className="py-3.5 px-3">
-                        <div className="space-y-1">
-                          {order.payment.status === 'created' ? (
-                            <span className="px-2 py-0.5 bg-orange-100 text-orange-800 font-extrabold text-[10px] rounded-full inline-flex items-center gap-1">
-                              <span>પેમેન્ટ બાકી (Checkout Draft)</span>
-                            </span>
-                          ) : order.fulfillment.status === 'shipped' ? (
-                            <span className="px-2 py-0.5 bg-rose-100 text-rose-800 font-extrabold text-[10px] rounded-full inline-flex items-center gap-1">
-                              <TruckIcon className="w-3 h-3" />
-                              <span>Shipped</span>
-                            </span>
-                          ) : order.fulfillment.status === 'delivered' ? (
-                            <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 font-extrabold text-[10px] rounded-full inline-flex items-center gap-1">
-                              <CheckCircleIcon className="w-3 h-3" />
-                              <span>Delivered</span>
-                            </span>
-                          ) : (
-                            <span className="px-2 py-0.5 bg-amber-100 text-amber-800 font-bold text-[10px] rounded-full inline-flex items-center gap-1">
-                              <PackageCheckIcon className="w-3 h-3" />
-                              <span>પેકિંગ બાકી</span>
-                            </span>
-                          )}
-
-                          {order.fulfillment.courierName && (
-                            <div className="text-[11px] text-stone-600 font-medium">
-                              <span>{order.fulfillment.courierName}</span>
-                              {order.fulfillment.trackingNumber && (
-                                <span className="font-mono text-stone-900 block font-bold">
-                                  AWB: {order.fulfillment.trackingNumber}
-                                </span>
-                              )}
-                            </div>
-                          )}
-
-                          {/* Reader Feedback Snippet */}
-                          {order.feedback?.rating && (
-                            <div className="mt-1 flex items-center gap-1 text-[11px] text-amber-800 bg-amber-50 px-2 py-0.5 rounded-lg border border-amber-200">
-                              <StarIcon className="w-3 h-3 text-amber-500 fill-current" />
-                              <span className="font-bold">{order.feedback.rating}/5</span>
-                              <span className="text-[10px] text-stone-600 truncate max-w-[140px]" title={order.feedback.reviewText}>
-                                "{order.feedback.reviewText}"
-                              </span>
-                            </div>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Print Status Column */}
-                      <td className="py-3.5 px-3">
-                        {isPrinted ? (
-                          <div className="space-y-1">
-                            <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 font-bold text-[10px] rounded-full inline-flex items-center gap-1">
-                              <CheckCircleIcon className="w-3 h-3 text-emerald-600" />
-                              <span>પ્રિન્ટેડ</span>
-                            </span>
-                            {order.fulfillment.printedAt && (
-                              <span className="text-[9.5px] text-stone-400 block font-mono">
-                                {new Date(order.fulfillment.printedAt).toLocaleDateString('en-IN', {
-                                  day: 'numeric',
-                                  month: 'short'
-                                })}
-                              </span>
-                            )}
+                        {/* Order ID */}
+                        <td className="py-3.5 px-3 font-mono">
+                          <div className="flex items-center gap-1.5 font-bold text-stone-900">
+                            <span>{order.orderId}</span>
                             <button
                               type="button"
-                              onClick={() => handleTogglePrintStatus([order.orderId], false)}
-                              className="text-[9.5px] text-stone-400 hover:text-rose-700 hover:underline font-semibold inline-flex items-center gap-1 cursor-pointer block"
-                              title="પ્રિન્ટરમાં ખામી થઈ હોય તો ફરી પ્રિન્ટ બાકી કતારમાં લાવો"
+                              onClick={() => copyToClipboard(order.orderId, order.orderId)}
+                              className="text-stone-400 hover:text-stone-700 cursor-pointer"
+                              title="Copy Order ID"
                             >
-                              <RefreshCwIcon className="w-2.5 h-2.5" />
-                              <span>ફરી બાકી કરો</span>
+                              <CopyIcon className="w-3.5 h-3.5" />
                             </button>
                           </div>
-                        ) : (
-                          <div className="space-y-1">
-                            <span className="px-2 py-0.5 bg-amber-100 text-amber-800 font-bold text-[10px] rounded-full inline-flex items-center gap-1">
-                              <PrinterIcon className="w-3 h-3 text-amber-600" />
-                              <span>પ્રિન્ટ બાકી</span>
+                          <span className="text-[10px] text-stone-400 block mt-0.5">
+                            {new Date(order.createdAt).toLocaleDateString('en-IN', {
+                              day: 'numeric',
+                              month: 'short',
+                              year: 'numeric'
+                            })}
+                          </span>
+                        </td>
+
+                        {/* Customer & Contacts */}
+                        <td className="py-3.5 px-3">
+                          <span className="font-bold text-stone-900 block">{order.customerName}</span>
+                          <div className="flex items-center gap-2 mt-1">
+                            <span className="text-[11px] font-mono text-stone-600 font-medium">
+                              +91 {order.phone}
                             </span>
-                            {order.payment.status === 'captured' && (
+                            <button
+                              type="button"
+                              onClick={() => setWhatsappModalOrder(order)}
+                              className="text-emerald-700 hover:text-emerald-800 p-1 hover:bg-emerald-50 rounded cursor-pointer"
+                              title="WhatsApp મેસેજ સેન્ટર ખોલો"
+                            >
+                              <WhatsappIcon className="w-3.5 h-3.5" />
+                            </button>
+                            <a
+                              href={`tel:+91${order.phone}`}
+                              className="text-stone-500 hover:text-stone-800 p-1 hover:bg-stone-100 rounded"
+                              title="Call Customer"
+                            >
+                              <PhoneIcon className="w-3.5 h-3.5" />
+                            </a>
+                          </div>
+                        </td>
+
+                        {/* Shipping Address */}
+                        <td className="py-3.5 px-3 max-w-xs">
+                          <div className="text-stone-700 line-clamp-2 text-[11px] leading-relaxed">
+                            {formattedAddress}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => copyToClipboard(formattedAddress, `addr_${order.orderId}`)}
+                            className="text-[10px] text-rose-700 hover:underline font-bold mt-0.5 inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <CopyIcon className="w-3 h-3" />
+                            <span>સરનામું કોપી કરો</span>
+                          </button>
+                        </td>
+
+                        {/* Pricing & Payment */}
+                        <td className="py-3.5 px-3">
+                          <span className="font-bold text-stone-900 block">
+                            ₹{order.pricing.totalAmount}
+                          </span>
+                          <span className="text-[10px] text-stone-500 block">
+                            ({order.pricing.quantity} x પુસ્તક + ₹50 કુરિયર)
+                          </span>
+                          <div className="mt-1 space-y-0.5">
+                            {isPaid ? (
+                              <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 font-extrabold text-[10px] rounded-full inline-block">
+                                PAID (Razorpay)
+                              </span>
+                            ) : isFailed ? (
+                              <span className="px-2 py-0.5 bg-rose-100 text-rose-800 font-bold text-[10px] rounded-full inline-block">
+                                failed
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 bg-amber-100 text-amber-800 font-bold text-[10px] rounded-full inline-block">
+                                {order.payment.status}
+                              </span>
+                            )}
+                            {order.payment?.razorpayPaymentId && (
+                              <span className="text-[10px] font-mono text-stone-500 block truncate max-w-[140px]" title={order.payment.razorpayPaymentId}>
+                                {order.payment.razorpayPaymentId}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+
+                        {/* Fulfillment & Courier */}
+                        <td className="py-3.5 px-3">
+                          <div className="space-y-1">
+                            {isUnpaid ? (
+                              <div className="space-y-1">
+                                <span className={`px-2 py-0.5 font-extrabold text-[10px] rounded-full inline-flex items-center gap-1 ${isFailed ? 'bg-rose-100 text-rose-800' : 'bg-orange-100 text-orange-800'
+                                  }`}>
+                                  <span>{isFailed ? 'પેમેન્ટ નિષ્ફળ (Retry Draft)' : 'પેમેન્ટ બાકી (Checkout Draft)'}</span>
+                                </span>
+                                {order.supersededByOrderId && (
+                                  <span className="text-[10px] font-bold text-sky-800 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded-lg inline-block">
+                                    પેઇડ ઓર્ડર: {order.supersededByOrderId}
+                                  </span>
+                                )}
+                              </div>
+                            ) : order.fulfillment.status === 'shipped' ? (
+                              <span className="px-2 py-0.5 bg-rose-100 text-rose-800 font-extrabold text-[10px] rounded-full inline-flex items-center gap-1">
+                                <TruckIcon className="w-3 h-3" />
+                                <span>Shipped</span>
+                              </span>
+                            ) : order.fulfillment.status === 'delivered' ? (
+                              <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 font-extrabold text-[10px] rounded-full inline-flex items-center gap-1">
+                                <CheckCircleIcon className="w-3 h-3" />
+                                <span>Delivered</span>
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 bg-amber-100 text-amber-800 font-bold text-[10px] rounded-full inline-flex items-center gap-1">
+                                <PackageCheckIcon className="w-3 h-3" />
+                                <span>પેકિંગ બાકી</span>
+                              </span>
+                            )}
+
+                            {order.fulfillment.courierName && (
+                              <div className="text-[11px] text-stone-600 font-medium">
+                                <span>{order.fulfillment.courierName}</span>
+                                {order.fulfillment.trackingNumber && (
+                                  <span className="font-mono text-stone-900 block font-bold">
+                                    AWB: {order.fulfillment.trackingNumber}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+
+                            {/* Reader Feedback Snippet */}
+                            {order.feedback?.rating && (
+                              <div className="mt-1 flex items-center gap-1 text-[11px] text-amber-800 bg-amber-50 px-2 py-0.5 rounded-lg border border-amber-200">
+                                <StarIcon className="w-3 h-3 text-amber-500 fill-current" />
+                                <span className="font-bold">{order.feedback.rating}/5</span>
+                                <span className="text-[10px] text-stone-600 truncate max-w-[140px]" title={order.feedback.reviewText}>
+                                  "{order.feedback.reviewText}"
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        </td>
+
+                        {/* Print Status Column */}
+                        <td className="py-3.5 px-3">
+                          {!isPaid ? (
+                            <span className="text-[11px] text-stone-400 font-medium">—</span>
+                          ) : isPrinted ? (
+                            <div className="space-y-1">
+                              <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 font-bold text-[10px] rounded-full inline-flex items-center gap-1">
+                                <CheckCircleIcon className="w-3 h-3 text-emerald-600" />
+                                <span>પ્રિન્ટેડ</span>
+                              </span>
+                              {order.fulfillment.printedAt && (
+                                <span className="text-[9.5px] text-stone-400 block font-mono">
+                                  {new Date(order.fulfillment.printedAt).toLocaleDateString('en-IN', {
+                                    day: 'numeric',
+                                    month: 'short'
+                                  })}
+                                </span>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => handleTogglePrintStatus([order.orderId], false)}
+                                className="text-[9.5px] text-stone-400 hover:text-rose-700 hover:underline font-semibold inline-flex items-center gap-1 cursor-pointer block"
+                                title="પ્રિન્ટરમાં ખામી થઈ હોય તો ફરી પ્રિન્ટ બાકી કતારમાં લાવો"
+                              >
+                                <RefreshCwIcon className="w-2.5 h-2.5" />
+                                <span>ફરી બાકી કરો</span>
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="space-y-1">
+                              <span className="px-2 py-0.5 bg-amber-100 text-amber-800 font-bold text-[10px] rounded-full inline-flex items-center gap-1">
+                                <PrinterIcon className="w-3 h-3 text-amber-600" />
+                                <span>પ્રિન્ટ બાકી</span>
+                              </span>
                               <button
                                 type="button"
                                 onClick={() => handleTogglePrintStatus([order.orderId], true)}
@@ -1704,127 +1942,172 @@ export const BookOrdersPage: React.FC = () => {
                                 <CheckCircleIcon className="w-2.5 h-2.5" />
                                 <span>પ્રિન્ટેડ માર્ક</span>
                               </button>
+                            </div>
+                          )}
+                        </td>
+
+                        {/* Action Buttons */}
+                        <td className="py-3.5 px-3 text-right">
+                          <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                            {isUnpaid ? (
+                              <>
+                                <a
+                                  href={buildBookWhatsAppUrl('PAYMENT_PENDING', order)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] rounded-xl transition-all shadow-2xs inline-flex items-center gap-1"
+                                  title="Open WhatsApp Web with payment reminder pre-filled"
+                                >
+                                  <WhatsappIcon className="w-3.5 h-3.5" />
+                                  <span>પેમેન્ટ લિંક</span>
+                                </a>
+
+                                <button
+                                  type="button"
+                                  onClick={() => setWhatsappModalOrder(order)}
+                                  className="p-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-xl transition-colors cursor-pointer border border-emerald-200"
+                                  title="WhatsApp મેસેજ સેન્ટર"
+                                >
+                                  <WhatsappIcon className="w-4 h-4" />
+                                </button>
+
+                                <a
+                                  href={`/book/track/${order.orderId}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="p-1.5 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-xl transition-colors cursor-pointer"
+                                  title="Open Public Pay / Track Page"
+                                >
+                                  <ExternalLinkIcon className="w-4 h-4" />
+                                </a>
+                              </>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => openFulfillModal(order)}
+                                  className="px-3 py-1.5 bg-stone-900 hover:bg-stone-800 text-white font-bold text-[11px] rounded-xl transition-all cursor-pointer shadow-2xs"
+                                >
+                                  ડિસ્પેચ
+                                </button>
+
+                                {order.fulfillment.status === 'delivered' ? (
+                                  <a
+                                    href={buildBookWhatsAppUrl('ORDER_DELIVERED', order)}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-800 font-bold text-[11px] rounded-xl transition-all border border-rose-200 inline-flex items-center gap-1"
+                                    title="Send WhatsApp feedback link to reader via wa.me"
+                                  >
+                                    <WhatsappIcon className="w-3.5 h-3.5 text-rose-600" />
+                                    <span>પ્રતિભાવ</span>
+                                  </a>
+                                ) : order.fulfillment.status === 'shipped' ? (
+                                  <a
+                                    href={buildBookWhatsAppUrl('ORDER_DISPATCHED', order)}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold text-[11px] rounded-xl transition-all border border-blue-200 inline-flex items-center gap-1"
+                                    title="Send WhatsApp tracking link via wa.me"
+                                  >
+                                    <WhatsappIcon className="w-3.5 h-3.5 text-blue-600" />
+                                    <span>ટ્રેકિંગ</span>
+                                  </a>
+                                ) : (
+                                  <a
+                                    href={buildBookWhatsAppUrl('ORDER_CONFIRMED', order)}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-[11px] rounded-xl transition-all border border-emerald-200 inline-flex items-center gap-1"
+                                    title="Send WhatsApp order confirmation via wa.me"
+                                  >
+                                    <WhatsappIcon className="w-3.5 h-3.5 text-emerald-600" />
+                                    <span>કન્ફર્મ</span>
+                                  </a>
+                                )}
+
+                                <button
+                                  type="button"
+                                  onClick={() => setWhatsappModalOrder(order)}
+                                  className="p-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-xl transition-colors cursor-pointer border border-emerald-200"
+                                  title="WhatsApp મેસેજ સેન્ટર"
+                                >
+                                  <WhatsappIcon className="w-4 h-4" />
+                                </button>
+
+                                {/* 1-Click Print & Preview modal */}
+                                <button
+                                  type="button"
+                                  onClick={() => setPrintOrder(order)}
+                                  className="px-2.5 py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-[11px] rounded-xl transition-all cursor-pointer inline-flex items-center gap-1 border border-stone-200"
+                                  title="Print Shipping Label (A4 / Slip Preview)"
+                                >
+                                  <PrinterIcon className="w-3.5 h-3.5 text-stone-600" />
+                                  <span>સ્લિપ</span>
+                                </button>
+
+                                <a
+                                  href={`/book/track/${order.orderId}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="p-1.5 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-xl transition-colors cursor-pointer"
+                                  title="View Live Order Tracking Page"
+                                >
+                                  <ExternalLinkIcon className="w-4 h-4" />
+                                </a>
+                              </>
                             )}
                           </div>
-                        )}
-                      </td>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
 
-                      {/* Action Buttons */}
-                      <td className="py-3.5 px-3 text-right">
-                        <div className="flex items-center justify-end gap-1.5 flex-wrap">
-                          {order.payment.status === 'created' ? (
-                            <>
-                              <a
-                                href={buildBookWhatsAppUrl('PAYMENT_PENDING', order)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] rounded-xl transition-all shadow-2xs inline-flex items-center gap-1"
-                                title="Open WhatsApp Web with payment reminder pre-filled"
-                              >
-                                <WhatsappIcon className="w-3.5 h-3.5" />
-                                <span>પેમેન્ટ લિંક</span>
-                              </a>
-
-                              <button
-                                type="button"
-                                onClick={() => setWhatsappModalOrder(order)}
-                                className="p-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-xl transition-colors cursor-pointer border border-emerald-200"
-                                title="WhatsApp મેસેજ સેન્ટર"
-                              >
-                                <WhatsappIcon className="w-4 h-4" />
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => openFulfillModal(order)}
-                                className="px-3 py-1.5 bg-stone-900 hover:bg-stone-800 text-white font-bold text-[11px] rounded-xl transition-all cursor-pointer shadow-2xs"
-                              >
-                                ડિસ્પેચ
-                              </button>
-
-                              {order.fulfillment.status === 'delivered' ? (
-                                <a
-                                  href={buildBookWhatsAppUrl('ORDER_DELIVERED', order)}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-800 font-bold text-[11px] rounded-xl transition-all border border-rose-200 inline-flex items-center gap-1"
-                                  title="Send WhatsApp feedback link to reader via wa.me"
-                                >
-                                  <WhatsappIcon className="w-3.5 h-3.5 text-rose-600" />
-                                  <span>પ્રતિભાવ</span>
-                                </a>
-                              ) : order.fulfillment.status === 'shipped' ? (
-                                <a
-                                  href={buildBookWhatsAppUrl('ORDER_DISPATCHED', order)}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold text-[11px] rounded-xl transition-all border border-blue-200 inline-flex items-center gap-1"
-                                  title="Send WhatsApp tracking link via wa.me"
-                                >
-                                  <WhatsappIcon className="w-3.5 h-3.5 text-blue-600" />
-                                  <span>ટ્રેકિંગ</span>
-                                </a>
-                              ) : (
-                                <a
-                                  href={buildBookWhatsAppUrl('ORDER_CONFIRMED', order)}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-[11px] rounded-xl transition-all border border-emerald-200 inline-flex items-center gap-1"
-                                  title="Send WhatsApp order confirmation via wa.me"
-                                >
-                                  <WhatsappIcon className="w-3.5 h-3.5 text-emerald-600" />
-                                  <span>કન્ફર્મ</span>
-                                </a>
-                              )}
-
-                              <button
-                                type="button"
-                                onClick={() => setWhatsappModalOrder(order)}
-                                className="p-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-xl transition-colors cursor-pointer border border-emerald-200"
-                                title="WhatsApp મેસેજ સેન્ટર"
-                              >
-                                <WhatsappIcon className="w-4 h-4" />
-                              </button>
-
-                              {/* 1-Click Print & Preview modal */}
-                              <button
-                                type="button"
-                                onClick={() => setPrintOrder(order)}
-                                className="px-2.5 py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-[11px] rounded-xl transition-all cursor-pointer inline-flex items-center gap-1 border border-stone-200"
-                                title="Print Shipping Label (A4 / Slip Preview)"
-                              >
-                                <PrinterIcon className="w-3.5 h-3.5 text-stone-600" />
-                                <span>સ્લિપ</span>
-                              </button>
-
-                              <a
-                                href={`/book/track/${order.orderId}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="p-1.5 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-xl transition-colors cursor-pointer"
-                                title="View Live Order Tracking Page"
-                              >
-                                <ExternalLinkIcon className="w-4 h-4" />
-                              </a>
-                            </>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+            {/* Pagination Footer */}
+            {paginationTotal > 0 && (
+              <div className="px-4 py-3 border-t border-stone-200 bg-stone-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                <span className="text-stone-600 font-medium">
+                  Showing <strong className="font-mono text-stone-900">{showingFrom}–{showingTo}</strong> of{' '}
+                  <strong className="font-mono text-stone-900">{paginationTotal}</strong> orders
+                </span>
+                {paginationTotalPages > 1 && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={paginationPage <= 1 || isSearching}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      className="min-h-[38px] px-3 py-1.5 bg-white border border-stone-200 hover:bg-stone-100 text-stone-800 font-bold rounded-xl inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <ChevronLeftIcon className="w-3.5 h-3.5" />
+                      <span>Prev</span>
+                    </button>
+                    <span className="px-2.5 font-mono font-bold text-stone-700">
+                      {paginationPage} / {paginationTotalPages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={paginationPage >= paginationTotalPages || isSearching}
+                      onClick={() => setPage((p) => Math.min(paginationTotalPages, p + 1))}
+                      className="min-h-[38px] px-3 py-1.5 bg-white border border-stone-200 hover:bg-stone-100 text-stone-800 font-bold rounded-xl inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <span>Next</span>
+                      <ChevronRightIcon className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </>
         )}
       </div>
 
       {/* Print & PDF Download Hub Modal */}
       {isPrintHubOpen && (
-        <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-stone-200 overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col">
+        <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4 animate-in fade-in" onClick={() => setIsPrintHubOpen(false)}>
+          <div className="bg-white rounded-3xl max-w-lg w-full max-h-[92dvh] shadow-2xl border border-stone-200 overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col" onClick={(e) => e.stopPropagation()}>
             {/* Modal Header */}
             <div className="p-4 sm:p-5 border-b border-stone-200 flex items-center justify-between bg-stone-50">
               <div className="flex items-center gap-3">
@@ -1861,13 +2144,12 @@ export const BookOrdersPage: React.FC = () => {
                     type="button"
                     disabled={selectedOrderIds.length === 0}
                     onClick={() => setPrintScope('selected')}
-                    className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${
-                      printScope === 'selected'
-                        ? 'border-rose-700 bg-rose-50 text-rose-950 ring-2 ring-rose-700/20'
-                        : selectedOrderIds.length === 0
+                    className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${printScope === 'selected'
+                      ? 'border-rose-700 bg-rose-50 text-rose-950 ring-2 ring-rose-700/20'
+                      : selectedOrderIds.length === 0
                         ? 'border-stone-200 bg-stone-50 text-stone-400 opacity-60 cursor-not-allowed'
                         : 'border-stone-200 bg-white hover:border-stone-300 text-stone-700'
-                    }`}
+                      }`}
                   >
                     <span className="font-bold block text-xs">પસંદ કરેલા ઓર્ડર</span>
                     <span className="text-[11px] font-mono mt-0.5 block font-bold">
@@ -1878,11 +2160,10 @@ export const BookOrdersPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setPrintScope('unprinted')}
-                    className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${
-                      printScope === 'unprinted'
-                        ? 'border-amber-600 bg-amber-50 text-amber-950 ring-2 ring-amber-600/20'
-                        : 'border-stone-200 bg-white hover:border-stone-300 text-stone-700'
-                    }`}
+                    className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${printScope === 'unprinted'
+                      ? 'border-amber-600 bg-amber-50 text-amber-950 ring-2 ring-amber-600/20'
+                      : 'border-stone-200 bg-white hover:border-stone-300 text-stone-700'
+                      }`}
                   >
                     <span className="font-bold block text-xs">તમામ પ્રિન્ટ બાકી</span>
                     <span className="text-[11px] font-mono mt-0.5 block font-bold text-amber-800">
@@ -1893,11 +2174,10 @@ export const BookOrdersPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setPrintScope('current_page')}
-                    className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${
-                      printScope === 'current_page'
-                        ? 'border-stone-800 bg-stone-100 text-stone-950 ring-2 ring-stone-800/20'
-                        : 'border-stone-200 bg-white hover:border-stone-300 text-stone-700'
-                    }`}
+                    className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${printScope === 'current_page'
+                      ? 'border-stone-800 bg-stone-100 text-stone-950 ring-2 ring-stone-800/20'
+                      : 'border-stone-200 bg-white hover:border-stone-300 text-stone-700'
+                      }`}
                   >
                     <span className="font-bold block text-xs">વર્તમાન પેજ (પેઇડ)</span>
                     <span className="text-[11px] font-mono mt-0.5 block font-bold text-stone-600">
@@ -1917,11 +2197,10 @@ export const BookOrdersPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setPrintLayout('4')}
-                    className={`p-3.5 rounded-xl border text-left cursor-pointer transition-all space-y-1.5 ${
-                      printLayout === '4'
-                        ? 'border-rose-700 bg-rose-50 text-rose-950 ring-2 ring-rose-700/20'
-                        : 'border-stone-200 bg-white hover:border-stone-300 text-stone-700'
-                    }`}
+                    className={`p-3.5 rounded-xl border text-left cursor-pointer transition-all space-y-1.5 ${printLayout === '4'
+                      ? 'border-rose-700 bg-rose-50 text-rose-950 ring-2 ring-rose-700/20'
+                      : 'border-stone-200 bg-white hover:border-stone-300 text-stone-700'
+                      }`}
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-xs">4 સ્લિપ પ્રતિ પેજ</span>
@@ -1944,11 +2223,10 @@ export const BookOrdersPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setPrintLayout('2')}
-                    className={`p-3.5 rounded-xl border text-left cursor-pointer transition-all space-y-1.5 ${
-                      printLayout === '2'
-                        ? 'border-rose-700 bg-rose-50 text-rose-950 ring-2 ring-rose-700/20'
-                        : 'border-stone-200 bg-white hover:border-stone-300 text-stone-700'
-                    }`}
+                    className={`p-3.5 rounded-xl border text-left cursor-pointer transition-all space-y-1.5 ${printLayout === '2'
+                      ? 'border-rose-700 bg-rose-50 text-rose-950 ring-2 ring-rose-700/20'
+                      : 'border-stone-200 bg-white hover:border-stone-300 text-stone-700'
+                      }`}
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-xs">2 સ્લિપ પ્રતિ પેજ</span>
@@ -1969,11 +2247,10 @@ export const BookOrdersPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setPrintLayout('1')}
-                    className={`p-3.5 rounded-xl border text-left cursor-pointer transition-all space-y-1.5 ${
-                      printLayout === '1'
-                        ? 'border-rose-700 bg-rose-50 text-rose-950 ring-2 ring-rose-700/20'
-                        : 'border-stone-200 bg-white hover:border-stone-300 text-stone-700'
-                    }`}
+                    className={`p-3.5 rounded-xl border text-left cursor-pointer transition-all space-y-1.5 ${printLayout === '1'
+                      ? 'border-rose-700 bg-rose-50 text-rose-950 ring-2 ring-rose-700/20'
+                      : 'border-stone-200 bg-white hover:border-stone-300 text-stone-700'
+                      }`}
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-xs">1 સ્લિપ (Full Page)</span>
@@ -2046,8 +2323,8 @@ export const BookOrdersPage: React.FC = () => {
                     {isPreparingPrint
                       ? 'તૈયાર થઈ રહ્યું છે...'
                       : modalTargetCount > 0
-                      ? `પ્રિન્ટ / PDF ડાઉનલોડ (${modalTargetCount} સ્લિપ • ${modalPagesNeeded} પેજ)`
-                      : 'પ્રિન્ટ / PDF ડાઉનલોડ'}
+                        ? `પ્રિન્ટ / PDF ડાઉનલોડ (${modalTargetCount} સ્લિપ • ${modalPagesNeeded} પેજ)`
+                        : 'પ્રિન્ટ / PDF ડાઉનલોડ'}
                   </span>
                 </button>
               </div>
@@ -2058,9 +2335,9 @@ export const BookOrdersPage: React.FC = () => {
 
       {/* Fulfillment / Dispatch Action Modal */}
       {selectedOrder && (
-        <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-stone-200 overflow-hidden animate-in zoom-in-95 duration-200">
-            <div className="p-4 sm:p-5 border-b border-stone-200 flex items-center justify-between bg-stone-50">
+        <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4 animate-in fade-in" onClick={() => setSelectedOrder(null)}>
+          <div className="bg-white rounded-3xl max-w-md w-full max-h-[92dvh] shadow-2xl border border-stone-200 overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col" onClick={(e) => e.stopPropagation()}>
+            <div className="p-4 sm:p-5 border-b border-stone-200 flex items-center justify-between bg-stone-50 shrink-0">
               <div>
                 <h3 className="font-extrabold text-stone-900 text-sm sm:text-base">
                   કુરિયર ડિસ્પેચ &bull; Order #{selectedOrder.orderId}
@@ -2078,7 +2355,7 @@ export const BookOrdersPage: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleFulfillSubmit} className="p-4 sm:p-5 space-y-4 text-xs">
+            <form onSubmit={handleFulfillSubmit} className="p-4 sm:p-5 space-y-4 text-xs overflow-y-auto touch-scroll">
               <div>
                 <label className="block font-bold text-stone-700 mb-1">ઓર્ડર ડિસ્પેચ સ્ટેટસ</label>
                 <select
@@ -2111,27 +2388,33 @@ export const BookOrdersPage: React.FC = () => {
 
               <div>
                 <label className="block font-bold text-stone-700 mb-1">
-                  કુરિયર કન્સાઈનમેન્ટ / AWB નંબર
+                  DTDC કન્સાઈનમેન્ટ / AWB નંબર
                 </label>
                 <input
                   type="text"
+                  autoFocus
                   value={trackingNumber}
                   onChange={(e) => handleTrackingNumberChange(e.target.value)}
-                  placeholder="દા.ત. SMC123456789 / EP123456789IN"
-                  className="w-full px-3 py-2 bg-white border border-stone-300 rounded-xl text-xs font-mono font-bold focus:outline-none focus:border-rose-600 uppercase"
+                  placeholder="દા.ત. D12345678 / 46456310231346"
+                  className="w-full min-h-[44px] px-3 py-2 bg-white border border-stone-300 rounded-xl text-sm font-mono font-bold focus:outline-none focus:border-rose-600 uppercase"
                 />
+                {courierName.toUpperCase() === 'DTDC' && (
+                  <p className="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-2.5 py-1.5 mt-1.5 font-medium">
+                    ફક્ત DTDC નંબર દાખલ કરો — ટ્રેકિંગ લિંક આપોઆપ ગ્રાહકના ટ્રેકિંગ પેજ અને WhatsApp પર જોડાઈ જશે.
+                  </p>
+                )}
               </div>
 
               <div>
                 <label className="block font-bold text-stone-700 mb-1">
-                  કુરિયર ટ્રેકિંગ URL (ઓનલાઈન લિંક)
+                  કુરિયર ટ્રેકિંગ URL (વૈકલ્પિક - ઓટો ભરાશે)
                 </label>
                 <input
                   type="url"
                   value={trackingUrl}
                   onChange={(e) => setTrackingUrl(e.target.value)}
-                  placeholder="https://..."
-                  className="w-full px-3 py-2 bg-white border border-stone-300 rounded-xl text-xs focus:outline-none focus:border-rose-600"
+                  placeholder="https://www.dtdc.com/track-your-shipment/"
+                  className="w-full px-3 py-2 bg-stone-50 border border-stone-300 rounded-xl text-xs focus:outline-none focus:border-rose-600"
                 />
               </div>
 
@@ -2213,8 +2496,8 @@ export const BookOrdersPage: React.FC = () => {
 
       {/* WhatsApp Message Center Modal */}
       {whatsappModalOrder && (
-        <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-stone-200 overflow-hidden animate-in zoom-in-95 duration-200 max-h-[90vh] flex flex-col">
+        <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4 animate-in fade-in" onClick={() => setWhatsappModalOrder(null)}>
+          <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-stone-200 overflow-hidden animate-in zoom-in-95 duration-200 max-h-[92dvh] flex flex-col" onClick={(e) => e.stopPropagation()}>
             <div className="p-4 sm:p-5 border-b border-stone-200 flex items-center justify-between bg-stone-50 shrink-0">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center shadow-2xs">
@@ -2360,8 +2643,8 @@ export const BookOrdersPage: React.FC = () => {
 
       {/* Single Printable Shipping Slip Modal */}
       {printOrder && (
-        <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-stone-200 p-5 space-y-4 my-8 animate-in zoom-in-95">
+        <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4 animate-in fade-in" onClick={() => setPrintOrder(null)}>
+          <div className="bg-white rounded-3xl max-w-lg w-full max-h-[92dvh] shadow-2xl border border-stone-200 p-4 sm:p-5 space-y-4 animate-in zoom-in-95 overflow-y-auto touch-scroll" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between pb-3 border-b border-stone-200">
               <div>
                 <h3 className="font-extrabold text-stone-900 text-sm sm:text-base flex items-center gap-2">
@@ -2612,10 +2895,12 @@ export const BookOrdersPage: React.FC = () => {
                     const origin = typeof window !== 'undefined' ? window.location.origin : '';
                     const html = buildSlipsPrintDocument([printOrder], '4', origin);
                     printHtmlViaIframe(html);
-                    bookOrdersAdminApi.updatePrintStatus([printOrder.orderId], true).then(() => {
-                      showToast(`Order ${printOrder.orderId} પ્રિન્ટેડ માર્ક થયો.`);
-                      loadOrders();
-                    });
+                    bookOrdersAdminApi.updatePrintStatus([printOrder.orderId], true)
+                      .then(() => {
+                        showToast(`Order ${printOrder.orderId} પ્રિન્ટેડ માર્ક થયો.`, 'success');
+                        loadOrders({ silent: true });
+                      })
+                      .catch((err) => showToast(err?.message || 'Print status update failed', 'error'));
                   }}
                   className="px-3.5 py-2 bg-white border border-stone-300 hover:bg-stone-50 text-stone-800 font-bold text-xs rounded-xl cursor-pointer transition-all"
                   title="Print in 4-per-page A4 format (Quarter sheet)"
@@ -2630,10 +2915,12 @@ export const BookOrdersPage: React.FC = () => {
                     const origin = typeof window !== 'undefined' ? window.location.origin : '';
                     const html = buildSlipsPrintDocument([printOrder], '2', origin);
                     printHtmlViaIframe(html);
-                    bookOrdersAdminApi.updatePrintStatus([printOrder.orderId], true).then(() => {
-                      showToast(`Order ${printOrder.orderId} પ્રિન્ટેડ માર્ક થયો.`);
-                      loadOrders();
-                    });
+                    bookOrdersAdminApi.updatePrintStatus([printOrder.orderId], true)
+                      .then(() => {
+                        showToast(`Order ${printOrder.orderId} પ્રિન્ટેડ માર્ક થયો.`, 'success');
+                        loadOrders({ silent: true });
+                      })
+                      .catch((err) => showToast(err?.message || 'Print status update failed', 'error'));
                   }}
                   className="px-3.5 py-2 bg-white border border-stone-300 hover:bg-stone-50 text-stone-800 font-bold text-xs rounded-xl cursor-pointer transition-all"
                   title="Print in 2-per-page A4 format (Half page)"
@@ -2648,10 +2935,12 @@ export const BookOrdersPage: React.FC = () => {
                     const origin = typeof window !== 'undefined' ? window.location.origin : '';
                     const html = buildSlipsPrintDocument([printOrder], '1', origin);
                     printHtmlViaIframe(html);
-                    bookOrdersAdminApi.updatePrintStatus([printOrder.orderId], true).then(() => {
-                      showToast(`Order ${printOrder.orderId} પ્રિન્ટેડ માર્ક થયો.`);
-                      loadOrders();
-                    });
+                    bookOrdersAdminApi.updatePrintStatus([printOrder.orderId], true)
+                      .then(() => {
+                        showToast(`Order ${printOrder.orderId} પ્રિન્ટેડ માર્ક થયો.`, 'success');
+                        loadOrders({ silent: true });
+                      })
+                      .catch((err) => showToast(err?.message || 'Print status update failed', 'error'));
                   }}
                   className="px-4 py-2 bg-rose-700 hover:bg-rose-800 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer transition-all inline-flex items-center gap-1.5"
                   title="Print on whole A4 paper / full page"
@@ -2664,6 +2953,20 @@ export const BookOrdersPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Bulk DTDC Dispatch Modal */}
+      <BulkDtdcDispatchModal
+        isOpen={isBulkDtdcOpen}
+        initialOrders={bulkDtdcInitialOrders}
+        onClose={() => {
+          setIsBulkDtdcOpen(false);
+          setBulkDtdcInitialOrders([]);
+        }}
+        onDispatched={() => {
+          setSelectedOrderIds([]);
+          loadOrders({ silent: true });
+        }}
+      />
     </div>
   );
 };

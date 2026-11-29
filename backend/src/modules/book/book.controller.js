@@ -104,7 +104,7 @@ export const bookController = {
   async getAdminOrderById(req, res) {
     try {
       const { orderId } = req.params;
-      const order = await BookOrder.findOne({ orderId }).lean();
+      const order = await BookOrder.findOne({ orderId: String(orderId || '').trim().toUpperCase() }).lean();
       if (!order) {
         return res.status(404).json({ success: false, error: 'Order not found' });
       }
@@ -125,6 +125,24 @@ export const bookController = {
       return res.status(200).json(result);
     } catch (err) {
       console.error('[BookController fulfillOrder Error]:', err);
+      return res.status(400).json({ success: false, error: err.message });
+    }
+  },
+
+  /**
+   * Admin: Bulk DTDC dispatch / fulfillment update
+   */
+  async bulkFulfillOrders(req, res) {
+    try {
+      const { items, courierName = 'DTDC', status = 'shipped', sendWhatsApp = true } = req.body || {};
+      const result = await bookService.bulkFulfillOrders(items, {
+        defaultCourierName: courierName,
+        defaultStatus: status,
+        sendWhatsApp
+      });
+      return res.status(200).json(result);
+    } catch (err) {
+      console.error('[BookController bulkFulfillOrders Error]:', err);
       return res.status(400).json({ success: false, error: err.message });
     }
   },
@@ -221,12 +239,45 @@ export const bookController = {
   },
 
   /**
+   * Admin: Sync & match pending book orders against live Razorpay payments
+   */
+  async reconcileRazorpay(req, res) {
+    try {
+      const result = await bookService.reconcileAllWithRazorpay();
+      return res.status(200).json(result);
+    } catch (err) {
+      console.error('[BookController reconcileRazorpay Error]:', err);
+      return res.status(400).json({ success: false, error: err.message || 'Razorpay sync failed.' });
+    }
+  },
+
+  /**
+   * Admin: Check or match & approve a specific book order against Razorpay
+   */
+  async verifyOrderWithRazorpay(req, res) {
+    try {
+      const { orderId } = req.params;
+      const { paymentIdOrUtr, sendWhatsApp = true } = req.body || {};
+      const result = await bookService.verifyOrderManuallyWithRazorpay({
+        orderId,
+        paymentIdOrUtr,
+        sendWhatsApp,
+        adminUser: req.user
+      });
+      return res.status(200).json(result);
+    } catch (err) {
+      console.error('[BookController verifyOrderWithRazorpay Error]:', err);
+      return res.status(400).json({ success: false, error: err.message || 'Razorpay verification failed.' });
+    }
+  },
+
+  /**
    * Admin: Export orders to CSV
    */
   async exportOrders(req, res) {
     try {
-      const { status, dateRange, startDate, endDate } = req.query;
-      const csvData = await bookService.exportOrdersToCsv({ status, dateRange, startDate, endDate });
+      const { status, search, dateRange, startDate, endDate } = req.query;
+      const csvData = await bookService.exportOrdersToCsv({ status, search, dateRange, startDate, endDate });
       const filename = `book_orders_${new Date().toISOString().slice(0, 10)}.csv`;
 
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');

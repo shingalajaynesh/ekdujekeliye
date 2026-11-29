@@ -1,0 +1,662 @@
+import assert from 'assert';
+import mongoose from 'mongoose';
+import { env } from '../src/config/env.js';
+import { BookOrder } from '../src/models/BookOrder.js';
+import { WebhookEvent } from '../src/models/WebhookEvent.js';
+import { bookService } from '../src/modules/book/book.service.js';
+import { bookWhatsAppService } from '../src/modules/book/bookWhatsApp.service.js';
+import { paymentService } from '../src/modules/payments/payment.service.js';
+import {
+  reconcileOrderWithRazorpay,
+  reconcileAllWithRazorpay,
+  verifyOrderManuallyWithRazorpay,
+  autoSyncBookOrdersWithRazorpay,
+  handleBookOrderRefundWebhook
+} from '../src/modules/book/bookPaymentReconcile.service.js';
+import { assertSafeTestEnvironment } from './helpers/testSafetyGuard.js';
+
+const RUN_TAG = `${Date.now().toString(36).toUpperCase()}X`;
+const createdOrderIds = [];
+const createdEventIds = [];
+
+async function makeBookOrder(suffix, overrides = {}) {
+  const orderId = `EDK-BK-TEST-${RUN_TAG}-${suffix}`;
+  createdOrderIds.push(orderId);
+  const qty = overrides.quantity || 1;
+  const bookSubtotal = qty * 199;
+  const shippingFee = 50;
+  const totalAmount = overrides.totalAmount ?? (bookSubtotal + shippingFee);
+
+  return BookOrder.create({
+    orderId,
+    customerName: overrides.customerName || `Test Reader ${RUN_TAG} ${suffix}`,
+    phone: overrides.phone || `9900${String(Math.floor(100000 + Math.random() * 899999))}`,
+    alternatePhone: overrides.alternatePhone || '',
+    email: overrides.email || `reader.${RUN_TAG.toLowerCase()}.${suffix.toLowerCase()}@example.com`,
+    shippingAddress: {
+      addressLine1: overrides.addressLine1 || `12 Test Street ${RUN_TAG}`,
+      addressLine2: overrides.addressLine2 || 'Near Park',
+      landmark: overrides.landmark || 'Main Chowk',
+      city: overrides.city || 'Surat',
+      state: overrides.state || 'Gujarat',
+      pincode: overrides.pincode || '395006'
+    },
+    pricing: {
+      quantity: qty,
+      unitPrice: 199,
+      bookSubtotal,
+      shippingFee,
+      totalAmount,
+      currency: 'INR'
+    },
+    payment: {
+      provider: 'razorpay',
+      status: 'created',
+      ...(overrides.payment || {})
+    },
+    fulfillment: {
+      status: 'pending_packing',
+      ...(overrides.fulfillment || {})
+    }
+  });
+}
+
+async function runTests() {
+  console.log('=== RUNNING BOOK ORDERS SEARCH & RAZORPAY RECONCILIATION TESTS ===\n');
+
+  assertSafeTestEnvironment({ requireSafeFlag: false });
+  await mongoose.connect(env.MONGO_URI);
+
+  const originalSendMessage = bookWhatsAppService.sendMessage;
+  bookWhatsAppService.sendMessage = async () => ({ success: true, mocked: true });
+
+  try {
+    // 1. Admin Search, Filters, Pagination NaN Guard & CSV Formula Safety
+    const uniqueDigits = String(Date.now()).slice(-7);
+    const formattedPhoneTarget = `987${uniqueDigits}`; // 10 digits unique per run
+    const paidOrder = await makeBookOrder('01', {
+      customerName: `Aarav ${RUN_TAG}`,
+      phone: formattedPhoneTarget,
+      city: 'Surat',
+      payment: {
+        status: 'captured',
+        razorpayOrderId: `order_search_${RUN_TAG}_1`,
+        razorpayPaymentId: `pay_search_${RUN_TAG}_1`,
+        capturedAt: new Date()
+      }
+    });
+
+    const createdPendingOrder = await makeBookOrder('02', {
+      customerName: `Draft ${RUN_TAG}`,
+      payment: { status: 'created' }
+    });
+
+    const failedPendingOrder = await makeBookOrder('03', {
+      customerName: `Failed ${RUN_TAG}`,
+      payment: { status: 'failed' }
+    });
+
+    const formulaCsvOrder = await makeBookOrder('04', {
+      customerName: `=cmd|' /C calc'!A0 ${RUN_TAG}`,
+      addressLine1: `42 "Quote" Plaza, ${RUN_TAG}`,
+      payment: {
+        status: 'captured',
+        razorpayPaymentId: `pay_csv_${RUN_TAG}`,
+        capturedAt: new Date()
+      }
+    });
+
+    // Special regex characters must not crash search with 500 error
+    const regexSafetyRes = await bookService.getAdminOrders({
+      search: '(test)*?[+\\',
+      page: '1',
+      limit: '25',
+      isSuperAdmin: true
+    });
+    assert.strictEqual(regexSafetyRes.success, true, 'Regex metacharacters must not throw');
+
+    // Formatted +91 phone search must match plain 10-digit DB phone
+    const formattedPhoneQuery = `+91 ${formattedPhoneTarget.slice(0, 5)} ${formattedPhoneTarget.slice(5)}`;
+    const phoneSearchRes = await bookService.getAdminOrders({
+      search: formattedPhoneQuery,
+      isSuperAdmin: true
+    });
+    assert.ok(
+      phoneSearchRes.orders.some((o) => o.orderId === paidOrder.orderId),
+      'Search by formatted +91 phone number must match book order'
+    );
+
+    // Multi-word cross-field search (name + city)
+    const multiWordRes = await bookService.getAdminOrders({
+      search: `${RUN_TAG} Surat`,
+      isSuperAdmin: true
+    });
+    assert.ok(
+      multiWordRes.orders.some((o) => o.orderId === paidOrder.orderId),
+      'Multi-word search across customerName and city must match book order'
+    );
+
+    // Razorpay payment ID & order ID search
+    const rzpPaySearch = await bookService.getAdminOrders({
+      search: `pay_search_${RUN_TAG}_1`,
+      isSuperAdmin: true
+    });
+    assert.ok(rzpPaySearch.orders.some((o) => o.orderId === paidOrder.orderId), 'Search by razorpayPaymentId must match');
+
+    const rzpOrderSearch = await bookService.getAdminOrders({
+      search: `order_search_${RUN_TAG}_1`,
+      isSuperAdmin: true
+    });
+    assert.ok(rzpOrderSearch.orders.some((o) => o.orderId === paidOrder.orderId), 'Search by razorpayOrderId must match');
+
+    // NaN pagination resilience
+    const badPageRes = await bookService.getAdminOrders({
+      search: RUN_TAG,
+      page: 'not-a-number',
+      limit: '-10',
+      isSuperAdmin: true
+    });
+    assert.strictEqual(badPageRes.pagination.page, 1, 'Invalid page must fall back to 1');
+    assert.ok(badPageRes.orders.length >= 4, 'Invalid pagination params must not crash query');
+
+    // Status filter checks
+    const paidFilterRes = await bookService.getAdminOrders({
+      status: 'paid',
+      search: RUN_TAG,
+      isSuperAdmin: true
+    });
+    const paidIds = paidFilterRes.orders.map((o) => o.orderId);
+    assert.ok(paidIds.includes(paidOrder.orderId), 'paid filter includes captured order');
+    assert.ok(!paidIds.includes(createdPendingOrder.orderId), 'paid filter excludes created order');
+    assert.ok(!paidIds.includes(failedPendingOrder.orderId), 'paid filter excludes failed order');
+
+    const pendingFilterRes = await bookService.getAdminOrders({
+      status: 'payment_pending',
+      search: RUN_TAG,
+      isSuperAdmin: true
+    });
+    const pendingIds = pendingFilterRes.orders.map((o) => o.orderId);
+    assert.ok(pendingIds.includes(createdPendingOrder.orderId), 'payment_pending includes created order');
+    assert.ok(pendingIds.includes(failedPendingOrder.orderId), 'payment_pending includes failed order');
+    assert.ok(!pendingIds.includes(paidOrder.orderId), 'payment_pending excludes captured order');
+
+    // CSV export safety & search filter respect
+    const csv = await bookService.exportOrdersToCsv({ search: RUN_TAG });
+    assert.ok(csv.includes(`'=cmd|`), 'CSV export must prefix formula character with apostrophe');
+    assert.ok(csv.includes(`42 ""Quote"" Plaza`), 'CSV export must escape embedded double quotes');
+    assert.ok(csv.includes(formulaCsvOrder.orderId), 'CSV export includes matching captured order');
+    assert.ok(!csv.includes(createdPendingOrder.orderId), 'CSV export excludes unpaid draft by default');
+
+    console.log('✓ Admin search, +91 phone normalization, multi-word, NaN pagination, filters & CSV sanitization passed.');
+
+    // 2. Razorpay Webhook Finalization, Idempotency & Amount Mismatch
+    const whOrder = await makeBookOrder('05', {
+      payment: { status: 'created', razorpayOrderId: `order_wh_${RUN_TAG}_1` }
+    });
+    const whEventId = `evt_book_wh_${RUN_TAG}_1`;
+    createdEventIds.push(whEventId);
+
+    const whResult1 = await paymentService.finalizeWebhookPayment({
+      eventId: whEventId,
+      orderId: `order_wh_${RUN_TAG}_1`,
+      paymentId: `pay_wh_${RUN_TAG}_1`,
+      amount: 24900,
+      bookOrderId: whOrder.orderId,
+      rawPayload: {
+        id: `pay_wh_${RUN_TAG}_1`,
+        order_id: `order_wh_${RUN_TAG}_1`,
+        amount: 24900,
+        currency: 'INR',
+        status: 'captured',
+        method: 'upi',
+        acquirer_data: { rrn: `512345${uniqueDigits.slice(0, 6)}` }
+      }
+    });
+    assert.strictEqual(whResult1.status, 'captured', 'Webhook should capture book order');
+
+    const refreshedWhOrder = await BookOrder.findOne({ orderId: whOrder.orderId }).lean();
+    assert.strictEqual(refreshedWhOrder.payment.status, 'captured', 'DB BookOrder must transition to captured');
+    assert.strictEqual(refreshedWhOrder.payment.razorpayPaymentId, `pay_wh_${RUN_TAG}_1`);
+    assert.strictEqual(refreshedWhOrder.payment.rawResponse.utr, `512345${uniqueDigits.slice(0, 6)}`);
+
+    const whReplay = await paymentService.finalizeWebhookPayment({
+      eventId: whEventId,
+      orderId: `order_wh_${RUN_TAG}_1`,
+      paymentId: `pay_wh_${RUN_TAG}_1`,
+      amount: 24900,
+      bookOrderId: whOrder.orderId
+    });
+    assert.strictEqual(whReplay.status, 'already_processed', 'Duplicate webhook event must return already_processed');
+
+    // Amount mismatch check
+    const whMismatchOrder = await makeBookOrder('06', {
+      payment: { status: 'created', razorpayOrderId: `order_wh_${RUN_TAG}_2` }
+    });
+    const mismatchEventId = `evt_book_wh_${RUN_TAG}_mismatch`;
+    createdEventIds.push(mismatchEventId);
+    await assert.rejects(
+      () => paymentService.finalizeWebhookPayment({
+        eventId: mismatchEventId,
+        orderId: `order_wh_${RUN_TAG}_2`,
+        paymentId: `pay_wh_${RUN_TAG}_mismatch`,
+        amount: 19900,
+        bookOrderId: whMismatchOrder.orderId
+      }),
+      /amount mismatch/i,
+      'Webhook with mismatched amount must be rejected'
+    );
+    const stillUnpaidMismatch = await BookOrder.findOne({ orderId: whMismatchOrder.orderId }).lean();
+    assert.strictEqual(stillUnpaidMismatch.payment.status, 'created', 'Mismatched webhook must leave order unpaid');
+
+    console.log('✓ Razorpay webhook finalization, replay idempotency & amount mismatch rejection passed.');
+
+    // 3. Auto-Reconcile, Global Sync & Manual Razorpay App Match (with Mock Client)
+    const authReconcileOrder = await makeBookOrder('07', {
+      payment: { status: 'created', razorpayOrderId: `order_auth_${RUN_TAG}` }
+    });
+    const notesSyncOrder = await makeBookOrder('08', {
+      phone: `9711${uniqueDigits.slice(0, 6)}`,
+      payment: { status: 'failed' }
+    });
+    const suggestSyncPhone = `9722${uniqueDigits.slice(0, 6)}`;
+    const suggestSyncOrder = await makeBookOrder('09', {
+      phone: suggestSyncPhone,
+      quantity: 2, // Book subtotal 398 + shipping 50 = 448 INR = 44800 paise
+      payment: { status: 'created' }
+    });
+    const manualPayOrder = await makeBookOrder('10', { payment: { status: 'created' } });
+    const manualOrdOrder = await makeBookOrder('11', { payment: { status: 'created' } });
+    const manualUtrOrder = await makeBookOrder('12', { payment: { status: 'created' } });
+    const guardUnpaidOrder = await makeBookOrder('13', { payment: { status: 'created' } });
+
+    const manualUtrValue = `UTR${RUN_TAG}99`;
+    let authorizedCaptureCalled = 0;
+
+    const mockRazorpayClient = {
+      orders: {
+        fetchPayments: async (rzpOrderId) => {
+          if (rzpOrderId === `order_auth_${RUN_TAG}`) {
+            return {
+              items: [{
+                id: `pay_auth_${RUN_TAG}`,
+                order_id: rzpOrderId,
+                amount: 24900,
+                currency: 'INR',
+                status: 'authorized',
+                method: 'upi',
+                created_at: Math.floor(Date.now() / 1000)
+              }]
+            };
+          }
+          if (rzpOrderId === `order_man_${RUN_TAG}`) {
+            return {
+              items: [{
+                id: `pay_man_ord_${RUN_TAG}`,
+                order_id: rzpOrderId,
+                amount: 24900,
+                currency: 'INR',
+                status: 'captured',
+                method: 'card',
+                created_at: Math.floor(Date.now() / 1000)
+              }]
+            };
+          }
+          return { items: [] };
+        }
+      },
+      payments: {
+        fetch: async (paymentId) => {
+          if (paymentId === `pay_man_${RUN_TAG}`) {
+            return {
+              id: paymentId,
+              order_id: `order_direct_${RUN_TAG}`,
+              amount: 24900,
+              currency: 'INR',
+              status: 'authorized',
+              method: 'upi',
+              acquirer_data: { rrn: `RRN${RUN_TAG}01` },
+              created_at: Math.floor(Date.now() / 1000)
+            };
+          }
+          throw new Error(`Unexpected payments.fetch: ${paymentId}`);
+        },
+        capture: async (paymentId, amount, currency) => {
+          authorizedCaptureCalled++;
+          return {
+            id: paymentId,
+            order_id: paymentId === `pay_auth_${RUN_TAG}` ? `order_auth_${RUN_TAG}` : `order_direct_${RUN_TAG}`,
+            amount,
+            currency,
+            status: 'captured',
+            method: 'upi',
+            acquirer_data: paymentId === `pay_man_${RUN_TAG}` ? { rrn: `RRN${RUN_TAG}01` } : {},
+            created_at: Math.floor(Date.now() / 1000)
+          };
+        },
+        all: async () => ({
+          items: [
+            {
+              id: `pay_notes_${RUN_TAG}`,
+              order_id: `order_notes_${RUN_TAG}`,
+              amount: 24900,
+              currency: 'INR',
+              status: 'captured',
+              method: 'upi',
+              notes: { orderId: notesSyncOrder.orderId, type: 'book_order' },
+              created_at: Math.floor(Date.now() / 1000)
+            },
+            {
+              id: `pay_suggest_${RUN_TAG}`,
+              order_id: `order_suggest_${RUN_TAG}`,
+              amount: 44800,
+              currency: 'INR',
+              status: 'captured',
+              method: 'upi',
+              contact: `+91${suggestSyncPhone}`,
+              created_at: Math.floor(Date.now() / 1000)
+            },
+            {
+              id: `pay_man_utr_${RUN_TAG}`,
+              order_id: `order_utr_${RUN_TAG}`,
+              amount: 24900,
+              currency: 'INR',
+              status: 'captured',
+              method: 'upi',
+              acquirer_data: { rrn: manualUtrValue },
+              created_at: Math.floor(Date.now() / 1000)
+            }
+          ]
+        })
+      }
+    };
+
+    // Single order auto-reconcile (captures authorized payment)
+    const reconciledSingle = await reconcileOrderWithRazorpay(authReconcileOrder, {
+      razorpayClient: mockRazorpayClient,
+      sendWhatsApp: false
+    });
+    assert.strictEqual(reconciledSingle.payment.status, 'captured', 'reconcileOrderWithRazorpay must capture authorized payment');
+    assert.strictEqual(authorizedCaptureCalled, 1, 'Expected payments.capture to run once for authorized payment');
+
+    // Global Razorpay Sync (notes auto-approve + phone+amount suggestion)
+    const globalSyncRes = await reconcileAllWithRazorpay({ razorpayClient: mockRazorpayClient });
+    assert.ok(
+      globalSyncRes.autoApproved.some((a) => a.orderId === notesSyncOrder.orderId),
+      'Global sync must auto-approve payment matched by notes.orderId and exact amount'
+    );
+    const suggestionEntry = globalSyncRes.suggestedMatches.find((s) => s.payment.paymentId === `pay_suggest_${RUN_TAG}`);
+    assert.ok(suggestionEntry, 'Global sync must surface phone+amount match in suggestedMatches');
+    assert.ok(
+      suggestionEntry.matchingOrders.some((m) => m.orderId === suggestSyncOrder.orderId && m.exactAmount),
+      'Suggested match must include exactAmount candidate order'
+    );
+
+    // Manual verification by pay_... (captures authorized + saves UTR)
+    const manPayRes = await verifyOrderManuallyWithRazorpay({
+      orderId: manualPayOrder.orderId,
+      paymentIdOrUtr: `pay_man_${RUN_TAG}`,
+      sendWhatsApp: false,
+      adminUser: { name: 'TestAdmin' },
+      razorpayClient: mockRazorpayClient
+    });
+    assert.strictEqual(manPayRes.success, true);
+    assert.strictEqual(manPayRes.order.payment.status, 'captured');
+    assert.strictEqual(manPayRes.order.payment.rawResponse.utr, `RRN${RUN_TAG}01`);
+
+    // Manual verification by order_...
+    const manOrdRes = await verifyOrderManuallyWithRazorpay({
+      orderId: manualOrdOrder.orderId,
+      paymentIdOrUtr: `order_man_${RUN_TAG}`,
+      sendWhatsApp: false,
+      razorpayClient: mockRazorpayClient
+    });
+    assert.strictEqual(manOrdRes.order.payment.status, 'captured');
+    assert.strictEqual(manOrdRes.order.payment.razorpayPaymentId, `pay_man_ord_${RUN_TAG}`);
+
+    // Manual verification by lowercase UTR
+    const manUtrRes = await verifyOrderManuallyWithRazorpay({
+      orderId: manualUtrOrder.orderId,
+      paymentIdOrUtr: manualUtrValue.toLowerCase(),
+      sendWhatsApp: false,
+      razorpayClient: mockRazorpayClient
+    });
+    assert.strictEqual(manUtrRes.order.payment.status, 'captured');
+    assert.strictEqual(manUtrRes.order.payment.razorpayPaymentId, `pay_man_utr_${RUN_TAG}`);
+
+    // Double-claim prevention: reusing pay_man_... on another unpaid order must fail
+    await assert.rejects(
+      () => verifyOrderManuallyWithRazorpay({
+        orderId: guardUnpaidOrder.orderId,
+        paymentIdOrUtr: `pay_man_${RUN_TAG}`,
+        sendWhatsApp: false,
+        razorpayClient: mockRazorpayClient
+      }),
+      /already assigned to book order/i,
+      'Must block claiming the same Razorpay payment ID across two orders'
+    );
+
+    console.log('✓ Auto-reconcile, Global Sync, pay_/order_/UTR verification & anti-double-claim passed.');
+
+    // 4. Fulfillment Guard against Shipping Unpaid Orders
+    await assert.rejects(
+      () => bookService.fulfillOrder(guardUnpaidOrder.orderId, { status: 'shipped', sendWhatsApp: false }),
+      /Razorpay|પેમેન્ટ/i,
+      'Must block shipping an unpaid book order'
+    );
+    await assert.rejects(
+      () => bookService.fulfillOrder(guardUnpaidOrder.orderId, { status: 'packed', sendWhatsApp: false }),
+      /Razorpay|પેમેન્ટ/i,
+      'Must block packing an unpaid book order'
+    );
+
+    const cancelRes = await bookService.fulfillOrder(guardUnpaidOrder.orderId, {
+      status: 'cancelled',
+      internalNotes: 'Cancelled test unpaid order',
+      sendWhatsApp: false
+    });
+    assert.strictEqual(cancelRes.order.fulfillment.status, 'cancelled', 'Unpaid order can still be cancelled');
+
+    console.log('✓ Unpaid fulfillment dispatch guard passed.');
+
+    // 5. 30-min Draft Deduplication (createOrder) & Superseded Draft Annotation (getAdminOrders)
+    const dedupePhone = `9655${uniqueDigits.slice(0, 6)}`;
+    const draft1 = await bookService.createOrder({
+      customerName: `Dedupe ${RUN_TAG}`,
+      phone: dedupePhone,
+      addressLine1: '101 Ring Road',
+      city: 'Surat',
+      pincode: '395006',
+      quantity: 1
+    });
+    createdOrderIds.push(draft1.orderId);
+    assert.strictEqual(draft1.success, true);
+
+    const draft2 = await bookService.createOrder({
+      customerName: `Dedupe Updated ${RUN_TAG}`,
+      phone: dedupePhone,
+      addressLine1: '202 Race Course',
+      city: 'Vadodara',
+      pincode: '390007',
+      quantity: 1
+    });
+    assert.strictEqual(draft2.orderId, draft1.orderId, 'Retry createOrder within 30m must reuse existing unpaid draft orderId');
+    assert.strictEqual(draft2.reusedDraft, true, 'Expected reusedDraft flag when updating recent unpaid draft');
+
+    const supersededDraft = await makeBookOrder('14', {
+      customerName: `DupDraft ${RUN_TAG}`,
+      phone: formattedPhoneTarget, // same 10-digit phone as paidOrder
+      payment: { status: 'created' }
+    });
+    const adminAnnotated = await bookService.getAdminOrders({
+      search: supersededDraft.orderId,
+      isSuperAdmin: true
+    });
+    const annotatedRow = adminAnnotated.orders.find((o) => o.orderId === supersededDraft.orderId);
+    assert.strictEqual(
+      annotatedRow?.supersededByOrderId,
+      paidOrder.orderId,
+      'Admin listing should annotate unpaid draft superseded by a captured order on same phone'
+    );
+
+    console.log('✓ 30-min duplicate draft reuse & supersededByOrderId annotation passed.');
+
+    // 6. Auto-Sync (Zero Manual Button), 48h WhatsApp Freshness Cutoff & Refund Webhook
+    const waDispatchedOrders = [];
+    bookWhatsAppService.sendMessage = async (type, ord) => {
+      waDispatchedOrders.push({ type, orderId: ord.orderId });
+      return { success: true, mocked: true };
+    };
+
+    const freshAutoOrder = await makeBookOrder('15', {
+      payment: { status: 'created', razorpayOrderId: `order_autofresh_${RUN_TAG}` }
+    });
+    const staleAutoOrder = await makeBookOrder('16', {
+      payment: { status: 'created', razorpayOrderId: `order_autostale_${RUN_TAG}` }
+    });
+    // Backdate staleAutoOrder by 5 days so auto-sync heals DB without sending stale WhatsApp alert
+    const fiveDaysAgo = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000);
+    await BookOrder.updateOne({ _id: staleAutoOrder._id }, { $set: { createdAt: fiveDaysAgo } });
+
+    const feedRefundOrder = await makeBookOrder('17', {
+      payment: {
+        status: 'captured',
+        razorpayOrderId: `order_feedref_${RUN_TAG}`,
+        razorpayPaymentId: `pay_feedref_${RUN_TAG}`,
+        capturedAt: new Date()
+      }
+    });
+
+    const autoSyncMockClient = {
+      payments: {
+        all: async () => ({
+          items: [
+            {
+              id: `pay_autofresh_${RUN_TAG}`,
+              order_id: `order_autofresh_${RUN_TAG}`,
+              amount: 24900,
+              currency: 'INR',
+              status: 'captured',
+              method: 'upi',
+              created_at: Math.floor(Date.now() / 1000)
+            },
+            {
+              id: `pay_autostale_${RUN_TAG}`,
+              order_id: `order_autostale_${RUN_TAG}`,
+              amount: 24900,
+              currency: 'INR',
+              status: 'captured',
+              method: 'upi',
+              created_at: Math.floor(fiveDaysAgo.getTime() / 1000)
+            },
+            {
+              id: `pay_feedref_${RUN_TAG}`,
+              order_id: `order_feedref_${RUN_TAG}`,
+              amount: 24900,
+              amount_refunded: 24900,
+              currency: 'INR',
+              status: 'refunded',
+              method: 'upi',
+              created_at: Math.floor(Date.now() / 1000)
+            }
+          ]
+        }),
+        fetch: async (id) => ({
+          id,
+          amount: 24900,
+          currency: 'INR',
+          status: 'captured',
+          method: 'upi',
+          created_at: id.includes('autostale')
+            ? Math.floor(fiveDaysAgo.getTime() / 1000)
+            : Math.floor(Date.now() / 1000)
+        })
+      },
+      orders: {
+        fetchPayments: async () => ({ items: [] })
+      }
+    };
+
+    const autoSyncResult = await autoSyncBookOrdersWithRazorpay({
+      force: true,
+      scanPages: 1,
+      razorpayClient: autoSyncMockClient
+    });
+    assert.strictEqual(autoSyncResult.recovered >= 2, true, 'Auto-sync must recover both fresh and historical captured UPI orders');
+    assert.strictEqual(autoSyncResult.refundedSynced >= 1, true, 'Auto-sync must sync full refunds seen in feed');
+
+    const freshReloaded = await BookOrder.findOne({ orderId: freshAutoOrder.orderId }).lean();
+    const staleReloaded = await BookOrder.findOne({ orderId: staleAutoOrder.orderId }).lean();
+    const feedRefundReloaded = await BookOrder.findOne({ orderId: feedRefundOrder.orderId }).lean();
+    assert.strictEqual(freshReloaded.payment.status, 'captured');
+    assert.strictEqual(staleReloaded.payment.status, 'captured');
+    assert.strictEqual(feedRefundReloaded.payment.status, 'refunded');
+    assert.ok(waDispatchedOrders.some((w) => w.orderId === freshAutoOrder.orderId), 'Fresh auto-recovered order triggers WhatsApp');
+    assert.ok(!waDispatchedOrders.some((w) => w.orderId === staleAutoOrder.orderId), 'Old >48h order recovers DB silently without stale WhatsApp');
+
+    const webhookRefundOrder = await makeBookOrder('18', {
+      payment: {
+        status: 'captured',
+        razorpayOrderId: `order_whref_${RUN_TAG}`,
+        razorpayPaymentId: `pay_whref_${RUN_TAG}`,
+        capturedAt: new Date()
+      }
+    });
+    const refundEvtId = `evt_refund_${RUN_TAG}`;
+    createdEventIds.push(refundEvtId);
+    const refundWhRes = await handleBookOrderRefundWebhook({
+      eventId: refundEvtId,
+      razorpayPaymentId: `pay_whref_${RUN_TAG}`,
+      razorpayOrderId: `order_whref_${RUN_TAG}`,
+      refundEntity: { id: `rfnd_${RUN_TAG}`, payment_id: `pay_whref_${RUN_TAG}`, amount: 24900 }
+    });
+    assert.strictEqual(refundWhRes.status, 'refunded');
+    const webhookRefundReloaded = await BookOrder.findOne({ orderId: webhookRefundOrder.orderId }).lean();
+    assert.strictEqual(webhookRefundReloaded.payment.status, 'refunded');
+
+    console.log('✓ Zero-button autoSync, 48h WhatsApp cutoff & refund webhook/sync passed.');
+
+    // 7. DTDC-Only Auto Tracking URL + Bulk Dispatch
+    const dtdcSingleRes = await bookService.fulfillOrder(paidOrder.orderId, {
+      status: 'shipped',
+      trackingNumber: ' d 4645 6310 ',
+      sendWhatsApp: false
+    });
+    assert.strictEqual(dtdcSingleRes.order.fulfillment.courierName, 'DTDC', 'Courier must default to DTDC');
+    assert.strictEqual(dtdcSingleRes.order.fulfillment.trackingNumber, 'D46456310', 'Tracking number must uppercase and trim spaces');
+    assert.strictEqual(
+      dtdcSingleRes.order.fulfillment.trackingUrl,
+      'https://www.dtdc.com/track-your-shipment/',
+      'DTDC tracking portal URL must auto-populate even when admin only provides number'
+    );
+
+    const bulkRes = await bookService.bulkFulfillOrders(
+      [
+        { orderId: formulaCsvOrder.orderId, trackingNumber: 'D99887766' },
+        { orderId: createdPendingOrder.orderId, trackingNumber: 'D00000001' } // unpaid -> must fail safely
+      ],
+      { sendWhatsApp: false }
+    );
+    assert.strictEqual(bulkRes.updatedCount, 1, 'Bulk dispatch must update paid orders cleanly');
+    assert.strictEqual(bulkRes.errors.length, 1, 'Bulk dispatch must reject unpaid draft cleanly without aborting batch');
+    assert.strictEqual(bulkRes.updatedOrders[0].fulfillment.courierName, 'DTDC');
+    assert.strictEqual(bulkRes.updatedOrders[0].fulfillment.trackingNumber, 'D99887766');
+    assert.strictEqual(bulkRes.updatedOrders[0].fulfillment.trackingUrl, 'https://www.dtdc.com/track-your-shipment/');
+
+    console.log('✓ DTDC-only default, auto tracking URL & bulk DTDC dispatch passed.');
+    console.log('\n🎉 ALL BOOK ORDER SEARCH, AUTO-SYNC & DTDC LOGISTICS TESTS PASSED!');
+  } finally {
+    bookWhatsAppService.sendMessage = originalSendMessage;
+    if (createdOrderIds.length > 0) {
+      await BookOrder.deleteMany({ orderId: { $in: createdOrderIds } });
+    }
+    if (createdEventIds.length > 0) {
+      await WebhookEvent.deleteMany({ provider: 'razorpay', eventId: { $in: createdEventIds } });
+    }
+    await mongoose.disconnect();
+  }
+}
+
+runTests().catch((err) => {
+  console.error('❌ Test failure:', err);
+  process.exit(1);
+});

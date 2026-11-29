@@ -6,6 +6,7 @@ import { communicationSchedulerService } from '../../services/communicationSched
 import { verifyWebhookSignature, getRazorpayKeyId } from '../../integrations/razorpay/razorpay.service.js';
 import { env } from '../../config/env.js';
 import { getOct25Database, resolveModelsForEvent } from '../../db/megaEventDb.js';
+import { handleBookOrderRefundWebhook } from '../book/bookPaymentReconcile.service.js';
 
 export const createOrder = async (req, res) => {
   const { inquiryId, customerToken, zoneId } = req.body;
@@ -71,9 +72,12 @@ export const handleRazorpayWebhook = async (req, res) => {
   }
 
   // Extract order/inquiry to authoritatively resolve account context if available
-  const paymentEntity = event.payload?.payment?.entity || event.payload?.order?.entity || {};
-  const orderId = paymentEntity.order_id || event.payload?.order?.entity?.id;
-  const inquiryId = paymentEntity.notes?.inquiryId || event.payload?.order?.entity?.notes?.inquiryId;
+  const orderEntity = event.payload?.order?.entity || {};
+  const paymentEntity = event.payload?.payment?.entity || orderEntity || {};
+  const orderId = paymentEntity.order_id || orderEntity.id;
+  const inquiryId = paymentEntity.notes?.inquiryId || orderEntity.notes?.inquiryId;
+  const bookOrderId = paymentEntity.notes?.orderId || orderEntity.notes?.orderId ||
+    (inquiryId && /^EDK-BK-/i.test(String(inquiryId).trim()) ? String(inquiryId).trim() : undefined);
 
   let eventOrId = null;
   if (orderId || inquiryId) {
@@ -110,7 +114,7 @@ export const handleRazorpayWebhook = async (req, res) => {
     const eventId = req.headers['x-razorpay-event-id'] || `rzp_evt_${Date.now()}`;
 
     if (event.event === 'payment.captured' || event.event === 'order.paid') {
-      const paymentId = paymentEntity.id;
+      const paymentId = event.payload?.payment?.entity?.id || (paymentEntity.entity === 'payment' ? paymentEntity.id : undefined);
       const amount = paymentEntity.amount;
 
       await paymentService.finalizeWebhookPayment({
@@ -119,7 +123,18 @@ export const handleRazorpayWebhook = async (req, res) => {
         paymentId,
         amount,
         inquiryId,
+        bookOrderId,
         rawPayload: paymentEntity
+      });
+    } else if (event.event === 'refund.processed' || event.event === 'payment.refunded') {
+      const refundEntity = event.payload?.refund?.entity || null;
+      const refundPaymentId = refundEntity?.payment_id || (paymentEntity.entity === 'payment' ? paymentEntity.id : undefined);
+      await handleBookOrderRefundWebhook({
+        eventId,
+        razorpayPaymentId: refundPaymentId,
+        razorpayOrderId: orderId,
+        refundEntity,
+        rawPaymentEntity: paymentEntity
       });
     }
 

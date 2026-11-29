@@ -45,6 +45,7 @@ export interface BookOrderPayment {
   razorpayPaymentId?: string;
   status: 'created' | 'captured' | 'failed' | 'refunded';
   capturedAt?: string;
+  rawResponse?: Record<string, any>;
 }
 
 export interface BookOrderFulfillment {
@@ -93,6 +94,7 @@ export interface BookOrder {
     deliveryFeedbackSent?: boolean;
     deliveryFeedbackSentAt?: string;
   };
+  supersededByOrderId?: string | null;
   createdAt: string;
   updatedAt: string;
 }

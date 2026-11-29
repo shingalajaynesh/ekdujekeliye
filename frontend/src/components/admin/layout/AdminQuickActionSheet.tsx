@@ -87,6 +87,13 @@ const SettingsCogIcon = ({ className = "w-5 h-5" }: { className?: string }) => (
   </svg>
 );
 
+const BookOrderIcon = ({ className = "w-5 h-5" }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+    <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+  </svg>
+);
+
 const LogOutDoorIcon = ({ className = "w-5 h-5" }: { className?: string }) => (
   <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
     <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
@@ -395,6 +402,31 @@ export const AdminQuickActionSheet: React.FC<AdminQuickActionSheetProps> = ({
                 </span>
               </div>
             </button>
+
+            {/* Book Orders (Admin & Super Admin) */}
+            {(isSuperAdmin || role !== 'staff') && (
+              <button
+                type="button"
+                onClick={() => handleNavigate('book_orders')}
+                className={`p-3 rounded-2xl border text-left transition-all active:scale-[0.98] cursor-pointer flex items-start gap-2.5 ${
+                  activeSection === 'book_orders'
+                    ? 'bg-stone-100 border-stone-800 ring-1 ring-stone-800'
+                    : 'bg-white border-stone-200 hover:border-stone-400 shadow-2xs'
+                }`}
+              >
+                <div className="w-8 h-8 rounded-xl bg-stone-100 border border-stone-200 text-stone-800 flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <BookOrderIcon className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-extrabold text-stone-900 truncate">
+                    Book Orders
+                  </p>
+                  <span className="text-[10px] font-medium text-stone-500 block truncate">
+                    Orders, slips &amp; Razorpay
+                  </span>
+                </div>
+              </button>
+            )}
 
             {/* System Settings */}
             {hasSettings && (

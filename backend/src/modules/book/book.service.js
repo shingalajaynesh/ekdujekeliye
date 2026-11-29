@@ -1,9 +1,42 @@
-import crypto from 'crypto';
 import { BookOrder } from '../../models/BookOrder.js';
 import { BookFeedback } from '../../models/BookFeedback.js';
 import { getNextSequence } from '../../models/Counter.js';
-import { createRazorpayOrder, verifyCheckoutSignature, getRazorpayKeyId } from '../../integrations/razorpay/razorpay.service.js';
+import { createRazorpayOrder, verifyCheckoutSignature, getRazorpayKeyId, fetchOrder } from '../../integrations/razorpay/razorpay.service.js';
+import { env } from '../../config/env.js';
 import { bookWhatsAppService } from './bookWhatsApp.service.js';
+import {
+  captureBookOrderPayment,
+  reconcileOrderWithRazorpay,
+  finalizeBookOrderWebhook,
+  reconcilePendingBookOrders,
+  reconcileAllWithRazorpay,
+  verifyOrderManuallyWithRazorpay,
+  autoSyncBookOrdersWithRazorpay,
+  normalizePhone10
+} from './bookPaymentReconcile.service.js';
+
+export const DTDC_TRACKING_URL = 'https://www.dtdc.com/track-your-shipment/';
+const THIRTY_MINUTES_MS = 30 * 60 * 1000;
+
+function resolveFulfillmentCourierFields({ courierName, trackingNumber, trackingUrl, existingCourier = '' } = {}) {
+  const resolvedCourier = (courierName && String(courierName).trim()) || existingCourier || 'DTDC';
+  const cleanTrackingNumber = trackingNumber !== undefined && trackingNumber !== null
+    ? String(trackingNumber).trim().toUpperCase().replace(/\s+/g, '')
+    : undefined;
+  let cleanTrackingUrl = trackingUrl !== undefined && trackingUrl !== null
+    ? String(trackingUrl).trim()
+    : undefined;
+
+  if (resolvedCourier.toUpperCase() === 'DTDC' && !cleanTrackingUrl && cleanTrackingNumber) {
+    cleanTrackingUrl = DTDC_TRACKING_URL;
+  }
+
+  return {
+    courierName: resolvedCourier,
+    trackingNumber: cleanTrackingNumber,
+    trackingUrl: cleanTrackingUrl
+  };
+}
 
 export const BOOK_CATALOG = {
   title: 'એક દૂજે કે લિયે',
@@ -38,11 +71,186 @@ export const BOOK_CATALOG = {
  */
 function sanitizeCsvCell(value) {
   if (value === null || value === undefined) return '';
-  const s = String(value).trim();
+  let s = String(value).trim();
   if (/^[=+\-@]/.test(s)) {
-    return `'${s}`;
+    s = `'${s}`;
   }
   return s.replace(/"/g, '""');
+}
+
+function escapeRegex(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function buildIstDateCondition({ dateRange, startDate, endDate }) {
+  if (!startDate && !endDate && (!dateRange || dateRange === 'all')) {
+    return null;
+  }
+
+  const dateCondition = {};
+  const now = new Date();
+  const istToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
+  const startOfToday = new Date(`${istToday}T00:00:00+05:30`);
+  const endOfToday = new Date(`${istToday}T23:59:59.999+05:30`);
+
+  if (dateRange === 'today') {
+    dateCondition.$gte = startOfToday;
+    dateCondition.$lte = endOfToday;
+  } else if (dateRange === 'yesterday') {
+    const yesterday = new Date(startOfToday.getTime() - 24 * 60 * 60 * 1000);
+    const istYesterday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(yesterday);
+    dateCondition.$gte = new Date(`${istYesterday}T00:00:00+05:30`);
+    dateCondition.$lte = new Date(`${istYesterday}T23:59:59.999+05:30`);
+  } else if (dateRange === '7d' || dateRange === 'last_7_days') {
+    const past7 = new Date(startOfToday.getTime() - 6 * 24 * 60 * 60 * 1000);
+    const istPast7 = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(past7);
+    dateCondition.$gte = new Date(`${istPast7}T00:00:00+05:30`);
+    dateCondition.$lte = endOfToday;
+  } else if (dateRange === '30d' || dateRange === 'last_30_days') {
+    const past30 = new Date(startOfToday.getTime() - 29 * 24 * 60 * 60 * 1000);
+    const istPast30 = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(past30);
+    dateCondition.$gte = new Date(`${istPast30}T00:00:00+05:30`);
+    dateCondition.$lte = endOfToday;
+  } else if (dateRange === 'this_month') {
+    const [year, month] = istToday.split('-');
+    dateCondition.$gte = new Date(`${year}-${month}-01T00:00:00+05:30`);
+    dateCondition.$lte = endOfToday;
+  } else if (startDate || endDate) {
+    if (startDate) {
+      const sDate = String(startDate).split('T')[0];
+      const parsedStart = new Date(`${sDate}T00:00:00+05:30`);
+      if (!isNaN(parsedStart.getTime())) {
+        dateCondition.$gte = parsedStart;
+      }
+    }
+    if (endDate) {
+      const eDate = String(endDate).split('T')[0];
+      const parsedEnd = new Date(`${eDate}T23:59:59.999+05:30`);
+      if (!isNaN(parsedEnd.getTime())) {
+        dateCondition.$lte = parsedEnd;
+      }
+    }
+  }
+
+  return Object.keys(dateCondition).length > 0 ? dateCondition : null;
+}
+
+function buildSearchCondition(search) {
+  const raw = typeof search === 'string' ? search.trim().slice(0, 100) : '';
+  if (!raw) return null;
+
+  const escaped = escapeRegex(raw);
+  const fullRegex = new RegExp(escaped, 'i');
+  const digitsOnly = raw.replace(/\D/g, '');
+
+  const orConditions = [
+    { orderId: fullRegex },
+    { customerName: fullRegex },
+    { phone: fullRegex },
+    { alternatePhone: fullRegex },
+    { email: fullRegex },
+    { 'shippingAddress.addressLine1': fullRegex },
+    { 'shippingAddress.addressLine2': fullRegex },
+    { 'shippingAddress.city': fullRegex },
+    { 'shippingAddress.state': fullRegex },
+    { 'shippingAddress.pincode': fullRegex },
+    { 'fulfillment.trackingNumber': fullRegex },
+    { 'fulfillment.courierName': fullRegex },
+    { 'payment.razorpayPaymentId': fullRegex },
+    { 'payment.razorpayOrderId': fullRegex },
+    { 'payment.rawResponse.utr': fullRegex }
+  ];
+
+  // Handle formatted phones like "+91 98765 43210" or "91-9876543210"
+  if (digitsOnly.length >= 6) {
+    const phoneToken = digitsOnly.length >= 10 ? digitsOnly.slice(-10) : digitsOnly;
+    const phoneRegex = new RegExp(escapeRegex(phoneToken));
+    orConditions.push(
+      { phone: phoneRegex },
+      { alternatePhone: phoneRegex },
+      { 'shippingAddress.pincode': phoneRegex }
+    );
+  }
+
+  // Handle multi-word searches like "Rahul Surat" or "Manish Patel"
+  const words = raw.split(/\s+/).filter(Boolean).slice(0, 4);
+  if (words.length >= 2 && digitsOnly.length < 6) {
+    const wordAndClauses = words.map((word) => {
+      const wRegex = new RegExp(escapeRegex(word), 'i');
+      return {
+        $or: [
+          { orderId: wRegex },
+          { customerName: wRegex },
+          { phone: wRegex },
+          { alternatePhone: wRegex },
+          { email: wRegex },
+          { 'shippingAddress.addressLine1': wRegex },
+          { 'shippingAddress.addressLine2': wRegex },
+          { 'shippingAddress.city': wRegex },
+          { 'shippingAddress.state': wRegex },
+          { 'shippingAddress.pincode': wRegex },
+          { 'fulfillment.trackingNumber': wRegex }
+        ]
+      };
+    });
+    return {
+      $or: [
+        { $or: orConditions },
+        { $and: wordAndClauses }
+      ]
+    };
+  }
+
+  return { $or: orConditions };
+}
+
+function buildStatusCondition(status) {
+  if (!status || status === 'all') return {};
+  if (status === 'paid') {
+    return { 'payment.status': 'captured' };
+  }
+  if (status === 'unprinted') {
+    return {
+      'payment.status': 'captured',
+      'fulfillment.isPrinted': { $ne: true },
+      'fulfillment.status': { $nin: ['shipped', 'delivered', 'cancelled'] }
+    };
+  }
+  if (status === 'printed') {
+    return {
+      'payment.status': 'captured',
+      'fulfillment.isPrinted': true
+    };
+  }
+  if (status === 'needs_dispatch') {
+    return {
+      'payment.status': 'captured',
+      'fulfillment.status': { $in: ['pending_packing', 'packed'] }
+    };
+  }
+  if (status === 'shipped') {
+    return { 'fulfillment.status': 'shipped' };
+  }
+  if (status === 'delivered') {
+    return { 'fulfillment.status': 'delivered' };
+  }
+  if (status === 'payment_pending') {
+    return { 'payment.status': { $in: ['created', 'failed'] } };
+  }
+  return { 'fulfillment.status': status };
+}
+
+export function buildAdminOrdersQuery({ status, search, dateRange, startDate, endDate } = {}) {
+  const query = { ...buildStatusCondition(status) };
+  const dateCondition = buildIstDateCondition({ dateRange, startDate, endDate });
+  if (dateCondition) {
+    query.createdAt = dateCondition;
+  }
+  const searchCondition = buildSearchCondition(search);
+  if (searchCondition) {
+    Object.assign(query, searchCondition);
+  }
+  return query;
 }
 
 export const bookService = {
@@ -95,9 +303,64 @@ export const bookService = {
     const shippingFee = BOOK_CATALOG.shippingFee; // 50
     const totalAmount = bookSubtotal + shippingFee; // 249 for 1 copy
 
-    // Generate unique, sequential Order ID
-    const seq = await getNextSequence('book_orders');
-    const orderId = `EDK-BK-${10000 + Number(seq)}`;
+    // Deduplicate rapid retries within 30 mins for the same 10-digit phone & quantity
+    const phone10 = normalizePhone10(cleanPhone);
+    let bookOrder = null;
+    if (phone10.length === 10) {
+      const recentWindow = new Date(Date.now() - THIRTY_MINUTES_MS);
+      const recentDraft = await BookOrder.findOne({
+        phone: { $regex: `${escapeRegex(phone10)}$` },
+        'pricing.quantity': qty,
+        'payment.status': { $in: ['created', 'failed'] },
+        createdAt: { $gte: recentWindow }
+      }).sort({ createdAt: -1 });
+
+      if (recentDraft) {
+        const reconciled = await reconcileOrderWithRazorpay(recentDraft).catch(() => null);
+        if (reconciled && reconciled.payment?.status === 'captured') {
+          return {
+            success: true,
+            alreadyPaid: true,
+            orderId: reconciled.orderId,
+            trackingUrl: `/book/track/${reconciled.orderId}`
+          };
+        }
+
+        // Reuse draft and update latest shipping details instead of creating a duplicate order row
+        recentDraft.customerName = customerName.trim();
+        recentDraft.phone = cleanPhone;
+        recentDraft.alternatePhone = alternatePhone ? String(alternatePhone).trim() : '';
+        recentDraft.email = email ? String(email).trim().toLowerCase() : '';
+        recentDraft.shippingAddress = {
+          addressLine1: addressLine1.trim(),
+          addressLine2: addressLine2 ? addressLine2.trim() : '',
+          landmark: landmark ? landmark.trim() : '',
+          city: city.trim(),
+          state: state.trim() || 'Gujarat',
+          pincode: pincode.trim()
+        };
+        if (recentDraft.payment?.razorpayOrderId) {
+          await recentDraft.save();
+          return {
+            success: true,
+            reusedDraft: true,
+            orderId: recentDraft.orderId,
+            razorpayOrderId: recentDraft.payment.razorpayOrderId,
+            amount: totalAmount,
+            currency: 'INR',
+            keyId: getRazorpayKeyId(),
+            customer: {
+              name: recentDraft.customerName,
+              phone: recentDraft.phone,
+              email: recentDraft.email
+            }
+          };
+        }
+        bookOrder = recentDraft;
+      }
+    }
+
+    const orderId = bookOrder?.orderId || `EDK-BK-${10000 + Number(await getNextSequence('book_orders'))}`;
 
     // Create Razorpay standard checkout order
     const razorpayOrder = await createRazorpayOrder({
@@ -114,37 +377,47 @@ export const bookService = {
       }
     });
 
-    const bookOrder = await BookOrder.create({
-      orderId,
-      customerName: customerName.trim(),
-      phone: cleanPhone,
-      alternatePhone: alternatePhone ? String(alternatePhone).trim() : '',
-      email: email ? String(email).trim().toLowerCase() : '',
-      shippingAddress: {
-        addressLine1: addressLine1.trim(),
-        addressLine2: addressLine2 ? addressLine2.trim() : '',
-        landmark: landmark ? landmark.trim() : '',
-        city: city.trim(),
-        state: state.trim() || 'Gujarat',
-        pincode: pincode.trim()
-      },
-      pricing: {
-        quantity: qty,
-        unitPrice,
-        bookSubtotal,
-        shippingFee,
-        totalAmount,
-        currency: 'INR'
-      },
-      payment: {
+    if (bookOrder) {
+      bookOrder.payment = {
+        ...(bookOrder.payment || {}),
         provider: 'razorpay',
         razorpayOrderId: razorpayOrder.id,
         status: 'created'
-      },
-      fulfillment: {
-        status: 'pending_packing'
-      }
-    });
+      };
+      await bookOrder.save();
+    } else {
+      bookOrder = await BookOrder.create({
+        orderId,
+        customerName: customerName.trim(),
+        phone: cleanPhone,
+        alternatePhone: alternatePhone ? String(alternatePhone).trim() : '',
+        email: email ? String(email).trim().toLowerCase() : '',
+        shippingAddress: {
+          addressLine1: addressLine1.trim(),
+          addressLine2: addressLine2 ? addressLine2.trim() : '',
+          landmark: landmark ? landmark.trim() : '',
+          city: city.trim(),
+          state: state.trim() || 'Gujarat',
+          pincode: pincode.trim()
+        },
+        pricing: {
+          quantity: qty,
+          unitPrice,
+          bookSubtotal,
+          shippingFee,
+          totalAmount,
+          currency: 'INR'
+        },
+        payment: {
+          provider: 'razorpay',
+          razorpayOrderId: razorpayOrder.id,
+          status: 'created'
+        },
+        fulfillment: {
+          status: 'pending_packing'
+        }
+      });
+    }
 
     return {
       success: true,
@@ -165,13 +438,28 @@ export const bookService = {
    * Verify Razorpay payment signature and capture order
    */
   async verifyPayment({ orderId, razorpay_order_id, razorpay_payment_id, razorpay_signature }) {
-    if (!orderId || !razorpay_order_id || !razorpay_payment_id) {
+    if (!razorpay_order_id || !razorpay_payment_id) {
       throw new Error('Missing payment verification details');
     }
 
-    const order = await BookOrder.findOne({ orderId });
+    const cleanOrderId = orderId ? String(orderId).trim().toUpperCase() : '';
+    const order = await BookOrder.findOne(
+      cleanOrderId
+        ? {
+            $or: [
+              { orderId: cleanOrderId },
+              { 'payment.razorpayOrderId': razorpay_order_id }
+            ]
+          }
+        : { 'payment.razorpayOrderId': razorpay_order_id }
+    );
+
     if (!order) {
-      throw new Error(`Book order with ID ${orderId} not found`);
+      throw new Error(`Book order with ID ${orderId || razorpay_order_id} not found`);
+    }
+
+    if (cleanOrderId && order.orderId !== cleanOrderId) {
+      throw new Error(`Razorpay order ${razorpay_order_id} does not belong to order ${cleanOrderId}`);
     }
 
     // Idempotent: If already captured, return immediately
@@ -193,46 +481,76 @@ export const bookService = {
     });
 
     if (!isValid) {
-      order.payment.status = 'failed';
-      order.payment.rawResponse = { razorpay_order_id, razorpay_payment_id, failedAt: new Date() };
-      await order.save();
+      // Preserve retry eligibility (do not hide order from pending/retry flows)
+      await BookOrder.updateOne(
+        { _id: order._id, 'payment.status': { $ne: 'captured' } },
+        {
+          $set: {
+            'payment.rawResponse': {
+              ...(order.payment?.rawResponse || {}),
+              lastVerifyError: 'Razorpay signature verification failed',
+              lastFailedPaymentId: razorpay_payment_id,
+              lastVerifyFailedAt: new Date().toISOString()
+            }
+          }
+        }
+      );
       throw new Error('Razorpay signature verification failed');
     }
 
-    order.payment.razorpayPaymentId = razorpay_payment_id;
-    order.payment.razorpaySignature = razorpay_signature;
-    order.payment.status = 'captured';
-    order.payment.capturedAt = new Date();
-    await order.save();
-
-    // Trigger bilingual WhatsApp confirmation asynchronously
-    bookWhatsAppService.sendMessage('ORDER_CONFIRMED', order).catch(err => {
-      console.error(`[BookOrder WhatsApp Confirm Error] Order ${order.orderId}:`, err.message);
+    const capRes = await captureBookOrderPayment(order, {
+      razorpayOrderId: razorpay_order_id,
+      razorpayPaymentId: razorpay_payment_id,
+      razorpaySignature: razorpay_signature,
+      verifiedVia: 'checkout_verify',
+      sendWhatsApp: true
     });
 
+    const finalOrder = capRes.order || order;
     return {
       success: true,
-      orderId: order.orderId,
+      alreadyCaptured: capRes.alreadyCaptured,
+      orderId: finalOrder.orderId,
       paymentId: razorpay_payment_id,
-      amount: order.pricing.totalAmount,
-      trackingUrl: `/book/track/${order.orderId}`
+      amount: finalOrder.pricing.totalAmount,
+      trackingUrl: `/book/track/${finalOrder.orderId}`
     };
   },
 
   /**
    * Public tracking lookup (sanitized, safe for unauthenticated queries)
+   * Self-heals pending Razorpay orders against Razorpay before returning status.
    */
   async getOrderTracking(orderId) {
     if (!orderId) {
       throw new Error('Order ID is required');
     }
 
-    const order = await BookOrder.findOne({
+    let order = await BookOrder.findOne({
       orderId: String(orderId).trim().toUpperCase()
-    }).select('orderId customerName phone shippingAddress pricing fulfillment payment.status payment.capturedAt feedback createdAt');
+    });
 
     if (!order) {
       return { success: false, error: 'Order not found' };
+    }
+
+    // Self-heal: if still unpaid, verify direct razorpayOrderId AND recent feed automatically
+    if (order.payment?.status !== 'captured' && order.payment?.status !== 'refunded') {
+      let healed = false;
+      if (order.payment?.razorpayOrderId) {
+        const reconciled = await reconcileOrderWithRazorpay(order);
+        if (reconciled) {
+          order = reconciled;
+          healed = order.payment?.status === 'captured';
+        }
+      }
+      if (!healed) {
+        await autoSyncBookOrdersWithRazorpay({ scanPages: 1, timeoutMs: 2000 }).catch(() => null);
+        const refreshed = await BookOrder.findOne({ orderId: order.orderId });
+        if (refreshed) {
+          order = refreshed;
+        }
+      }
     }
 
     // First name only for privacy
@@ -281,9 +599,16 @@ export const bookService = {
     }
 
     const cleanOrderId = String(orderId).trim().toUpperCase();
-    const order = await BookOrder.findOne({ orderId: cleanOrderId });
+    let order = await BookOrder.findOne({ orderId: cleanOrderId });
     if (!order) {
       throw new Error(`Book order with ID ${orderId} not found`);
+    }
+
+    if (order.payment?.status !== 'captured' && order.payment?.razorpayOrderId) {
+      const reconciled = await reconcileOrderWithRazorpay(order);
+      if (reconciled) {
+        order = reconciled;
+      }
     }
 
     if (order.payment.status === 'captured') {
@@ -295,9 +620,24 @@ export const bookService = {
       };
     }
 
-    // Check if existing Razorpay order exists or create fresh
+    const expectedPaise = Math.round(Number(order.pricing?.totalAmount || 0) * 100);
     let razorpayOrderId = order.payment.razorpayOrderId;
-    if (!razorpayOrderId) {
+    let shouldCreateFresh = !razorpayOrderId;
+
+    if (razorpayOrderId && env.RAZORPAY_MODE !== 'mock' && !String(razorpayOrderId).startsWith('order_mock_')) {
+      try {
+        const existingRzpOrder = await fetchOrder(razorpayOrderId);
+        const isPending = existingRzpOrder && (existingRzpOrder.status === 'created' || existingRzpOrder.status === 'attempted');
+        const isAmountMatch = existingRzpOrder && Number(existingRzpOrder.amount) === expectedPaise;
+        if (!isPending || !isAmountMatch) {
+          shouldCreateFresh = true;
+        }
+      } catch {
+        // Keep existing order on transient network issue unless explicitly missing
+      }
+    }
+
+    if (shouldCreateFresh) {
       const razorpayOrder = await createRazorpayOrder({
         inquiryId: order.orderId,
         amount: order.pricing.totalAmount,
@@ -333,94 +673,21 @@ export const bookService = {
    * Admin: List book orders with filters & summary statistics
    */
   async getAdminOrders({ status, search, dateRange, startDate, endDate, page = 1, limit = 25, isSuperAdmin = false }) {
-    const query = {};
+    const parsedPage = parseInt(page, 10);
+    const parsedLimit = parseInt(limit, 10);
+    const pageNum = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+    const limitNum = Number.isFinite(parsedLimit) && parsedLimit > 0 ? Math.min(1000, parsedLimit) : 25;
+    const skip = (pageNum - 1) * limitNum;
 
-    // Canonical IST Date Range Filter
-    if (startDate || endDate || (dateRange && dateRange !== 'all')) {
-      const dateCondition = {};
-      const now = new Date();
-      const istToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
-      const startOfToday = new Date(`${istToday}T00:00:00+05:30`);
-      const endOfToday = new Date(`${istToday}T23:59:59.999+05:30`);
-
-      if (dateRange === 'today') {
-        dateCondition.$gte = startOfToday;
-        dateCondition.$lte = endOfToday;
-      } else if (dateRange === 'yesterday') {
-        const yesterday = new Date(startOfToday.getTime() - 24 * 60 * 60 * 1000);
-        const istYesterday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(yesterday);
-        dateCondition.$gte = new Date(`${istYesterday}T00:00:00+05:30`);
-        dateCondition.$lte = new Date(`${istYesterday}T23:59:59.999+05:30`);
-      } else if (dateRange === '7d' || dateRange === 'last_7_days') {
-        const past7 = new Date(startOfToday.getTime() - 6 * 24 * 60 * 60 * 1000);
-        const istPast7 = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(past7);
-        dateCondition.$gte = new Date(`${istPast7}T00:00:00+05:30`);
-        dateCondition.$lte = endOfToday;
-      } else if (dateRange === '30d' || dateRange === 'last_30_days') {
-        const past30 = new Date(startOfToday.getTime() - 29 * 24 * 60 * 60 * 1000);
-        const istPast30 = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(past30);
-        dateCondition.$gte = new Date(`${istPast30}T00:00:00+05:30`);
-        dateCondition.$lte = endOfToday;
-      } else if (dateRange === 'this_month') {
-        const [year, month] = istToday.split('-');
-        dateCondition.$gte = new Date(`${year}-${month}-01T00:00:00+05:30`);
-        dateCondition.$lte = endOfToday;
-      } else if (startDate || endDate) {
-        if (startDate) {
-          const sDate = String(startDate).split('T')[0];
-          dateCondition.$gte = new Date(`${sDate}T00:00:00+05:30`);
-        }
-        if (endDate) {
-          const eDate = String(endDate).split('T')[0];
-          dateCondition.$lte = new Date(`${eDate}T23:59:59.999+05:30`);
-        }
-      }
-
-      if (Object.keys(dateCondition).length > 0) {
-        query.createdAt = dateCondition;
-      }
+    // Silent auto-sync with Razorpay on primary list load (20s cooldown, bounded to 2.5s so admin never waits)
+    if (pageNum === 1) {
+      await autoSyncBookOrdersWithRazorpay({
+        scanPages: 1,
+        timeoutMs: 2500
+      }).catch(() => null);
     }
 
-    if (status && status !== 'all') {
-      if (status === 'unprinted') {
-        // Ready for packing slips: captured payment, not yet printed, and not already shipped/delivered/cancelled
-        query['payment.status'] = 'captured';
-        query['fulfillment.isPrinted'] = { $ne: true };
-        query['fulfillment.status'] = { $nin: ['shipped', 'delivered', 'cancelled'] };
-      } else if (status === 'printed') {
-        query['payment.status'] = 'captured';
-        query['fulfillment.isPrinted'] = true;
-      } else if (status === 'needs_dispatch') {
-        query['payment.status'] = 'captured';
-        query['fulfillment.status'] = { $in: ['pending_packing', 'packed'] };
-      } else if (status === 'shipped') {
-        query['fulfillment.status'] = 'shipped';
-      } else if (status === 'delivered') {
-        query['fulfillment.status'] = 'delivered';
-      } else if (status === 'payment_pending') {
-        query['payment.status'] = 'created';
-      } else {
-        query['fulfillment.status'] = status;
-      }
-    }
-
-    if (search && search.trim()) {
-      const s = search.trim();
-      const regex = new RegExp(s, 'i');
-      query.$or = [
-        { orderId: regex },
-        { customerName: regex },
-        { phone: regex },
-        { alternatePhone: regex },
-        { 'shippingAddress.city': regex },
-        { 'shippingAddress.pincode': regex },
-        { 'fulfillment.trackingNumber': regex },
-        { 'payment.razorpayPaymentId': regex }
-      ];
-    }
-
-    const skip = (Math.max(1, parseInt(page, 10)) - 1) * Math.min(1000, Math.max(1, parseInt(limit, 10)));
-    const limitNum = Math.min(1000, Math.max(1, parseInt(limit, 10)));
+    const query = buildAdminOrdersQuery({ status, search, dateRange, startDate, endDate });
 
     // Aggregate stats respecting the active date range filter if specified
     const statsPipeline = [];
@@ -435,7 +702,7 @@ export const bookService = {
           $sum: { $cond: [{ $eq: ['$payment.status', 'captured'] }, 1, 0] }
         },
         paymentPending: {
-          $sum: { $cond: [{ $eq: ['$payment.status', 'created'] }, 1, 0] }
+          $sum: { $cond: [{ $in: ['$payment.status', ['created', 'failed']] }, 1, 0] }
         },
         unprinted: {
           $sum: {
@@ -502,11 +769,51 @@ export const bookService = {
       }
     });
 
-    const [orders, total, stats] = await Promise.all([
+    const [rawOrders, total, stats] = await Promise.all([
       BookOrder.find(query).sort({ createdAt: -1 }).skip(skip).limit(limitNum).lean(),
       BookOrder.countDocuments(query),
       BookOrder.aggregate(statsPipeline)
     ]);
+
+    // Annotate unpaid draft attempts whose customer phone already has a confirmed/captured order
+    let orders = rawOrders;
+    const unpaidPhones = Array.from(
+      new Set(
+        rawOrders
+          .filter((o) => o.payment?.status !== 'captured' && o.payment?.status !== 'refunded')
+          .map((o) => normalizePhone10(o.phone))
+          .filter((p) => p.length === 10)
+      )
+    );
+
+    if (unpaidPhones.length > 0) {
+      const capturedMatches = await BookOrder.find({
+        'payment.status': 'captured',
+        phone: { $in: unpaidPhones.map((p) => new RegExp(`${escapeRegex(p)}$`)) }
+      })
+        .select('orderId phone createdAt')
+        .sort({ createdAt: -1 })
+        .lean();
+
+      const paidByPhone = new Map();
+      for (const cap of capturedMatches) {
+        const p10 = normalizePhone10(cap.phone);
+        if (p10 && !paidByPhone.has(p10)) {
+          paidByPhone.set(p10, cap);
+        }
+      }
+
+      orders = rawOrders.map((o) => {
+        if (o.payment?.status === 'captured' || o.payment?.status === 'refunded') return o;
+        const p10 = normalizePhone10(o.phone);
+        const match = paidByPhone.get(p10);
+        if (!match) return o;
+        return {
+          ...o,
+          supersededByOrderId: match.orderId
+        };
+      });
+    }
 
     const statSummary = stats[0] || {
       totalOrders: 0,
@@ -531,7 +838,7 @@ export const bookService = {
       orders,
       pagination: {
         total,
-        page: parseInt(page, 10),
+        page: pageNum,
         limit: limitNum,
         totalPages: Math.ceil(total / limitNum) || 1
       },
@@ -550,10 +857,22 @@ export const bookService = {
     internalNotes = '',
     sendWhatsApp = true
   }) {
-    const order = await BookOrder.findOne({ orderId });
+    const cleanOrderId = String(orderId || '').trim().toUpperCase();
+    const order = await BookOrder.findOne({ orderId: cleanOrderId });
     if (!order) {
       throw new Error(`Order ${orderId} not found`);
     }
+
+    if (status && ['packed', 'shipped', 'delivered'].includes(status) && order.payment?.status !== 'captured') {
+      throw new Error('પેમેન્ટ કન્ફર્મ થયા વગર ઓર્ડર પેક કે ડિસ્પેચ કરી શકાશે નહીં. કૃપા કરીને પહેલા પેમેન્ટ કન્ફર્મ થવાની રાહ જુઓ.');
+    }
+
+    const resolvedLogistics = resolveFulfillmentCourierFields({
+      courierName,
+      trackingNumber,
+      trackingUrl,
+      existingCourier: order.fulfillment?.courierName || ''
+    });
 
     if (status) {
       order.fulfillment.status = status;
@@ -565,9 +884,20 @@ export const bookService = {
       }
     }
 
-    if (courierName) order.fulfillment.courierName = courierName.trim();
-    if (trackingNumber) order.fulfillment.trackingNumber = trackingNumber.trim();
-    if (trackingUrl) order.fulfillment.trackingUrl = trackingUrl.trim();
+    if (resolvedLogistics.courierName) {
+      order.fulfillment.courierName = resolvedLogistics.courierName;
+    }
+    if (resolvedLogistics.trackingNumber !== undefined && resolvedLogistics.trackingNumber !== '') {
+      order.fulfillment.trackingNumber = resolvedLogistics.trackingNumber;
+    } else if (trackingNumber === '') {
+      // Preserve existing tracking number unless caller explicitly submits a non-empty update;
+      // allow clearing only when explicitly switching status back without number if needed
+    }
+    if (resolvedLogistics.trackingUrl) {
+      order.fulfillment.trackingUrl = resolvedLogistics.trackingUrl;
+    } else if (resolvedLogistics.courierName?.toUpperCase() === 'DTDC' && order.fulfillment?.trackingNumber && !order.fulfillment?.trackingUrl) {
+      order.fulfillment.trackingUrl = DTDC_TRACKING_URL;
+    }
     if (internalNotes !== undefined) order.fulfillment.internalNotes = internalNotes;
 
     await order.save();
@@ -590,6 +920,58 @@ export const bookService = {
       order
     };
   },
+
+  /**
+   * Admin: Bulk DTDC dispatch or fulfillment status update
+   */
+  async bulkFulfillOrders(items = [], {
+    defaultCourierName = 'DTDC',
+    defaultStatus = 'shipped',
+    sendWhatsApp = true
+  } = {}) {
+    if (!Array.isArray(items) || items.length === 0) {
+      throw new Error('At least one order item is required for bulk dispatch.');
+    }
+
+    const updatedOrders = [];
+    const errors = [];
+
+    for (const rawItem of items.slice(0, 200)) {
+      const cleanOrderId = String(rawItem?.orderId || '').trim().toUpperCase();
+      if (!cleanOrderId) continue;
+
+      try {
+        const res = await this.fulfillOrder(cleanOrderId, {
+          status: rawItem?.status || defaultStatus,
+          courierName: rawItem?.courierName || defaultCourierName,
+          trackingNumber: rawItem?.trackingNumber ?? '',
+          trackingUrl: rawItem?.trackingUrl ?? '',
+          internalNotes: rawItem?.internalNotes,
+          sendWhatsApp
+        });
+        if (res?.order) {
+          updatedOrders.push(res.order);
+        }
+      } catch (err) {
+        errors.push({
+          orderId: cleanOrderId,
+          error: err.message
+        });
+      }
+    }
+
+    return {
+      success: updatedOrders.length > 0 || errors.length === 0,
+      updatedCount: updatedOrders.length,
+      updatedOrders,
+      errors
+    };
+  },
+
+  finalizeWebhookPayment: finalizeBookOrderWebhook,
+  reconcilePendingBookOrders,
+  reconcileAllWithRazorpay,
+  verifyOrderManuallyWithRazorpay,
 
   /**
    * Admin: Trigger manual WhatsApp message for an order
@@ -713,66 +1095,10 @@ export const bookService = {
   /**
    * Admin: Export orders to CSV formatted for courier pickup manifest
    */
-  async exportOrdersToCsv({ status, dateRange, startDate, endDate }) {
-    const query = { 'payment.status': 'captured' };
-
-    // Canonical IST Date range filter
-    if (startDate || endDate || (dateRange && dateRange !== 'all')) {
-      const dateCondition = {};
-      const now = new Date();
-      const istToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
-      const startOfToday = new Date(`${istToday}T00:00:00+05:30`);
-      const endOfToday = new Date(`${istToday}T23:59:59.999+05:30`);
-
-      if (dateRange === 'today') {
-        dateCondition.$gte = startOfToday;
-        dateCondition.$lte = endOfToday;
-      } else if (dateRange === 'yesterday') {
-        const yesterday = new Date(startOfToday.getTime() - 24 * 60 * 60 * 1000);
-        const istYesterday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(yesterday);
-        dateCondition.$gte = new Date(`${istYesterday}T00:00:00+05:30`);
-        dateCondition.$lte = new Date(`${istYesterday}T23:59:59.999+05:30`);
-      } else if (dateRange === '7d' || dateRange === 'last_7_days') {
-        const past7 = new Date(startOfToday.getTime() - 6 * 24 * 60 * 60 * 1000);
-        const istPast7 = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(past7);
-        dateCondition.$gte = new Date(`${istPast7}T00:00:00+05:30`);
-        dateCondition.$lte = endOfToday;
-      } else if (dateRange === '30d' || dateRange === 'last_30_days') {
-        const past30 = new Date(startOfToday.getTime() - 29 * 24 * 60 * 60 * 1000);
-        const istPast30 = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(past30);
-        dateCondition.$gte = new Date(`${istPast30}T00:00:00+05:30`);
-        dateCondition.$lte = endOfToday;
-      } else if (dateRange === 'this_month') {
-        const [year, month] = istToday.split('-');
-        dateCondition.$gte = new Date(`${year}-${month}-01T00:00:00+05:30`);
-        dateCondition.$lte = endOfToday;
-      } else if (startDate || endDate) {
-        if (startDate) {
-          const sDate = String(startDate).split('T')[0];
-          dateCondition.$gte = new Date(`${sDate}T00:00:00+05:30`);
-        }
-        if (endDate) {
-          const eDate = String(endDate).split('T')[0];
-          dateCondition.$lte = new Date(`${eDate}T23:59:59.999+05:30`);
-        }
-      }
-
-      if (Object.keys(dateCondition).length > 0) {
-        query.createdAt = dateCondition;
-      }
-    }
-
-    if (status && status !== 'all') {
-      if (status === 'unprinted') {
-        query['fulfillment.isPrinted'] = { $ne: true };
-        query['fulfillment.status'] = { $nin: ['shipped', 'delivered', 'cancelled'] };
-      } else if (status === 'printed') {
-        query['fulfillment.isPrinted'] = true;
-      } else if (status === 'needs_dispatch') {
-        query['fulfillment.status'] = { $in: ['pending_packing', 'packed'] };
-      } else {
-        query['fulfillment.status'] = status;
-      }
+  async exportOrdersToCsv({ status, search, dateRange, startDate, endDate }) {
+    const query = buildAdminOrdersQuery({ status, search, dateRange, startDate, endDate });
+    if (status !== 'payment_pending') {
+      query['payment.status'] = 'captured';
     }
 
     const orders = await BookOrder.find(query).sort({ createdAt: -1 }).lean();

@@ -13,8 +13,10 @@ import { communicationSchedulerService } from '../../services/communicationSched
 import { formatToDDMMYYYY } from '../../utils/dateFormat.js';
 import { getOct25Database, resolveModelsForEvent } from '../../db/megaEventDb.js';
 import { Pass } from '../../models/Pass.js';
+import { BookOrder } from '../../models/BookOrder.js';
 import { getNextSequence } from '../../models/Counter.js';
 import { invalidateRegistrationMediaCache } from '../media/media.controller.js';
+import { finalizeBookOrderWebhook } from '../book/bookPaymentReconcile.service.js';
 import { TransactionReadinessPolicy } from '../../policies/transactionReadiness.policy.js';
 import { resolveAuthoritativePrice } from '../../policies/capacity.policy.js';
 import {
@@ -950,7 +952,7 @@ export class PaymentService {
   /**
    * Finalize Captured Payment from Razorpay Webhook
    */
-  async finalizeWebhookPayment({ eventId, orderId, paymentId, amount, inquiryId, rawPayload }) {
+  async finalizeWebhookPayment({ eventId, orderId, paymentId, amount, inquiryId, bookOrderId, rawPayload }) {
     // Idempotency check: WebhookEvent receipt
     const existing = await WebhookEvent.findOne({ provider: 'razorpay', eventId });
     if (existing && existing.status === 'completed') {
@@ -984,7 +986,28 @@ export class PaymentService {
       }
     }
 
+    // Fallback: Check Book Orders when webhook order does not belong to an Event Registration
     if (!submission) {
+      const resolvedBookOrderId = bookOrderId || rawPayload?.notes?.orderId ||
+        (inquiryId && /^EDK-BK-/i.test(String(inquiryId).trim()) ? String(inquiryId).trim().toUpperCase() : null);
+      const bookLookupOr = [];
+      if (orderId) bookLookupOr.push({ 'payment.razorpayOrderId': orderId });
+      if (resolvedBookOrderId) bookLookupOr.push({ orderId: String(resolvedBookOrderId).trim().toUpperCase() });
+
+      if (bookLookupOr.length > 0) {
+        const matchedBookOrder = await BookOrder.findOne({ $or: bookLookupOr }).select('orderId').lean();
+        if (matchedBookOrder) {
+          return await finalizeBookOrderWebhook({
+            eventId,
+            razorpayOrderId: orderId,
+            razorpayPaymentId: paymentId,
+            amount,
+            bookOrderId: matchedBookOrder.orderId,
+            rawPayload
+          });
+        }
+      }
+
       throw new Error(`Registration not found for webhook order ${orderId || inquiryId}`);
     }
 

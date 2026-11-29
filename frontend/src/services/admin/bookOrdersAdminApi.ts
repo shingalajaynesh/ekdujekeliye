@@ -1,4 +1,5 @@
-import { apiClient } from '../apiClient';
+import { apiClient, resolveStoredAuthToken } from '../apiClient';
+import { API_BASE_URL } from '../../config';
 import { BookOrder } from '../../types/book';
 
 export interface AdminBookOrdersResponse {
@@ -35,6 +36,7 @@ export const bookOrdersAdminApi = {
     endDate?: string;
     page?: number;
     limit?: number;
+    signal?: AbortSignal;
   } = {}): Promise<AdminBookOrdersResponse> {
     const query = new URLSearchParams();
     if (params.status) query.set('status', params.status);
@@ -47,7 +49,8 @@ export const bookOrdersAdminApi = {
 
     const qs = query.toString();
     return apiClient(`/api/admin/book-orders/orders${qs ? `?${qs}` : ''}`, {
-      skipCache: true
+      skipCache: true,
+      signal: params.signal
     });
   },
 
@@ -81,7 +84,7 @@ export const bookOrdersAdminApi = {
       if (res.orders && res.orders.length > 0) {
         return res.orders;
       }
-    } catch (e) {
+    } catch {
       // Fallback below
     }
 
@@ -101,7 +104,7 @@ export const bookOrdersAdminApi = {
           !o.fulfillment?.isPrinted &&
           !['shipped', 'delivered', 'cancelled'].includes(o.fulfillment?.status || '')
       );
-    } catch (e) {
+    } catch {
       return [];
     }
   },
@@ -139,6 +142,35 @@ export const bookOrdersAdminApi = {
   },
 
   /**
+   * Bulk DTDC dispatch / fulfillment update
+   */
+  async bulkFulfillOrders(
+    items: Array<{
+      orderId: string;
+      trackingNumber?: string;
+      courierName?: string;
+      status?: string;
+      internalNotes?: string;
+    }>,
+    options: { courierName?: string; status?: string; sendWhatsApp?: boolean } = {}
+  ): Promise<{
+    success: boolean;
+    updatedCount: number;
+    updatedOrders: BookOrder[];
+    errors: Array<{ orderId: string; error: string }>;
+  }> {
+    return apiClient('/api/admin/book-orders/orders/bulk-fulfill', {
+      method: 'POST',
+      body: JSON.stringify({
+        items,
+        courierName: options.courierName || 'DTDC',
+        status: options.status || 'shipped',
+        sendWhatsApp: options.sendWhatsApp !== false
+      })
+    });
+  },
+
+  /**
    * Send manual WhatsApp notification (PAYMENT_PENDING, ORDER_CONFIRMED, ORDER_DISPATCHED, ORDER_DELIVERED)
    */
   async sendManualWhatsApp(orderId: string, type: string): Promise<{ success: boolean; message?: string; error?: string }> {
@@ -160,17 +192,29 @@ export const bookOrdersAdminApi = {
   /**
    * Export orders to CSV
    */
-  async exportCsv(params: { status?: string; dateRange?: string; startDate?: string; endDate?: string } = {}): Promise<Blob> {
+  async exportCsv(params: {
+    status?: string;
+    search?: string;
+    dateRange?: string;
+    startDate?: string;
+    endDate?: string;
+  } = {}): Promise<Blob> {
     const query = new URLSearchParams();
     if (params.status && params.status !== 'all') query.set('status', params.status);
+    if (params.search && params.search.trim()) query.set('search', params.search.trim());
     if (params.dateRange && params.dateRange !== 'all') query.set('dateRange', params.dateRange);
     if (params.startDate) query.set('startDate', params.startDate);
     if (params.endDate) query.set('endDate', params.endDate);
     const qs = query.toString();
-    const res = await fetch(`/api/admin/book-orders/orders/export${qs ? `?${qs}` : ''}`, {
-      headers: {
-        'Accept': 'text/csv'
-      }
+
+    const token = resolveStoredAuthToken();
+    const headers: Record<string, string> = { Accept: 'text/csv' };
+    if (token) {
+      headers['Authorization'] = token.startsWith('Bearer ') ? token : `Bearer ${token}`;
+    }
+
+    const res = await fetch(`${API_BASE_URL}/api/admin/book-orders/orders/export${qs ? `?${qs}` : ''}`, {
+      headers
     });
     if (!res.ok) {
       throw new Error(`Export failed with status ${res.status}`);
