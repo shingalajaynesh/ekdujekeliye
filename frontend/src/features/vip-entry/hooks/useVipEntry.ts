@@ -18,8 +18,10 @@ export function useVipEntry() {
   const [wifeName, setWifeName] = useState('');
   const [surname, setSurname] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
+  const [whatsappOptIn, setWhatsappOptIn] = useState(true);
   const [couplePhoto, setCouplePhoto] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [compressingPhoto, setCompressingPhoto] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -71,6 +73,7 @@ export function useVipEntry() {
         return;
       }
 
+      setCompressingPhoto(true);
       try {
         const compressed = await compressImage(originalFile);
         setCouplePhoto(compressed);
@@ -82,8 +85,17 @@ export function useVipEntry() {
         const reader = new FileReader();
         reader.onload = () => setPhotoPreview(reader.result as string);
         reader.readAsDataURL(originalFile);
+      } finally {
+        setCompressingPhoto(false);
       }
     }
+  };
+
+  const handleRemovePhoto = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setCouplePhoto(null);
+    setPhotoPreview(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -121,6 +133,7 @@ export function useVipEntry() {
       formData.append('wifeName', cleanW);
       formData.append('surname', surname.trim());
       formData.append('phoneNumber', cleanP);
+      formData.append('whatsappOptIn', whatsappOptIn ? 'true' : 'false');
       formData.append('programId', linkInfo?.programId || '');
       formData.append('linkCode', rawCode);
       if (couplePhoto) {
@@ -188,6 +201,7 @@ export function useVipEntry() {
     setPhoneNumber('');
     setCouplePhoto(null);
     setPhotoPreview(null);
+    setWhatsappOptIn(true);
   };
 
   return {
@@ -202,13 +216,17 @@ export function useVipEntry() {
     setSurname,
     phoneNumber,
     setPhoneNumber,
+    whatsappOptIn,
+    setWhatsappOptIn,
     couplePhoto,
     photoPreview,
+    compressingPhoto,
     submitting,
     errorMessage,
     submittedData,
     fileInputRef,
     handlePhotoSelect,
+    handleRemovePhoto,
     handleSubmit,
     getCategoryBadgeLabel,
     resetForm

@@ -24,12 +24,16 @@ function VipEntryContent() {
     setSurname,
     phoneNumber,
     setPhoneNumber,
+    whatsappOptIn,
+    setWhatsappOptIn,
     photoPreview,
+    compressingPhoto,
     submitting,
     errorMessage,
     submittedData,
     fileInputRef,
     handlePhotoSelect,
+    handleRemovePhoto,
     handleSubmit,
     getCategoryBadgeLabel,
     resetForm
@@ -128,9 +132,13 @@ function VipEntryContent() {
                 setSurname={setSurname}
                 phoneNumber={phoneNumber}
                 setPhoneNumber={setPhoneNumber}
+                whatsappOptIn={whatsappOptIn}
+                setWhatsappOptIn={setWhatsappOptIn}
                 photoPreview={photoPreview}
+                compressingPhoto={compressingPhoto}
                 fileInputRef={fileInputRef}
                 handlePhotoSelect={handlePhotoSelect}
+                handleRemovePhoto={handleRemovePhoto}
                 submitting={submitting}
                 errorMessage={errorMessage}
                 handleSubmit={handleSubmit}

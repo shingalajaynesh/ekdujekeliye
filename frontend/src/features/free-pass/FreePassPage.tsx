@@ -14,13 +14,15 @@ import {
   ExternalLinkIcon,
   CrownIcon,
   MapPinIcon,
-  CameraIcon
+  CalendarIcon,
+  ClockIcon
 } from '../../components/Icons';
 import { freeSeatsApi } from '../../services/admin/freeSeatsApi';
 import { FreeSeatResolvedLink } from '../../types/freeSeats';
 import { formatToDDMMYYYY } from '@/utils/dateFormat';
 import { API_BASE_URL } from '@/config';
 import { compressImage } from '../event-registration/utils/imageCompression';
+import { SharedCoupleFormFields } from '@/components/forms/SharedCoupleFormFields';
 
 function FreePassContent() {
   const searchParams = useSearchParams();
@@ -31,15 +33,12 @@ function FreePassContent() {
   const [error, setError] = useState<string | null>(null);
   const [selectedZoneId, setSelectedZoneId] = useState<string>('');
 
-  // Form Fields
+  // Unified General Form Fields
   const [husbandName, setHusbandName] = useState('');
   const [wifeName, setWifeName] = useState('');
   const [surname, setSurname] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
-  const [wifeMobile, setWifeMobile] = useState('');
-  const [husbandEmail, setHusbandEmail] = useState('');
-  const [wifeEmail, setWifeEmail] = useState('');
-  const [anniversaryDate, setAnniversaryDate] = useState('');
+  const [whatsappOptIn, setWhatsappOptIn] = useState(true);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [compressingPhoto, setCompressingPhoto] = useState(false);
@@ -143,10 +142,7 @@ function FreePassContent() {
       formData.append('wifeName', wifeName.trim());
       formData.append('surname', surname.trim());
       formData.append('phoneNumber', cleanPhone);
-      if (wifeMobile.trim()) formData.append('wifeMobile', wifeMobile.replace(/\D/g, '').slice(-10));
-      if (husbandEmail.trim()) formData.append('husbandEmail', husbandEmail.trim().toLowerCase());
-      if (wifeEmail.trim()) formData.append('wifeEmail', wifeEmail.trim().toLowerCase());
-      if (anniversaryDate) formData.append('anniversaryDate', anniversaryDate);
+      formData.append('whatsappOptIn', whatsappOptIn ? 'true' : 'false');
       if (photoFile) formData.append('couplePhoto', photoFile);
 
       const res = await fetch(`${API_BASE_URL}/api/free-seats/submit`, {
@@ -209,7 +205,7 @@ function FreePassContent() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-grow max-w-4xl mx-auto px-4 sm:px-6 py-8 md:py-12 w-full z-10">
+      <main className="flex-grow max-w-6xl mx-auto px-4 sm:px-6 py-8 md:py-12 w-full z-10">
         {loading ? (
           <div className="py-24 text-center space-y-4 max-w-md mx-auto">
             <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto animate-spin">
@@ -344,315 +340,284 @@ function FreePassContent() {
             </div>
           </div>
         ) : (
-          /* REGISTRATION FORM */
-          <div className="space-y-6 max-w-2xl mx-auto">
-            {/* Tier & Invitation Header Banner */}
-            <div className="bg-gradient-to-r from-amber-500/15 via-rose-500/15 to-purple-500/15 border border-amber-300 rounded-3xl p-5 sm:p-6 shadow-sm space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-black uppercase tracking-wider">
+          /* LUXURY 2-COLUMN COMPLIMENTARY / VVIP REGISTRATION VIEW */
+          <div className="space-y-6">
+            {/* Special Top Invitation Banner */}
+            <div className="bg-gradient-to-r from-amber-500/15 via-rose-500/10 to-purple-500/10 border border-amber-300 rounded-3xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
+              <div className="flex items-center gap-3.5">
+                <div className="w-11 h-11 rounded-2xl bg-amber-200 text-amber-950 flex items-center justify-center flex-shrink-0 shadow-xs border border-amber-300">
                   {linkInfo.category === 'VVIP' ? (
-                    <CrownIcon className="w-3.5 h-3.5 text-amber-700" />
+                    <CrownIcon className="w-5 h-5" />
                   ) : (
-                    <SparklesIcon className="w-3.5 h-3.5 text-amber-600" />
+                    <SparklesIcon className="w-5 h-5" />
                   )}
-                  <span>
-                    {linkInfo.category === 'VVIP'
-                      ? 'Special VVIP Guest Invitation'
-                      : (linkInfo.category === 'INFLUENCER' ? 'Official Influencer Invitation' : 'Special Guest Invitation')}
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-amber-900 bg-amber-200/80 px-2.5 py-0.5 rounded-full border border-amber-300">
+                      {linkInfo.category === 'VVIP'
+                        ? 'Special VVIP Guest Invitation'
+                        : linkInfo.category === 'INFLUENCER'
+                        ? 'Official Influencer Invitation'
+                        : 'Special Guest Invitation'}
+                    </span>
+                    <span className="text-[10px] font-black uppercase tracking-wider text-purple-900 bg-purple-100 px-2.5 py-0.5 rounded-full border border-purple-200">
+                      {linkInfo.allowAnyTier ? 'Any Tier Pass' : linkInfo.targetZoneName}
+                      {!linkInfo.allowAnyTier && linkInfo.targetPrice > 0 ? ` (₹${linkInfo.targetPrice})` : ''} • 100% Free
+                    </span>
+                  </div>
+                  <h2 className="text-base sm:text-xl font-black text-stone-900 tracking-tight mt-1">
+                    {linkInfo.name}
+                  </h2>
+                </div>
+              </div>
+
+              {linkInfo.maxSeats > 0 && linkInfo.remainingSeats !== null ? (
+                <span className="px-3.5 py-1.5 bg-amber-200/90 border border-amber-300 rounded-xl text-amber-950 font-black text-xs self-end sm:self-center shadow-2xs whitespace-nowrap">
+                  {linkInfo.remainingSeats} બેઠકો ઉપલબ્ધ (Seats Left)
+                </span>
+              ) : (
+                <span className="px-3.5 py-1.5 bg-emerald-100 border border-emerald-300 rounded-xl text-emerald-900 font-black text-xs self-end sm:self-center shadow-2xs whitespace-nowrap">
+                  ₹0 Free Pass
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+              {/* Left Column: Special Invitation Details Card */}
+              <div className="lg:col-span-5 bg-white border border-stone-200/90 rounded-3xl p-6 md:p-8 shadow-xl space-y-6">
+                <div>
+                  <div className="flex items-center gap-2 mb-2 flex-wrap">
+                    <span className="text-xs font-bold text-rose-700 uppercase tracking-widest block">
+                      {linkInfo.city || 'Gujarat'}
+                    </span>
+                    <span className="px-2.5 py-0.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-bold rounded-md uppercase tracking-wider">
+                      ₹0 Complimentary Pass
+                    </span>
+                  </div>
+                  <h3 className="text-xl md:text-2xl font-extrabold text-stone-900 leading-tight">
+                    {linkInfo.programName || 'એક દુજે કે લિયે'}
+                  </h3>
+                  <p className="text-xs text-stone-500 mt-1 font-medium">
+                    સંબંધોમાં સંવાદ, પ્રેમ અને આત્મીયતાનો અદભુત પરિસંવાદ &bull; મનીષ વઘાસીયા
+                  </p>
+                </div>
+
+                {/* Seminar Details */}
+                <div className="space-y-4 pt-2 text-sm border-t border-stone-100">
+                  <div className="flex items-center gap-3 text-stone-700">
+                    <CalendarIcon className="w-5 h-5 text-rose-600 flex-shrink-0" />
+                    <div>
+                      <span className="text-xs text-stone-500 block font-medium">તારીખ (Date)</span>
+                      <span className="font-semibold text-stone-900">
+                        {formatToDDMMYYYY(linkInfo.programDate) || 'Event Date'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3 text-stone-700">
+                    <ClockIcon className="w-5 h-5 text-amber-600 flex-shrink-0" />
+                    <div>
+                      <span className="text-xs text-stone-500 block font-medium">સમય (Time)</span>
+                      <span className="font-semibold text-stone-900">{linkInfo.programTime || '8:30 PM'}</span>
+                    </div>
+                  </div>
+
+                  {linkInfo.venue && (
+                    <div className="flex items-start gap-3 text-stone-700">
+                      <MapPinIcon className="w-5 h-5 text-stone-500 flex-shrink-0 mt-0.5" />
+                      <div>
+                        <span className="text-xs text-stone-500 block font-medium">સ્થળ (Venue)</span>
+                        <span className="font-semibold text-stone-900">{linkInfo.venue}</span>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex items-center gap-3 text-stone-700">
+                    <TicketIcon className="w-5 h-5 text-amber-600 flex-shrink-0" />
+                    <div>
+                      <span className="text-xs text-stone-500 block font-medium">પાસ પ્રકાર (Pass Type)</span>
+                      <span className="font-extrabold text-emerald-700 text-lg block">
+                        કોમ્પ્લિમેન્ટરી પાસ (₹0 Free)
+                      </span>
+                      {!linkInfo.allowAnyTier && linkInfo.targetZoneName && (
+                        <span className="inline-flex items-center gap-1 mt-1 px-2.5 py-0.5 rounded-full text-xs font-black bg-rose-100 text-rose-900 border border-rose-300">
+                          <span>{linkInfo.targetZoneName}</span>
+                          {linkInfo.gate && <span className="opacity-80">({linkInfo.gate})</span>}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Zero-Payment Assurance Box */}
+                <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl text-emerald-900 text-xs font-bold flex items-start gap-2.5">
+                  <CheckCircle2Icon className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
+                  <span className="leading-relaxed">
+                    આ લિંક દ્વારા રજીસ્ટ્રેશન સંપૂર્ણપણે નિઃશુલ્ક (₹0 Free) છે. કોઈ ઓનલાઇન પેમેન્ટ કરવાની જરૂર નથી.
                   </span>
                 </div>
 
-                <span className="text-[10px] font-black uppercase tracking-wider text-purple-900 bg-purple-100 px-3 py-1 rounded-full border border-purple-200">
-                  {linkInfo.allowAnyTier ? 'Any Tier Pass (પસંદગીનું ટાયર)' : linkInfo.targetZoneName} {(!linkInfo.allowAnyTier && linkInfo.targetPrice > 0) ? `(₹${linkInfo.targetPrice})` : ''} — 100% Free
-                </span>
+                {/* Important Guidelines */}
+                <div className="bg-rose-50 border border-rose-200/80 rounded-2xl p-4 text-xs text-rose-900 space-y-2">
+                  <p className="font-bold flex items-center gap-1.5 text-rose-950">
+                    <TicketIcon className="w-4 h-4 text-rose-700 flex-shrink-0" />
+                    <span>મહત્વની સૂચનાઓ (Important Guidelines):</span>
+                  </p>
+                  <ul className="list-disc list-inside space-y-1 text-stone-700 font-medium pl-1">
+                    <li>આ સેમિનાર ફક્ત પરિણીત યુગલો (Couples) માટે છે.</li>
+                    <li>બાળકોને પ્રવેશ મળશે નહીં (Strictly No Kids).</li>
+                    <li>કન્ફર્મેશન બાદ QR પાસ અને આમંત્રણ કાર્ડ WhatsApp પર મળશે.</li>
+                  </ul>
+                </div>
               </div>
 
-              <div>
-                <h2 className="text-xl sm:text-2xl font-black text-stone-900 tracking-tight">
-                  {linkInfo.name}
-                </h2>
-                <p className="text-xs sm:text-sm text-stone-600 mt-1 font-medium leading-relaxed">
-                  {linkInfo.programName} • {formatToDDMMYYYY(linkInfo.programDate)} • {linkInfo.programTime}
-                </p>
-                <p className="text-xs text-stone-500 mt-0.5 inline-flex items-center gap-1">
-                  <MapPinIcon className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                  <span>{linkInfo.venue}, {linkInfo.city} (ગેટ: {linkInfo.gate || 'Main'})</span>
-                </p>
-              </div>
+              {/* Right Column: Unified Registration Form Card */}
+              <div className="lg:col-span-7 bg-white border border-amber-200/90 rounded-3xl p-6 md:p-8 shadow-xl relative overflow-hidden space-y-6">
+                <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-amber-400 via-rose-500 to-purple-600" />
+                <div className="border-b border-stone-100 pb-4">
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-black text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full uppercase tracking-wider mb-1.5">
+                    {linkInfo.category === 'VVIP' ? (
+                      <CrownIcon className="w-3 h-3 text-amber-700" />
+                    ) : (
+                      <SparklesIcon className="w-3 h-3 text-amber-700" />
+                    )}
+                    Complimentary Guest Desk
+                  </span>
+                  <h3 className="text-xl font-black text-stone-900">
+                    કપલ વિગતો (Couple Details)
+                  </h3>
+                  <p className="text-xs text-stone-500 font-medium mt-0.5">
+                    પાસ અને આમંત્રણ કાર્ડ માટે સાચી વિગતો દાખલ કરો. (ફોટો વૈકલ્પિક છે.)
+                  </p>
+                </div>
 
-              <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-900 text-xs font-bold flex items-center gap-2">
-                <CheckCircle2Icon className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                <span>આ લિંક દ્વારા રજીસ્ટ્રેશન સંપૂર્ણપણે નિઃશુલ્ક (₹0 Free) છે. કોઈ ઓનલાઇન પેમેન્ટ કરવાની જરૂર નથી.</span>
-              </div>
-            </div>
-
-            {/* Registration Form Card */}
-            <div className="bg-white rounded-3xl p-6 sm:p-8 border border-stone-200 shadow-xl space-y-6">
-              <div className="border-b border-stone-100 pb-3">
-                <h3 className="text-base font-black text-stone-900">
-                  કપલ વિગતો (Couple Details)
-                </h3>
-                <p className="text-xs text-stone-500 font-medium">
-                  પાસ અને આમંત્રણ કાર્ડ પર દર્શાવવા માટે સાચી વિગતો દાખલ કરો
-                </p>
-              </div>
-
-              <form onSubmit={handleSubmit} className="space-y-4">
-                {/* Dynamic Tier Selection for Any-Tier Complimentary Pass */}
-                {linkInfo.allowAnyTier && linkInfo.availableZones && linkInfo.availableZones.length > 0 && (
-                  <div className="space-y-3 p-4 sm:p-5 bg-gradient-to-br from-amber-50/80 via-white to-purple-50/80 rounded-2xl border-2 border-amber-300 shadow-sm">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <SparklesIcon className="w-4 h-4 text-amber-600" />
-                        <h4 className="text-xs font-black text-stone-900 uppercase tracking-wider">
-                          પસંદગીની બેઠક શ્રેણી પસંદ કરો (Select Pass Tier) *
-                        </h4>
+                <form onSubmit={handleSubmit} className="space-y-5">
+                  {/* Dynamic Tier Selection for Any-Tier Complimentary Pass */}
+                  {linkInfo.allowAnyTier && linkInfo.availableZones && linkInfo.availableZones.length > 0 && (
+                    <div className="space-y-3 p-4 sm:p-5 bg-gradient-to-br from-amber-50/80 via-white to-purple-50/80 rounded-2xl border-2 border-amber-300 shadow-sm">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <SparklesIcon className="w-4 h-4 text-amber-600" />
+                          <h4 className="text-xs font-black text-stone-900 uppercase tracking-wider">
+                            પસંદગીની બેઠક શ્રેણી પસંદ કરો (Select Pass Tier) *
+                          </h4>
+                        </div>
+                        <span className="text-[10px] font-black text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-300">
+                          100% Free
+                        </span>
                       </div>
-                      <span className="text-[10px] font-black text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-300">
-                        100% Free
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-stone-600 font-medium">
-                      આ સ્પેશિયલ પાસ લિંક પર તમે કોઈપણ ટાયર સંપૂર્ણપણે નિઃશુલ્ક (₹0 Free) પસંદ કરી શકો છો:
-                    </p>
+                      <p className="text-[11px] text-stone-600 font-medium">
+                        આ સ્પેશિયલ પાસ લિંક પર તમે કોઈપણ ટાયર સંપૂર્ણપણે નિઃશુલ્ક (₹0 Free) પસંદ કરી શકો છો:
+                      </p>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                      {linkInfo.availableZones.map((z) => {
-                        const isSelected = selectedZoneId === z.id;
-                        const isSoldOut = Boolean(z.isSoldOut);
-                        return (
-                          <div
-                            key={z.id}
-                            onClick={() => {
-                              if (isSoldOut) {
-                                toast.error(`"${z.name}" ઝોન સંપૂર્ણ ભરાઈ ગયેલ છે (Housefull).`);
-                                return;
-                              }
-                              setSelectedZoneId(z.id);
-                            }}
-                            className={`p-3 rounded-xl border-2 transition-all flex items-center justify-between gap-2.5 ${
-                              isSoldOut
-                                ? 'bg-stone-100 border-stone-200 opacity-60 cursor-not-allowed'
-                                : isSelected
-                                ? 'bg-amber-500/10 border-amber-500 ring-2 ring-amber-500/20 shadow-sm cursor-pointer'
-                                : 'bg-white border-stone-200 hover:border-stone-300 cursor-pointer'
-                            }`}
-                          >
-                            <div className="space-y-0.5 min-w-0">
-                              <div className="flex items-center gap-1.5">
-                                <div className={`w-3.5 h-3.5 rounded-full border-2 shrink-0 flex items-center justify-center ${
-                                  isSoldOut
-                                    ? 'border-stone-300 bg-stone-200'
-                                    : isSelected ? 'border-amber-600 bg-amber-600' : 'border-stone-400'
-                                }`}>
-                                  {!isSoldOut && isSelected && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                        {linkInfo.availableZones.map((z) => {
+                          const isSelected = selectedZoneId === z.id;
+                          const isSoldOut = Boolean(z.isSoldOut);
+                          return (
+                            <div
+                              key={z.id}
+                              onClick={() => {
+                                if (isSoldOut) {
+                                  toast.error(`"${z.name}" ઝોન સંપૂર્ણ ભરાઈ ગયેલ છે (Housefull).`);
+                                  return;
+                                }
+                                setSelectedZoneId(z.id);
+                              }}
+                              className={`p-3 rounded-xl border-2 transition-all flex items-center justify-between gap-2.5 ${
+                                isSoldOut
+                                  ? 'bg-stone-100 border-stone-200 opacity-60 cursor-not-allowed'
+                                  : isSelected
+                                  ? 'bg-amber-500/10 border-amber-500 ring-2 ring-amber-500/20 shadow-sm cursor-pointer'
+                                  : 'bg-white border-stone-200 hover:border-stone-300 cursor-pointer'
+                              }`}
+                            >
+                              <div className="space-y-0.5 min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <div className={`w-3.5 h-3.5 rounded-full border-2 shrink-0 flex items-center justify-center ${
+                                    isSoldOut
+                                      ? 'border-stone-300 bg-stone-200'
+                                      : isSelected ? 'border-amber-600 bg-amber-600' : 'border-stone-400'
+                                  }`}>
+                                    {!isSoldOut && isSelected && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
+                                  </div>
+                                  <span className={`text-xs font-black truncate ${isSoldOut ? 'text-stone-400 line-through' : 'text-stone-900'}`}>
+                                    {z.name}
+                                  </span>
                                 </div>
-                                <span className={`text-xs font-black truncate ${isSoldOut ? 'text-stone-400 line-through' : 'text-stone-900'}`}>
-                                  {z.name}
-                                </span>
+                                <div className="flex items-center gap-2 text-[10px] font-bold text-stone-500 pl-5">
+                                  {z.gate && <span>ગેટ: {z.gate}</span>}
+                                  {isSoldOut && <span className="text-rose-600 font-black">Housefull (પૂર્ણ)</span>}
+                                </div>
                               </div>
-                              <div className="flex items-center gap-2 text-[10px] font-bold text-stone-500 pl-5">
-                                {z.gate && <span>ગેટ: {z.gate}</span>}
-                                {isSoldOut && <span className="text-rose-600 font-black">Housefull (પૂર્ણ)</span>}
-                              </div>
-                            </div>
 
-                            <div className="text-right shrink-0">
-                              {isSoldOut ? (
-                                <span className="text-[10px] font-black text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
-                                  FULL
-                                </span>
-                              ) : (
-                                <>
-                                  <span className="text-[10px] line-through text-stone-400 block font-bold">
-                                    ₹{z.price}
+                              <div className="text-right shrink-0">
+                                {isSoldOut ? (
+                                  <span className="text-[10px] font-black text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
+                                    FULL
                                   </span>
-                                  <span className="text-xs font-black text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
-                                    ₹0 FREE
-                                  </span>
-                                </>
-                              )}
+                                ) : (
+                                  <>
+                                    <span className="text-[10px] line-through text-stone-400 block font-bold">
+                                      ₹{z.price}
+                                    </span>
+                                    <span className="text-xs font-black text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                                      ₹0 FREE
+                                    </span>
+                                  </>
+                                )}
+                              </div>
                             </div>
-                          </div>
-                        );
-                      })}
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
-                )}
-                {/* Husband & Wife Names */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-[11px] font-black text-stone-700 uppercase tracking-wider mb-1">
-                      પતિનું પૂરું નામ (Husband Name) *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={husbandName}
-                      onChange={(e) => setHusbandName(e.target.value)}
-                      placeholder="e.g. જયેશભાઈ"
-                      className="w-full min-h-[46px] px-3.5 py-2.5 bg-stone-50 border border-stone-300 rounded-xl text-base md:text-xs font-bold text-stone-900 outline-none focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
-                    />
-                  </div>
+                  )}
 
-                  <div>
-                    <label className="block text-[11px] font-black text-stone-700 uppercase tracking-wider mb-1">
-                      પત્નીનું પૂરું નામ (Wife Name) *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={wifeName}
-                      onChange={(e) => setWifeName(e.target.value)}
-                      placeholder="e.g. પૂજાબેન"
-                      className="w-full min-h-[46px] px-3.5 py-2.5 bg-stone-50 border border-stone-300 rounded-xl text-base md:text-xs font-bold text-stone-900 outline-none focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
-                    />
-                  </div>
-                </div>
-
-                {/* Surname & Primary Phone */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-[11px] font-black text-stone-700 uppercase tracking-wider mb-1">
-                      અટક (Surname) *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={surname}
-                      onChange={(e) => setSurname(e.target.value)}
-                      placeholder="e.g. પટેલ"
-                      className="w-full min-h-[46px] px-3.5 py-2.5 bg-stone-50 border border-stone-300 rounded-xl text-base md:text-xs font-bold text-stone-900 outline-none focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-black text-stone-700 uppercase tracking-wider mb-1">
-                      મુખ્ય મોબાઇલ નંબર (WhatsApp Phone) *
-                    </label>
-                    <input
-                      type="tel"
-                      required
-                      maxLength={10}
-                      value={phoneNumber}
-                      onChange={(e) => setPhoneNumber(e.target.value.replace(/\D/g, ''))}
-                      placeholder="10-digit mobile number"
-                      className="w-full min-h-[46px] px-3.5 py-2.5 bg-stone-50 border border-stone-300 rounded-xl text-base md:text-xs font-mono font-bold text-stone-900 outline-none focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
-                    />
-                  </div>
-                </div>
-
-                {/* Optional Second Phone & Anniversary */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-[11px] font-black text-stone-700 uppercase tracking-wider mb-1">
-                      પત્નીનો મોબાઇલ નંબર (Optional)
-                    </label>
-                    <input
-                      type="tel"
-                      maxLength={10}
-                      value={wifeMobile}
-                      onChange={(e) => setWifeMobile(e.target.value.replace(/\D/g, ''))}
-                      placeholder="Alternate mobile"
-                      className="w-full min-h-[46px] px-3.5 py-2.5 bg-stone-50 border border-stone-300 rounded-xl text-base md:text-xs font-mono font-medium text-stone-900 outline-none focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-black text-stone-700 uppercase tracking-wider mb-1">
-                      લગ્ન તારીખ (Marriage / Anniversary Date)
-                    </label>
-                    <input
-                      type="date"
-                      value={anniversaryDate}
-                      onChange={(e) => setAnniversaryDate(e.target.value)}
-                      className="w-full min-h-[46px] px-3.5 py-2.5 bg-stone-50 border border-stone-300 rounded-xl text-base md:text-xs font-medium text-stone-900 outline-none focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
-                    />
-                  </div>
-                </div>
-
-                {/* Couple Photo Upload */}
-                <div>
-                  <label className="block text-[11px] font-black text-stone-700 uppercase tracking-wider mb-1">
-                    કપલ ફોટો (Couple Photo for Pass &amp; Invitation Card)
-                  </label>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/heic,image/*"
-                    onChange={handlePhotoSelect}
-                    className="hidden"
+                  <SharedCoupleFormFields
+                    idPrefix="free-pass"
+                    husbandName={husbandName}
+                    setHusbandName={setHusbandName}
+                    wifeName={wifeName}
+                    setWifeName={setWifeName}
+                    surname={surname}
+                    setSurname={setSurname}
+                    phoneNumber={phoneNumber}
+                    setPhoneNumber={setPhoneNumber}
+                    photoPreview={photoPreview}
+                    fileInputRef={fileInputRef}
+                    onPhotoSelect={handlePhotoSelect}
+                    onRemovePhoto={handleRemovePhoto}
+                    photoSizeKb={photoFile ? Math.round(photoFile.size / 1024) : null}
+                    compressingPhoto={compressingPhoto}
+                    whatsappOptIn={whatsappOptIn}
+                    setWhatsappOptIn={setWhatsappOptIn}
                   />
-                  <div
-                    onClick={() => !compressingPhoto && fileInputRef.current?.click()}
-                    className="p-4 border-2 border-dashed border-stone-300 hover:border-rose-400 rounded-2xl bg-stone-50/50 hover:bg-stone-50 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-2"
-                  >
-                    {compressingPhoto ? (
-                      <div className="py-4 space-y-2 text-center">
-                        <div className="w-8 h-8 border-2 border-rose-600 border-t-transparent rounded-full animate-spin mx-auto" />
-                        <span className="text-xs font-bold text-stone-600 block">
-                          ફોટો ઓપ્ટિમાઇઝ થઈ રહ્યો છે... (Optimizing Image)
-                        </span>
-                      </div>
-                    ) : photoPreview ? (
-                      <div className="space-y-2 relative">
-                        <div className="relative inline-block">
-                          <img
-                            src={photoPreview}
-                            alt="Couple Preview"
-                            className="w-24 h-24 object-cover rounded-2xl mx-auto border-2 border-white shadow-md"
-                          />
-                          <button
-                            type="button"
-                            onClick={handleRemovePhoto}
-                            className="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-stone-900 text-white text-xs font-bold flex items-center justify-center hover:bg-rose-600 shadow-md cursor-pointer transition-colors"
-                            title="ફોટો હટાવો"
-                          >
-                            ✕
-                          </button>
-                        </div>
-                        <div className="text-[11px] font-extrabold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200 inline-block">
-                          ✓ ફોટો રેડી {photoFile ? `(${Math.round(photoFile.size / 1024)} KB)` : ''}
-                        </div>
-                        <span className="text-[10px] font-bold text-rose-600 block hover:underline">
-                          ફોટો બદલવા માટે ક્લિક કરો
-                        </span>
-                      </div>
-                    ) : (
-                      <>
-                        <div className="w-10 h-10 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center">
-                          <CameraIcon className="w-5 h-5" />
-                        </div>
-                        <span className="text-xs font-bold text-stone-700">
-                          કપલ ફોટો અપલોડ કરવા ક્લિક કરો (Upload Photo)
-                        </span>
-                        <span className="text-[10px] text-stone-400">
-                          JPG, PNG or WebP (તમારા પાસ અને કાર્ડ પર ફોટો સેટ થશે)
-                        </span>
-                      </>
-                    )}
-                  </div>
-                </div>
 
-                <div className="pt-2">
-                      <button
-                        type="submit"
-                        disabled={submitting || compressingPhoto}
-                        className="w-full min-h-[48px] py-3.5 rounded-2xl bg-gradient-to-r from-rose-600 via-rose-700 to-purple-700 hover:from-rose-700 hover:to-purple-800 text-white text-sm font-black shadow-xl transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
-                      >
-                    {submitting ? (
-                      <>
-                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        <span>પાસ જનરેટ થઈ રહ્યો છે...</span>
-                      </>
-                    ) : compressingPhoto ? (
-                      <span>ફોટો તૈયાર થઈ રહ્યો છે...</span>
-                    ) : (
-                      <span>કન્ફર્મ કરો અને ફ્રી પાસ મેળવો (Claim Free Pass)</span>
-                    )}
-                  </button>
-                </div>
-              </form>
+                  <div className="pt-2">
+                    <button
+                      type="submit"
+                      disabled={submitting || compressingPhoto}
+                      className="w-full min-h-[48px] py-4 rounded-2xl bg-gradient-to-r from-rose-600 via-rose-500 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white text-sm font-extrabold shadow-lg shadow-rose-600/25 transition-all cursor-pointer active:scale-98 disabled:opacity-50 flex items-center justify-center gap-2"
+                    >
+                      {submitting ? (
+                        <>
+                          <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                          <span>પાસ જનરેટ થઈ રહ્યો છે...</span>
+                        </>
+                      ) : compressingPhoto ? (
+                        <span>ફોટો તૈયાર થઈ રહ્યો છે...</span>
+                      ) : (
+                        <>
+                          <SparklesIcon className="w-4 h-4" />
+                          <span>કન્ફર્મ કરો અને ફ્રી પાસ મેળવો (Claim Free Pass)</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </form>
+              </div>
             </div>
           </div>
         )}

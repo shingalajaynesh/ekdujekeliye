@@ -17,6 +17,7 @@ import {
 } from '../../../components/Icons';
 import { IndoorStadiumMap } from './IndoorStadiumMap';
 import { WorldRecordSealIcon } from '../../../components/WorldRecordSealIcon';
+import { SharedCoupleFormFields } from '../../../components/forms/SharedCoupleFormFields';
 
 interface RegistrationZone {
   id: string;
@@ -1464,120 +1465,22 @@ function ClassicRegistrationForm(props: RegistrationFormProps) {
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
-            <div>
-              <label className="text-xs font-bold text-stone-700 block mb-1.5">
-                Husband&apos;s Name (પતિનું નામ) *
-              </label>
-              <FastBufferedInput
-                type="text"
-                required
-                value={husbandName}
-                onCommit={setHusbandName}
-                placeholder="e.g. Ramesh Patel"
-                className="w-full bg-stone-50 border border-stone-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-4 py-3 text-base text-stone-900 outline-none transition-all"
-              />
-            </div>
-
-            <div>
-              <label className="text-xs font-bold text-stone-700 block mb-1.5">
-                Wife&apos;s Name (પત્નીનું નામ) *
-              </label>
-              <FastBufferedInput
-                type="text"
-                required
-                value={wifeName}
-                onCommit={setWifeName}
-                placeholder="e.g. Geeta Patel"
-                className="w-full bg-stone-50 border border-stone-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-4 py-3 text-base text-stone-900 outline-none transition-all"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
-            <div>
-              <label className="text-xs font-bold text-stone-700 block mb-1.5">
-                Family Surname (અટક) *
-              </label>
-              <FastBufferedInput
-                type="text"
-                required
-                value={surname}
-                onCommit={setSurname}
-                placeholder="e.g. Patel"
-                className="w-full bg-stone-50 border border-stone-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-4 py-3 text-base text-stone-900 outline-none transition-all"
-              />
-            </div>
-
-            <div>
-              <label className="text-xs font-bold text-stone-700 block mb-1.5">
-                10-Digit Mobile Number (મોબાઇલ નંબર) *
-              </label>
-              <FastBufferedInput
-                type="tel"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                required
-                maxLength={10}
-                value={phoneNumber}
-                onCommit={setPhoneNumber}
-                formatter={cleanPhoneInput}
-                placeholder="e.g. 9825100000"
-                className="w-full bg-stone-50 border border-stone-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-4 py-3 text-base text-stone-900 outline-none transition-all"
-              />
-            </div>
-          </div>
-
-          {/* Couple Photo Upload */}
-          <div>
-            <label className="text-xs font-bold text-stone-700 block mb-1.5">
-              Couple Photo (કપલ ફોટો) *
-            </label>
-            <div
-              onClick={() => fileInputRef.current?.click()}
-              className="border-2 border-dashed border-stone-300 hover:border-rose-400 rounded-2xl p-4 text-center cursor-pointer transition-all bg-stone-50 hover:bg-white flex flex-col items-center justify-center min-h-[120px]"
-            >
-              {couplePhotoPreview ? (
-                <div className="flex items-center gap-4">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={couplePhotoPreview}
-                    alt="Couple Preview"
-                    className="w-20 h-20 object-cover rounded-xl border border-rose-300 shadow-md"
-                  />
-                  <div className="text-left">
-                    <span className="text-xs font-bold text-rose-700 block">Photo Selected ✓</span>
-                    <span className="text-[11px] text-stone-500 font-medium">Click here to change photo</span>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-1">
-                  <CameraIcon className="w-8 h-8 text-rose-500 mx-auto" />
-                  <span className="text-xs font-bold text-stone-800 block">Click to select Couple Photo</span>
-                  <span className="text-[11px] text-stone-500">JPG, PNG (Front facing couple photo)</span>
-                </div>
-              )}
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handlePhotoChange}
-                className="hidden"
-              />
-            </div>
-          </div>
-
-          <label className="flex items-start gap-3 p-3.5 bg-stone-50 border border-stone-200 rounded-2xl text-xs text-stone-700 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={whatsappOptIn}
-              onChange={(e) => setWhatsappOptIn(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-stone-300 text-rose-600 focus:ring-rose-500"
-            />
-            <span className="leading-relaxed font-medium">
-              I agree to receive registration, payment, digital pass and event-related updates on WhatsApp.
-            </span>
-          </label>
+          <SharedCoupleFormFields
+            idPrefix="classic-step1"
+            husbandName={husbandName}
+            setHusbandName={setHusbandName}
+            wifeName={wifeName}
+            setWifeName={setWifeName}
+            surname={surname}
+            setSurname={setSurname}
+            phoneNumber={phoneNumber}
+            setPhoneNumber={setPhoneNumber}
+            photoPreview={couplePhotoPreview}
+            fileInputRef={fileInputRef}
+            onPhotoSelect={handlePhotoChange}
+            whatsappOptIn={whatsappOptIn}
+            setWhatsappOptIn={setWhatsappOptIn}
+          />
 
           <div className="pt-2 space-y-2">
             <button
@@ -1829,120 +1732,22 @@ function ClassicRegistrationForm(props: RegistrationFormProps) {
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
-            <div>
-              <label className="text-xs font-bold text-stone-700 block mb-1.5">
-                Husband&apos;s Name (પતિનું નામ) *
-              </label>
-              <FastBufferedInput
-                type="text"
-                required
-                value={husbandName}
-                onCommit={setHusbandName}
-                placeholder="e.g. Ramesh Patel"
-                className="w-full bg-stone-50 border border-stone-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-4 py-3 text-base text-stone-900 outline-none transition-all"
-              />
-            </div>
-
-            <div>
-              <label className="text-xs font-bold text-stone-700 block mb-1.5">
-                Wife&apos;s Name (પત્નીનું નામ) *
-              </label>
-              <FastBufferedInput
-                type="text"
-                required
-                value={wifeName}
-                onCommit={setWifeName}
-                placeholder="e.g. Geeta Patel"
-                className="w-full bg-stone-50 border border-stone-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-4 py-3 text-base text-stone-900 outline-none transition-all"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
-            <div>
-              <label className="text-xs font-bold text-stone-700 block mb-1.5">
-                Family Surname (અટક) *
-              </label>
-              <FastBufferedInput
-                type="text"
-                required
-                value={surname}
-                onCommit={setSurname}
-                placeholder="e.g. Patel"
-                className="w-full bg-stone-50 border border-stone-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-4 py-3 text-base text-stone-900 outline-none transition-all"
-              />
-            </div>
-
-            <div>
-              <label className="text-xs font-bold text-stone-700 block mb-1.5">
-                10-Digit Mobile Number (મોબાઇલ નંબર) *
-              </label>
-              <FastBufferedInput
-                type="tel"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                required
-                maxLength={10}
-                value={phoneNumber}
-                onCommit={setPhoneNumber}
-                formatter={cleanPhoneInput}
-                placeholder="e.g. 9825100000"
-                className="w-full bg-stone-50 border border-stone-300 focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 rounded-xl px-4 py-3 text-base text-stone-900 outline-none transition-all"
-              />
-            </div>
-          </div>
-
-          {/* Couple Photo Upload */}
-          <div>
-            <label className="text-xs font-bold text-stone-700 block mb-1.5">
-              Couple Photo (કપલ ફોટો) *
-            </label>
-            <div
-              onClick={() => fileInputRef.current?.click()}
-              className="border-2 border-dashed border-stone-300 hover:border-rose-400 rounded-2xl p-4 text-center cursor-pointer transition-all bg-stone-50 hover:bg-white flex flex-col items-center justify-center min-h-[120px]"
-            >
-              {couplePhotoPreview ? (
-                <div className="flex items-center gap-4">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={couplePhotoPreview}
-                    alt="Couple Preview"
-                    className="w-20 h-20 object-cover rounded-xl border border-rose-300 shadow-md"
-                  />
-                  <div className="text-left">
-                    <span className="text-xs font-bold text-rose-700 block">Photo Selected ✓</span>
-                    <span className="text-[11px] text-stone-500 font-medium">Click here to change photo</span>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-1">
-                  <CameraIcon className="w-8 h-8 text-rose-500 mx-auto" />
-                  <span className="text-xs font-bold text-stone-800 block">Click to select Couple Photo</span>
-                  <span className="text-[11px] text-stone-500">JPG, PNG (Front facing couple photo)</span>
-                </div>
-              )}
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handlePhotoChange}
-                className="hidden"
-              />
-            </div>
-          </div>
-
-          <label className="flex items-start gap-3 p-3.5 bg-stone-50 border border-stone-200 rounded-2xl text-xs text-stone-700 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={whatsappOptIn}
-              onChange={(e) => setWhatsappOptIn(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-stone-300 text-rose-600 focus:ring-rose-500"
-            />
-            <span className="leading-relaxed font-medium">
-              I agree to receive registration, payment, digital pass and event-related updates on WhatsApp.
-            </span>
-          </label>
+          <SharedCoupleFormFields
+            idPrefix="classic-single"
+            husbandName={husbandName}
+            setHusbandName={setHusbandName}
+            wifeName={wifeName}
+            setWifeName={setWifeName}
+            surname={surname}
+            setSurname={setSurname}
+            phoneNumber={phoneNumber}
+            setPhoneNumber={setPhoneNumber}
+            photoPreview={couplePhotoPreview}
+            fileInputRef={fileInputRef}
+            onPhotoSelect={handlePhotoChange}
+            whatsappOptIn={whatsappOptIn}
+            setWhatsappOptIn={setWhatsappOptIn}
+          />
 
           {/* Early Registration Clarification Box */}
           {isEarlyReg && (
