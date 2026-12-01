@@ -15,6 +15,7 @@ import { SectionId, SECTIONS } from '../types';
 import { EventModePanel } from './EventModePanel';
 import { PassTemplateEditor } from './PassTemplateEditor';
 import { parseDateToISO } from '../../../../utils/dateFormat';
+import { OFFICIAL_HELPLINE } from '@/constants/helpline';
 
 interface EventFormDrawerProps {
   isOpen: boolean;
@@ -438,7 +439,7 @@ export const EventFormDrawer: React.FC<EventFormDrawerProps> = ({
             type="tel"
             value={formData.contactPhone || ''}
             onChange={(e) => setFormData((prev) => ({ ...prev, contactPhone: e.target.value }))}
-            placeholder="+91 92135 32835"
+            placeholder={OFFICIAL_HELPLINE.display}
             className="w-full px-3.5 py-2.5 bg-white border border-stone-300 rounded-xl text-base sm:text-xs font-medium text-stone-900 focus:outline-none focus:border-rose-500"
           />
         </div>
@@ -449,7 +450,7 @@ export const EventFormDrawer: React.FC<EventFormDrawerProps> = ({
             type="tel"
             value={formData.contactWhatsapp || ''}
             onChange={(e) => setFormData((prev) => ({ ...prev, contactWhatsapp: e.target.value }))}
-            placeholder="+91 92135 32835"
+            placeholder={OFFICIAL_HELPLINE.display}
             className="w-full px-3.5 py-2.5 bg-white border border-stone-300 rounded-xl text-base sm:text-xs font-medium text-stone-900 focus:outline-none focus:border-rose-500"
           />
         </div>

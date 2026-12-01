@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { OFFICIAL_HELPLINE } from '../config/helpline.js';
 
 export const BioLinkItemSchema = new mongoose.Schema({
   id: {
@@ -106,7 +107,7 @@ export const BioLinkSchema = new mongoose.Schema({
   },
   socialLinks: {
     instagram: { type: String, trim: true, default: 'https://instagram.com/ekdujekeliye01' },
-    whatsapp: { type: String, trim: true, default: '918320594829' },
+    whatsapp: { type: String, trim: true, default: OFFICIAL_HELPLINE.wa },
     youtube: { type: String, trim: true, default: '' },
     website: { type: String, trim: true, default: 'https://www.ekdujekeliye.in' }
   },

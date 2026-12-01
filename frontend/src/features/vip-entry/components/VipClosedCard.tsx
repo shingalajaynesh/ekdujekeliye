@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { VipLinkInfo } from '../types';
 import { LockIcon, AlertTriangleIcon, MapPinIcon, CalendarIcon } from '@/components/Icons';
 import { formatToDDMMYYYY } from '@/utils/dateFormat';
+import { OFFICIAL_HELPLINE } from '@/constants/helpline';
 
 interface VipClosedCardProps {
   linkInfo: VipLinkInfo;
@@ -70,10 +71,10 @@ export function VipClosedCard({ linkInfo }: VipClosedCardProps) {
           <span>મુખ્ય પેજ પર જાઓ (Return to Home)</span>
         </Link>
         <a
-          href="tel:+919213532835"
+          href={OFFICIAL_HELPLINE.tel}
           className="py-3.5 px-6 border border-stone-300 hover:bg-stone-100 text-stone-700 font-bold rounded-2xl text-xs sm:text-sm transition-all flex items-center justify-center gap-2"
         >
-          <span>આયોજક ટીમનો સંપર્ક (+91 92135 32835)</span>
+          <span>આયોજક ટીમનો સંપર્ક ({OFFICIAL_HELPLINE.display})</span>
         </a>
       </div>
     </div>

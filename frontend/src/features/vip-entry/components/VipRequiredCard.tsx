@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { SparklesIcon } from '@/components/Icons';
+import { OFFICIAL_HELPLINE } from '@/constants/helpline';
 
 export function VipRequiredCard() {
   return (
@@ -32,10 +33,10 @@ export function VipRequiredCard() {
           મુખ્ય વેબસાઇટ પર જાઓ (Home)
         </Link>
         <a
-          href="tel:+919213532835"
+          href={OFFICIAL_HELPLINE.tel}
           className="py-3.5 px-6 border border-stone-300 hover:bg-stone-100 text-stone-700 font-bold rounded-2xl text-xs sm:text-sm transition-all"
         >
-          આયોજક ટીમનો સંપર્ક (+91 92135 32835)
+          આયોજક ટીમનો સંપર્ક ({OFFICIAL_HELPLINE.display})
         </a>
       </div>
     </div>

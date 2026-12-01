@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { env } from '../src/config/env.js';
 import { Event } from '../src/models/Event.js';
 import { Setting } from '../src/models/Setting.js';
+import { OFFICIAL_HELPLINE, isRetiredPublicHelpline } from '../src/config/helpline.js';
 
 async function runMigration() {
   const uri = env.MONGO_URI;
@@ -21,8 +22,8 @@ async function runMigration() {
     setting = new Setting({
       key: 'global',
       brandName: 'Ek Duje Ke Liye',
-      supportPhone: '+91 92135 32835',
-      supportWhatsapp: '+91 92135 32835',
+      supportPhone: OFFICIAL_HELPLINE.display,
+      supportWhatsapp: OFFICIAL_HELPLINE.display,
       supportEmail: 'privacy.ekdujekeliye@gmail.com',
       websiteEmail: 'info@ekdujekeliye.in',
       defaultCity: 'Surat',
@@ -37,6 +38,8 @@ async function runMigration() {
   } else {
     console.log('Updating existing global settings defaults if missing...');
     if (!setting.brandName) setting.brandName = 'Ek Duje Ke Liye';
+    if (!setting.supportPhone || isRetiredPublicHelpline(setting.supportPhone)) setting.supportPhone = OFFICIAL_HELPLINE.display;
+    if (!setting.supportWhatsapp || isRetiredPublicHelpline(setting.supportWhatsapp)) setting.supportWhatsapp = OFFICIAL_HELPLINE.display;
     if (!setting.defaultCity) setting.defaultCity = 'Surat';
     if (!setting.defaultCurrency) setting.defaultCurrency = 'INR';
     if (!setting.defaultPrice) setting.defaultPrice = 1500;
@@ -63,7 +66,9 @@ async function runMigration() {
     if (ev.posterImage === undefined) { ev.posterImage = ''; changed = true; }
     if (ev.currency === undefined) { ev.currency = 'INR'; changed = true; }
     if (ev.contactPhone === undefined) { ev.contactPhone = ''; changed = true; }
+    else if (isRetiredPublicHelpline(ev.contactPhone)) { ev.contactPhone = OFFICIAL_HELPLINE.raw10; changed = true; }
     if (ev.contactWhatsapp === undefined) { ev.contactWhatsapp = ''; changed = true; }
+    else if (isRetiredPublicHelpline(ev.contactWhatsapp)) { ev.contactWhatsapp = OFFICIAL_HELPLINE.wa; changed = true; }
     if (ev.contactEmail === undefined) { ev.contactEmail = ''; changed = true; }
     if (ev.speakerName === undefined) { ev.speakerName = 'Manish Vaghasiya'; changed = true; }
     if (ev.speakerTitle === undefined) { ev.speakerTitle = 'Couple Relationship Counselor & Life Coach'; changed = true; }

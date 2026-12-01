@@ -18,8 +18,8 @@ export default function TermsPage() {
     defaultSpeakerName?: string;
   }>({
     brandName: 'Ek Duje Ke Liye',
-    supportPhone: '+91 92135 32835',
-    supportWhatsapp: '+91 92135 32835',
+    supportPhone: '+91 98985 32835',
+    supportWhatsapp: '+91 98985 32835',
     supportEmail: 'privacy.ekdujekeliye@gmail.com',
     defaultCity: 'Surat, Gujarat',
     businessCategory: 'Events & Programs',

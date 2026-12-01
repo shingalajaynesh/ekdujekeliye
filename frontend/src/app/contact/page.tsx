@@ -17,8 +17,8 @@ export default function ContactPage() {
     businessDescription?: string;
   }>({
     brandName: 'Ek Duje Ke Liye',
-    supportPhone: '+91 92135 32835',
-    supportWhatsapp: '+91 92135 32835',
+    supportPhone: '+91 98985 32835',
+    supportWhatsapp: '+91 98985 32835',
     supportEmail: 'privacy.ekdujekeliye@gmail.com',
     defaultCity: 'Surat, Gujarat',
     businessCategory: 'Events & Programs',
@@ -106,7 +106,7 @@ export default function ContactPage() {
             <div className="bg-rose-50/60 border border-rose-200/90 rounded-2xl p-6 space-y-4">
               <h2 className="text-base font-bold text-rose-900 flex items-center gap-2">
                 <PhoneIcon className="w-5 h-5 text-rose-600" />
-                <span>Support Helplines</span>
+                <span>Support Helpline</span>
               </h2>
               <div className="space-y-3 text-xs text-stone-700">
                 {config.supportPhone && (

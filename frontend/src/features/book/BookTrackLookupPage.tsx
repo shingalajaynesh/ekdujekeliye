@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { SearchIcon, TruckIcon, ShieldCheckIcon } from '../../components/Icons';
+import { OFFICIAL_HELPLINE } from '@/constants/helpline';
 
 export const BookTrackLookupPage: React.FC = () => {
   const router = useRouter();
@@ -80,7 +81,7 @@ export const BookTrackLookupPage: React.FC = () => {
 
           <div className="pt-3 border-t border-stone-100 flex items-center justify-center gap-2 text-[11px] text-stone-500 font-medium">
             <ShieldCheckIcon className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>DTDC Courier Tracking &bull; Helpline: +91 88666 32835</span>
+            <span>DTDC Courier Tracking &bull; Helpline: {OFFICIAL_HELPLINE.display}</span>
           </div>
         </div>
       </main>

@@ -82,7 +82,7 @@ export const SAMPLE_BIODATA_EN: BiodataData = {
   sistersDetails: '1 Elder Sister (Married, settled in Pune)',
   contactPerson: 'Vipulbhai Patel (Father)',
   contactNumber: '+91 98985 32835',
-  alternateNumber: '+91 88666 32835',
+  alternateNumber: '',
   email: 'patel.family.surat@example.com',
   residentialAddress: 'B-402, Royal Residency, Adajan, Surat, Gujarat - 395009',
   expectations: 'Looking for a cultured, well-educated, and family-oriented partner with shared moral values.'
@@ -118,7 +118,7 @@ export const SAMPLE_BIODATA_GU: BiodataData = {
   sistersDetails: '૧ મોટી બહેન (પરિણીત, પુણે)',
   contactPerson: 'વિપુલભાઈ પટેલ (પિતાશ્રી)',
   contactNumber: '+91 98985 32835',
-  alternateNumber: '+91 88666 32835',
+  alternateNumber: '',
   email: 'patel.family.surat@example.com',
   residentialAddress: 'બી-૪૦૨, રોયલ રેસિડેન્સી, અડાજણ, સુરત, ગુજરાત - ૩૯૫૦૦૯',
   expectations: 'સંસ્કારી, સુશિક્ષિત અને કુટુંબપ્રેમી જીવનસાથીની અપેક્ષા.'

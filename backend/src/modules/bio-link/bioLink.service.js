@@ -4,6 +4,7 @@ import { BioLink } from '../../models/BioLink.js';
 import { Event } from '../../models/Event.js';
 import { r2Provider } from '../../integrations/r2/r2.provider.js';
 import crypto from 'crypto';
+import { OFFICIAL_HELPLINE } from '../../config/helpline.js';
 
 const DEFAULT_LINKS = [
   {
@@ -130,7 +131,7 @@ const DEFAULT_LINKS = [
     id: 'link_whatsapp_inquiry',
     title: 'Official WhatsApp Helpline & Inquiries',
     subtitle: 'Direct WhatsApp assistance for passes and registrations',
-    url: 'https://wa.me/918320594829?text=Hello%20Ek%20Duje%20Ke%20Liye%20Team',
+    url: `https://wa.me/${OFFICIAL_HELPLINE.wa}?text=Hello%20Ek%20Duje%20Ke%20Liye%20Team`,
     badge: 'WhatsApp',
     icon: 'MessageCircle',
     thumbnailUrl: '/logo.png',
@@ -169,7 +170,7 @@ export async function getOrCreateBioLinkDoc() {
       avatarUrl: '/logo.png',
       socialLinks: {
         instagram: 'https://instagram.com/ekdujekeliye01',
-        whatsapp: '918320594829',
+        whatsapp: OFFICIAL_HELPLINE.wa,
         youtube: '',
         website: 'https://www.ekdujekeliye.in'
       },

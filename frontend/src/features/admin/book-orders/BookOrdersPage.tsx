@@ -9,6 +9,7 @@ import { BookOrder } from '../../../types/book';
 import { LuxuryDateRangePicker } from '../../../components/LuxuryDateRangePicker';
 import { BookOrderMobileCardList } from './components/BookOrderMobileCardList';
 import { BulkDtdcDispatchModal } from './components/BulkDtdcDispatchModal';
+import { OFFICIAL_HELPLINE } from '@/constants/helpline';
 import {
   BookOpenIcon,
   SearchIcon,
@@ -78,7 +79,7 @@ export function buildBookWhatsAppText(type: BookWhatsAppMessageType, order: Part
         `(To confirm your order and receive doorstep delivery, please complete your payment via the link below):`,
         `https://ekdujekeliye.in/book/track/${orderId}`,
         ``,
-        `સહાય હેલ્પલાઇન: +91 88666 32835`,
+        `સહાય હેલ્પલાઇન: ${OFFICIAL_HELPLINE.display}`,
         `એક દૂજે કે લિયે (Ek Duje Ke Liye)`
       ].join('\n');
 
@@ -288,7 +289,7 @@ function buildQuadrantSlipHtml(order: BookOrder, origin: string): string {
           Ek Duje Ke Liye Book Publication &bull; Surat - 395009
         </div>
         <div style="font-size:8px; font-weight:900; color:#000; margin-top:1px;">
-          Helpline: <span style="font-family:monospace;">+91 88666 32835</span> / <span style="font-family:monospace;">+91 92135 32835</span>
+          Helpline: <span style="font-family:monospace;">${OFFICIAL_HELPLINE.display}</span>
         </div>
       </div>
 
@@ -402,7 +403,7 @@ function buildHalfPageSlipHtml(order: BookOrder, origin: string): string {
             <div style="font-size:10.5px; font-weight:900; color:#000;">MANAS (Life Coach Manish Vaghasiya)</div>
             <div style="font-size:9px; font-weight:700; color:#222;">Ek Duje Ke Liye Book Publication &bull; Surat - 395009</div>
             <div style="font-size:8.5px; font-weight:800; color:#000; margin-top:1px;">
-              Helpline: <span style="font-family:monospace;">+91 88666 32835</span> / <span style="font-family:monospace;">+91 92135 32835</span>
+              Helpline: <span style="font-family:monospace;">${OFFICIAL_HELPLINE.display}</span>
             </div>
           </div>
 
@@ -533,7 +534,7 @@ function buildFullPageSlipHtml(order: BookOrder, origin: string): string {
           <div style="font-size:14px; font-weight:900; color:#000;">MANAS (Life Coach Manish Vaghasiya)</div>
           <div style="font-size:12px; font-weight:700; color:#111;">Ek Duje Ke Liye Book Publication &bull; Surat, Gujarat - 395009</div>
           <div style="font-size:11px; font-weight:900; color:#000; margin-top:2px;">
-            Support Helpline: +91 88666 32835 / +91 92135 32835
+            Support Helpline: ${OFFICIAL_HELPLINE.display}
           </div>
         </div>
 
@@ -2953,7 +2954,7 @@ export const BookOrdersPage: React.FC = () => {
                   Surat, Gujarat, India - 395009
                 </div>
                 <div style={{ fontSize: '10px', fontWeight: 900, color: '#000000', marginTop: '2px' }}>
-                  Mobile / Helpline: <span style={{ fontFamily: 'monospace', fontWeight: 900 }}>+91 88666 32835</span> / <span style={{ fontFamily: 'monospace', fontWeight: 900 }}>+91 92135 32835</span>
+                  Mobile / Helpline: <span style={{ fontFamily: 'monospace', fontWeight: 900 }}>{OFFICIAL_HELPLINE.display}</span>
                 </div>
               </div>
 

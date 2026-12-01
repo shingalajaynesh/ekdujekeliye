@@ -39,7 +39,7 @@ async function runPhaseATests() {
     { input: '+91 98251 00000', expected: '919825100000' },
     { input: '09825100000', expected: '919825100000' },
     { input: '919825100000', expected: '919825100000' },
-    { input: '+91-92135-32835', expected: '919213532835' }
+    { input: '+91-98985-32835', expected: '919898532835' }
   ];
 
   let normPass = true;

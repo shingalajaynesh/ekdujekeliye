@@ -10,6 +10,7 @@ import {
   PhoneIcon,
   CalendarIcon
 } from '@/components/Icons';
+import { OFFICIAL_HELPLINE } from '@/constants/helpline';
 
 export const metadata: Metadata = {
   title: 'About Us & Editorial Mission | Ek Duje Ke Liye',
@@ -228,7 +229,7 @@ export default function AboutPage() {
               <span className="font-bold text-stone-900 block mb-1">Helpline Contacts:</span>
               <p className="flex items-start gap-1.5 font-semibold">
                 <PhoneIcon className="w-4 h-4 text-rose-600 flex-shrink-0 mt-0.5" />
-                <span>+91 92135 32835 / +91 88666 32835</span>
+                <span>{OFFICIAL_HELPLINE.display}</span>
               </p>
             </div>
             <div>

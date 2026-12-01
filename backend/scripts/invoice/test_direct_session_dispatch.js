@@ -34,7 +34,7 @@ const captionText = `નમસ્તે Kaushal & Beena Vaghani (EKDL-HB-0721), 
 👫 મિત્રો કે પરિવારજનોનું રજીસ્ટ્રેશન: https://www.ekdujekeliye.in/event/couple-seminar-25-october-2026
 
 📞 હેલ્પલાઇન સપોર્ટ:
-• 88666 32835 | • 98985 32835 | • 92135 32835
+• 98985 32835
 
 આપની ઉપસ્થિતિની રાહ જોતા,
 ટીમ એક દુજે કે લિયે (MANAS LIFE COACH)`;

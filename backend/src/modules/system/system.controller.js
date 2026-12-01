@@ -1,4 +1,5 @@
 import { Setting } from '../../models/Setting.js';
+import { OFFICIAL_HELPLINE, normalizePublicHelpline } from '../../config/helpline.js';
 import { getRazorpayKeyId } from '../../integrations/razorpay/razorpay.service.js';
 import { env } from '../../config/env.js';
 import { runPaymentReminders } from '../../jobs/paymentReminders.job.js';
@@ -25,8 +26,8 @@ export async function getPublicConfig(req, res) {
       brandName: setting?.brandName || 'Ek Duje Ke Liye',
       businessCategory: setting?.businessCategory || 'Events & Programs',
       businessDescription: setting?.businessDescription || 'Ek Duje Ke Liye - A Special Program for Couples',
-      supportPhone: setting?.supportPhone || '+91 92135 32835',
-      supportWhatsapp: setting?.supportWhatsapp || '+91 92135 32835',
+      supportPhone: normalizePublicHelpline(setting?.supportPhone, OFFICIAL_HELPLINE.display),
+      supportWhatsapp: normalizePublicHelpline(setting?.supportWhatsapp, OFFICIAL_HELPLINE.display),
       supportEmail: setting?.supportEmail || 'privacy.ekdujekeliye@gmail.com',
       websiteEmail: setting?.websiteEmail || '',
       instagramUrl: setting?.instagramUrl || 'https://www.instagram.com/ekdujekeliye',
@@ -54,8 +55,8 @@ export async function getPublicConfig(req, res) {
       brandName: 'Ek Duje Ke Liye',
       businessCategory: 'Events & Programs',
       businessDescription: 'Ek Duje Ke Liye - A Special Program for Couples',
-      supportPhone: '+91 92135 32835',
-      supportWhatsapp: '+91 92135 32835',
+      supportPhone: OFFICIAL_HELPLINE.display,
+      supportWhatsapp: OFFICIAL_HELPLINE.display,
       supportEmail: 'privacy.ekdujekeliye@gmail.com',
       razorpayKeyId: getRazorpayKeyId(),
       currency: 'INR',

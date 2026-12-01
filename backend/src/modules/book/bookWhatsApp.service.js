@@ -3,6 +3,7 @@ import { env, normalizePhoneNumber } from '../../config/env.js';
 import { BookOrder } from '../../models/BookOrder.js';
 import { WhatsappMessage } from '../../models/WhatsappMessage.js';
 import { sendFreeTextMessage } from '../../integrations/whatsapp/whatsapp.service.js';
+import { OFFICIAL_HELPLINE } from '../../config/helpline.js';
 
 function maskPhoneNumber(phone) {
   if (!phone || phone.length < 5) return '***';
@@ -46,7 +47,7 @@ export const bookWhatsAppService = {
           `(To confirm your order and receive doorstep delivery, please complete your payment via the link below):`,
           `👉 https://ekdujekeliye.in/book/track/${orderId}`,
           ``,
-          `સહાય હેલ્પલાઇન (Support): +91 88666 32835`,
+          `સહાય હેલ્પલાઇન (Support): ${OFFICIAL_HELPLINE.display}`,
           `એક દૂજે કે લિયે (Ek Duje Ke Liye)`
         ].join('\n');
 

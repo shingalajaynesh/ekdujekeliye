@@ -17,8 +17,8 @@ async function updateLivePhone() {
     { key: 'global' },
     {
       $set: {
-        supportPhone: '+91 92135 32835',
-        supportWhatsapp: '+91 92135 32835',
+        supportPhone: '+91 98985 32835',
+        supportWhatsapp: '+91 98985 32835',
         supportEmail: 'privacy.ekdujekeliye@gmail.com'
       }
     },

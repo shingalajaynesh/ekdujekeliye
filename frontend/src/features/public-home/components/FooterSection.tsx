@@ -13,6 +13,7 @@ import {
   LinkedinIcon
 } from '../../../components/Icons';
 import { InstallAppButton } from '../../../components/pwa/InstallAppButton';
+import { OFFICIAL_HELPLINE, normalizePublicWhatsappDigits } from '@/constants/helpline';
 import { PublicConfig } from '../types';
 
 interface FooterSectionProps {
@@ -44,40 +45,26 @@ export function FooterSection({ publicConfig }: FooterSectionProps) {
           {/* Direct Contact / Helplines */}
           <div className="pt-2 space-y-2 text-xs">
             <span className="font-extrabold uppercase tracking-wider text-stone-900 block text-[11px]">
-              Official Event Helplines:
+              Official Event Helpline:
             </span>
             <div className="flex flex-col gap-1.5 font-bold text-stone-800">
               <a
-                href="tel:+918866632835"
+                href={OFFICIAL_HELPLINE.tel}
                 className="inline-flex items-center gap-2 hover:text-rose-600 transition-colors"
               >
                 <PhoneIcon className="w-3.5 h-3.5 text-rose-600 flex-shrink-0" />
-                <span>+91 88666 32835</span>
-              </a>
-              <a
-                href="tel:+919898532835"
-                className="inline-flex items-center gap-2 hover:text-rose-600 transition-colors"
-              >
-                <PhoneIcon className="w-3.5 h-3.5 text-rose-600 flex-shrink-0" />
-                <span>+91 98985 32835</span>
-              </a>
-              <a
-                href="tel:+919213532835"
-                className="inline-flex items-center gap-2 hover:text-rose-600 transition-colors"
-              >
-                <PhoneIcon className="w-3.5 h-3.5 text-rose-600 flex-shrink-0" />
-                <span>+91 92135 32835</span>
+                <span>{OFFICIAL_HELPLINE.display}</span>
               </a>
             </div>
             <div className="pt-1">
               <a
-                href={`https://wa.me/${(publicConfig.supportWhatsapp || '919213532835').replace(/\D/g, '')}`}
+                href={`https://wa.me/${normalizePublicWhatsappDigits(publicConfig.supportWhatsapp)}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 text-emerald-700 hover:text-emerald-800 font-bold transition-colors"
               >
                 <WhatsappIcon className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                <span>WhatsApp Assistance (+91 92135 32835)</span>
+                <span>WhatsApp Assistance ({OFFICIAL_HELPLINE.display})</span>
               </a>
             </div>
           </div>

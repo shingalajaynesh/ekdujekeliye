@@ -76,7 +76,7 @@ export const NewChatModal: React.FC<NewChatModalProps> = ({
               type="tel"
               value={phone}
               onChange={e => setPhone(e.target.value)}
-              placeholder="e.g. 9898332835"
+              placeholder="e.g. 9898532835"
               className="w-full px-3.5 py-2 bg-[#FAF9F6] border border-slate-200 rounded-xl font-mono text-xs text-slate-900 focus:outline-none focus:bg-white focus:border-[#881337] focus:ring-1 focus:ring-[#881337] transition-colors"
             />
           </div>

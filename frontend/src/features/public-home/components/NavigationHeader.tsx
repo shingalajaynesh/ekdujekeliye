@@ -11,9 +11,7 @@ interface NavigationHeaderProps {
 }
 
 const OFFICIAL_HELPLINES = [
-  { number: '88666 32835', tel: '+918866632835', wa: '918866632835' },
-  { number: '98985 32835', tel: '+919898532835', wa: '919898532835' },
-  { number: '92135 32835', tel: '+919213532835', wa: '919213532835' }
+  { number: '98985 32835', tel: '+919898532835', wa: '919898532835' }
 ];
 
 export function NavigationHeader({
@@ -34,7 +32,7 @@ export function NavigationHeader({
             </span>
             <span className="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider text-amber-300 text-[10px] sm:text-[11px]">
               <PhoneIcon className="w-3 h-3 text-amber-300 flex-shrink-0" />
-              <span>Official Helplines:</span>
+              <span>Official Helpline:</span>
             </span>
             <span className="hidden md:inline text-rose-200/60">&bull;</span>
             <span className="hidden md:inline text-rose-100 text-[10px] font-medium">10 AM – 8 PM</span>
@@ -56,7 +54,7 @@ export function NavigationHeader({
             ))}
 
             <a
-              href="https://wa.me/919213532835"
+              href="https://wa.me/919898532835"
               target="_blank"
               rel="noopener noreferrer"
               className="ml-1 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-[10px] tracking-wider uppercase shadow-2xs border border-emerald-400/40 transition-all flex-shrink-0"
@@ -148,7 +146,7 @@ export function NavigationHeader({
             {/* Helplines inside Mobile Menu */}
             <div className="p-3 bg-gradient-to-r from-rose-50/90 via-white to-amber-50/80 border border-rose-200/90 rounded-2xl space-y-2 shadow-2xs">
               <span className="text-[10px] font-extrabold uppercase tracking-wider text-rose-900 block">
-                Official Event Helplines &amp; Support:
+                Official Event Helpline &amp; Support:
               </span>
               <div className="grid grid-cols-1 gap-1.5">
                 {OFFICIAL_HELPLINES.map((item) => (

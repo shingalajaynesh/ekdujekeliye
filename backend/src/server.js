@@ -9,6 +9,7 @@ import { env } from './config/env.js';
 import { connectDatabase } from './config/database.js';
 import { initializeBackupCron } from './jobs/backup.job.js';
 import { ensureEarlyRegistrationEvents } from './services/eventInit.service.js';
+import { ensureOfficialHelplineInDb } from './services/helplineSync.service.js';
 import { communicationSchedulerService } from './services/communicationScheduler.service.js';
 import { runPaymentReminders } from './jobs/paymentReminders.job.js';
 import { paymentService } from './modules/payments/payment.service.js';
@@ -41,6 +42,9 @@ const startServer = async () => {
 
     // 2. Ensure Early Registration Events in Database
     await ensureEarlyRegistrationEvents();
+
+    // 2b. Ensure Official Single Helpline in Database (Setting / Event / BioLink)
+    await ensureOfficialHelplineInDb();
 
     // 3. Initialize scheduled cron tasks
     initializeBackupCron();

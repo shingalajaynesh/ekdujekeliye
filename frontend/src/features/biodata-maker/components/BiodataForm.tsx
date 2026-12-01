@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { BiodataData, BiodataLanguage } from '../types';
+import { OFFICIAL_HELPLINE } from '@/constants/helpline';
 
 interface BiodataFormProps {
   data: BiodataData;
@@ -445,7 +446,7 @@ export function BiodataForm({ data, onChange, language }: BiodataFormProps) {
               type="text"
               value={data.contactNumber}
               onChange={(e) => updateField('contactNumber', e.target.value)}
-              placeholder="e.g. +91 98985 32835"
+              placeholder={`e.g. ${OFFICIAL_HELPLINE.display}`}
               className="w-full bg-white border border-stone-200/90 rounded-xl px-3.5 py-2 text-xs focus:outline-hidden focus:border-rose-600 focus:ring-1 focus:ring-rose-600/30"
             />
           </div>
@@ -458,7 +459,7 @@ export function BiodataForm({ data, onChange, language }: BiodataFormProps) {
               type="text"
               value={data.alternateNumber}
               onChange={(e) => updateField('alternateNumber', e.target.value)}
-              placeholder="e.g. +91 88666 32835"
+              placeholder={isGu ? 'વૈકલ્પિક નંબર (Optional)' : 'Optional alternate phone'}
               className="w-full bg-white border border-stone-200/90 rounded-xl px-3.5 py-2 text-xs focus:outline-hidden focus:border-rose-600 focus:ring-1 focus:ring-rose-600/30"
             />
           </div>

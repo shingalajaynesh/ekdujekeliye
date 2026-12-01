@@ -21,8 +21,8 @@ const SettingSchema = new mongoose.Schema({
   brandName: { type: String, default: 'Ek Duje Ke Liye' },
   businessCategory: { type: String, default: 'Events & Programs' },
   businessDescription: { type: String, default: 'Ek Duje Ke Liye - A Special Program for Couples' },
-  supportPhone: { type: String, default: '+91 92135 32835' },
-  supportWhatsapp: { type: String, default: '+91 92135 32835' },
+  supportPhone: { type: String, default: '+91 98985 32835' },
+  supportWhatsapp: { type: String, default: '+91 98985 32835' },
   supportEmail: { type: String, default: '' },
   websiteEmail: { type: String, default: '' },
   

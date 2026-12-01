@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { env } from '../src/config/env.js';
 import { Event } from '../src/models/Event.js';
 import { Setting } from '../src/models/Setting.js';
+import { OFFICIAL_HELPLINE } from '../src/config/helpline.js';
 
 async function updateDb() {
   await mongoose.connect(env.MONGO_URI, { dbName: env.DB_NAME });
@@ -11,8 +12,8 @@ async function updateDb() {
   const eventUpdate = await Event.updateMany({}, {
     $set: {
       speakerName: 'Mr. Manish Vaghasiya',
-      contactPhone: '9213532835',
-      contactWhatsapp: '919213532835'
+      contactPhone: OFFICIAL_HELPLINE.raw10,
+      contactWhatsapp: OFFICIAL_HELPLINE.wa
     }
   });
   console.log(`✓ Updated events: ${eventUpdate.modifiedCount} modified`);
@@ -22,8 +23,8 @@ async function updateDb() {
     { key: 'global' },
     {
       $set: {
-        supportPhone: '+91 92135 32835',
-        supportWhatsapp: '+91 92135 32835',
+        supportPhone: OFFICIAL_HELPLINE.display,
+        supportWhatsapp: OFFICIAL_HELPLINE.display,
         defaultSpeakerName: 'Mr. Manish Vaghasiya'
       }
     },

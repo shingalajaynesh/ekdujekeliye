@@ -13,6 +13,7 @@ import { eventService } from '../events/event.service.js';
 import { resolveModelsForEvent, getOct25Database } from '../../db/megaEventDb.js';
 import { AuditLog } from '../../models/AuditLog.js';
 import { clearFinanceCache } from '../finance/finance.service.js';
+import { OFFICIAL_HELPLINE, normalizePublicHelpline } from '../../config/helpline.js';
 import { clearTeam100Cache } from '../team100/team100.controller.js';
 
 // Cached monitoring stats
@@ -266,6 +267,10 @@ export const getDbStatus = async (req, res) => {
 export const getSettings = async (req, res) => {
   try {
     const setting = await Setting.findOne({ key: 'global' }).lean();
+    if (setting) {
+      setting.supportPhone = normalizePublicHelpline(setting.supportPhone);
+      setting.supportWhatsapp = normalizePublicHelpline(setting.supportWhatsapp);
+    }
     res.json(setting || {
       upiId: '',
       upiIds: [],
@@ -277,8 +282,8 @@ export const getSettings = async (req, res) => {
       brandName: 'Ek Duje Ke Liye',
       businessCategory: 'Events & Programs',
       businessDescription: 'Ek Duje Ke Liye - A Special Program for Couples',
-      supportPhone: '+91 92135 32835',
-      supportWhatsapp: '+91 92135 32835',
+      supportPhone: OFFICIAL_HELPLINE.display,
+      supportWhatsapp: OFFICIAL_HELPLINE.display,
       supportEmail: setting?.supportEmail || 'privacy.ekdujekeliye@gmail.com',
       websiteEmail: setting?.websiteEmail || '',
       instagramUrl: setting?.instagramUrl || 'https://www.instagram.com/ekdujekeliye',

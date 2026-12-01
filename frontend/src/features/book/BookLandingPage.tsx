@@ -15,6 +15,7 @@ import {
   StarIcon,
   HeartIcon
 } from '../../components/Icons';
+import { OFFICIAL_HELPLINE } from '@/constants/helpline';
 
 export const BookLandingPage: React.FC = () => {
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
@@ -336,7 +337,7 @@ export const BookLandingPage: React.FC = () => {
       {/* 6. Footer */}
       <footer className="mt-16 border-t border-stone-200 bg-white py-8 px-4 text-center text-xs text-stone-500 space-y-2">
         <p>&copy; {new Date().getFullYear()} Ek Duje Ke Liye &bull; All Rights Reserved.</p>
-        <p>પુસ્તક સહાય હેલ્પલાઇન: +91 88666 32835 &bull; +91 92135 32835</p>
+        <p>પુસ્તક સહાય હેલ્પલાઇન: {OFFICIAL_HELPLINE.display}</p>
       </footer>
 
       {/* Checkout Drawer */}

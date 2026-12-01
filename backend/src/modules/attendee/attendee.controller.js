@@ -9,6 +9,7 @@ import { mediaService } from '../media/media.service.js';
 import { formatToDDMMYYYY, formatDDMonthYYYY, parseDateToISO } from '../../utils/dateFormat.js';
 import { sessionIdentity } from '../activity/activity.policy.js';
 import { knownAmount, safeLink, pastEvent, paymentView, portalSettings } from './attendee.policy.js';
+import { OFFICIAL_HELPLINE, normalizePublicHelpline } from '../../config/helpline.js';
 
 
 async function registrationView(reg) {
@@ -94,7 +95,7 @@ export async function getAttendeeDashboard(req, res) {
       summary: { totalRegistrations: registrations.length, activeTickets: activePasses.filter(t => t.status === 'ACTIVE').length,
         pastEventsCount: pastEvents.length, attendedCount: processed.filter(p => p.item.attendanceStatus === 'ATTENDED').length,
         totalSpend: transactions.filter(t => t.isPaid && t.currency === 'INR').reduce((sum, t) => sum + (t.amount ?? 0), 0), totalTransactions: transactions.length },
-      support: { brandName: settings?.brandName || 'Ek Duje Ke Liye', phone: settings?.supportPhone || '', whatsapp: settings?.supportWhatsapp || '', email: settings?.supportEmail || '' },
+      support: { brandName: settings?.brandName || 'Ek Duje Ke Liye', phone: normalizePublicHelpline(settings?.supportPhone, OFFICIAL_HELPLINE.display), whatsapp: normalizePublicHelpline(settings?.supportWhatsapp, OFFICIAL_HELPLINE.display), email: settings?.supportEmail || '' },
       portal: portalSettings(settings?.couplePortal), activePasses, pastEvents, transactions, page, hasMore: registrations.length > page * 30,
       transactionsTruncated: processed.some(p => p.transactionsTruncated) });
   } catch (error) {

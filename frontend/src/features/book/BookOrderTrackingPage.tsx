@@ -20,6 +20,7 @@ import {
   RefreshCwIcon,
   CopyIcon
 } from '../../components/Icons';
+import { OFFICIAL_HELPLINE } from '@/constants/helpline';
 
 export const BookOrderTrackingPage: React.FC = () => {
   const params = useParams();
@@ -635,14 +636,14 @@ export const BookOrderTrackingPage: React.FC = () => {
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <a
-                  href="tel:+918866632835"
+                  href={OFFICIAL_HELPLINE.tel}
                   className="px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold inline-flex items-center gap-1.5 transition-colors"
                 >
                   <PhoneIcon className="w-3.5 h-3.5 text-stone-600" />
-                  <span>88666 32835</span>
+                  <span>{OFFICIAL_HELPLINE.shortDisplay}</span>
                 </a>
                 <a
-                  href={`https://wa.me/919213532835?text=${encodeURIComponent(
+                  href={`${OFFICIAL_HELPLINE.waUrl}?text=${encodeURIComponent(
                     `નમસ્તે, મારો પુસ્તક Order ID: ${order.orderId} અંગે પૂછપરછ છે.`
                   )}`}
                   target="_blank"
