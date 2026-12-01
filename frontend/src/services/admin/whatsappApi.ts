@@ -249,7 +249,7 @@ export const whatsappApi = {
   },
 
   async getEventDashboard(eventId: string): Promise<EventCommunicationDashboardResponse> {
-    return apiClient<EventCommunicationDashboardResponse>(`/api/whatsapp/dashboard/events/${eventId}`);
+    return apiClient<EventCommunicationDashboardResponse>(`/api/whatsapp/dashboard/events/${eventId}`, { skipCache: true });
   },
 
   async getEventRegistrations(
@@ -276,12 +276,13 @@ export const whatsappApi = {
     if (params.health && params.health !== 'ALL') query.set('health', params.health);
 
     return apiClient<RegistrationCommunicationListResponse>(
-      `/api/whatsapp/dashboard/events/${eventId}/registrations?${query.toString()}`
+      `/api/whatsapp/dashboard/events/${eventId}/registrations?${query.toString()}`,
+      { skipCache: true }
     );
   },
 
   async getTimeline(inquiryId: string): Promise<PersonTimelineResponse> {
-    return apiClient<PersonTimelineResponse>(`/api/whatsapp/timeline/${inquiryId}`);
+    return apiClient<PersonTimelineResponse>(`/api/whatsapp/timeline/${inquiryId}`, { skipCache: true });
   },
 
   async previewBroadcast(
@@ -437,7 +438,7 @@ export const whatsappApi = {
   },
 
   async getLogs(limit: number = 30): Promise<{ success: boolean; logs: WhatsappLogItem[] }> {
-    return apiClient<{ success: boolean; logs: WhatsappLogItem[] }>(`/api/whatsapp/logs?limit=${limit}`);
+    return apiClient<{ success: boolean; logs: WhatsappLogItem[] }>(`/api/whatsapp/logs?limit=${limit}`, { skipCache: true });
   },
 
   async getTemplates(): Promise<WhatsappTemplate[]> {

@@ -537,7 +537,7 @@ export const WhatsAppDashboardTab: React.FC<WhatsAppDashboardTabProps> = ({
                   { value: 'ALL', label: 'Health: All' },
                   { value: 'HEALTHY', label: 'HEALTHY', badge: 'OK' },
                   { value: 'ACTION_NEEDED', label: 'ACTION NEEDED', badge: 'FAIL' },
-                  { value: 'IN_PROGRESS', label: 'IN PROGRESS', badge: 'QUEUE' }
+                  { value: 'WAITING', label: 'WAITING', badge: 'QUEUE' }
                 ]}
                 placeholder="Health..."
                 variant="card"

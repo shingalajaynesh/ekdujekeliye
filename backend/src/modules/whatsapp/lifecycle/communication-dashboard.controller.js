@@ -821,6 +821,7 @@ export const getEventRegistrationsCommunication = async (req, res) => {
 
     const matchQuery = { $and: andConditions };
 
+    const hasPostFilters = healthFilter !== 'ALL' || messageStatusFilter !== 'ALL';
     const isMegaEvent = isMega || Boolean(
       event && (
         event.isMegaEvent ||
@@ -835,6 +836,9 @@ export const getEventRegistrationsCommunication = async (req, res) => {
     let totalRegistrations = 0;
     let registrations = [];
     const selectFields = 'inquiryId customerToken husbandName wifeName surname phoneNumber programId programName programDate isVip whatsappOptIn whatsappMarketingOptIn whatsappOptOutAt status payment attendance isDeleted createdAt updatedAt paymentReminder';
+    const postFilterFetchLimit = 2000;
+    const querySkip = hasPostFilters ? 0 : (page - 1) * limit;
+    const queryLimit = hasPostFilters ? postFilterFetchLimit : limit;
 
     if (isMegaEvent) {
       const TargetReg = resolveModelsForEvent(event || eventId).Registration;
@@ -842,8 +846,8 @@ export const getEventRegistrationsCommunication = async (req, res) => {
         TargetReg.countDocuments(matchQuery),
         TargetReg.find(matchQuery)
           .sort({ createdAt: -1 })
-          .skip((page - 1) * limit)
-          .limit(limit)
+          .skip(querySkip)
+          .limit(queryLimit)
           .select(selectFields)
           .lean()
       ]);
@@ -852,8 +856,8 @@ export const getEventRegistrationsCommunication = async (req, res) => {
         Registration.countDocuments(matchQuery),
         Registration.find(matchQuery)
           .sort({ createdAt: -1 })
-          .skip((page - 1) * limit)
-          .limit(limit)
+          .skip(querySkip)
+          .limit(queryLimit)
           .select(selectFields)
           .lean()
       ]);
@@ -869,23 +873,22 @@ export const getEventRegistrationsCommunication = async (req, res) => {
       ]);
       totalRegistrations = primaryCount + oct25Count;
 
-      const skip = (page - 1) * limit;
       if (oct25Count === 0 && shouldQueryPrimary) {
         registrations = await Registration.find(matchQuery)
           .sort({ createdAt: -1 })
-          .skip(skip)
-          .limit(limit)
+          .skip(querySkip)
+          .limit(queryLimit)
           .select(selectFields)
           .lean();
       } else if (!shouldQueryPrimary && oct25Reg) {
         registrations = await oct25Reg.find(matchQuery)
           .sort({ createdAt: -1 })
-          .skip(skip)
-          .limit(limit)
+          .skip(querySkip)
+          .limit(queryLimit)
           .select(selectFields)
           .lean();
       } else if (oct25Count > 0 && shouldQueryPrimary) {
-        const fetchLimit = Math.min(skip + limit, 500);
+        const fetchLimit = Math.min(querySkip + queryLimit, postFilterFetchLimit);
         const [primDocs, octDocs] = await Promise.all([
           Registration.find(matchQuery)
             .sort({ createdAt: -1 })
@@ -899,7 +902,7 @@ export const getEventRegistrationsCommunication = async (req, res) => {
             .lean()
         ]);
         const merged = [...primDocs, ...octDocs].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
-        registrations = merged.slice(skip, skip + limit);
+        registrations = merged.slice(querySkip, querySkip + queryLimit);
       }
     }
 
@@ -1120,7 +1123,7 @@ export const getEventRegistrationsCommunication = async (req, res) => {
         m.messageType === 'feedback_request'
       );
 
-      const m10m = mPayReminders.find((m) => m.trigger === 'payment_reminder_10m' || m.trigger === 'registration_created');
+      const m10m = mPayReminders.find((m) => m.trigger === 'payment_reminder_10m' || m.trigger === 'registration_created' || m.trigger === 'payment_activation_open');
       const m24h = mPayReminders.find((m) => m.trigger === 'payment_reminder_24h');
 
       const regAgeMs = Date.now() - new Date(reg.createdAt || 0).getTime();
@@ -1132,13 +1135,11 @@ export const getEventRegistrationsCommunication = async (req, res) => {
       if (isPaid) {
         reminderStatus = 'NOT_REQUIRED';
       } else if (remindersSentCount > 0) {
-        const deliveredOrRead = [m24h, m10m].filter((m) => m && ['SENT', 'DELIVERED', 'READ'].includes(m.status));
+        const deliveredOrRead = mPayReminders.filter((m) => ['SENT', 'DELIVERED', 'READ'].includes(m.status));
         if (deliveredOrRead.some((m) => m.status === 'READ')) {
           reminderStatus = 'READ';
         } else if (deliveredOrRead.some((m) => m.status === 'DELIVERED')) {
           reminderStatus = 'DELIVERED';
-        } else if (deliveredOrRead.some((m) => m.status === 'SENT')) {
-          reminderStatus = 'SENT';
         } else {
           reminderStatus = 'SENT';
         }
@@ -1148,10 +1149,12 @@ export const getEventRegistrationsCommunication = async (req, res) => {
         reminderStatus = 'NOT_REQUIRED';
       } else if (isPaymentNotOpen) {
         reminderStatus = 'NOT_OPEN_YET';
-      } else if (isUnder10mCooldown) {
-        reminderStatus = 'COOLDOWN_10M';
       } else if (has10mQueued) {
         reminderStatus = 'QUEUED_10M';
+      } else if (has24hQueued) {
+        reminderStatus = 'QUEUED_24H';
+      } else if (isUnder10mCooldown) {
+        reminderStatus = 'COOLDOWN_10M';
       } else {
         reminderStatus = 'WAITING_10M';
       }
@@ -1160,7 +1163,8 @@ export const getEventRegistrationsCommunication = async (req, res) => {
         ? Math.max(1, Math.ceil((10 * 60 * 1000 - regAgeMs) / 60000))
         : null;
 
-      const nextScheduledAt = m24h?.scheduledFor || reg.paymentReminder?.nextReminderAt || null;
+      const nextQueuedRem = mPayReminders.find((m) => ['QUEUED', 'SENDING'].includes(m.status));
+      const nextScheduledAt = nextQueuedRem?.scheduledFor || m24h?.scheduledFor || reg.paymentReminder?.nextReminderAt || null;
 
       return {
         inquiryId: reg.inquiryId,
@@ -1262,10 +1266,13 @@ export const getEventRegistrationsCommunication = async (req, res) => {
       };
     });
 
-    // Client-side filtering if complex message status filters applied
+    // Post-filters (applied across full candidate set before pagination so filtered pages are accurate)
     let filteredRows = rows;
     if (healthFilter !== 'ALL') {
-      filteredRows = filteredRows.filter((r) => r.health === healthFilter || (healthFilter === 'HEALTHY' && r.health === 'GOOD'));
+      const normalizedHealthFilter = healthFilter === 'IN_PROGRESS' ? 'WAITING' : healthFilter;
+      filteredRows = filteredRows.filter(
+        (r) => r.health === normalizedHealthFilter || (normalizedHealthFilter === 'HEALTHY' && r.health === 'GOOD')
+      );
     }
     if (messageStatusFilter === 'READ') {
       filteredRows = filteredRows.filter((r) => r.totals.read > 0);
@@ -1277,20 +1284,24 @@ export const getEventRegistrationsCommunication = async (req, res) => {
       filteredRows = filteredRows.filter((r) => r.totals.failed > 0);
     }
 
+    const effectiveTotal = hasPostFilters ? filteredRows.length : totalRegistrations;
+    const effectiveTotalPages = Math.ceil(effectiveTotal / limit) || 1;
+    const paginatedRows = hasPostFilters ? filteredRows.slice((page - 1) * limit, page * limit) : filteredRows;
+
     const responsePayload = {
       success: true,
       pagination: {
-        total: totalRegistrations,
+        total: effectiveTotal,
         page,
         limit,
-        totalPages
+        totalPages: effectiveTotalPages
       },
-      rows: filteredRows
+      rows: paginatedRows
     };
 
-    const firstRegId = filteredRows[0]?.inquiryId || '';
-    const lastRegId = filteredRows[filteredRows.length - 1]?.inquiryId || '';
-    const etag = `W/"wreg-${totalRegistrations}-${page}-${limit}-${firstRegId}-${lastRegId}"`;
+    const firstRegId = paginatedRows[0]?.inquiryId || '';
+    const lastRegId = paginatedRows[paginatedRows.length - 1]?.inquiryId || '';
+    const etag = `W/"wreg-${effectiveTotal}-${page}-${limit}-${firstRegId}-${lastRegId}"`;
 
     eventRegsCommCache.set(cacheKey, {
       data: responsePayload,

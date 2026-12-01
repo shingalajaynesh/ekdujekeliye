@@ -465,6 +465,34 @@ async function runEdgeCaseTests() {
     // Event is 2026-09-30. Next calendar day IST 00:00 is 2026-10-01 00:00:00 IST (2026-09-30T18:30:00.000Z)
     assert(midnight.toISOString() === '2026-09-30T18:30:00.000Z', 'Test N: Exact UTC timestamp matches 00:00 IST');
 
+    // =============================================================
+    // TEST O: Legacy REMINDER_24H payment reminder collision does not block 24h Pass Reminder
+    // =============================================================
+    console.log('\n--- Running Test O: 24h Payment vs Pass Reminder key collision ---');
+    const inqO = `${prefix}-O`;
+    const payTimeO = new Date(eventStartAt.getTime() - 72 * 3600 * 1000);
+    const { reg: regO, pass: passO } = await createMockRegistrationAndPass(inqO, payTimeO);
+    await WhatsappMessage.create({
+      messageId: `WA-LEGACY-24H-${Date.now()}`,
+      eventId,
+      registrationId: regO._id,
+      inquiryId: inqO,
+      recipientPhone: '918320594829',
+      templateName: 'edkl_polite_payment_pending_v1',
+      messageType: 'payment_pending',
+      trigger: 'payment_reminder_24h',
+      idempotencyKey: `REMINDER_24H:${eventId}:${regO._id}`,
+      status: 'READ'
+    });
+    const resO = await communicationSchedulerService.scheduleRegistrationLifecycle({
+      registration: regO,
+      event: testEvent,
+      pass: passO,
+      simulatedNow: payTimeO
+    });
+    const passRemO = await WhatsappMessage.findOne({ inquiryId: inqO, messageType: 'reminder' });
+    assert(resO.skipped24hReminder === false && Boolean(passRemO), 'Test O: 24h Pass Reminder still queued despite legacy REMINDER_24H payment reminder key');
+
     console.log('\n================================================================');
     console.log(`TEST RESULTS: ${passed} PASSED, ${failed} FAILED`);
     console.log('================================================================');

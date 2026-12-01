@@ -11,6 +11,7 @@ import { ensureFeedbackToken } from '../../feedback/feedback.controller.js';
 import { formatToDDMMYYYY, parseDateToISO } from '../../../utils/dateFormat.js';
 import { runPaymentReminders } from '../../../jobs/paymentReminders.job.js';
 import { recordAuditLog } from '../../../services/auditLog.service.js';
+import { invalidateEventRegsCommCache } from './communication-dashboard.controller.js';
 
 /**
  * Calculate Local Midnight (00:00 Asia/Kolkata) on the calendar day following the event date
@@ -371,7 +372,12 @@ export const runSchedulerWorker = async (req, res) => {
     } catch (remErr) {
       console.warn('[runSchedulerWorker] Warning running payment reminders:', remErr.message);
     }
-    const summary = await communicationSchedulerService.processScheduledJobs({ simulatedNow, eventId, forceRun: forceRun ?? true });
+    const summary = await communicationSchedulerService.processScheduledJobs({
+      simulatedNow,
+      eventId,
+      batchSize: req.body?.batchSize || 250,
+      forceRun: forceRun ?? true
+    });
     if (summary?.reason === 'CONCURRENCY_LOCK_ACTIVE') {
       return res.json({
         success: true,
@@ -385,6 +391,7 @@ export const runSchedulerWorker = async (req, res) => {
         }
       });
     }
+    invalidateEventRegsCommCache();
     res.json({ success: true, summary });
   } catch (err) {
     res.status(500).json({ error: 'Error running scheduler worker.', details: err.message });
@@ -445,6 +452,7 @@ export const resendMessage = async (req, res) => {
         eventDate: formatToDDMMYYYY(event?.date || reg.programDate) || '',
         eventTime: event?.time || reg.programTime || '8:30 PM',
         venue: event?.venue || 'Sardar Smruti Bhavan, Surat',
+        feeAmount: `₹${reg.payment?.amount || event?.price || 1500}`,
         registrationId: reg.inquiryId,
         inquiryId: reg.inquiryId
       },
@@ -673,6 +681,7 @@ export const retryEventFailedMessages = async (req, res) => {
     communicationSchedulerService.processScheduledJobs({ eventId, batchSize: 100, forceRun: true }).catch((err) => {
       console.warn('[RetryFailedWorker] Background run warning:', err.message);
     });
+    invalidateEventRegsCommCache();
 
     res.json({
       success: true,

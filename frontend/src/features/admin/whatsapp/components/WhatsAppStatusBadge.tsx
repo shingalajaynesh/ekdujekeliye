@@ -58,12 +58,34 @@ export const WhatsAppStatusBadge: React.FC<{ status?: string; reasonIfMissing?: 
   );
 };
 
+const SENT_STATUS_STYLE: Record<string, { badge: string; text: string }> = {
+  READ: {
+    badge: 'bg-sky-50 text-sky-700 border-sky-200',
+    text: 'text-sky-800'
+  },
+  DELIVERED: {
+    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    text: 'text-emerald-800'
+  },
+  SENT: {
+    badge: 'bg-blue-50 text-blue-700 border-blue-200',
+    text: 'text-blue-800'
+  }
+};
+
 export const PaymentReminderCell: React.FC<{ row: RegistrationCommunicationRow }> = ({ row }) => {
   const isPaid = row.paymentStatus === 'PAID';
   const rem = row.messages?.paymentReminder;
   const sentCount = rem?.sentCount ?? (rem?.count || 0);
   const status = (rem?.status || '').toUpperCase();
   const lastError = rem?.lastError;
+  const attempts = rem?.attempts || [];
+  const has24hQueued = attempts.some(
+    (a) => a.trigger === 'payment_reminder_24h' && (a.status === 'QUEUED' || a.status === 'SENDING')
+  );
+  const has24hFailed = attempts.some(
+    (a) => a.trigger === 'payment_reminder_24h' && a.status === 'FAILED'
+  );
 
   if (isPaid) {
     if (sentCount > 0) {
@@ -103,55 +125,53 @@ export const PaymentReminderCell: React.FC<{ row: RegistrationCommunicationRow }
     );
   }
 
-  if (status === 'READ') {
+  const sentStyle = SENT_STATUS_STYLE[status];
+  if (sentStyle) {
+    const detailLabel =
+      sentCount >= 2
+        ? `${sentCount} Sent (10m+24h)`
+        : has24hQueued
+          ? '1 Sent (10m) • 24h Queued'
+          : has24hFailed
+            ? '1 Sent (10m) • 24h Failed'
+            : '1 Sent (10m)';
     return (
       <div className="space-y-0.5">
-        <div className="flex items-center gap-1">
-          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-sky-50 text-sky-700 border border-sky-200">
-            READ
+        <div className="flex items-center gap-1 flex-wrap">
+          <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-extrabold border ${sentStyle.badge}`}>
+            {status}
           </span>
-          <span className="text-[9px] font-bold text-sky-800">
-            {sentCount >= 2 ? '2 Sent (10m+24h)' : '1 Sent (10m)'}
-          </span>
+          <span className={`text-[9px] font-bold ${sentStyle.text}`}>{detailLabel}</span>
         </div>
       </div>
     );
   }
 
-  if (status === 'DELIVERED') {
-    return (
-      <div className="space-y-0.5">
-        <div className="flex items-center gap-1">
-          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">
-            DELIVERED
-          </span>
-          <span className="text-[9px] font-bold text-emerald-800">
-            {sentCount >= 2 ? '2 Sent (10m+24h)' : '1 Sent (10m)'}
-          </span>
-        </div>
-      </div>
-    );
-  }
-
-  if (status === 'SENT') {
-    return (
-      <div className="space-y-0.5">
-        <div className="flex items-center gap-1">
-          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-blue-50 text-blue-700 border border-blue-200">
-            SENT
-          </span>
-          <span className="text-[9px] font-bold text-blue-800">
-            {sentCount >= 2 ? '2 Sent (10m+24h)' : '1 Sent (10m)'}
-          </span>
-        </div>
-      </div>
-    );
-  }
-
-  if (status === 'QUEUED' || status === 'SCHEDULED' || status === 'WAITING' || status === 'PENDING') {
+  if (
+    status === 'QUEUED_10M' ||
+    status === 'QUEUED_24H' ||
+    status === 'QUEUED' ||
+    status === 'SCHEDULED'
+  ) {
     return (
       <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-amber-50 text-amber-800 border border-amber-200">
-        WAITING (10m)
+        {status === 'QUEUED_24H' ? 'QUEUED (24h)' : 'QUEUED (10m)'}
+      </span>
+    );
+  }
+
+  if (status === 'WAITING_10M' || status === 'COOLDOWN_10M' || status === 'WAITING' || status === 'PENDING') {
+    return (
+      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-amber-50 text-amber-800 border border-amber-200">
+        {status === 'COOLDOWN_10M' ? 'COOLDOWN (10m)' : 'WAITING (10m)'}
+      </span>
+    );
+  }
+
+  if (status === 'NOT_OPEN_YET') {
+    return (
+      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-semibold bg-slate-50 text-slate-500 border border-slate-200">
+        PAYMENT NOT OPEN
       </span>
     );
   }

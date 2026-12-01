@@ -110,6 +110,12 @@ export const EventBroadcastModal: React.FC<EventBroadcastModalProps> = ({
                   label: 'edkl_event_pass_reminder_24h_v1',
                   badge: 'REMINDER',
                   sublabel: '24h Digital Pass Reminder'
+                },
+                {
+                  value: 'edkl_polite_payment_pending_v1',
+                  label: 'edkl_polite_payment_pending_v1',
+                  badge: 'PAYMENT',
+                  sublabel: 'Polite Payment Pending Reminder (GU + EN)'
                 }
               ]}
               placeholder="Choose template..."

@@ -233,6 +233,12 @@ async function runDashboardTests() {
     const resFilterFailed = await fetch(`${baseUrl}/api/whatsapp/dashboard/events/${testEventId}/registrations?health=ACTION_NEEDED`, { headers: authHeaders });
     const dataFilterFailed = await resFilterFailed.json();
     assert(dataFilterFailed.rows.length === 1 && dataFilterFailed.rows[0].inquiryId === inqUnpaid, 'Filter by ACTION_NEEDED returns failing row');
+    assert(dataFilterFailed.pagination.total === 1, 'Filtered pagination.total reflects matching ACTION_NEEDED rows (1)');
+
+    const resFilterWaiting = await fetch(`${baseUrl}/api/whatsapp/dashboard/events/${testEventId}/registrations?health=WAITING&limit=1`, { headers: authHeaders });
+    const dataFilterWaiting = await resFilterWaiting.json();
+    assert(resFilterWaiting.status === 200 && dataFilterWaiting.rows.length === 0, 'Filter by WAITING accurately returns 0 rows across all registrations');
+    assert(dataFilterWaiting.pagination.total === 0, 'Filtered pagination.total for WAITING is 0');
 
     // -------------------------------------------------------------
     // TEST 5: Person Communication Timeline API

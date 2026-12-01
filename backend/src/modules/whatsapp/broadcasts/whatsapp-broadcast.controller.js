@@ -9,6 +9,7 @@ import { WhatsappConversation } from '../../../models/WhatsappConversation.js';
 import { sendUtilityTemplate, normalizePhoneNumber, maskPhoneNumber } from '../../../integrations/whatsapp/whatsapp.service.js';
 import { TEMPLATE_REGISTRY } from '../../../integrations/whatsapp/templateRegistry.js';
 import { formatToDDMMYYYY } from '../../../utils/dateFormat.js';
+import { invalidateEventRegsCommCache } from '../lifecycle/communication-dashboard.controller.js';
 
 /**
  * Preview audience counts before launching manual broadcast
@@ -140,6 +141,7 @@ export const createEventBroadcast = async (req, res) => {
           eventDate: formatToDDMMYYYY(event?.date || reg.programDate) || '',
           eventTime: event?.time || reg.programTime || '8:30 PM',
           venue: event?.venue || 'Sardar Smruti Bhavan, Surat',
+          feeAmount: `₹${reg.payment?.amount || event?.price || 1500}`,
           registrationId: reg.inquiryId,
           inquiryId: reg.inquiryId,
           customMessage: customMessage || ''
@@ -148,6 +150,8 @@ export const createEventBroadcast = async (req, res) => {
 
       queuedCount++;
     }
+
+    invalidateEventRegsCommCache();
 
     res.json({
       success: true,

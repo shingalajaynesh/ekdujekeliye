@@ -61,21 +61,46 @@ export const runPaymentReminders = async () => {
     const { Registration: EventReg } = resolveModelsForEvent(event);
     const eventKeys = [event.id, event.slug, event.date].filter(Boolean);
 
-    // 2. Fetch pending unpaid registrations created >= 10 minutes ago for this active event
+    // 2. Fetch all pending unpaid registrations created >= 10 minutes ago for this active event
+    // Sort oldest-first with lean projection and bulk-load existing reminders to prevent .limit(150) starvation
     const pendingSubmissions = await EventReg.find({
       $or: [
         { programId: { $in: eventKeys } },
         ...(event.date ? [{ programDate: event.date }] : [])
       ],
-      status: 'pending',
+      status: { $in: ['pending', 'inquiry'] },
       'payment.status': { $ne: 'captured' },
       isVip: { $ne: true },
       inquiryId: { $not: /IP-/i },
       createdAt: { $lte: tenMinutesAgo },
       isDeleted: { $ne: true }
-    }).limit(150);
+    })
+      .sort({ createdAt: 1 })
+      .select('_id inquiryId husbandName wifeName phoneNumber programId payment createdAt status isVip whatsappOptIn whatsappOptOutAt')
+      .lean();
 
     totalProcessed += pendingSubmissions.length;
+    if (pendingSubmissions.length === 0) continue;
+
+    // Bulk-load existing payment_pending messages for these registrations in one query (zero N+1)
+    const pendingRegIds = pendingSubmissions.map((r) => r._id);
+    const existingReminderMsgs = await WhatsappMessage.find({
+      registrationId: { $in: pendingRegIds },
+      messageType: 'payment_pending'
+    })
+      .select('_id registrationId messageId idempotencyKey trigger status createdAt sentAt lastErrorMessage')
+      .lean();
+
+    const reminderByKey = new Map();
+    const remindersByRegId = new Map();
+    for (const msg of existingReminderMsgs) {
+      if (msg.idempotencyKey) reminderByKey.set(msg.idempotencyKey, msg);
+      if (msg.registrationId) {
+        const regKey = String(msg.registrationId);
+        if (!remindersByRegId.has(regKey)) remindersByRegId.set(regKey, []);
+        remindersByRegId.get(regKey).push(msg);
+      }
+    }
 
     for (const reg of pendingSubmissions) {
       if (!reg.phoneNumber || String(reg.phoneNumber).trim().length < 10) continue;
@@ -107,10 +132,11 @@ export const runPaymentReminders = async () => {
 
       const paymentOpenedAt = event.paymentOpenedAt ? new Date(event.paymentOpenedAt).getTime() : 0;
       const regCreatedAt = new Date(reg.createdAt).getTime();
+      const regReminders = remindersByRegId.get(String(reg._id)) || [];
 
       // Reminder #1: 10-Minute Reminder (For new registrations >= 10m old and event >= 2h away)
       const tenMinKey = `REMINDER_10M:${event.id}:${reg._id}`;
-      const existing10m = await WhatsappMessage.findOne({ idempotencyKey: tenMinKey }).select('_id messageId status createdAt sentAt lastErrorMessage').lean();
+      const existing10m = reminderByKey.get(tenMinKey) || regReminders.find((m) => m.trigger === 'payment_reminder_10m') || null;
 
       // If existing10m was falsely cancelled due to cross-db lookup ('Registration record deleted or missing'), treat as re-eligible
       const wasFalselyCancelled = existing10m && existing10m.status === 'CANCELLED' && existing10m.lastErrorMessage === 'Registration record deleted or missing.';
@@ -162,19 +188,26 @@ export const runPaymentReminders = async () => {
 
       // Reminder #2: 24-Hour Reminder (For unpaid registrations >= 24h old, strictly before event starts)
       if (new Date(reg.createdAt) <= twentyFourHoursAgo) {
+        // Use PAYMENT_REMINDER_24H: so it never collides with paid 24h QR pass REMINDER_24H: key
+        const twentyFourHourKey = `PAYMENT_REMINDER_24H:${event.id}:${reg._id}`;
+        const legacyTwentyFourHourKey = `REMINDER_24H:${event.id}:${reg._id}`;
+        const existing24h =
+          reminderByKey.get(twentyFourHourKey) ||
+          reminderByKey.get(legacyTwentyFourHourKey) ||
+          regReminders.find((m) => m.trigger === 'payment_reminder_24h') ||
+          null;
+
         // Enforce: If 10m reminder failed (e.g. phone not on WhatsApp) or was cancelled, do not send 24h reminder
         if (existing10m && (existing10m.status === 'FAILED' || (existing10m.status === 'CANCELLED' && existing10m.lastErrorMessage !== 'Registration record deleted or missing.'))) {
           // If a 24h reminder was already queued for this failed phone, cancel it
-          const twentyFourHourKey = `REMINDER_24H:${event.id}:${reg._id}`;
-          await WhatsappMessage.updateOne(
-            { idempotencyKey: twentyFourHourKey, status: WHATSAPP_MESSAGE_STATUSES.QUEUED },
-            { $set: { status: WHATSAPP_MESSAGE_STATUSES.CANCELLED, lastErrorMessage: 'Cancelled because initial 10m reminder failed delivery.' } }
-          );
+          if (existing24h && existing24h.status === WHATSAPP_MESSAGE_STATUSES.QUEUED) {
+            await WhatsappMessage.updateOne(
+              { _id: existing24h._id, status: WHATSAPP_MESSAGE_STATUSES.QUEUED },
+              { $set: { status: WHATSAPP_MESSAGE_STATUSES.CANCELLED, lastErrorMessage: 'Cancelled because initial 10m reminder failed delivery.' } }
+            );
+          }
           continue;
         }
-
-        const twentyFourHourKey = `REMINDER_24H:${event.id}:${reg._id}`;
-        const existing24h = await WhatsappMessage.findOne({ idempotencyKey: twentyFourHourKey }).select('_id status lastErrorMessage').lean();
 
         // If existing24h was falsely cancelled due to cross-db lookup ('Registration record deleted or missing'), treat as re-eligible
         const was24hFalselyCancelled = existing24h && existing24h.status === 'CANCELLED' && existing24h.lastErrorMessage === 'Registration record deleted or missing.';
@@ -186,9 +219,10 @@ export const runPaymentReminders = async () => {
               ? new Date(existing10m.sentAt).getTime()
               : (existing10m?.createdAt ? new Date(existing10m.createdAt).getTime() : now);
             const scheduledTime = new Date(Math.max(now, firstReminderTime + 24 * 60 * 60 * 1000));
+            const targetKey = was24hFalselyCancelled && existing24h?.idempotencyKey ? existing24h.idempotencyKey : twentyFourHourKey;
 
             await WhatsappMessage.findOneAndUpdate(
-              { idempotencyKey: twentyFourHourKey },
+              { idempotencyKey: targetKey },
               {
                 $setOnInsert: {
                   messageId: `WA-REM24-${crypto.randomBytes(8).toString('hex')}`
@@ -206,7 +240,7 @@ export const runPaymentReminders = async () => {
                   trigger: 'payment_reminder_24h',
                   executionSource: 'NORMAL',
                   providerMode: env.WHATSAPP_MODE === 'test' ? 'MOCK' : 'META',
-                  idempotencyKey: twentyFourHourKey,
+                  idempotencyKey: targetKey,
                   status: WHATSAPP_MESSAGE_STATUSES.QUEUED,
                   scheduledFor: scheduledTime,
                   lastErrorMessage: null,

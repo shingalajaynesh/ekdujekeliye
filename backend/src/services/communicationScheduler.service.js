@@ -293,7 +293,7 @@ export class CommunicationSchedulerService {
 
     // 2. Milestone: 24h Pass Reminder (Only if > 24h before event and enabled)
     if (event.passReminderEnabled !== false && passReminder24hSendAt > now) {
-      const remIdempotencyKey = `REMINDER_24H:${event.id || event.slug}:${registration._id}`;
+      let remIdempotencyKey = `REMINDER_24H:${event.id || event.slug}:${registration._id}`;
       const existingActiveRem = await WhatsappMessage.findOne({
         inquiryId,
         messageType: 'reminder',
@@ -301,6 +301,15 @@ export class CommunicationSchedulerService {
       }).select('_id').lean();
 
       if (!existingActiveRem) {
+        // Avoid collision with legacy 24h payment reminders that used REMINDER_24H: key
+        const collidingPaymentRem = await WhatsappMessage.findOne({
+          idempotencyKey: remIdempotencyKey,
+          messageType: { $ne: 'reminder' }
+        }).select('_id').lean();
+        if (collidingPaymentRem) {
+          remIdempotencyKey = `PASS_REMINDER_24H:${event.id || event.slug}:${registration._id}`;
+        }
+
         results.passReminder = await WhatsappMessage.findOneAndUpdate(
           { idempotencyKey: remIdempotencyKey },
           {
