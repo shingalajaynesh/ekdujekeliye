@@ -12,7 +12,7 @@ import { invitationCardService } from '../../services/invitationCard.service.js'
 import { sendUtilityTemplate } from '../../integrations/whatsapp/whatsapp.service.js';
 import { communicationSchedulerService } from '../../services/communicationScheduler.service.js';
 import { clearSubmissionsCache } from './registration.controller.js';
-import { resolveModelsForEvent } from '../../db/megaEventDb.js';
+import { resolveModelsForEvent, resolveEventInquiryPrefix } from '../../db/megaEventDb.js';
 import { recordAuditLog } from '../../services/auditLog.service.js';
 
 export const manualInviteeRegistration = async (req, res) => {
@@ -27,10 +27,12 @@ export const manualInviteeRegistration = async (req, res) => {
   }
 
   try {
-    const program = await Event.findOne({
+    const program = await eventService.getEventBySlug(programId) || await Event.findOne({
       $or: [{ id: programId }, { slug: programId }, { date: programId }]
-    });
+    }).lean();
     if (!program) return res.status(404).json({ error: 'Program not found.' });
+
+    const { Registration: RegModel } = resolveModelsForEvent(program);
 
     const progIdentifiers = [program.id, program.slug, program.date].filter(Boolean);
     const eventFilter = {
@@ -41,7 +43,7 @@ export const manualInviteeRegistration = async (req, res) => {
     };
 
     // Duplicate check for VIP / manual invite
-    const existing = await Registration.findOne({
+    const existing = await RegModel.findOne({
       phoneNumber: { $in: [cleanPhone, `91${cleanPhone}`, `+91${cleanPhone}`] },
       ...eventFilter,
       status: { $ne: 'rejected' },
@@ -54,25 +56,18 @@ export const manualInviteeRegistration = async (req, res) => {
       });
     }
 
-    // Generate authoritative VIP Inquiry ID with event-scoped prefix (e.g. EK06-IP-01) for upcoming events
-    const isUpcoming = Boolean(
-      program.sequenceNumber && (
-        (program.date && program.date >= '2026-09-07') ||
-        ['prog-2026-09-07', 'prog-2026-09-11', 'prog-2026-09-19'].includes(program.id)
-      )
-    );
-
-    const seqPad = String(program.sequenceNumber || 1).padStart(2, '0');
-    const counterKey = isUpcoming ? `manualInquiryNumber_${program.id}` : 'manualInquiryNumber';
+    // Generate authoritative VIP Inquiry ID dynamically scoped to event prefix (EK09-IP-01, EK10-IP-01, or EKDL-IP-01 for Mega)
+    const eventPrefix = program.sequenceNumber || program.isMegaEvent ? resolveEventInquiryPrefix(program) : null;
+    const counterKey = program.id ? `manualInquiryNumber_${program.id}` : 'manualInquiryNumber';
 
     let inquiryId = '';
     for (let attempt = 0; attempt < 50; attempt++) {
       const counterVal = await getNextSequence(counterKey);
-      const candidateId = isUpcoming
-        ? `EK${seqPad}-IP-${String(counterVal).padStart(2, '0')}`
+      const candidateId = eventPrefix
+        ? `${eventPrefix}-IP-${String(counterVal).padStart(2, '0')}`
         : `IP-${String(counterVal).padStart(2, '0')}`;
 
-      const exists = await Registration.findOne({ inquiryId: candidateId }).select('_id').lean();
+      const exists = await RegModel.findOne({ inquiryId: candidateId }).select('_id').lean();
       if (!exists) {
         inquiryId = candidateId;
         break;
@@ -81,7 +76,7 @@ export const manualInviteeRegistration = async (req, res) => {
 
     if (!inquiryId) {
       const rand = crypto.randomBytes(2).toString('hex').toUpperCase();
-      inquiryId = isUpcoming ? `EK${seqPad}-IP-${rand}` : `IP-${rand}`;
+      inquiryId = eventPrefix ? `${eventPrefix}-IP-${rand}` : `IP-${rand}`;
     }
 
     let couplePhotoUrl = '/sample_couple.png';
@@ -139,11 +134,13 @@ export const manualInviteeRegistration = async (req, res) => {
 
     let resolvedZone = null;
     const requestedZoneId = zoneId || targetZoneId;
-    if (requestedZoneId && program.zones && Array.isArray(program.zones)) {
-      resolvedZone = program.zones.find(z => z.id === requestedZoneId);
+    const zonesList = [
+      ...(Array.isArray(program.zones) ? program.zones : []),
+      ...(Array.isArray(program.seatingZones) ? program.seatingZones : [])
+    ];
+    if (requestedZoneId && zonesList.length > 0) {
+      resolvedZone = zonesList.find(z => z.id === requestedZoneId);
     }
-
-    const { Registration: RegModel } = resolveModelsForEvent(program);
 
     const sub = new RegModel({
       inquiryId,
@@ -281,12 +278,21 @@ export const submitVipRequest = async (req, res) => {
       });
     }
 
-    // Live count verification from active database records
-    const liveCount = await Registration.countDocuments({
+    // Live count verification from target event database records (plus primary fallback)
+    const { Registration: TargetReg, Event: TargetEvent } = resolveModelsForEvent(vipLink.programId);
+    let liveCount = await TargetReg.countDocuments({
       vipLinkCode: vipLink.code,
       programId: vipLink.programId,
       isDeleted: { $ne: true }
     });
+    if (TargetReg !== Registration) {
+      const primCount = await Registration.countDocuments({
+        vipLinkCode: vipLink.code,
+        programId: vipLink.programId,
+        isDeleted: { $ne: true }
+      });
+      liveCount = Math.max(liveCount, primCount);
+    }
 
     if (vipLink.maxSeats > 0 && liveCount >= vipLink.maxSeats) {
       vipLink.status = 'HOUSEFULL';
@@ -301,16 +307,24 @@ export const submitVipRequest = async (req, res) => {
 
     // 2. Resolve Target Event strictly bound to this VIP link
     const targetProgramId = vipLink.programId || programId;
-    let program = await eventService.getEventBySlug(targetProgramId) || await Event.findOne({
-      $or: [{ id: targetProgramId }, { slug: targetProgramId }]
-    }).lean();
+    let program = await eventService.getEventBySlug(targetProgramId);
+    if (!program && TargetEvent) {
+      program = await TargetEvent.findOne({ $or: [{ id: targetProgramId }, { slug: targetProgramId }] }).lean();
+    }
+    if (!program) {
+      program = await Event.findOne({
+        $or: [{ id: targetProgramId }, { slug: targetProgramId }]
+      }).lean();
+    }
 
     if (!program) {
       return res.status(400).json({ error: 'Event slot for this VIP invitation was not found.' });
     }
 
+    const { Registration: RegModel } = resolveModelsForEvent(program);
+
     // 3. Prevent duplicate active registrations for this phone number and event
-    const existing = await Registration.findOne({
+    const existing = await RegModel.findOne({
       phoneNumber: { $in: [cleanPhone, `91${cleanPhone}`, `+91${cleanPhone}`] },
       $or: [
         { programId: { $in: [program.id, program.slug, program.date].filter(Boolean) } },
@@ -326,25 +340,18 @@ export const submitVipRequest = async (req, res) => {
       });
     }
 
-    // 4. Generate unique VIP inquiry ID
-    const isUpcoming = Boolean(
-      program.sequenceNumber && (
-        (program.date && program.date >= '2026-09-07') ||
-        ['prog-2026-09-07', 'prog-2026-09-11', 'prog-2026-09-19'].includes(program.id)
-      )
-    );
-
-    const seqPad = String(program.sequenceNumber || 1).padStart(2, '0');
-    const counterKey = isUpcoming ? `manualInquiryNumber_${program.id}` : 'manualInquiryNumber';
+    // 4. Generate unique event-scoped VIP inquiry ID (EK09-IP-01, EK10-IP-01, or EKDL-IP-01)
+    const eventPrefix = program.sequenceNumber || program.isMegaEvent ? resolveEventInquiryPrefix(program) : null;
+    const counterKey = program.id ? `manualInquiryNumber_${program.id}` : 'manualInquiryNumber';
 
     let inquiryId = '';
     for (let attempt = 0; attempt < 50; attempt++) {
       const counterVal = await getNextSequence(counterKey);
-      const candidateId = isUpcoming
-        ? `EK${seqPad}-IP-${String(counterVal).padStart(2, '0')}`
+      const candidateId = eventPrefix
+        ? `${eventPrefix}-IP-${String(counterVal).padStart(2, '0')}`
         : `IP-${String(counterVal).padStart(2, '0')}`;
 
-      const exists = await Registration.findOne({ inquiryId: candidateId }).select('_id').lean();
+      const exists = await RegModel.findOne({ inquiryId: candidateId }).select('_id').lean();
       if (!exists) {
         inquiryId = candidateId;
         break;
@@ -353,7 +360,7 @@ export const submitVipRequest = async (req, res) => {
 
     if (!inquiryId) {
       const rand = crypto.randomBytes(2).toString('hex').toUpperCase();
-      inquiryId = isUpcoming ? `EK${seqPad}-IP-${rand}` : `IP-${rand}`;
+      inquiryId = eventPrefix ? `${eventPrefix}-IP-${rand}` : `IP-${rand}`;
     }
 
     const cleanSurname = (surname || '').trim();
@@ -406,8 +413,12 @@ export const submitVipRequest = async (req, res) => {
 
     // Resolve assigned zone from VIP link if bound to a specific tier
     let assignedZone = null;
-    if (vipLink.targetZoneId && program?.zones && Array.isArray(program.zones)) {
-      assignedZone = program.zones.find((z) => z.id === vipLink.targetZoneId);
+    const programZones = [
+      ...(Array.isArray(program?.zones) ? program.zones : []),
+      ...(Array.isArray(program?.seatingZones) ? program.seatingZones : [])
+    ];
+    if (vipLink.targetZoneId && programZones.length > 0) {
+      assignedZone = programZones.find((z) => z.id === vipLink.targetZoneId);
       if (assignedZone && assignedZone.capacity > 0) {
         const cleanZoneName = (assignedZone.name || '').replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
         const { Registration: RegModelCheck } = resolveModelsForEvent(program);
@@ -440,8 +451,6 @@ export const submitVipRequest = async (req, res) => {
         }
       }
     }
-
-    const { Registration: RegModel } = resolveModelsForEvent(program);
 
     // 6. Create Registration Document with status: 'pending' (Awaiting Admin Approval)
     const reg = new RegModel({

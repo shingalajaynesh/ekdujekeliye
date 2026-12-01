@@ -202,7 +202,7 @@ function FreePassContent() {
 
           <div className="flex items-center gap-2">
             <span className="text-xs font-extrabold text-stone-600">
-              સુરત ગ્રાન્ડ સેમિનાર
+              {linkInfo?.city ? `${linkInfo.city} સેમિનાર` : 'સત્તાવાર કપલ સેમિનાર'}
             </span>
           </div>
         </div>

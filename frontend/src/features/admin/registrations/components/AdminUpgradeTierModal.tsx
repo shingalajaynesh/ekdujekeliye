@@ -630,7 +630,7 @@ export const AdminUpgradeTierModal: React.FC<AdminUpgradeTierModalProps> = ({
                           </span>
                           <span className="text-indigo-400 font-bold">➔</span>
                           <span className="px-1.5 py-0.5 rounded font-mono font-extrabold text-[10px] bg-indigo-600 text-white shadow-2xs">
-                            EKDL-{selectedTier.tierCode}-XXXX
+                            {(submission.inquiryId || '').split('-')[0] || 'EKDL'}-{selectedTier.tierCode}-XXXX
                           </span>
                         </div>
                         <p className="text-[10px] text-indigo-800">

@@ -128,6 +128,8 @@ export const AdminQuickActionSheet: React.FC<AdminQuickActionSheetProps> = ({
   const hasWhatsAppInbox = isSuperAdmin || hasFeature('whatsapp_inbox');
   const hasWhatsAppStatus = isSuperAdmin || hasFeature('whatsapp');
   const hasScanner = isSuperAdmin || hasFeature('scanner');
+  const hasFreeSeats = isSuperAdmin || hasFeature('free_seats');
+  const hasVvipGuests = !isSuperAdmin && hasFeature('vvip_guests');
   const hasSettings = isSuperAdmin || hasFeature('settings');
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [showEventPicker, setShowEventPicker] = useState(false);
@@ -442,6 +444,56 @@ export const AdminQuickActionSheet: React.FC<AdminQuickActionSheetProps> = ({
                   </p>
                   <span className="text-[10px] font-medium text-stone-500 block truncate">
                     Orders, slips &amp; Razorpay
+                  </span>
+                </div>
+              </button>
+            )}
+
+            {/* Free Seats Links */}
+            {hasFreeSeats && (
+              <button
+                type="button"
+                onClick={() => handleNavigate('free_seats')}
+                className={`p-3 rounded-2xl border text-left transition-all active:scale-[0.98] cursor-pointer flex items-start gap-2.5 ${
+                  activeSection === 'free_seats'
+                    ? 'bg-stone-100 border-stone-800 ring-1 ring-stone-800'
+                    : 'bg-white border-stone-200 hover:border-stone-400 shadow-2xs'
+                }`}
+              >
+                <div className="w-8 h-8 rounded-xl bg-stone-100 border border-stone-200 text-stone-800 flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <EventTicketIcon className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-extrabold text-stone-900 truncate">
+                    Free Seats Links
+                  </p>
+                  <span className="text-[10px] font-medium text-stone-500 block truncate">
+                    Manage guest links &amp; couples
+                  </span>
+                </div>
+              </button>
+            )}
+
+            {/* Special VVIP Guests (when enabled separately from Free Seats) */}
+            {!hasFreeSeats && hasVvipGuests && (
+              <button
+                type="button"
+                onClick={() => handleNavigate('vvip_guests')}
+                className={`p-3 rounded-2xl border text-left transition-all active:scale-[0.98] cursor-pointer flex items-start gap-2.5 ${
+                  activeSection === 'vvip_guests'
+                    ? 'bg-stone-100 border-stone-800 ring-1 ring-stone-800'
+                    : 'bg-white border-stone-200 hover:border-stone-400 shadow-2xs'
+                }`}
+              >
+                <div className="w-8 h-8 rounded-xl bg-stone-100 border border-stone-200 text-stone-800 flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <VipRibbonIcon className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-extrabold text-stone-900 truncate">
+                    VVIP Guests
+                  </p>
+                  <span className="text-[10px] font-medium text-stone-500 block truncate">
+                    Special VVIP 50 links
                   </span>
                 </div>
               </button>

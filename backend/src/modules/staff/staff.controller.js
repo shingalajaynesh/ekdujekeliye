@@ -3,7 +3,7 @@ import { Event } from '../../models/Event.js';
 import { Registration } from '../../models/Registration.js';
 import { ScanRecord } from '../../models/ScanRecord.js';
 import { env } from '../../config/env.js';
-import { getOct25Database } from '../../db/megaEventDb.js';
+import { getOct25Database, resolveEventInquiryPrefix } from '../../db/megaEventDb.js';
 import { invalidateLiveAttendanceStatsCache } from '../scanner/scanner.controller.js';
 import { clearSubmissionsCache } from '../registrations/admin-registration.controller.js';
 import { createStaffSessionToken, isEventAllowedForUser } from '../../middleware/auth.js';
@@ -560,8 +560,9 @@ export const staffVipIssue = async (req, res) => {
       });
     }
 
-    // Generate VIP token
-    const vipInquiryId = `EKDL-VIP-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    // Generate event-scoped VIP token
+    const eventPrefix = resolveEventInquiryPrefix(event);
+    const vipInquiryId = `${eventPrefix}-VIP-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
 
     const newVip = new RegModel({
       inquiryId: vipInquiryId,

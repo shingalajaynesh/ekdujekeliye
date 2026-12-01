@@ -94,7 +94,7 @@ export const AddRegistrationModal: React.FC<AddRegistrationModalProps> = ({
   const [wifeEmail, setWifeEmail] = useState('');
   const [anniversaryDate, setAnniversaryDate] = useState('');
   const [paymentStatus, setPaymentStatus] = useState<'pending' | 'captured'>('pending');
-  const [paymentAmount, setPaymentAmount] = useState<number>(999);
+  const [paymentAmount, setPaymentAmount] = useState<number>(() => availableTiers[0]?.price ?? selectedProgram?.price ?? 1500);
   const [couplePhoto, setCouplePhoto] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
 
@@ -225,11 +225,11 @@ export const AddRegistrationModal: React.FC<AddRegistrationModalProps> = ({
     const customerName = `${sub?.husbandName || husbandName} & ${sub?.wifeName || wifeName}`.trim() || 'કપલ';
     const currentProgram = programs.find((p) => p.id === programId || p.slug === programId || p.date === sub?.programDate);
     const eventName = currentProgram?.name || sub?.programName || 'એક દુજે કે લિયે સેમિનાર';
-    const eventDate = sub?.programDate ? formatToDDMMYYYY(sub.programDate) : (currentProgram?.date ? formatToDDMMYYYY(currentProgram.date) : '25-10-2026');
+    const eventDate = sub?.programDate ? formatToDDMMYYYY(sub.programDate) : (currentProgram?.date ? formatToDDMMYYYY(currentProgram.date) : 'TBD');
     const eventTime = sub?.programTime || currentProgram?.time || '8:30 PM';
-    const venue = currentProgram?.venue || sub?.zoneName ? `${sub?.zoneName || currentProgram?.venue}, Surat` : 'Surat';
+    const venue = currentProgram?.venue || (sub?.zoneName ? `${sub.zoneName}${currentProgram?.city ? `, ${currentProgram.city}` : ''}` : currentProgram?.city || '');
     const feeAmount = selectedZoneId === 'customer-choice'
-      ? (availableTiers.map((t) => `${t.name}: ₹${t.price.toLocaleString('en-IN')}`).join(' / ') || 'વૉર્મ હગ: ₹1,500 / પ્યોર લવ: ₹3,000')
+      ? (availableTiers.map((t) => `${t.name}: ₹${t.price.toLocaleString('en-IN')}`).join(' / ') || 'Standard Pass')
       : `₹${paymentAmount !== undefined ? paymentAmount : (sub?.payment?.amount || 1500)}`;
 
     const text = isPaid

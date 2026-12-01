@@ -27,6 +27,7 @@ export interface SubmissionData {
     id?: string;
     slug?: string;
     name?: string;
+    isMegaEvent?: boolean;
     date?: string;
     time?: string;
     city?: string;

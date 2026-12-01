@@ -20,7 +20,7 @@ import { transferNotificationService } from '../../services/transferNotification
 import { communicationSchedulerService } from '../../services/communicationScheduler.service.js';
 import { mediaService } from '../media/media.service.js';
 import { warmRegistrationMediaCache, invalidateRegistrationMediaCache } from '../media/media.controller.js';
-import { resolveModelsForEvent, getOct25Database } from '../../db/megaEventDb.js';
+import { resolveModelsForEvent, getOct25Database, resolveEventInquiryPrefix } from '../../db/megaEventDb.js';
 import { sendUtilityTemplate } from '../../integrations/whatsapp/whatsapp.service.js';
 import { formatToDDMMYYYY } from '../../utils/dateFormat.js';
 import { paymentService } from '../payments/payment.service.js';
@@ -691,6 +691,7 @@ export const adminCreateRegistration = async (req, res) => {
       return (name || '').replace(/\s*\([^)]*\)/g, '').trim() || name;
     };
 
+    const eventPrefix = resolveEventInquiryPrefix(program);
     let inquiryId = '';
     if (program.isMegaEvent || program.hasZones || selectedZone) {
       const resolveTierPrefix = () => {
@@ -713,7 +714,7 @@ export const adminCreateRegistration = async (req, res) => {
 
       for (let attempt = 0; attempt < 50; attempt++) {
         const counterVal = await getNextSequence(counterKey);
-        const candidateId = `EKDL-${tierCode}-${String(counterVal).padStart(padLength, '0')}`;
+        const candidateId = `${eventPrefix}-${tierCode}-${String(counterVal).padStart(padLength, '0')}`;
         const exists = await RegModel.findOne({ inquiryId: candidateId }).select('_id').lean();
         if (!exists) {
           inquiryId = candidateId;
@@ -721,13 +722,12 @@ export const adminCreateRegistration = async (req, res) => {
         }
       }
     } else {
-      const seqPad = String(program.sequenceNumber || 1).padStart(2, '0');
       const counterKey = program.sequenceNumber ? `inquiryNumber_${program.id}` : 'inquiryNumber';
 
       for (let attempt = 0; attempt < 50; attempt++) {
         const counterVal = await getNextSequence(counterKey);
         const candidateId = program.sequenceNumber
-          ? `EK${seqPad}-${String(counterVal).padStart(2, '0')}`
+          ? `${eventPrefix}-${String(counterVal).padStart(2, '0')}`
           : `CPL-${counterVal}`;
 
         const exists = await RegModel.findOne({ inquiryId: candidateId }).select('_id').lean();
@@ -740,7 +740,7 @@ export const adminCreateRegistration = async (req, res) => {
 
     if (!inquiryId) {
       const rand = crypto.randomBytes(3).toString('hex').toUpperCase();
-      inquiryId = `EKDL-${rand}`;
+      inquiryId = `${eventPrefix}-${rand}`;
     }
 
     let couplePhotoUrl = '/sample_couple.png';

@@ -261,7 +261,7 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
       )}
       {hasFeature('free_seats') && visitedSections.has('free_seats') && (
         <div className={activeSection === 'free_seats' ? 'block' : 'hidden'}>
-          <FreeSeatsPage readOnly={role !== 'superadmin'} />
+          <FreeSeatsPage />
         </div>
       )}
       {hasFeature('book_orders') && visitedSections.has('book_orders') && (
@@ -281,7 +281,7 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
       )}
       {hasFeature('vvip_guests') && visitedSections.has('vvip_guests') && (
         <div className={activeSection === 'vvip_guests' ? 'block' : 'hidden'}>
-          <FreeSeatsPage initialTab="VVIP_GUEST" readOnly={role !== 'superadmin'} />
+          <FreeSeatsPage initialTab="VVIP_GUEST" />
         </div>
       )}
       {hasFeature('tracking_links') && visitedSections.has('tracking_links') && (
@@ -347,6 +347,18 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
       {hasFeature('settings') && visitedSections.has('settings') && (
         <div className={activeSection === 'settings' ? 'block' : 'hidden'}>
           <SettingsPage />
+        </div>
+      )}
+
+      {/* Fallback when active section (or all modules) is turned OFF */}
+      {!hasFeature(activeSection) && (
+        <div className="bg-white border border-stone-200 rounded-2xl p-8 text-center space-y-2 max-w-lg mx-auto my-8 shadow-xs">
+          <p className="text-sm font-extrabold text-stone-900">
+            This feature is currently disabled
+          </p>
+          <p className="text-xs text-stone-500">
+            Super Administrator has turned this module OFF for your account. Contact Administrator to request access.
+          </p>
         </div>
       )}
 

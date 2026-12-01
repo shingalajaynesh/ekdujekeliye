@@ -564,16 +564,18 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
                 )}
               </button>
 
-              <button
-                type="button"
-                onClick={() => setActiveSection('registrations')}
-                className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl font-extrabold text-xs shadow-xs transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap ${roleAccentBtn}`}
-              >
-                <span>Manage Registrations</span>
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-                </svg>
-              </button>
+              {canViewRegistrations && (
+                <button
+                  type="button"
+                  onClick={() => setActiveSection('registrations')}
+                  className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl font-extrabold text-xs shadow-xs transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap ${roleAccentBtn}`}
+                >
+                  <span>Manage Registrations</span>
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                  </svg>
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -1729,13 +1731,15 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
                         </svg>
                       </a>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => handleInspectSubmission(sub.inquiryId)}
-                      className={`min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer inline-flex items-center justify-center gap-1 ${roleAccentPill} border`}
-                    >
-                      Inspect →
-                    </button>
+                    {canViewRegistrations && (
+                      <button
+                        type="button"
+                        onClick={() => handleInspectSubmission(sub.inquiryId)}
+                        className={`min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer inline-flex items-center justify-center gap-1 ${roleAccentPill} border`}
+                      >
+                        Inspect →
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -1830,13 +1834,15 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
                               </svg>
                             </a>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => handleInspectSubmission(sub.inquiryId)}
-                            className={`text-[11px] font-extrabold hover:underline cursor-pointer whitespace-nowrap ${roleAccentText}`}
-                          >
-                            Inspect →
-                          </button>
+                          {canViewRegistrations && (
+                            <button
+                              type="button"
+                              onClick={() => handleInspectSubmission(sub.inquiryId)}
+                              className={`text-[11px] font-extrabold hover:underline cursor-pointer whitespace-nowrap ${roleAccentText}`}
+                            >
+                              Inspect →
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

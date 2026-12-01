@@ -1,6 +1,6 @@
 import express from 'express';
 import multer from 'multer';
-import { requireAuth, requireSuperAuth, requireFeature } from '../../middleware/auth.js';
+import { requireAuth, requireFeature, requireAnyFeature } from '../../middleware/auth.js';
 import {
   getAdminFreeSeatLinks,
   createFreeSeatLink,
@@ -31,13 +31,13 @@ freeSeatPublicRouter.post('/submit', upload.fields([
 
 // ============================================================================
 // Admin Endpoints:
-// - Read-only access: Event Admins (Vidura) with 'free_seats' toggle or Super Admin (Krishna)
-// - Mutation endpoints (Create/Update/Delete): Strictly Super Admin only
+// - Full CRUD access for Super Admin (Krishna), Vidura (EVENT_ADMIN), or Karna (STAFF)
+//   when 'free_seats' / 'vvip_guests' is turned ON; completely blocked (403) when OFF.
 // ============================================================================
-freeSeatAdminRouter.get('/', requireAuth, requireFeature('free_seats'), getAdminFreeSeatLinks);
-freeSeatAdminRouter.get('/:id/registrations', requireAuth, requireFeature('free_seats'), getFreeSeatLinkRegistrations);
+freeSeatAdminRouter.get('/', requireAuth, requireAnyFeature(['free_seats', 'vvip_guests']), getAdminFreeSeatLinks);
+freeSeatAdminRouter.get('/:id/registrations', requireAuth, requireAnyFeature(['free_seats', 'vvip_guests']), getFreeSeatLinkRegistrations);
 
-freeSeatAdminRouter.post('/', requireSuperAuth, createFreeSeatLink);
-freeSeatAdminRouter.post('/batch-vvip', requireSuperAuth, createBatchVvipLinks);
-freeSeatAdminRouter.put('/:id', requireSuperAuth, updateFreeSeatLink);
-freeSeatAdminRouter.delete('/:id', requireSuperAuth, deleteFreeSeatLink);
+freeSeatAdminRouter.post('/', requireAuth, requireAnyFeature(['free_seats', 'vvip_guests']), createFreeSeatLink);
+freeSeatAdminRouter.post('/batch-vvip', requireAuth, requireFeature('vvip_guests'), createBatchVvipLinks);
+freeSeatAdminRouter.put('/:id', requireAuth, requireAnyFeature(['free_seats', 'vvip_guests']), updateFreeSeatLink);
+freeSeatAdminRouter.delete('/:id', requireAuth, requireAnyFeature(['free_seats', 'vvip_guests']), deleteFreeSeatLink);

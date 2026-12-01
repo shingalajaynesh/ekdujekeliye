@@ -65,7 +65,8 @@ const getDirectWhatsAppUrl = (phone?: string): string => {
 };
 
 export const Team100Page: React.FC = () => {
-  const { programs, selectedProgramId: globalProgramId, setActiveSection, role, currentUser } = useAdmin();
+  const { programs, selectedProgramId: globalProgramId, setActiveSection, role, currentUser, hasFeature } = useAdmin();
+  const canViewRegistrations = role === 'superadmin' || hasFeature('registrations');
 
   const isSuperAdmin = useMemo(() => {
     if (role === 'superadmin') return true;
@@ -382,6 +383,7 @@ export const Team100Page: React.FC = () => {
 
   // Jump to Registrations Page pre-filtered for this Ambassador
   const handleOpenInRegistrations = (member: Team100Member) => {
+    if (!canViewRegistrations) return;
     if (typeof window !== 'undefined') {
       sessionStorage.setItem('edkl_admin_reg_search', member.referralCode);
       sessionStorage.setItem('edkl_admin_reg_entry_type', 'team100');
@@ -1413,15 +1415,17 @@ export const Team100Page: React.FC = () => {
                 )}
               </div>
 
-              <button
-                type="button"
-                onClick={() => handleOpenInRegistrations(selectedMemberForCouples)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer ml-auto"
-                title="Filter and manage these couples directly in the Registrations tab"
-              >
-                <span>Open in Registrations Tab</span>
-                <ExternalLinkIcon className="w-3.5 h-3.5" />
-              </button>
+              {canViewRegistrations && (
+                <button
+                  type="button"
+                  onClick={() => handleOpenInRegistrations(selectedMemberForCouples)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer ml-auto"
+                  title="Filter and manage these couples directly in the Registrations tab"
+                >
+                  <span>Open in Registrations Tab</span>
+                  <ExternalLinkIcon className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
 
             {/* In-Modal Search Toolbar */}

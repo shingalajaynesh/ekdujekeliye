@@ -102,56 +102,75 @@ test('Free Seats Vidura Read-Only & Access Control Verification', async (t) => {
     assert.ok(Array.isArray(data.links));
   });
 
-  await t.test('3. Staff without free_seats is denied access (403)', async () => {
-    const res = await fetch(`${baseUrl}/api/admin/free-seats?programId=prog-25oct-mega-seminar-2026`, {
+  await t.test('3. Staff without free_seats is denied read & write access (403)', async () => {
+    const getRes = await fetch(`${baseUrl}/api/admin/free-seats?programId=prog-25oct-mega-seminar-2026`, {
       headers: { Authorization: `Bearer ${staffToken}` }
     });
-    assert.equal(res.status, 403);
+    assert.equal(getRes.status, 403);
+
+    const postRes = await fetch(`${baseUrl}/api/admin/free-seats`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${staffToken}` },
+      body: JSON.stringify({ name: 'Staff Denied', code: 'staff-denied-test', programId: 'prog-25oct-mega-seminar-2026', maxSeats: 5 })
+    });
+    assert.equal(postRes.status, 403);
+
+    const putRes = await fetch(`${baseUrl}/api/admin/free-seats/650000000000000000000001`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${staffToken}` },
+      body: JSON.stringify({ name: 'Denied' })
+    });
+    assert.equal(putRes.status, 403);
+
+    const delRes = await fetch(`${baseUrl}/api/admin/free-seats/650000000000000000000001`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${staffToken}` }
+    });
+    assert.equal(delRes.status, 403);
   });
 
-  await t.test('4. Vidura cannot create free seat link (403 Forbidden)', async () => {
-    const res = await fetch(`${baseUrl}/api/admin/free-seats`, {
+  await t.test('4. Vidura with free_seats: true can create, update, and delete free seat link in assigned event', async () => {
+    const uniqueCode = `vidura-crud-${Date.now()}`;
+    const createRes = await fetch(`${baseUrl}/api/admin/free-seats`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${viduraToken}`
       },
       body: JSON.stringify({
-        name: 'Malicious Link',
-        code: 'malicious',
+        name: 'Vidura Editable Link',
+        code: uniqueCode,
         programId: 'prog-25oct-mega-seminar-2026',
         maxSeats: 10
       })
     });
-    assert.equal(res.status, 403);
-  });
+    const created = await createRes.json();
+    assert.equal(createRes.status, 201);
+    assert.equal(created.success, true);
 
-  await t.test('5. Vidura cannot update free seat link (403 Forbidden)', async () => {
-    const res = await fetch(`${baseUrl}/api/admin/free-seats/650000000000000000000001`, {
+    const updateRes = await fetch(`${baseUrl}/api/admin/free-seats/${created.link._id}`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${viduraToken}`
       },
       body: JSON.stringify({
-        name: 'Hacked Name',
+        name: 'Vidura Updated Link',
         status: 'CLOSED'
       })
     });
-    assert.equal(res.status, 403);
-  });
+    assert.equal(updateRes.status, 200);
 
-  await t.test('6. Vidura cannot delete free seat link (403 Forbidden)', async () => {
-    const res = await fetch(`${baseUrl}/api/admin/free-seats/650000000000000000000001`, {
+    const deleteRes = await fetch(`${baseUrl}/api/admin/free-seats/${created.link._id}`, {
       method: 'DELETE',
       headers: {
         Authorization: `Bearer ${viduraToken}`
       }
     });
-    assert.equal(res.status, 403);
+    assert.equal(deleteRes.status, 200);
   });
 
-  await t.test('7. Vidura cannot batch create VVIP links (403 Forbidden)', async () => {
+  await t.test('5. Vidura without vvip_guests cannot batch create VVIP links (403 Forbidden)', async () => {
     const res = await fetch(`${baseUrl}/api/admin/free-seats/batch-vvip`, {
       method: 'POST',
       headers: {

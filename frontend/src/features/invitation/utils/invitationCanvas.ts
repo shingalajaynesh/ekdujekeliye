@@ -3,16 +3,30 @@ import { formatToDDMMYYYY } from '@/utils/dateFormat';
 import { API_BASE_URL } from '../../../config';
 import { loadCorsSafeImageForCanvas } from '../../../utils/canvasMediaDownload';
 
+function isOct25Invitation(sub: SubmissionData, templateHint = ''): boolean {
+  const isExplicitOtherEvent = Boolean(
+    sub.program?.id &&
+    sub.program.id !== 'prog-25oct-mega-seminar-2026' &&
+    !sub.program.isMegaEvent &&
+    !(sub.program.name && /25 October|World Record/i.test(sub.program.name))
+  );
+  if (isExplicitOtherEvent) return false;
+  return Boolean(
+    sub.program?.id === 'prog-25oct-mega-seminar-2026' ||
+    sub.programId === 'prog-25oct-mega-seminar-2026' ||
+    sub.program?.isMegaEvent ||
+    (sub.program?.name && /25 October|World Record/i.test(sub.program.name)) ||
+    sub.inquiryId?.startsWith('EKDL-') ||
+    templateHint.includes('25oct')
+  );
+}
+
 /**
  * Draw Gold CPL Number on Card Canvas
  */
 export const drawTextDetails = (ctx: CanvasRenderingContext2D, sub: SubmissionData) => {
   ctx.save();
-  const is25Oct =
-    sub.program?.id === 'prog-25oct-mega-seminar-2026' ||
-    sub.programId === 'prog-25oct-mega-seminar-2026' ||
-    (sub.program?.name && /25 October|World Record/i.test(sub.program.name)) ||
-    sub.inquiryId?.startsWith('EKDL-');
+  const is25Oct = isOct25Invitation(sub);
 
   const hX = is25Oct ? 68 : (sub.program?.heartX ?? sub.heartX ?? 135);
   const hY = is25Oct ? 83 : (sub.program?.heartY ?? sub.heartY ?? 91);
@@ -221,12 +235,7 @@ export function resolveTemplateUrl(sub: SubmissionData): string {
     sub.cardTemplate ||
     '';
 
-  const is25OctEvent =
-    sub.program?.id === 'prog-25oct-mega-seminar-2026' ||
-    sub.programId === 'prog-25oct-mega-seminar-2026' ||
-    (sub.program?.name && /25 October|World Record/i.test(sub.program.name)) ||
-    sub.inquiryId?.startsWith('EKDL-') ||
-    rawTemplate.includes('25oct');
+  const is25OctEvent = isOct25Invitation(sub, rawTemplate);
 
   if (is25OctEvent) {
     if (rawTemplate && rawTemplate.startsWith('http') && !rawTemplate.includes('card_template.png')) {
@@ -305,10 +314,7 @@ export function drawInvitationFrameSync(
   }
 
   const { templateImg, coupleImg, templateImgSrc } = assets;
-  const is25Oct =
-    templateImgSrc.includes('25oct') ||
-    sub.program?.id === 'prog-25oct-mega-seminar-2026' ||
-    sub.inquiryId?.startsWith('EKDL-');
+  const is25Oct = isOct25Invitation(sub, templateImgSrc);
 
   const hX = is25Oct ? 68 : (sub.program?.heartX ?? sub.heartX ?? 135);
   const hY = is25Oct ? 83 : (sub.program?.heartY ?? sub.heartY ?? 91);

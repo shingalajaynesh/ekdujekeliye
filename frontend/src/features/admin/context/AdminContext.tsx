@@ -250,8 +250,8 @@ export const AdminProvider = ({
       if (globalFeatureFlags && globalFeatureFlags[featureKey] === false) return false;
 
       const effective = currentUser?.effectiveFeatures || currentUser?.features || null;
-      if (effective && typeof effective[featureKey] === 'boolean') {
-        return effective[featureKey];
+      if (effective) {
+        return effective[featureKey] === true;
       }
 
       // Safe defaults while /api/auth/me hydrates
@@ -267,7 +267,6 @@ export const AdminProvider = ({
           'book_orders',
           'team100',
           'event_cards',
-          'free_seats',
           'export_data',
           'send_pass',
           'registrations_edit',

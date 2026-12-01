@@ -11,7 +11,7 @@ import { qrPassService } from '../passes/qrPass.service.js';
 import { sendUtilityTemplate } from '../../integrations/whatsapp/whatsapp.service.js';
 import { communicationSchedulerService } from '../../services/communicationScheduler.service.js';
 import { formatToDDMMYYYY } from '../../utils/dateFormat.js';
-import { getOct25Database, resolveModelsForEvent } from '../../db/megaEventDb.js';
+import { getOct25Database, resolveModelsForEvent, resolveEventInquiryPrefix } from '../../db/megaEventDb.js';
 import { Pass } from '../../models/Pass.js';
 import { BookOrder } from '../../models/BookOrder.js';
 import { getNextSequence } from '../../models/Counter.js';
@@ -1394,13 +1394,14 @@ export class PaymentService {
       return oldInquiryId;
     }
 
+    const eventPrefix = resolveEventInquiryPrefix(event);
     const counterKey = `inquiryNumber_${event.id}_${targetTierCode}`;
     const padLength = targetZone.capacity && targetZone.capacity >= 1000 ? 4 : 3;
 
     let newInquiryId = null;
     for (let attempt = 0; attempt < 50; attempt++) {
       const counterVal = await getNextSequence(counterKey);
-      const candidateId = `EKDL-${targetTierCode}-${String(counterVal).padStart(padLength, '0')}`;
+      const candidateId = `${eventPrefix}-${targetTierCode}-${String(counterVal).padStart(padLength, '0')}`;
       const exists = await RegModel.findOne({ inquiryId: candidateId }).select('_id').lean();
       if (!exists) {
         newInquiryId = candidateId;

@@ -16,7 +16,8 @@ import { VipLinkModal } from './components/VipLinkModal';
 import { ManualVipPassModal } from './components/ManualVipPassModal';
 
 export const VipPassesPage = () => {
-  const { hasFeature } = useAdmin();
+  const { hasFeature, role } = useAdmin();
+  const canManageVipLinks = role !== 'staff';
   const canExportData = hasFeature('export_data');
   const canApproveVip = hasFeature('registrations_approve');
   const canEditVip = hasFeature('registrations_edit');
@@ -157,6 +158,7 @@ export const VipPassesPage = () => {
         onToggleStatus={handleToggleLinkStatus}
         onDeleteLink={handleDeleteLink}
         onCopyLink={handleCopySpecificLink}
+        canManageLinks={canManageVipLinks}
       />
 
       {/* Search & Filter Toolbar */}

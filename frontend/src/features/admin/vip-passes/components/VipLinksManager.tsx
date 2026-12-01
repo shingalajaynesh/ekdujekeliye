@@ -26,6 +26,7 @@ interface VipLinksManagerProps {
   onToggleStatus: (link: VipLinkItem) => void;
   onDeleteLink: (link: VipLinkItem) => void;
   onCopyLink: (code: string) => void;
+  canManageLinks?: boolean;
 }
 
 export function VipLinksManager({
@@ -41,7 +42,8 @@ export function VipLinksManager({
   onOpenEditModal,
   onToggleStatus,
   onDeleteLink,
-  onCopyLink
+  onCopyLink,
+  canManageLinks = true
 }: VipLinksManagerProps) {
   const activeProg = programs.find((p) => p.id === selectedProgramId);
   const totalAllocatedSeats = vipLinks.reduce((acc, l) => acc + (l.maxSeats || 0), 0);
@@ -92,44 +94,46 @@ export function VipLinksManager({
       </div>
 
       {/* Quick 1-Click Tier Presets Toolbar */}
-      <div className="p-3.5 sm:p-4 bg-slate-50/70 border-b border-slate-200/70">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <span className="text-[11px] font-black uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
-            <TicketIcon className="w-3.5 h-3.5 text-amber-500" />
-            <span>1-Click Generate Tier Link:</span>
-          </span>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {VIP_TIER_PRESETS.map((tier) => (
-              <button
-                key={tier.id}
-                type="button"
-                onClick={() =>
-                  tier.id === 'CUSTOM' ? onOpenCreateModal() : onOpenPresetModal(tier.id)
-                }
-                className={`px-3 py-1.5 text-xs font-extrabold rounded-xl border transition-all shadow-2xs hover:scale-102 active:scale-95 flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                  tier.id === 'TITLE_SPONSOR'
-                    ? 'bg-amber-500 hover:bg-amber-600 text-white border-amber-600'
-                    : tier.id === 'POWERED_BY'
-                    ? 'bg-purple-600 hover:bg-purple-700 text-white border-purple-700'
-                    : tier.id === 'CO_POWERED_BY'
-                    ? 'bg-blue-600 hover:bg-blue-700 text-white border-blue-700'
-                    : tier.id === 'SUPPORTED_BY'
-                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-700'
-                    : tier.id === 'VIP_GUEST'
-                    ? 'bg-rose-600 hover:bg-rose-700 text-white border-rose-700'
-                    : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-300'
-                }`}
-                title={tier.description}
-              >
-                <span>+ {tier.label}</span>
-                {tier.defaultSeats > 0 && (
-                  <span className="opacity-80 text-[10px]">({tier.defaultSeats})</span>
-                )}
-              </button>
-            ))}
+      {canManageLinks && (
+        <div className="p-3.5 sm:p-4 bg-slate-50/70 border-b border-slate-200/70">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <span className="text-[11px] font-black uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+              <TicketIcon className="w-3.5 h-3.5 text-amber-500" />
+              <span>1-Click Generate Tier Link:</span>
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {VIP_TIER_PRESETS.map((tier) => (
+                <button
+                  key={tier.id}
+                  type="button"
+                  onClick={() =>
+                    tier.id === 'CUSTOM' ? onOpenCreateModal() : onOpenPresetModal(tier.id)
+                  }
+                  className={`px-3 py-1.5 text-xs font-extrabold rounded-xl border transition-all shadow-2xs hover:scale-102 active:scale-95 flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                    tier.id === 'TITLE_SPONSOR'
+                      ? 'bg-amber-500 hover:bg-amber-600 text-white border-amber-600'
+                      : tier.id === 'POWERED_BY'
+                      ? 'bg-purple-600 hover:bg-purple-700 text-white border-purple-700'
+                      : tier.id === 'CO_POWERED_BY'
+                      ? 'bg-blue-600 hover:bg-blue-700 text-white border-blue-700'
+                      : tier.id === 'SUPPORTED_BY'
+                      ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-700'
+                      : tier.id === 'VIP_GUEST'
+                      ? 'bg-rose-600 hover:bg-rose-700 text-white border-rose-700'
+                      : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-300'
+                  }`}
+                  title={tier.description}
+                >
+                  <span>+ {tier.label}</span>
+                  {tier.defaultSeats > 0 && (
+                    <span className="opacity-80 text-[10px]">({tier.defaultSeats})</span>
+                  )}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* VIP Links List / Grid */}
       <div className="p-4 sm:p-5">
@@ -147,25 +151,29 @@ export function VipLinksManager({
                 No VIP Links Created for {activeProg ? activeProg.name : 'this slot'}
               </h4>
               <p className="text-xs text-slate-500 max-w-md mx-auto">
-                Create distinct quota-controlled links for Title Sponsor, Powered By, Co-Powered By, Supported By, or VIP Guest passes with 1 click above.
+                {canManageLinks
+                  ? 'Create distinct quota-controlled links for Title Sponsor, Powered By, Co-Powered By, Supported By, or VIP Guest passes with 1 click above.'
+                  : 'No VIP invitation links have been created for this event slot yet.'}
               </p>
             </div>
-            <div className="flex flex-wrap justify-center gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => onOpenPresetModal('TITLE_SPONSOR')}
-                className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-black shadow-xs cursor-pointer"
-              >
-                Create Title Sponsor Link (20 seats)
-              </button>
-              <button
-                type="button"
-                onClick={() => onOpenPresetModal('VIP_GUEST')}
-                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black shadow-xs cursor-pointer"
-              >
-                Create VIP Guest Link (25 seats)
-              </button>
-            </div>
+            {canManageLinks && (
+              <div className="flex flex-wrap justify-center gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => onOpenPresetModal('TITLE_SPONSOR')}
+                  className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-black shadow-xs cursor-pointer"
+                >
+                  Create Title Sponsor Link (20 seats)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenPresetModal('VIP_GUEST')}
+                  className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black shadow-xs cursor-pointer"
+                >
+                  Create VIP Guest Link (25 seats)
+                </button>
+              </div>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -300,29 +308,35 @@ export function VipLinksManager({
 
                   {/* Actions Row */}
                   <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1.5">
-                    <button
-                      type="button"
-                      disabled={togglingLinkId === link._id}
-                      onClick={() => onToggleStatus(link)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all shadow-2xs flex items-center gap-1 cursor-pointer whitespace-nowrap active:scale-95 disabled:opacity-50 ${
-                        isClosed
-                          ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                          : 'bg-rose-600 hover:bg-rose-700 text-white'
-                      }`}
-                      title={
-                        isClosed
-                          ? 'Re-open this link for registration'
-                          : 'Mark Housefull and close link immediately'
-                      }
-                    >
-                      {togglingLinkId === link._id ? (
-                        <span>...</span>
-                      ) : isClosed ? (
-                        <span>Re-open Link</span>
-                      ) : (
-                        <span>Declare Housefull</span>
-                      )}
-                    </button>
+                    {canManageLinks ? (
+                      <button
+                        type="button"
+                        disabled={togglingLinkId === link._id}
+                        onClick={() => onToggleStatus(link)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all shadow-2xs flex items-center gap-1 cursor-pointer whitespace-nowrap active:scale-95 disabled:opacity-50 ${
+                          isClosed
+                            ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                            : 'bg-rose-600 hover:bg-rose-700 text-white'
+                        }`}
+                        title={
+                          isClosed
+                            ? 'Re-open this link for registration'
+                            : 'Mark Housefull and close link immediately'
+                        }
+                      >
+                        {togglingLinkId === link._id ? (
+                          <span>...</span>
+                        ) : isClosed ? (
+                          <span>Re-open Link</span>
+                        ) : (
+                          <span>Declare Housefull</span>
+                        )}
+                      </button>
+                    ) : (
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        View Only
+                      </span>
+                    )}
 
                     <div className="flex items-center gap-1">
                       <a
@@ -345,24 +359,28 @@ export function VipLinksManager({
                         <WhatsappIcon className="w-3.5 h-3.5 text-emerald-600" />
                       </a>
 
-                      <button
-                        type="button"
-                        onClick={() => onOpenEditModal(link)}
-                        className="p-1.5 hover:bg-amber-100 border border-amber-200 rounded-lg text-amber-700 transition-colors cursor-pointer"
-                        title="Edit link and seat quota"
-                      >
-                        <EditIcon className="w-3.5 h-3.5" />
-                      </button>
+                      {canManageLinks && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => onOpenEditModal(link)}
+                            className="p-1.5 hover:bg-amber-100 border border-amber-200 rounded-lg text-amber-700 transition-colors cursor-pointer"
+                            title="Edit link and seat quota"
+                          >
+                            <EditIcon className="w-3.5 h-3.5" />
+                          </button>
 
-                      <button
-                        type="button"
-                        disabled={deletingLinkId === link._id}
-                        onClick={() => onDeleteLink(link)}
-                        className="p-1.5 hover:bg-rose-100 border border-rose-200 rounded-lg text-rose-600 transition-colors cursor-pointer disabled:opacity-50"
-                        title="Delete VIP link"
-                      >
-                        <TrashIcon className="w-3.5 h-3.5" />
-                      </button>
+                          <button
+                            type="button"
+                            disabled={deletingLinkId === link._id}
+                            onClick={() => onDeleteLink(link)}
+                            className="p-1.5 hover:bg-rose-100 border border-rose-200 rounded-lg text-rose-600 transition-colors cursor-pointer disabled:opacity-50"
+                            title="Delete VIP link"
+                          >
+                            <TrashIcon className="w-3.5 h-3.5" />
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>

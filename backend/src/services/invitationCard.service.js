@@ -8,7 +8,7 @@ import { eventService } from '../modules/events/event.service.js';
 import { storageService } from './storage.service.js';
 import { r2Provider } from '../integrations/r2/r2.provider.js';
 import { formatToDDMMYYYY } from '../utils/dateFormat.js';
-import { getOct25Database } from '../db/megaEventDb.js';
+import { getOct25Database, isMegaEventRecord } from '../db/megaEventDb.js';
 
 // In-Memory Template & SVG Caches for sub-10ms response times
 const transparentTemplateCache = new Map();
@@ -254,7 +254,7 @@ export class InvitationCardService {
       event = await eventService.getEventBySlug(reg.programId);
     }
     if (!event?.cardTemplate && !event?.cardTemplateUrl) {
-      const isMega = reg.programId === 'prog-25oct-mega-seminar-2026' || String(reg.inquiryId).startsWith('EKDL-');
+      const isMega = event ? isMegaEventRecord(event) : (isMegaEventRecord(reg.programId) || (!reg.programId && String(reg.inquiryId).startsWith('EKDL-')));
       const searchConditions = [];
       if (reg.programId) searchConditions.push({ id: reg.programId }, { slug: reg.programId });
       if (event?.id) searchConditions.push({ id: event.id });
@@ -525,7 +525,7 @@ export class InvitationCardService {
     const height = 1024;
     const inquiryId = registration.inquiryId || 'EDKL';
 
-    const is25OctEvent = String(event?.slug || event?.id || registration.programId || '').includes('25oct') || inquiryId.startsWith('EKDL-');
+    const is25OctEvent = isMegaEventRecord(event) || (!event && (String(registration.programId || '').includes('25oct') || inquiryId.startsWith('EKDL-')));
     const hX = event?.heartX ?? (is25OctEvent ? 68 : 157);
     const hY = event?.heartY ?? (is25OctEvent ? 83 : 91);
     const hW = event?.heartWidth ?? (is25OctEvent ? 440 : 260);
@@ -861,7 +861,7 @@ export class InvitationCardService {
 
     let event = eventParam;
     if (!event || (!event.cardTemplate && !event.cardTemplateUrl)) {
-      const isMega = reg.programId === 'prog-25oct-mega-seminar-2026' || String(reg.inquiryId).startsWith('EKDL-');
+      const isMega = event ? isMegaEventRecord(event) : (isMegaEventRecord(reg.programId) || (!reg.programId && String(reg.inquiryId).startsWith('EKDL-')));
       const searchConditions = [];
       if (reg.programId) searchConditions.push({ id: reg.programId }, { slug: reg.programId });
       if (event?.id) searchConditions.push({ id: event.id });

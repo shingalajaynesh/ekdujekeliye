@@ -2,6 +2,7 @@ import { VipLink } from '../../models/VipLink.js';
 import { Event } from '../../models/Event.js';
 import { Registration } from '../../models/Registration.js';
 import { getOct25Database, resolveModelsForEvent } from '../../db/megaEventDb.js';
+import { isEventAllowedForUser } from '../../middleware/auth.js';
 
 /**
  * Public endpoint to check VIP link status, housefull state, and remaining seats
@@ -63,8 +64,12 @@ export const checkVipLink = async (req, res) => {
     // Resolve target tier / zone if assigned to this link
     let assignedZone = null;
     let isZoneCapacityExceeded = false;
-    if (link.targetZoneId && event?.zones && Array.isArray(event.zones)) {
-      assignedZone = event.zones.find(z => z.id === link.targetZoneId);
+    const eventZones = [
+      ...(Array.isArray(event?.zones) ? event.zones : []),
+      ...(Array.isArray(event?.seatingZones) ? event.seatingZones : [])
+    ];
+    if (link.targetZoneId && eventZones.length > 0) {
+      assignedZone = eventZones.find(z => z.id === link.targetZoneId);
       if (assignedZone && assignedZone.capacity > 0) {
         const zoneLiveBooked = Number(assignedZone.bookedCouples || 0);
         isZoneCapacityExceeded = zoneLiveBooked >= assignedZone.capacity;
@@ -142,7 +147,7 @@ export const getVipLinks = async (req, res) => {
         const id = e.id || e.slug;
         if (!id || seen.has(id)) return false;
         seen.add(id);
-        return true;
+        return isEventAllowedForUser(req.user, e);
       });
       if (!staffEvents || staffEvents.length === 0) {
         return res.json({ success: true, links: [], data: [] });
@@ -159,8 +164,27 @@ export const getVipLinks = async (req, res) => {
     }
 
     if (userRole === 'EVENT_ADMIN') {
-      const hiddenEvents = await Event.find({ visibleToAdmin: false }).select('id slug date').lean();
-      if (hiddenEvents && hiddenEvents.length > 0) {
+      const [hiddenEvents, allVisibleEvents] = await Promise.all([
+        Event.find({ visibleToAdmin: false }).select('id slug date').lean(),
+        req.user?.eventAccessMode === 'SELECTED'
+          ? Event.find({ visibleToAdmin: { $ne: false } }).select('id slug date isMegaEvent targetDatabase').lean()
+          : Promise.resolve([])
+      ]);
+      if (req.user?.eventAccessMode === 'SELECTED') {
+        const allowedAdminEvents = allVisibleEvents.filter((e) => isEventAllowedForUser(req.user, e));
+        if (allowedAdminEvents.length === 0) {
+          return res.json({ success: true, links: [], data: [] });
+        }
+        const allowedIds = allowedAdminEvents.flatMap((e) => [e.id, e.slug, e.date].filter(Boolean));
+        if (programId && programId !== 'all') {
+          const isAllowed = allowedAdminEvents.some((e) => e.id === programId || e.slug === programId || e.date === programId);
+          if (!isAllowed) {
+            return res.json({ success: true, links: [], data: [] });
+          }
+        } else {
+          query.programId = { $in: allowedIds };
+        }
+      } else if (hiddenEvents && hiddenEvents.length > 0) {
         const hiddenIds = hiddenEvents.flatMap(e => [e.id, e.slug, e.date].filter(Boolean));
         if (programId && programId !== 'all') {
           const isHidden = hiddenEvents.some(e => e.id === programId || e.slug === programId || e.date === programId);
@@ -175,20 +199,26 @@ export const getVipLinks = async (req, res) => {
 
     const links = await VipLink.find(query).sort({ createdAt: -1 }).lean();
 
-    // Refresh live counts for all links based on active registrations
+    // Refresh live counts for all links from each link's target event database
     const enriched = await Promise.all(links.map(async (l) => {
-      const liveCount = await Registration.countDocuments({
+      const { Registration: TargetReg } = resolveModelsForEvent(l.programId);
+      const baseFilter = {
         vipLinkCode: l.code,
         programId: l.programId,
         isDeleted: { $ne: true }
-      });
+      };
 
-      const liveApproved = await Registration.countDocuments({
-        vipLinkCode: l.code,
-        programId: l.programId,
-        status: 'approved',
-        isDeleted: { $ne: true }
-      });
+      let liveCount = await TargetReg.countDocuments(baseFilter);
+      let liveApproved = await TargetReg.countDocuments({ ...baseFilter, status: 'approved' });
+
+      if (TargetReg !== Registration) {
+        const [primCount, primApproved] = await Promise.all([
+          Registration.countDocuments(baseFilter),
+          Registration.countDocuments({ ...baseFilter, status: 'approved' })
+        ]);
+        liveCount = Math.max(liveCount, primCount);
+        liveApproved = Math.max(liveApproved, primApproved);
+      }
 
       return {
         ...l,
@@ -261,10 +291,18 @@ export const createVipLink = async (req, res) => {
       }).lean();
     }
 
+    if (!isEventAllowedForUser(req.user, event || programId)) {
+      return res.status(403).json({ error: 'Access Denied: You are not assigned to this event.' });
+    }
+
     let resolvedZoneId = null;
     let resolvedZoneName = '';
-    if (targetZoneId && event?.zones && Array.isArray(event.zones)) {
-      const matchZone = event.zones.find(z => z.id === targetZoneId);
+    const eventZones = [
+      ...(Array.isArray(event?.zones) ? event.zones : []),
+      ...(Array.isArray(event?.seatingZones) ? event.seatingZones : [])
+    ];
+    if (targetZoneId && eventZones.length > 0) {
+      const matchZone = eventZones.find(z => z.id === targetZoneId);
       if (matchZone) {
         resolvedZoneId = matchZone.id;
         resolvedZoneName = matchZone.name;
@@ -335,6 +373,9 @@ export const updateVipLink = async (req, res) => {
     if (!link) {
       return res.status(404).json({ error: 'VIP link not found.' });
     }
+    if (!isEventAllowedForUser(req.user, link.programId) || (programId && !isEventAllowedForUser(req.user, programId))) {
+      return res.status(403).json({ error: 'Access Denied: You are not assigned to this event.' });
+    }
 
     if (name !== undefined) link.name = name.trim();
     if (category !== undefined) link.category = category;
@@ -362,7 +403,11 @@ export const updateVipLink = async (req, res) => {
             $or: [{ id: effectiveProgramId }, { slug: effectiveProgramId }]
           }).lean();
         }
-        const matchZone = event?.zones?.find(z => z.id === targetZoneId);
+        const zonesList = [
+          ...(Array.isArray(event?.zones) ? event.zones : []),
+          ...(Array.isArray(event?.seatingZones) ? event.seatingZones : [])
+        ];
+        const matchZone = zonesList.find(z => z.id === targetZoneId);
         link.targetZoneId = targetZoneId;
         link.targetZoneName = matchZone ? matchZone.name : (targetZoneName || '');
       }
@@ -406,6 +451,9 @@ export const toggleVipLinkStatus = async (req, res) => {
     if (!link) {
       return res.status(404).json({ error: 'VIP link not found.' });
     }
+    if (!isEventAllowedForUser(req.user, link.programId)) {
+      return res.status(403).json({ error: 'Access Denied: You are not assigned to this event.' });
+    }
 
     link.status = link.status === 'ACTIVE' ? 'HOUSEFULL' : 'ACTIVE';
     await link.save();
@@ -435,6 +483,9 @@ export const deleteVipLink = async (req, res) => {
     const link = await VipLink.findById(id);
     if (!link) {
       return res.status(404).json({ error: 'VIP link not found.' });
+    }
+    if (!isEventAllowedForUser(req.user, link.programId)) {
+      return res.status(403).json({ error: 'Access Denied: You are not assigned to this event.' });
     }
 
     await VipLink.findByIdAndDelete(id);

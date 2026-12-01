@@ -59,7 +59,7 @@ export const NORMAL_ADMIN_NAVIGATION: AdminNavItem[] = [
   {
     id: 'free_seats',
     label: 'Free Seats Links',
-    gujaratiLabel: 'ફ્રી સીટ્સ (ગેસ્ટ & ઇન્ફ્લુએન્સર)',
+    gujaratiLabel: 'ફ્રી સીટ્સ લિંક્સ',
     iconName: 'SparklesIcon'
   },
   {
@@ -185,7 +185,7 @@ export const STAFF_ADMIN_NAVIGATION: AdminNavItem[] = [
   },
   {
     id: 'free_seats',
-    label: 'Free Seats (Read-Only)',
+    label: 'Free Seats Links',
     iconName: 'LinkIcon'
   },
   {

@@ -56,12 +56,12 @@ export const FEATURE_CATALOG = [
   },
   {
     key: 'free_seats',
-    label: 'Free Seats Links (Read-Only)',
+    label: 'Free Seats Links',
     gujaratiLabel: 'ફ્રી સીટ્સ લિંક્સ',
     category: 'Check-in & Gate',
     kind: 'module',
     icon: 'SparklesIcon',
-    description: 'View complimentary guest and influencer free-seat links and couples.',
+    description: 'Create, edit, toggle, delete, and track complimentary guest and influencer free-seat links.',
     defaultByRole: { STAFF: false, EVENT_ADMIN: true, SUPER_ADMIN: true },
     legacyUndefinedDefault: { STAFF: false, EVENT_ADMIN: false, SUPER_ADMIN: true },
     sensitive: false

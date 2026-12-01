@@ -10,34 +10,77 @@ import { qrPassService } from '../passes/qrPass.service.js';
 import { invitationCardService } from '../../services/invitationCard.service.js';
 import { sendUtilityTemplate } from '../../integrations/whatsapp/whatsapp.service.js';
 import { communicationSchedulerService } from '../../services/communicationScheduler.service.js';
-import { resolveModelsForEvent, getOct25Database } from '../../db/megaEventDb.js';
+import { resolveModelsForEvent, getOct25Database, isMegaEventRecord, resolveEventInquiryPrefix } from '../../db/megaEventDb.js';
+import { isEventAllowedForUser } from '../../middleware/auth.js';
+import { resolveTierCode } from '../../policies/upgrade.policy.js';
 import { eventService } from '../events/event.service.js';
 import { env } from '../../config/env.js';
 import { formatToDDMMYYYY } from '../../utils/dateFormat.js';
 import { warmRegistrationMediaCache, invalidateRegistrationMediaCache } from '../media/media.controller.js';
 
+function userHasFeature(user, key) {
+  if (!user) return false;
+  if (user.role === 'SUPER_ADMIN') return true;
+  const effective = user.effectiveFeatures || user.features || {};
+  return effective[key] === true;
+}
+
+function isVvipLinkRecord(link) {
+  return Boolean(link && (link.linkType === 'VVIP_GUEST' || String(link.code || '').toLowerCase() === 'vvip'));
+}
+
 /**
- * Super Admin: Get all Free Seat links with real-time registration counts and metrics
+ * Returns the authorized event identifiers (id/slug/date) for STAFF (Karna) and EVENT_ADMIN (Vidura),
+ * or null for SUPER_ADMIN (Krishna). Always enforces role visibility AND per-user assignedEvents.
+ */
+async function getAuthorizedEventIdentifiers(user) {
+  const userRole = user?.role;
+  if (userRole === 'SUPER_ADMIN') return null;
+
+  const [primEvents, octEvents] = await Promise.all([
+    Event.find({}).select('id slug date visibleToAdmin visibleToStaff isMegaEvent targetDatabase').lean(),
+    getOct25Database().Event.find({}).select('id slug date visibleToAdmin visibleToStaff isMegaEvent targetDatabase').lean().catch(() => [])
+  ]);
+
+  const merged = [...primEvents, ...(octEvents || [])];
+  const seen = new Set();
+  const allowedIds = new Set();
+
+  for (const ev of merged) {
+    const key = ev.id || ev.slug;
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+
+    const isRoleVisible = userRole === 'STAFF' ? ev.visibleToStaff === true : ev.visibleToAdmin !== false;
+    if (isRoleVisible && isEventAllowedForUser(user, ev)) {
+      [ev.id, ev.slug, ev.date].filter(Boolean).forEach((val) => allowedIds.add(String(val)));
+    }
+  }
+  return allowedIds;
+}
+
+/**
+ * Admin/Staff: Get Free Seat links (full access when ON; hidden/403 when OFF; scoped by assigned events)
  * GET /api/admin/free-seats?programId=...
  */
 export const getAdminFreeSeatLinks = async (req, res) => {
   try {
+    const canViewFreeSeats = userHasFeature(req.user, 'free_seats');
+    const canViewVvip = userHasFeature(req.user, 'vvip_guests');
     const { programId } = req.query;
     const query = programId && programId !== 'all' ? { programId } : {};
 
-    const userRole = req.user?.role;
-    if (userRole === 'EVENT_ADMIN') {
-      const hiddenEvents = await Event.find({ visibleToAdmin: false }).select('id slug date').lean();
-      if (hiddenEvents && hiddenEvents.length > 0) {
-        const hiddenIds = hiddenEvents.flatMap(e => [e.id, e.slug, e.date].filter(Boolean));
-        if (programId && programId !== 'all') {
-          const isHidden = hiddenEvents.some(e => e.id === programId || e.slug === programId || e.date === programId);
-          if (isHidden) {
-            return res.json({ success: true, links: [], stats: { totalLinks: 0, vvipGuestLinks: 0, influencer2999Links: 0, guest2999Links: 0, guestCustomLinks: 0, totalClaimedSeats: 0 } });
-          }
-        } else {
-          query.programId = { $nin: hiddenIds };
-        }
+    const allowedIds = await getAuthorizedEventIdentifiers(req.user);
+    if (allowedIds !== null) {
+      if (programId && programId !== 'all' && !allowedIds.has(String(programId))) {
+        return res.json({
+          success: true,
+          links: [],
+          stats: { totalLinks: 0, vvipGuestLinks: 0, influencer2999Links: 0, guest2999Links: 0, guestCustomLinks: 0, totalClaimedSeats: 0 }
+        });
+      }
+      if (!programId || programId === 'all') {
+        query.programId = { $in: Array.from(allowedIds) };
       }
     }
 
@@ -61,29 +104,27 @@ export const getAdminFreeSeatLinks = async (req, res) => {
       }
     } catch (e) {}
 
-    const targetProgramId = programId && programId !== 'all' ? programId : 'prog-25oct-mega-seminar-2026';
-    const { Registration: TargetReg } = resolveModelsForEvent(targetProgramId);
+    if (allowedIds !== null) {
+      links = links.filter((l) => allowedIds.has(String(l.programId || '')));
+    }
 
-    // Enrich each link with real-time registered couples count
+    links = links.filter((l) => (isVvipLinkRecord(l) ? canViewVvip : canViewFreeSeats));
+
+    // Enrich each link with real-time registered couples count from its own event database
     const enrichedLinks = await Promise.all(links.map(async (link) => {
-      let liveCount = await TargetReg.countDocuments({
+      const { Registration: TargetReg } = resolveModelsForEvent(link.programId);
+      const countFilter = {
         $or: [
           { freeSeatLinkCode: link.code },
           { freeSeatLinkId: link._id },
           { vipLinkCode: link.code }
         ],
         isDeleted: { $ne: true }
-      });
+      };
+      let liveCount = await TargetReg.countDocuments(countFilter);
 
       if (TargetReg !== Registration) {
-        const primCount = await Registration.countDocuments({
-          $or: [
-            { freeSeatLinkCode: link.code },
-            { freeSeatLinkId: link._id },
-            { vipLinkCode: link.code }
-          ],
-          isDeleted: { $ne: true }
-        });
+        const primCount = await Registration.countDocuments(countFilter);
         liveCount = Math.max(liveCount, primCount);
       }
 
@@ -126,15 +167,11 @@ export const getAdminFreeSeatLinks = async (req, res) => {
 };
 
 /**
- * Super Admin: Create a new Free Seat link
+ * Admin/Staff: Create a new Free Seat link (when feature ON; scoped by assigned events)
  * POST /api/admin/free-seats
  */
 export const createFreeSeatLink = async (req, res) => {
   try {
-    if (req.user?.role !== 'SUPER_ADMIN') {
-      return res.status(403).json({ success: false, error: 'Forbidden: Only Super Administrator can create free seat links. Vidura operations have read-only access.' });
-    }
-
     const {
       name,
       code,
@@ -144,6 +181,14 @@ export const createFreeSeatLink = async (req, res) => {
       maxSeats = 0,
       notes = ''
     } = req.body;
+
+    const requiredFeature = linkType === 'VVIP_GUEST' ? 'vvip_guests' : 'free_seats';
+    if (!userHasFeature(req.user, requiredFeature)) {
+      return res.status(403).json({
+        success: false,
+        error: `Access Denied: "${requiredFeature}" is turned OFF for your account.`
+      });
+    }
 
     if (!name || !name.trim()) {
       return res.status(400).json({ success: false, error: 'Link name / title is required.' });
@@ -162,12 +207,20 @@ export const createFreeSeatLink = async (req, res) => {
       return res.status(404).json({ success: false, error: 'Selected event not found.' });
     }
 
+    const allowedIds = await getAuthorizedEventIdentifiers(req.user);
+    if (allowedIds !== null && !allowedIds.has(String(event.id || programId))) {
+      return res.status(403).json({ success: false, error: 'Access denied: You are not authorized to create links for this event.' });
+    }
+
     const category = linkType === 'VVIP_GUEST' ? 'VVIP' : (linkType === 'INFLUENCER' ? 'INFLUENCER' : 'GUEST');
 
-    // Resolve Zone & Tier Pricing
+    // Resolve Zone & Tier Pricing dynamically from selected Event
     let selectedZone = null;
-    const isOct25Mega = Boolean(event.isMegaEvent || event.id === 'prog-25oct-mega-seminar-2026');
-    const eventZones = event.zones || event.seatingZones || [];
+    const isOct25Mega = isMegaEventRecord(event);
+    const eventZones = [
+      ...(Array.isArray(event.zones) ? event.zones : []),
+      ...(Array.isArray(event.seatingZones) ? event.seatingZones : [])
+    ];
 
     if (linkType === 'VVIP_GUEST') {
       selectedZone = eventZones.find(z => z.id === 'zone-vvip-guest' || (z.id && z.id.includes('vvip')));
@@ -181,13 +234,13 @@ export const createFreeSeatLink = async (req, res) => {
       }
     } else if (linkType === 'INFLUENCER' || linkType === 'GUEST_2999') {
       selectedZone = eventZones.find(z => z.price === 2999 || z.price === 3000 || (z.id && z.id.includes('pure-love')));
+      if (!selectedZone && eventZones.length > 0 && !isOct25Mega) {
+        selectedZone = eventZones[0];
+      }
       if (!selectedZone) {
-        selectedZone = {
-          id: 'zone-pure-love',
-          name: 'Pure Love',
-          price: isOct25Mega ? 2999 : 3000,
-          gate: isOct25Mega ? 'Gate C1 - C2' : ''
-        };
+        selectedZone = isOct25Mega
+          ? { id: 'zone-pure-love', name: 'Pure Love', price: 2999, gate: 'Gate C1 - C2' }
+          : { id: 'zone-complimentary-pass', name: 'Complimentary Pass', price: Number(event.price || 0), gate: '' };
       }
     } else {
       if (targetZoneId && eventZones.length > 0) {
@@ -200,7 +253,7 @@ export const createFreeSeatLink = async (req, res) => {
         selectedZone = {
           id: 'zone-custom-guest',
           name: 'Special Guest Pass',
-          price: Number(event.price || 1500),
+          price: Number(event.price || 0),
           gate: ''
         };
       }
@@ -231,22 +284,23 @@ export const createFreeSeatLink = async (req, res) => {
       programId: event.id || programId,
       programName: event.name || 'Ek Duje Ke Liye',
       programDate: event.date || '',
-      targetZoneId: selectedZone.id || 'zone-pure-love',
-      targetZoneName: selectedZone.name || 'Pure Love',
+      targetZoneId: selectedZone.id || 'zone-custom-guest',
+      targetZoneName: selectedZone.name || 'Complimentary Pass',
       targetPrice: selectedZone.price ?? 0,
       gate: selectedZone.gate ? String(selectedZone.gate).trim() : null,
+      allowAnyTier: Boolean(req.body.allowAnyTier || linkType === 'GUEST_ANY_TIER'),
       maxSeats: Math.max(0, parseInt(maxSeats, 10) || 0),
       usedSeats: 0,
       status: 'ACTIVE',
       notes: (notes || '').trim(),
-      createdBy: req.user?.username || req.user?.email || 'superadmin'
+      createdBy: req.user?.name || req.user?.phone || req.user?.email || req.user?.role || 'admin'
     });
 
     await newLink.save();
 
-    // Mirror to oct25 database if configured
+    // Mirror to oct25 database only if event belongs to Oct 25 Mega DB
     try {
-      if (env.OCT25_DB_NAME) {
+      if (isOct25Mega && env.OCT25_DB_NAME) {
         const octDb = getOct25Database();
         await octDb.FreeSeatLink.findOneAndUpdate(
           { code: cleanCode },
@@ -270,82 +324,106 @@ export const createFreeSeatLink = async (req, res) => {
 };
 
 /**
- * Super Admin: Batch generate up to 50 Special VVIP Guest invitation links
+ * Admin/Staff: Ensure Special VVIP Guest invitation link for a target event
  * POST /api/admin/free-seats/batch-vvip
  */
 export const createBatchVvipLinks = async (req, res) => {
   try {
-    if (req.user?.role !== 'SUPER_ADMIN') {
-      return res.status(403).json({ success: false, error: 'Forbidden: Only Super Administrator can generate VVIP links.' });
+    if (!userHasFeature(req.user, 'vvip_guests')) {
+      return res.status(403).json({ success: false, error: 'Access Denied: "vvip_guests" is turned OFF for your account.' });
     }
 
-    const { programId = 'prog-25oct-mega-seminar-2026', count = 50 } = req.body;
-    const { Event: TargetEvent } = resolveModelsForEvent(programId);
+    const allowedIds = await getAuthorizedEventIdentifiers(req.user);
+    const { programId, count = 50 } = req.body;
     let event = null;
-    if (TargetEvent) {
-      event = await TargetEvent.findOne({
-        $or: [{ id: programId }, { slug: programId }]
-      }).lean();
-    }
-    if (!event) {
-      event = await eventService.getEventBySlug(programId) || await Event.findOne({
-        $or: [{ id: programId }, { slug: programId }]
-      }).lean();
+    if (programId) {
+      const { Event: TargetEvent } = resolveModelsForEvent(programId);
+      if (TargetEvent) {
+        event = await TargetEvent.findOne({ $or: [{ id: programId }, { slug: programId }] }).lean();
+      }
+      if (!event) {
+        event = await eventService.getEventBySlug(programId) || await Event.findOne({
+          $or: [{ id: programId }, { slug: programId }]
+        }).lean();
+      }
+    } else {
+      const upcoming = await eventService.getAdminEvents();
+      const visibleUpcoming = allowedIds === null
+        ? upcoming
+        : upcoming.filter((e) => allowedIds.has(String(e.id || e.slug || '')));
+      event = visibleUpcoming.find((e) => e.status !== 'completed' && e.status !== 'archived') || visibleUpcoming[0] || null;
     }
 
     if (!event) {
       return res.status(404).json({ success: false, error: 'Selected event not found.' });
     }
 
-    // Clean up any old batch entries
-    await FreeSeatLink.deleteMany({ code: /^vvip-\d+/i });
-    try {
-      const octDb = getOct25Database();
-      await octDb.FreeSeatLink.deleteMany({ code: /^vvip-\d+/i });
-    } catch (e) {}
+    if (allowedIds !== null && !allowedIds.has(String(event.id || event.slug || ''))) {
+      return res.status(403).json({ success: false, error: 'Access denied: You are not authorized to manage VVIP links for this event.' });
+    }
 
-    let vvipLink = await FreeSeatLink.findOne({ code: 'vvip' });
+    const isOct25Mega = isMegaEventRecord(event);
+    const vvipCode = isOct25Mega ? 'vvip' : `vvip-${resolveEventInquiryPrefix(event).toLowerCase()}`;
+    const eventZones = [...(Array.isArray(event.zones) ? event.zones : []), ...(Array.isArray(event.seatingZones) ? event.seatingZones : [])];
+    const vvipZone = eventZones.find((z) => z.id === 'zone-vvip-guest' || (z.id && z.id.includes('vvip')));
+    const resolvedGate = vvipZone?.gate ? String(vvipZone.gate).trim() : (isOct25Mega ? 'Gate B' : '');
+    const resolvedZoneName = vvipZone?.name || (isOct25Mega ? 'Special VVIP Guest (Gate B)' : 'Special VVIP Guest');
+
+    if (isOct25Mega) {
+      await FreeSeatLink.deleteMany({ code: /^vvip-\d+/i });
+      try {
+        const octDb = getOct25Database();
+        await octDb.FreeSeatLink.deleteMany({ code: /^vvip-\d+/i });
+      } catch (e) {}
+    }
+
+    let vvipLink = await FreeSeatLink.findOne({ code: vvipCode });
     if (!vvipLink) {
       vvipLink = new FreeSeatLink({
-        name: 'Special VVIP Guest Pass (૫૦ સીટ્સ)',
-        code: 'vvip',
+        name: `Special VVIP Guest Pass (${Number(count) || 50} સીટ્સ)`,
+        code: vvipCode,
         linkType: 'VVIP_GUEST',
         category: 'VVIP',
         programId: event.id,
-        programName: event.name || 'Ek Duje Ke Liye World Record Couple Seminar',
-        programDate: event.date || '2026-10-25',
-        targetZoneId: 'zone-vvip-guest',
-        targetZoneName: 'Special VVIP Guest (Gate B)',
+        programName: event.name || 'Ek Duje Ke Liye',
+        programDate: event.date || '',
+        targetZoneId: vvipZone?.id || 'zone-vvip-guest',
+        targetZoneName: resolvedZoneName,
         targetPrice: 0,
-        gate: 'Gate B',
+        gate: resolvedGate,
         maxSeats: Number(count) || 50,
         usedSeats: 0,
         status: 'ACTIVE',
-        notes: 'Special VVIP Guest Complimentary Pass (50 Seats Single Link)',
+        notes: `Special VVIP Guest Complimentary Pass (${Number(count) || 50} Seats Single Link)`,
         createdBy: 'superadmin'
       });
       await vvipLink.save();
     } else {
+      vvipLink.programId = event.id;
+      vvipLink.programName = event.name || vvipLink.programName;
+      vvipLink.programDate = event.date || vvipLink.programDate;
       vvipLink.maxSeats = Number(count) || 50;
-      vvipLink.targetZoneId = 'zone-vvip-guest';
-      vvipLink.targetZoneName = 'Special VVIP Guest (Gate B)';
-      vvipLink.gate = 'Gate B';
+      vvipLink.targetZoneId = vvipZone?.id || 'zone-vvip-guest';
+      vvipLink.targetZoneName = resolvedZoneName;
+      vvipLink.gate = resolvedGate;
       vvipLink.status = 'ACTIVE';
       await vvipLink.save();
     }
 
-    try {
-      const octDb = getOct25Database();
-      await octDb.FreeSeatLink.findOneAndUpdate(
-        { code: 'vvip' },
-        { $set: vvipLink.toObject() },
-        { upsert: true }
-      );
-    } catch (e) {}
+    if (isOct25Mega) {
+      try {
+        const octDb = getOct25Database();
+        await octDb.FreeSeatLink.findOneAndUpdate(
+          { code: vvipCode },
+          { $set: vvipLink.toObject() },
+          { upsert: true }
+        );
+      } catch (e) {}
+    }
 
     return res.json({
       success: true,
-      message: 'Successfully ensured single /vvip link with 50 seats.',
+      message: `Successfully ensured single /${vvipCode} link with ${vvipLink.maxSeats} seats.`,
       link: vvipLink
     });
   } catch (err) {
@@ -355,15 +433,11 @@ export const createBatchVvipLinks = async (req, res) => {
 };
 
 /**
- * Super Admin: Update Free Seat link
+ * Admin/Staff: Update Free Seat link (when feature ON; scoped by assigned events)
  * PUT /api/admin/free-seats/:id
  */
 export const updateFreeSeatLink = async (req, res) => {
   try {
-    if (req.user?.role !== 'SUPER_ADMIN') {
-      return res.status(403).json({ success: false, error: 'Forbidden: Only Super Administrator can update free seat links. Vidura operations have read-only access.' });
-    }
-
     const { id } = req.params;
     const { name, status, maxSeats, notes, targetZoneId, linkType, allowAnyTier } = req.body;
 
@@ -381,6 +455,20 @@ export const updateFreeSeatLink = async (req, res) => {
 
     if (!link) {
       return res.status(404).json({ success: false, error: 'Free seat link not found.' });
+    }
+
+    const needsVvip = isVvipLinkRecord(link) || linkType === 'VVIP_GUEST';
+    const requiredFeature = needsVvip ? 'vvip_guests' : 'free_seats';
+    if (!userHasFeature(req.user, requiredFeature)) {
+      return res.status(403).json({
+        success: false,
+        error: `Access Denied: "${requiredFeature}" is turned OFF for your account.`
+      });
+    }
+
+    const allowedIds = await getAuthorizedEventIdentifiers(req.user);
+    if (allowedIds !== null && !allowedIds.has(String(link.programId || ''))) {
+      return res.status(403).json({ success: false, error: 'Access denied: You are not authorized to update links for this event.' });
     }
 
     if (name) link.name = name.trim();
@@ -411,7 +499,7 @@ export const updateFreeSeatLink = async (req, res) => {
         }).lean();
       }
 
-      const isOct25Mega = Boolean(event?.isMegaEvent || event?.id === 'prog-25oct-mega-seminar-2026');
+      const isOct25Mega = isMegaEventRecord(event);
       const eventZones = [
         ...((event?.seatingZones && Array.isArray(event.seatingZones)) ? event.seatingZones : []),
         ...((event?.zones && Array.isArray(event.zones)) ? event.zones : []),
@@ -433,6 +521,9 @@ export const updateFreeSeatLink = async (req, res) => {
         selectedZone = eventZones.find(z => z.id === 'zone-vvip-guest' || (z.id && z.id.includes('vvip')));
       } else if (effectiveLinkType === 'INFLUENCER' || effectiveLinkType === 'GUEST_2999') {
         selectedZone = eventZones.find(z => z.price === 2999 || z.price === 3000 || (z.id && z.id.includes('pure-love')));
+        if (!selectedZone && eventZones.length > 0 && !isOct25Mega) {
+          selectedZone = eventZones[0];
+        }
       } else if (effectiveZoneId) {
         selectedZone = eventZones.find(z => z.id === effectiveZoneId);
       }
@@ -481,26 +572,45 @@ export const updateFreeSeatLink = async (req, res) => {
 };
 
 /**
- * Super Admin: Delete Free Seat link
+ * Admin/Staff: Delete Free Seat link (when feature ON; scoped by assigned events)
  * DELETE /api/admin/free-seats/:id
  */
 export const deleteFreeSeatLink = async (req, res) => {
   try {
-    if (req.user?.role !== 'SUPER_ADMIN') {
-      return res.status(403).json({ success: false, error: 'Forbidden: Only Super Administrator can delete free seat links.' });
-    }
-
     const { id } = req.params;
-    const link = await FreeSeatLink.findByIdAndDelete(id);
+    let link = await FreeSeatLink.findById(id).lean();
+    if (!link) {
+      try {
+        const octDb = getOct25Database();
+        if (octDb && octDb.FreeSeatLink) {
+          link = await octDb.FreeSeatLink.findById(id).lean();
+        }
+      } catch (e) {}
+    }
 
     if (!link) {
       return res.status(404).json({ success: false, error: 'Free seat link not found.' });
     }
 
+    const requiredFeature = isVvipLinkRecord(link) ? 'vvip_guests' : 'free_seats';
+    if (!userHasFeature(req.user, requiredFeature)) {
+      return res.status(403).json({
+        success: false,
+        error: `Access Denied: "${requiredFeature}" is turned OFF for your account.`
+      });
+    }
+
+    const allowedIds = await getAuthorizedEventIdentifiers(req.user);
+    if (allowedIds !== null && !allowedIds.has(String(link.programId || ''))) {
+      return res.status(403).json({ success: false, error: 'Access denied: You are not authorized to delete links for this event.' });
+    }
+
+    await FreeSeatLink.findByIdAndDelete(id);
+
     try {
       if (env.OCT25_DB_NAME) {
         const octDb = getOct25Database();
-        await octDb.FreeSeatLink.deleteOne({ code: link.code });
+        await octDb.FreeSeatLink.deleteOne({ $or: [{ _id: link._id }, { code: link.code }] });
       }
     } catch (e) {}
 
@@ -515,7 +625,7 @@ export const deleteFreeSeatLink = async (req, res) => {
 };
 
 /**
- * Super Admin: Get all couples registered via this Free Seat link
+ * Admin/Staff: Get all couples registered via this Free Seat link
  * GET /api/admin/free-seats/:id/registrations
  */
 export const getFreeSeatLinkRegistrations = async (req, res) => {
@@ -534,14 +644,17 @@ export const getFreeSeatLinkRegistrations = async (req, res) => {
       return res.status(404).json({ success: false, error: 'Free seat link not found.' });
     }
 
-    if (req.user?.role === 'EVENT_ADMIN') {
-      const hiddenEvents = await Event.find({ visibleToAdmin: false }).select('id slug date').lean();
-      if (hiddenEvents && hiddenEvents.length > 0) {
-        const isHidden = hiddenEvents.some(e => e.id === link.programId || e.slug === link.programId || e.date === link.programId);
-        if (isHidden) {
-          return res.status(403).json({ success: false, error: 'Access denied: You are not authorized to view registrations for this event.' });
-        }
-      }
+    const requiredFeature = isVvipLinkRecord(link) ? 'vvip_guests' : 'free_seats';
+    if (!userHasFeature(req.user, requiredFeature)) {
+      return res.status(403).json({
+        success: false,
+        error: `Access Denied: "${requiredFeature}" is turned OFF for your account.`
+      });
+    }
+
+    const allowedIds = await getAuthorizedEventIdentifiers(req.user);
+    if (allowedIds !== null && !allowedIds.has(String(link.programId || ''))) {
+      return res.status(403).json({ success: false, error: 'Access denied: You are not authorized to view registrations for this event.' });
     }
 
     const { Registration: TargetReg } = resolveModelsForEvent(link.programId);
@@ -811,11 +924,11 @@ export const resolveFreeSeatCode = async (req, res) => {
       linkType: link.linkType,
       category: link.category,
       programId: link.programId,
-      programName: event?.name || link.programName || 'Ek Duje Ke Liye - World Record Couple Seminar',
-      programDate: event?.date || link.programDate || '2026-10-25',
-      programTime: event?.time || link.programTime || '1:30 PM',
-      venue: event?.venue || link.venue || 'Pandit Dindayal Upadhyay Indoor Stadium, Athwalines, Surat',
-      city: event?.city || link.city || 'Surat',
+      programName: event?.name || link.programName || 'Ek Duje Ke Liye',
+      programDate: event?.date || link.programDate || '',
+      programTime: event?.time || link.programTime || '8:30 PM',
+      venue: event?.venue || link.venue || '',
+      city: event?.city || link.city || '',
       targetZoneId: link.targetZoneId,
       targetZoneName: link.targetZoneName,
       targetPrice: link.targetPrice,
@@ -925,12 +1038,22 @@ export const submitFreeSeatRegistration = async (req, res) => {
       });
     }
 
-    // Global VVIP capacity check (maximum 50 couples)
+    // Scoped VVIP capacity check (per target event, never leaked across other events)
     if (link.linkType === 'VVIP_GUEST' || link.targetZoneId === 'zone-vvip-guest') {
       const vvipLiveCount = await RegModel.countDocuments({
-        $or: [
-          { zoneId: 'zone-vvip-guest' },
-          { inquiryId: /^EKDL-VVIP-/i }
+        $and: [
+          {
+            $or: [
+              { programId: { $in: [event.id, event.slug, event.date].filter(Boolean) } },
+              ...(event.date ? [{ programDate: event.date }] : [])
+            ]
+          },
+          {
+            $or: [
+              { zoneId: 'zone-vvip-guest' },
+              { inquiryId: /-VVIP-/i }
+            ]
+          }
         ],
         isDeleted: { $ne: true },
         status: { $ne: 'rejected' }
@@ -1043,28 +1166,34 @@ export const submitFreeSeatRegistration = async (req, res) => {
       }
     }
 
-    // Generate unique Inquiry ID with Tier Prefix (e.g. EKDL-VVIP-xx, EKDL-FL-xxx, EKDL-BL-xxx, EKDL-PL-xxx, EKDL-WH-xxx, EKDL-HB-xxxx)
+    // Generate unique event-scoped Inquiry ID with Tier Prefix (e.g. EK09-WH-001, EK10-PL-001, or EKDL-WH-001 for Oct 25 Mega)
+    const eventPrefix = resolveEventInquiryPrefix(event);
     const resolveTierPrefix = () => {
       const zoneId = (targetZoneId || '').toLowerCase();
       const linkType = (link.linkType || '').toUpperCase();
       if (zoneId.includes('vvip') || linkType.includes('VVIP')) return 'VVIP';
-      if (zoneId.includes('forever-love') || targetPrice >= 4999) return 'FL';
-      if (zoneId.includes('beloved') || targetPrice >= 3499) return 'BL';
-      if (zoneId.includes('pure-love') || targetPrice === 2999) return 'PL';
-      if (zoneId.includes('warm-hug') || targetPrice === 1499) return 'WH';
-      if (zoneId.includes('heartbeat') || targetPrice === 999) return 'HB';
-      return 'GN';
+      if (isOct25FreeSeat) {
+        if (zoneId.includes('forever-love') || targetPrice >= 4999) return 'FL';
+        if (zoneId.includes('beloved') || targetPrice >= 3499) return 'BL';
+        if (zoneId.includes('pure-love') || targetPrice === 2999) return 'PL';
+        if (zoneId.includes('warm-hug') || targetPrice === 1499) return 'WH';
+        if (zoneId.includes('heartbeat') || targetPrice === 999) return 'HB';
+      }
+      if (['zone-complimentary-pass', 'zone-custom-guest'].includes(zoneId)) {
+        return 'GN';
+      }
+      return resolveTierCode({ id: targetZoneId, name: targetZoneName });
     };
 
     const tierCode = resolveTierPrefix();
     let inquiryId = '';
 
-    if (event.isMegaEvent || event.hasZones) {
+    if (event.isMegaEvent || event.hasZones || (targetZoneId && !['zone-complimentary-pass', 'zone-custom-guest'].includes(String(targetZoneId).toLowerCase()))) {
       const counterKey = `inquiryNumber_${event.id}_${tierCode}`;
-      const padLength = tierCode === 'VVIP' ? 2 : ((tierCode === 'HB' || link.targetPrice === 999) ? 4 : 3);
+      const padLength = tierCode === 'VVIP' ? 2 : ((tierCode === 'HB' || (isOct25FreeSeat && link.targetPrice === 999)) ? 4 : 3);
       for (let attempt = 0; attempt < 50; attempt++) {
         const counterVal = await getNextSequence(counterKey);
-        const candidateId = `EKDL-${tierCode}-${String(counterVal).padStart(padLength, '0')}`;
+        const candidateId = `${eventPrefix}-${tierCode}-${String(counterVal).padStart(padLength, '0')}`;
         const exists = await RegModel.findOne({ inquiryId: candidateId }).select('_id').lean();
         if (!exists) {
           inquiryId = candidateId;
@@ -1072,11 +1201,10 @@ export const submitFreeSeatRegistration = async (req, res) => {
         }
       }
     } else {
-      const seqPad = String(event.sequenceNumber || 1).padStart(2, '0');
       const counterKey = `inquiryNumber_${event.id}`;
       for (let attempt = 0; attempt < 50; attempt++) {
         const counterVal = await getNextSequence(counterKey);
-        const candidateId = `EK${seqPad}-IP-${String(counterVal).padStart(2, '0')}`;
+        const candidateId = `${eventPrefix}-IP-${String(counterVal).padStart(2, '0')}`;
         const exists = await RegModel.findOne({ inquiryId: candidateId }).select('_id').lean();
         if (!exists) {
           inquiryId = candidateId;
@@ -1087,7 +1215,7 @@ export const submitFreeSeatRegistration = async (req, res) => {
 
     if (!inquiryId) {
       const rand = crypto.randomBytes(2).toString('hex').toUpperCase();
-      inquiryId = `EKDL-${tierCode}-${rand}`;
+      inquiryId = `${eventPrefix}-${tierCode}-${rand}`;
     }
 
     // Upload Couple Photo if provided
@@ -1274,9 +1402,9 @@ export const submitFreeSeatRegistration = async (req, res) => {
           variables: {
             customerName,
             eventName: event.name || 'Ek Duje Ke Liye Seminar',
-            eventDate: formatToDDMMYYYY(event.date) || '25-10-2026',
+            eventDate: formatToDDMMYYYY(event.date) || 'TBD',
             eventTime: event.time || '8:30 PM',
-            venue: event.venue || 'Sardar Smruti Bhavan, Surat',
+            venue: event.venue || '',
             registrationId: inquiryId,
             inquiryId,
             headerImageUrl
@@ -1300,10 +1428,10 @@ export const submitFreeSeatRegistration = async (req, res) => {
             languageCode: 'en_US',
             variables: {
               customerName,
-              eventName: event.name || 'Ek Duje Ke Liye - World Record Couple Seminar',
-              eventDate: formatToDDMMYYYY(event.date) || '25-10-2026',
-              eventTime: event.time || '1:30 PM',
-              venue: event.venue || 'Pandit Dindayal Upadhyay Indoor Stadium, Athwalines, Surat',
+              eventName: event.name || 'Ek Duje Ke Liye Seminar',
+              eventDate: formatToDDMMYYYY(event.date) || 'TBD',
+              eventTime: event.time || '8:30 PM',
+              venue: event.venue || '',
               registrationId: inquiryId,
               inquiryId
             },

@@ -50,11 +50,10 @@ export function getOct25Database(customDbName = null) {
 }
 
 /**
- * Resolves the appropriate model (isolated DB vs primary DB) based on the event or eventId.
- * Guarantees zero cross-contamination for 25 October 2026.
+ * Determines whether an event object or identifier refers to the dedicated Oct 25 Mega Event.
  */
-export function resolveModelsForEvent(eventOrId) {
-  const isMega = Boolean(
+export function isMegaEventRecord(eventOrId) {
+  return Boolean(
     eventOrId &&
     (
       (typeof eventOrId === 'object' && (
@@ -74,6 +73,30 @@ export function resolveModelsForEvent(eventOrId) {
       ))
     )
   );
+}
+
+/**
+ * Resolves the authoritative Inquiry ID prefix for an event:
+ * - 'EKDL' strictly for the Oct 25 Mega Event
+ * - 'EK09', 'EK10', ... from event.sequenceNumber for regular events
+ */
+export function resolveEventInquiryPrefix(eventOrId) {
+  if (isMegaEventRecord(eventOrId)) {
+    return 'EKDL';
+  }
+  const seq = Number(typeof eventOrId === 'object' ? eventOrId?.sequenceNumber : NaN);
+  if (Number.isFinite(seq) && seq > 0) {
+    return `EK${String(seq).padStart(2, '0')}`;
+  }
+  return 'EK01';
+}
+
+/**
+ * Resolves the appropriate model (isolated DB vs primary DB) based on the event or eventId.
+ * Guarantees zero cross-contamination for 25 October 2026.
+ */
+export function resolveModelsForEvent(eventOrId) {
+  const isMega = isMegaEventRecord(eventOrId);
 
   if (isMega) {
     const fallbackDbName = env.APP_ENV === 'production' ? 'ekdujekeliye_oct25' : 'ekdujekeliye_test_oct25';

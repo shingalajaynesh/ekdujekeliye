@@ -231,7 +231,7 @@ export function VipLinkModal({
           {/* Tier / Zone Selector if event has zones */}
           {(() => {
             const selectedProg = programs.find((p) => p.id === linkProgramId);
-            const zones = selectedProg?.zones || [];
+            const zones = selectedProg?.zones || (selectedProg as any)?.seatingZones || [];
             if (!zones || zones.length === 0) return null;
 
             return (

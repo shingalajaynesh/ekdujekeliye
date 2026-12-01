@@ -290,7 +290,7 @@ export class EventService {
     try {
       oct25Events = await getOct25Database().Event.find(
         { status: { $ne: 'archived' } },
-        { id: 1, name: 1, shortName: 1, slug: 1, date: 1, time: 1, status: 1, city: 1, venue: 1, capacity: 1, price: 1, sequenceNumber: 1, isDateFinal: 1, isRegistrationOpen: 1, isPaymentEnabled: 1, earlyRegistrationMode: 1, hasZones: 1, zones: 1 }
+        { id: 1, name: 1, shortName: 1, slug: 1, date: 1, time: 1, status: 1, city: 1, venue: 1, capacity: 1, price: 1, sequenceNumber: 1, isDateFinal: 1, isRegistrationOpen: 1, isPaymentEnabled: 1, earlyRegistrationMode: 1, hasZones: 1, zones: 1, isMegaEvent: 1 }
       ).lean();
     } catch {
       oct25Events = [];
@@ -298,7 +298,7 @@ export class EventService {
 
     const primaryEvents = await Event.find(
       { status: { $ne: 'archived' } },
-      { id: 1, name: 1, shortName: 1, slug: 1, date: 1, time: 1, status: 1, city: 1, venue: 1, capacity: 1, price: 1, sequenceNumber: 1, isDateFinal: 1, isRegistrationOpen: 1, isPaymentEnabled: 1, earlyRegistrationMode: 1, hasZones: 1, zones: 1 }
+      { id: 1, name: 1, shortName: 1, slug: 1, date: 1, time: 1, status: 1, city: 1, venue: 1, capacity: 1, price: 1, sequenceNumber: 1, isDateFinal: 1, isRegistrationOpen: 1, isPaymentEnabled: 1, earlyRegistrationMode: 1, hasZones: 1, zones: 1, isMegaEvent: 1 }
     ).lean();
 
     // Deduplicate between primary and dedicated DB, prioritizing dedicated DB
