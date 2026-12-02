@@ -27,6 +27,7 @@ interface ParsedManifestRow {
   rowNo: string;
   receiverName: string;
   centerCity: string;
+  refNo: string;
   trackingNumber: string;
 }
 
@@ -85,7 +86,7 @@ async function parseNandanDocxManifest(file: File): Promise<ParsedManifestRow[]>
 
   for (const tbl of allTables) {
     const trList = getDirectElementsByLocalName(tbl, 'tr');
-    let colIdx = { no: -1, receiver: -1, center: -1, conNo: -1 };
+    let colIdx = { no: -1, receiver: -1, center: -1, refNo: -1, conNo: -1 };
 
     for (const tr of trList) {
       const cells = getDirectElementsByLocalName(tr, 'tc').map(extractCellText);
@@ -102,6 +103,7 @@ async function parseNandanDocxManifest(file: File): Promise<ParsedManifestRow[]>
           no: lowerCells.findIndex((c) => c === 'no.' || c === 'sr' || c === 'sr.'),
           receiver: receiverHeaderIdx,
           center: lowerCells.findIndex((c) => c === 'center' || c.includes('city') || c.includes('dest')),
+          refNo: lowerCells.findIndex((c) => c.includes('ref.no') || c.includes('remarks') || c.includes('order')),
           conNo: conHeaderIdx
         };
         continue;
@@ -110,6 +112,7 @@ async function parseNandanDocxManifest(file: File): Promise<ParsedManifestRow[]>
       // Fallback to known Nandan Courier column offsets when header row wasn't explicit
       let rIdx = colIdx.receiver;
       let cIdx = colIdx.center;
+      let refIdx = colIdx.refNo;
       let tIdx = colIdx.conNo;
       let nIdx = colIdx.no;
 
@@ -118,11 +121,13 @@ async function parseNandanDocxManifest(file: File): Promise<ParsedManifestRow[]>
           nIdx = 1;
           rIdx = 2;
           cIdx = 3;
+          refIdx = 4;
           tIdx = 5;
         } else if (cells.length >= 7 && /^\d+$/.test(cells[0])) {
           nIdx = 0;
           rIdx = 1;
           cIdx = 2;
+          refIdx = 3;
           tIdx = 4;
         } else {
           continue;
@@ -132,6 +137,7 @@ async function parseNandanDocxManifest(file: File): Promise<ParsedManifestRow[]>
       const rowNo = nIdx >= 0 ? cells[nIdx] || '' : '';
       const receiverName = cells[rIdx] || '';
       const centerCity = cIdx >= 0 ? cells[cIdx] || '' : '';
+      const refNo = refIdx >= 0 ? cells[refIdx] || '' : '';
       const trackingNumber = normalizeNandanConNo(cells[tIdx] || '');
 
       if (!receiverName || !trackingNumber || !/\d{5,}/.test(trackingNumber)) {
@@ -145,6 +151,7 @@ async function parseNandanDocxManifest(file: File): Promise<ParsedManifestRow[]>
         rowNo,
         receiverName,
         centerCity,
+        refNo,
         trackingNumber
       });
     }
@@ -153,14 +160,14 @@ async function parseNandanDocxManifest(file: File): Promise<ParsedManifestRow[]>
   return rows;
 }
 
-interface BulkDtdcDispatchModalProps {
+interface BulkNandanDispatchModalProps {
   isOpen: boolean;
   initialOrders: BookOrder[];
   onClose: () => void;
   onDispatched: () => void;
 }
 
-export const BulkDtdcDispatchModal: React.FC<BulkDtdcDispatchModalProps> = ({
+export const BulkNandanDispatchModal: React.FC<BulkNandanDispatchModalProps> = ({
   isOpen,
   initialOrders,
   onClose,
@@ -654,21 +661,56 @@ export const BulkDtdcDispatchModal: React.FC<BulkDtdcDispatchModalProps> = ({
             </div>
           )}
 
-          {/* Unmatched Rows Notice */}
+          {/* Unmatched Rows Manual Linker */}
           {manifestResult && manifestResult.unmatched.length > 0 && (
-            <details className="p-3 bg-stone-50 border border-stone-200 rounded-2xl text-xs">
+            <details open={manifestResult.summary.matchedCount === 0} className="p-3 bg-stone-50 border border-stone-200 rounded-2xl text-xs">
               <summary className="font-bold text-stone-800 cursor-pointer">
-                મેચ ન થયેલા નામ ({manifestResult.unmatched.length}) — અહીં ક્લિક કરીને જુઓ
+                મેચ ન થયેલા નામ ({manifestResult.unmatched.length}) — અહીંથી ઓર્ડર પસંદ કરી લિંક કરો
               </summary>
-              <div className="mt-2 space-y-1 max-h-36 overflow-y-auto text-[11px] text-stone-600">
-                {manifestResult.unmatched.map((u: CourierManifestUnmatchedItem, i: number) => (
-                  <div key={`${u.trackingNumber}-${i}`} className="flex items-center justify-between gap-2 border-b border-stone-200/60 pb-1">
-                    <span className="truncate font-semibold text-stone-800">
-                      {u.rowNo ? `#${u.rowNo} ` : ''}{u.manifestName} {u.manifestCenter ? `(${u.manifestCenter})` : ''}
-                    </span>
-                    <span className="font-mono shrink-0">{u.trackingNumber}</span>
-                  </div>
-                ))}
+              <div className="mt-2.5 space-y-2 max-h-52 overflow-y-auto text-[11px] text-stone-600 pr-1">
+                {manifestResult.unmatched.map((u: CourierManifestUnmatchedItem, i: number) => {
+                  const combinedChoices = [
+                    ...(u.candidates || []),
+                    ...(manifestResult.availableOrders || []).filter(
+                      (ao) => !(u.candidates || []).some((c) => c.orderId === ao.orderId)
+                    )
+                  ];
+                  return (
+                    <div key={`${u.trackingNumber}-${i}`} className="p-2 bg-white border border-stone-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="truncate font-bold text-stone-900 block">
+                          {u.rowNo ? `#${u.rowNo} ` : ''}{u.manifestName} {u.manifestCenter ? `(${u.manifestCenter})` : ''}
+                        </span>
+                        <span className="font-mono text-stone-500">AWB: {u.trackingNumber}</span>
+                      </div>
+                      {combinedChoices.length > 0 && (
+                        <select
+                          defaultValue=""
+                          onChange={(e) =>
+                            handleResolveAmbiguous(
+                              {
+                                rowNo: u.rowNo,
+                                manifestName: u.manifestName,
+                                manifestCenter: u.manifestCenter,
+                                trackingNumber: u.trackingNumber,
+                                candidates: combinedChoices
+                              },
+                              e.target.value
+                            )
+                          }
+                          className="px-2.5 py-1.5 bg-stone-50 border border-stone-300 rounded-lg text-[11px] font-semibold sm:w-60"
+                        >
+                          <option value="">ઓર્ડર લિંક કરો...</option>
+                          {combinedChoices.map((cand) => (
+                            <option key={cand.orderId} value={cand.orderId}>
+                              {cand.orderId} — {cand.customerName} (+91 {cand.phone}, {cand.city})
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </details>
           )}

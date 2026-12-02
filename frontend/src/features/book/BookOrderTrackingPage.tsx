@@ -507,11 +507,7 @@ export const BookOrderTrackingPage: React.FC = () => {
                         const upperCourier = displayCourier.toUpperCase();
                         const trackPortalUrl =
                           order.fulfillment.trackingUrl?.trim() ||
-                          (upperCourier.includes('NANDAN')
-                            ? 'https://shreenandancourier.com/'
-                            : upperCourier === 'DTDC'
-                              ? 'https://www.dtdc.com/track-your-shipment/'
-                              : '');
+                          (upperCourier.includes('NANDAN') ? 'https://shreenandancourier.com/' : '');
                         const handleCopyAwb = () => {
                           if (!awb || typeof navigator === 'undefined') return;
                           navigator.clipboard?.writeText(awb).catch(() => {});
@@ -569,9 +565,9 @@ export const BookOrderTrackingPage: React.FC = () => {
                                     <ExternalLinkIcon className="w-3.5 h-3.5" />
                                   </a>
                                 </div>
-                                {displayCourier.toUpperCase() === 'DTDC' && awb && (
+                                {upperCourier.includes('NANDAN') && awb && (
                                   <p className="text-[11px] text-stone-500 font-medium">
-                                    ટિપ: બટન દબાવતા જ AWB નંબર આપોઆપ કોપી થઈ જશે — DTDC પેજ પર પેસ્ટ કરીને લાઈવ લોકેશન જુઓ.
+                                    ટિપ: બટન દબાવતા જ AWB નંબર આપોઆપ કોપી થઈ જશે — Nandan Courier પેજ પર પેસ્ટ કરીને લાઈવ લોકેશન જુઓ.
                                   </p>
                                 )}
                               </div>

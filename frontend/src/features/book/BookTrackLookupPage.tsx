@@ -52,7 +52,7 @@ export const BookTrackLookupPage: React.FC = () => {
               તમારો પુસ્તક ઓર્ડર ટ્રેક કરો
             </h1>
             <p className="text-xs sm:text-sm text-stone-600 font-medium">
-              પેમેન્ટ કન્ફર્મેશન, DTDC કુરિયર AWB નંબર અને લાઈવ ડિલિવરી સ્ટેટસ જોવા Order ID નાખો.
+              પેમેન્ટ કન્ફર્મેશન, Nandan Courier કુરિયર AWB નંબર અને લાઈવ ડિલિવરી સ્ટેટસ જોવા Order ID નાખો.
             </p>
           </div>
 
@@ -81,7 +81,7 @@ export const BookTrackLookupPage: React.FC = () => {
 
           <div className="pt-3 border-t border-stone-100 flex items-center justify-center gap-2 text-[11px] text-stone-500 font-medium">
             <ShieldCheckIcon className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>DTDC Courier Tracking &bull; Helpline: {OFFICIAL_HELPLINE.display}</span>
+            <span>Nandan Courier Tracking &bull; Helpline: {OFFICIAL_HELPLINE.display}</span>
           </div>
         </div>
       </main>

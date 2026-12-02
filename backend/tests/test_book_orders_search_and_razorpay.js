@@ -644,28 +644,44 @@ async function runTests() {
     assert.strictEqual(bulkRes.updatedOrders[0].fulfillment.trackingNumber, '3889262044242');
     assert.strictEqual(bulkRes.updatedOrders[0].fulfillment.trackingUrl, 'https://shreenandancourier.com/');
 
-    // Manifest name & city matching (swapped token + city disambiguation + unmatched)
+    // Manifest name & city matching (swapped token + affix stripping + Gujarati phonetic spelling + explicit ID/refNo + unmatched)
     const manifestOrderA = await makeBookOrder('M1', {
-      customerName: `Rinku Parmar ${RUN_TAG}`,
+      customerName: `Rinkuben Parmar ${RUN_TAG}`,
       phone: `9588${uniqueDigits.slice(0, 6)}`,
       shippingAddress: { addressLine1: 'Line 1', city: 'Sami', state: 'Gujarat', pincode: '384245' },
       payment: { status: 'captured', razorpayOrderId: `ord_m1_${RUN_TAG}`, razorpayPaymentId: `pay_m1_${RUN_TAG}` }
     });
     const manifestOrderB = await makeBookOrder('M2', {
-      customerName: `Biren Desai ${RUN_TAG}`,
+      customerName: `Sagarbhai Shiroya ${RUN_TAG}`,
       phone: `9577${uniqueDigits.slice(0, 6)}`,
-      shippingAddress: { addressLine1: 'Line 2', city: 'Ahmedabad', state: 'Gujarat', pincode: '380001' },
+      shippingAddress: { addressLine1: 'Line 2', city: 'Surat', state: 'Gujarat', pincode: '395006' },
       payment: { status: 'captured', razorpayOrderId: `ord_m2_${RUN_TAG}`, razorpayPaymentId: `pay_m2_${RUN_TAG}` }
+    });
+    const manifestOrderC = await makeBookOrder('M3', {
+      customerName: `Nidhi ${RUN_TAG}`,
+      phone: `9566${uniqueDigits.slice(0, 6)}`,
+      shippingAddress: { addressLine1: 'Line 3', city: 'Mehsana', state: 'Gujarat', pincode: '384001' },
+      payment: { status: 'captured', razorpayOrderId: `ord_m3_${RUN_TAG}`, razorpayPaymentId: `pay_m3_${RUN_TAG}` }
+    });
+    const manifestOrderD = await makeBookOrder('M4', {
+      customerName: `Ref Match ${RUN_TAG}`,
+      phone: `9555${uniqueDigits.slice(0, 6)}`,
+      shippingAddress: { addressLine1: 'Line 4', city: 'Rajkot', state: 'Gujarat', pincode: '360001' },
+      payment: { status: 'captured', razorpayOrderId: `ord_m4_${RUN_TAG}`, razorpayPaymentId: `pay_m4_${RUN_TAG}` }
     });
     const manifestRes = await bookService.matchCourierManifest([
       { rowNo: '41', receiverName: `PARMAR RINKU ${RUN_TAG}`, centerCity: 'SAMI', trackingNumber: '3889262044281 DX' },
-      { rowNo: '1', receiverName: `BIREN DESAI ${RUN_TAG}`, centerCity: 'AHMEDABAD', trackingNumber: '3889262044241 DX' },
+      { rowNo: '106', receiverName: `SAGAR SIROYA ${RUN_TAG}`, centerCity: 'SURAT', trackingNumber: '3889262044347 DX' },
+      { rowNo: '3', receiverName: `NIDHI PATEL ${RUN_TAG}`, centerCity: 'MEHSANA', trackingNumber: '3889262044243 DX' },
+      { rowNo: '5', receiverName: 'DIFFERENT LABEL NAME', centerCity: 'RAJKOT', refNo: manifestOrderD.orderId, trackingNumber: '3889262044245 DX' },
       { rowNo: '99', receiverName: `NONEXISTENT PERSON ${RUN_TAG}`, centerCity: 'SURAT', trackingNumber: '3889262044999 DX' }
     ]);
-    assert.strictEqual(manifestRes.summary.matchedCount, 2, 'Must match swapped-token and exact manifest entries');
+    assert.strictEqual(manifestRes.summary.matchedCount, 4, 'Must match swapped-token, affix-stripped, phonetic, subset, and refNo manifest entries');
     assert.strictEqual(manifestRes.summary.unmatchedCount, 1, 'Must flag unmatched manifest row');
     assert.strictEqual(manifestRes.matched.find((m) => m.orderId === manifestOrderA.orderId)?.trackingNumber, '3889262044281');
-    assert.strictEqual(manifestRes.matched.find((m) => m.orderId === manifestOrderB.orderId)?.trackingNumber, '3889262044241');
+    assert.strictEqual(manifestRes.matched.find((m) => m.orderId === manifestOrderB.orderId)?.trackingNumber, '3889262044347');
+    assert.strictEqual(manifestRes.matched.find((m) => m.orderId === manifestOrderC.orderId)?.trackingNumber, '3889262044243');
+    assert.strictEqual(manifestRes.matched.find((m) => m.orderId === manifestOrderD.orderId)?.trackingNumber, '3889262044245');
 
     console.log('✓ Nandan Courier Limited default, auto tracking URL, bulk dispatch & Word manifest matching passed.');
 

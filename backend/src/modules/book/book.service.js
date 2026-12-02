@@ -17,7 +17,6 @@ import {
 
 export const NANDAN_COURIER_TRACKING_URL = 'https://shreenandancourier.com/';
 export const DEFAULT_COURIER_NAME = 'Nandan Courier Limited';
-export const DTDC_TRACKING_URL = 'https://www.dtdc.com/track-your-shipment/';
 const THIRTY_MINUTES_MS = 30 * 60 * 1000;
 
 export function normalizeTrackingNumber(rawValue) {
@@ -32,7 +31,6 @@ export function normalizeTrackingNumber(rawValue) {
 function resolveTrackingPortalUrl(courierName) {
   const upper = String(courierName || '').toUpperCase();
   if (upper.includes('NANDAN')) return NANDAN_COURIER_TRACKING_URL;
-  if (upper === 'DTDC') return DTDC_TRACKING_URL;
   return '';
 }
 
@@ -44,10 +42,72 @@ function normalizeMatchText(val) {
     .trim();
 }
 
-function sortedMatchTokens(val) {
-  const norm = normalizeMatchText(val);
-  if (!norm) return '';
-  return norm.split(' ').filter(Boolean).sort().join(' ');
+const HONORIFIC_WORDS = new Set(['mr', 'mrs', 'ms', 'miss', 'dr', 'shri', 'smt', 'bhai', 'ben', 'kumar', 'kumari', 'ji']);
+
+function stripIndianAffixes(tokens = []) {
+  const out = [];
+  for (const raw of tokens) {
+    if (!raw || HONORIFIC_WORDS.has(raw)) continue;
+    const stripped = raw.replace(/(?:kumari|kumar|bhai|ben|ji)$/i, '');
+    out.push(stripped.length >= 3 ? stripped : raw);
+  }
+  return out;
+}
+
+function phoneticToken(token) {
+  return String(token || '')
+    .toLowerCase()
+    .replace(/ee/g, 'i')
+    .replace(/oo/g, 'u')
+    .replace(/aa/g, 'a')
+    .replace(/sh/g, 's')
+    .replace(/ph/g, 'f')
+    .replace(/bh/g, 'b')
+    .replace(/dh/g, 'd')
+    .replace(/th/g, 't')
+    .replace(/kh/g, 'k')
+    .replace(/gh/g, 'g')
+    .replace(/jh/g, 'j')
+    .replace(/ch/g, 'c')
+    .replace(/w/g, 'v')
+    .replace(/z/g, 'j')
+    .replace(/q/g, 'k')
+    .replace(/([a-z])\1+/g, '$1');
+}
+
+function levenshteinDistance(a, b) {
+  if (a === b) return 0;
+  const m = a.length;
+  const n = b.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
+  const dp = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    let prev = dp[0];
+    dp[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const temp = dp[j];
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[j] = Math.min(dp[j] + 1, dp[j - 1] + 1, prev + cost);
+      prev = temp;
+    }
+  }
+  return dp[n];
+}
+
+function tokensFuzzyMatch(pA, pB) {
+  if (!pA || !pB) return false;
+  if (pA === pB) return true;
+  const minLen = Math.min(pA.length, pB.length);
+  if (minLen < 3) return false;
+  const dist = levenshteinDistance(pA, pB);
+  if (minLen >= 7) return dist <= 2;
+  if (minLen >= 4) return dist <= 1;
+  return false;
+}
+
+function sortedMatchTokens(tokens = []) {
+  return [...tokens].filter(Boolean).sort().join(' ');
 }
 
 function resolveFulfillmentCourierFields({ courierName, trackingNumber, trackingUrl, existingCourier = '' } = {}) {
@@ -1068,24 +1128,40 @@ export const bookService = {
       'payment.status': 'captured',
       'fulfillment.status': { $ne: 'cancelled' }
     })
-      .select('orderId customerName phone shippingAddress.city shippingAddress.pincode fulfillment.status fulfillment.trackingNumber fulfillment.courierName createdAt')
+      .select('orderId customerName phone alternatePhone shippingAddress.addressLine1 shippingAddress.addressLine2 shippingAddress.city shippingAddress.state shippingAddress.pincode fulfillment.status fulfillment.trackingNumber fulfillment.courierName createdAt')
       .sort({ createdAt: -1 })
       .lean();
 
     const indexedOrders = paidOrders.map((ord) => {
       const normName = normalizeMatchText(ord.customerName);
-      const tokens = normName.split(' ').filter(Boolean);
-      const sortedTokens = [...tokens].sort().join(' ');
+      const rawTokens = normName.split(' ').filter(Boolean);
+      const cleanTokens = stripIndianAffixes(rawTokens);
+      const phoneticTokens = cleanTokens.map(phoneticToken);
+      const sortedClean = sortedMatchTokens(cleanTokens);
+      const sortedPhonetic = sortedMatchTokens(phoneticTokens);
       const compactName = normName.replace(/\s+/g, '');
       const normCity = normalizeMatchText(ord.shippingAddress?.city).replace(/\s+/g, '');
+      const normAddressBlob = normalizeMatchText([
+        ord.shippingAddress?.addressLine1,
+        ord.shippingAddress?.addressLine2,
+        ord.shippingAddress?.state
+      ].filter(Boolean).join(' ')).replace(/\s+/g, '');
+      const cleanPhone10 = String(ord.phone || '').replace(/\D/g, '').slice(-10);
+      const altPhone10 = String(ord.alternatePhone || '').replace(/\D/g, '').slice(-10);
       const isPendingDispatch = !['shipped', 'delivered'].includes(ord.fulfillment?.status || '');
       return {
         ord,
         normName,
-        tokens,
-        sortedTokens,
+        rawTokens,
+        cleanTokens,
+        phoneticTokens,
+        sortedClean,
+        sortedPhonetic,
         compactName,
         normCity,
+        normAddressBlob,
+        cleanPhone10,
+        altPhone10,
         isPendingDispatch
       };
     });
@@ -1095,38 +1171,78 @@ export const bookService = {
     const unmatched = [];
     const usedOrderIds = new Set();
 
-    const scoreCandidate = (entryNorm, entryTokens, entrySorted, entryCompact, entryCityCompact, item) => {
-      if (!entryNorm || !item.normName) return 0;
+    const scoreCandidate = (entry, item) => {
+      // Deterministic match if manifest includes EDK-BK Order ID or 10-digit Phone
+      if (entry.explicitOrderId && item.ord.orderId === entry.explicitOrderId) {
+        return 200;
+      }
+      if (entry.explicitPhone10 && (item.cleanPhone10 === entry.explicitPhone10 || item.altPhone10 === entry.explicitPhone10)) {
+        return 190 + (item.isPendingDispatch ? 5 : 0);
+      }
+
+      if (!entry.normName || !item.normName) return 0;
       let score = 0;
-      if (entryNorm === item.normName || entryCompact === item.compactName) {
+
+      if (entry.normName === item.normName || entry.compactName === item.compactName) {
         score = 100;
-      } else if (entrySorted && entrySorted === item.sortedTokens) {
-        score = 92;
+      } else if (entry.sortedClean && entry.sortedClean === item.sortedClean) {
+        score = 94;
+      } else if (entry.sortedPhonetic && entry.sortedPhonetic === item.sortedPhonetic) {
+        score = 90;
       } else if (
-        entryTokens.length >= 2 &&
-        entryTokens.every((t) => item.tokens.includes(t))
+        entry.cleanTokens.length >= 2 &&
+        entry.cleanTokens.every((t, i) =>
+          item.cleanTokens.includes(t) ||
+          item.phoneticTokens.some((pt) => pt === entry.phoneticTokens[i])
+        )
+      ) {
+        score = 86;
+      } else if (
+        item.cleanTokens.length >= 2 &&
+        item.cleanTokens.every((t, i) =>
+          entry.cleanTokens.includes(t) ||
+          entry.phoneticTokens.some((pt) => pt === item.phoneticTokens[i])
+        )
       ) {
         score = 84;
       } else if (
-        entryTokens.length === 1 &&
-        entryTokens[0].length >= 3 &&
-        (item.tokens[0] === entryTokens[0] || item.tokens.includes(entryTokens[0]))
+        entry.phoneticTokens.length >= 2 &&
+        entry.phoneticTokens.every((pt) => item.phoneticTokens.some((ipt) => tokensFuzzyMatch(pt, ipt)))
       ) {
-        score = 68;
+        score = 80;
       } else if (
-        entryCompact.length >= 5 &&
-        (item.compactName.includes(entryCompact) || entryCompact.includes(item.compactName))
+        entry.cleanTokens.length === 1 &&
+        entry.cleanTokens[0].length >= 3
       ) {
-        score = 60;
+        const ep = entry.phoneticTokens[0];
+        if (item.cleanTokens[0] === entry.cleanTokens[0] || item.cleanTokens.includes(entry.cleanTokens[0])) {
+          score = 72;
+        } else if (item.phoneticTokens.some((ipt) => tokensFuzzyMatch(ep, ipt))) {
+          score = 68;
+        }
+      } else if (
+        item.cleanTokens.length === 1 &&
+        item.cleanTokens[0].length >= 3 &&
+        entry.phoneticTokens.some((ep) => tokensFuzzyMatch(ep, item.phoneticTokens[0]))
+      ) {
+        score = 70;
+      } else if (
+        entry.compactName.length >= 5 &&
+        (item.compactName.includes(entry.compactName) || entry.compactName.includes(item.compactName))
+      ) {
+        score = 66;
       }
 
       if (score === 0) return 0;
 
-      if (entryCityCompact && item.normCity) {
-        if (item.normCity === entryCityCompact) score += 12;
-        else if (item.normCity.includes(entryCityCompact) || entryCityCompact.includes(item.normCity)) score += 8;
+      if (entry.cityCompact) {
+        if (item.normCity && item.normCity === entry.cityCompact) score += 14;
+        else if (item.normCity && (item.normCity.includes(entry.cityCompact) || entry.cityCompact.includes(item.normCity))) score += 10;
+        else if (item.normAddressBlob && item.normAddressBlob.includes(entry.cityCompact)) score += 8;
       }
       if (item.isPendingDispatch) score += 5;
+      else score -= 12;
+
       return score;
     };
 
@@ -1145,36 +1261,59 @@ export const bookService = {
       const rowNo = String(rawEntry?.rowNo || '').trim();
       const receiverName = String(rawEntry?.receiverName || '').trim();
       const centerCity = String(rawEntry?.centerCity || '').trim();
+      const refNo = String(rawEntry?.refNo || '').trim();
       const trackingNumber = normalizeTrackingNumber(rawEntry?.trackingNumber) || '';
       if (!receiverName || !trackingNumber) continue;
 
-      const entryNorm = normalizeMatchText(receiverName);
-      const entryTokens = entryNorm.split(' ').filter(Boolean);
-      const entrySorted = sortedMatchTokens(receiverName);
-      const entryCompact = entryNorm.replace(/\s+/g, '');
-      const entryCityCompact = normalizeMatchText(centerCity).replace(/\s+/g, '');
+      const combinedText = `${refNo} ${receiverName}`;
+      const orderMatch = combinedText.match(/\b(EDK-BK-[A-Z0-9-]+)\b/i);
+      const phoneMatch = combinedText.match(/(?:\+?91[\s-]?)?([6-9]\d{9})\b/);
+
+      const normName = normalizeMatchText(receiverName);
+      const rawTokens = normName.split(' ').filter(Boolean);
+      const cleanTokens = stripIndianAffixes(rawTokens);
+      const phoneticTokens = cleanTokens.map(phoneticToken);
+      const entry = {
+        explicitOrderId: orderMatch ? orderMatch[1].toUpperCase() : '',
+        explicitPhone10: phoneMatch ? phoneMatch[1] : '',
+        normName,
+        cleanTokens,
+        phoneticTokens,
+        sortedClean: sortedMatchTokens(cleanTokens),
+        sortedPhonetic: sortedMatchTokens(phoneticTokens),
+        compactName: normName.replace(/\s+/g, ''),
+        cityCompact: normalizeMatchText(centerCity).replace(/\s+/g, '')
+      };
 
       const scored = indexedOrders
         .map((item) => ({
           item,
-          score: scoreCandidate(entryNorm, entryTokens, entrySorted, entryCompact, entryCityCompact, item)
+          score: scoreCandidate(entry, item)
         }))
         .filter((x) => x.score > 0 && !usedOrderIds.has(x.item.ord.orderId))
         .sort((a, b) => b.score - a.score);
 
       if (scored.length === 0) {
+        // Fallback suggestions by same city so admin can still 1-click link in modal
+        const citySuggestions = entry.cityCompact
+          ? indexedOrders
+              .filter((it) => !usedOrderIds.has(it.ord.orderId) && it.normCity && it.normCity.includes(entry.cityCompact))
+              .slice(0, 5)
+              .map((it) => toCandidateSummary(it, 10))
+          : [];
         unmatched.push({
           rowNo,
           manifestName: receiverName,
           manifestCenter: centerCity,
-          trackingNumber
+          trackingNumber,
+          candidates: citySuggestions
         });
         continue;
       }
 
       const topScore = scored[0].score;
       const topTied = scored.filter((x) => x.score === topScore);
-      const isSingleNameLowConfidence = entryTokens.length === 1 && !entryCityCompact && topTied.length > 1;
+      const isSingleNameLowConfidence = entry.cleanTokens.length === 1 && !entry.cityCompact && topTied.length > 1;
 
       if (topTied.length === 1 && (topScore >= 84 || (topScore >= 68 && !isSingleNameLowConfidence))) {
         const winner = scored[0].item;
@@ -1191,7 +1330,7 @@ export const bookService = {
           pincode: winner.ord.shippingAddress?.pincode || '',
           currentStatus: winner.ord.fulfillment?.status || 'pending_packing',
           existingTrackingNumber: winner.ord.fulfillment?.trackingNumber || '',
-          matchType: topScore >= 100 ? 'exact' : topScore >= 92 ? 'exact_tokens' : 'partial'
+          matchType: topScore >= 190 ? 'exact_id' : topScore >= 100 ? 'exact' : topScore >= 90 ? 'exact_tokens' : 'partial'
         });
       } else {
         ambiguous.push({
@@ -1199,15 +1338,21 @@ export const bookService = {
           manifestName: receiverName,
           manifestCenter: centerCity,
           trackingNumber,
-          candidates: scored.slice(0, 5).map((s) => toCandidateSummary(s.item, s.score))
+          candidates: scored.slice(0, 6).map((s) => toCandidateSummary(s.item, s.score))
         });
       }
     }
+
+    const availableOrders = indexedOrders
+      .filter((it) => !usedOrderIds.has(it.ord.orderId))
+      .slice(0, 200)
+      .map((it) => toCandidateSummary(it, 0));
 
     return {
       matched,
       ambiguous,
       unmatched,
+      availableOrders,
       summary: {
         totalRows: matched.length + ambiguous.length + unmatched.length,
         matchedCount: matched.length,

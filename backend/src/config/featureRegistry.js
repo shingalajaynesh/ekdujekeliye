@@ -99,7 +99,7 @@ export const FEATURE_CATALOG = [
     category: 'Events & Commerce',
     kind: 'module',
     icon: 'BookOpenIcon',
-    description: 'View book orders, print shipping slips, dispatch DTDC, and send WhatsApp.',
+    description: 'View book orders, print shipping slips, dispatch Nandan Courier Limited, and send WhatsApp.',
     defaultByRole: { STAFF: false, EVENT_ADMIN: true, SUPER_ADMIN: true },
     legacyUndefinedDefault: { STAFF: false, EVENT_ADMIN: true, SUPER_ADMIN: true },
     sensitive: false

@@ -37,7 +37,18 @@ export interface CourierManifestMatchItem {
   pincode: string;
   currentStatus: string;
   existingTrackingNumber: string;
-  matchType: 'exact' | 'exact_tokens' | 'partial';
+  matchType: 'exact_id' | 'exact' | 'exact_tokens' | 'partial';
+}
+
+export interface CourierManifestCandidate {
+  orderId: string;
+  customerName: string;
+  phone: string;
+  city: string;
+  pincode: string;
+  currentStatus: string;
+  existingTrackingNumber: string;
+  score: number;
 }
 
 export interface CourierManifestAmbiguousItem {
@@ -45,16 +56,7 @@ export interface CourierManifestAmbiguousItem {
   manifestName: string;
   manifestCenter: string;
   trackingNumber: string;
-  candidates: Array<{
-    orderId: string;
-    customerName: string;
-    phone: string;
-    city: string;
-    pincode: string;
-    currentStatus: string;
-    existingTrackingNumber: string;
-    score: number;
-  }>;
+  candidates: CourierManifestCandidate[];
 }
 
 export interface CourierManifestUnmatchedItem {
@@ -62,6 +64,7 @@ export interface CourierManifestUnmatchedItem {
   manifestName: string;
   manifestCenter: string;
   trackingNumber: string;
+  candidates?: CourierManifestCandidate[];
 }
 
 export interface MatchCourierManifestResponse {
@@ -69,6 +72,7 @@ export interface MatchCourierManifestResponse {
   matched: CourierManifestMatchItem[];
   ambiguous: CourierManifestAmbiguousItem[];
   unmatched: CourierManifestUnmatchedItem[];
+  availableOrders?: CourierManifestCandidate[];
   summary: {
     totalRows: number;
     matchedCount: number;
@@ -198,7 +202,7 @@ export const bookOrdersAdminApi = {
    * Super Admin (Krishna): Match parsed Nandan Courier Word (.docx) manifest rows to paid orders
    */
   async matchCourierManifest(
-    entries: Array<{ rowNo?: string; receiverName: string; centerCity?: string; trackingNumber: string }>
+    entries: Array<{ rowNo?: string; receiverName: string; centerCity?: string; refNo?: string; trackingNumber: string }>
   ): Promise<MatchCourierManifestResponse> {
     return apiClient('/api/admin/book-orders/orders/match-courier-manifest', {
       method: 'POST',

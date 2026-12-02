@@ -7,13 +7,11 @@ import { OFFICIAL_HELPLINE } from '../../config/helpline.js';
 
 const DEFAULT_COURIER_NAME = 'Nandan Courier Limited';
 const NANDAN_TRACKING_URL = 'https://shreenandancourier.com/';
-const LEGACY_DTDC_TRACKING_URL = 'https://www.dtdc.com/track-your-shipment/';
 
 function resolvePortalTrackingUrl(courierName, explicitUrl, orderId) {
   if (explicitUrl) return explicitUrl;
   const upper = String(courierName || '').toUpperCase();
   if (upper.includes('NANDAN')) return NANDAN_TRACKING_URL;
-  if (upper === 'DTDC') return LEGACY_DTDC_TRACKING_URL;
   return `https://ekdujekeliye.in/book/track/${orderId}`;
 }
 

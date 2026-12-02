@@ -8,7 +8,7 @@ import { auditApi } from '../../../services/admin/auditApi';
 import { BookOrder } from '../../../types/book';
 import { LuxuryDateRangePicker } from '../../../components/LuxuryDateRangePicker';
 import { BookOrderMobileCardList } from './components/BookOrderMobileCardList';
-import { BulkDtdcDispatchModal } from './components/BulkDtdcDispatchModal';
+import { BulkNandanDispatchModal } from './components/BulkNandanDispatchModal';
 import { OFFICIAL_HELPLINE } from '@/constants/helpline';
 import {
   BookOpenIcon,
@@ -36,7 +36,6 @@ const COURIER_PARTNERS = [
 ];
 
 const NANDAN_PORTAL_URL = 'https://shreenandancourier.com/';
-const LEGACY_DTDC_PORTAL_URL = 'https://www.dtdc.com/track-your-shipment/';
 
 export type BookWhatsAppMessageType = 'PAYMENT_PENDING' | 'ORDER_CONFIRMED' | 'ORDER_DISPATCHED' | 'ORDER_DELIVERED';
 export type PrintLayoutMode = '4x6';
@@ -56,9 +55,7 @@ export function buildBookWhatsAppText(type: BookWhatsAppMessageType, order: Part
     order.fulfillment?.trackingUrl ||
     (upperCourier.includes('NANDAN')
       ? NANDAN_PORTAL_URL
-      : upperCourier === 'DTDC'
-        ? LEGACY_DTDC_PORTAL_URL
-        : `https://ekdujekeliye.in/book/track/${orderId}`);
+      : `https://ekdujekeliye.in/book/track/${orderId}`);
   const trackingUrl = `https://ekdujekeliye.in/book/track/${orderId}`;
   const feedbackUrl = `https://ekdujekeliye.in/book/feedback?orderId=${orderId}`;
 
@@ -453,9 +450,9 @@ export const BookOrdersPage: React.FC = () => {
   const abortControllerRef = useRef<AbortController | null>(null);
   const hasLoadedRef = useRef(false);
 
-  // Bulk DTDC Dispatch Modal State
-  const [isBulkDtdcOpen, setIsBulkDtdcOpen] = useState(false);
-  const [bulkDtdcInitialOrders, setBulkDtdcInitialOrders] = useState<BookOrder[]>([]);
+  // Bulk Nandan Courier Dispatch Modal State
+  const [isBulkNandanOpen, setIsBulkNandanOpen] = useState(false);
+  const [bulkNandanInitialOrders, setBulkNandanInitialOrders] = useState<BookOrder[]>([]);
 
   // Canonical Date Period Filter
   const [dateRange, setDateRange] = useState<string>('all');
@@ -716,11 +713,11 @@ export const BookOrdersPage: React.FC = () => {
       else if (whatsappModalOrder) setWhatsappModalOrder(null);
       else if (selectedOrder) setSelectedOrder(null);
       else if (isPrintHubOpen) setIsPrintHubOpen(false);
-      else if (isBulkDtdcOpen) setIsBulkDtdcOpen(false);
+      else if (isBulkNandanOpen) setIsBulkNandanOpen(false);
     };
     window.addEventListener('keydown', handleEsc);
     return () => window.removeEventListener('keydown', handleEsc);
-  }, [printOrder, whatsappModalOrder, selectedOrder, isPrintHubOpen, isBulkDtdcOpen]);
+  }, [printOrder, whatsappModalOrder, selectedOrder, isPrintHubOpen, isBulkNandanOpen]);
 
   // Courier partner change
   const handleCourierChange = (partnerName: string) => {
@@ -753,11 +750,7 @@ export const BookOrdersPage: React.FC = () => {
     const upperCourier = resolvedCourier.toUpperCase();
     const defaultUrl =
       order.fulfillment.trackingUrl ||
-      (upperCourier.includes('NANDAN')
-        ? NANDAN_PORTAL_URL
-        : upperCourier === 'DTDC'
-          ? LEGACY_DTDC_PORTAL_URL
-          : '');
+      (upperCourier.includes('NANDAN') ? NANDAN_PORTAL_URL : '');
     setSelectedOrder(order);
     setFulfillmentStatus(order.fulfillment.status === 'delivered' ? 'delivered' : 'shipped');
     setCourierName(resolvedCourier);
@@ -959,8 +952,8 @@ export const BookOrdersPage: React.FC = () => {
                 const selectedPaid = allPageOrders.filter(
                   (o) => selectedOrderIds.includes(o.orderId) && o.payment?.status === 'captured'
                 );
-                setBulkDtdcInitialOrders(selectedPaid);
-                setIsBulkDtdcOpen(true);
+                setBulkNandanInitialOrders(selectedPaid);
+                setIsBulkNandanOpen(true);
               }}
               className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold shadow-xs transition-all cursor-pointer min-h-[42px] sm:min-h-[38px]"
               title="Dispatch paid book orders with Nandan Courier Limited"
@@ -1162,8 +1155,8 @@ export const BookOrdersPage: React.FC = () => {
                   const selectedPaid = allPageOrders.filter(
                     (o) => selectedOrderIds.includes(o.orderId) && o.payment?.status === 'captured'
                   );
-                  setBulkDtdcInitialOrders(selectedPaid);
-                  setIsBulkDtdcOpen(true);
+                  setBulkNandanInitialOrders(selectedPaid);
+                  setIsBulkNandanOpen(true);
                 }}
                 className="px-3.5 py-2 bg-stone-900 hover:bg-stone-800 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer inline-flex items-center gap-1.5 transition-colors"
                 title="Assign Nandan Courier tracking numbers to all selected orders"
@@ -2605,12 +2598,12 @@ export const BookOrdersPage: React.FC = () => {
 
       {/* Bulk Nandan Courier Dispatch Modal (Krishna Portal Only) */}
       {isSuperAdmin && (
-        <BulkDtdcDispatchModal
-          isOpen={isBulkDtdcOpen}
-          initialOrders={bulkDtdcInitialOrders}
+        <BulkNandanDispatchModal
+          isOpen={isBulkNandanOpen}
+          initialOrders={bulkNandanInitialOrders}
           onClose={() => {
-            setIsBulkDtdcOpen(false);
-            setBulkDtdcInitialOrders([]);
+            setIsBulkNandanOpen(false);
+            setBulkNandanInitialOrders([]);
           }}
           onDispatched={() => {
             setSelectedOrderIds([]);
