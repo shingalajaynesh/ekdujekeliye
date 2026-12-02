@@ -15,20 +15,53 @@ import {
   normalizePhone10
 } from './bookPaymentReconcile.service.js';
 
+export const NANDAN_COURIER_TRACKING_URL = 'https://shreenandancourier.com/';
+export const DEFAULT_COURIER_NAME = 'Nandan Courier Limited';
 export const DTDC_TRACKING_URL = 'https://www.dtdc.com/track-your-shipment/';
 const THIRTY_MINUTES_MS = 30 * 60 * 1000;
 
+export function normalizeTrackingNumber(rawValue) {
+  if (rawValue === undefined || rawValue === null) return undefined;
+  return String(rawValue)
+    .trim()
+    .toUpperCase()
+    .replace(/\s+(?:DX|NDX|PC)$/i, '')
+    .replace(/\s+/g, '');
+}
+
+function resolveTrackingPortalUrl(courierName) {
+  const upper = String(courierName || '').toUpperCase();
+  if (upper.includes('NANDAN')) return NANDAN_COURIER_TRACKING_URL;
+  if (upper === 'DTDC') return DTDC_TRACKING_URL;
+  return '';
+}
+
+function normalizeMatchText(val) {
+  return String(val || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function sortedMatchTokens(val) {
+  const norm = normalizeMatchText(val);
+  if (!norm) return '';
+  return norm.split(' ').filter(Boolean).sort().join(' ');
+}
+
 function resolveFulfillmentCourierFields({ courierName, trackingNumber, trackingUrl, existingCourier = '' } = {}) {
-  const resolvedCourier = (courierName && String(courierName).trim()) || existingCourier || 'DTDC';
-  const cleanTrackingNumber = trackingNumber !== undefined && trackingNumber !== null
-    ? String(trackingNumber).trim().toUpperCase().replace(/\s+/g, '')
-    : undefined;
+  const resolvedCourier = (courierName && String(courierName).trim()) || existingCourier || DEFAULT_COURIER_NAME;
+  const cleanTrackingNumber = normalizeTrackingNumber(trackingNumber);
   let cleanTrackingUrl = trackingUrl !== undefined && trackingUrl !== null
     ? String(trackingUrl).trim()
     : undefined;
 
-  if (resolvedCourier.toUpperCase() === 'DTDC' && !cleanTrackingUrl && cleanTrackingNumber) {
-    cleanTrackingUrl = DTDC_TRACKING_URL;
+  if (!cleanTrackingUrl && cleanTrackingNumber) {
+    const autoPortalUrl = resolveTrackingPortalUrl(resolvedCourier);
+    if (autoPortalUrl) {
+      cleanTrackingUrl = autoPortalUrl;
+    }
   }
 
   return {
@@ -922,8 +955,11 @@ export const bookService = {
     }
     if (resolvedLogistics.trackingUrl) {
       order.fulfillment.trackingUrl = resolvedLogistics.trackingUrl;
-    } else if (resolvedLogistics.courierName?.toUpperCase() === 'DTDC' && order.fulfillment?.trackingNumber && !order.fulfillment?.trackingUrl) {
-      order.fulfillment.trackingUrl = DTDC_TRACKING_URL;
+    } else if (order.fulfillment?.trackingNumber && !order.fulfillment?.trackingUrl) {
+      const autoPortalUrl = resolveTrackingPortalUrl(resolvedLogistics.courierName);
+      if (autoPortalUrl) {
+        order.fulfillment.trackingUrl = autoPortalUrl;
+      }
     }
     if (internalNotes !== undefined) order.fulfillment.internalNotes = internalNotes;
 
@@ -949,10 +985,10 @@ export const bookService = {
   },
 
   /**
-   * Admin: Bulk DTDC dispatch or fulfillment status update
+   * Admin (Krishna): Bulk Nandan Courier dispatch or fulfillment status update
    */
   async bulkFulfillOrders(items = [], {
-    defaultCourierName = 'DTDC',
+    defaultCourierName = DEFAULT_COURIER_NAME,
     defaultStatus = 'shipped',
     sendWhatsApp = true
   } = {}) {
@@ -974,7 +1010,7 @@ export const bookService = {
           trackingNumber: rawItem?.trackingNumber ?? '',
           trackingUrl: rawItem?.trackingUrl ?? '',
           internalNotes: rawItem?.internalNotes,
-          sendWhatsApp
+          sendWhatsApp: false
         });
         if (res?.order) {
           updatedOrders.push(res.order);
@@ -987,11 +1023,197 @@ export const bookService = {
       }
     }
 
+    if (sendWhatsApp && updatedOrders.length > 0) {
+      const targetStatus = defaultStatus;
+      void (async () => {
+        const BATCH_SIZE = 5;
+        for (let i = 0; i < updatedOrders.length; i += BATCH_SIZE) {
+          const batch = updatedOrders.slice(i, i + BATCH_SIZE);
+          await Promise.allSettled(
+            batch.map((ord) => {
+              const ordStatus = ord.fulfillment?.status || targetStatus;
+              if (ordStatus === 'shipped') {
+                return bookWhatsAppService.sendMessage('ORDER_DISPATCHED', ord);
+              }
+              if (ordStatus === 'delivered') {
+                return bookWhatsAppService.sendMessage('ORDER_DELIVERED', ord);
+              }
+              return Promise.resolve();
+            })
+          );
+          if (i + BATCH_SIZE < updatedOrders.length) {
+            await new Promise((r) => setTimeout(r, 150));
+          }
+        }
+      })();
+    }
+
     return {
       success: updatedOrders.length > 0 || errors.length === 0,
       updatedCount: updatedOrders.length,
       updatedOrders,
       errors
+    };
+  },
+
+  /**
+   * Super Admin (Krishna): Match parsed Nandan Courier Word (.docx) manifest rows to paid BookOrders
+   */
+  async matchCourierManifest(entries = []) {
+    if (!Array.isArray(entries) || entries.length === 0) {
+      throw new Error('At least one manifest row is required for matching.');
+    }
+
+    const paidOrders = await BookOrder.find({
+      'payment.status': 'captured',
+      'fulfillment.status': { $ne: 'cancelled' }
+    })
+      .select('orderId customerName phone shippingAddress.city shippingAddress.pincode fulfillment.status fulfillment.trackingNumber fulfillment.courierName createdAt')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const indexedOrders = paidOrders.map((ord) => {
+      const normName = normalizeMatchText(ord.customerName);
+      const tokens = normName.split(' ').filter(Boolean);
+      const sortedTokens = [...tokens].sort().join(' ');
+      const compactName = normName.replace(/\s+/g, '');
+      const normCity = normalizeMatchText(ord.shippingAddress?.city).replace(/\s+/g, '');
+      const isPendingDispatch = !['shipped', 'delivered'].includes(ord.fulfillment?.status || '');
+      return {
+        ord,
+        normName,
+        tokens,
+        sortedTokens,
+        compactName,
+        normCity,
+        isPendingDispatch
+      };
+    });
+
+    const matched = [];
+    const ambiguous = [];
+    const unmatched = [];
+    const usedOrderIds = new Set();
+
+    const scoreCandidate = (entryNorm, entryTokens, entrySorted, entryCompact, entryCityCompact, item) => {
+      if (!entryNorm || !item.normName) return 0;
+      let score = 0;
+      if (entryNorm === item.normName || entryCompact === item.compactName) {
+        score = 100;
+      } else if (entrySorted && entrySorted === item.sortedTokens) {
+        score = 92;
+      } else if (
+        entryTokens.length >= 2 &&
+        entryTokens.every((t) => item.tokens.includes(t))
+      ) {
+        score = 84;
+      } else if (
+        entryTokens.length === 1 &&
+        entryTokens[0].length >= 3 &&
+        (item.tokens[0] === entryTokens[0] || item.tokens.includes(entryTokens[0]))
+      ) {
+        score = 68;
+      } else if (
+        entryCompact.length >= 5 &&
+        (item.compactName.includes(entryCompact) || entryCompact.includes(item.compactName))
+      ) {
+        score = 60;
+      }
+
+      if (score === 0) return 0;
+
+      if (entryCityCompact && item.normCity) {
+        if (item.normCity === entryCityCompact) score += 12;
+        else if (item.normCity.includes(entryCityCompact) || entryCityCompact.includes(item.normCity)) score += 8;
+      }
+      if (item.isPendingDispatch) score += 5;
+      return score;
+    };
+
+    const toCandidateSummary = (item, score) => ({
+      orderId: item.ord.orderId,
+      customerName: item.ord.customerName,
+      phone: item.ord.phone,
+      city: item.ord.shippingAddress?.city || '',
+      pincode: item.ord.shippingAddress?.pincode || '',
+      currentStatus: item.ord.fulfillment?.status || 'pending_packing',
+      existingTrackingNumber: item.ord.fulfillment?.trackingNumber || '',
+      score
+    });
+
+    for (const rawEntry of entries.slice(0, 500)) {
+      const rowNo = String(rawEntry?.rowNo || '').trim();
+      const receiverName = String(rawEntry?.receiverName || '').trim();
+      const centerCity = String(rawEntry?.centerCity || '').trim();
+      const trackingNumber = normalizeTrackingNumber(rawEntry?.trackingNumber) || '';
+      if (!receiverName || !trackingNumber) continue;
+
+      const entryNorm = normalizeMatchText(receiverName);
+      const entryTokens = entryNorm.split(' ').filter(Boolean);
+      const entrySorted = sortedMatchTokens(receiverName);
+      const entryCompact = entryNorm.replace(/\s+/g, '');
+      const entryCityCompact = normalizeMatchText(centerCity).replace(/\s+/g, '');
+
+      const scored = indexedOrders
+        .map((item) => ({
+          item,
+          score: scoreCandidate(entryNorm, entryTokens, entrySorted, entryCompact, entryCityCompact, item)
+        }))
+        .filter((x) => x.score > 0 && !usedOrderIds.has(x.item.ord.orderId))
+        .sort((a, b) => b.score - a.score);
+
+      if (scored.length === 0) {
+        unmatched.push({
+          rowNo,
+          manifestName: receiverName,
+          manifestCenter: centerCity,
+          trackingNumber
+        });
+        continue;
+      }
+
+      const topScore = scored[0].score;
+      const topTied = scored.filter((x) => x.score === topScore);
+      const isSingleNameLowConfidence = entryTokens.length === 1 && !entryCityCompact && topTied.length > 1;
+
+      if (topTied.length === 1 && (topScore >= 84 || (topScore >= 68 && !isSingleNameLowConfidence))) {
+        const winner = scored[0].item;
+        usedOrderIds.add(winner.ord.orderId);
+        matched.push({
+          rowNo,
+          manifestName: receiverName,
+          manifestCenter: centerCity,
+          trackingNumber,
+          orderId: winner.ord.orderId,
+          customerName: winner.ord.customerName,
+          phone: winner.ord.phone,
+          city: winner.ord.shippingAddress?.city || '',
+          pincode: winner.ord.shippingAddress?.pincode || '',
+          currentStatus: winner.ord.fulfillment?.status || 'pending_packing',
+          existingTrackingNumber: winner.ord.fulfillment?.trackingNumber || '',
+          matchType: topScore >= 100 ? 'exact' : topScore >= 92 ? 'exact_tokens' : 'partial'
+        });
+      } else {
+        ambiguous.push({
+          rowNo,
+          manifestName: receiverName,
+          manifestCenter: centerCity,
+          trackingNumber,
+          candidates: scored.slice(0, 5).map((s) => toCandidateSummary(s.item, s.score))
+        });
+      }
+    }
+
+    return {
+      matched,
+      ambiguous,
+      unmatched,
+      summary: {
+        totalRows: matched.length + ambiguous.length + unmatched.length,
+        matchedCount: matched.length,
+        ambiguousCount: ambiguous.length,
+        unmatchedCount: unmatched.length
+      }
     };
   },
 

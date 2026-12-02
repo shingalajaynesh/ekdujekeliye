@@ -1,5 +1,5 @@
 import express from 'express';
-import { requireAuth, requireFeature } from '../../middleware/auth.js';
+import { requireAuth, requireFeature, requireSuperAuth } from '../../middleware/auth.js';
 import { bookController } from './book.controller.js';
 
 export const bookPublicRouter = express.Router();
@@ -23,7 +23,8 @@ bookAdminRouter.use(requireAuth, requireFeature('book_orders'));
 bookAdminRouter.get('/orders', bookController.getAdminOrders);
 bookAdminRouter.get('/orders/export', requireFeature('export_data'), bookController.exportOrders);
 bookAdminRouter.patch('/orders/print-status', requireFeature('book_fulfill'), bookController.updatePrintStatus);
-bookAdminRouter.post('/orders/bulk-fulfill', requireFeature('book_fulfill'), bookController.bulkFulfillOrders);
+bookAdminRouter.post('/orders/match-courier-manifest', requireSuperAuth, bookController.matchCourierManifest);
+bookAdminRouter.post('/orders/bulk-fulfill', requireSuperAuth, bookController.bulkFulfillOrders);
 bookAdminRouter.post('/orders/reconcile-razorpay', requireFeature('book_fulfill'), bookController.reconcileRazorpay);
 bookAdminRouter.get('/orders/:orderId', bookController.getAdminOrderById);
 bookAdminRouter.post('/orders/:orderId/verify-razorpay', requireFeature('book_fulfill'), bookController.verifyOrderWithRazorpay);

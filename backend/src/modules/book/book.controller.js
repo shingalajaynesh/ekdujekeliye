@@ -141,11 +141,11 @@ export const bookController = {
   },
 
   /**
-   * Admin: Bulk DTDC dispatch / fulfillment update
+   * Super Admin (Krishna): Bulk Nandan Courier dispatch / fulfillment update
    */
   async bulkFulfillOrders(req, res) {
     try {
-      const { items, courierName = 'DTDC', status = 'shipped', sendWhatsApp = true } = req.body || {};
+      const { items, courierName = 'Nandan Courier Limited', status = 'shipped', sendWhatsApp = true } = req.body || {};
       const result = await bookService.bulkFulfillOrders(items, {
         defaultCourierName: courierName,
         defaultStatus: status,
@@ -165,6 +165,20 @@ export const bookController = {
     } catch (err) {
       console.error('[BookController bulkFulfillOrders Error]:', err);
       return res.status(400).json({ success: false, error: err.message });
+    }
+  },
+
+  /**
+   * Super Admin (Krishna): Match parsed Nandan Courier Word (.docx) manifest rows to paid book orders
+   */
+  async matchCourierManifest(req, res) {
+    try {
+      const { entries } = req.body || {};
+      const result = await bookService.matchCourierManifest(entries);
+      return res.status(200).json({ success: true, ...result });
+    } catch (err) {
+      console.error('[BookController matchCourierManifest Error]:', err);
+      return res.status(400).json({ success: false, error: err.message || 'Manifest matching failed.' });
     }
   },
 

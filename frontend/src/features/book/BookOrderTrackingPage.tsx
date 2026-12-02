@@ -502,11 +502,16 @@ export const BookOrderTrackingPage: React.FC = () => {
                     <h3 className="text-sm font-bold text-stone-900">કુરિયર રવાના (In Transit)</h3>
                     {(order.fulfillment.courierName || order.fulfillment.trackingNumber || order.fulfillment.status === 'shipped' || order.fulfillment.status === 'delivered') ? (
                       (() => {
-                        const displayCourier = order.fulfillment.courierName || 'DTDC';
+                        const displayCourier = order.fulfillment.courierName || 'Nandan Courier Limited';
                         const awb = order.fulfillment.trackingNumber?.trim() || '';
+                        const upperCourier = displayCourier.toUpperCase();
                         const trackPortalUrl =
                           order.fulfillment.trackingUrl?.trim() ||
-                          (displayCourier.toUpperCase() === 'DTDC' ? 'https://www.dtdc.com/track-your-shipment/' : '');
+                          (upperCourier.includes('NANDAN')
+                            ? 'https://shreenandancourier.com/'
+                            : upperCourier === 'DTDC'
+                              ? 'https://www.dtdc.com/track-your-shipment/'
+                              : '');
                         const handleCopyAwb = () => {
                           if (!awb || typeof navigator === 'undefined') return;
                           navigator.clipboard?.writeText(awb).catch(() => {});

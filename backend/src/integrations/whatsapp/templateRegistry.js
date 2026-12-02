@@ -413,6 +413,42 @@ export const CORE_TEMPLATES = {
     ]
   },
 
+  // 11b. Book Order Dispatched via Nandan Courier Limited (Utility)
+  edkl_book_dispatched_nandan_v1: {
+    key: 'edkl_book_dispatched_nandan_v1',
+    metaName: 'edkl_book_dispatched_nandan_v1',
+    category: 'UTILITY',
+    section: 'CORE',
+    language: 'gu',
+    purpose: 'Sent when a book order is dispatched via Nandan Courier Limited with AWB tracking number',
+    trigger: 'book_order_dispatched',
+    bodyVariables: ['customerName', 'orderId', 'courierName', 'trackingNumber'],
+    buttonVariables: ['orderId'],
+    requiredVariables: ['customerName', 'orderId', 'courierName', 'trackingNumber'],
+    components: [
+      {
+        type: 'BODY',
+        text: 'નમસ્તે {{1}},\n\nતમારા "એક દૂજે કે લિયે" પુસ્તકનો ઓર્ડર ડિસ્પેચ (Shipped) થઈ ગયો છે.\n\nઓર્ડર નંબર: {{2}}\nકુરિયર પાર્ટનર: {{3}}\nટ્રેકિંગ નંબર (AWB): {{4}}\n\nતમારો ઓર્ડર ટ્રેક કરવા માટે નીચેના બટન પર ક્લિક કરો અથવા કુરિયર પોર્ટલ પર ટ્રેકિંગ નંબર દાખલ કરો:\nhttps://shreenandancourier.com/\n\nઆભાર,\nટીમ એક દૂજે કે લિયે',
+        example: {
+          body_text: [
+            ['જયનેશ પટેલ', 'EDK-BK-10185', 'Nandan Courier Limited', '3889262044241']
+          ]
+        }
+      },
+      {
+        type: 'BUTTONS',
+        buttons: [
+          {
+            type: 'URL',
+            text: 'Track Order',
+            url: 'https://www.ekdujekeliye.in/book/track/{{1}}',
+            example: ['EDK-BK-10185']
+          }
+        ]
+      }
+    ]
+  },
+
   // 12. Secure Login OTP (Authentication Template)
   edkl_auth_otp: {
     key: 'edkl_auth_otp',

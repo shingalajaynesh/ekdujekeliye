@@ -617,34 +617,57 @@ async function runTests() {
 
     console.log('✓ Zero-button autoSync, 48h WhatsApp cutoff & refund webhook/sync passed.');
 
-    // 7. DTDC-Only Auto Tracking URL + Bulk Dispatch
-    const dtdcSingleRes = await bookService.fulfillOrder(paidOrder.orderId, {
+    // 7. Nandan Courier Limited Auto Tracking URL, Bulk Dispatch & Manifest Matching
+    const nandanSingleRes = await bookService.fulfillOrder(paidOrder.orderId, {
       status: 'shipped',
-      trackingNumber: ' d 4645 6310 ',
+      trackingNumber: ' 3889262044241 DX ',
       sendWhatsApp: false
     });
-    assert.strictEqual(dtdcSingleRes.order.fulfillment.courierName, 'DTDC', 'Courier must default to DTDC');
-    assert.strictEqual(dtdcSingleRes.order.fulfillment.trackingNumber, 'D46456310', 'Tracking number must uppercase and trim spaces');
+    assert.strictEqual(nandanSingleRes.order.fulfillment.courierName, 'Nandan Courier Limited', 'Courier must default to Nandan Courier Limited');
+    assert.strictEqual(nandanSingleRes.order.fulfillment.trackingNumber, '3889262044241', 'Tracking number must strip DX service suffix and spaces');
     assert.strictEqual(
-      dtdcSingleRes.order.fulfillment.trackingUrl,
-      'https://www.dtdc.com/track-your-shipment/',
-      'DTDC tracking portal URL must auto-populate even when admin only provides number'
+      nandanSingleRes.order.fulfillment.trackingUrl,
+      'https://shreenandancourier.com/',
+      'Nandan Courier tracking portal URL must auto-populate even when admin only provides number'
     );
 
     const bulkRes = await bookService.bulkFulfillOrders(
       [
-        { orderId: formulaCsvOrder.orderId, trackingNumber: 'D99887766' },
-        { orderId: createdPendingOrder.orderId, trackingNumber: 'D00000001' } // unpaid -> must fail safely
+        { orderId: formulaCsvOrder.orderId, trackingNumber: '3889262044242 DX' },
+        { orderId: createdPendingOrder.orderId, trackingNumber: '3889262044000 DX' } // unpaid -> must fail safely
       ],
       { sendWhatsApp: false }
     );
     assert.strictEqual(bulkRes.updatedCount, 1, 'Bulk dispatch must update paid orders cleanly');
     assert.strictEqual(bulkRes.errors.length, 1, 'Bulk dispatch must reject unpaid draft cleanly without aborting batch');
-    assert.strictEqual(bulkRes.updatedOrders[0].fulfillment.courierName, 'DTDC');
-    assert.strictEqual(bulkRes.updatedOrders[0].fulfillment.trackingNumber, 'D99887766');
-    assert.strictEqual(bulkRes.updatedOrders[0].fulfillment.trackingUrl, 'https://www.dtdc.com/track-your-shipment/');
+    assert.strictEqual(bulkRes.updatedOrders[0].fulfillment.courierName, 'Nandan Courier Limited');
+    assert.strictEqual(bulkRes.updatedOrders[0].fulfillment.trackingNumber, '3889262044242');
+    assert.strictEqual(bulkRes.updatedOrders[0].fulfillment.trackingUrl, 'https://shreenandancourier.com/');
 
-    console.log('✓ DTDC-only default, auto tracking URL & bulk DTDC dispatch passed.');
+    // Manifest name & city matching (swapped token + city disambiguation + unmatched)
+    const manifestOrderA = await makeBookOrder('M1', {
+      customerName: `Rinku Parmar ${RUN_TAG}`,
+      phone: `9588${uniqueDigits.slice(0, 6)}`,
+      shippingAddress: { addressLine1: 'Line 1', city: 'Sami', state: 'Gujarat', pincode: '384245' },
+      payment: { status: 'captured', razorpayOrderId: `ord_m1_${RUN_TAG}`, razorpayPaymentId: `pay_m1_${RUN_TAG}` }
+    });
+    const manifestOrderB = await makeBookOrder('M2', {
+      customerName: `Biren Desai ${RUN_TAG}`,
+      phone: `9577${uniqueDigits.slice(0, 6)}`,
+      shippingAddress: { addressLine1: 'Line 2', city: 'Ahmedabad', state: 'Gujarat', pincode: '380001' },
+      payment: { status: 'captured', razorpayOrderId: `ord_m2_${RUN_TAG}`, razorpayPaymentId: `pay_m2_${RUN_TAG}` }
+    });
+    const manifestRes = await bookService.matchCourierManifest([
+      { rowNo: '41', receiverName: `PARMAR RINKU ${RUN_TAG}`, centerCity: 'SAMI', trackingNumber: '3889262044281 DX' },
+      { rowNo: '1', receiverName: `BIREN DESAI ${RUN_TAG}`, centerCity: 'AHMEDABAD', trackingNumber: '3889262044241 DX' },
+      { rowNo: '99', receiverName: `NONEXISTENT PERSON ${RUN_TAG}`, centerCity: 'SURAT', trackingNumber: '3889262044999 DX' }
+    ]);
+    assert.strictEqual(manifestRes.summary.matchedCount, 2, 'Must match swapped-token and exact manifest entries');
+    assert.strictEqual(manifestRes.summary.unmatchedCount, 1, 'Must flag unmatched manifest row');
+    assert.strictEqual(manifestRes.matched.find((m) => m.orderId === manifestOrderA.orderId)?.trackingNumber, '3889262044281');
+    assert.strictEqual(manifestRes.matched.find((m) => m.orderId === manifestOrderB.orderId)?.trackingNumber, '3889262044241');
+
+    console.log('✓ Nandan Courier Limited default, auto tracking URL, bulk dispatch & Word manifest matching passed.');
 
     // 8. Safe Draft Archiving (Superseded, Duplicate Attempts, Expired), Filters & Auto-Restore on Late Capture
     const dupPhoneClean = `9511${uniqueDigits.slice(0, 6)}`;
@@ -732,7 +755,7 @@ async function runTests() {
     assert.strictEqual(latePaidRes.order.fulfillment.status, 'pending_packing', 'Late payment on auto-archived draft must restore fulfillment to pending_packing');
 
     console.log('✓ Safe draft archiving (superseded/duplicate/expired), archived filter, active exclusion & late-capture restore passed.');
-    console.log('\n🎉 ALL BOOK ORDER SEARCH, AUTO-SYNC, DRAFT HYGIENE & DTDC LOGISTICS TESTS PASSED!');
+    console.log('\n🎉 ALL BOOK ORDER SEARCH, AUTO-SYNC, DRAFT HYGIENE & NANDAN COURIER LOGISTICS TESTS PASSED!');
   } finally {
     bookWhatsAppService.sendMessage = originalSendMessage;
     if (createdOrderIds.length > 0) {

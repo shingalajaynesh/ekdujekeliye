@@ -32,19 +32,14 @@ import {
 } from '../../../components/Icons';
 
 const COURIER_PARTNERS = [
-  { name: 'DTDC', trackingBaseUrl: 'https://www.dtdc.com/track-your-shipment/', appendNumber: false },
-  { name: 'Shree Maruti Courier', trackingBaseUrl: 'https://www.shreemaruticourier.com/track-shipment/?tracking_no=', appendNumber: true },
-  { name: 'Tirupati Courier', trackingBaseUrl: 'https://shreetirupaticourier.net/Frm_DocTrack.aspx?docno=', appendNumber: true },
-  { name: 'India Post Speed Post', trackingBaseUrl: 'https://www.indiapost.gov.in/_layouts/15/dpt.cept.tracking/trackconsignment.aspx', appendNumber: false },
-  { name: 'Delhivery', trackingBaseUrl: 'https://www.delhivery.com/track/package/', appendNumber: true },
-  { name: 'Blue Dart', trackingBaseUrl: 'https://www.bluedart.com/tracking', appendNumber: false },
-  { name: 'Other', trackingBaseUrl: '', appendNumber: false }
+  { name: 'Nandan Courier Limited', trackingBaseUrl: 'https://shreenandancourier.com/', appendNumber: false }
 ];
 
-const DTDC_PORTAL_URL = 'https://www.dtdc.com/track-your-shipment/';
+const NANDAN_PORTAL_URL = 'https://shreenandancourier.com/';
+const LEGACY_DTDC_PORTAL_URL = 'https://www.dtdc.com/track-your-shipment/';
 
 export type BookWhatsAppMessageType = 'PAYMENT_PENDING' | 'ORDER_CONFIRMED' | 'ORDER_DISPATCHED' | 'ORDER_DELIVERED';
-export type PrintLayoutMode = '4' | '2' | '1';
+export type PrintLayoutMode = '4x6';
 
 export function buildBookWhatsAppText(type: BookWhatsAppMessageType, order: Partial<BookOrder>): string {
   const customerName = order.customerName || 'સાથી';
@@ -54,11 +49,16 @@ export function buildBookWhatsAppText(type: BookWhatsAppMessageType, order: Part
   const city = order.shippingAddress?.city || 'તમારું શહેર';
   const state = order.shippingAddress?.state || 'Gujarat';
   const pincode = order.shippingAddress?.pincode || '';
-  const courierName = order.fulfillment?.courierName || 'DTDC';
+  const courierName = order.fulfillment?.courierName || 'Nandan Courier Limited';
   const trackingNumber = order.fulfillment?.trackingNumber || '';
+  const upperCourier = courierName.toUpperCase();
   const portalUrl =
     order.fulfillment?.trackingUrl ||
-    (courierName.toUpperCase() === 'DTDC' ? DTDC_PORTAL_URL : `https://ekdujekeliye.in/book/track/${orderId}`);
+    (upperCourier.includes('NANDAN')
+      ? NANDAN_PORTAL_URL
+      : upperCourier === 'DTDC'
+        ? LEGACY_DTDC_PORTAL_URL
+        : `https://ekdujekeliye.in/book/track/${orderId}`);
   const trackingUrl = `https://ekdujekeliye.in/book/track/${orderId}`;
   const feedbackUrl = `https://ekdujekeliye.in/book/feedback?orderId=${orderId}`;
 
@@ -181,236 +181,143 @@ function buildBarcodeSvgString(code: string): string {
   `;
 }
 
-/**
- * 4-in-1 Quadrant Slip HTML (~A6 size, 2x2 grid)
- */
-function buildQuadrantSlipHtml(order: BookOrder, origin: string): string {
-  const addr = order.shippingAddress || ({} as any);
-  const createdDate = order.createdAt ? new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
-  const altPhoneHtml = order.alternatePhone ? `<div style="font-size:9px; font-weight:800; color:#333;">ALT: +91 ${order.alternatePhone}</div>` : '';
-  const courierInfo = order.fulfillment?.courierName ? `
-    <div style="font-size:8.5px; font-weight:800; color:#111; margin-top:2px; border-top:1px dashed #888; padding-top:2px; display:flex; justify-content:space-between;">
-      <span>Courier: ${order.fulfillment.courierName}</span>
-      ${order.fulfillment.trackingNumber ? `<span style="font-family:monospace; font-weight:900;">AWB: ${order.fulfillment.trackingNumber}</span>` : ''}
-    </div>
-  ` : '';
-
-  return `
-    <div class="slip-box quadrant">
-      <!-- Header -->
-      <div style="display:flex; align-items:flex-start; justify-content:space-between; border-bottom:1.5px solid #000; padding-bottom:3px; gap:4px;">
-        <div style="display:flex; align-items:center; gap:5px;">
-          <img src="${origin}/logo.png" alt="Ek Duje Ke Liye" style="height:24px; width:auto; max-height:24px; object-fit:contain; display:block;" onerror="this.style.display='none'" />
-          <div>
-            <div style="font-size:10.5px; font-weight:900; text-transform:uppercase; letter-spacing:0.5px; color:#000; line-height:1.1;">
-              EK DUJE KE LIYE
-            </div>
-            <div style="font-size:7.5px; font-weight:700; color:#444; letter-spacing:0.2px;">
-              BOOK PUBLICATION &bull; PRIORITY PARCEL
-            </div>
-          </div>
-        </div>
-        <div style="text-align:right; flex-shrink:0;">
-          <div style="display:inline-block; background-color:#000; color:#fff; padding:1.5px 5px; font-size:9px; font-weight:900; letter-spacing:0.8px; text-transform:uppercase; border-radius:2px;">
-            PREPAID
-          </div>
-          <div style="font-size:7px; font-weight:800; color:#222; margin-top:1px;">
-            NO COD REQUIRED
-          </div>
-        </div>
-      </div>
-
-      <!-- Order ID & Barcode -->
-      <div style="display:flex; align-items:center; justify-content:space-between; border-bottom:1.5px solid #000; padding:3px 0; gap:4px;">
-        <div>
-          <div style="font-size:7.5px; font-weight:900; text-transform:uppercase; color:#555;">ORDER ID:</div>
-          <div style="font-size:12.5px; font-weight:900; font-family:monospace; letter-spacing:0.8px; color:#000; line-height:1.1;">
-            ${order.orderId}
-          </div>
-          <div style="font-size:7.5px; font-weight:600; color:#666; margin-top:1px;">
-            Date: ${createdDate}
-          </div>
-        </div>
-        <div>
-          ${buildBarcodeSvgString(order.orderId)}
-        </div>
-      </div>
-
-      <!-- DELIVER TO (RECIPIENT) -->
-      <div style="border-bottom:1.5px solid #000; padding:4px 0; text-align:left; flex:1; display:flex; flex-direction:column; justify-content:space-between;">
-        <div>
-          <div style="display:inline-block; font-size:7.5px; font-weight:900; text-transform:uppercase; letter-spacing:0.6px; background-color:#f0f0f0; border:1px solid #000; padding:1px 4px; border-radius:2px; margin-bottom:2px; color:#000;">
-            DELIVER TO (RECIPIENT):
-          </div>
-          <div style="font-size:13.5px; font-weight:900; text-transform:uppercase; letter-spacing:0.4px; color:#000; line-height:1.2; margin-bottom:2px;">
-            ${order.customerName}
-          </div>
-          <div style="font-size:10px; font-weight:700; line-height:1.35; color:#000;">
-            <div>${addr.addressLine1 || ''}</div>
-            ${addr.addressLine2 ? `<div>${addr.addressLine2}</div>` : ''}
-            ${addr.landmark ? `<div style="font-size:9px; font-weight:600; color:#333;">Landmark: ${addr.landmark}</div>` : ''}
-          </div>
-        </div>
-
-        <div>
-          <div style="display:flex; align-items:center; justify-content:space-between; margin-top:3px; padding-top:3px; border-top:1px dashed #777; gap:6px;">
-            <div style="font-size:10.5px; font-weight:900; text-transform:uppercase; color:#000;">
-              ${addr.city || ''}, ${addr.state || 'Gujarat'}
-            </div>
-            <div style="border:1.5px solid #000; padding:1px 5px; background-color:#f8f8f8; border-radius:3px; white-space:nowrap;">
-              <span style="font-size:8px; font-weight:900; color:#333; margin-right:3px;">PIN:</span>
-              <span style="font-size:13px; font-weight:900; letter-spacing:1px; text-decoration:underline; color:#000; font-family:monospace;">
-                ${addr.pincode || ''}
-              </span>
-            </div>
-          </div>
-
-          <div style="margin-top:3px; padding:2px 5px; background-color:#f3f4f6; border:1.5px solid #000; border-radius:3px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:3px;">
-            <div style="font-size:10.5px; font-weight:900; color:#000; display:flex; align-items:center; gap:4px;">
-              <span style="font-size:9px; font-weight:800; color:#444;">TEL:</span>
-              <span style="font-family:monospace; font-size:12px; font-weight:900; letter-spacing:0.5px;">
-                +91 ${order.phone}
-              </span>
-            </div>
-            ${altPhoneHtml}
-          </div>
-        </div>
-      </div>
-
-      <!-- SENDER (FROM) -->
-      <div style="border-bottom:1.5px solid #000; padding:3px 0; font-size:9px; color:#000; text-align:left;">
-        <div style="font-size:7px; font-weight:900; text-transform:uppercase; letter-spacing:0.5px; color:#555; margin-bottom:1px;">
-          RETURN TO (SENDER):
-        </div>
-        <div style="font-size:10px; font-weight:900; color:#000; line-height:1.1;">
-          MANAS (Life Coach Manish Vaghasiya)
-        </div>
-        <div style="font-size:8.5px; font-weight:700; color:#111;">
-          Ek Duje Ke Liye Book Publication &bull; Surat - 395009
-        </div>
-        <div style="font-size:8px; font-weight:900; color:#000; margin-top:1px;">
-          Helpline: <span style="font-family:monospace;">${OFFICIAL_HELPLINE.display}</span>
-        </div>
-      </div>
-
-      <!-- Package Footer -->
-      <div style="padding-top:2px;">
-        <div style="display:flex; align-items:center; justify-content:space-between; font-size:8px; color:#444; font-weight:600;">
-          <span>1x Book ('Ek Duje Ke Liye')</span>
-          <span>Weight: ~300g</span>
-        </div>
-        ${courierInfo}
-      </div>
-    </div>
-  `;
+function escapePrintHtml(val: unknown): string {
+  return String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 /**
- * 2-in-1 Half Page Slip HTML (~A5 size, 2 per A4 portrait)
+ * Standard 4 x 6 inch (101.6 x 152.4 mm) Shipping Label HTML
  */
-function buildHalfPageSlipHtml(order: BookOrder, origin: string): string {
+function buildShippingLabel4x6Html(order: BookOrder, origin: string): string {
   const addr = order.shippingAddress || ({} as any);
-  const createdDate = order.createdAt ? new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
-  const altPhoneHtml = order.alternatePhone ? `<div style="font-size:10px; font-weight:800; color:#333;">ALT: +91 ${order.alternatePhone}</div>` : '';
-  const courierInfo = order.fulfillment?.courierName ? `
-    <div style="font-size:9.5px; font-weight:800; color:#111; margin-top:3px; border-top:1px dashed #888; padding-top:3px; display:flex; justify-content:space-between;">
-      <span>Courier Partner: ${order.fulfillment.courierName}</span>
-      ${order.fulfillment.trackingNumber ? `<span style="font-family:monospace; font-weight:900;">AWB: ${order.fulfillment.trackingNumber}</span>` : ''}
-    </div>
-  ` : '';
+  const qty = order.pricing?.quantity || 1;
+  const approxWeightGrams = qty * 300;
+  const createdDate = order.createdAt
+    ? new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+    : '';
+  const altPhoneHtml = order.alternatePhone
+    ? `<div style="font-size:10px; font-weight:800; color:#222;">ALT: +91 ${escapePrintHtml(order.alternatePhone)}</div>`
+    : '';
+  const courierInfo = order.fulfillment?.courierName
+    ? `
+      <div style="font-size:9px; font-weight:800; color:#000; margin-top:3px; border-top:1px dashed #666; padding-top:3px; display:flex; justify-content:space-between; gap:6px;">
+        <span>Courier: ${escapePrintHtml(order.fulfillment.courierName)}</span>
+        ${order.fulfillment.trackingNumber ? `<span style="font-family:monospace; font-weight:900;">AWB: ${escapePrintHtml(order.fulfillment.trackingNumber)}</span>` : ''}
+      </div>
+    `
+    : '';
 
   return `
-    <div class="slip-box half-page">
-      <!-- Top Bar -->
-      <div style="display:flex; align-items:center; justify-content:space-between; border-bottom:2px solid #000; padding-bottom:4px; gap:8px;">
-        <div style="display:flex; align-items:center; gap:8px;">
-          <img src="${origin}/logo.png" alt="Ek Duje Ke Liye" style="height:30px; width:auto; max-height:30px; object-fit:contain; display:block;" onerror="this.style.display='none'" />
-          <div>
-            <div style="font-size:12.5px; font-weight:900; text-transform:uppercase; letter-spacing:0.5px; color:#000; line-height:1.1;">
-              EK DUJE KE LIYE
+    <div class="label-page">
+      <div class="label-box">
+        <!-- Header -->
+        <div style="display:flex; align-items:flex-start; justify-content:space-between; border-bottom:2px solid #000; padding-bottom:5px; gap:6px;">
+          <div style="display:flex; align-items:center; gap:7px;">
+            <img src="${origin}/logo.png" alt="Ek Duje Ke Liye" style="height:28px; width:auto; max-height:28px; object-fit:contain; display:block;" onerror="this.style.display='none'" />
+            <div>
+              <div style="font-size:12px; font-weight:900; text-transform:uppercase; letter-spacing:0.5px; color:#000; line-height:1.1;">
+                EK DUJE KE LIYE
+              </div>
+              <div style="font-size:8px; font-weight:700; color:#333; letter-spacing:0.25px; margin-top:1px;">
+                BOOK PUBLICATION &bull; PRIORITY PARCEL
+              </div>
             </div>
-            <div style="font-size:8.5px; font-weight:700; color:#444; letter-spacing:0.3px;">
-              BOOK PUBLICATION &bull; PRIORITY PARCEL &bull; HALF-PAGE SLIP
+          </div>
+          <div style="text-align:right; flex-shrink:0;">
+            <div style="display:inline-block; background-color:#000; color:#fff; padding:2px 7px; font-size:10px; font-weight:900; letter-spacing:0.9px; text-transform:uppercase; border-radius:2px;">
+              PREPAID
+            </div>
+            <div style="font-size:7.5px; font-weight:800; color:#222; margin-top:2px;">
+              NO COD REQUIRED
             </div>
           </div>
         </div>
-        <div style="text-align:right;">
-          <span style="display:inline-block; background:#000; color:#fff; padding:2.5px 7px; font-size:10px; font-weight:900; letter-spacing:1px; text-transform:uppercase; border-radius:3px;">
-            PREPAID
-          </span>
-          <div style="font-size:7.5px; font-weight:800; color:#333; margin-top:1px;">NO COD REQUIRED</div>
-        </div>
-      </div>
 
-      <!-- 2-Column Content Body -->
-      <div style="display:grid; grid-template-columns: 1.25fr 0.85fr; gap:10px; padding:6px 0; flex:1;">
-        <!-- Left: Recipient -->
-        <div style="border-right:1.5px solid #000; padding-right:10px; display:flex; flex-direction:column; justify-content:space-between;">
+        <!-- Order ID & Barcode -->
+        <div style="display:flex; align-items:center; justify-content:space-between; border-bottom:2px solid #000; padding:5px 0; gap:6px;">
           <div>
-            <div style="display:inline-block; font-size:8.5px; font-weight:900; text-transform:uppercase; letter-spacing:0.6px; background:#f0f0f0; border:1px solid #000; padding:1px 5px; border-radius:2px; margin-bottom:3px;">
+            <div style="font-size:8px; font-weight:900; text-transform:uppercase; color:#444;">ORDER ID:</div>
+            <div style="font-size:14px; font-weight:900; font-family:monospace; letter-spacing:0.8px; color:#000; line-height:1.15;">
+              ${escapePrintHtml(order.orderId)}
+            </div>
+            <div style="font-size:8px; font-weight:700; color:#444; margin-top:1px;">
+              Date: ${escapePrintHtml(createdDate)}
+            </div>
+          </div>
+          <div>
+            ${buildBarcodeSvgString(escapePrintHtml(order.orderId))}
+          </div>
+        </div>
+
+        <!-- DELIVER TO (RECIPIENT) -->
+        <div style="border-bottom:2px solid #000; padding:6px 0; text-align:left; flex:1; display:flex; flex-direction:column; justify-content:space-between; min-height:0;">
+          <div>
+            <div style="display:inline-block; font-size:8.5px; font-weight:900; text-transform:uppercase; letter-spacing:0.6px; background-color:#000; color:#fff; padding:1.5px 6px; border-radius:2px; margin-bottom:4px;">
               DELIVER TO (RECIPIENT):
             </div>
-            <div style="font-size:15px; font-weight:900; text-transform:uppercase; color:#000; line-height:1.2; margin-bottom:3px;">
-              ${order.customerName}
+            <div style="font-size:15px; font-weight:900; text-transform:uppercase; letter-spacing:0.35px; color:#000; line-height:1.2; margin-bottom:3px; word-break:break-word;">
+              ${escapePrintHtml(order.customerName)}
             </div>
-            <div style="font-size:11px; font-weight:700; line-height:1.35; color:#000;">
-              <div>${addr.addressLine1 || ''}</div>
-              ${addr.addressLine2 ? `<div>${addr.addressLine2}</div>` : ''}
-              ${addr.landmark ? `<div style="font-size:9.5px; font-weight:600; color:#444;">Landmark: ${addr.landmark}</div>` : ''}
+            <div style="font-size:11px; font-weight:700; line-height:1.38; color:#000; word-break:break-word;">
+              <div>${escapePrintHtml(addr.addressLine1 || '')}</div>
+              ${addr.addressLine2 ? `<div>${escapePrintHtml(addr.addressLine2)}</div>` : ''}
+              ${addr.landmark ? `<div style="font-size:9.5px; font-weight:600; color:#222; margin-top:1px;">Landmark: ${escapePrintHtml(addr.landmark)}</div>` : ''}
             </div>
           </div>
 
-          <div>
-            <div style="display:flex; align-items:center; justify-content:space-between; margin-top:4px; padding-top:4px; border-top:1px dashed #777;">
+          <div style="margin-top:5px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; padding-top:5px; border-top:1px dashed #666; gap:6px;">
               <div style="font-size:11.5px; font-weight:900; text-transform:uppercase; color:#000;">
-                ${addr.city || ''}, ${addr.state || 'Gujarat'}
+                ${escapePrintHtml(addr.city || '')}, ${escapePrintHtml(addr.state || 'Gujarat')}
               </div>
-              <div style="border:2px solid #000; padding:2px 7px; background:#f8f8f8; border-radius:3px; white-space:nowrap;">
-                <span style="font-size:8.5px; font-weight:900; color:#333; margin-right:3px;">PIN:</span>
-                <span style="font-size:15px; font-weight:900; letter-spacing:1px; text-decoration:underline; font-family:monospace;">
-                  ${addr.pincode || ''}
+              <div style="border:2px solid #000; padding:1.5px 7px; background-color:#f8f8f8; border-radius:3px; white-space:nowrap;">
+                <span style="font-size:8.5px; font-weight:900; color:#222; margin-right:3px;">PIN:</span>
+                <span style="font-size:14.5px; font-weight:900; letter-spacing:1px; text-decoration:underline; color:#000; font-family:monospace;">
+                  ${escapePrintHtml(addr.pincode || '')}
                 </span>
               </div>
             </div>
 
-            <div style="margin-top:4px; padding:3px 7px; background:#f3f4f6; border:1.5px solid #000; border-radius:3px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px;">
-              <div style="font-size:11px; font-weight:900; color:#000; display:flex; align-items:center; gap:4px;">
-                <span style="font-size:9px; font-weight:800; color:#444;">TEL:</span>
-                <span style="font-family:monospace; font-size:13px; font-weight:900; letter-spacing:0.5px;">+91 ${order.phone}</span>
+            <div style="margin-top:5px; padding:3.5px 7px; background-color:#f3f4f6; border:1.5px solid #000; border-radius:3px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px;">
+              <div style="font-size:11.5px; font-weight:900; color:#000; display:flex; align-items:center; gap:4px;">
+                <span style="font-size:9.5px; font-weight:800; color:#333;">TEL:</span>
+                <span style="font-family:monospace; font-size:12.5px; font-weight:900; letter-spacing:0.5px;">
+                  +91 ${escapePrintHtml(order.phone)}
+                </span>
               </div>
               ${altPhoneHtml}
             </div>
           </div>
         </div>
 
-        <!-- Right: Barcode & Sender -->
-        <div style="display:flex; flex-direction:column; justify-content:space-between;">
-          <div style="display:flex; align-items:center; justify-content:space-between;">
-            <div>
-              <div style="font-size:8px; font-weight:900; text-transform:uppercase; color:#555;">ORDER ID:</div>
-              <div style="font-size:13.5px; font-weight:900; font-family:monospace; color:#000;">${order.orderId}</div>
-              <div style="font-size:8px; font-weight:600; color:#666;">Date: ${createdDate}</div>
-            </div>
-            <div>
-              ${buildBarcodeSvgString(order.orderId)}
-            </div>
+        <!-- SENDER (FROM) -->
+        <div style="border-bottom:2px solid #000; padding:5px 0; font-size:9.5px; color:#000; text-align:left;">
+          <div style="font-size:7.5px; font-weight:900; text-transform:uppercase; letter-spacing:0.5px; color:#444; margin-bottom:1.5px;">
+            RETURN TO (SENDER):
           </div>
+          <div style="font-size:10.5px; font-weight:900; color:#000; line-height:1.15;">
+            MANAS (Life Coach Manish Vaghasiya)
+          </div>
+          <div style="font-size:9px; font-weight:700; color:#111; margin-top:1px;">
+            Ek Duje Ke Liye Book Publication &bull; Surat - 395009
+          </div>
+          <div style="font-size:8.5px; font-weight:900; color:#000; margin-top:1px;">
+            Helpline: <span style="font-family:monospace;">${escapePrintHtml(OFFICIAL_HELPLINE.display)}</span>
+          </div>
+        </div>
 
-          <div style="border-top:1.5px solid #000; padding-top:4px; font-size:9px; color:#000;">
-            <div style="font-size:7px; font-weight:900; text-transform:uppercase; color:#555; margin-bottom:1px;">
-              RETURN TO (SENDER):
-            </div>
-            <div style="font-size:10.5px; font-weight:900; color:#000;">MANAS (Life Coach Manish Vaghasiya)</div>
-            <div style="font-size:9px; font-weight:700; color:#222;">Ek Duje Ke Liye Book Publication &bull; Surat - 395009</div>
-            <div style="font-size:8.5px; font-weight:800; color:#000; margin-top:1px;">
-              Helpline: <span style="font-family:monospace;">${OFFICIAL_HELPLINE.display}</span>
-            </div>
+        <!-- Package Footer -->
+        <div style="padding-top:4px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; font-size:8.5px; color:#222; font-weight:700;">
+            <span>${qty}x Book ('Ek Duje Ke Liye')</span>
+            <span>Weight: ~${approxWeightGrams}g</span>
           </div>
-
-          <div style="border-top:1px dashed #888; padding-top:3px; font-size:8.5px; color:#444; font-weight:700;">
-            <div>1x Book ('Ek Duje Ke Liye') &bull; Weight: ~300g</div>
-            ${courierInfo}
-          </div>
+          ${courierInfo}
         </div>
       </div>
     </div>
@@ -418,232 +325,36 @@ function buildHalfPageSlipHtml(order: BookOrder, origin: string): string {
 }
 
 /**
- * 1-in-1 Full Page Slip HTML (Whole A4 Paper / Single Slip)
+ * Builds Full 4 x 6 inch (101.6 x 152.4 mm) Shipping Label Print Document (1 label per page)
  */
-function buildFullPageSlipHtml(order: BookOrder, origin: string): string {
-  const addr = order.shippingAddress || ({} as any);
-  const createdDate = order.createdAt ? new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
-  const altPhoneHtml = order.alternatePhone ? `<div style="font-size:12px; font-weight:800; color:#333;">ALT PHONE: +91 ${order.alternatePhone}</div>` : '';
-
-  return `
-    <div class="slip-box full-page">
-      <!-- Full Page Header -->
-      <div style="display:flex; align-items:center; justify-content:space-between; border-bottom:3px solid #000; padding-bottom:8px;">
-        <div style="display:flex; align-items:center; gap:12px;">
-          <img src="${origin}/logo.png" alt="Ek Duje Ke Liye" style="height:44px; width:auto; max-height:44px; object-fit:contain; display:block;" onerror="this.style.display='none'" />
-          <div>
-            <div style="font-size:18px; font-weight:900; text-transform:uppercase; letter-spacing:0.8px; color:#000; line-height:1.1;">
-              EK DUJE KE LIYE BOOK PUBLICATION
-            </div>
-            <div style="font-size:11px; font-weight:700; color:#444; letter-spacing:0.4px; margin-top:2px;">
-              PRIORITY PARCEL DELIVERY &bull; OFFICIAL SHIPPING INVOICE
-            </div>
-          </div>
-        </div>
-        <div style="text-align:right;">
-          <span style="display:inline-block; background:#000; color:#fff; padding:4px 12px; font-size:14px; font-weight:900; letter-spacing:1px; text-transform:uppercase; border-radius:4px;">
-            PREPAID
-          </span>
-          <div style="font-size:10px; font-weight:800; color:#222; margin-top:3px;">NO COD REQUIRED</div>
-        </div>
-      </div>
-
-      <!-- Order ID Barcode Strip -->
-      <div style="display:flex; align-items:center; justify-content:space-between; border-bottom:2px solid #000; padding:10px 0;">
-        <div>
-          <div style="font-size:10px; font-weight:900; text-transform:uppercase; color:#555;">ORDER NUMBER:</div>
-          <div style="font-size:20px; font-weight:900; font-family:monospace; color:#000; line-height:1.1;">${order.orderId}</div>
-          <div style="font-size:11px; font-weight:700; color:#666; margin-top:2px;">Order Date: ${createdDate}</div>
-        </div>
-        <div>
-          ${buildBarcodeSvgString(order.orderId)}
-        </div>
-      </div>
-
-      <!-- Large Deliver To Box -->
-      <div style="border:2px solid #000; border-radius:6px; padding:12px; background:#fafafa; margin:10px 0;">
-        <div style="display:inline-block; font-size:10px; font-weight:900; text-transform:uppercase; letter-spacing:0.8px; background:#000; color:#fff; padding:2px 8px; border-radius:3px; margin-bottom:6px;">
-          DELIVER TO (RECIPIENT):
-        </div>
-        <div style="font-size:22px; font-weight:900; text-transform:uppercase; color:#000; line-height:1.2; margin-bottom:4px;">
-          ${order.customerName}
-        </div>
-        <div style="font-size:14px; font-weight:700; line-height:1.4; color:#111;">
-          <div>${addr.addressLine1 || ''}</div>
-          ${addr.addressLine2 ? `<div>${addr.addressLine2}</div>` : ''}
-          ${addr.landmark ? `<div style="font-size:12px; font-weight:600; color:#444;">Landmark: ${addr.landmark}</div>` : ''}
-        </div>
-
-        <div style="display:flex; align-items:center; justify-content:space-between; margin-top:8px; padding-top:8px; border-top:1.5px dashed #777;">
-          <div style="font-size:15px; font-weight:900; text-transform:uppercase; color:#000;">
-            ${addr.city || ''}, ${addr.state || 'Gujarat'}
-          </div>
-          <div style="border:2px solid #000; padding:3px 12px; background:#fff; border-radius:4px;">
-            <span style="font-size:11px; font-weight:900; color:#333; margin-right:4px;">PIN CODE:</span>
-            <span style="font-size:20px; font-weight:900; letter-spacing:1px; text-decoration:underline; font-family:monospace;">
-              ${addr.pincode || ''}
-            </span>
-          </div>
-        </div>
-
-        <div style="margin-top:8px; padding:6px 12px; background:#fff; border:2px solid #000; border-radius:4px; display:flex; align-items:center; justify-content:space-between;">
-          <div style="font-size:14px; font-weight:900; color:#000; display:flex; align-items:center; gap:6px;">
-            <span style="font-size:12px; font-weight:800; color:#444;">PRIMARY PHONE:</span>
-            <span style="font-family:monospace; font-size:17px; font-weight:900; letter-spacing:0.8px;">+91 ${order.phone}</span>
-          </div>
-          ${altPhoneHtml}
-        </div>
-      </div>
-
-      <!-- Item Invoice Table -->
-      <div style="margin:10px 0;">
-        <table style="width:100%; border-collapse:collapse; font-size:11px; text-align:left;">
-          <thead>
-            <tr style="background:#000; color:#fff; text-transform:uppercase;">
-              <th style="padding:6px 8px;">Item Description</th>
-              <th style="padding:6px 8px; text-align:center;">Qty</th>
-              <th style="padding:6px 8px; text-align:right;">Price</th>
-              <th style="padding:6px 8px; text-align:right;">Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr style="border-bottom:1px solid #ccc;">
-              <td style="padding:8px; font-weight:700;">'Ek Duje Ke Liye' Book (Hardbound Gujarati Edition)</td>
-              <td style="padding:8px; text-align:center; font-weight:800;">${order.pricing?.quantity || 1}</td>
-              <td style="padding:8px; text-align:right;">₹${order.pricing?.unitPrice || 199}</td>
-              <td style="padding:8px; text-align:right; font-weight:800;">₹${order.pricing?.bookSubtotal || 199}</td>
-            </tr>
-            <tr style="border-bottom:1px solid #ccc;">
-              <td style="padding:8px;" colspan="3">Shipping &amp; Priority Packaging</td>
-              <td style="padding:8px; text-align:right; font-weight:800;">₹${order.pricing?.shippingFee || 50}</td>
-            </tr>
-            <tr style="font-size:13px; font-weight:900; background:#f0f0f0;">
-              <td style="padding:8px;" colspan="3">TOTAL AMOUNT PAID</td>
-              <td style="padding:8px; text-align:right; font-family:monospace;">₹${order.pricing?.totalAmount || 249}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <!-- Sender Return Details -->
-      <div style="border-top:2px solid #000; padding-top:8px; display:flex; justify-content:space-between; font-size:11px;">
-        <div>
-          <div style="font-size:9.5px; font-weight:900; text-transform:uppercase; color:#555; margin-bottom:2px;">
-            IF UNDELIVERED, PLEASE RETURN TO (SENDER):
-          </div>
-          <div style="font-size:14px; font-weight:900; color:#000;">MANAS (Life Coach Manish Vaghasiya)</div>
-          <div style="font-size:12px; font-weight:700; color:#111;">Ek Duje Ke Liye Book Publication &bull; Surat, Gujarat - 395009</div>
-          <div style="font-size:11px; font-weight:900; color:#000; margin-top:2px;">
-            Support Helpline: ${OFFICIAL_HELPLINE.display}
-          </div>
-        </div>
-
-        <div style="text-align:right;">
-          <div style="font-size:9.5px; font-weight:900; text-transform:uppercase; color:#555; margin-bottom:2px;">
-            COURIER &amp; TRACKING:
-          </div>
-          <div style="font-size:13px; font-weight:900; color:#000;">${order.fulfillment?.courierName || 'Standard Surface Courier'}</div>
-          ${order.fulfillment?.trackingNumber ? `<div style="font-size:12px; font-family:monospace; font-weight:900;">AWB: ${order.fulfillment.trackingNumber}</div>` : '<div style="font-size:10px; color:#666;">AWB Assigned at Hub</div>'}
-        </div>
-      </div>
-    </div>
-  `;
-}
-
-/**
- * Builds Full Multi-Sheet A4 Print Document based on chosen layout ('4' | '2' | '1')
- */
-function buildSlipsPrintDocument(orders: BookOrder[], layout: PrintLayoutMode, origin: string): string {
-  const chunkSize = layout === '4' ? 4 : layout === '2' ? 2 : 1;
-  const chunks: BookOrder[][] = [];
-  for (let i = 0; i < orders.length; i += chunkSize) {
-    chunks.push(orders.slice(i, i + chunkSize));
-  }
-
-  const pagesHtml = chunks.map((chunk) => {
-    if (layout === '4') {
-      const items: (BookOrder | null)[] = [...chunk];
-      while (items.length < 4) items.push(null);
-      const slipsHtml = items.map((order) => {
-        if (!order) {
-          return `
-            <div class="slip-box quadrant empty-slip">
-              <div style="font-size:9px; font-weight:700; color:#aaaaaa; text-align:center; text-transform:uppercase; letter-spacing:1px;">
-                BLANK SLOT
-              </div>
-            </div>
-          `;
-        }
-        return buildQuadrantSlipHtml(order, origin);
-      }).join('');
-
-      return `
-        <div class="a4-page layout-4">
-          ${slipsHtml}
-          <div class="cut-guide-h"></div>
-          <div class="cut-guide-v"></div>
-          <div class="scissor-center">CUT HERE</div>
-        </div>
-      `;
-    } else if (layout === '2') {
-      const items: (BookOrder | null)[] = [...chunk];
-      while (items.length < 2) items.push(null);
-      const slipsHtml = items.map((order) => {
-        if (!order) {
-          return `
-            <div class="slip-box half-page empty-slip">
-              <div style="font-size:11px; font-weight:700; color:#aaaaaa; text-align:center; text-transform:uppercase; letter-spacing:1px;">
-                BLANK HALF-PAGE SLOT
-              </div>
-            </div>
-          `;
-        }
-        return buildHalfPageSlipHtml(order, origin);
-      }).join('');
-
-      return `
-        <div class="a4-page layout-2">
-          ${slipsHtml}
-          <div class="cut-guide-h"></div>
-          <div class="scissor-center">CUT HERE</div>
-        </div>
-      `;
-    } else {
-      // layout === '1' (Whole paper / Full Page)
-      const order = chunk[0];
-      return `
-        <div class="a4-page layout-1">
-          ${buildFullPageSlipHtml(order, origin)}
-        </div>
-      `;
-    }
-  }).join('');
+function buildSlipsPrintDocument(orders: BookOrder[], _layout: PrintLayoutMode, origin: string): string {
+  const pagesHtml = orders.map((order) => buildShippingLabel4x6Html(order, origin)).join('');
 
   return `
     <!DOCTYPE html>
     <html>
       <head>
-        <title>EkDujeKeLiye_Shipping_Slips</title>
+        <title>EkDujeKeLiye_Shipping_Labels_4x6</title>
         <meta charset="utf-8" />
         <base href="${origin}/" />
         <style>
           @page {
-            size: A4 portrait;
-            margin: 4mm 4mm;
+            size: 4in 6in;
+            margin: 0;
           }
           @media print {
             html, body {
-              width: 202mm;
+              width: 4in;
               margin: 0;
               padding: 0;
               -webkit-print-color-adjust: exact !important;
               print-color-adjust: exact !important;
             }
-            .a4-page {
+            .label-page {
               page-break-after: always;
               break-after: page;
             }
-            .a4-page:last-child {
+            .label-page:last-child {
               page-break-after: auto;
               break-after: auto;
             }
@@ -658,114 +369,26 @@ function buildSlipsPrintDocument(orders: BookOrder[], layout: PrintLayoutMode, o
             background: #ffffff;
             color: #000000;
           }
-
-          /* 4 per page (2x2 grid) */
-          .a4-page.layout-4 {
-            width: 202mm;
-            height: 289mm;
-            max-height: 289mm;
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            grid-template-rows: 1fr 1fr;
-            gap: 3mm;
-            padding: 1.5mm;
-            position: relative;
+          /* Standard Amazon 4 x 6 inch (101.6 x 152.4 mm) label */
+          .label-page {
+            width: 4in;
+            height: 5.96in;
+            max-height: 5.96in;
+            padding: 3.5mm;
+            overflow: hidden;
+            display: flex;
           }
-          .slip-box.quadrant {
-            border: 1.5px solid #000000;
-            border-radius: 4px;
-            padding: 3mm;
+          .label-box {
+            width: 100%;
+            height: 100%;
+            border: 1.8px solid #000000;
+            border-radius: 3px;
+            padding: 3.5mm;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            height: 100%;
-            max-height: 141mm;
             background: #ffffff;
             overflow: hidden;
-          }
-
-          /* 2 per page (half page grid) */
-          .a4-page.layout-2 {
-            width: 202mm;
-            height: 289mm;
-            max-height: 289mm;
-            display: grid;
-            grid-template-columns: 1fr;
-            grid-template-rows: 1fr 1fr;
-            gap: 4mm;
-            padding: 2mm;
-            position: relative;
-          }
-          .slip-box.half-page {
-            border: 2px solid #000000;
-            border-radius: 4px;
-            padding: 4mm;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            height: 100%;
-            max-height: 140mm;
-            background: #ffffff;
-            overflow: hidden;
-          }
-
-          /* 1 per page (whole paper / full A4) */
-          .a4-page.layout-1 {
-            width: 202mm;
-            height: 289mm;
-            max-height: 289mm;
-            padding: 4mm;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-          }
-          .slip-box.full-page {
-            border: 2.5px solid #000000;
-            border-radius: 6px;
-            padding: 7mm;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            height: 100%;
-            background: #ffffff;
-          }
-
-          .empty-slip {
-            border: 1px dashed #d1d5db !important;
-            background: #fafafa !important;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-          }
-          .cut-guide-h {
-            position: absolute;
-            top: 50%;
-            left: 2mm;
-            right: 2mm;
-            border-top: 1px dashed #aaaaaa;
-            pointer-events: none;
-          }
-          .cut-guide-v {
-            position: absolute;
-            left: 50%;
-            top: 2mm;
-            bottom: 2mm;
-            border-left: 1px dashed #aaaaaa;
-            pointer-events: none;
-          }
-          .scissor-center {
-            position: absolute;
-            left: 50%;
-            top: 50%;
-            transform: translate(-50%, -50%);
-            background: #ffffff;
-            padding: 2px 5px;
-            font-size: 8px;
-            font-weight: 700;
-            color: #555555;
-            border: 1px dashed #aaaaaa;
-            border-radius: 2px;
-            letter-spacing: 0.5px;
           }
         </style>
       </head>
@@ -845,7 +468,7 @@ export const BookOrdersPage: React.FC = () => {
   // Print & Download Hub Modal State
   const [isPrintHubOpen, setIsPrintHubOpen] = useState(false);
   const [printScope, setPrintScope] = useState<'selected' | 'unprinted' | 'current_page'>('selected');
-  const [printLayout, setPrintLayout] = useState<PrintLayoutMode>('4');
+  const printLayout: PrintLayoutMode = '4x6';
   const [autoMarkPrinted, setAutoMarkPrinted] = useState(true);
   const [isPreparingPrint, setIsPreparingPrint] = useState(false);
 
@@ -855,7 +478,7 @@ export const BookOrdersPage: React.FC = () => {
   // Selected Order for Fulfillment Drawer / Modal
   const [selectedOrder, setSelectedOrder] = useState<BookOrder | null>(null);
   const [fulfillmentStatus, setFulfillmentStatus] = useState<string>('shipped');
-  const [courierName, setCourierName] = useState<string>('DTDC');
+  const [courierName, setCourierName] = useState<string>('Nandan Courier Limited');
   const [trackingNumber, setTrackingNumber] = useState<string>('');
   const [trackingUrl, setTrackingUrl] = useState<string>('');
   const [internalNotes, setInternalNotes] = useState<string>('');
@@ -1125,11 +748,16 @@ export const BookOrdersPage: React.FC = () => {
 
   // Open fulfillment modal for an order
   const openFulfillModal = (order: BookOrder) => {
-    const resolvedCourier = order.fulfillment.courierName || 'DTDC';
+    const resolvedCourier = order.fulfillment.courierName || 'Nandan Courier Limited';
     const existingNumber = order.fulfillment.trackingNumber || '';
+    const upperCourier = resolvedCourier.toUpperCase();
     const defaultUrl =
       order.fulfillment.trackingUrl ||
-      (resolvedCourier.toUpperCase() === 'DTDC' ? DTDC_PORTAL_URL : '');
+      (upperCourier.includes('NANDAN')
+        ? NANDAN_PORTAL_URL
+        : upperCourier === 'DTDC'
+          ? LEGACY_DTDC_PORTAL_URL
+          : '');
     setSelectedOrder(order);
     setFulfillmentStatus(order.fulfillment.status === 'delivered' ? 'delivered' : 'shipped');
     setCourierName(resolvedCourier);
@@ -1278,12 +906,7 @@ export const BookOrdersPage: React.FC = () => {
         ? effectiveUnprintedCount
         : allPagePaidOrders.length;
 
-  const modalPagesNeeded =
-    printLayout === '4'
-      ? Math.ceil(modalTargetCount / 4)
-      : printLayout === '2'
-        ? Math.ceil(modalTargetCount / 2)
-        : modalTargetCount;
+  const modalPagesNeeded = modalTargetCount;
 
   const paginationTotal = data?.pagination?.total || 0;
   const paginationPage = data?.pagination?.page || page;
@@ -1306,7 +929,7 @@ export const BookOrdersPage: React.FC = () => {
             </h1>
           </div>
           <p className="text-xs sm:text-sm text-stone-500 font-medium mt-1">
-            'એક દૂજે કે લિયે' શિપિંગ સ્લિપ પ્રિન્ટ (A4 લેઆઉટ), Razorpay ચેક &amp; કુરિયર ટ્રેકિંગ
+            'એક દૂજે કે લિયે' શિપિંગ સ્લિપ પ્રિન્ટ (4×6 ઇંચ લેબલ), Razorpay ચેક &amp; કુરિયર ટ્રેકિંગ
           </p>
         </div>
 
@@ -1328,8 +951,8 @@ export const BookOrdersPage: React.FC = () => {
             />
           </div>
 
-          {/* Bulk DTDC Dispatch Button */}
-          {canFulfillOrders && (
+          {/* Bulk Nandan Courier Dispatch Button (Krishna Super Admin Portal Only) */}
+          {isSuperAdmin && (
             <button
               type="button"
               onClick={() => {
@@ -1340,10 +963,10 @@ export const BookOrdersPage: React.FC = () => {
                 setIsBulkDtdcOpen(true);
               }}
               className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold shadow-xs transition-all cursor-pointer min-h-[42px] sm:min-h-[38px]"
-              title="Dispatch paid book orders with DTDC tracking numbers"
+              title="Dispatch paid book orders with Nandan Courier Limited"
             >
               <TruckIcon className="w-4 h-4 shrink-0" />
-              <span className="truncate">DTDC ડિસ્પેચ</span>
+              <span className="truncate">Nandan Courier ડિસ્પેચ</span>
             </button>
           )}
 
@@ -1427,7 +1050,7 @@ export const BookOrdersPage: React.FC = () => {
             )}
           </div>
           <p className="text-xl sm:text-2xl font-black font-mono text-amber-800">{stats.unprinted || 0}</p>
-          <span className="text-[10px] text-amber-700 font-medium block">A4 સ્લિપ પેકિંગ બાકી</span>
+          <span className="text-[10px] text-amber-700 font-medium block">4×6 લેબલ પ્રિન્ટ બાકી</span>
         </button>
 
         {/* Printed */}
@@ -1514,7 +1137,7 @@ export const BookOrdersPage: React.FC = () => {
           <div className="text-xs font-bold text-rose-950 flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-rose-600" />
             <span>
-              {selectedOrderIds.length} ઓર્ડર પસંદ કરેલ ({Math.ceil(selectedOrderIds.length / (printLayout === '4' ? 4 : printLayout === '2' ? 2 : 1))} પેજ)
+              {selectedOrderIds.length} ઓર્ડર પસંદ કરેલ ({selectedOrderIds.length} લેબલ &bull; 4&times;6")
             </span>
           </div>
 
@@ -1526,30 +1149,32 @@ export const BookOrdersPage: React.FC = () => {
                 setIsPrintHubOpen(true);
               }}
               className="px-3.5 py-2 bg-rose-700 hover:bg-rose-800 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer inline-flex items-center gap-1.5 transition-colors"
-              title="Open print layout options for selected orders"
+              title="Open 4x6 shipping label print options for selected orders"
             >
               <PrinterIcon className="w-3.5 h-3.5" />
-              <span>A4 પ્રિન્ટ / PDF સેટિંગ્સ</span>
+              <span>4&times;6 પ્રિન્ટ / PDF સેટિંગ્સ</span>
             </button>
+
+            {isSuperAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  const selectedPaid = allPageOrders.filter(
+                    (o) => selectedOrderIds.includes(o.orderId) && o.payment?.status === 'captured'
+                  );
+                  setBulkDtdcInitialOrders(selectedPaid);
+                  setIsBulkDtdcOpen(true);
+                }}
+                className="px-3.5 py-2 bg-stone-900 hover:bg-stone-800 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer inline-flex items-center gap-1.5 transition-colors"
+                title="Assign Nandan Courier tracking numbers to all selected orders"
+              >
+                <TruckIcon className="w-3.5 h-3.5" />
+                <span>Nandan Courier ડિસ્પેચ ({selectedOrderIds.length})</span>
+              </button>
+            )}
 
             {canFulfillOrders && (
               <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const selectedPaid = allPageOrders.filter(
-                      (o) => selectedOrderIds.includes(o.orderId) && o.payment?.status === 'captured'
-                    );
-                    setBulkDtdcInitialOrders(selectedPaid);
-                    setIsBulkDtdcOpen(true);
-                  }}
-                  className="px-3.5 py-2 bg-stone-900 hover:bg-stone-800 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer inline-flex items-center gap-1.5 transition-colors"
-                  title="Assign DTDC tracking numbers to all selected orders"
-                >
-                  <TruckIcon className="w-3.5 h-3.5" />
-                  <span>DTDC ડિસ્પેચ ({selectedOrderIds.length})</span>
-                </button>
-
                 <button
                   type="button"
                   onClick={() => handleTogglePrintStatus(selectedOrderIds, true)}
@@ -2156,7 +1781,7 @@ export const BookOrdersPage: React.FC = () => {
                                   type="button"
                                   onClick={() => setPrintOrder(order)}
                                   className="px-2.5 py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-[11px] rounded-xl transition-all cursor-pointer inline-flex items-center gap-1 border border-stone-200"
-                                  title="Print Shipping Label (A4 / Slip Preview)"
+                                  title="Print 4x6 Shipping Label"
                                 >
                                   <PrinterIcon className="w-3.5 h-3.5 text-stone-600" />
                                   <span>સ્લિપ</span>
@@ -2232,10 +1857,10 @@ export const BookOrdersPage: React.FC = () => {
                 </div>
                 <div>
                   <h3 className="font-extrabold text-stone-900 text-sm sm:text-base">
-                    શિપિંગ સ્લિપ પ્રિન્ટ &amp; PDF ડાઉનલોડ
+                    4&times;6 ઇંચ શિપિંગ લેબલ પ્રિન્ટ &amp; PDF ડાઉનલોડ
                   </h3>
                   <p className="text-xs text-stone-500 font-medium mt-0.5">
-                    1 પેજ પર 4 સ્લિપ, 2 સ્લિપ અથવા સંપૂર્ણ પેપર (Whole Paper) પસંદ કરો
+                    સ્ટાન્ડર્ડ Amazon સાઇઝ: 4 &times; 6 ઇંચ (101.6 &times; 152.4 mm) &bull; 1 લેબલ પ્રતિ પેજ
                   </p>
                 </div>
               </div>
@@ -2303,84 +1928,28 @@ export const BookOrdersPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Step 2: Choose A4 Layout Density */}
+              {/* Step 2: Fixed 4x6 Shipping Label Format */}
               <div>
                 <label className="block font-bold text-stone-800 mb-2">
-                  2. A4 પેપર લેઆઉટ પસંદ કરો (Density Selection)
+                  2. લેબલ પેપર સાઇઝ (Label Format)
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  {/* Mode 4: 4 per page */}
-                  <button
-                    type="button"
-                    onClick={() => setPrintLayout('4')}
-                    className={`p-3.5 rounded-xl border text-left cursor-pointer transition-all space-y-1.5 ${printLayout === '4'
-                      ? 'border-rose-700 bg-rose-50 text-rose-950 ring-2 ring-rose-700/20'
-                      : 'border-stone-200 bg-white hover:border-stone-300 text-stone-700'
-                      }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-xs">4 સ્લિપ પ્રતિ પેજ</span>
-                      <span className="px-1.5 py-0.2 bg-rose-200/60 text-rose-900 rounded text-[9px] font-bold font-mono">
-                        4-in-1
+                <div className="p-3.5 rounded-xl border border-rose-700 bg-rose-50/70 text-rose-950 flex items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-extrabold text-xs">4 &times; 6 ઇંચ શિપિંગ લેબલ</span>
+                      <span className="px-1.5 py-0.5 bg-rose-200/70 text-rose-950 rounded text-[10px] font-bold font-mono">
+                        101.6 &times; 152.4 mm (4&Prime; &times; 6&Prime;)
                       </span>
                     </div>
-                    <div className="w-10 h-7 border border-current rounded flex flex-wrap p-0.5 gap-0.5 opacity-70">
-                      <div className="w-4 h-2.5 border border-current rounded-xs" />
-                      <div className="w-4 h-2.5 border border-current rounded-xs" />
-                      <div className="w-4 h-2.5 border border-current rounded-xs" />
-                      <div className="w-4 h-2.5 border border-current rounded-xs" />
-                    </div>
-                    <p className="text-[10px] text-stone-500 leading-tight">
-                      ક્વાર્ટર પેજ (~A6). સૌથી વધુ પેપર બચત, સ્ટાન્ડર્ડ કુરિયર.
+                    <p className="text-[11px] text-rose-900/80 leading-snug">
+                      સ્ટાન્ડર્ડ Amazon / થર્મલ કુરિયર લેબલ સાઇઝ (~100 &times; 150 mm). દરેક ઓર્ડર માટે અલગ 1 લેબલ પ્રિન્ટ થશે.
                     </p>
-                  </button>
-
-                  {/* Mode 2: 2 per page */}
-                  <button
-                    type="button"
-                    onClick={() => setPrintLayout('2')}
-                    className={`p-3.5 rounded-xl border text-left cursor-pointer transition-all space-y-1.5 ${printLayout === '2'
-                      ? 'border-rose-700 bg-rose-50 text-rose-950 ring-2 ring-rose-700/20'
-                      : 'border-stone-200 bg-white hover:border-stone-300 text-stone-700'
-                      }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-xs">2 સ્લિપ પ્રતિ પેજ</span>
-                      <span className="px-1.5 py-0.2 bg-stone-200 text-stone-800 rounded text-[9px] font-bold font-mono">
-                        2-in-1
-                      </span>
-                    </div>
-                    <div className="w-10 h-7 border border-current rounded flex flex-col p-0.5 gap-0.5 opacity-70">
-                      <div className="w-full h-2.5 border border-current rounded-xs" />
-                      <div className="w-full h-2.5 border border-current rounded-xs" />
-                    </div>
-                    <p className="text-[10px] text-stone-500 leading-tight">
-                      હાફ પેજ (~A5). મોટો ફોન્ટ, મોટા બોક્સ પાર્સલ માટે.
-                    </p>
-                  </button>
-
-                  {/* Mode 1: 1 per page (Whole paper) */}
-                  <button
-                    type="button"
-                    onClick={() => setPrintLayout('1')}
-                    className={`p-3.5 rounded-xl border text-left cursor-pointer transition-all space-y-1.5 ${printLayout === '1'
-                      ? 'border-rose-700 bg-rose-50 text-rose-950 ring-2 ring-rose-700/20'
-                      : 'border-stone-200 bg-white hover:border-stone-300 text-stone-700'
-                      }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-xs">1 સ્લિપ (Full Page)</span>
-                      <span className="px-1.5 py-0.2 bg-stone-200 text-stone-800 rounded text-[9px] font-bold font-mono">
-                        Whole A4
-                      </span>
-                    </div>
-                    <div className="w-10 h-7 border border-current rounded flex items-center justify-center p-0.5 opacity-70">
-                      <div className="w-full h-5 border border-current rounded-xs" />
-                    </div>
-                    <p className="text-[10px] text-stone-500 leading-tight">
-                      સંપૂર્ણ A4 પેપર. પૂરી ઇન્વૉઇસ વિગતો અને આઈટમ લિસ્ટ.
-                    </p>
-                  </button>
+                  </div>
+                  <div className="w-9 h-12 border-2 border-rose-800 rounded-md flex flex-col justify-between p-1 shrink-0 bg-white">
+                    <div className="h-1.5 bg-rose-800 rounded-xs" />
+                    <div className="h-4 border border-rose-300 rounded-xs" />
+                    <div className="h-1.5 bg-stone-300 rounded-xs" />
+                  </div>
                 </div>
               </div>
 
@@ -2389,13 +1958,13 @@ export const BookOrdersPage: React.FC = () => {
                 <div>
                   <span className="text-stone-500 block text-[11px] font-medium">ગણતરી (Calculation):</span>
                   <div className="font-extrabold text-stone-900 text-xs sm:text-sm mt-0.5">
-                    {modalTargetCount} ઓર્ડર &bull; {printLayout === '4' ? '4 પ્રતિ પેજ' : printLayout === '2' ? '2 પ્રતિ પેજ' : 'સંપૂર્ણ પેપર'}
+                    {modalTargetCount} ઓર્ડર &bull; 4&times;6&Prime; લેબલ (1 પ્રતિ પેજ)
                   </div>
                 </div>
                 <div className="text-right">
-                  <span className="text-stone-500 block text-[11px] font-medium">જરૂરી A4 પેપર:</span>
+                  <span className="text-stone-500 block text-[11px] font-medium">જરૂરી 4&times;6 લેબલ:</span>
                   <span className="font-mono text-base font-black text-rose-700">
-                    {modalPagesNeeded} પેજ
+                    {modalPagesNeeded} લેબલ
                   </span>
                 </div>
               </div>
@@ -2439,8 +2008,8 @@ export const BookOrdersPage: React.FC = () => {
                     {isPreparingPrint
                       ? 'તૈયાર થઈ રહ્યું છે...'
                       : modalTargetCount > 0
-                        ? `પ્રિન્ટ / PDF ડાઉનલોડ (${modalTargetCount} સ્લિપ • ${modalPagesNeeded} પેજ)`
-                        : 'પ્રિન્ટ / PDF ડાઉનલોડ'}
+                        ? `4×6 પ્રિન્ટ / PDF (${modalTargetCount} લેબલ)`
+                        : '4×6 પ્રિન્ટ / PDF'}
                   </span>
                 </button>
               </div>
@@ -2499,24 +2068,27 @@ export const BookOrdersPage: React.FC = () => {
                       {cp.name}
                     </option>
                   ))}
+                  {courierName && !COURIER_PARTNERS.some((cp) => cp.name === courierName) && (
+                    <option value={courierName}>{courierName} (Historical)</option>
+                  )}
                 </select>
               </div>
 
               <div>
                 <label className="block font-bold text-stone-700 mb-1">
-                  DTDC કન્સાઈનમેન્ટ / AWB નંબર
+                  Nandan Courier કન્સાઈનમેન્ટ / AWB નંબર
                 </label>
                 <input
                   type="text"
                   autoFocus
                   value={trackingNumber}
                   onChange={(e) => handleTrackingNumberChange(e.target.value)}
-                  placeholder="દા.ત. D12345678 / 46456310231346"
+                  placeholder="દા.ત. 3889262044241"
                   className="w-full min-h-[44px] px-3 py-2 bg-white border border-stone-300 rounded-xl text-sm font-mono font-bold focus:outline-none focus:border-rose-600 uppercase"
                 />
-                {courierName.toUpperCase() === 'DTDC' && (
+                {courierName.toUpperCase().includes('NANDAN') && (
                   <p className="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-2.5 py-1.5 mt-1.5 font-medium">
-                    ફક્ત DTDC નંબર દાખલ કરો — ટ્રેકિંગ લિંક આપોઆપ ગ્રાહકના ટ્રેકિંગ પેજ અને WhatsApp પર જોડાઈ જશે.
+                    ફક્ત Nandan Courier કન્સાઈનમેન્ટ નંબર દાખલ કરો — ટ્રેકિંગ લિંક આપોઆપ ગ્રાહકના ટ્રેકિંગ પેજ અને WhatsApp પર જોડાઈ જશે.
                   </p>
                 )}
               </div>
@@ -2529,7 +2101,7 @@ export const BookOrdersPage: React.FC = () => {
                   type="url"
                   value={trackingUrl}
                   onChange={(e) => setTrackingUrl(e.target.value)}
-                  placeholder="https://www.dtdc.com/track-your-shipment/"
+                  placeholder="https://shreenandancourier.com/"
                   className="w-full px-3 py-2 bg-stone-50 border border-stone-300 rounded-xl text-xs focus:outline-none focus:border-rose-600"
                 />
               </div>
@@ -2666,7 +2238,7 @@ export const BookOrdersPage: React.FC = () => {
                 {
                   type: 'ORDER_DISPATCHED' as BookWhatsAppMessageType,
                   title: 'કુરિયર રવાના ટ્રેકિંગ (Order Dispatched)',
-                  desc: `કુરિયર પાર્ટનર (${whatsappModalOrder.fulfillment?.courierName || 'Maruti'}), AWB નં. અને શિપમેન્ટ ટ્રેકિંગ લિંક.`,
+                  desc: `કુરિયર પાર્ટનર (${whatsappModalOrder.fulfillment?.courierName || 'Nandan Courier Limited'}), AWB નં. અને શિપમેન્ટ ટ્રેકિંગ લિંક.`,
                   isSent: Boolean(whatsappModalOrder.whatsapp?.shippingUpdateSent),
                   sentAt: whatsappModalOrder.whatsapp?.shippingUpdateSentAt
                 },
@@ -2970,15 +2542,17 @@ export const BookOrdersPage: React.FC = () => {
                   fontWeight: 600
                 }}
               >
-                <span>Contents: 1x Book ('Ek Duje Ke Liye')</span>
-                <span>Type: Printed Book &bull; ~300g</span>
+                <span>Contents: {printOrder.pricing?.quantity || 1}x Book ('Ek Duje Ke Liye')</span>
+                <span>Type: Printed Book &bull; ~{(printOrder.pricing?.quantity || 1) * 300}g</span>
               </div>
             </div>
 
-            {/* Print Options for Single Slip */}
+            {/* Print Action for Single 4x6 Shipping Label */}
             <div className="space-y-2 pt-2 border-t border-stone-100">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-stone-700">લેઆઉટ પસંદ કરો (Choose Paper Layout):</span>
+                <span className="text-xs font-bold text-stone-700">
+                  લેબલ સાઇઝ: 4 &times; 6 ઇંચ (101.6 &times; 152.4 mm)
+                </span>
                 {printOrder.fulfillment?.isPrinted ? (
                   <button
                     type="button"
@@ -3004,52 +2578,11 @@ export const BookOrdersPage: React.FC = () => {
                   બંધ કરો
                 </button>
 
-                {/* Print in 4-Up Layout */}
                 <button
                   type="button"
                   onClick={() => {
                     const origin = typeof window !== 'undefined' ? window.location.origin : '';
-                    const html = buildSlipsPrintDocument([printOrder], '4', origin);
-                    printHtmlViaIframe(html);
-                    bookOrdersAdminApi.updatePrintStatus([printOrder.orderId], true)
-                      .then(() => {
-                        showToast(`Order ${printOrder.orderId} પ્રિન્ટેડ માર્ક થયો.`, 'success');
-                        loadOrders({ silent: true });
-                      })
-                      .catch((err) => showToast(err?.message || 'Print status update failed', 'error'));
-                  }}
-                  className="px-3.5 py-2 bg-white border border-stone-300 hover:bg-stone-50 text-stone-800 font-bold text-xs rounded-xl cursor-pointer transition-all"
-                  title="Print in 4-per-page A4 format (Quarter sheet)"
-                >
-                  4 પ્રતિ પેજ (4-in-1)
-                </button>
-
-                {/* Print in 2-Up Layout */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    const origin = typeof window !== 'undefined' ? window.location.origin : '';
-                    const html = buildSlipsPrintDocument([printOrder], '2', origin);
-                    printHtmlViaIframe(html);
-                    bookOrdersAdminApi.updatePrintStatus([printOrder.orderId], true)
-                      .then(() => {
-                        showToast(`Order ${printOrder.orderId} પ્રિન્ટેડ માર્ક થયો.`, 'success');
-                        loadOrders({ silent: true });
-                      })
-                      .catch((err) => showToast(err?.message || 'Print status update failed', 'error'));
-                  }}
-                  className="px-3.5 py-2 bg-white border border-stone-300 hover:bg-stone-50 text-stone-800 font-bold text-xs rounded-xl cursor-pointer transition-all"
-                  title="Print in 2-per-page A4 format (Half page)"
-                >
-                  2 પ્રતિ પેજ (2-in-1)
-                </button>
-
-                {/* Print in 1-Up (Whole Paper) Layout */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    const origin = typeof window !== 'undefined' ? window.location.origin : '';
-                    const html = buildSlipsPrintDocument([printOrder], '1', origin);
+                    const html = buildSlipsPrintDocument([printOrder], '4x6', origin);
                     printHtmlViaIframe(html);
                     bookOrdersAdminApi.updatePrintStatus([printOrder.orderId], true)
                       .then(() => {
@@ -3059,10 +2592,10 @@ export const BookOrdersPage: React.FC = () => {
                       .catch((err) => showToast(err?.message || 'Print status update failed', 'error'));
                   }}
                   className="px-4 py-2 bg-rose-700 hover:bg-rose-800 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer transition-all inline-flex items-center gap-1.5"
-                  title="Print on whole A4 paper / full page"
+                  title="Print standard 4x6 inch (101.6 x 152.4 mm) shipping label"
                 >
                   <PrinterIcon className="w-3.5 h-3.5" />
-                  <span>સંપૂર્ણ પેપર (Whole Paper)</span>
+                  <span>4&times;6 લેબલ પ્રિન્ટ / PDF</span>
                 </button>
               </div>
             </div>
@@ -3070,19 +2603,21 @@ export const BookOrdersPage: React.FC = () => {
         </div>
       )}
 
-      {/* Bulk DTDC Dispatch Modal */}
-      <BulkDtdcDispatchModal
-        isOpen={isBulkDtdcOpen}
-        initialOrders={bulkDtdcInitialOrders}
-        onClose={() => {
-          setIsBulkDtdcOpen(false);
-          setBulkDtdcInitialOrders([]);
-        }}
-        onDispatched={() => {
-          setSelectedOrderIds([]);
-          loadOrders({ silent: true });
-        }}
-      />
+      {/* Bulk Nandan Courier Dispatch Modal (Krishna Portal Only) */}
+      {isSuperAdmin && (
+        <BulkDtdcDispatchModal
+          isOpen={isBulkDtdcOpen}
+          initialOrders={bulkDtdcInitialOrders}
+          onClose={() => {
+            setIsBulkDtdcOpen(false);
+            setBulkDtdcInitialOrders([]);
+          }}
+          onDispatched={() => {
+            setSelectedOrderIds([]);
+            loadOrders({ silent: true });
+          }}
+        />
+      )}
     </div>
   );
 };

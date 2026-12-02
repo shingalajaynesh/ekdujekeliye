@@ -2,8 +2,20 @@ import crypto from 'crypto';
 import { env, normalizePhoneNumber } from '../../config/env.js';
 import { BookOrder } from '../../models/BookOrder.js';
 import { WhatsappMessage } from '../../models/WhatsappMessage.js';
-import { sendFreeTextMessage } from '../../integrations/whatsapp/whatsapp.service.js';
+import { sendFreeTextMessage, sendUtilityTemplate } from '../../integrations/whatsapp/whatsapp.service.js';
 import { OFFICIAL_HELPLINE } from '../../config/helpline.js';
+
+const DEFAULT_COURIER_NAME = 'Nandan Courier Limited';
+const NANDAN_TRACKING_URL = 'https://shreenandancourier.com/';
+const LEGACY_DTDC_TRACKING_URL = 'https://www.dtdc.com/track-your-shipment/';
+
+function resolvePortalTrackingUrl(courierName, explicitUrl, orderId) {
+  if (explicitUrl) return explicitUrl;
+  const upper = String(courierName || '').toUpperCase();
+  if (upper.includes('NANDAN')) return NANDAN_TRACKING_URL;
+  if (upper === 'DTDC') return LEGACY_DTDC_TRACKING_URL;
+  return `https://ekdujekeliye.in/book/track/${orderId}`;
+}
 
 function maskPhoneNumber(phone) {
   if (!phone || phone.length < 5) return '***';
@@ -22,11 +34,9 @@ export const bookWhatsAppService = {
     const city = order.shippingAddress?.city || 'તમારું શહેર';
     const state = order.shippingAddress?.state || 'Gujarat';
     const pincode = order.shippingAddress?.pincode || '';
-    const courierName = order.fulfillment?.courierName || 'DTDC';
+    const courierName = order.fulfillment?.courierName || DEFAULT_COURIER_NAME;
     const trackingNumber = order.fulfillment?.trackingNumber || '';
-    const portalTrackingUrl = courierName.toUpperCase() === 'DTDC'
-      ? (order.fulfillment?.trackingUrl || 'https://www.dtdc.com/track-your-shipment/')
-      : (order.fulfillment?.trackingUrl || `https://ekdujekeliye.in/book/track/${orderId}`);
+    const portalTrackingUrl = resolvePortalTrackingUrl(courierName, order.fulfillment?.trackingUrl, orderId);
     const orderPageUrl = `https://ekdujekeliye.in/book/track/${orderId}`;
     const feedbackUrl = `https://ekdujekeliye.in/book/feedback?orderId=${orderId}`;
 
@@ -163,17 +173,55 @@ export const bookWhatsAppService = {
 
     const text = this.buildMessageText(type, order);
     const idempotencyKey = `book_wa:${type}:${order.orderId}:${Date.now()}`;
+    const providerMode = env.WHATSAPP_MODE === 'production' ? 'META' : 'MOCK';
 
     try {
-      // Dispatch using sendFreeTextMessage which handles both test/mock mode and live Meta Graph API
-      const result = await sendFreeTextMessage({
-        recipientPhone: normalizedPhone,
-        text,
-        inquiryId: order.orderId,
-        adminName: 'Ek Duje Ke Liye Book Center',
-        executionSource: 'BOOK_ORDER_LIFECYCLE',
-        providerMode: env.WHATSAPP_MODE === 'production' ? 'META' : 'MOCK'
-      });
+      let result;
+      if (type === 'ORDER_DISPATCHED') {
+        const courierName = order.fulfillment?.courierName || DEFAULT_COURIER_NAME;
+        const trackingNumber = order.fulfillment?.trackingNumber || 'જનરેટ થઈ રહ્યો છે';
+        result = await sendUtilityTemplate({
+          templateKey: 'edkl_book_dispatched_nandan_v1',
+          languageCode: 'gu',
+          recipientPhone: normalizedPhone,
+          inquiryId: order.orderId,
+          customerId: order.orderId,
+          trigger: 'book_order_dispatched',
+          messageType: 'custom',
+          executionSource: 'NORMAL',
+          providerMode,
+          idempotencyKey,
+          variables: {
+            customerName: order.customerName || 'સાથી',
+            orderId: order.orderId,
+            courierName,
+            trackingNumber
+          }
+        });
+
+        // Fallback to free text only if Meta template is not yet approved (132001)
+        const errText = String(result?.rawError || result?.error || '');
+        if (!result?.success && (String(result?.code) === '132001' || errText.includes('132001'))) {
+          result = await sendFreeTextMessage({
+            recipientPhone: normalizedPhone,
+            text,
+            inquiryId: order.orderId,
+            adminName: 'Ek Duje Ke Liye Book Center',
+            executionSource: 'BOOK_ORDER_LIFECYCLE',
+            providerMode
+          });
+        }
+      } else {
+        // Dispatch using sendFreeTextMessage which handles both test/mock mode and live Meta Graph API
+        result = await sendFreeTextMessage({
+          recipientPhone: normalizedPhone,
+          text,
+          inquiryId: order.orderId,
+          adminName: 'Ek Duje Ke Liye Book Center',
+          executionSource: 'BOOK_ORDER_LIFECYCLE',
+          providerMode
+        });
+      }
 
       if (!result.success) {
         console.warn(`[Book WhatsApp] Dispatch failed for ${order.orderId}:`, result.error, result.code);

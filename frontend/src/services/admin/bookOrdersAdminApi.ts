@@ -25,6 +25,58 @@ export interface AdminBookOrdersResponse {
   };
 }
 
+export interface CourierManifestMatchItem {
+  rowNo: string;
+  manifestName: string;
+  manifestCenter: string;
+  trackingNumber: string;
+  orderId: string;
+  customerName: string;
+  phone: string;
+  city: string;
+  pincode: string;
+  currentStatus: string;
+  existingTrackingNumber: string;
+  matchType: 'exact' | 'exact_tokens' | 'partial';
+}
+
+export interface CourierManifestAmbiguousItem {
+  rowNo: string;
+  manifestName: string;
+  manifestCenter: string;
+  trackingNumber: string;
+  candidates: Array<{
+    orderId: string;
+    customerName: string;
+    phone: string;
+    city: string;
+    pincode: string;
+    currentStatus: string;
+    existingTrackingNumber: string;
+    score: number;
+  }>;
+}
+
+export interface CourierManifestUnmatchedItem {
+  rowNo: string;
+  manifestName: string;
+  manifestCenter: string;
+  trackingNumber: string;
+}
+
+export interface MatchCourierManifestResponse {
+  success: boolean;
+  matched: CourierManifestMatchItem[];
+  ambiguous: CourierManifestAmbiguousItem[];
+  unmatched: CourierManifestUnmatchedItem[];
+  summary: {
+    totalRows: number;
+    matchedCount: number;
+    ambiguousCount: number;
+    unmatchedCount: number;
+  };
+}
+
 export const bookOrdersAdminApi = {
   /**
    * Fetch paginated book orders with filters
@@ -143,7 +195,19 @@ export const bookOrdersAdminApi = {
   },
 
   /**
-   * Bulk DTDC dispatch / fulfillment update
+   * Super Admin (Krishna): Match parsed Nandan Courier Word (.docx) manifest rows to paid orders
+   */
+  async matchCourierManifest(
+    entries: Array<{ rowNo?: string; receiverName: string; centerCity?: string; trackingNumber: string }>
+  ): Promise<MatchCourierManifestResponse> {
+    return apiClient('/api/admin/book-orders/orders/match-courier-manifest', {
+      method: 'POST',
+      body: JSON.stringify({ entries })
+    });
+  },
+
+  /**
+   * Super Admin (Krishna): Bulk Nandan Courier dispatch / fulfillment update
    */
   async bulkFulfillOrders(
     items: Array<{
@@ -164,7 +228,7 @@ export const bookOrdersAdminApi = {
       method: 'POST',
       body: JSON.stringify({
         items,
-        courierName: options.courierName || 'DTDC',
+        courierName: options.courierName || 'Nandan Courier Limited',
         status: options.status || 'shipped',
         sendWhatsApp: options.sendWhatsApp !== false
       })

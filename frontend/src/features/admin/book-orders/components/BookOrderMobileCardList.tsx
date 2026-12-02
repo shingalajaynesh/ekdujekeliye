@@ -254,11 +254,11 @@ export const BookOrderMobileCardList: React.FC<BookOrderMobileCardListProps> = (
 
             {(order.fulfillment?.courierName || order.fulfillment?.trackingNumber) && (
               <div className="text-xs bg-stone-50 px-3 py-2 rounded-xl border border-stone-200/70 flex flex-wrap items-center justify-between gap-2">
-                <span className="font-bold text-stone-700">{order.fulfillment.courierName || 'DTDC'}</span>
+                <span className="font-bold text-stone-700">{order.fulfillment.courierName || 'Nandan Courier Limited'}</span>
                 {order.fulfillment.trackingNumber && (
                   <button
                     type="button"
-                    onClick={() => onCopy(order.fulfillment.trackingNumber!, 'DTDC AWB નંબર કોપી થયો')}
+                    onClick={() => onCopy(order.fulfillment.trackingNumber!, 'Nandan Courier AWB નંબર કોપી થયો')}
                     className="font-mono font-bold text-stone-900 inline-flex items-center gap-1 hover:text-rose-700 cursor-pointer"
                   >
                     <span>AWB: {order.fulfillment.trackingNumber}</span>
