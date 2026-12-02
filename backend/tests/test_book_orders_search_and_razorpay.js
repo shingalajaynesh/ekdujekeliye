@@ -3,6 +3,9 @@ import mongoose from 'mongoose';
 import { env } from '../src/config/env.js';
 import { BookOrder } from '../src/models/BookOrder.js';
 import { WebhookEvent } from '../src/models/WebhookEvent.js';
+import { WhatsappMessage } from '../src/models/WhatsappMessage.js';
+import { WhatsappConversation } from '../src/models/WhatsappConversation.js';
+import { sendUtilityTemplate } from '../src/integrations/whatsapp/whatsapp.service.js';
 import { bookService } from '../src/modules/book/book.service.js';
 import { bookWhatsAppService } from '../src/modules/book/bookWhatsApp.service.js';
 import { paymentService } from '../src/modules/payments/payment.service.js';
@@ -160,6 +163,40 @@ async function runTests() {
     });
     assert.strictEqual(badPageRes.pagination.page, 1, 'Invalid page must fall back to 1');
     assert.ok(badPageRes.orders.length >= 4, 'Invalid pagination params must not crash query');
+
+    // Allowlisted server-side sorting (customerName A->Z & Z->A, amount/quantity desc)
+    const multiBookOrder = await makeBookOrder('S1', {
+      customerName: `Zebra Multi ${RUN_TAG}`,
+      quantity: 3,
+      totalAmount: 647,
+      payment: { status: 'captured', razorpayOrderId: `ord_s1_${RUN_TAG}`, razorpayPaymentId: `pay_s1_${RUN_TAG}` }
+    });
+    const ascNameRes = await bookService.getAdminOrders({
+      search: RUN_TAG,
+      status: 'paid',
+      sortBy: 'customerName',
+      sortOrder: 'asc',
+      isSuperAdmin: true
+    });
+    const descNameRes = await bookService.getAdminOrders({
+      search: RUN_TAG,
+      status: 'paid',
+      sortBy: 'customerName',
+      sortOrder: 'desc',
+      isSuperAdmin: true
+    });
+    assert.ok(ascNameRes.orders.length >= 3);
+    assert.strictEqual(descNameRes.orders[0].orderId, multiBookOrder.orderId, 'Z->A customerName sort must put Zebra first');
+    assert.notStrictEqual(ascNameRes.orders[0].orderId, multiBookOrder.orderId, 'A->Z customerName sort must not put Zebra first');
+
+    const amountDescRes = await bookService.getAdminOrders({
+      search: RUN_TAG,
+      status: 'paid',
+      sortBy: 'amount',
+      sortOrder: 'desc',
+      isSuperAdmin: true
+    });
+    assert.strictEqual(amountDescRes.orders[0].orderId, multiBookOrder.orderId, 'Amount desc sort must bring multi-book orders first');
 
     // Status filter checks
     const paidFilterRes = await bookService.getAdminOrders({
@@ -771,10 +808,113 @@ async function runTests() {
     assert.strictEqual(latePaidRes.order.fulfillment.status, 'pending_packing', 'Late payment on auto-archived draft must restore fulfillment to pending_packing');
 
     console.log('✓ Safe draft archiving (superseded/duplicate/expired), archived filter, active exclusion & late-capture restore passed.');
+
+    // =========================================================================
+    // 9. Dispatch WhatsApp (edkl_book_dispatched_nandan_v1) Synchronous Return & Payload Check
+    // =========================================================================
+    bookWhatsAppService.sendMessage = originalSendMessage;
+    const waTestOrder = await makeBookOrder('22', {
+      customerName: `Jaynesh   Patel ${RUN_TAG}`,
+      phone: `9588${uniqueDigits.slice(0, 6)}`,
+      payment: { status: 'captured' },
+      fulfillment: { status: 'pending_packing' }
+    });
+    const waFulfillRes = await bookService.fulfillOrder(waTestOrder.orderId, {
+      status: 'shipped',
+      courierName: 'Nandan Courier Limited',
+      trackingNumber: '3889262044888',
+      sendWhatsApp: true
+    });
+    assert.strictEqual(waFulfillRes.success, true);
+    assert.ok(waFulfillRes.whatsappResult, 'fulfillOrder must return whatsappResult synchronously when sendWhatsApp=true');
+    assert.strictEqual(waFulfillRes.whatsappResult.success, true, 'fulfillOrder dispatch WhatsApp must succeed in test mode');
+
+    const waTestOrderAfter = await BookOrder.findOne({ orderId: waTestOrder.orderId }).lean();
+    assert.strictEqual(waTestOrderAfter.whatsapp?.shippingUpdateSent, true, 'shippingUpdateSent flag must become true');
+
+    const waLedger = await WhatsappMessage.findOne({
+      inquiryId: waTestOrder.orderId,
+      templateName: 'edkl_book_dispatched_nandan_v1'
+    }).lean();
+    assert.ok(waLedger, 'WhatsappMessage ledger entry must exist for edkl_book_dispatched_nandan_v1');
+    assert.strictEqual(waLedger.templateLanguage, 'gu');
+    assert.strictEqual(waLedger.status, 'SENT');
+    assert.strictEqual(waLedger.trigger, 'book_order_dispatched');
+
+    // Verify re-sending on trackingNumber change and explicit forceWhatsApp
+    const waChangedRes = await bookService.fulfillOrder(waTestOrder.orderId, {
+      status: 'shipped',
+      courierName: 'Nandan Courier Limited',
+      trackingNumber: '3889262044999',
+      sendWhatsApp: true
+    });
+    assert.strictEqual(waChangedRes.trackingNumberChanged, true);
+    assert.strictEqual(waChangedRes.whatsappResult?.success, true);
+    assert.ok(!waChangedRes.whatsappResult?.alreadySent, 'Changed AWB must trigger fresh WhatsApp send');
+
+    const waForcedRes = await bookService.fulfillOrder(waTestOrder.orderId, {
+      status: 'shipped',
+      courierName: 'Nandan Courier Limited',
+      trackingNumber: '3889262044999',
+      sendWhatsApp: true,
+      forceWhatsApp: true
+    });
+    assert.strictEqual(waForcedRes.whatsappResult?.success, true);
+    assert.ok(!waForcedRes.whatsappResult?.alreadySent, 'Explicit forceWhatsApp must allow resending test/dispatch message');
+
+    // Verify exact Meta Graph API JSON payload includes BOTH 4-param BODY and 1-param URL BUTTON (prevents #131008)
+    let capturedMetaPayload = null;
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = async (url, init) => {
+      if (String(url).includes('graph.facebook.com')) {
+        capturedMetaPayload = JSON.parse(init.body);
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ messages: [{ id: `wamid.MOCK_CAPTURE_${RUN_TAG}` }] })
+        };
+      }
+      return origFetch(url, init);
+    };
+    try {
+      const payloadTestRes = await sendUtilityTemplate({
+        templateKey: 'edkl_book_dispatched_nandan_v1',
+        languageCode: 'gu',
+        recipientPhone: env.WHATSAPP_TEST_RECIPIENTS[0] || '918320594829',
+        inquiryId: waTestOrder.orderId,
+        customerId: waTestOrder.orderId,
+        trigger: 'book_order_dispatched',
+        executionSource: 'MANUAL_ADMIN',
+        providerMode: 'META',
+        idempotencyKey: `payload_verify_${waTestOrder.orderId}_${RUN_TAG}`,
+        variables: {
+          customerName: 'Jaynesh\n   Patel',
+          orderId: waTestOrder.orderId,
+          inquiryId: waTestOrder.orderId,
+          courierName: 'Nandan Courier Limited',
+          trackingNumber: '3889262044888'
+        }
+      });
+      assert.strictEqual(payloadTestRes.success, true, 'Meta payload capture test must succeed');
+      assert.ok(capturedMetaPayload, 'Meta Graph API payload must be constructed');
+      const bodyComp = capturedMetaPayload.template.components.find((c) => c.type === 'body');
+      const btnComp = capturedMetaPayload.template.components.find((c) => c.type === 'button');
+      assert.ok(bodyComp && bodyComp.parameters.length === 4, 'Body must have 4 template variables');
+      assert.strictEqual(bodyComp.parameters[0].text, 'Jaynesh Patel', 'Newlines/extra spaces must be sanitized for Meta');
+      assert.ok(btnComp && btnComp.sub_type === 'url' && btnComp.index === '0', 'URL button component must be included');
+      assert.strictEqual(btnComp.parameters[0].text, waTestOrder.orderId, 'Track Order URL button param must equal orderId');
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+
+    console.log('✓ Dispatch WhatsApp synchronous reporting & edkl_book_dispatched_nandan_v1 payload/ledger verification passed.');
+
     console.log('\n🎉 ALL BOOK ORDER SEARCH, AUTO-SYNC, DRAFT HYGIENE & NANDAN COURIER LOGISTICS TESTS PASSED!');
   } finally {
     bookWhatsAppService.sendMessage = originalSendMessage;
     if (createdOrderIds.length > 0) {
+      await WhatsappMessage.deleteMany({ inquiryId: { $in: createdOrderIds } });
+      await WhatsappConversation.deleteMany({ inquiryId: { $in: createdOrderIds } });
       await BookOrder.deleteMany({ orderId: { $in: createdOrderIds } });
     }
     if (createdEventIds.length > 0) {

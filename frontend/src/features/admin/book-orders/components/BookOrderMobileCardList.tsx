@@ -59,6 +59,8 @@ export const BookOrderMobileCardList: React.FC<BookOrderMobileCardListProps> = (
         const isUnpaid = !isPaid && !isRefunded;
         const isSelected = selectedOrderIds.includes(order.orderId);
         const isPrinted = Boolean(order.fulfillment?.isPrinted);
+        const qty = order.pricing?.quantity || 1;
+        const isMultiBook = qty > 1;
 
         const waStatusLabel =
           order.fulfillment?.status === 'delivered'
@@ -71,7 +73,11 @@ export const BookOrderMobileCardList: React.FC<BookOrderMobileCardListProps> = (
           <div
             key={order._id || order.orderId}
             className={`p-3.5 sm:p-4 space-y-3 transition-colors ${
-              isSelected ? 'bg-rose-50/60' : 'bg-white'
+              isSelected
+                ? 'bg-rose-50/60'
+                : isMultiBook
+                  ? 'bg-amber-50/45 border-l-4 border-l-amber-500'
+                  : 'bg-white'
             }`}
           >
             {/* Top Row: Checkbox + Order ID + Payment Status + Amount */}
@@ -113,9 +119,15 @@ export const BookOrderMobileCardList: React.FC<BookOrderMobileCardListProps> = (
                 <span className="font-mono font-black text-base text-stone-900 block leading-tight">
                   ₹{order.pricing?.totalAmount ?? 249}
                 </span>
-                <span className="text-[10px] text-stone-500 font-medium block">
-                  {order.pricing?.quantity || 1} નકલ + કુરિયર
-                </span>
+                {isMultiBook ? (
+                  <span className="mt-0.5 inline-block px-1.5 py-0.5 bg-amber-200 text-amber-950 border border-amber-400 font-black text-[10px] rounded-md">
+                    ★ {qty} પુસ્તકો (MULTI)
+                  </span>
+                ) : (
+                  <span className="text-[10px] text-stone-500 font-medium block">
+                    1 નકલ + કુરિયર
+                  </span>
+                )}
               </div>
             </div>
 

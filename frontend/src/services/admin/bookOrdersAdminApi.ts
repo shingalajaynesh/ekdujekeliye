@@ -91,6 +91,8 @@ export const bookOrdersAdminApi = {
     dateRange?: string;
     startDate?: string;
     endDate?: string;
+    sortBy?: string;
+    sortOrder?: 'asc' | 'desc';
     page?: number;
     limit?: number;
     signal?: AbortSignal;
@@ -101,6 +103,8 @@ export const bookOrdersAdminApi = {
     if (params.dateRange) query.set('dateRange', params.dateRange);
     if (params.startDate) query.set('startDate', params.startDate);
     if (params.endDate) query.set('endDate', params.endDate);
+    if (params.sortBy) query.set('sortBy', params.sortBy);
+    if (params.sortOrder) query.set('sortOrder', params.sortOrder);
     if (params.page) query.set('page', String(params.page));
     if (params.limit) query.set('limit', String(params.limit));
 
@@ -191,7 +195,12 @@ export const bookOrdersAdminApi = {
     trackingUrl?: string;
     internalNotes?: string;
     sendWhatsApp?: boolean;
-  }): Promise<{ success: boolean; order: BookOrder }> {
+    forceWhatsApp?: boolean;
+  }): Promise<{
+    success: boolean;
+    order: BookOrder;
+    whatsappResult?: { success: boolean; alreadySent?: boolean; error?: string; code?: string };
+  }> {
     return apiClient(`/api/admin/book-orders/orders/${encodeURIComponent(orderId)}/fulfill`, {
       method: 'PATCH',
       body: JSON.stringify(payload)
@@ -227,6 +236,12 @@ export const bookOrdersAdminApi = {
     updatedCount: number;
     updatedOrders: BookOrder[];
     errors: Array<{ orderId: string; error: string }>;
+    whatsappSummary?: {
+      attempted: number;
+      sent: number;
+      failed: number;
+      errors: Array<{ orderId: string; error: string }>;
+    };
   }> {
     return apiClient('/api/admin/book-orders/orders/bulk-fulfill', {
       method: 'POST',

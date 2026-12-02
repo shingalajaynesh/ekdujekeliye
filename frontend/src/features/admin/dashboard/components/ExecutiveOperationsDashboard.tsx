@@ -891,6 +891,8 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
             const appPct = tierTot > 0 ? ((tier.approved / tierTot) * 100) : 0;
             const pendPct = tierTot > 0 ? ((tier.pending / tierTot) * 100) : 0;
             const rejPct = tierTot > 0 ? ((tier.rejected / tierTot) * 100) : 0;
+            const tierCap = Number(tier.capacity || 0);
+            const remainingSeats = tierCap > 0 ? Math.max(0, tierCap - (tier.approved || 0)) : null;
 
             return (
               <div
@@ -917,7 +919,8 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
                     </div>
                     <div className="text-xs font-semibold text-stone-500 mt-0.5">
                       {tier.price ? `₹${tier.price.toLocaleString('en-IN')} / couple` : 'Standard Pass'}
-                      {tier.capacity ? ` • Capacity: ${tier.capacity}` : ''}
+                      {tierCap > 0 ? ` • Capacity: ${tierCap}` : ''}
+                      {remainingSeats !== null ? ` • Left: ${remainingSeats}` : ''}
                     </div>
                   </div>
 
@@ -954,8 +957,8 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
                   </div>
                 </div>
 
-                {/* Micro-Details Grid (Responsive 2-col on small mobile, 4-col on sm+) */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 mt-3 pt-3 border-t border-stone-200/60 text-center">
+                {/* Micro-Details Grid (Responsive 2-col on small mobile, 5-col on sm+) */}
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 mt-3 pt-3 border-t border-stone-200/60 text-center">
                   <div className="bg-white rounded-lg p-1.5 border border-stone-200">
                     <span className="text-[10px] font-bold text-stone-500 block whitespace-nowrap">Approved</span>
                     <span className="text-xs font-black text-[#047857] font-mono block">{tier.approved}</span>
@@ -969,6 +972,22 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
                     <span className="text-xs font-black text-[#15803d] font-mono block">{tier.present}</span>
                   </div>
                   <div className="bg-white rounded-lg p-1.5 border border-stone-200">
+                    <span className="text-[10px] font-bold text-stone-500 block whitespace-nowrap">Seats Left</span>
+                    <span
+                      className={`text-xs font-black font-mono block ${
+                        remainingSeats === null
+                          ? 'text-stone-400'
+                          : remainingSeats === 0
+                            ? 'text-rose-700'
+                            : tier.fillPercentage >= 85
+                              ? 'text-amber-700'
+                              : 'text-sky-700'
+                      }`}
+                    >
+                      {remainingSeats === null ? '—' : remainingSeats}
+                    </span>
+                  </div>
+                  <div className="col-span-2 sm:col-span-1 bg-white rounded-lg p-1.5 border border-stone-200">
                     <span className="text-[10px] font-bold text-stone-500 block whitespace-nowrap">Fill Rate</span>
                     <span className="text-xs font-black text-stone-900 font-mono block">{tier.fillPercentage}%</span>
                   </div>
@@ -990,11 +1009,15 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
                 <th className="py-2.5 px-3.5 text-right text-[#D97706] whitespace-nowrap">Pending Review</th>
                 <th className="py-2.5 px-3.5 text-right text-[#9F1239] whitespace-nowrap">Rejected</th>
                 <th className="py-2.5 px-3.5 text-right text-[#15803d] whitespace-nowrap">Gate Present</th>
+                <th className="py-2.5 px-3.5 text-right text-sky-700 whitespace-nowrap">Seats Left</th>
                 <th className="py-2.5 px-3.5 text-right whitespace-nowrap">Fill Rate</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100 font-medium text-stone-700">
-              {safeTierStats.map((tier, idx) => (
+              {safeTierStats.map((tier, idx) => {
+                const tierCap = Number(tier.capacity || 0);
+                const remainingSeats = tierCap > 0 ? Math.max(0, tierCap - (tier.approved || 0)) : null;
+                return (
                 <tr key={tier.id || tier.name || `tier-tbl-${idx}`} className="hover:bg-stone-50 transition-colors">
                   <td className="py-2.5 px-3.5 font-bold text-stone-900 flex items-center gap-2 whitespace-nowrap">
                     <span>{tier.name}</span>
@@ -1022,11 +1045,15 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
                   <td className="py-2.5 px-3.5 text-right font-mono font-bold text-[#15803d] whitespace-nowrap">
                     {tier.present}
                   </td>
+                  <td className="py-2.5 px-3.5 text-right font-mono font-bold text-sky-700 whitespace-nowrap">
+                    {remainingSeats === null ? '—' : `${remainingSeats}${tierCap > 0 ? ` / ${tierCap}` : ''}`}
+                  </td>
                   <td className="py-2.5 px-3.5 text-right font-mono font-extrabold text-stone-900 whitespace-nowrap">
                     {tier.fillPercentage}%
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

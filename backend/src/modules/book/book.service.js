@@ -776,7 +776,7 @@ export const bookService = {
   /**
    * Admin: List book orders with filters & summary statistics
    */
-  async getAdminOrders({ status, search, dateRange, startDate, endDate, page = 1, limit = 25, isSuperAdmin = false }) {
+  async getAdminOrders({ status, search, dateRange, startDate, endDate, sortBy = 'createdAt', sortOrder = 'desc', page = 1, limit = 25, isSuperAdmin = false }) {
     const parsedPage = parseInt(page, 10);
     const parsedLimit = parseInt(limit, 10);
     const pageNum = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
@@ -889,8 +889,26 @@ export const bookService = {
       }
     });
 
+    const dir = String(sortOrder || '').toLowerCase() === 'asc' ? 1 : -1;
+    const SORT_SPEC_MAP = {
+      createdAt: { createdAt: dir },
+      orderId: { orderId: dir },
+      customerName: { customerName: dir, createdAt: -1 },
+      city: { 'shippingAddress.city': dir, createdAt: -1 },
+      amount: { 'pricing.totalAmount': dir, 'pricing.quantity': dir, createdAt: -1 },
+      status: { 'fulfillment.status': dir, createdAt: -1 },
+      print: { 'fulfillment.isPrinted': dir, createdAt: -1 }
+    };
+    const resolvedSortKey = Object.prototype.hasOwnProperty.call(SORT_SPEC_MAP, sortBy) ? sortBy : 'createdAt';
+    const sortSpec = SORT_SPEC_MAP[resolvedSortKey];
+
+    let ordersQuery = BookOrder.find(query).sort(sortSpec).skip(skip).limit(limitNum);
+    if (['customerName', 'city', 'orderId', 'status'].includes(resolvedSortKey)) {
+      ordersQuery = ordersQuery.collation({ locale: 'en', strength: 2 });
+    }
+
     const [rawOrders, total, stats] = await Promise.all([
-      BookOrder.find(query).sort({ createdAt: -1 }).skip(skip).limit(limitNum).lean(),
+      ordersQuery.lean(),
       BookOrder.countDocuments(query),
       BookOrder.aggregate(statsPipeline)
     ]);
@@ -975,7 +993,8 @@ export const bookService = {
     trackingNumber = '',
     trackingUrl = '',
     internalNotes = '',
-    sendWhatsApp = true
+    sendWhatsApp = true,
+    forceWhatsApp = false
   }) {
     const cleanOrderId = String(orderId || '').trim().toUpperCase();
     const order = await BookOrder.findOne({ orderId: cleanOrderId });
@@ -987,12 +1006,17 @@ export const bookService = {
       throw new Error('પેમેન્ટ કન્ફર્મ થયા વગર ઓર્ડર પેક કે ડિસ્પેચ કરી શકાશે નહીં. કૃપા કરીને પહેલા પેમેન્ટ કન્ફર્મ થવાની રાહ જુઓ.');
     }
 
+    const prevTrackingNumber = String(order.fulfillment?.trackingNumber || '').trim();
     const resolvedLogistics = resolveFulfillmentCourierFields({
       courierName,
       trackingNumber,
       trackingUrl,
       existingCourier: order.fulfillment?.courierName || ''
     });
+    const trackingNumberChanged = Boolean(
+      resolvedLogistics.trackingNumber &&
+      resolvedLogistics.trackingNumber !== prevTrackingNumber
+    );
 
     if (status) {
       order.fulfillment.status = status;
@@ -1025,22 +1049,32 @@ export const bookService = {
 
     await order.save();
 
-    // Trigger WhatsApp notification on dispatch or delivery
+    // Trigger WhatsApp notification synchronously so admin UI receives true delivery status
+    let whatsappResult = null;
+    const shouldForceWa = Boolean(forceWhatsApp || trackingNumberChanged);
     if (sendWhatsApp) {
       if (status === 'shipped') {
-        bookWhatsAppService.sendMessage('ORDER_DISPATCHED', order).catch(err => {
+        try {
+          whatsappResult = await bookWhatsAppService.sendMessage('ORDER_DISPATCHED', order, { forced: shouldForceWa });
+        } catch (err) {
           console.error(`[BookOrder Dispatch WhatsApp Error] Order ${order.orderId}:`, err.message);
-        });
+          whatsappResult = { success: false, error: err.message };
+        }
       } else if (status === 'delivered') {
-        bookWhatsAppService.sendMessage('ORDER_DELIVERED', order).catch(err => {
+        try {
+          whatsappResult = await bookWhatsAppService.sendMessage('ORDER_DELIVERED', order, { forced: Boolean(forceWhatsApp) });
+        } catch (err) {
           console.error(`[BookOrder Delivered Feedback WhatsApp Error] Order ${order.orderId}:`, err.message);
-        });
+          whatsappResult = { success: false, error: err.message };
+        }
       }
     }
 
     return {
       success: true,
-      order
+      order,
+      trackingNumberChanged,
+      ...(whatsappResult ? { whatsappResult } : {})
     };
   },
 
@@ -1073,7 +1107,7 @@ export const bookService = {
           sendWhatsApp: false
         });
         if (res?.order) {
-          updatedOrders.push(res.order);
+          updatedOrders.push({ order: res.order, forceWa: Boolean(res.trackingNumberChanged) });
         }
       } catch (err) {
         errors.push({
@@ -1083,36 +1117,67 @@ export const bookService = {
       }
     }
 
+    const whatsappSummary = {
+      attempted: 0,
+      sent: 0,
+      failed: 0,
+      errors: []
+    };
+
     if (sendWhatsApp && updatedOrders.length > 0) {
       const targetStatus = defaultStatus;
-      void (async () => {
+      const runBatchDispatches = async () => {
         const BATCH_SIZE = 5;
         for (let i = 0; i < updatedOrders.length; i += BATCH_SIZE) {
           const batch = updatedOrders.slice(i, i + BATCH_SIZE);
-          await Promise.allSettled(
-            batch.map((ord) => {
+          const settled = await Promise.allSettled(
+            batch.map(async ({ order: ord, forceWa }) => {
               const ordStatus = ord.fulfillment?.status || targetStatus;
               if (ordStatus === 'shipped') {
-                return bookWhatsAppService.sendMessage('ORDER_DISPATCHED', ord);
+                return { orderId: ord.orderId, res: await bookWhatsAppService.sendMessage('ORDER_DISPATCHED', ord, { forced: forceWa }) };
               }
               if (ordStatus === 'delivered') {
-                return bookWhatsAppService.sendMessage('ORDER_DELIVERED', ord);
+                return { orderId: ord.orderId, res: await bookWhatsAppService.sendMessage('ORDER_DELIVERED', ord) };
               }
-              return Promise.resolve();
+              return null;
             })
           );
+          for (const item of settled) {
+            if (item.status === 'fulfilled' && item.value) {
+              whatsappSummary.attempted++;
+              if (item.value.res?.success) {
+                whatsappSummary.sent++;
+              } else {
+                whatsappSummary.failed++;
+                whatsappSummary.errors.push({
+                  orderId: item.value.orderId,
+                  error: item.value.res?.error || 'WhatsApp send failed'
+                });
+              }
+            } else if (item.status === 'rejected') {
+              whatsappSummary.attempted++;
+              whatsappSummary.failed++;
+            }
+          }
           if (i + BATCH_SIZE < updatedOrders.length) {
             await new Promise((r) => setTimeout(r, 150));
           }
         }
-      })();
+      };
+
+      if (updatedOrders.length <= 50) {
+        await runBatchDispatches();
+      } else {
+        void runBatchDispatches();
+      }
     }
 
     return {
       success: updatedOrders.length > 0 || errors.length === 0,
       updatedCount: updatedOrders.length,
-      updatedOrders,
-      errors
+      updatedOrders: updatedOrders.map((u) => u.order),
+      errors,
+      whatsappSummary
     };
   },
 

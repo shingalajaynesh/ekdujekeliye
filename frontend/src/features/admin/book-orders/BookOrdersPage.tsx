@@ -193,6 +193,7 @@ function escapePrintHtml(val: unknown): string {
 function buildShippingLabel4x6Html(order: BookOrder, origin: string): string {
   const addr = order.shippingAddress || ({} as any);
   const qty = order.pricing?.quantity || 1;
+  const isMultiBook = qty > 1;
   const approxWeightGrams = qty * 300;
   const createdDate = order.createdAt
     ? new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -200,6 +201,9 @@ function buildShippingLabel4x6Html(order: BookOrder, origin: string): string {
   const altPhoneHtml = order.alternatePhone
     ? `<div style="font-size:10px; font-weight:800; color:#222;">ALT: +91 ${escapePrintHtml(order.alternatePhone)}</div>`
     : '';
+  const qtyHeaderBadge = isMultiBook
+    ? `<div style="display:inline-block; background-color:#000; color:#fff; padding:2px 6px; font-size:10px; font-weight:900; letter-spacing:0.6px; border:1.5px solid #000; border-radius:2px; margin-top:3px;">&#9733; MULTI-BOOK: ${qty} BOOKS</div>`
+    : `<div style="display:inline-block; background-color:#fff; color:#000; padding:1px 5px; font-size:8.5px; font-weight:800; border:1px solid #000; border-radius:2px; margin-top:3px;">QTY: 1 BOOK</div>`;
   const courierInfo = order.fulfillment?.courierName
     ? `
       <div style="font-size:9px; font-weight:800; color:#000; margin-top:3px; border-top:1px dashed #666; padding-top:3px; display:flex; justify-content:space-between; gap:6px;">
@@ -245,6 +249,7 @@ function buildShippingLabel4x6Html(order: BookOrder, origin: string): string {
             <div style="font-size:8px; font-weight:700; color:#444; margin-top:1px;">
               Date: ${escapePrintHtml(createdDate)}
             </div>
+            ${qtyHeaderBadge}
           </div>
           <div>
             ${buildBarcodeSvgString(escapePrintHtml(order.orderId))}
@@ -310,8 +315,8 @@ function buildShippingLabel4x6Html(order: BookOrder, origin: string): string {
 
         <!-- Package Footer -->
         <div style="padding-top:4px;">
-          <div style="display:flex; align-items:center; justify-content:space-between; font-size:8.5px; color:#222; font-weight:700;">
-            <span>${qty}x Book ('Ek Duje Ke Liye')</span>
+          <div style="display:flex; align-items:center; justify-content:space-between; font-size:${isMultiBook ? '9.5px' : '8.5px'}; ${isMultiBook ? 'background:#000; color:#fff; padding:2.5px 6px; border-radius:2px; font-weight:900;' : 'color:#222; font-weight:700;'}">
+            <span>${isMultiBook ? `PACK ${qty} BOOKS ('Ek Duje Ke Liye')` : `1x Book ('Ek Duje Ke Liye')`}</span>
             <span>Weight: ~${approxWeightGrams}g</span>
           </div>
           ${courierInfo}
@@ -444,7 +449,20 @@ export const BookOrdersPage: React.FC = () => {
   const [localSearch, setLocalSearch] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [page, setPage] = useState<number>(1);
+  const [sortBy, setSortBy] = useState<'createdAt' | 'orderId' | 'customerName' | 'city' | 'amount' | 'status' | 'print'>('createdAt');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
   const [sendingWaKey, setSendingWaKey] = useState<string | null>(null);
+
+  const handleSortToggle = (field: 'createdAt' | 'orderId' | 'customerName' | 'city' | 'amount' | 'status' | 'print') => {
+    setPage(1);
+    if (sortBy === field) {
+      setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+      return;
+    }
+    setSortBy(field);
+    const defaultAscFields = new Set(['customerName', 'city', 'orderId', 'status']);
+    setSortOrder(defaultAscFields.has(field) ? 'asc' : 'desc');
+  };
 
   const fetchSeqRef = useRef(0);
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -676,6 +694,8 @@ export const BookOrdersPage: React.FC = () => {
         dateRange: dateRange !== 'all' ? dateRange : undefined,
         startDate: startDate || undefined,
         endDate: endDate || undefined,
+        sortBy,
+        sortOrder,
         page,
         limit: 25,
         signal: controller.signal
@@ -696,7 +716,7 @@ export const BookOrdersPage: React.FC = () => {
         setIsSearching(false);
       }
     }
-  }, [statusFilter, searchQuery, dateRange, startDate, endDate, page]);
+  }, [statusFilter, searchQuery, dateRange, startDate, endDate, sortBy, sortOrder, page]);
 
   useEffect(() => {
     loadOrders();
@@ -751,13 +771,19 @@ export const BookOrdersPage: React.FC = () => {
     const defaultUrl =
       order.fulfillment.trackingUrl ||
       (upperCourier.includes('NANDAN') ? NANDAN_PORTAL_URL : '');
+    const targetNextStatus = order.fulfillment.status === 'delivered' ? 'delivered' : 'shipped';
+    const alreadySentForStatus = Boolean(
+      targetNextStatus === 'delivered'
+        ? order.whatsapp?.deliveryFeedbackSent
+        : order.whatsapp?.shippingUpdateSent
+    );
     setSelectedOrder(order);
-    setFulfillmentStatus(order.fulfillment.status === 'delivered' ? 'delivered' : 'shipped');
+    setFulfillmentStatus(targetNextStatus);
     setCourierName(resolvedCourier);
     setTrackingNumber(existingNumber);
     setTrackingUrl(defaultUrl);
     setInternalNotes(order.fulfillment.internalNotes || '');
-    setSendWhatsApp(true);
+    setSendWhatsApp(!alreadySentForStatus);
   };
 
   // Submit fulfillment update
@@ -767,15 +793,32 @@ export const BookOrdersPage: React.FC = () => {
 
     try {
       setUpdating(true);
-      await bookOrdersAdminApi.fulfillOrder(selectedOrder.orderId, {
+      const alreadySentBefore = Boolean(
+        fulfillmentStatus === 'delivered'
+          ? selectedOrder.whatsapp?.deliveryFeedbackSent
+          : selectedOrder.whatsapp?.shippingUpdateSent
+      );
+      const res = await bookOrdersAdminApi.fulfillOrder(selectedOrder.orderId, {
         status: fulfillmentStatus,
         courierName,
         trackingNumber: trackingNumber.trim(),
         trackingUrl: trackingUrl.trim(),
         internalNotes: internalNotes.trim(),
-        sendWhatsApp
+        sendWhatsApp,
+        forceWhatsApp: sendWhatsApp && alreadySentBefore
       });
-      showToast(`Order ${selectedOrder.orderId} updated successfully`, 'success');
+      if (sendWhatsApp && res?.whatsappResult && !res.whatsappResult.success) {
+        showToast(
+          `Order ${selectedOrder.orderId} saved, પરંતુ WhatsApp નિષ્ફળ: ${res.whatsappResult.error || 'Unknown error'}`,
+          'error'
+        );
+      } else if (sendWhatsApp && res?.whatsappResult?.success && res.whatsappResult.alreadySent) {
+        showToast(`Order ${selectedOrder.orderId} updated (WhatsApp પહેલેથી મોકલાયેલ છે)`, 'success');
+      } else if (sendWhatsApp && res?.whatsappResult?.success && !res.whatsappResult.alreadySent) {
+        showToast(`Order ${selectedOrder.orderId} updated & WhatsApp dispatched!`, 'success');
+      } else {
+        showToast(`Order ${selectedOrder.orderId} updated successfully`, 'success');
+      }
       setSelectedOrder(null);
       loadOrders({ silent: true });
     } catch (err: any) {
@@ -1350,6 +1393,39 @@ export const BookOrdersPage: React.FC = () => {
           </div>
         ) : (
           <>
+            {/* Mobile Sort Controls (< lg) */}
+            <div className="lg:hidden px-3.5 py-2.5 bg-stone-50 border-b border-stone-200 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar text-[11px]">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="font-bold text-stone-500">Sort:</span>
+                {([
+                  { key: 'createdAt', label: 'તારીખ' },
+                  { key: 'orderId', label: 'Order ID' },
+                  { key: 'customerName', label: 'નામ (A-Z)' },
+                  { key: 'city', label: 'શહેર (A-Z)' },
+                  { key: 'amount', label: 'રકમ / બુક' },
+                  { key: 'status', label: 'સ્ટેટસ' },
+                  { key: 'print', label: 'પ્રિન્ટ' }
+                ] as const).map((opt) => {
+                  const active = sortBy === opt.key;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => handleSortToggle(opt.key)}
+                      className={`px-2.5 py-1 rounded-lg font-bold whitespace-nowrap cursor-pointer inline-flex items-center gap-1 border transition-colors ${
+                        active
+                          ? 'bg-rose-700 text-white border-rose-700'
+                          : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-100'
+                      }`}
+                    >
+                      <span>{opt.label}</span>
+                      {active && <span className="font-mono">{sortOrder === 'asc' ? '↑' : '↓'}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* Mobile & Tablet Card List */}
             <BookOrderMobileCardList
               orders={data.orders}
@@ -1389,12 +1465,94 @@ export const BookOrdersPage: React.FC = () => {
                         title="Select all paid orders on this page"
                       />
                     </th>
-                    <th className="py-3 px-3">Order ID &amp; તારીખ</th>
-                    <th className="py-3 px-3">ગ્રાહક અને સંપર્ક</th>
-                    <th className="py-3 px-3">ડિલિવરી એડ્રેસ</th>
-                    <th className="py-3 px-3">રકમ &bull; પેમેન્ટ</th>
-                    <th className="py-3 px-3">સ્ટેટસ &bull; કુરિયર</th>
-                    <th className="py-3 px-3">પ્રિન્ટ સ્ટેટસ</th>
+                    <th className="py-3 px-3" aria-sort={sortBy === 'orderId' || sortBy === 'createdAt' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleSortToggle('orderId')}
+                          className={`inline-flex items-center gap-1 font-bold uppercase tracking-wider cursor-pointer transition-colors ${sortBy === 'orderId' ? 'text-rose-800' : 'hover:text-stone-900'}`}
+                          title="Order ID મુજબ A-Z / Z-A ક્રમમાં ગોઠવો"
+                        >
+                          <span>Order ID</span>
+                          <span className="text-[10px] font-mono">{sortBy === 'orderId' ? (sortOrder === 'asc' ? 'A→Z ▲' : 'Z→A ▼') : '⇅'}</span>
+                        </button>
+                        <span className="text-stone-300">/</span>
+                        <button
+                          type="button"
+                          onClick={() => handleSortToggle('createdAt')}
+                          className={`inline-flex items-center gap-1 font-bold uppercase tracking-wider cursor-pointer transition-colors ${sortBy === 'createdAt' ? 'text-rose-800' : 'hover:text-stone-900'}`}
+                          title="તારીખ મુજબ નવું/જૂનું ગોઠવો"
+                        >
+                          <span>તારીખ</span>
+                          <span className="text-[10px] font-mono">{sortBy === 'createdAt' ? (sortOrder === 'asc' ? '▲' : '▼') : '⇅'}</span>
+                        </button>
+                      </div>
+                    </th>
+                    <th className="py-3 px-3" aria-sort={sortBy === 'customerName' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                      <button
+                        type="button"
+                        onClick={() => handleSortToggle('customerName')}
+                        className={`inline-flex items-center gap-1 font-bold uppercase tracking-wider cursor-pointer transition-colors ${sortBy === 'customerName' ? 'text-rose-800' : 'hover:text-stone-900'}`}
+                        title="ગ્રાહકના નામ મુજબ A→Z / Z→A ગોઠવો"
+                      >
+                        <span>ગ્રાહક અને સંપર્ક</span>
+                        <span className="text-[10px] font-mono px-1 py-0.5 rounded bg-stone-200/70">
+                          {sortBy === 'customerName' ? (sortOrder === 'asc' ? 'A→Z ▲' : 'Z→A ▼') : 'A-Z ⇅'}
+                        </span>
+                      </button>
+                    </th>
+                    <th className="py-3 px-3" aria-sort={sortBy === 'city' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                      <button
+                        type="button"
+                        onClick={() => handleSortToggle('city')}
+                        className={`inline-flex items-center gap-1 font-bold uppercase tracking-wider cursor-pointer transition-colors ${sortBy === 'city' ? 'text-rose-800' : 'hover:text-stone-900'}`}
+                        title="શહેર મુજબ A→Z / Z→A ગોઠવો"
+                      >
+                        <span>ડિલિવરી એડ્રેસ</span>
+                        <span className="text-[10px] font-mono px-1 py-0.5 rounded bg-stone-200/70">
+                          {sortBy === 'city' ? (sortOrder === 'asc' ? 'A→Z ▲' : 'Z→A ▼') : 'A-Z ⇅'}
+                        </span>
+                      </button>
+                    </th>
+                    <th className="py-3 px-3" aria-sort={sortBy === 'amount' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                      <button
+                        type="button"
+                        onClick={() => handleSortToggle('amount')}
+                        className={`inline-flex items-center gap-1 font-bold uppercase tracking-wider cursor-pointer transition-colors ${sortBy === 'amount' ? 'text-rose-800' : 'hover:text-stone-900'}`}
+                        title="રકમ / વધુ પુસ્તકો (2+ Books) મુજબ ગોઠવો"
+                      >
+                        <span>રકમ &bull; પેમેન્ટ</span>
+                        <span className="text-[10px] font-mono px-1 py-0.5 rounded bg-stone-200/70">
+                          {sortBy === 'amount' ? (sortOrder === 'desc' ? 'વધુ ↓' : 'ઓછું ↑') : '⇅'}
+                        </span>
+                      </button>
+                    </th>
+                    <th className="py-3 px-3" aria-sort={sortBy === 'status' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                      <button
+                        type="button"
+                        onClick={() => handleSortToggle('status')}
+                        className={`inline-flex items-center gap-1 font-bold uppercase tracking-wider cursor-pointer transition-colors ${sortBy === 'status' ? 'text-rose-800' : 'hover:text-stone-900'}`}
+                        title="સ્ટેટસ મુજબ A→Z / Z→A ગોઠવો"
+                      >
+                        <span>સ્ટેટસ &bull; કુરિયર</span>
+                        <span className="text-[10px] font-mono px-1 py-0.5 rounded bg-stone-200/70">
+                          {sortBy === 'status' ? (sortOrder === 'asc' ? 'A→Z ▲' : 'Z→A ▼') : '⇅'}
+                        </span>
+                      </button>
+                    </th>
+                    <th className="py-3 px-3" aria-sort={sortBy === 'print' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                      <button
+                        type="button"
+                        onClick={() => handleSortToggle('print')}
+                        className={`inline-flex items-center gap-1 font-bold uppercase tracking-wider cursor-pointer transition-colors ${sortBy === 'print' ? 'text-rose-800' : 'hover:text-stone-900'}`}
+                        title="પ્રિન્ટ સ્ટેટસ મુજબ ગોઠવો"
+                      >
+                        <span>પ્રિન્ટ સ્ટેટસ</span>
+                        <span className="text-[10px] font-mono px-1 py-0.5 rounded bg-stone-200/70">
+                          {sortBy === 'print' ? (sortOrder === 'asc' ? 'બાકી ▲' : 'પ્રિન્ટેડ ▼') : '⇅'}
+                        </span>
+                      </button>
+                    </th>
                     <th className="py-3 px-3 text-right">ક્રિયા (Action)</th>
                   </tr>
                 </thead>
@@ -1409,12 +1567,19 @@ export const BookOrdersPage: React.FC = () => {
                     const isUnpaid = !isPaid && !isRefunded;
                     const isSelected = selectedOrderIds.includes(order.orderId);
                     const isPrinted = Boolean(order.fulfillment?.isPrinted);
+                    const qty = order.pricing?.quantity || 1;
+                    const isMultiBook = qty > 1;
 
                     return (
                       <tr
                         key={order._id}
-                        className={`transition-colors ${isSelected ? 'bg-rose-50/50 hover:bg-rose-50/70' : 'hover:bg-stone-50/70'
-                          }`}
+                        className={`transition-colors ${
+                          isSelected
+                            ? 'bg-rose-50/50 hover:bg-rose-50/70'
+                            : isMultiBook
+                              ? 'bg-amber-50/55 hover:bg-amber-50/80'
+                              : 'hover:bg-stone-50/70'
+                        }`}
                       >
                         {/* Checkbox */}
                         <td className="py-3.5 px-3 text-center">
@@ -1447,6 +1612,11 @@ export const BookOrdersPage: React.FC = () => {
                               year: 'numeric'
                             })}
                           </span>
+                          {isMultiBook && (
+                            <span className="mt-1 inline-flex items-center px-1.5 py-0.5 rounded bg-amber-200 text-amber-950 border border-amber-400 text-[10px] font-black">
+                              &#9733; {qty} BOOKS
+                            </span>
+                          )}
                         </td>
 
                         {/* Customer & Contacts */}
@@ -1491,11 +1661,18 @@ export const BookOrdersPage: React.FC = () => {
 
                         {/* Pricing & Payment */}
                         <td className="py-3.5 px-3">
-                          <span className="font-bold text-stone-900 block">
-                            ₹{order.pricing.totalAmount}
-                          </span>
-                          <span className="text-[10px] text-stone-500 block">
-                            ({order.pricing.quantity} x પુસ્તક + ₹50 કુરિયર)
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-bold text-stone-900">
+                              ₹{order.pricing.totalAmount}
+                            </span>
+                            {isMultiBook && (
+                              <span className="px-1.5 py-0.5 bg-amber-200 text-amber-950 border border-amber-400 font-black text-[10px] rounded-md uppercase tracking-wide">
+                                ★ {qty} પુસ્તકો (MULTI)
+                              </span>
+                            )}
+                          </div>
+                          <span className={`text-[10px] block ${isMultiBook ? 'text-amber-900 font-extrabold' : 'text-stone-500'}`}>
+                            ({qty} x પુસ્તક + ₹{order.pricing?.shippingFee ?? 50} કુરિયર)
                           </span>
                           <div className="mt-1 space-y-0.5">
                             {isPaid ? (
@@ -2034,6 +2211,14 @@ export const BookOrdersPage: React.FC = () => {
             </div>
 
             <form onSubmit={handleFulfillSubmit} className="p-4 sm:p-5 space-y-4 text-xs overflow-y-auto touch-scroll">
+              {(selectedOrder.pricing?.quantity || 1) > 1 && (
+                <div className="p-2.5 bg-amber-100 border border-amber-400 rounded-xl text-amber-950 font-extrabold flex items-center justify-between gap-2">
+                  <span>&#9888; ધ્યાન આપો: આ ઓર્ડરમાં {selectedOrder.pricing?.quantity} પુસ્તકો છે (પેકિંગ તપાસો)</span>
+                  <span className="px-2 py-0.5 bg-amber-950 text-amber-50 rounded font-mono text-[11px] shrink-0">
+                    PACK {selectedOrder.pricing?.quantity}
+                  </span>
+                </div>
+              )}
               <div>
                 <label className="block font-bold text-stone-700 mb-1">ઓર્ડર ડિસ્પેચ સ્ટેટસ</label>
                 <select
@@ -2109,7 +2294,11 @@ export const BookOrdersPage: React.FC = () => {
                     className="w-4 h-4 text-rose-600 rounded cursor-pointer"
                   />
                   <label htmlFor="sendWa" className="text-xs font-semibold text-stone-800 cursor-pointer">
-                    સાચવતી વખતે આપોઆપ WhatsApp મેસેજ રવાના કરો (Cloud API)
+                    {(fulfillmentStatus === 'delivered'
+                      ? selectedOrder.whatsapp?.deliveryFeedbackSent
+                      : selectedOrder.whatsapp?.shippingUpdateSent)
+                      ? 'પહેલેથી WhatsApp મોકલાયેલ છે — સાચવતી વખતે ફરી મોકલો (Resend Cloud API)'
+                      : 'સાચવતી વખતે આપોઆપ WhatsApp મેસેજ રવાના કરો (Cloud API)'}
                   </label>
                 </div>
 
@@ -2347,6 +2536,15 @@ export const BookOrdersPage: React.FC = () => {
               </button>
             </div>
 
+            {(printOrder.pricing?.quantity || 1) > 1 && (
+              <div className="p-2.5 bg-amber-100 border border-amber-400 rounded-xl text-amber-950 text-xs font-extrabold flex items-center justify-between gap-2">
+                <span>&#9888; ધ્યાન આપો: આ ઓર્ડરમાં {printOrder.pricing?.quantity} પુસ્તકો છે (Multi-Book Order)!</span>
+                <span className="px-2 py-0.5 bg-amber-950 text-amber-50 rounded font-mono text-[11px] shrink-0">
+                  PACK {printOrder.pricing?.quantity}
+                </span>
+              </div>
+            )}
+
             {/* Print Slip Preview Box */}
             <div
               id="printable-shipping-slip"
@@ -2414,6 +2612,15 @@ export const BookOrdersPage: React.FC = () => {
                   <div style={{ fontSize: '9px', fontWeight: 600, color: '#666666', marginTop: '1px' }}>
                     Date: {new Date(printOrder.createdAt || Date.now()).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                   </div>
+                  {(printOrder.pricing?.quantity || 1) > 1 ? (
+                    <div style={{ display: 'inline-block', backgroundColor: '#000000', color: '#ffffff', padding: '2px 6px', fontSize: '10px', fontWeight: 900, letterSpacing: '0.5px', border: '1.5px solid #000000', borderRadius: '3px', marginTop: '4px' }}>
+                      &#9733; MULTI-BOOK: {printOrder.pricing?.quantity} BOOKS
+                    </div>
+                  ) : (
+                    <div style={{ display: 'inline-block', backgroundColor: '#ffffff', color: '#000000', padding: '1px 5px', fontSize: '8.5px', fontWeight: 800, border: '1px solid #000000', borderRadius: '3px', marginTop: '4px' }}>
+                      QTY: 1 BOOK
+                    </div>
+                  )}
                 </div>
                 <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                   <div dangerouslySetInnerHTML={{ __html: buildBarcodeSvgString(printOrder.orderId) }} />
@@ -2529,13 +2736,19 @@ export const BookOrdersPage: React.FC = () => {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  paddingTop: '5px',
-                  fontSize: '10px',
-                  color: '#444444',
-                  fontWeight: 600
+                  padding: (printOrder.pricing?.quantity || 1) > 1 ? '4px 8px' : '5px 0 0 0',
+                  borderRadius: '3px',
+                  backgroundColor: (printOrder.pricing?.quantity || 1) > 1 ? '#000000' : 'transparent',
+                  fontSize: (printOrder.pricing?.quantity || 1) > 1 ? '11px' : '10px',
+                  color: (printOrder.pricing?.quantity || 1) > 1 ? '#ffffff' : '#444444',
+                  fontWeight: (printOrder.pricing?.quantity || 1) > 1 ? 900 : 600
                 }}
               >
-                <span>Contents: {printOrder.pricing?.quantity || 1}x Book ('Ek Duje Ke Liye')</span>
+                <span>
+                  {(printOrder.pricing?.quantity || 1) > 1
+                    ? `PACK ${printOrder.pricing?.quantity} BOOKS ('Ek Duje Ke Liye')`
+                    : "Contents: 1x Book ('Ek Duje Ke Liye')"}
+                </span>
                 <span>Type: Printed Book &bull; ~{(printOrder.pricing?.quantity || 1) * 300}g</span>
               </div>
             </div>

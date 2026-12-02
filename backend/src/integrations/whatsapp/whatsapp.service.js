@@ -245,8 +245,13 @@ export async function sendWhatsAppMessage(rawParams = {}) {
     }
   }
 
-  // 4. Opt-Out & Opt-In Verification from Database
-  if (registrationId || inquiryId || normalizedPhone) {
+  const isBookOrder =
+    String(trigger || '').startsWith('book_order_') ||
+    String(inquiryId || '').startsWith('EDK-BK-') ||
+    String(templateKey || '').startsWith('edkl_book_');
+
+  // 4. Opt-Out & Opt-In Verification from Database (Event Registrations only; Book Orders are standalone)
+  if (!isBookOrder && (registrationId || inquiryId || normalizedPhone)) {
     try {
       let reg = await Registration.findOne({
         $or: [
@@ -384,25 +389,27 @@ export async function sendWhatsAppMessage(rawParams = {}) {
   // 7.5. Render Human-Readable Template Body for Live Chat Thread Preview
   const renderedContent = renderTemplatePreview(templateDef.key, variables);
 
-  // Match Customer to Registration (Prefer active/upcoming, then latest)
+  // Match Customer to Registration (Prefer active/upcoming, then latest; skip for Book Orders)
   const clean10Phone = normalizedPhone.replace(/^91/, '');
   let targetRegistration = null;
-  try {
-    const { Registration: TargetReg } = resolveModelsForEvent(eventId || inquiryId);
-    const registrations = await TargetReg.find({
-      $or: [
-        ...(registrationId ? [{ _id: registrationId }] : []),
-        ...(inquiryId ? [{ inquiryId }] : []),
-        { phoneNumber: normalizedPhone },
-        { phoneNumber: clean10Phone },
-        { phoneNumber: `+91${clean10Phone}` },
-        { phoneNumber: `+${normalizedPhone}` },
-        { phoneNumber: { $regex: clean10Phone + '$' } }
-      ],
-      isDeleted: { $ne: true }
-    }).sort({ createdAt: -1 });
-    targetRegistration = registrations.find(r => r.status === 'approved' || r.status === 'pending') || registrations[0] || null;
-  } catch (_) {}
+  if (!isBookOrder) {
+    try {
+      const { Registration: TargetReg } = resolveModelsForEvent(eventId || inquiryId);
+      const registrations = await TargetReg.find({
+        $or: [
+          ...(registrationId ? [{ _id: registrationId }] : []),
+          ...(inquiryId ? [{ inquiryId }] : []),
+          { phoneNumber: normalizedPhone },
+          { phoneNumber: clean10Phone },
+          { phoneNumber: `+91${clean10Phone}` },
+          { phoneNumber: `+${normalizedPhone}` },
+          { phoneNumber: { $regex: clean10Phone + '$' } }
+        ],
+        isDeleted: { $ne: true }
+      }).sort({ createdAt: -1 });
+      targetRegistration = registrations.find(r => r.status === 'approved' || r.status === 'pending') || registrations[0] || null;
+    } catch (_) {}
+  }
 
   const customerName = targetRegistration
     ? `${targetRegistration.husbandName || ''} & ${targetRegistration.wifeName || ''} ${targetRegistration.surname || ''}`.trim() || targetRegistration.coupleName || 'Respected Couple'
@@ -550,6 +557,8 @@ export async function sendWhatsAppMessage(rawParams = {}) {
       if (DATE_PARAM_KEYS.has(varKey) && val) {
         val = formatToDDMMYYYY(val);
       }
+      // Meta rejects template text params containing newlines, tabs, or >4 consecutive spaces
+      val = val.replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
       bodyParameters.push({
         type: 'text',
         text: val
@@ -619,10 +628,15 @@ export async function sendWhatsAppMessage(rawParams = {}) {
         }
 
         let btnVal = '';
-        if (btnIdx === 0) {
-          btnVal = String(variables.galleryToken || variables.inquiryId || variables.registrationId || '');
+        const buttonVarKey = Array.isArray(templateDef.buttonVariables)
+          ? templateDef.buttonVariables[btnIdx]
+          : undefined;
+        if (buttonVarKey && variables[buttonVarKey] !== undefined && variables[buttonVarKey] !== null && String(variables[buttonVarKey]).trim() !== '') {
+          btnVal = String(variables[buttonVarKey]).trim();
+        } else if (btnIdx === 0) {
+          btnVal = String(variables.galleryToken || variables.inquiryId || variables.registrationId || inquiryId || '').trim();
         } else if (btnIdx === 1) {
-          btnVal = String(variables.feedbackToken || variables.inquiryId || variables.registrationId || '');
+          btnVal = String(variables.feedbackToken || variables.inquiryId || variables.registrationId || '').trim();
         }
 
         // Security: If this button points to the digital pass (/pass/{{1}}), attach signed cryptographic token
@@ -740,7 +754,12 @@ export async function sendWhatsAppMessage(rawParams = {}) {
       messageRecord.providerErrorMessage = errTitle;
       messageRecord.rawProviderResponse = data;
 
-      if (executionSource === 'MANUAL_ADMIN' || messageRecord.attemptCount >= (messageRecord.maxAttempts || 3)) {
+      if (
+        executionSource === 'MANUAL_ADMIN' ||
+        isBookOrder ||
+        ['131008', '132000', '132001', '132012'].includes(errCode) ||
+        messageRecord.attemptCount >= (messageRecord.maxAttempts || 3)
+      ) {
         messageRecord.status = 'FAILED';
         messageRecord.failedAt = new Date();
       } else {

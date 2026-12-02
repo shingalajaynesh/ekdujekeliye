@@ -466,9 +466,10 @@ export class CommunicationSchedulerService {
         }
       );
 
-      // 2. Fetch candidates for current window (due now, or null/missing scheduledFor)
+      // 2. Fetch candidates for current window (due now, or null/missing scheduledFor; exclude standalone book order alerts)
       const candidateQuery = {
         status: WHATSAPP_MESSAGE_STATUSES.QUEUED,
+        trigger: { $not: /^book_order_/ },
         $or: [
           { scheduledFor: { $lte: currentNow } },
           { scheduledFor: null },

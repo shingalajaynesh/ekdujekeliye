@@ -475,12 +475,23 @@ export const BulkNandanDispatchModal: React.FC<BulkNandanDispatchModalProps> = (
       );
 
       if (res.updatedCount > 0) {
-        toast.success(`${res.updatedCount} ઓર્ડર Nandan Courier દ્વારા ડિસ્પેચ થયા!`);
+        const wa = res.whatsappSummary;
+        if (sendWhatsApp && wa && wa.attempted > 0) {
+          toast.success(
+            `${res.updatedCount} ઓર્ડર ડિસ્પેચ થયા (WhatsApp મોકલેલ: ${wa.sent}/${wa.attempted})`
+          );
+        } else {
+          toast.success(`${res.updatedCount} ઓર્ડર Nandan Courier દ્વારા ડિસ્પેચ થયા!`);
+        }
         onDispatched();
       }
 
-      if (res.errors && res.errors.length > 0) {
-        setErrorMsg(res.errors.map((er) => `${er.orderId}: ${er.error}`).join(' | '));
+      const combinedErrors: string[] = [
+        ...(res.errors || []).map((er) => `${er.orderId}: ${er.error}`),
+        ...(res.whatsappSummary?.errors || []).map((we) => `${we.orderId} WhatsApp: ${we.error}`)
+      ];
+      if (combinedErrors.length > 0) {
+        setErrorMsg(combinedErrors.slice(0, 5).join(' | '));
       } else {
         onClose();
       }
@@ -735,17 +746,28 @@ export const BulkNandanDispatchModal: React.FC<BulkNandanDispatchModalProps> = (
             <div className="divide-y divide-stone-200/80 border border-stone-200 rounded-2xl overflow-hidden">
               {orders.map((order, idx) => {
                 const matchedMeta = matchedMetaByOrderId[order.orderId];
+                const qty = order.pricing?.quantity || 1;
+                const isMultiBook = qty > 1;
                 return (
                   <div
                     key={order.orderId}
                     className={`p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
-                      matchedMeta ? 'bg-emerald-50/40' : 'bg-white'
+                      isMultiBook
+                        ? 'bg-amber-50/75'
+                        : matchedMeta
+                          ? 'bg-emerald-50/40'
+                          : 'bg-white'
                     }`}
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-mono font-black text-xs text-stone-900">{order.orderId}</span>
                         <span className="text-[11px] font-bold text-stone-800 truncate">{order.customerName}</span>
+                        {isMultiBook && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-200 text-amber-950 border border-amber-400 text-[10px] font-black">
+                            &#9733; {qty} પુસ્તકો (MULTI)
+                          </span>
+                        )}
                         {matchedMeta && (
                           <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 text-[10px] font-bold">
                             Word મેચ ({matchedMeta.manifestName})
@@ -753,7 +775,8 @@ export const BulkNandanDispatchModal: React.FC<BulkNandanDispatchModalProps> = (
                         )}
                       </div>
                       <p className="text-[11px] text-stone-500">
-                        +91 {order.phone} &bull; {order.shippingAddress?.city}{order.shippingAddress?.pincode ? `, ${order.shippingAddress.pincode}` : ''} &bull; {order.pricing?.quantity || 1} નકલ
+                        +91 {order.phone} &bull; {order.shippingAddress?.city}{order.shippingAddress?.pincode ? `, ${order.shippingAddress.pincode}` : ''} &bull;{' '}
+                        <span className={isMultiBook ? 'font-extrabold text-amber-900' : ''}>{qty} નકલ</span>
                       </p>
                     </div>
                     <div className="sm:w-64 shrink-0">

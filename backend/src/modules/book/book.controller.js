@@ -79,7 +79,7 @@ export const bookController = {
    */
   async getAdminOrders(req, res) {
     try {
-      const { status, search, dateRange, startDate, endDate, page, limit } = req.query;
+      const { status, search, dateRange, startDate, endDate, sortBy, sortOrder, page, limit } = req.query;
       const role = String(req.user?.role || '').toLowerCase();
       const isSuperAdmin = role === 'super_admin' || role === 'superadmin';
       const result = await bookService.getAdminOrders({
@@ -88,6 +88,8 @@ export const bookController = {
         dateRange,
         startDate,
         endDate,
+        sortBy,
+        sortOrder,
         page,
         limit,
         isSuperAdmin

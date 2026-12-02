@@ -171,7 +171,7 @@ export const bookWhatsAppService = {
 
     const text = this.buildMessageText(type, order);
     const idempotencyKey = `book_wa:${type}:${order.orderId}:${Date.now()}`;
-    const providerMode = env.WHATSAPP_MODE === 'production' ? 'META' : 'MOCK';
+    const providerMode = (env.WHATSAPP_MODE === 'production' || env.WHATSAPP_MODE === 'test') ? 'META' : 'MOCK';
 
     try {
       let result;
@@ -186,12 +186,13 @@ export const bookWhatsAppService = {
           customerId: order.orderId,
           trigger: 'book_order_dispatched',
           messageType: 'custom',
-          executionSource: 'NORMAL',
+          executionSource: 'MANUAL_ADMIN',
           providerMode,
           idempotencyKey,
           variables: {
             customerName: order.customerName || 'સાથી',
             orderId: order.orderId,
+            inquiryId: order.orderId,
             courierName,
             trackingNumber
           }
@@ -205,7 +206,7 @@ export const bookWhatsAppService = {
             text,
             inquiryId: order.orderId,
             adminName: 'Ek Duje Ke Liye Book Center',
-            executionSource: 'BOOK_ORDER_LIFECYCLE',
+            executionSource: 'MANUAL_ADMIN',
             providerMode
           });
         }
@@ -216,7 +217,7 @@ export const bookWhatsAppService = {
           text,
           inquiryId: order.orderId,
           adminName: 'Ek Duje Ke Liye Book Center',
-          executionSource: 'BOOK_ORDER_LIFECYCLE',
+          executionSource: 'MANUAL_ADMIN',
           providerMode
         });
       }
