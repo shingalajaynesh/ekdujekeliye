@@ -26,6 +26,7 @@ import {
   extractTierCodeFromInquiryId
 } from '../src/policies/upgrade.policy.js';
 import { paymentService } from '../src/modules/payments/payment.service.js';
+import { eventService } from '../src/modules/events/event.service.js';
 import { Event } from '../src/models/Event.js';
 import { Registration } from '../src/models/Registration.js';
 import { Payment } from '../src/models/Payment.js';
@@ -515,6 +516,107 @@ async function runTests() {
       adminUser: { id: 'admin1' }
     });
     check(secondSyncRes.alreadySynced === true, 'Subsequent sync reports alreadySynced: true');
+
+    // 4.4 Dynamic Zone Housefull Hydration & Checkout Rejection Test
+    console.log('\n--- 5. Testing Dynamic Zone Housefull Hydration & Payment Rejection ---');
+    const dynEventId = `prog-dyn-zone-${Date.now()}`;
+    const dynSlug = `dyn-zone-${Date.now()}`;
+    await Event.create({
+      id: dynEventId,
+      name: 'Dynamic Zone Test Event',
+      slug: dynSlug,
+      date: '2026-12-20',
+      capacity: 10,
+      hasZones: true,
+      price: 1500,
+      isPaymentEnabled: true,
+      status: 'upcoming',
+      zones: [
+        { id: 'zone-warm-hug', name: 'Warm Hug', price: 1500, capacity: 2, bookedCouples: 1 }, // intentionally stale 1 vs 2 live
+        { id: 'zone-pure-love', name: 'Pure Love', price: 3000, capacity: 5, bookedCouples: 0 }
+      ],
+      testRunId
+    });
+    await Registration.create([
+      {
+        inquiryId: `DYNT-${Date.now()}-1`,
+        programId: dynEventId,
+        programName: 'Dynamic Zone Test Event',
+        programDate: '2026-12-20',
+        husbandName: 'A1',
+        wifeName: 'B1',
+        surname: 'Test',
+        phoneNumber: '9000000101',
+        zoneId: 'zone-warm-hug',
+        zoneName: 'Warm Hug',
+        zonePrice: 1500,
+        status: 'approved',
+        payment: { status: 'captured', amount: 1500, provider: 'razorpay' },
+        testRunId
+      },
+      {
+        inquiryId: `DYNT-${Date.now()}-2`,
+        programId: dynEventId,
+        programName: 'Dynamic Zone Test Event',
+        programDate: '2026-12-20',
+        husbandName: 'A2',
+        wifeName: 'B2',
+        surname: 'Test',
+        phoneNumber: '9000000102',
+        zoneId: 'zone-warm-hug',
+        zoneName: 'Warm Hug',
+        zonePrice: 1500,
+        status: 'approved',
+        payment: { status: 'captured', amount: 1500, provider: 'razorpay' },
+        testRunId
+      }
+    ]);
+    const dynPendingId = `DYNT-${Date.now()}-P`;
+    await Registration.create({
+      inquiryId: dynPendingId,
+      programId: dynEventId,
+      programName: 'Dynamic Zone Test Event',
+      programDate: '2026-12-20',
+      husbandName: 'Pending',
+      wifeName: 'Couple',
+      surname: 'Test',
+      phoneNumber: '9000000103',
+      zoneId: 'zone-warm-hug',
+      zoneName: 'Warm Hug',
+      zonePrice: 1500,
+      status: 'pending',
+      payment: { status: 'pending', amount: 1500, provider: 'razorpay' },
+      testRunId
+    });
+
+    eventService.invalidateCache();
+    const hydratedSlugEvent = await eventService.getEventBySlug(dynSlug);
+    const hydratedWh = hydratedSlugEvent?.zones?.find(z => z.id === 'zone-warm-hug');
+    const hydratedPl = hydratedSlugEvent?.zones?.find(z => z.id === 'zone-pure-love');
+    check(hydratedWh?.bookedCouples === 2 && hydratedWh?.isHousefull === true && hydratedWh?.remainingSeats === 0,
+      `Hydrated Warm Hug dynamically housefull (${hydratedWh?.bookedCouples}/${hydratedWh?.capacity})`);
+    check(hydratedPl?.isHousefull === false && hydratedPl?.remainingSeats === 5,
+      `Hydrated Pure Love still open (remaining=${hydratedPl?.remainingSeats})`);
+    check(hydratedSlugEvent?.isHousefull === false, 'Event overall stays open when one tier remains available');
+
+    let fullBlocked = false;
+    try {
+      await paymentService.createCheckoutOrder({ inquiryId: dynPendingId, zoneId: 'zone-warm-hug' });
+    } catch (e) {
+      fullBlocked = e.code === 'ZONE_FULL' || e.code === 'ZONE_HOUSEFULL';
+    }
+    check(fullBlocked === true, 'createCheckoutOrder blocks payment when selected zone is dynamically housefull');
+
+    // Simulate admin adding new seats to Warm Hug (capacity 2 -> 5): housefull auto-disables dynamically
+    await Event.updateOne(
+      { id: dynEventId, 'zones.id': 'zone-warm-hug' },
+      { $set: { 'zones.$.capacity': 5, 'zones.$.isHousefull': false, 'zones.$.status': '' } }
+    );
+    eventService.invalidateCache();
+    const reopenedEvent = await eventService.getEventBySlug(dynSlug);
+    const reopenedWh = reopenedEvent?.zones?.find(z => z.id === 'zone-warm-hug');
+    check(reopenedWh?.isHousefull === false && reopenedWh?.remainingSeats === 3,
+      `Increasing Warm Hug capacity auto-clears housefull (booked=${reopenedWh?.bookedCouples}/cap=${reopenedWh?.capacity}, remaining=${reopenedWh?.remainingSeats})`);
 
     await Event.deleteMany({ testRunId });
     await Registration.deleteMany({ testRunId });

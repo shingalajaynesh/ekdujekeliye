@@ -217,23 +217,28 @@ export function useEventRegistration() {
       const isMega = Boolean(event.isMegaEvent || event.id === 'prog-25oct-mega-seminar-2026' || event.slug?.includes('25-october'));
       const isAmbassadorAttendee = Boolean((referralCode && !ambassadorError) || trackingLinkInfo);
 
+      const isZoneFull = (z: any) =>
+        Boolean(
+          z?.isHousefull === true ||
+          z?.isSoldOut === true ||
+          z?.status === 'housefull' ||
+          (Number(z?.capacity || 0) > 0 && Number(z?.bookedCouples || 0) >= Number(z.capacity))
+        );
+
       const availablePublicTiers = (event.zones || []).filter(z => {
         if (!z || z.price <= 0 || (z as any).isPublic === false) return false;
         if (z.id?.toLowerCase().includes('vvip')) return false;
         const isLocked = isMega && !isAmbassadorAttendee && (z.id.includes('heartbeat') || z.price === 999 || z.id.includes('warm-hug') || z.price === 1499);
         if (isLocked) return false;
-        const isFull = Boolean(z.capacity && (z.bookedCouples || 0) >= z.capacity) || (z as any).status === 'housefull';
-        return !isFull;
+        return !isZoneFull(z);
       }).sort((a, b) => a.price - b.price);
 
       const publicDefaultZone = availablePublicTiers[0]
-        || event.zones.find(z => z.id === 'zone-pure-love' || z.price === 2999)
-        || event.zones.find(z => z.id === 'zone-beloved' || z.price === 3499)
-        || event.zones.find(z => z.id === 'zone-forever-love' || z.price === 4999)
+        || event.zones.find(z => !isZoneFull(z) && z.id !== 'zone-heartbeat')
         || event.zones[0];
 
-      const ambassadorDefaultZone = event.zones.find(z => z.id === 'zone-heartbeat' || z.id.includes('heartbeat') || z.price === 999)
-        || event.zones.find(z => z.id === 'zone-warm-hug' || z.price === 1499)
+      const ambassadorDefaultZone = event.zones.find(z => (z.id === 'zone-heartbeat' || z.id.includes('heartbeat') || z.price === 999) && !isZoneFull(z))
+        || event.zones.find(z => (z.id === 'zone-warm-hug' || z.price === 1499) && !isZoneFull(z))
         || publicDefaultZone;
 
       const baseZone = isAmbassadorAttendee ? ambassadorDefaultZone : publicDefaultZone;
@@ -249,7 +254,7 @@ export function useEventRegistration() {
             const match = event.zones.find(z => z.id === tierParam || z.id.replace(/-[cd]$/, '') === tierParam) ||
               (tierParam.toLowerCase().includes('heartbeat') ? event.zones.find(z => z.id.includes('heartbeat')) : null) ||
               (tierParam.toLowerCase().includes('warm-hug') ? event.zones.find(z => z.id.includes('warm-hug')) : null);
-            if (match) {
+            if (match && !isZoneFull(match)) {
               if (selectedZoneId !== match.id) {
                 setSelectedZoneId(match.id);
               }
@@ -259,20 +264,16 @@ export function useEventRegistration() {
         }
       }
 
+      const currentZoneObj = event.zones.find(z => z.id === selectedZoneId || z.id.replace(/-[cd]$/, '') === selectedZoneId);
+      const isSelectedClosedPublic = isMega && (selectedZoneId === 'zone-heartbeat' || selectedZoneId.includes('heartbeat') ||
+        selectedZoneId === 'zone-warm-hug' || selectedZoneId.includes('warm-hug'));
+
       if (!selectedZoneId) {
-        setSelectedZoneId(baseZone.id);
-      } else {
-        // If currently selected zone is Heartbeat or Warm Hug on Mega Event but user is public without ambassador, switch to public default
-        const isSelectedClosedPublic = isMega && (selectedZoneId === 'zone-heartbeat' || selectedZoneId.includes('heartbeat') ||
-          selectedZoneId === 'zone-warm-hug' || selectedZoneId.includes('warm-hug'));
-        if (!isAmbassadorAttendee && isSelectedClosedPublic) {
-          setSelectedZoneId(publicDefaultZone.id);
-          return;
-        }
-        // Validate currently selected zone still exists in event.zones
-        const exists = event.zones.some(z => z.id === selectedZoneId || z.id.replace(/-[cd]$/, '') === selectedZoneId);
-        if (!exists) {
-          setSelectedZoneId(baseZone.id);
+        setSelectedZoneId(baseZone && !isZoneFull(baseZone) ? baseZone.id : '');
+      } else if ((!isAmbassadorAttendee && isSelectedClosedPublic) || !currentZoneObj || isZoneFull(currentZoneObj)) {
+        const nextOpenId = baseZone && !isZoneFull(baseZone) ? baseZone.id : '';
+        if (selectedZoneId !== nextOpenId) {
+          setSelectedZoneId(nextOpenId);
         }
       }
     }

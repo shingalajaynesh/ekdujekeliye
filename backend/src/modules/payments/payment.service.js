@@ -117,26 +117,31 @@ export class PaymentService {
       throw new Error('Associated event not found for this registration.');
     }
 
+    // Hydrate live confirmed zone seat counts so zone housefull checks are always authoritative
+    event = await eventService.hydrateEventZones(event);
+
     // Fail-closed transactional readiness check
     TransactionReadinessPolicy.assertPaymentReady(event);
 
-    // If zoneId is explicitly provided for an unpaid registration on a zoned event, update tier
+    // Resolve requested zone (either explicit zoneId override from payment page or existing submission.zoneId)
+    let pendingZoneUpdate = null;
+    let effectiveZoneId = submission.zoneId;
     if (zoneId && event.hasZones && Array.isArray(event.zones)) {
       const targetZone = event.zones.find(z => z.id === zoneId);
-      if (targetZone) {
-        submission.zoneId = targetZone.id;
-        submission.zoneName = targetZone.name;
-        if (targetZone.gate) submission.gate = targetZone.gate;
-        submission.payment = submission.payment || {};
-        submission.payment.amount = targetZone.price;
-        await submission.save();
+      if (!targetZone) {
+        const err = new Error(`Zone "${zoneId}" does not exist for this event.`);
+        err.status = 400;
+        err.code = 'INVALID_ZONE';
+        throw err;
       }
+      pendingZoneUpdate = targetZone;
+      effectiveZoneId = targetZone.id;
     }
 
-    // Resolve authoritative price: for zoned events, strictly use the zone price from submission.zoneId
+    // Resolve authoritative price & check zone housefull status BEFORE mutating submission
     const { price: authoritativeAmount } = resolveAuthoritativePrice({
       event,
-      zoneId: submission.zoneId
+      zoneId: effectiveZoneId
     });
 
     let amountInr = authoritativeAmount;
@@ -219,10 +224,10 @@ export class PaymentService {
       throw err;
     }
 
-    // Guard: Zone-level capacity guard for multi-tier events
-    if (submission.zoneId && event.zones && Array.isArray(event.zones)) {
-      const targetZone = event.zones.find((z) => z.id === submission.zoneId);
-      if (targetZone && targetZone.capacity > 0) {
+    // Guard: Zone-level capacity guard for multi-tier events (using effectiveZoneId before committing any zone change)
+    if (effectiveZoneId && event.zones && Array.isArray(event.zones)) {
+      const targetZone = event.zones.find((z) => z.id === effectiveZoneId);
+      if (targetZone) {
         const cleanZoneName = (targetZone.name || '').replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
         const zoneApproved = await RegModelToUse.countDocuments({
           status: 'approved',
@@ -238,20 +243,35 @@ export class PaymentService {
             {
               $or: [
                 { zoneId: targetZone.id },
-                { zoneName: new RegExp(cleanZoneName, 'i') }
+                ...(cleanZoneName ? [{ zoneName: new RegExp(`^${cleanZoneName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }] : [])
               ]
             }
           ]
         });
-        if (zoneApproved >= targetZone.capacity) {
+        const isZoneFullNow = Boolean(
+          targetZone.isHousefull === true ||
+          targetZone.status === 'housefull' ||
+          (targetZone.capacity > 0 && zoneApproved >= targetZone.capacity)
+        );
+        if (isZoneFullNow) {
           const err = new Error(
-            `આ ઝોન "${targetZone.name}" ની તમામ બેઠકો પૂર્ણ (Housefull) થઈ ગઈ છે. હવે પેમેન્ટ સ્વીકારવામાં આવતું નથી. (Selected zone is completely full. Online payment is closed.)`
+            `આ શ્રેણી "${targetZone.name}" ની તમામ બેઠકો પૂર્ણ (Housefull) થઈ ગઈ છે. હવે આ શ્રેણીમાં પેમેન્ટ સ્વીકારવામાં આવતું નથી — કૃપા કરીને અન્ય ઉપલબ્ધ શ્રેણી પસંદ કરો. (Selected category is completely Housefull.)`
           );
           err.status = 400;
           err.code = 'ZONE_HOUSEFULL';
           throw err;
         }
       }
+    }
+
+    // Persist validated tier change only after capacity & housefull checks pass
+    if (pendingZoneUpdate) {
+      submission.zoneId = pendingZoneUpdate.id;
+      submission.zoneName = pendingZoneUpdate.name;
+      if (pendingZoneUpdate.gate) submission.gate = pendingZoneUpdate.gate;
+      submission.payment = submission.payment || {};
+      submission.payment.amount = pendingZoneUpdate.price;
+      await submission.save();
     }
 
     const existingOrderId = submission.payment?.razorpayOrderId;

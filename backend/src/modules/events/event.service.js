@@ -7,6 +7,7 @@ import { maskPhoneNumber } from '../../integrations/whatsapp/whatsapp.service.js
 import { generateEventSlug } from '../../utils/slug.js';
 import { getOct25Database } from '../../db/megaEventDb.js';
 import { formatToDDMMYYYY, parseDateToISO } from '../../utils/dateFormat.js';
+import { resolveModelsForEvent } from '../../db/megaEventDb.js';
 
 // In-Memory Short TTL Cache for Zero-Cost Reads
 let publicEventsCache = null;
@@ -154,26 +155,27 @@ export class EventService {
 
     if (selectedEvents.length === 0) return [];
 
-    const mappedList = selectedEvents.map(prog => {
+    const mappedList = await Promise.all(selectedEvents.map(async (prog) => {
       const isTbd = prog.date === 'TBA' || prog.date === 'TBD' || prog.isDateFinal === false || !prog.date || prog.status === 'date_tba';
-      const capacity = prog.capacity || 1000;
-      const bookedSeats = prog.bookedSeats || 0;
+      const hydrated = prog.hasZones ? await this.hydrateEventZones(prog) : prog;
+      const capacity = hydrated.capacity || 1000;
+      const bookedSeats = hydrated.bookedSeats || 0;
       const availableSeats = isTbd ? capacity : Math.max(0, capacity - bookedSeats);
 
       const mapped = {
-        ...prog,
+        ...hydrated,
         capacity,
         bookedSeats,
         availableSeats,
-        isHousefull: prog.status === 'housefull',
-        isClosed: prog.status === 'registration_closed' || prog.isInquiryClosed === true
+        isHousefull: hydrated.status === 'housefull' || hydrated.isHousefull === true,
+        isClosed: hydrated.status === 'registration_closed' || hydrated.isInquiryClosed === true
       };
 
-      const cacheEntry = { data: mapped, expiry: nowMs + (300 * 1000) };
+      const cacheEntry = { data: mapped, expiry: nowMs + (15 * 1000) };
       if (prog.slug) slugCache.set(prog.slug.toLowerCase(), cacheEntry);
       if (prog.id) slugCache.set(prog.id.toLowerCase(), cacheEntry);
       return mapped;
-    });
+    }));
 
     publicEventsCache = mappedList;
     publicEventsCacheExpiry = nowMs + (20 * 1000); // 20s TTL
@@ -254,19 +256,20 @@ export class EventService {
     }
     if (!event) return null;
 
-    const isCompleted = event.status === 'completed' || event.status === 'archived';
-    const isRegistrationDisabled = event.isRegistrationOpen === false || event.isInquiryClosed === true;
-    const isClosed = event.status === 'registration_closed' || isCompleted || isRegistrationDisabled;
+    const hydratedEvent = await this.hydrateEventZones(event);
+    const isCompleted = hydratedEvent.status === 'completed' || hydratedEvent.status === 'archived';
+    const isRegistrationDisabled = hydratedEvent.isRegistrationOpen === false || hydratedEvent.isInquiryClosed === true;
+    const isClosed = hydratedEvent.status === 'registration_closed' || isCompleted || isRegistrationDisabled;
 
     const mapped = {
-      ...event,
-      isHousefull: event.status === 'housefull',
+      ...hydratedEvent,
+      isHousefull: hydratedEvent.status === 'housefull' || hydratedEvent.isHousefull === true,
       isClosed,
       isCompleted
     };
 
-    // Cache result with 300-second (5 mins) TTL for instant 0ms subsequent access
-    const cacheEntry = { data: mapped, expiry: Date.now() + (300 * 1000) };
+    // Cache result with short 15-second TTL so dynamic zone fullness propagates promptly
+    const cacheEntry = { data: mapped, expiry: Date.now() + (15 * 1000) };
     slugCache.set(normalizedSlug, cacheEntry);
     if (event.slug) slugCache.set(event.slug.toLowerCase(), cacheEntry);
     if (event.id) slugCache.set(event.id.toLowerCase(), cacheEntry);
@@ -279,6 +282,108 @@ export class EventService {
     }
 
     return mapped;
+  }
+
+  /**
+   * Hydrate zoned events with real-time confirmed seat counts and dynamic isHousefull flags
+   */
+  async hydrateEventZones(event, { RegModel = null } = {}) {
+    if (!event || !event.hasZones || !Array.isArray(event.zones) || event.zones.length === 0) {
+      return event;
+    }
+
+    try {
+      const { Registration: TargetReg } = RegModel
+        ? { Registration: RegModel }
+        : resolveModelsForEvent(event);
+
+      const progIdentifiers = [event.id, event.slug, event.date].filter(Boolean);
+      const zoneStats = await TargetReg.aggregate([
+        {
+          $match: {
+            $and: [
+              {
+                $or: [
+                  { programId: { $in: progIdentifiers } },
+                  ...(event.date ? [{ programDate: event.date }] : [])
+                ]
+              },
+              { isDeleted: { $ne: true } },
+              {
+                $or: [
+                  { status: 'approved' },
+                  { 'payment.status': 'captured' },
+                  { 'payment.provider': 'manual' }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          $group: {
+            _id: {
+              zoneId: { $toLower: { $ifNull: ['$zoneId', ''] } },
+              zoneName: { $toLower: { $ifNull: ['$zoneName', ''] } }
+            },
+            count: { $sum: 1 }
+          }
+        }
+      ]);
+
+      const totalLiveConfirmed = zoneStats.reduce((sum, s) => sum + (s.count || 0), 0);
+
+      const hydratedZones = event.zones.map((rawZone) => {
+        const z = typeof rawZone.toObject === 'function' ? rawZone.toObject() : { ...rawZone };
+        const zIdLower = String(z.id || '').trim().toLowerCase();
+        const zNameLower = String(z.name || '').replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
+        const cap = Number(z.capacity || 0);
+
+        let liveBooked = 0;
+        for (const stat of zoneStats) {
+          const sId = String(stat._id?.zoneId || '').trim().toLowerCase();
+          const sName = String(stat._id?.zoneName || '').replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
+          const matchesId = Boolean(zIdLower && sId && (
+            sId === zIdLower ||
+            (zIdLower === 'zone-heartbeat' && sId.startsWith('zone-heartbeat')) ||
+            (zIdLower === 'zone-warm-hug' && sId.startsWith('zone-warm-hug'))
+          ));
+          const matchesName = Boolean(!sId && zNameLower && sName && sName === zNameLower) || Boolean(zNameLower && sName && sName === zNameLower);
+          if (matchesId || matchesName) {
+            liveBooked += Number(stat.count || 0);
+          }
+        }
+
+        const effectiveBooked = totalLiveConfirmed > 0 ? liveBooked : Number(z.bookedCouples || 0);
+        const remainingSeats = cap > 0 ? Math.max(0, cap - effectiveBooked) : null;
+        const zoneHousefull = Boolean(
+          event.status === 'housefull' ||
+          event.isHousefull === true ||
+          z.isHousefull === true ||
+          z.status === 'housefull' ||
+          (cap > 0 && effectiveBooked >= cap)
+        );
+
+        return {
+          ...z,
+          bookedCouples: effectiveBooked,
+          remainingSeats,
+          isHousefull: zoneHousefull,
+          isSoldOut: zoneHousefull
+        };
+      });
+
+      const publicZones = hydratedZones.filter((z) => z.isPublic !== false && !String(z.id || '').toLowerCase().includes('vvip'));
+      const allPublicZonesFull = publicZones.length > 0 && publicZones.every((z) => z.isHousefull);
+
+      return {
+        ...event,
+        zones: hydratedZones,
+        isHousefull: event.status === 'housefull' || event.isHousefull === true || allPublicZonesFull
+      };
+    } catch (err) {
+      console.warn('[EventService] hydrateEventZones warning:', err.message);
+      return event;
+    }
   }
 
   /**

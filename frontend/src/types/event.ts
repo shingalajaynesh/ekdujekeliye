@@ -99,6 +99,10 @@ export interface EventZone {
   price: number;
   capacity: number;
   bookedCouples?: number;
+  remainingSeats?: number | null;
+  isHousefull?: boolean;
+  isSoldOut?: boolean;
+  status?: string;
   description?: string;
   subtitle?: string;
   badge?: string;

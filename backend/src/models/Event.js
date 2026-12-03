@@ -107,6 +107,8 @@ const EventSchema = new mongoose.Schema({
     capacity: { type: Number, required: true },
     bookedCouples: { type: Number, default: 0 },
     bookedInquiryIds: { type: [String], default: [] },
+    isHousefull: { type: Boolean, default: false },
+    status: { type: String, default: '' },
     description: { type: String, default: '' },
     subtitle: { type: String, default: '' },
     badge: { type: String, default: '' },

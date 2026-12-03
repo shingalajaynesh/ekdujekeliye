@@ -25,11 +25,25 @@ interface RegistrationZone {
   price: number;
   capacity: number;
   bookedCouples?: number;
+  remainingSeats?: number | null;
+  isHousefull?: boolean;
+  isSoldOut?: boolean;
+  status?: string;
   description?: string;
   subtitle?: string;
   badge?: string;
   gate?: string;
   amenities?: string[];
+}
+
+function isZoneHousefull(zone: RegistrationZone | null | undefined): boolean {
+  if (!zone) return false;
+  if (zone.isHousefull === true || zone.isSoldOut === true || zone.status === 'housefull') {
+    return true;
+  }
+  const cap = Number(zone.capacity || 0);
+  const booked = Number(zone.bookedCouples || 0);
+  return cap > 0 && booked >= cap;
 }
 
 interface RegistrationFormProps {
@@ -405,8 +419,7 @@ function MegaEventRegistrationForm({
       if (isWarmHugZone) return false;
       // Heartbeat (₹999) is housefull for everyone except Ambassador YARITU on Mega Event
       if (isHeartbeatZone && !isYarituAmbassador && isMegaEvent) return false;
-      const isFull = Boolean(z.capacity && (z.bookedCouples || 0) >= z.capacity) || (z as any).status === 'housefull';
-      return !isFull;
+      return !isZoneHousefull(z);
     }).sort((a, b) => a.price - b.price);
 
     const publicDefault = availablePublic[0]
@@ -442,8 +455,7 @@ function MegaEventRegistrationForm({
         const isWarmHugZone = Boolean(isMegaEvent && (z.id.includes('warm-hug') || z.price === 1499));
         if (isWarmHugZone) return false;
         if (isHeartbeatZone && !isYarituAmbassador && isMegaEvent) return false;
-        const isFull = Boolean(z.capacity && (z.bookedCouples || 0) >= z.capacity) || (z as any).status === 'housefull';
-        return !isFull;
+        return !isZoneHousefull(z);
       }).sort((a, b) => a.price - b.price);
 
       const publicDefault = availablePublic[0]
@@ -687,7 +699,7 @@ function MegaEventRegistrationForm({
                 );
                 // On Mega Event: Warm Hug is strictly housefull for everyone; Heartbeat is housefull for everyone except YARITU
                 const isTierPolicyLocked = isWarmHugZone || (isHeartbeatZone && !isYarituAmbassador);
-                const isFull = isTierPolicyLocked || Boolean(zone.capacity && (zone.bookedCouples || 0) >= zone.capacity) || (zone as any).status === 'housefull';
+                const isFull = isTierPolicyLocked || isZoneHousefull(zone);
 
                 const handleTierClick = () => {
                   if (isFull) return;
@@ -1311,17 +1323,30 @@ function ClassicRegistrationForm(props: RegistrationFormProps) {
   const [step, setStep] = useState<'details' | 'tier'>('details');
   const [localError, setLocalError] = useState<string | null>(null);
 
+  const availableZones = useMemo(() => {
+    if (!zones || zones.length === 0) return [];
+    return zones.filter((z) => !isZoneHousefull(z));
+  }, [zones]);
+
   useEffect(() => {
-    if (isMultiTier && !selectedZoneId && zones && zones.length > 0 && setSelectedZoneId) {
-      setSelectedZoneId(zones[0].id);
+    if (!isMultiTier || !zones || zones.length === 0 || !setSelectedZoneId) return;
+    const currentZone = selectedZoneId ? zones.find(z => z.id === selectedZoneId) : null;
+    if (!currentZone || isZoneHousefull(currentZone)) {
+      const nextOpenId = availableZones[0]?.id || '';
+      if (selectedZoneId !== nextOpenId) {
+        setSelectedZoneId(nextOpenId);
+      }
     }
-  }, [isMultiTier, selectedZoneId, zones, setSelectedZoneId]);
+  }, [isMultiTier, selectedZoneId, zones, availableZones, setSelectedZoneId]);
 
   const selectedZoneObj = useMemo(() => {
     if (!isMultiTier || !zones || zones.length === 0) return null;
-    return zones.find(z => z.id === selectedZoneId) || zones[0];
-  }, [isMultiTier, zones, selectedZoneId]);
+    const current = selectedZoneId ? zones.find(z => z.id === selectedZoneId) : null;
+    if (current && !isZoneHousefull(current)) return current;
+    return availableZones[0] || null;
+  }, [isMultiTier, zones, availableZones, selectedZoneId]);
 
+  const allZonesHousefull = isMultiTier && availableZones.length === 0;
   const activePrice = selectedZoneObj ? selectedZoneObj.price : price;
   const effectivePrice = Math.max(0, activePrice - (discountAmount || 0));
 
@@ -1352,8 +1377,9 @@ function ClassicRegistrationForm(props: RegistrationFormProps) {
       fd.append('wifeName', wifeName.trim());
       fd.append('surname', surname.trim());
       fd.append('phoneNumber', cleanPhone);
-      if (selectedZoneId || zones?.[0]?.id) {
-        fd.append('zoneId', selectedZoneId || zones?.[0]?.id || '');
+      const fallbackLeadZoneId = selectedZoneObj?.id || availableZones[0]?.id || '';
+      if (fallbackLeadZoneId) {
+        fd.append('zoneId', fallbackLeadZoneId);
       }
       fd.append('whatsappOptIn', whatsappOptIn ? 'true' : 'false');
       fetch('/api/submit', { method: 'POST', body: fd }).catch(() => { });
@@ -1492,7 +1518,9 @@ function ClassicRegistrationForm(props: RegistrationFormProps) {
               <span>&rarr;</span>
             </button>
             <p className="text-[11px] text-stone-500 text-center font-medium">
-              Next step: Choose between Warm Hug (₹1,500) and Pure Love (₹3,000)
+              {zones && zones.length > 0
+                ? `Next step: ${zones.map((z) => `${z.name} (₹${z.price.toLocaleString('en-IN')}${isZoneHousefull(z) ? ' - Housefull' : ''})`).join(' or ')}`
+                : 'Next step: Choose your seating category'}
             </p>
           </div>
         </div>
@@ -1567,41 +1595,63 @@ function ClassicRegistrationForm(props: RegistrationFormProps) {
           {/* Category Cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {zones?.map((zone) => {
-              const isSelected = selectedZoneId === zone.id || (zone.id === 'zone-warm-hug' && !selectedZoneId);
+              const isFull = isZoneHousefull(zone);
+              const isSelected = !isFull && selectedZoneObj?.id === zone.id;
               const isPureLove = zone.id === 'zone-pure-love' || zone.name.toLowerCase().includes('pure') || zone.price === 3000;
 
               return (
                 <div
                   key={zone.id}
-                  onClick={() => setSelectedZoneId?.(zone.id)}
-                  className={`p-5 rounded-2xl border-2 transition-all cursor-pointer relative flex flex-col justify-between ${isSelected
-                      ? isPureLove
-                        ? 'border-amber-500 bg-gradient-to-br from-amber-500/10 via-amber-50 to-rose-50/50 shadow-lg ring-2 ring-amber-400/30'
-                        : 'border-rose-600 bg-rose-50/70 shadow-lg ring-2 ring-rose-500/20'
-                      : 'border-stone-200 bg-white hover:border-stone-300 hover:bg-stone-50/50'
+                  onClick={() => {
+                    if (isFull) return;
+                    setSelectedZoneId?.(zone.id);
+                  }}
+                  aria-disabled={isFull}
+                  className={`p-5 rounded-2xl border-2 transition-all relative flex flex-col justify-between ${isFull
+                      ? 'border-stone-200 bg-stone-100 opacity-65 cursor-not-allowed select-none'
+                      : isSelected
+                        ? isPureLove
+                          ? 'border-amber-500 bg-gradient-to-br from-amber-500/10 via-amber-50 to-rose-50/50 shadow-lg ring-2 ring-amber-400/30 cursor-pointer'
+                          : 'border-rose-600 bg-rose-50/70 shadow-lg ring-2 ring-rose-500/20 cursor-pointer'
+                        : 'border-stone-200 bg-white hover:border-stone-300 hover:bg-stone-50/50 cursor-pointer'
                     }`}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-2.5">
-                      <span className={`inline-flex items-center gap-1 text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${isPureLove
-                          ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                          : 'bg-rose-100 text-rose-800 border border-rose-200'
+                      <span className={`inline-flex items-center gap-1 text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${isFull
+                          ? 'bg-stone-200 text-stone-600 border border-stone-300'
+                          : isPureLove
+                            ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                            : 'bg-rose-100 text-rose-800 border border-rose-200'
                         }`}>
-                        {isPureLove ? <CrownIcon className="w-3 h-3" /> : <SparklesIcon className="w-3 h-3" />}
+                        {isFull ? <LockIcon className="w-3 h-3" /> : isPureLove ? <CrownIcon className="w-3 h-3" /> : <SparklesIcon className="w-3 h-3" />}
                         <span>{isPureLove ? 'Premium Couple Pass' : 'Classic Couple Pass'}</span>
                       </span>
-                      <div className={`w-5 h-5 rounded-full border flex items-center justify-center text-xs font-black ${isSelected ? 'bg-rose-600 border-rose-600 text-white' : 'border-stone-300 text-transparent'
-                        }`}>
-                        ✓
-                      </div>
+                      {isFull ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 border border-rose-300">
+                          <LockIcon className="w-3 h-3 shrink-0" />
+                          <span>HOUSEFULL</span>
+                        </span>
+                      ) : (
+                        <div className={`w-5 h-5 rounded-full border flex items-center justify-center text-xs font-black ${isSelected ? 'bg-rose-600 border-rose-600 text-white' : 'border-stone-300 text-transparent'
+                          }`}>
+                          ✓
+                        </div>
+                      )}
                     </div>
 
-                    <h4 className="text-lg font-black text-stone-900 flex items-center gap-1.5">
+                    <h4 className="text-lg font-black text-stone-900 flex items-center gap-1.5 flex-wrap">
                       <span>{zone.name}</span>
                       <span className="text-xs font-bold text-stone-500">
                         ({isPureLove ? 'પ્યોર લવ' : 'વૉર્મ હગ'})
                       </span>
                     </h4>
+                    {isFull && (
+                      <div className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-extrabold text-rose-800 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-lg">
+                        <LockIcon className="w-3 h-3 shrink-0" />
+                        <span>Housefull / Sold Out (તમામ સીટો પૂર્ણ)</span>
+                      </div>
+                    )}
 
                     <div className="mt-1.5 flex items-baseline gap-1.5">
                       <span className="text-2xl font-black text-rose-600">₹{zone.price.toLocaleString('en-IN')}</span>
@@ -1689,12 +1739,19 @@ function ClassicRegistrationForm(props: RegistrationFormProps) {
 
           {/* Submit CTA */}
           <div className="pt-2 space-y-3">
+            {allZonesHousefull && (
+              <div className="p-3.5 bg-rose-50 border border-rose-300 rounded-2xl text-xs font-bold text-rose-900 text-center">
+                HOUSEFULL &bull; આ સેમિનારની તમામ બેઠક શ્રેણીઓ હાલ પૂર્ણ (Housefull) થઈ ગઈ છે.
+              </div>
+            )}
             <button
               type="submit"
-              disabled={submitting}
-              className="w-full py-4 px-4 min-h-[50px] bg-gradient-to-r from-rose-600 via-rose-500 to-amber-600 hover:from-rose-700 hover:to-amber-700 disabled:opacity-50 text-white font-extrabold text-xs sm:text-base rounded-2xl transition-all shadow-xl shadow-rose-600/25 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99] text-center"
+              disabled={submitting || allZonesHousefull || !selectedZoneObj || isZoneHousefull(selectedZoneObj)}
+              className="w-full py-4 px-4 min-h-[50px] bg-gradient-to-r from-rose-600 via-rose-500 to-amber-600 hover:from-rose-700 hover:to-amber-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-extrabold text-xs sm:text-base rounded-2xl transition-all shadow-xl shadow-rose-600/25 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99] text-center"
             >
-              {submitting ? (
+              {allZonesHousefull ? (
+                <span>Housefull / Sold Out (તમામ સીટો પૂર્ણ)</span>
+              ) : submitting ? (
                 <>
                   <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                   <span>{isEarlyReg ? 'Submitting Registration...' : 'Processing Order...'}</span>
@@ -1795,12 +1852,19 @@ function ClassicRegistrationForm(props: RegistrationFormProps) {
 
           {/* Submit CTA */}
           <div className="pt-2 space-y-3">
+            {allZonesHousefull && (
+              <div className="p-3.5 bg-rose-50 border border-rose-300 rounded-2xl text-xs font-bold text-rose-900 text-center">
+                HOUSEFULL &bull; આ સેમિનારની તમામ બેઠક શ્રેણીઓ હાલ પૂર્ણ (Housefull) થઈ ગઈ છે.
+              </div>
+            )}
             <button
               type="submit"
-              disabled={submitting}
-              className="w-full py-4 px-4 min-h-[50px] bg-gradient-to-r from-rose-600 via-rose-500 to-amber-600 hover:from-rose-700 hover:to-amber-700 disabled:opacity-50 text-white font-extrabold text-xs sm:text-base rounded-2xl transition-all shadow-xl shadow-rose-600/25 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99] text-center"
+              disabled={submitting || allZonesHousefull || !selectedZoneObj || isZoneHousefull(selectedZoneObj)}
+              className="w-full py-4 px-4 min-h-[50px] bg-gradient-to-r from-rose-600 via-rose-500 to-amber-600 hover:from-rose-700 hover:to-amber-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-extrabold text-xs sm:text-base rounded-2xl transition-all shadow-xl shadow-rose-600/25 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99] text-center"
             >
-              {submitting ? (
+              {allZonesHousefull ? (
+                <span>Housefull / Sold Out (તમામ સીટો પૂર્ણ)</span>
+              ) : submitting ? (
                 <>
                   <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                   <span>{isEarlyReg ? 'Submitting Registration...' : 'Processing Order...'}</span>

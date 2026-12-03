@@ -45,11 +45,25 @@ export function useDirectPayment() {
   const [selectedZoneId, setSelectedZoneId] = useState<string>('');
 
   useEffect(() => {
-    if (statusData?.hasZones && statusData.zones && statusData.zones.length > 0 && !selectedZoneId) {
-      const current = statusData.zoneId && statusData.zones.some(z => z.id === statusData.zoneId)
-        ? statusData.zoneId
-        : statusData.zones[0].id;
-      setSelectedZoneId(current);
+    if (statusData?.hasZones && statusData.zones && statusData.zones.length > 0) {
+      const isZoneFull = (z: any) =>
+        Boolean(
+          z?.isHousefull === true ||
+          z?.isSoldOut === true ||
+          z?.status === 'housefull' ||
+          (Number(z?.capacity || 0) > 0 && Number(z?.bookedCouples || 0) >= Number(z.capacity))
+        );
+      const selectedObj = selectedZoneId ? statusData.zones.find(z => z.id === selectedZoneId) : null;
+      if (!selectedObj || isZoneFull(selectedObj)) {
+        const registeredZone = statusData.zoneId ? statusData.zones.find(z => z.id === statusData.zoneId) : null;
+        const firstOpenZone = statusData.zones.find(z => !isZoneFull(z));
+        const nextZoneId = (registeredZone && !isZoneFull(registeredZone))
+          ? registeredZone.id
+          : (firstOpenZone?.id || '');
+        if (nextZoneId !== selectedZoneId) {
+          setSelectedZoneId(nextZoneId);
+        }
+      }
     }
   }, [statusData, selectedZoneId]);
 

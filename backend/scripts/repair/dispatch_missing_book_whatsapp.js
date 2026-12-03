@@ -2,21 +2,52 @@
  * PURPOSE: Repair & dispatch missing ORDER_DISPATCHED WhatsApp template alerts (edkl_book_dispatched_nandan_v1)
  *          for captured BookOrder records marked 'shipped' whose whatsapp.shippingUpdateSent !== true.
  * COLLECTIONS / PROVIDERS: book_orders, whatsapp_messages, whatsapp_conversations + Meta WhatsApp Cloud API.
- * ENVIRONMENT: Defaults to DRY-RUN on test DB (MONGO_URI). Production live send requires BOTH --execute AND --prod
- *              running inside an environment where APP_ENV=production and WHATSAPP_MODE=production.
+ * ENVIRONMENT: Defaults to DRY-RUN on test DB (backend/.env).
+ *              Production dry-run:  node backend/scripts/repair/dispatch_missing_book_whatsapp.js --prod
+ *              Production execute:  node backend/scripts/repair/dispatch_missing_book_whatsapp.js --execute --prod
  * ROLLBACK / IDEMPOTENCY: Re-runnable; skips any order where whatsapp.shippingUpdateSent === true and sets
  *                         whatsapp.shippingUpdateSent = true only when Meta accepts the template message.
+ *                         Writes pre-mutation cohort snapshot to backend/backups/ before live sends.
  */
 
-import { env } from '../../src/config/env.js';
+import dns from 'dns';
+if (dns.setDefaultResultOrder) {
+  dns.setDefaultResultOrder('ipv4first');
+}
+import fs from 'fs';
+import path from 'path';
 import mongoose from 'mongoose';
-import { BookOrder } from '../../src/models/BookOrder.js';
-import { bookWhatsAppService } from '../../src/modules/book/bookWhatsApp.service.js';
 
 const args = new Set(process.argv.slice(2));
-const isExecute = args.has('--execute');
-const isProdTarget = args.has('--prod');
+const isExecute = args.has('--execute') || args.has('--execute-prod');
+const isProdTarget = args.has('--prod') || args.has('--execute-prod');
 const includeAllCouriers = args.has('--all-couriers');
+
+// Load target env file BEFORE importing config/env.js so fail-closed startup guards enforce DB/mode consistency
+const envFile = isProdTarget
+  ? (fs.existsSync(path.resolve(process.cwd(), '.env.production'))
+      ? path.resolve(process.cwd(), '.env.production')
+      : path.resolve(process.cwd(), 'backend', '.env.production'))
+  : (fs.existsSync(path.resolve(process.cwd(), '.env'))
+      ? path.resolve(process.cwd(), '.env')
+      : path.resolve(process.cwd(), 'backend', '.env'));
+
+if (!fs.existsSync(envFile)) {
+  throw new Error(`[ERROR] Target environment file not found: ${envFile}`);
+}
+
+for (const line of fs.readFileSync(envFile, 'utf8').split(/\r?\n/)) {
+  const trimmed = line.trim();
+  if (!trimmed || trimmed.startsWith('#') || !trimmed.includes('=')) continue;
+  const idx = trimmed.indexOf('=');
+  const key = trimmed.slice(0, idx).trim();
+  const val = trimmed.slice(idx + 1).trim().replace(/^["']|["']$/g, '');
+  process.env[key] = val;
+}
+
+const { env } = await import('../../src/config/env.js');
+const { BookOrder } = await import('../../src/models/BookOrder.js');
+const { bookWhatsAppService } = await import('../../src/modules/book/bookWhatsApp.service.js');
 
 function getLimitArg() {
   const raw = process.argv.find((a) => a.startsWith('--limit='));
@@ -35,24 +66,19 @@ async function run() {
   const limit = getLimitArg();
 
   if (isExecute && isProdTarget) {
-    if (env.APP_ENV !== 'production' || env.WHATSAPP_MODE !== 'production') {
+    if (env.APP_ENV !== 'production' || env.WHATSAPP_MODE !== 'production' || env.DATABASE_ENV !== 'PRODUCTION') {
       throw new Error(
-        `[SAFETY BLOCK] Live production repair requires APP_ENV=production and WHATSAPP_MODE=production (current: APP_ENV=${env.APP_ENV}, WHATSAPP_MODE=${env.WHATSAPP_MODE}).`
+        `[SAFETY BLOCK] Live production repair requires APP_ENV=production, WHATSAPP_MODE=production, DATABASE_ENV=PRODUCTION (current: APP_ENV=${env.APP_ENV}, WHATSAPP_MODE=${env.WHATSAPP_MODE}, DATABASE_ENV=${env.DATABASE_ENV}).`
       );
     }
   }
 
-  const targetUri = isProdTarget ? env.PROD_MONGO_URI || env.MONGO_URI : env.MONGO_URI;
-  if (!targetUri) {
-    throw new Error('Target MongoDB URI is not configured.');
-  }
-
-  await mongoose.connect(targetUri);
+  await mongoose.connect(env.MONGO_URI);
   const dbName = mongoose.connection.name;
   console.log('====================================================');
   console.log('BOOK DISPATCH MISSING WHATSAPP REPAIR');
   console.log(`MODE      : ${isExecute ? 'EXECUTE' : 'DRY-RUN (Read-Only)'}`);
-  console.log(`DATABASE  : ${dbName} (${isProdTarget ? 'PROD TARGET' : 'TEST TARGET'})`);
+  console.log(`DATABASE  : ${dbName} (${env.DATABASE_ENV})`);
   console.log(`WA MODE   : ${env.WHATSAPP_MODE}`);
   console.log('====================================================');
 
@@ -85,11 +111,38 @@ async function run() {
 
   if (!isExecute) {
     console.log('\n[DRY-RUN COMPLETE] Zero messages sent and zero database records mutated.');
-    console.log('To execute in production environment, deploy the latest backend first and run:');
+    console.log('To execute in production:');
     console.log('  node backend/scripts/repair/dispatch_missing_book_whatsapp.js --execute --prod');
     await mongoose.disconnect();
     return;
   }
+
+  if (candidates.length === 0) {
+    console.log('\n[NO ACTION NEEDED] 0 pending dispatch WhatsApp orders found.');
+    await mongoose.disconnect();
+    return;
+  }
+
+  // Rule 15: Pre-mutation backup snapshot before live production sends
+  const backupDir = fs.existsSync(path.resolve(process.cwd(), 'backups'))
+    ? path.resolve(process.cwd(), 'backups')
+    : path.resolve(process.cwd(), 'backend', 'backups');
+  fs.mkdirSync(backupDir, { recursive: true });
+  const backupPath = path.join(backupDir, `book_dispatch_wa_backup_${Date.now()}.json`);
+  fs.writeFileSync(
+    backupPath,
+    JSON.stringify(
+      candidates.map((o) => ({
+        orderId: o.orderId,
+        courierName: o.fulfillment?.courierName,
+        trackingNumber: o.fulfillment?.trackingNumber,
+        shippingUpdateSent: Boolean(o.whatsapp?.shippingUpdateSent)
+      })),
+      null,
+      2
+    )
+  );
+  console.log(`Saved pre-mutation snapshot: ${backupPath}`);
 
   let sentCount = 0;
   let alreadySentCount = 0;

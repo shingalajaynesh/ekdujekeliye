@@ -80,8 +80,12 @@ export function validateUpgradeEligibility({ event, registration, targetZoneId }
     throw err;
   }
 
-  // Capacity Guard on Target Zone
-  if (targetZone.capacity && targetZone.capacity > 0 && (targetZone.bookedCouples || 0) >= targetZone.capacity) {
+  // Capacity & Housefull Guard on Target Zone
+  if (
+    targetZone.isHousefull === true ||
+    targetZone.status === 'housefull' ||
+    (targetZone.capacity && targetZone.capacity > 0 && (targetZone.bookedCouples || 0) >= targetZone.capacity)
+  ) {
     const err = new Error(`Tier "${targetZone.name}" is already at full capacity.`);
     err.status = 400;
     err.code = 'ZONE_FULL';
@@ -141,7 +145,7 @@ export function getAvailableUpgradeOptions({ event, registration }) {
       const booked = z.bookedCouples || 0;
       const capacity = z.capacity || 0;
       const remainingCapacity = capacity > 0 ? Math.max(0, capacity - booked) : 9999;
-      const isSoldOut = capacity > 0 && booked >= capacity;
+      const isSoldOut = Boolean(z.isHousefull === true || z.status === 'housefull' || (capacity > 0 && booked >= capacity));
 
       return {
         id: z.id,

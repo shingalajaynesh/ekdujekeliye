@@ -178,6 +178,21 @@ function runPricingAndCapacityTests() {
     );
   });
 
+  it('rejects registration for zone marked dynamically isHousefull=true', () => {
+    const zonedEvent = {
+      id: 'prog-dynamic-test',
+      hasZones: true,
+      zones: [
+        { id: 'zone-warm-hug', name: 'Warm Hug', price: 1500, capacity: 418, bookedCouples: 400, isHousefull: true }
+      ]
+    };
+
+    assert.throws(
+      () => resolveAuthoritativePrice({ event: zonedEvent, zoneId: 'zone-warm-hug' }),
+      /is already at full capacity/
+    );
+  });
+
   console.log(`\nResults: ${passed} passed, ${failed} failed\n`);
   if (failed > 0) process.exit(1);
 }

@@ -94,8 +94,12 @@ export function resolveAuthoritativePrice({ event, zoneId }) {
       throw err;
     }
 
-    // Check zone capacity
-    if (zone.capacity && zone.capacity > 0 && (zone.bookedCouples || 0) >= zone.capacity) {
+    // Check zone housefull flag & capacity
+    if (
+      zone.isHousefull === true ||
+      zone.status === 'housefull' ||
+      (zone.capacity && zone.capacity > 0 && (zone.bookedCouples || 0) >= zone.capacity)
+    ) {
       const err = new Error(`Zone "${zone.name}" is already at full capacity.`);
       err.status = 400;
       err.code = 'ZONE_FULL';

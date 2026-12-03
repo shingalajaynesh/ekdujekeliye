@@ -14,7 +14,8 @@ import {
   SparklesIcon,
   TicketIcon,
   StarIcon,
-  CrownIcon
+  CrownIcon,
+  LockIcon
 } from '../../../components/Icons';
 import { formatIndianDate } from '@/utils/dateFormat';
 
@@ -30,6 +31,16 @@ interface PaymentPendingCardProps {
   setSelectedZoneId?: (id: string) => void;
 }
 
+function isPaymentZoneFull(zone: { capacity?: number; bookedCouples?: number; isHousefull?: boolean; isSoldOut?: boolean; status?: string } | null | undefined): boolean {
+  if (!zone) return false;
+  if (zone.isHousefull === true || zone.isSoldOut === true || zone.status === 'housefull') {
+    return true;
+  }
+  const cap = Number(zone.capacity || 0);
+  const booked = Number(zone.bookedCouples || 0);
+  return cap > 0 && booked >= cap;
+}
+
 export function PaymentPendingCard({
   statusData,
   coupleDisplayName,
@@ -41,8 +52,18 @@ export function PaymentPendingCard({
   selectedZoneId,
   setSelectedZoneId
 }: PaymentPendingCardProps) {
-  const currentActiveZone = (statusData.zones && statusData.zones.length > 0)
-    ? (statusData.zones.find(z => z.id === selectedZoneId) || statusData.zones.find(z => z.id === statusData.zoneId) || statusData.zones[0])
+  const zonesList = statusData.zones || [];
+  const availableZones = zonesList.filter(z => !isPaymentZoneFull(z));
+  const selectedZoneFromState = selectedZoneId ? zonesList.find(z => z.id === selectedZoneId) : null;
+  const registeredZoneObj = statusData.zoneId ? zonesList.find(z => z.id === statusData.zoneId) : null;
+  const isOriginalZoneNowFull = Boolean(registeredZoneObj && isPaymentZoneFull(registeredZoneObj));
+  const allZonesFull = zonesList.length > 0 && availableZones.length === 0;
+
+  const currentActiveZone = zonesList.length > 0
+    ? ((selectedZoneFromState && !isPaymentZoneFull(selectedZoneFromState) ? selectedZoneFromState : null) ||
+       (registeredZoneObj && !isPaymentZoneFull(registeredZoneObj) ? registeredZoneObj : null) ||
+       availableZones[0] ||
+       null)
     : null;
   const fee = currentActiveZone ? currentActiveZone.price : (statusData.price !== undefined ? statusData.price : statusData.amount || 1500);
 
@@ -156,7 +177,7 @@ export function PaymentPendingCard({
               <span>Selected Seating Category:</span>
             </span>
             <span className="font-extrabold text-stone-900 text-right">
-              {currentActiveZone?.name || statusData.zoneName}
+              {currentActiveZone?.name || (isOriginalZoneNowFull ? `${registeredZoneObj?.name} (Housefull)` : statusData.zoneName)}
             </span>
           </div>
         )}
@@ -184,35 +205,60 @@ export function PaymentPendingCard({
             </span>
           </div>
 
+          {isOriginalZoneNowFull && availableZones.length > 0 && (
+            <div className="p-3 bg-rose-50 border border-rose-300 rounded-xl text-xs font-bold text-rose-900 flex items-start gap-2">
+              <AlertTriangleIcon className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <span>
+                તમારી અગાઉ પસંદ કરેલી શ્રેણી <strong>{registeredZoneObj?.name}</strong> હાલ <strong>Housefull</strong> (તમામ સીટો પૂર્ણ) થઈ ગઈ છે. કૃપા કરીને નીચે ઉપલબ્ધ શ્રેણી પસંદ કરીને પેમેન્ટ પૂર્ણ કરો.
+              </span>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {statusData.zones.map((zone) => {
-              const isSelected = (selectedZoneId ? selectedZoneId === zone.id : (statusData.zoneId === zone.id || zone.id === currentActiveZone?.id));
+              const isZoneFull = isPaymentZoneFull(zone);
+              const isSelected = !isZoneFull && currentActiveZone?.id === zone.id;
               const isPureLove = zone.id === 'zone-pure-love' || zone.name.toLowerCase().includes('pure') || zone.price === 3000;
 
               return (
                 <div
                   key={zone.id}
-                  onClick={() => setSelectedZoneId?.(zone.id)}
-                  className={`p-4 rounded-2xl border-2 transition-all cursor-pointer relative flex flex-col justify-between ${isSelected
-                      ? isPureLove
-                        ? 'border-amber-500 bg-gradient-to-br from-amber-500/10 via-amber-50 to-rose-50/50 shadow-md ring-2 ring-amber-400/30'
-                        : 'border-rose-600 bg-rose-50/60 shadow-md ring-2 ring-rose-500/20'
-                      : 'border-stone-200 bg-white hover:border-stone-300 hover:bg-stone-50/50'
+                  onClick={() => {
+                    if (isZoneFull) return;
+                    setSelectedZoneId?.(zone.id);
+                  }}
+                  aria-disabled={isZoneFull}
+                  className={`p-4 rounded-2xl border-2 transition-all relative flex flex-col justify-between ${isZoneFull
+                      ? 'border-stone-200 bg-stone-100 opacity-65 cursor-not-allowed select-none'
+                      : isSelected
+                        ? isPureLove
+                          ? 'border-amber-500 bg-gradient-to-br from-amber-500/10 via-amber-50 to-rose-50/50 shadow-md ring-2 ring-amber-400/30 cursor-pointer'
+                          : 'border-rose-600 bg-rose-50/60 shadow-md ring-2 ring-rose-500/20 cursor-pointer'
+                        : 'border-stone-200 bg-white hover:border-stone-300 hover:bg-stone-50/50 cursor-pointer'
                     }`}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-2">
-                      <span className={`inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${isPureLove
-                          ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                          : 'bg-rose-100 text-rose-800 border border-rose-200'
+                      <span className={`inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${isZoneFull
+                          ? 'bg-stone-200 text-stone-600 border border-stone-300'
+                          : isPureLove
+                            ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                            : 'bg-rose-100 text-rose-800 border border-rose-200'
                         }`}>
-                        {isPureLove ? <CrownIcon className="w-3 h-3" /> : <SparklesIcon className="w-3 h-3" />}
+                        {isZoneFull ? <LockIcon className="w-3 h-3" /> : isPureLove ? <CrownIcon className="w-3 h-3" /> : <SparklesIcon className="w-3 h-3" />}
                         <span>{isPureLove ? 'Premium Couple Pass' : 'Classic Couple Pass'}</span>
                       </span>
-                      <div className={`w-4 h-4 rounded-full border flex items-center justify-center text-[10px] font-black ${isSelected ? 'bg-rose-600 border-rose-600 text-white' : 'border-stone-300 text-transparent'
-                        }`}>
-                        ✓
-                      </div>
+                      {isZoneFull ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 border border-rose-300">
+                          <LockIcon className="w-3 h-3 shrink-0" />
+                          <span>HOUSEFULL</span>
+                        </span>
+                      ) : (
+                        <div className={`w-4 h-4 rounded-full border flex items-center justify-center text-[10px] font-black ${isSelected ? 'bg-rose-600 border-rose-600 text-white' : 'border-stone-300 text-transparent'
+                          }`}>
+                          ✓
+                        </div>
+                      )}
                     </div>
 
                     <h4 className="text-base font-black text-stone-900 flex items-center gap-1.5">
@@ -221,6 +267,12 @@ export function PaymentPendingCard({
                         ({isPureLove ? 'પ્યોર લવ' : 'વૉર્મ હગ'})
                       </span>
                     </h4>
+                    {isZoneFull && (
+                      <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-extrabold text-rose-800 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md">
+                        <LockIcon className="w-3 h-3 shrink-0" />
+                        <span>Housefull / Sold Out (તમામ સીટો પૂર્ણ)</span>
+                      </div>
+                    )}
 
                     <div className="mt-1 flex items-baseline gap-1">
                       <span className="text-xl font-black text-rose-600">₹{zone.price.toLocaleString('en-IN')}</span>
@@ -375,7 +427,7 @@ export function PaymentPendingCard({
             Online Payment Opening Soon (ઓનલાઈન પેમેન્ટ ટૂંક સમયમાં શરૂ થશે)
           </button>
         </div>
-      ) : statusData.isHousefull || statusData.isClosed ? (
+      ) : statusData.isHousefull || statusData.isClosed || allZonesFull ? (
         <div className="space-y-3">
           <div className="p-4 bg-rose-50 border border-rose-300 rounded-2xl text-left text-xs space-y-2 text-stone-800">
             <div className="font-extrabold text-rose-900 text-sm flex items-center gap-1.5">
@@ -418,9 +470,9 @@ export function PaymentPendingCard({
         </div>
       ) : (
         <button
-          onClick={() => handlePayNow(selectedZoneId || currentActiveZone?.id)}
-          disabled={paying}
-          className="w-full py-4 bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 disabled:opacity-50 text-white font-extrabold rounded-2xl transition-all shadow-xl shadow-rose-600/25 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]"
+          onClick={() => handlePayNow(currentActiveZone?.id || selectedZoneId)}
+          disabled={paying || (zonesList.length > 0 && (!currentActiveZone || isPaymentZoneFull(currentActiveZone)))}
+          className="w-full py-4 bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-700 hover:to-amber-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-extrabold rounded-2xl transition-all shadow-xl shadow-rose-600/25 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]"
         >
           {paying ? (
             <>

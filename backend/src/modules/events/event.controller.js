@@ -429,6 +429,37 @@ export const updateEvent = async (req, res) => {
     }
     updates.bookingsCount = approvedCount;
 
+    if (Array.isArray(updates.zones)) {
+      const cleanedZones = updates.zones.map((z) => {
+        const { _id, isSoldOut, remainingSeats, ...rest } = z;
+        return {
+          ...rest,
+          capacity: Number(rest.capacity || 0),
+          price: Number(rest.price || 0),
+          // Clear stale housefull flags on admin capacity edits so live counts re-evaluate cleanly
+          isHousefull: false,
+          status: rest.status === 'housefull' ? '' : (rest.status || '')
+        };
+      });
+      const hydratedForSave = await eventService.hydrateEventZones(
+        {
+          id: event.id,
+          slug: event.slug,
+          date: updates.date || event.date,
+          targetDatabase: event.targetDatabase,
+          status: updates.status || event.status,
+          isHousefull: updates.isHousefull,
+          hasZones: updates.hasZones !== undefined ? Boolean(updates.hasZones) : event.hasZones,
+          zones: cleanedZones
+        },
+        { RegModel }
+      );
+      updates.zones = (hydratedForSave.zones || cleanedZones).map((z) => ({
+        ...z,
+        status: z.isHousefull ? 'housefull' : ''
+      }));
+    }
+
     if (event) {
       Object.assign(event, updates);
       await event.save();
