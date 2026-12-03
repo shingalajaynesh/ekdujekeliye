@@ -1406,15 +1406,17 @@ export class PaymentService {
     const oldInquiryId = submission.inquiryId;
     const currentTierCode = extractTierCodeFromInquiryId(oldInquiryId);
     const targetTierCode = resolveTierCode(targetZone);
+    const eventPrefix = resolveEventInquiryPrefix(event);
+    const currentEventPrefix = String(oldInquiryId || '').split('-')[0].toUpperCase();
 
     const isZonedInquiry = Boolean(currentTierCode) || Boolean(event.isMegaEvent || event.hasZones);
     const codeChanged = Boolean(currentTierCode && targetTierCode && currentTierCode !== targetTierCode);
+    const eventPrefixMismatch = Boolean(currentTierCode && eventPrefix && currentEventPrefix && currentEventPrefix !== eventPrefix);
 
-    if (!isZonedInquiry || !codeChanged) {
+    if (!isZonedInquiry || (!codeChanged && !eventPrefixMismatch)) {
       return oldInquiryId;
     }
 
-    const eventPrefix = resolveEventInquiryPrefix(event);
     const counterKey = `inquiryNumber_${event.id}_${targetTierCode}`;
     const padLength = targetZone.capacity && targetZone.capacity >= 1000 ? 4 : 3;
 
@@ -1438,16 +1440,16 @@ export class PaymentService {
     submission.previousInquiryId = oldInquiryId;
     submission.inquiryId = newInquiryId;
 
-    // Update Pass collection
+    // Update Pass collection scoped strictly to this event
     await Pass.updateMany(
-      { inquiryId: oldInquiryId },
+      { inquiryId: oldInquiryId, eventId: event.id },
       { $set: { inquiryId: newInquiryId, zoneId: targetZone.id, zoneName: targetZone.name } }
     ).catch(() => {});
 
-    // Update Payment collection
+    // Update Payment collection scoped strictly to this event
     const PmtModel = RegModel.db?.models?.Payment || Payment;
     await PmtModel.updateMany(
-      { inquiryId: oldInquiryId },
+      { inquiryId: oldInquiryId, eventId: event.id },
       { $set: { inquiryId: newInquiryId } }
     ).catch(() => {});
 
@@ -2129,8 +2131,11 @@ export class PaymentService {
     const oldInquiryId = submission.inquiryId;
     const currentTierCode = extractTierCodeFromInquiryId(oldInquiryId);
     const targetTierCode = resolveTierCode(currentZone);
+    const expectedEventPrefix = resolveEventInquiryPrefix(event);
+    const currentEventPrefix = String(oldInquiryId || '').split('-')[0].toUpperCase();
+    const prefixMismatch = Boolean(currentTierCode && expectedEventPrefix && currentEventPrefix && currentEventPrefix !== expectedEventPrefix);
 
-    if (!currentTierCode || currentTierCode === targetTierCode) {
+    if (!prefixMismatch && (!currentTierCode || currentTierCode === targetTierCode)) {
       return {
         success: true,
         alreadySynced: true,
