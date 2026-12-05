@@ -336,6 +336,22 @@ export class RegistrationService {
           throw err;
         }
 
+        // A "pending" record may already be paid in Razorpay (checkout callback/webhook missed).
+        // Ask Razorpay before superseding so a paid registration is finalized, never replaced.
+        if (existingRegistration.payment?.razorpayOrderId) {
+          const { paymentService } = await import('../payments/payment.service.js');
+          const reconciled = await paymentService.tryAutoReconcileOrder({ submission: existingRegistration });
+          if (reconciled) {
+            const err = new Error(`Already registered with a confirmed pass for this event date (${reconciled.inquiryId}).`);
+            err.status = 400;
+            err.alreadyRegistered = true;
+            err.inquiryId = reconciled.inquiryId;
+            err.statusType = reconciled.status;
+            err.customerToken = reconciled.customerToken;
+            throw err;
+          }
+        }
+
         // If previous attempt was pending/unpaid (e.g. abandoned checkout or link change):
         // Supersede the old abandoned inquiry so the couple can register cleanly with current details!
         await RegModel.updateOne(

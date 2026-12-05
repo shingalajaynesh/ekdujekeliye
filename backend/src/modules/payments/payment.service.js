@@ -721,7 +721,8 @@ export class PaymentService {
             if (currentApproved >= eventObj.capacity && eventObj.status !== 'completed' && eventObj.status !== 'archived') {
               eventObj.status = 'housefull';
               eventObj.isHousefull = true;
-              await eventObj.save();
+              // eventObj may be a lean/hydrated plain object (payment-status self-heal), so persist via the model.
+              await TargetEvtModel.updateOne({ _id: eventObj._id }, { $set: { status: 'housefull' } });
               if (eventService && typeof eventService.invalidateCache === 'function') {
                 eventService.invalidateCache();
               }
@@ -1311,6 +1312,52 @@ export class PaymentService {
         }
       } catch (e) {
         console.warn('[Reconciliation Worker] Pending order recovery notice:', e.message);
+      }
+
+      // 2b. Provider-side sweep: captured Razorpay payments of the last 6h whose registration is still pending.
+      // Catches late payments on old orders (outside the updatedAt window above) and webhook outages.
+      try {
+        const instance = razorpayService.getRazorpayInstance(null);
+        const from = Math.floor((Date.now() - 6 * 60 * 60 * 1000) / 1000);
+        const captured = [];
+        for (let page = 0; page < 3; page++) {
+          const res = await instance.payments.all({ from, count: 100, skip: page * 100 });
+          const items = Array.isArray(res?.items) ? res.items : [];
+          captured.push(...items.filter((p) => p.status === 'captured' && p.order_id));
+          if (items.length < 100) break;
+        }
+        // Tier upgrades and book orders have their own reconciliation flows.
+        const regPayments = captured.filter((p) => {
+          const notes = p.notes || {};
+          const inq = String(notes.inquiryId || '').trim().toUpperCase();
+          return inq && !inq.startsWith('EDK-BK-') && notes.type !== 'TIER_UPGRADE' && notes.upgradeType !== 'TIER_UPGRADE' && !notes.toZoneId;
+        });
+        if (regPayments.length > 0) {
+          const pendingSubs = await Registration.find({
+            isDeleted: { $ne: true },
+            status: 'pending',
+            'payment.status': { $ne: 'captured' },
+            $or: [
+              { 'payment.razorpayOrderId': { $in: regPayments.map((p) => p.order_id) } },
+              { inquiryId: { $in: regPayments.map((p) => String(p.notes.inquiryId).trim().toUpperCase()) } }
+            ]
+          });
+          for (const pendingSub of pendingSubs) {
+            const paid = regPayments.find((p) => p.order_id === pendingSub.payment?.razorpayOrderId) ||
+              regPayments.find((p) => String(p.notes.inquiryId).trim().toUpperCase() === String(pendingSub.inquiryId).toUpperCase());
+            const expectedPaise = Math.round(Number(pendingSub.payment?.amount || 0) * 100);
+            if (!paid || (expectedPaise > 0 && Number(paid.amount) !== expectedPaise)) {
+              console.warn(`[Reconciliation Worker] Captured payment ${paid?.id} for ${pendingSub.inquiryId} not auto-finalized (amount mismatch).`);
+              continue;
+            }
+            const recovered = await this.tryAutoReconcileOrder({ submission: pendingSub, orderId: paid.order_id });
+            if (recovered) {
+              results.pendingOrdersRecovered++;
+            }
+          }
+        }
+      } catch (e) {
+        console.warn('[Reconciliation Worker] Razorpay captured-payment sweep notice:', e.message);
       }
     }
 
