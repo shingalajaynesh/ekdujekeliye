@@ -15,11 +15,16 @@ export const OFFICIAL_HELPLINE = {
   shortDisplay: '98985 32835',
 } as const;
 
-export const RETIRED_PUBLIC_HELPLINES_10 = new Set(['8866632835', '9213532835']);
+export const RETIRED_PUBLIC_HELPLINES_10 = new Set([
+  '8866632835',
+  '9213532835',
+  '8200302328',
+  '9904936995'
+]);
 
 /**
  * Normalizes a public helpline or WhatsApp string so retired public helpline
- * numbers (88666 32835, 92135 32835) resolve to the single official number.
+ * numbers (88666 32835, 92135 32835, 82003 02328, 99049 36995) resolve to the single official number.
  */
 export function normalizePublicHelpline(
   value?: string | null,

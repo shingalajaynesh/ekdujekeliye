@@ -11,9 +11,15 @@ import { OFFICIAL_HELPLINE, RETIRED_HELPLINE_REGEX, isRetiredPublicHelpline } fr
 export async function ensureOfficialHelplineInDb() {
   const results = { settingsUpdated: false, eventsUpdated: 0, bioLinksUpdated: 0 };
 
-  // 1. Global Setting
-  const setting = await Setting.findOne({ key: 'global' });
-  if (setting) {
+  // 1. Global & any Setting documents carrying supportPhone / supportWhatsapp
+  const settings = await Setting.find({
+    $or: [
+      { key: 'global' },
+      { supportPhone: { $regex: RETIRED_HELPLINE_REGEX } },
+      { supportWhatsapp: { $regex: RETIRED_HELPLINE_REGEX } }
+    ]
+  });
+  for (const setting of settings) {
     let changed = false;
     if (!setting.supportPhone || isRetiredPublicHelpline(setting.supportPhone)) {
       setting.supportPhone = OFFICIAL_HELPLINE.display;

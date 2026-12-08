@@ -6,7 +6,12 @@ export const OFFICIAL_HELPLINE = Object.freeze({
   shortDisplay: '98985 32835',
 });
 
-export const RETIRED_PUBLIC_HELPLINES_10 = new Set(['8866632835', '9213532835']);
+export const RETIRED_PUBLIC_HELPLINES_10 = new Set([
+  '8866632835',
+  '9213532835',
+  '8200302328',
+  '9904936995'
+]);
 
 export function isRetiredPublicHelpline(value) {
   if (!value) return false;
@@ -16,7 +21,7 @@ export function isRetiredPublicHelpline(value) {
 }
 
 /**
- * Normalizes retired public helpline numbers (88666 32835, 92135 32835)
+ * Normalizes retired public helpline numbers (88666 32835, 92135 32835, 82003 02328, 99049 36995)
  * to the single official registration helpline (+91 98985 32835 by default).
  */
 export function normalizePublicHelpline(value, fallback = OFFICIAL_HELPLINE.display) {
@@ -29,6 +34,6 @@ export function normalizePublicHelpline(value, fallback = OFFICIAL_HELPLINE.disp
 }
 
 /**
- * Mongo regex matching any retired public helpline variant (8866632835 or 9213532835).
+ * Mongo regex matching any retired public helpline variant.
  */
-export const RETIRED_HELPLINE_REGEX = /(?:88666[\s-]*32835|92135[\s-]*32835)/;
+export const RETIRED_HELPLINE_REGEX = /(?:88666[\s-]*32835|92135[\s-]*32835|82003[\s-]*02328|99049[\s-]*36995)/;

@@ -30,6 +30,7 @@ import {
 } from '../../../components/Icons';
 import { bioLinkApi } from '../../../services/bioLinkApi';
 import { BioLinkProfile, BioLinkItem } from '../../../types/bioLink';
+import { OFFICIAL_HELPLINE } from '../../../constants/helpline';
 import toast from 'react-hot-toast';
 
 const AVAILABLE_ICONS = [
@@ -491,7 +492,7 @@ export function BioLinksManagerPage() {
                         socialLinks: { ...profile.socialLinks, whatsapp: e.target.value }
                       })
                     }
-                    placeholder="918320594829"
+                    placeholder={OFFICIAL_HELPLINE.wa}
                     className="flex-1 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
                   />
                 </div>
