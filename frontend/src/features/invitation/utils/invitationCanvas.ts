@@ -264,9 +264,96 @@ export function resolveTemplateUrl(sub: SubmissionData): string {
 }
 
 export interface LoadedInvitationAssets {
-  templateImg: HTMLImageElement;
+  templateImg: CanvasImageSource;
   coupleImg: HTMLImageElement;
   templateImgSrc: string;
+}
+
+const processedTemplateCache = new Map<string, CanvasImageSource>();
+
+/**
+ * Resolves exact cutout bounds for a submission + template on the 576x1024 invitation canvas.
+ */
+function resolveCutoutRect(sub: SubmissionData, templateHint = '') {
+  const is25Oct = isOct25Invitation(sub, templateHint);
+  const hX = is25Oct ? 68 : (sub.program?.heartX ?? sub.heartX ?? 135);
+  const hY = is25Oct ? 83 : (sub.program?.heartY ?? sub.heartY ?? 91);
+  const hW = is25Oct ? 440 : (sub.program?.heartWidth ?? sub.heartWidth ?? 305);
+  const hH = is25Oct ? 440 : (sub.program?.heartHeight ?? sub.heartHeight ?? 305);
+  const isCircleCutout =
+    sub.program?.photoShape === 'circle' ||
+    is25Oct ||
+    (sub.program?.photoShape !== 'rectangle' && sub.program?.photoShape !== 'heart' && hW > 0 && Math.abs(hW - hH) <= 10);
+  return { is25Oct, hX, hY, hW, hH, isCircleCutout };
+}
+
+/**
+ * Converts solid-white cutout areas in 3-channel RGB/WebP templates into transparent alpha pixels
+ * (matching backend `invitationCard.service.js`), cached per template & cutout bounds for 60fps pan/zoom.
+ */
+function prepareTemplateSource(
+  templateImg: HTMLImageElement,
+  templateImgSrc: string,
+  sub: SubmissionData
+): CanvasImageSource {
+  const { hX, hY, hW, hH } = resolveCutoutRect(sub, templateImgSrc);
+  const shapeKey = sub.program?.photoShape || 'auto';
+  const cacheKey = `${templateImgSrc}|${shapeKey}|${hX}|${hY}|${hW}|${hH}`;
+  const cached = processedTemplateCache.get(cacheKey);
+  if (cached) return cached;
+
+  const width = 576;
+  const height = 1024;
+  const offscreen = document.createElement('canvas');
+  offscreen.width = width;
+  offscreen.height = height;
+  const octx = offscreen.getContext('2d', { willReadFrequently: true });
+  if (!octx) return templateImg;
+
+  octx.drawImage(templateImg, 0, 0, width, height);
+
+  const sx = Math.max(0, Math.floor(hX));
+  const sy = Math.max(0, Math.floor(hY));
+  const ex = Math.min(width, Math.ceil(hX + hW));
+  const ey = Math.min(height, Math.ceil(hY + hH));
+  const sw = ex - sx;
+  const sh = ey - sy;
+
+  if (sw <= 0 || sh <= 0) {
+    processedTemplateCache.set(cacheKey, templateImg);
+    return templateImg;
+  }
+
+  try {
+    const imgData = octx.getImageData(sx, sy, sw, sh);
+    const data = imgData.data;
+
+    let hasNativeAlpha = false;
+    for (let y = 0; y < sh && !hasNativeAlpha; y += 10) {
+      for (let x = 0; x < sw; x += 10) {
+        if (data[(y * sw + x) * 4 + 3] < 128) {
+          hasNativeAlpha = true;
+          break;
+        }
+      }
+    }
+
+    if (hasNativeAlpha) {
+      processedTemplateCache.set(cacheKey, templateImg);
+      return templateImg;
+    }
+
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] > 215 && data[i + 1] > 215 && data[i + 2] > 215) {
+        data[i + 3] = 0;
+      }
+    }
+    octx.putImageData(imgData, sx, sy);
+    processedTemplateCache.set(cacheKey, offscreen);
+    return offscreen;
+  } catch {
+    return templateImg;
+  }
 }
 
 export function resolveCouplePhotoUrl(sub: SubmissionData): string {
@@ -286,12 +373,17 @@ export async function preloadInvitationAssets(sub: SubmissionData): Promise<Load
   if (!templateImgSrc) return null;
 
   const coupleImgSrc = resolveCouplePhotoUrl(sub);
-  const [templateImg, coupleImg] = await Promise.all([
-    getCachedImage(templateImgSrc).catch(() => getCachedImage(CIRCULAR_TEMPLATE_25OCT_URL)),
+  let effectiveTemplateSrc = templateImgSrc;
+  const [rawTemplateImg, coupleImg] = await Promise.all([
+    getCachedImage(templateImgSrc).catch(() => {
+      effectiveTemplateSrc = CIRCULAR_TEMPLATE_25OCT_URL;
+      return getCachedImage(CIRCULAR_TEMPLATE_25OCT_URL);
+    }),
     getCachedImage(coupleImgSrc).catch(() => getCachedImage('/sample_couple.png'))
   ]);
 
-  return { templateImg, coupleImg, templateImgSrc };
+  const templateImg = prepareTemplateSource(rawTemplateImg, effectiveTemplateSrc, sub);
+  return { templateImg, coupleImg, templateImgSrc: effectiveTemplateSrc };
 }
 
 /**
@@ -314,16 +406,7 @@ export function drawInvitationFrameSync(
   }
 
   const { templateImg, coupleImg, templateImgSrc } = assets;
-  const is25Oct = isOct25Invitation(sub, templateImgSrc);
-
-  const hX = is25Oct ? 68 : (sub.program?.heartX ?? sub.heartX ?? 135);
-  const hY = is25Oct ? 83 : (sub.program?.heartY ?? sub.heartY ?? 91);
-  const hW = is25Oct ? 440 : (sub.program?.heartWidth ?? sub.heartWidth ?? 305);
-  const hH = is25Oct ? 440 : (sub.program?.heartHeight ?? sub.heartHeight ?? 305);
-  const isCircleCutout =
-    sub.program?.photoShape === 'circle' ||
-    is25Oct ||
-    (sub.program?.photoShape !== 'rectangle' && sub.program?.photoShape !== 'heart' && hW > 0 && Math.abs(hW - hH) <= 10);
+  const { is25Oct, hX, hY, hW, hH, isCircleCutout } = resolveCutoutRect(sub, templateImgSrc);
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -363,8 +446,7 @@ export function drawInvitationFrameSync(
   ctx.save();
   ctx.beginPath();
   if (isCircleCutout) {
-    const radius = Math.min(hW, hH) / 2 + 2;
-    ctx.arc(holeCenterX, holeCenterY, radius, 0, Math.PI * 2);
+    ctx.ellipse(holeCenterX, holeCenterY, hW / 2 + 2, hH / 2 + 2, 0, 0, Math.PI * 2);
   } else {
     ctx.rect(hX - 6, hY - 6, hW + 12, hH + 12);
   }

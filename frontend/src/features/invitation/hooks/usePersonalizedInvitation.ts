@@ -124,7 +124,8 @@ export function usePersonalizedInvitation() {
   useEffect(() => {
     if (!submission) return;
     let cancelled = false;
-    const assetKey = `${submission.inquiryId}|${submission.program?.cardTemplateUrl || submission.cardTemplateUrl || ''}|${submission.couplePhoto || ''}`;
+    const templateKey = submission.program?.cardTemplateUrl || submission.program?.cardTemplate || submission.cardTemplateUrl || submission.cardTemplate || '';
+    const assetKey = `${submission.inquiryId}|${templateKey}|${submission.couplePhoto || ''}`;
 
     preloadInvitationAssets(submission)
       .then((assets) => {
@@ -156,7 +157,7 @@ export function usePersonalizedInvitation() {
     };
     // Run only when submission identity changes; live drag redraws are handled cleanly below
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [submission?.inquiryId, submission?.couplePhoto, submission?.program?.cardTemplateUrl, canvasElement]);
+  }, [submission?.inquiryId, submission?.couplePhoto, submission?.program?.cardTemplateUrl, submission?.program?.cardTemplate, submission?.cardTemplateUrl, submission?.cardTemplate, canvasElement]);
 
   // Locked 60fps requestAnimationFrame redraws during pan/zoom without per-frame JPEG encoding
   useEffect(() => {
@@ -169,7 +170,8 @@ export function usePersonalizedInvitation() {
 
     rafIdRef.current = requestAnimationFrame(() => {
       rafIdRef.current = null;
-      const assetKey = `${submission.inquiryId}|${submission.program?.cardTemplateUrl || submission.cardTemplateUrl || ''}|${submission.couplePhoto || ''}`;
+      const templateKey = submission.program?.cardTemplateUrl || submission.program?.cardTemplate || submission.cardTemplateUrl || submission.cardTemplate || '';
+      const assetKey = `${submission.inquiryId}|${templateKey}|${submission.couplePhoto || ''}`;
       if (loadedAssetsRef.current && loadedAssetsRef.current.key === assetKey) {
         drawInvitationFrameSync(
           canvasElement,
