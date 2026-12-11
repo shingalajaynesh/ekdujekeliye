@@ -36,6 +36,13 @@ const VipLinkSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  allowAnyTier: {
+    type: Boolean,
+    default: false
+  },
+  allowedTiers: [{
+    type: String
+  }],
   code: {
     type: String,
     required: true,

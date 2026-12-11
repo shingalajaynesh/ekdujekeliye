@@ -33,8 +33,11 @@ export const freeSeatsApi = {
   /**
    * Fetches all free seat links and metrics for super admin
    */
-  async getLinks(programId = 'all'): Promise<FreeSeatsApiResponse> {
-    const query = programId && programId !== 'all' ? `?programId=${encodeURIComponent(programId)}` : '';
+  async getLinks(programId = 'all', includeClosed = false): Promise<FreeSeatsApiResponse> {
+    const params = new URLSearchParams();
+    if (programId && programId !== 'all') params.set('programId', programId);
+    if (includeClosed) params.set('includeClosed', 'true');
+    const query = params.toString() ? `?${params.toString()}` : '';
     return apiClient<FreeSeatsApiResponse>(`/api/admin/free-seats${query}`, {
       skipCache: true
     });
@@ -47,8 +50,10 @@ export const freeSeatsApi = {
     name: string;
     code?: string;
     programId: string;
-    linkType: FreeSeatLinkType;
+    linkType?: FreeSeatLinkType;
     targetZoneId?: string;
+    allowAnyTier?: boolean;
+    allowedTiers?: string[];
     maxSeats?: number;
     notes?: string;
   }): Promise<SingleFreeSeatApiResponse> {

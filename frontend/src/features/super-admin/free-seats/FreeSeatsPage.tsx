@@ -35,34 +35,34 @@ import {
   FreeSeatStatus
 } from '../../../types/freeSeats';
 import { formatToDDMMYYYY } from '@/utils/dateFormat';
+import { getEventZonesList } from '@/utils/eventTiers';
 
 interface FreeSeatsPageProps {
-  initialTab?: 'ALL' | 'VVIP_GUEST' | 'INFLUENCER' | 'GUEST_2999' | 'GUEST_CUSTOM_TIER';
+  initialTab?: string;
   readOnly?: boolean;
 }
 
 export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOnly: propReadOnly }) => {
-  const { programs, selectedProgramId: globalProgramId, role, hasFeature } = useAdmin();
+  const { programs, selectedProgramId: globalProgramId, setSelectedProgramId: setGlobalProgramId, role, hasFeature } = useAdmin();
   const isReadOnly = Boolean(propReadOnly);
   const canManageFreeSeats = role === 'superadmin' || hasFeature('free_seats');
   const canManageVvip = role === 'superadmin' || hasFeature('vvip_guests');
   const [selectedProgramId, setSelectedProgramId] = useState<string>(globalProgramId || 'all');
+  const [includeClosedEvents, setIncludeClosedEvents] = useState(false);
 
   const [links, setLinks] = useState<FreeSeatLinkItem[]>([]);
   const [stats, setStats] = useState<FreeSeatStats>({
     totalLinks: 0,
-    vvipGuestLinks: 0,
-    influencer2999Links: 0,
-    guest2999Links: 0,
-    guestCustomLinks: 0,
-    totalClaimedSeats: 0
+    anyTierLinks: 0,
+    customTierLinks: 0,
+    totalClaimedSeats: 0,
+    zoneBreakdown: []
   });
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeTab, setActiveTab] = useState<'ALL' | 'VVIP_GUEST' | 'INFLUENCER' | 'GUEST_2999' | 'GUEST_CUSTOM_TIER'>(initialTab || 'ALL');
-  const [isGeneratingVvipBatch, setIsGeneratingVvipBatch] = useState(false);
+  const [activeTab, setActiveTab] = useState<string>(initialTab || 'ALL');
   const [reviewPhoto, setReviewPhoto] = useState<{ url: string; coupleName: string; inquiryId: string } | null>(null);
 
   useEffect(() => {
@@ -70,11 +70,13 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
       setActiveTab(initialTab);
       if (initialTab === 'VVIP_GUEST') {
         setNewLinkType('VVIP_GUEST');
+        setNewAllowAnyTier(false);
         setNewMaxSeats(1);
       }
     } else if (!canManageFreeSeats && canManageVvip) {
       setActiveTab('VVIP_GUEST');
       setNewLinkType('VVIP_GUEST');
+      setNewAllowAnyTier(false);
       setNewMaxSeats(1);
     }
   }, [initialTab, canManageFreeSeats, canManageVvip]);
@@ -82,7 +84,8 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
   // Create Modal state
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
-  const [newLinkType, setNewLinkType] = useState<FreeSeatLinkType>('GUEST_2999');
+  const [newLinkType, setNewLinkType] = useState<FreeSeatLinkType>('GUEST_CUSTOM_TIER');
+  const [newAllowAnyTier, setNewAllowAnyTier] = useState<boolean>(false);
   const [newName, setNewName] = useState('');
   const [newCode, setNewCode] = useState('');
   const [newProgramId, setNewProgramId] = useState('');
@@ -94,7 +97,8 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editingLink, setEditingLink] = useState<FreeSeatLinkItem | null>(null);
   const [editName, setEditName] = useState('');
-  const [editLinkType, setEditLinkType] = useState<FreeSeatLinkType>('GUEST_2999');
+  const [editLinkType, setEditLinkType] = useState<FreeSeatLinkType>('GUEST_CUSTOM_TIER');
+  const [editAllowAnyTier, setEditAllowAnyTier] = useState<boolean>(false);
   const [editTargetZoneId, setEditTargetZoneId] = useState('');
   const [editMaxSeats, setEditMaxSeats] = useState<number>(5);
   const [editStatus, setEditStatus] = useState<FreeSeatStatus>('ACTIVE');
@@ -128,22 +132,41 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
     }
   }, [programs, selectedProgramId, newProgramId, isCreateModalOpen]);
 
+  // Sync selected event filter globally & ensure target zone defaults dynamically from chosen event
+  const handleProgramChange = (val: string) => {
+    setSelectedProgramId(val);
+    setGlobalProgramId(val);
+    setActiveTab('ALL');
+  };
+
+  useEffect(() => {
+    if (!programs || programs.length === 0) return;
+    if (newProgramId) {
+      const targetEv = programs.find((p) => p.id === newProgramId || p.slug === newProgramId);
+      const zones = getEventZonesList(targetEv);
+      if (zones.length > 0 && (!newTargetZoneId || !zones.some((z) => z.id === newTargetZoneId))) {
+        setNewTargetZoneId(zones[0].id);
+      } else if (zones.length === 0 && newTargetZoneId) {
+        setNewTargetZoneId('');
+      }
+    }
+  }, [programs, newProgramId, newTargetZoneId]);
+
   // Fetch free seat links
   const fetchLinks = useCallback(async (isSilent = false) => {
     if (!isSilent) setLoading(true);
     else setRefreshing(true);
     try {
       const prog = selectedProgramId || 'all';
-      const res = await freeSeatsApi.getLinks(prog);
+      const res = await freeSeatsApi.getLinks(prog, includeClosedEvents);
       if (res.success) {
         setLinks(res.links || []);
         setStats(res.stats || {
           totalLinks: 0,
-          vvipGuestLinks: 0,
-          influencer2999Links: 0,
-          guest2999Links: 0,
-          guestCustomLinks: 0,
-          totalClaimedSeats: 0
+          anyTierLinks: 0,
+          customTierLinks: 0,
+          totalClaimedSeats: 0,
+          zoneBreakdown: []
         });
       }
     } catch (err: any) {
@@ -154,7 +177,7 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
       setLoading(false);
       setRefreshing(false);
     }
-  }, [selectedProgramId]);
+  }, [selectedProgramId, includeClosedEvents]);
 
   useEffect(() => {
     fetchLinks(false);
@@ -177,14 +200,19 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
       return;
     }
 
+    const effectiveLinkType: FreeSeatLinkType = newAllowAnyTier
+      ? 'GUEST_ANY_TIER'
+      : (newLinkType === 'VVIP_GUEST' ? 'VVIP_GUEST' : 'GUEST_CUSTOM_TIER');
+
     setIsCreating(true);
     try {
       const res = await freeSeatsApi.createLink({
         name: newName.trim(),
         code: newCode.trim().toLowerCase(),
         programId: newProgramId,
-        linkType: newLinkType,
-        targetZoneId: newLinkType === 'GUEST_CUSTOM_TIER' ? newTargetZoneId : undefined,
+        linkType: effectiveLinkType,
+        allowAnyTier: newAllowAnyTier,
+        targetZoneId: !newAllowAnyTier ? (newTargetZoneId || undefined) : undefined,
         maxSeats: Number(newMaxSeats) || 0,
         notes: newNotes.trim()
       });
@@ -196,6 +224,7 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
         setNewCode('');
         setNewNotes('');
         setNewMaxSeats(5);
+        setNewAllowAnyTier(false);
         fetchLinks(true);
       } else {
         toast.error(res.error || 'Failed to create link');
@@ -209,10 +238,12 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
 
   // Open Edit Modal
   const handleOpenEditModal = (link: FreeSeatLinkItem) => {
+    const isAny = Boolean(link.allowAnyTier || link.linkType === 'GUEST_ANY_TIER');
     setEditingLink(link);
     setEditName(link.name || '');
-    setEditLinkType(link.linkType || 'GUEST_2999');
-    setEditTargetZoneId(link.targetZoneId || 'zone-pure-love');
+    setEditLinkType(link.linkType || 'GUEST_CUSTOM_TIER');
+    setEditAllowAnyTier(isAny);
+    setEditTargetZoneId(isAny ? '' : (link.targetZoneId || ''));
     setEditMaxSeats(link.maxSeats ?? 5);
     setEditStatus(link.status || 'ACTIVE');
     setEditNotes(link.notes || '');
@@ -233,6 +264,10 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
       return;
     }
 
+    const effectiveLinkType: FreeSeatLinkType = editAllowAnyTier
+      ? 'GUEST_ANY_TIER'
+      : (editLinkType === 'VVIP_GUEST' ? 'VVIP_GUEST' : 'GUEST_CUSTOM_TIER');
+
     setIsSavingEdit(true);
     try {
       const res = await freeSeatsApi.updateLink(editingLink._id, {
@@ -240,8 +275,9 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
         status: editStatus,
         maxSeats: Math.max(0, Number(editMaxSeats) || 0),
         notes: editNotes.trim(),
-        linkType: editLinkType,
-        targetZoneId: editLinkType === 'GUEST_CUSTOM_TIER' ? editTargetZoneId : undefined
+        linkType: effectiveLinkType,
+        allowAnyTier: editAllowAnyTier,
+        targetZoneId: !editAllowAnyTier ? (editTargetZoneId || undefined) : undefined
       });
 
       if (res.success) {
@@ -349,13 +385,71 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
     window.open(waUrl, '_blank');
   };
 
+  // Dynamic tier filter tabs derived strictly from active event zones & fetched links
+  const activeEvent = useMemo(
+    () => programs.find((p) => p.id === selectedProgramId || p.slug === selectedProgramId),
+    [programs, selectedProgramId]
+  );
+
+  const dynamicFilterTabs = useMemo(() => {
+    const tabs: Array<{ key: string; label: string; count: number }> = [
+      { key: 'ALL', label: 'બધી લિંક્સ', count: links.length }
+    ];
+
+    const anyTierCount = links.filter((l) => Boolean(l.allowAnyTier || l.linkType === 'GUEST_ANY_TIER')).length;
+    if (anyTierCount > 0) {
+      tabs.push({ key: '__ANY_TIER__', label: 'Any Tier (Dynamic)', count: anyTierCount });
+    }
+
+    const vvipCount = links.filter((l) => l.linkType === 'VVIP_GUEST').length;
+    if (vvipCount > 0 || activeTab === 'VVIP_GUEST') {
+      tabs.push({ key: 'VVIP_GUEST', label: 'Special VVIP', count: vvipCount });
+    }
+
+    const seenKeys = new Set<string>();
+    getEventZonesList(activeEvent).forEach((z) => {
+      const k = z.id;
+      seenKeys.add(k.toLowerCase());
+      const count = links.filter(
+        (l) => !l.allowAnyTier && l.linkType !== 'GUEST_ANY_TIER' && (l.targetZoneId === z.id || l.targetZoneName === z.name)
+      ).length;
+      tabs.push({
+        key: k,
+        label: z.price ? `${z.name} (₹${z.price.toLocaleString('en-IN')})` : z.name,
+        count
+      });
+    });
+
+    links.forEach((l) => {
+      if (l.allowAnyTier || l.linkType === 'GUEST_ANY_TIER' || l.linkType === 'VVIP_GUEST') return;
+      const k = String(l.targetZoneId || l.targetZoneName || '').trim();
+      if (!k || seenKeys.has(k.toLowerCase())) return;
+      seenKeys.add(k.toLowerCase());
+      const count = links.filter(
+        (item) => !item.allowAnyTier && item.linkType !== 'GUEST_ANY_TIER' && (item.targetZoneId === k || item.targetZoneName === l.targetZoneName)
+      ).length;
+      tabs.push({
+        key: k,
+        label: l.targetPrice ? `${l.targetZoneName || k} (₹${Number(l.targetPrice).toLocaleString('en-IN')})` : (l.targetZoneName || k),
+        count
+      });
+    });
+
+    return tabs;
+  }, [activeEvent, links, activeTab]);
+
   // Filtered links
   const filteredLinks = useMemo(() => {
     return links.filter((l) => {
-      if (activeTab === 'VVIP_GUEST' && l.linkType !== 'VVIP_GUEST' && l.code !== 'vvip') return false;
-      if (activeTab === 'INFLUENCER' && l.linkType !== 'INFLUENCER') return false;
-      if (activeTab === 'GUEST_2999' && l.linkType !== 'GUEST_2999') return false;
-      if (activeTab === 'GUEST_CUSTOM_TIER' && l.linkType !== 'GUEST_CUSTOM_TIER' && l.linkType !== 'GUEST_ANY_TIER') return false;
+      const isAny = Boolean(l.allowAnyTier || l.linkType === 'GUEST_ANY_TIER');
+      if (activeTab === 'VVIP_GUEST') {
+        if (l.linkType !== 'VVIP_GUEST' && l.code !== 'vvip') return false;
+      } else if (activeTab === '__ANY_TIER__') {
+        if (!isAny) return false;
+      } else if (activeTab !== 'ALL') {
+        if (isAny || (l.targetZoneId !== activeTab && l.targetZoneName !== activeTab)) return false;
+      }
+
       if (!searchQuery.trim()) return true;
       const q = searchQuery.toLowerCase();
       return (
@@ -398,7 +492,7 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
               Free Seats & Guest Links Manager
             </h1>
             <p className="text-xs sm:text-sm text-rose-100 max-w-2xl font-medium leading-relaxed">
-              ઇન્ફ્લુએન્સર (₹2,999), સ્પેશિયલ ગેસ્ટ (₹2,999) અને કસ્ટમ સીટ લિંક્સ જનરેટ કરો. કપલ્સ ઝીરો પેમેન્ટથી ડાયરેક્ટ વેલિડ પાસ મેળવી શકે છે.
+              પસંદ કરેલ ઇવેન્ટની દરેક કેટેગરી (Dynamic Tiers) અથવા Any-Tier ગ્લોબલ પસંદગી સાથે કોમ્પ્લિમેન્ટરી ફ્રી પાસ લિંક્સ બનાવો.
             </p>
           </div>
 
@@ -411,25 +505,6 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
               <RefreshCwIcon className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
               <span>રીફ્રેશ</span>
             </button>
-
-            {!isReadOnly && canManageVvip && (
-              <button
-                type="button"
-                onClick={() => {
-                  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://www.ekdujekeliye.in';
-                  const url = `${origin}/free-pass?code=vvip`;
-                  navigator.clipboard.writeText(url);
-                  toast.success('૧૦૦% ફ્રી Special VVIP લિંક કૉપિ થઈ ગઈ છે: /free-pass?code=vvip', {
-                    icon: <CrownIcon className="w-4 h-4 text-amber-600" />
-                  });
-                  setActiveTab('VVIP_GUEST');
-                }}
-                className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-300 hover:from-amber-300 hover:to-amber-200 active:scale-98 text-stone-950 text-xs font-black flex items-center gap-2 shadow-lg transition-all cursor-pointer"
-              >
-                <CrownIcon className="w-4 h-4 text-stone-950 shrink-0" />
-                <span>Special VVIP Link (/vvip)</span>
-              </button>
-            )}
 
             {!isReadOnly && (
               <button
@@ -446,22 +521,34 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
 
       {/* Program Selector & Stats Overview Ribbon */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <span className="text-xs font-extrabold text-slate-500 uppercase tracking-wider">
             ઇવેન્ટ સ્લોટ:
           </span>
           <select
             value={selectedProgramId}
-            onChange={(e) => setSelectedProgramId(e.target.value)}
+            onChange={(e) => handleProgramChange(e.target.value)}
             className="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 outline-none focus:ring-2 focus:ring-rose-500/20"
           >
-            <option value="all">બધી ઇવેન્ટ્સ (All Events)</option>
+            <option value="all">બધી ચાલુ ઇવેન્ટ્સ (Active Events)</option>
             {programs.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name} ({formatToDDMMYYYY(p.date)})
               </option>
             ))}
           </select>
+
+          {selectedProgramId === 'all' && (
+            <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={includeClosedEvents}
+                onChange={(e) => setIncludeClosedEvents(e.target.checked)}
+                className="rounded border-slate-300 text-rose-600 focus:ring-rose-500"
+              />
+              <span>જૂની / બંધ ઇવેન્ટ્સ બતાવો (Closed Events)</span>
+            </label>
+          )}
         </div>
 
         <div className="flex items-center gap-4 text-xs font-bold text-slate-600">
@@ -475,81 +562,47 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
         </div>
       </div>
 
-      {/* 5 Metric Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        {/* Card 0: Special VVIP 50 */}
-        {canManageVvip && (
-          <div className="bg-gradient-to-br from-amber-500/15 via-amber-50 to-white p-4 sm:p-5 rounded-2xl border border-amber-300 shadow-xs space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black uppercase tracking-wider text-amber-900 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-200">
-                Special VVIP
-              </span>
-              <CrownIcon className="w-4 h-4 text-amber-700" />
-            </div>
-            <div className="text-2xl sm:text-3xl font-black text-amber-950 font-mono">
-              {stats.vvipGuestLinks || 0}
-            </div>
-            <p className="text-[11px] text-amber-800 font-medium">
-              ૫૦ બેઠકો સ્પેશિયલ VVIP ક્વોટા
-            </p>
+      {/* Dynamic Category Metric Cards */}
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+        <div className="bg-gradient-to-br from-slate-500/10 via-slate-50 to-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-black uppercase tracking-wider text-slate-700 bg-slate-100 px-2 py-0.5 rounded-full">
+              Active Links
+            </span>
+            <LinkIcon className="w-4 h-4 text-slate-600" />
           </div>
-        )}
-
-        {/* Card 1: Influencer 2999 */}
-        {canManageFreeSeats && (
-          <div className="bg-gradient-to-br from-purple-500/10 via-purple-50 to-white p-4 sm:p-5 rounded-2xl border border-purple-200 shadow-xs space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black uppercase tracking-wider text-purple-700 bg-purple-100 px-2 py-0.5 rounded-full">
-                Influencer Pass
-              </span>
-              <span className="text-xs font-bold text-purple-900">Pure Love Tier</span>
-            </div>
-            <div className="text-2xl sm:text-3xl font-black text-purple-950 font-mono">
-              {stats.influencer2999Links}
-            </div>
-            <p className="text-[11px] text-purple-700 font-medium">
-              ₹2,999 ટિયર ફ્રી ઇન્ફ્લુએન્સર લિંક્સ
-            </p>
+          <div className="text-2xl sm:text-3xl font-black text-slate-900 font-mono">
+            {stats.totalLinks}
           </div>
-        )}
+          <p className="text-[11px] text-slate-600 font-medium">
+            {activeEvent ? activeEvent.name : 'પસંદ કરેલ ઇવેન્ટની લિંક્સ'}
+          </p>
+        </div>
 
-        {/* Card 2: Guest 2999 */}
-        {canManageFreeSeats && (
-          <div className="bg-gradient-to-br from-amber-500/10 via-amber-50 to-white p-4 sm:p-5 rounded-2xl border border-amber-200 shadow-xs space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black uppercase tracking-wider text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">
-                Guest (2999)
+        {(stats.zoneBreakdown || []).map((zStat) => (
+          <div
+            key={zStat.key}
+            className="bg-gradient-to-br from-blue-500/10 via-blue-50/40 to-white p-4 sm:p-5 rounded-2xl border border-blue-200 shadow-xs space-y-2"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-black uppercase tracking-wider text-blue-800 bg-blue-100 px-2 py-0.5 rounded-full truncate">
+                {zStat.label}
               </span>
-              <span className="text-xs font-bold text-amber-900">Pure Love Tier</span>
-            </div>
-            <div className="text-2xl sm:text-3xl font-black text-amber-950 font-mono">
-              {stats.guest2999Links}
-            </div>
-            <p className="text-[11px] text-amber-800 font-medium">
-              ₹2,999 ટિયર ફ્રી ગેસ્ટ લિંક્સ
-            </p>
-          </div>
-        )}
-
-        {/* Card 3: Guest Custom Tier */}
-        {canManageFreeSeats && (
-          <div className="bg-gradient-to-br from-blue-500/10 via-blue-50 to-white p-4 sm:p-5 rounded-2xl border border-blue-200 shadow-xs space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black uppercase tracking-wider text-blue-800 bg-blue-100 px-2 py-0.5 rounded-full">
-                Guest (Any Tier)
-              </span>
-              <span className="text-xs font-bold text-blue-900">Custom Seating</span>
+              {zStat.price !== null && zStat.price > 0 && (
+                <span className="text-xs font-bold text-blue-950 shrink-0">
+                  ₹{Number(zStat.price).toLocaleString('en-IN')}
+                </span>
+              )}
             </div>
             <div className="text-2xl sm:text-3xl font-black text-blue-950 font-mono">
-              {stats.guestCustomLinks}
+              {zStat.linkCount}
             </div>
             <p className="text-[11px] text-blue-700 font-medium">
-              કસ્ટમ ટિકિટ શ્રેણી (₹999+) ગેસ્ટ લિંક્સ
+              Claimed: <strong>{zStat.claimedSeats}</strong> couple passes
             </p>
           </div>
-        )}
+        ))}
 
-        {/* Card 4: Total Claimed Passes */}
         <div className="bg-gradient-to-br from-rose-500/10 via-rose-50 to-white p-4 sm:p-5 rounded-2xl border border-rose-200 shadow-xs space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-black uppercase tracking-wider text-rose-800 bg-rose-100 px-2 py-0.5 rounded-full">
@@ -566,73 +619,26 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
         </div>
       </div>
 
-      {/* Filter Tabs & Search Bar */}
+      {/* Dynamic Filter Tabs & Search Bar */}
       <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
         <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-2xl overflow-x-auto">
-          {canManageFreeSeats && (
+          {dynamicFilterTabs.map((tab) => (
             <button
-              onClick={() => setActiveTab('ALL')}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap ${
-                activeTab === 'ALL'
+              key={tab.key}
+              type="button"
+              onClick={() => setActiveTab(tab.key)}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+                activeTab === tab.key
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              બધી લિંક્સ ({links.length})
-            </button>
-          )}
-          {canManageVvip && (
-            <button
-              onClick={() => setActiveTab('VVIP_GUEST')}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
-                activeTab === 'VVIP_GUEST'
-                  ? 'bg-amber-500 text-stone-950 shadow-xs'
-                  : 'text-amber-800 hover:bg-amber-50'
-              }`}
-            >
-              <span className="inline-flex items-center gap-1">
-                <CrownIcon className="w-3.5 h-3.5 shrink-0" />
-                <span>Special VVIP (50)</span>
-              </span>
-              <span className="px-1.5 py-0.2 rounded-md bg-white/40 text-[10px]">
-                {stats.vvipGuestLinks || 0}
+              <span>{tab.label}</span>
+              <span className="px-1.5 py-0.2 rounded-md bg-slate-200/70 text-[10px]">
+                {tab.count}
               </span>
             </button>
-          )}
-          {canManageFreeSeats && (
-            <>
-              <button
-                onClick={() => setActiveTab('INFLUENCER')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap ${
-                  activeTab === 'INFLUENCER'
-                    ? 'bg-purple-600 text-white shadow-xs'
-                    : 'text-purple-700 hover:bg-purple-50'
-                }`}
-              >
-                ઇન્ફ્લુએન્સર (2999) ({stats.influencer2999Links})
-              </button>
-              <button
-                onClick={() => setActiveTab('GUEST_2999')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap ${
-                  activeTab === 'GUEST_2999'
-                    ? 'bg-amber-600 text-white shadow-xs'
-                    : 'text-amber-800 hover:bg-amber-50'
-                }`}
-              >
-                ગેસ્ટ લિંક (2999) ({stats.guest2999Links})
-              </button>
-              <button
-                onClick={() => setActiveTab('GUEST_CUSTOM_TIER')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap ${
-                  activeTab === 'GUEST_CUSTOM_TIER'
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'text-blue-700 hover:bg-blue-50'
-                }`}
-              >
-                ગેસ્ટ લિંક (Free Tier ₹999 / Custom) ({stats.guestCustomLinks})
-              </button>
-            </>
-          )}
+          ))}
         </div>
 
         <div className="relative min-w-[260px]">
@@ -708,27 +714,15 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
                         {(link.linkType === 'VVIP_GUEST' || link.code === 'vvip') ? (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-950 border border-amber-300">
                             <CrownIcon className="w-3 h-3 shrink-0" />
-                            <span>Special VVIP (50)</span>
-                          </span>
-                        ) : link.linkType === 'INFLUENCER' ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-purple-100 text-purple-800 border border-purple-200">
-                            Influencer (2999)
-                          </span>
-                        ) : link.linkType === 'GUEST_2999' ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-200">
-                            Guest (2999)
+                            <span>Special VVIP</span>
                           </span>
                         ) : (link.allowAnyTier || link.linkType === 'GUEST_ANY_TIER') ? (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-100 text-indigo-900 border border-indigo-200">
-                            Guest (Any Tier Free)
-                          </span>
-                        ) : link.targetPrice === 999 ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-900 border border-emerald-300">
-                            Free Tier (₹999)
+                            Any Tier (Dynamic)
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-100 text-blue-900 border border-blue-200">
-                            Guest (Custom)
+                            {link.targetZoneName || 'Complimentary'}
                           </span>
                         )}
                       </td>
@@ -900,110 +894,6 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
             </div>
 
             <form onSubmit={handleCreateLink} className="space-y-4">
-              {/* Link Type Selector: 3 Options */}
-              <div>
-                <label className="block text-[11px] font-black text-slate-700 uppercase tracking-wider mb-1.5">
-                  ફ્રી લિંક પ્રકાર (Select Link Type) *
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  {/* Option 1: Influencer 2999 */}
-                  {canManageFreeSeats && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setNewLinkType('INFLUENCER');
-                      }}
-                      className={`p-3 rounded-2xl border text-left flex flex-col justify-between gap-1 transition-all cursor-pointer ${
-                        newLinkType === 'INFLUENCER'
-                          ? 'bg-purple-600 text-white border-purple-700 shadow-md ring-2 ring-purple-600/20'
-                          : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
-                      }`}
-                    >
-                      <span className="text-xs font-black">1. Influencer</span>
-                      <span className={`text-[10px] font-bold ${newLinkType === 'INFLUENCER' ? 'text-purple-100' : 'text-purple-700'}`}>
-                        ₹2,999 Tier
-                      </span>
-                      <span className={`text-[9px] ${newLinkType === 'INFLUENCER' ? 'text-purple-200' : 'text-slate-400'}`}>
-                        Pure Love Tier
-                      </span>
-                    </button>
-                  )}
-
-                  {/* Option 2: Guest 2999 */}
-                  {canManageFreeSeats && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setNewLinkType('GUEST_2999');
-                      }}
-                      className={`p-3 rounded-2xl border text-left flex flex-col justify-between gap-1 transition-all cursor-pointer ${
-                        newLinkType === 'GUEST_2999'
-                          ? 'bg-amber-600 text-white border-amber-700 shadow-md ring-2 ring-amber-600/20'
-                          : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
-                      }`}
-                    >
-                      <span className="text-xs font-black">2. Guest Link</span>
-                      <span className={`text-[10px] font-bold ${newLinkType === 'GUEST_2999' ? 'text-amber-100' : 'text-amber-700'}`}>
-                        ₹2,999 Tier
-                      </span>
-                      <span className={`text-[9px] ${newLinkType === 'GUEST_2999' ? 'text-amber-200' : 'text-slate-400'}`}>
-                        Pure Love Tier
-                      </span>
-                    </button>
-                  )}
-
-                  {/* Option 3: Guest Custom Tier */}
-                  {canManageFreeSeats && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setNewLinkType('GUEST_CUSTOM_TIER');
-                      }}
-                      className={`p-3 rounded-2xl border text-left flex flex-col justify-between gap-1 transition-all cursor-pointer ${
-                        newLinkType === 'GUEST_CUSTOM_TIER'
-                          ? 'bg-blue-600 text-white border-blue-700 shadow-md ring-2 ring-blue-600/20'
-                          : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
-                      }`}
-                    >
-                      <span className="text-xs font-black">3. Guest (Any)</span>
-                      <span className={`text-[10px] font-bold ${newLinkType === 'GUEST_CUSTOM_TIER' ? 'text-blue-100' : 'text-blue-700'}`}>
-                        Choose Tier
-                      </span>
-                      <span className={`text-[9px] ${newLinkType === 'GUEST_CUSTOM_TIER' ? 'text-blue-200' : 'text-slate-400'}`}>
-                        999, 1499, 2999, etc.
-                      </span>
-                    </button>
-                  )}
-
-                  {/* Option 4: Special VVIP Guest (50 Seats) */}
-                  {canManageVvip && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setNewLinkType('VVIP_GUEST');
-                        setNewMaxSeats(1);
-                      }}
-                      className={`p-3 rounded-2xl border text-left flex flex-col justify-between gap-1 transition-all cursor-pointer ${
-                        newLinkType === 'VVIP_GUEST'
-                          ? 'bg-amber-600 text-white border-amber-700 shadow-md ring-2 ring-amber-600/20'
-                          : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
-                      }`}
-                    >
-                      <span className="inline-flex items-center gap-1 text-xs font-black">
-                        <CrownIcon className="w-3.5 h-3.5 shrink-0" />
-                        <span>4. Special VVIP</span>
-                      </span>
-                      <span className={`text-[10px] font-bold ${newLinkType === 'VVIP_GUEST' ? 'text-amber-100' : 'text-amber-700'}`}>
-                        50 Quota
-                      </span>
-                      <span className={`text-[9px] ${newLinkType === 'VVIP_GUEST' ? 'text-amber-200' : 'text-slate-400'}`}>
-                        Gate B Special VVIP
-                      </span>
-                    </button>
-                  )}
-                </div>
-              </div>
-
               {/* Event Slot */}
               <div>
                 <label className="block text-[11px] font-black text-slate-700 uppercase tracking-wider mb-1">
@@ -1026,69 +916,85 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
                 </select>
               </div>
 
-              {/* Tier Selection - Conditional on Type */}
-              {newLinkType === 'GUEST_CUSTOM_TIER' ? (
+              {/* Dynamic Tier Mode Selector */}
+              <div className="space-y-2">
+                <label className="block text-[11px] font-black text-slate-700 uppercase tracking-wider">
+                  ટિકિટ શ્રેણી / ગ્લોબલ પસંદગી (Tier Selection Mode) *
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewAllowAnyTier(false);
+                      setNewLinkType('GUEST_CUSTOM_TIER');
+                    }}
+                    className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
+                      !newAllowAnyTier
+                        ? 'bg-blue-600 text-white border-blue-700 shadow-md ring-2 ring-blue-600/20'
+                        : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+                    }`}
+                  >
+                    <span className="text-xs font-black block">1. Specific Event Tier</span>
+                    <span className={`text-[10px] ${!newAllowAnyTier ? 'text-blue-100' : 'text-slate-500'}`}>
+                      ઇવેન્ટની એક ચોક્કસ શ્રેણી ફિક્સ કરો
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewAllowAnyTier(true);
+                      setNewLinkType('GUEST_ANY_TIER');
+                    }}
+                    className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
+                      newAllowAnyTier
+                        ? 'bg-indigo-600 text-white border-indigo-700 shadow-md ring-2 ring-indigo-600/20'
+                        : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+                    }`}
+                  >
+                    <span className="text-xs font-black block">2. Any Tier (Global Dynamic)</span>
+                    <span className={`text-[10px] ${newAllowAnyTier ? 'text-indigo-100' : 'text-slate-500'}`}>
+                      ગેસ્ટ ફોર્મ પર લાઈવ શ્રેણી જાતે પસંદ કરશે
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Dynamic Tier Picker from selected Event */}
+              {!newAllowAnyTier ? (
                 <div className="p-3.5 bg-blue-50/70 border border-blue-200 rounded-2xl space-y-2">
                   <label className="block text-[11px] font-black text-blue-950 uppercase tracking-wider">
-                    પસંદ કરો બેઠક શ્રેણી (Select Any Ticket Tier) *
+                    બેઠક શ્રેણી પસંદ કરો (Dynamic Event Tiers) *
                   </label>
-                  <select
-                    value={newTargetZoneId}
-                    onChange={(e) => setNewTargetZoneId(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-white border border-blue-300 rounded-xl text-xs font-bold text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-                  >
-                    <option value="">-- ડિફોલ્ટ બેઠક શ્રેણી પસંદ કરો --</option>
-                    {(() => {
-                      const rawZones = currentEventForModal?.zones || (currentEventForModal as any)?.seatingZones || [];
-                      const isMega = currentEventForModal?.isMegaEvent || currentEventForModal?.id === 'prog-25oct-mega-seminar-2026';
-                      const zoneOptions = rawZones.length > 0
-                        ? rawZones
-                        : (isMega
-                            ? [
-                                { id: 'zone-heartbeat', name: 'Heartbeat', price: 999, gate: 'Gate C / Gate D' },
-                                { id: 'zone-warm-hug', name: 'Warm Hug', price: 1499, gate: 'Gate C / Gate D' },
-                                { id: 'zone-pure-love', name: 'Pure Love', price: 2999, gate: 'Gate C1 - C2' },
-                                { id: 'zone-beloved', name: 'Beloved', price: 3499, gate: 'Gate C1 - C2' },
-                                { id: 'zone-forever-love', name: 'Forever Love', price: 4999, gate: 'Gate C1 - C2' }
-                              ]
-                            : []);
-                      return zoneOptions.map((z: any) => (
-                        <option key={z.id} value={z.id}>
-                          {z.name} — ₹{Number(z.price || 0).toLocaleString('en-IN')}{z.gate ? ` (ગેટ: ${z.gate})` : ''}
-                        </option>
-                      ));
-                    })()}
-                  </select>
-                  <p className="text-[10px] text-blue-800">
-                    આ લિંક પર રજીસ્ટર થનાર તમામ ગેસ્ટ્સને આપમેળે આ પસંદ કરેલ શ્રેણીનો ફ્રી પાસ ફાળવવામાં આવશે.
-                  </p>
+                  {(() => {
+                    const zoneOptions = getEventZonesList(currentEventForModal);
+                    if (zoneOptions.length === 0) {
+                      return (
+                        <p className="text-xs font-bold text-slate-600">
+                          આ ઇવેન્ટ માટે જનરલ કોમ્પ્લિમેન્ટરી પાસ (₹{Number(currentEventForModal?.price || 0).toLocaleString('en-IN')}) લાગુ પડશે.
+                        </p>
+                      );
+                    }
+                    return (
+                      <select
+                        value={newTargetZoneId}
+                        onChange={(e) => setNewTargetZoneId(e.target.value)}
+                        className="w-full px-3.5 py-2.5 bg-white border border-blue-300 rounded-xl text-xs font-bold text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                      >
+                        {zoneOptions.map((z) => (
+                          <option key={z.id} value={z.id}>
+                            {z.name} — ₹{Number(z.price || 0).toLocaleString('en-IN')}{z.gate ? ` (ગેટ: ${z.gate})` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    );
+                  })()}
                 </div>
-              ) : (() => {
-                const rawZones = currentEventForModal?.zones || (currentEventForModal as any)?.seatingZones || [];
-                const isMegaModal = Boolean(currentEventForModal?.isMegaEvent || currentEventForModal?.id === 'prog-25oct-mega-seminar-2026');
-                const infZone = rawZones.find((z: any) => z.id?.includes('pure-love') || z.price === 2999 || z.price === 3000) || rawZones[0];
-                const infLabel = infZone
-                  ? `${infZone.name} — ₹${Number(infZone.price || 0).toLocaleString('en-IN')}${infZone.gate ? ` (ગેટ: ${infZone.gate})` : ''}`
-                  : (isMegaModal
-                      ? 'Pure Love — ₹2,999 (ગેટ: Gate C1 - C2)'
-                      : `Complimentary Pass — ₹${Number(currentEventForModal?.price ?? 0).toLocaleString('en-IN')}`);
-                const fixedPrice = Number(infZone?.price ?? (isMegaModal ? 2999 : (currentEventForModal?.price ?? 0))).toLocaleString('en-IN');
-                return (
-                <div className="p-3 bg-purple-50 border border-purple-200 rounded-2xl flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-purple-900 block">
-                      નિયત બેઠક શ્રેણી (Locked Tier)
-                    </span>
-                    <span className="text-xs font-extrabold text-purple-950">
-                      {infLabel}
-                    </span>
-                  </div>
-                  <span className="text-[10px] font-black uppercase text-purple-700 bg-purple-200 px-2 py-0.5 rounded-full">
-                    Fixed ₹{fixedPrice}
-                  </span>
+              ) : (
+                <div className="p-3 bg-indigo-50 border border-indigo-200 rounded-2xl text-[11px] font-bold text-indigo-900">
+                  આ લિંક પર કપલ રજીસ્ટ્રેશન વખતે ઇવેન્ટની તમામ ઉપલબ્ધ કેટેગરીઝમાંથી કોઈપણ એક જાતે પસંદ કરી શકશે.
                 </div>
-                );
-              })()}
+              )}
 
               {/* Link Name / Person */}
               <div>
@@ -1251,121 +1157,87 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
                 />
               </div>
 
-              {/* Link Type Selector */}
+              {/* Edit Mode: Specific vs Any-Tier + Dynamic Zone Picker */}
               <div>
                 <label className="block text-[11px] font-black text-slate-700 uppercase tracking-wider mb-1.5">
-                  ફ્રી લિંક પ્રકાર (Link Type)
+                  ટિકિટ શ્રેણી / ગ્લોબલ પસંદગી (Tier Mode)
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={() => setEditLinkType('INFLUENCER')}
-                    className={`p-2.5 rounded-xl border text-left flex flex-col justify-between gap-0.5 transition-all cursor-pointer ${
-                      editLinkType === 'INFLUENCER'
-                        ? 'bg-purple-600 text-white border-purple-700 shadow-sm ring-2 ring-purple-600/20'
-                        : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
-                    }`}
-                  >
-                    <span className="text-xs font-black">Influencer</span>
-                    <span className={`text-[10px] font-bold ${editLinkType === 'INFLUENCER' ? 'text-purple-100' : 'text-purple-700'}`}>
-                      ₹2,999 Tier
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setEditLinkType('GUEST_2999')}
-                    className={`p-2.5 rounded-xl border text-left flex flex-col justify-between gap-0.5 transition-all cursor-pointer ${
-                      editLinkType === 'GUEST_2999'
-                        ? 'bg-amber-600 text-white border-amber-700 shadow-sm ring-2 ring-amber-600/20'
-                        : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
-                    }`}
-                  >
-                    <span className="text-xs font-black">Guest (2999)</span>
-                    <span className={`text-[10px] font-bold ${editLinkType === 'GUEST_2999' ? 'text-amber-100' : 'text-amber-800'}`}>
-                      Pure Love
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setEditLinkType('GUEST_CUSTOM_TIER')}
-                    className={`p-2.5 rounded-xl border text-left flex flex-col justify-between gap-0.5 transition-all cursor-pointer ${
-                      editLinkType === 'GUEST_CUSTOM_TIER'
+                    onClick={() => {
+                      setEditAllowAnyTier(false);
+                      setEditLinkType(editLinkType === 'VVIP_GUEST' ? 'VVIP_GUEST' : 'GUEST_CUSTOM_TIER');
+                    }}
+                    className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                      !editAllowAnyTier
                         ? 'bg-blue-600 text-white border-blue-700 shadow-sm ring-2 ring-blue-600/20'
                         : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
                     }`}
                   >
-                    <span className="text-xs font-black">Custom Tier</span>
-                    <span className={`text-[10px] font-bold ${editLinkType === 'GUEST_CUSTOM_TIER' ? 'text-blue-100' : 'text-blue-700'}`}>
-                      Any Tier
+                    <span className="text-xs font-black block">Specific Event Tier</span>
+                    <span className={`text-[10px] ${!editAllowAnyTier ? 'text-blue-100' : 'text-slate-500'}`}>
+                      ચોક્કસ શ્રેણી ફિક્સ કરો
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditAllowAnyTier(true);
+                      setEditLinkType('GUEST_ANY_TIER');
+                    }}
+                    className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                      editAllowAnyTier
+                        ? 'bg-indigo-600 text-white border-indigo-700 shadow-sm ring-2 ring-indigo-600/20'
+                        : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+                    }`}
+                  >
+                    <span className="text-xs font-black block">Any Tier (Dynamic)</span>
+                    <span className={`text-[10px] ${editAllowAnyTier ? 'text-indigo-100' : 'text-slate-500'}`}>
+                      ગેસ્ટ લાઈવ શ્રેણી પસંદ કરશે
                     </span>
                   </button>
                 </div>
               </div>
 
               {/* Seating Tier Selection (bound to editingLink's own event) */}
-              {editLinkType === 'GUEST_CUSTOM_TIER' ? (
+              {!editAllowAnyTier ? (
                 <div className="p-3.5 bg-blue-50/70 border border-blue-200 rounded-2xl space-y-1.5">
                   <label className="block text-[11px] font-black text-blue-950 uppercase tracking-wider">
                     પસંદ કરો બેઠક શ્રેણી (Ticket Tier) *
                   </label>
-                  <select
-                    value={editTargetZoneId}
-                    onChange={(e) => setEditTargetZoneId(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-white border border-blue-300 rounded-xl text-xs font-bold text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-                  >
-                    <option value="">-- બેઠક શ્રેણી પસંદ કરો --</option>
-                    {(() => {
-                      const editEvt = editEventForModal || currentEventForModal;
-                      const rawZones = editEvt?.zones || (editEvt as any)?.seatingZones || [];
-                      const isMega = editEvt?.isMegaEvent || editEvt?.id === 'prog-25oct-mega-seminar-2026';
-                      const zoneOptions = rawZones.length > 0
-                        ? rawZones
-                        : (isMega
-                            ? [
-                                { id: 'zone-heartbeat', name: 'Heartbeat', price: 999, gate: 'Gate C / Gate D' },
-                                { id: 'zone-warm-hug', name: 'Warm Hug', price: 1499, gate: 'Gate C / Gate D' },
-                                { id: 'zone-pure-love', name: 'Pure Love', price: 2999, gate: 'Gate C1 - C2' },
-                                { id: 'zone-beloved', name: 'Beloved', price: 3499, gate: 'Gate C1 - C2' },
-                                { id: 'zone-forever-love', name: 'Forever Love', price: 4999, gate: 'Gate C1 - C2' }
-                              ]
-                            : []);
-                      return zoneOptions.map((z: any) => (
-                        <option key={z.id} value={z.id}>
-                          {z.name} — ₹{Number(z.price || 0).toLocaleString('en-IN')}{z.gate ? ` (ગેટ: ${z.gate})` : ''}
-                        </option>
-                      ));
-                    })()}
-                  </select>
+                  {(() => {
+                    const editEvt = editEventForModal || currentEventForModal;
+                    const zoneOptions = getEventZonesList(editEvt);
+                    if (zoneOptions.length === 0) {
+                      return (
+                        <p className="text-xs font-bold text-slate-600">
+                          જનરલ કોમ્પ્લિમેન્ટરી પાસ (₹{Number(editEvt?.price || 0).toLocaleString('en-IN')})
+                        </p>
+                      );
+                    }
+                    return (
+                      <select
+                        value={editTargetZoneId}
+                        onChange={(e) => setEditTargetZoneId(e.target.value)}
+                        className="w-full px-3.5 py-2.5 bg-white border border-blue-300 rounded-xl text-xs font-bold text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                      >
+                        <option value="">-- બેઠક શ્રેણી પસંદ કરો --</option>
+                        {zoneOptions.map((z) => (
+                          <option key={z.id} value={z.id}>
+                            {z.name} — ₹{Number(z.price || 0).toLocaleString('en-IN')}{z.gate ? ` (ગેટ: ${z.gate})` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    );
+                  })()}
                 </div>
-              ) : (() => {
-                const editEvt = editEventForModal || currentEventForModal;
-                const rawZones = editEvt?.zones || (editEvt as any)?.seatingZones || [];
-                const isMegaModal = Boolean(editEvt?.isMegaEvent || editEvt?.id === 'prog-25oct-mega-seminar-2026');
-                const infZone = rawZones.find((z: any) => z.id?.includes('pure-love') || z.price === 2999 || z.price === 3000) || rawZones[0];
-                const infLabel = infZone
-                  ? `${infZone.name} — ₹${Number(infZone.price || 0).toLocaleString('en-IN')}${infZone.gate ? ` (ગેટ: ${infZone.gate})` : ''}`
-                  : (isMegaModal
-                      ? 'Pure Love — ₹2,999 (ગેટ: Gate C1 - C2)'
-                      : `Complimentary Pass — ₹${Number(editEvt?.price ?? 0).toLocaleString('en-IN')}`);
-                const fixedPrice = Number(infZone?.price ?? (isMegaModal ? 2999 : (editEvt?.price ?? 0))).toLocaleString('en-IN');
-                return (
-                <div className="p-3 bg-purple-50 border border-purple-200 rounded-2xl flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-purple-900 block">
-                      નિયત બેઠક શ્રેણી (Locked Tier)
-                    </span>
-                    <span className="text-xs font-extrabold text-purple-950">
-                      {infLabel}
-                    </span>
-                  </div>
-                  <span className="text-[10px] font-black uppercase text-purple-700 bg-purple-200 px-2 py-0.5 rounded-full">
-                    Fixed ₹{fixedPrice}
-                  </span>
+              ) : (
+                <div className="p-3 bg-indigo-50 border border-indigo-200 rounded-2xl text-[11px] font-bold text-indigo-900">
+                  આ લિંક પર કપલ રજીસ્ટ્રેશન વખતે ઇવેન્ટની તમામ ઉપલબ્ધ કેટેગરીઝમાંથી કોઈપણ એક જાતે પસંદ કરી શકશે.
                 </div>
-                );
-              })()}
+              )}
 
               {/* Max Seats & Status */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

@@ -23,6 +23,7 @@ import { formatToDDMMYYYY } from '@/utils/dateFormat';
 import { API_BASE_URL } from '@/config';
 import { compressImage } from '../event-registration/utils/imageCompression';
 import { SharedCoupleFormFields } from '@/components/forms/SharedCoupleFormFields';
+import { DynamicTierSelector } from '@/components/forms/DynamicTierSelector';
 
 function FreePassContent() {
   const searchParams = useSearchParams();
@@ -495,84 +496,13 @@ function FreePassContent() {
                 <form onSubmit={handleSubmit} className="space-y-5">
                   {/* Dynamic Tier Selection for Any-Tier Complimentary Pass */}
                   {linkInfo.allowAnyTier && linkInfo.availableZones && linkInfo.availableZones.length > 0 && (
-                    <div className="space-y-3 p-4 sm:p-5 bg-gradient-to-br from-amber-50/80 via-white to-purple-50/80 rounded-2xl border-2 border-amber-300 shadow-sm">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <SparklesIcon className="w-4 h-4 text-amber-600" />
-                          <h4 className="text-xs font-black text-stone-900 uppercase tracking-wider">
-                            પસંદગીની બેઠક શ્રેણી પસંદ કરો (Select Pass Tier) *
-                          </h4>
-                        </div>
-                        <span className="text-[10px] font-black text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-300">
-                          100% Free
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-stone-600 font-medium">
-                        આ સ્પેશિયલ પાસ લિંક પર તમે કોઈપણ ટાયર સંપૂર્ણપણે નિઃશુલ્ક (₹0 Free) પસંદ કરી શકો છો:
-                      </p>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                        {linkInfo.availableZones.map((z) => {
-                          const isSelected = selectedZoneId === z.id;
-                          const isSoldOut = Boolean(z.isSoldOut);
-                          return (
-                            <div
-                              key={z.id}
-                              onClick={() => {
-                                if (isSoldOut) {
-                                  toast.error(`"${z.name}" ઝોન સંપૂર્ણ ભરાઈ ગયેલ છે (Housefull).`);
-                                  return;
-                                }
-                                setSelectedZoneId(z.id);
-                              }}
-                              className={`p-3 rounded-xl border-2 transition-all flex items-center justify-between gap-2.5 ${
-                                isSoldOut
-                                  ? 'bg-stone-100 border-stone-200 opacity-60 cursor-not-allowed'
-                                  : isSelected
-                                  ? 'bg-amber-500/10 border-amber-500 ring-2 ring-amber-500/20 shadow-sm cursor-pointer'
-                                  : 'bg-white border-stone-200 hover:border-stone-300 cursor-pointer'
-                              }`}
-                            >
-                              <div className="space-y-0.5 min-w-0">
-                                <div className="flex items-center gap-1.5">
-                                  <div className={`w-3.5 h-3.5 rounded-full border-2 shrink-0 flex items-center justify-center ${
-                                    isSoldOut
-                                      ? 'border-stone-300 bg-stone-200'
-                                      : isSelected ? 'border-amber-600 bg-amber-600' : 'border-stone-400'
-                                  }`}>
-                                    {!isSoldOut && isSelected && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
-                                  </div>
-                                  <span className={`text-xs font-black truncate ${isSoldOut ? 'text-stone-400 line-through' : 'text-stone-900'}`}>
-                                    {z.name}
-                                  </span>
-                                </div>
-                                <div className="flex items-center gap-2 text-[10px] font-bold text-stone-500 pl-5">
-                                  {z.gate && <span>ગેટ: {z.gate}</span>}
-                                  {isSoldOut && <span className="text-rose-600 font-black">Housefull (પૂર્ણ)</span>}
-                                </div>
-                              </div>
-
-                              <div className="text-right shrink-0">
-                                {isSoldOut ? (
-                                  <span className="text-[10px] font-black text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
-                                    FULL
-                                  </span>
-                                ) : (
-                                  <>
-                                    <span className="text-[10px] line-through text-stone-400 block font-bold">
-                                      ₹{z.price}
-                                    </span>
-                                    <span className="text-xs font-black text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
-                                      ₹0 FREE
-                                    </span>
-                                  </>
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
+                    <DynamicTierSelector
+                      zones={linkInfo.availableZones}
+                      selectedZoneId={selectedZoneId}
+                      onSelect={setSelectedZoneId}
+                      badgeText="100% Free"
+                      passPriceBadge="₹0 FREE"
+                    />
                   )}
 
                   <SharedCoupleFormFields
@@ -625,7 +555,7 @@ function FreePassContent() {
 
       {/* Footer */}
       <footer className="relative z-10 w-full py-6 text-center text-[11px] text-stone-400 font-medium border-t border-stone-200/50">
-        Ek Duje Ke Liye Couple Seminar • Official VIP &amp; Influencer Complimentary Desk
+        Ek Duje Ke Liye Couple Seminar • Official Complimentary Pass Desk
       </footer>
     </div>
   );

@@ -4,6 +4,7 @@ import React, { FormEvent } from 'react';
 import { SparklesIcon, XIcon } from '@/components/Icons';
 import { VipCategory, VipLinkItem, VIP_TIER_PRESETS } from '../types';
 import { formatToDDMMYYYY } from '@/utils/dateFormat';
+import { getEventZonesList } from '@/utils/eventTiers';
 
 interface VipLinkModalProps {
   isOpen: boolean;
@@ -21,6 +22,8 @@ interface VipLinkModalProps {
   setLinkInviterPhone: (val: string) => void;
   linkTargetZoneId: string;
   setLinkTargetZoneId: (val: string) => void;
+  linkAllowAnyTier: boolean;
+  setLinkAllowAnyTier: (val: boolean) => void;
   linkCode: string;
   setLinkCode: (val: string) => void;
   linkProgramId: string;
@@ -52,6 +55,8 @@ export function VipLinkModal({
   setLinkInviterPhone,
   linkTargetZoneId,
   setLinkTargetZoneId,
+  linkAllowAnyTier,
+  setLinkAllowAnyTier,
   linkCode,
   setLinkCode,
   linkProgramId,
@@ -216,6 +221,7 @@ export function VipLinkModal({
               onChange={(e) => {
                 setLinkProgramId(e.target.value);
                 setLinkTargetZoneId('');
+                setLinkAllowAnyTier(false);
               }}
               className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 focus:bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl text-xs text-slate-900 font-medium outline-none transition-all"
             >
@@ -228,36 +234,52 @@ export function VipLinkModal({
             </select>
           </div>
 
-          {/* Tier / Zone Selector if event has zones */}
+          {/* Dynamic Tier / Zone or Global Any-Tier Selector */}
           {(() => {
             const selectedProg = programs.find((p) => p.id === linkProgramId);
-            const zones = selectedProg?.zones || (selectedProg as any)?.seatingZones || [];
+            const zones = getEventZonesList(selectedProg);
             if (!zones || zones.length === 0) return null;
+
+            const selectValue = linkAllowAnyTier ? '__ANY_TIER__' : linkTargetZoneId;
 
             return (
               <div className="p-3 bg-amber-50/70 border border-amber-200/80 rounded-2xl space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="block text-[10px] font-black text-amber-950 uppercase tracking-wider">
-                    Designated Ticket Tier / Seating Zone *
+                    Ticket Tier / Global Selection *
                   </label>
                   <span className="text-[9px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">
-                    Multi-Tier Event
+                    Dynamic ({zones.length} Tiers)
                   </span>
                 </div>
                 <select
-                  value={linkTargetZoneId}
-                  onChange={(e) => setLinkTargetZoneId(e.target.value)}
+                  value={selectValue}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === '__ANY_TIER__') {
+                      setLinkAllowAnyTier(true);
+                      setLinkTargetZoneId('');
+                    } else {
+                      setLinkAllowAnyTier(false);
+                      setLinkTargetZoneId(val);
+                    }
+                  }}
                   className="w-full px-3.5 py-2.5 bg-white border border-amber-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl text-xs text-slate-900 font-bold outline-none transition-all"
                 >
-                  <option value="">-- General VIP (No Tier Assigned) --</option>
-                  {zones.map((z: any) => (
+                  <option value="">-- General VIP (No Specific Tier) --</option>
+                  <option value="__ANY_TIER__">
+                    ★ Any Event Tier (VIP Guest chooses dynamically)
+                  </option>
+                  {zones.map((z) => (
                     <option key={z.id} value={z.id}>
-                      {z.name} (₹{z.price}) — Gate: {z.gate || 'Main'} {z.badge ? `[${z.badge}]` : ''}
+                      {z.name} (₹{Number(z.price || 0).toLocaleString('en-IN')}){z.gate ? ` — Gate: ${z.gate}` : ''}{z.badge ? ` [${z.badge}]` : ''}
                     </option>
                   ))}
                 </select>
                 <p className="text-[10px] text-amber-800 leading-relaxed">
-                  Guests registering with this link will automatically be allocated to this tier and will receive its designated gate and kit.
+                  {linkAllowAnyTier
+                    ? 'Guests opening this link will dynamically see all open categories configured on this event and select one.'
+                    : 'Guests registering with this link will automatically be allocated to this tier and its gate/kit.'}
                 </p>
               </div>
             );

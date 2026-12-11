@@ -16,6 +16,8 @@ export interface VipLinkItem {
   inviterPhone?: string;
   targetZoneId?: string | null;
   targetZoneName?: string;
+  allowAnyTier?: boolean;
+  allowedTiers?: string[];
   zonePrice?: number | null;
   zoneGate?: string;
   programId?: string;

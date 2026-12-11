@@ -11,6 +11,7 @@ import { useRegistrations } from './hooks/useRegistrations';
 import { useRegistrationSelection } from './hooks/useRegistrationSelection';
 import { ViewModeSwitcher } from './components/ViewModeSwitcher';
 import { RegistrationsFilterBar } from './components/RegistrationsFilterBar';
+import { buildDynamicTierOptions } from '../../../utils/eventTiers';
 import { BulkTransferBar } from './components/BulkTransferBar';
 import { RegistrationsTable } from './components/RegistrationsTable';
 import { RegistrationsCardsList } from './components/RegistrationsCardsList';
@@ -185,36 +186,10 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
 
   // Dynamically compute available Ticket Tier / Zone options based on active event
   const selectedEvent = programs.find((p) => p.id === selectedProgramId || p.slug === selectedProgramId);
-  const tierOptions = React.useMemo(() => {
-    const options: Array<{ value: string; label: string; badge?: string }> = [
-      { value: 'all', label: 'All Tiers / Zones', badge: 'ALL' }
-    ];
-
-    if (selectedEvent?.zones && selectedEvent.zones.length > 0) {
-      selectedEvent.zones.forEach((z) => {
-        options.push({
-          value: z.name || z.id,
-          label: z.name,
-          badge: z.badge || (z.price ? `₹${z.price}` : undefined)
-        });
-      });
-    } else {
-      options.push({ value: 'General', label: 'General / Standard', badge: 'STD' });
-    }
-
-    // Also include any zoneName found in current submissions that isn't in options yet
-    submissions.forEach((s) => {
-      if (s.zoneName && !options.some((o) => o.value.toLowerCase() === s.zoneName!.toLowerCase())) {
-        options.push({
-          value: s.zoneName,
-          label: s.zoneName,
-          badge: s.zonePrice ? `₹${s.zonePrice}` : undefined
-        });
-      }
-    });
-
-    return options;
-  }, [selectedEvent, submissions]);
+  const tierOptions = React.useMemo(
+    () => buildDynamicTierOptions(selectedEvent, submissions),
+    [selectedEvent, submissions]
+  );
 
   // Overview metrics state for the 5 interactive control cards
   const [overviewStats, setOverviewStats] = React.useState<{

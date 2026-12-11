@@ -17,6 +17,14 @@ import { eventService } from '../events/event.service.js';
 import { env } from '../../config/env.js';
 import { formatToDDMMYYYY } from '../../utils/dateFormat.js';
 import { warmRegistrationMediaCache, invalidateRegistrationMediaCache } from '../media/media.controller.js';
+import {
+  cleanZoneDisplayName,
+  computeEventZonesAvailability,
+  findEventZone,
+  getEventCandidateZones,
+  getZoneLiveBookedCount,
+  isEventClosedForRegistration
+} from '../events/eventZone.helper.js';
 
 function userHasFeature(user, key) {
   if (!user) return false;
@@ -67,8 +75,9 @@ export const getAdminFreeSeatLinks = async (req, res) => {
   try {
     const canViewFreeSeats = userHasFeature(req.user, 'free_seats');
     const canViewVvip = userHasFeature(req.user, 'vvip_guests');
-    const { programId } = req.query;
+    const { programId, includeClosed } = req.query;
     const query = programId && programId !== 'all' ? { programId } : {};
+    const shouldIncludeClosed = includeClosed === 'true' || Boolean(programId && programId !== 'all');
 
     const allowedIds = await getAuthorizedEventIdentifiers(req.user);
     if (allowedIds !== null) {
@@ -76,7 +85,13 @@ export const getAdminFreeSeatLinks = async (req, res) => {
         return res.json({
           success: true,
           links: [],
-          stats: { totalLinks: 0, vvipGuestLinks: 0, influencer2999Links: 0, guest2999Links: 0, guestCustomLinks: 0, totalClaimedSeats: 0 }
+          stats: {
+            totalLinks: 0,
+            anyTierLinks: 0,
+            customTierLinks: 0,
+            totalClaimedSeats: 0,
+            zoneBreakdown: []
+          }
         });
       }
       if (!programId || programId === 'all') {
@@ -86,23 +101,38 @@ export const getAdminFreeSeatLinks = async (req, res) => {
 
     let links = await FreeSeatLink.find(query).sort({ createdAt: -1 }).lean();
 
-    // Also merge from Oct25 database if configured to ensure full visibility
-    try {
-      const octDb = getOct25Database();
-      if (octDb && octDb.FreeSeatLink) {
-        const octLinks = await octDb.FreeSeatLink.find(query).sort({ createdAt: -1 }).lean();
-        if (octLinks && octLinks.length > 0) {
-          const existingCodes = new Set(links.map(l => (l.code || '').toLowerCase()));
-          for (const ol of octLinks) {
-            const c = (ol.code || '').toLowerCase();
-            if (!existingCodes.has(c)) {
-              links.push(ol);
-              existingCodes.add(c);
+    // Merge Oct25 database only when explicitly requesting closed/historical events or a specific closed event
+    if (shouldIncludeClosed) {
+      try {
+        const octDb = getOct25Database();
+        if (octDb && octDb.FreeSeatLink) {
+          const octLinks = await octDb.FreeSeatLink.find(query).sort({ createdAt: -1 }).lean();
+          if (octLinks && octLinks.length > 0) {
+            const existingCodes = new Set(links.map((l) => (l.code || '').toLowerCase()));
+            for (const ol of octLinks) {
+              const c = (ol.code || '').toLowerCase();
+              if (!existingCodes.has(c)) {
+                links.push(ol);
+                existingCodes.add(c);
+              }
             }
           }
         }
-      }
-    } catch (e) {}
+      } catch (e) {}
+    } else {
+      const closedEvents = await Event.find({
+        $or: [
+          { status: { $in: ['completed', 'archived', 'registration_closed'] } },
+          { isRegistrationOpen: false },
+          { isInquiryClosed: true },
+          { isMegaEvent: true }
+        ]
+      }).select('id slug date').lean();
+      const closedEventIds = new Set(
+        closedEvents.flatMap((e) => [e.id, e.slug, e.date].filter(Boolean))
+      );
+      links = links.filter((l) => !closedEventIds.has(String(l.programId || '')));
+    }
 
     if (allowedIds !== null) {
       links = links.filter((l) => allowedIds.has(String(l.programId || '')));
@@ -110,14 +140,13 @@ export const getAdminFreeSeatLinks = async (req, res) => {
 
     links = links.filter((l) => (isVvipLinkRecord(l) ? canViewVvip : canViewFreeSeats));
 
-    // Enrich each link with real-time registered couples count from its own event database
+    // Enrich each link with real-time registered couples count strictly scoped to Free Seat records
     const enrichedLinks = await Promise.all(links.map(async (link) => {
       const { Registration: TargetReg } = resolveModelsForEvent(link.programId);
       const countFilter = {
         $or: [
           { freeSeatLinkCode: link.code },
-          { freeSeatLinkId: link._id },
-          { vipLinkCode: link.code }
+          { freeSeatLinkId: link._id }
         ],
         isDeleted: { $ne: true }
       };
@@ -141,23 +170,36 @@ export const getAdminFreeSeatLinks = async (req, res) => {
     }));
 
     const totalLinks = enrichedLinks.length;
-    const vvipItem = enrichedLinks.find(l => l.linkType === 'VVIP_GUEST' || l.code === 'vvip');
-    const vvipGuestLinks = vvipItem ? (vvipItem.maxSeats || 50) : enrichedLinks.filter(l => l.linkType === 'VVIP_GUEST').length;
-    const influencer2999Links = enrichedLinks.filter(l => l.linkType === 'INFLUENCER').length;
-    const guest2999Links = enrichedLinks.filter(l => l.linkType === 'GUEST_2999').length;
-    const guestCustomLinks = enrichedLinks.filter(l => l.linkType === 'GUEST_CUSTOM_TIER' || l.linkType === 'GUEST_ANY_TIER').length;
+    const anyTierLinks = enrichedLinks.filter((l) => Boolean(l.allowAnyTier || l.linkType === 'GUEST_ANY_TIER')).length;
+    const customTierLinks = totalLinks - anyTierLinks;
     const totalClaimedSeats = enrichedLinks.reduce((sum, l) => sum + (l.usedSeats || 0), 0);
+
+    const zoneStatMap = new Map();
+    for (const l of enrichedLinks) {
+      const isAny = Boolean(l.allowAnyTier || l.linkType === 'GUEST_ANY_TIER');
+      const key = isAny ? '__ANY_TIER__' : String(l.targetZoneId || l.targetZoneName || 'general');
+      const prev = zoneStatMap.get(key) || {
+        key,
+        zoneId: isAny ? 'any' : (l.targetZoneId || null),
+        label: isAny ? 'Any Tier (Guest Selects)' : cleanZoneDisplayName(l.targetZoneName || 'General Pass'),
+        price: isAny ? null : Number(l.targetPrice || 0),
+        linkCount: 0,
+        claimedSeats: 0
+      };
+      prev.linkCount += 1;
+      prev.claimedSeats += Number(l.usedSeats || 0);
+      zoneStatMap.set(key, prev);
+    }
 
     return res.json({
       success: true,
       links: enrichedLinks,
       stats: {
         totalLinks,
-        vvipGuestLinks,
-        influencer2999Links,
-        guest2999Links,
-        guestCustomLinks,
-        totalClaimedSeats
+        anyTierLinks,
+        customTierLinks,
+        totalClaimedSeats,
+        zoneBreakdown: Array.from(zoneStatMap.values())
       }
     });
   } catch (err) {
@@ -176,8 +218,10 @@ export const createFreeSeatLink = async (req, res) => {
       name,
       code,
       programId,
-      linkType = 'GUEST_2999',
+      linkType = 'GUEST_CUSTOM_TIER',
       targetZoneId,
+      allowAnyTier = false,
+      allowedTiers = [],
       maxSeats = 0,
       notes = ''
     } = req.body;
@@ -213,57 +257,53 @@ export const createFreeSeatLink = async (req, res) => {
     }
 
     const category = linkType === 'VVIP_GUEST' ? 'VVIP' : (linkType === 'INFLUENCER' ? 'INFLUENCER' : 'GUEST');
+    const isAnyTier = Boolean(allowAnyTier || linkType === 'GUEST_ANY_TIER');
+    const effectiveLinkType = isAnyTier ? 'GUEST_ANY_TIER' : linkType;
 
     // Resolve Zone & Tier Pricing dynamically from selected Event
+    const eventZones = getEventCandidateZones(event);
     let selectedZone = null;
-    const isOct25Mega = isMegaEventRecord(event);
-    const eventZones = [
-      ...(Array.isArray(event.zones) ? event.zones : []),
-      ...(Array.isArray(event.seatingZones) ? event.seatingZones : [])
-    ];
 
-    if (linkType === 'VVIP_GUEST') {
-      selectedZone = eventZones.find(z => z.id === 'zone-vvip-guest' || (z.id && z.id.includes('vvip')));
-      if (!selectedZone) {
-        selectedZone = {
+    if (isAnyTier) {
+      selectedZone = eventZones[0] || {
+        id: 'zone-any-tier',
+        name: 'Any Event Tier',
+        price: Number(event.price || 0),
+        gate: ''
+      };
+    } else if (targetZoneId && eventZones.length > 0) {
+      selectedZone = findEventZone({ zones: eventZones }, targetZoneId);
+    }
+
+    if (!selectedZone && !isAnyTier) {
+      if (linkType === 'VVIP_GUEST') {
+        selectedZone = eventZones.find((z) => z.id === 'zone-vvip-guest' || String(z.id).includes('vvip')) || {
           id: 'zone-vvip-guest',
-          name: 'Special VVIP Guest (સ્પેશિયલ VVIP ગેસ્ટ)',
+          name: 'Special VVIP Guest',
           price: 0,
-          gate: isOct25Mega ? 'Gate B' : ''
-        };
-      }
-    } else if (linkType === 'INFLUENCER' || linkType === 'GUEST_2999') {
-      selectedZone = eventZones.find(z => z.price === 2999 || z.price === 3000 || (z.id && z.id.includes('pure-love')));
-      if (!selectedZone && eventZones.length > 0 && !isOct25Mega) {
-        selectedZone = eventZones[0];
-      }
-      if (!selectedZone) {
-        selectedZone = isOct25Mega
-          ? { id: 'zone-pure-love', name: 'Pure Love', price: 2999, gate: 'Gate C1 - C2' }
-          : { id: 'zone-complimentary-pass', name: 'Complimentary Pass', price: Number(event.price || 0), gate: '' };
-      }
-    } else {
-      if (targetZoneId && eventZones.length > 0) {
-        selectedZone = eventZones.find(z => z.id === targetZoneId);
-      }
-      if (!selectedZone && eventZones.length > 0) {
-        selectedZone = eventZones[0];
-      }
-      if (!selectedZone) {
-        selectedZone = {
-          id: 'zone-custom-guest',
-          name: 'Special Guest Pass',
-          price: Number(event.price || 0),
           gate: ''
         };
+      } else if (linkType === 'INFLUENCER' || linkType === 'GUEST_2999') {
+        selectedZone = eventZones.find((z) => z.price === 2999 || z.price === 3000 || String(z.id).includes('pure-love')) || eventZones[0];
+      } else if (eventZones.length > 0) {
+        selectedZone = eventZones[0];
       }
+    }
+
+    if (!selectedZone) {
+      selectedZone = {
+        id: 'zone-complimentary-pass',
+        name: 'Complimentary Pass',
+        price: Number(event.price || 0),
+        gate: ''
+      };
     }
 
     // Generate clean slug code
     let cleanCode = (code || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-');
     if (!cleanCode) {
-      const prefix = linkType === 'VVIP_GUEST' ? 'vvip' : (linkType === 'INFLUENCER' ? 'inf' : 'guest');
-      const tierShort = selectedZone.price || 'free';
+      const prefix = effectiveLinkType === 'VVIP_GUEST' ? 'vvip' : 'guest';
+      const tierShort = isAnyTier ? 'any' : (selectedZone.price || 'free');
       cleanCode = `${prefix}-${tierShort}-${Math.random().toString(36).substring(2, 7)}`;
     }
 
@@ -279,16 +319,17 @@ export const createFreeSeatLink = async (req, res) => {
     const newLink = new FreeSeatLink({
       name: name.trim(),
       code: cleanCode,
-      linkType,
+      linkType: effectiveLinkType,
       category,
       programId: event.id || programId,
       programName: event.name || 'Ek Duje Ke Liye',
       programDate: event.date || '',
-      targetZoneId: selectedZone.id || 'zone-custom-guest',
-      targetZoneName: selectedZone.name || 'Complimentary Pass',
-      targetPrice: selectedZone.price ?? 0,
-      gate: selectedZone.gate ? String(selectedZone.gate).trim() : null,
-      allowAnyTier: Boolean(req.body.allowAnyTier || linkType === 'GUEST_ANY_TIER'),
+      targetZoneId: isAnyTier ? (selectedZone.id || 'zone-any-tier') : (selectedZone.id || 'zone-custom-guest'),
+      targetZoneName: isAnyTier ? 'Any Event Tier' : (selectedZone.name || 'Complimentary Pass'),
+      targetPrice: isAnyTier ? 0 : (selectedZone.price ?? 0),
+      gate: isAnyTier ? '' : (selectedZone.gate ? String(selectedZone.gate).trim() : ''),
+      allowAnyTier: isAnyTier,
+      allowedTiers: isAnyTier && Array.isArray(allowedTiers) ? allowedTiers.map((t) => String(t).trim()).filter(Boolean) : [],
       maxSeats: Math.max(0, parseInt(maxSeats, 10) || 0),
       usedSeats: 0,
       status: 'ACTIVE',
@@ -298,9 +339,9 @@ export const createFreeSeatLink = async (req, res) => {
 
     await newLink.save();
 
-    // Mirror to oct25 database only if event belongs to Oct 25 Mega DB
+    // Mirror to oct25 database only if linked event belongs to Oct 25 Mega DB
     try {
-      if (isOct25Mega && env.OCT25_DB_NAME) {
+      if (isMegaEventRecord(event) && env.OCT25_DB_NAME) {
         const octDb = getOct25Database();
         await octDb.FreeSeatLink.findOneAndUpdate(
           { code: cleanCode },
@@ -439,7 +480,7 @@ export const createBatchVvipLinks = async (req, res) => {
 export const updateFreeSeatLink = async (req, res) => {
   try {
     const { id } = req.params;
-    const { name, status, maxSeats, notes, targetZoneId, linkType, allowAnyTier } = req.body;
+    const { name, status, maxSeats, notes, targetZoneId, linkType, allowAnyTier, allowedTiers } = req.body;
 
     let link = await FreeSeatLink.findById(id);
     let fromOctDb = false;
@@ -481,11 +522,18 @@ export const updateFreeSeatLink = async (req, res) => {
       link.category = linkType === 'VVIP_GUEST' ? 'VVIP' : (linkType === 'INFLUENCER' ? 'INFLUENCER' : 'GUEST');
     }
 
-    if (allowAnyTier !== undefined) {
-      link.allowAnyTier = Boolean(allowAnyTier);
+    const effectiveAnyTier = allowAnyTier !== undefined
+      ? Boolean(allowAnyTier)
+      : (linkType === 'GUEST_ANY_TIER' ? true : Boolean(link.allowAnyTier));
+    link.allowAnyTier = effectiveAnyTier;
+    if (effectiveAnyTier && link.linkType !== 'VVIP_GUEST') {
+      link.linkType = 'GUEST_ANY_TIER';
+    }
+    if (Array.isArray(allowedTiers)) {
+      link.allowedTiers = effectiveAnyTier ? allowedTiers.map((t) => String(t).trim()).filter(Boolean) : [];
     }
 
-    if (targetZoneId || (linkType && (linkType === 'VVIP_GUEST' || linkType === 'INFLUENCER' || linkType === 'GUEST_2999'))) {
+    if (effectiveAnyTier || targetZoneId || (linkType && ['VVIP_GUEST', 'INFLUENCER', 'GUEST_2999'].includes(linkType))) {
       const { Event: TargetEvent } = resolveModelsForEvent(link.programId);
       let event = null;
       if (TargetEvent) {
@@ -499,40 +547,36 @@ export const updateFreeSeatLink = async (req, res) => {
         }).lean();
       }
 
-      const isOct25Mega = isMegaEventRecord(event);
-      const eventZones = [
-        ...((event?.seatingZones && Array.isArray(event.seatingZones)) ? event.seatingZones : []),
-        ...((event?.zones && Array.isArray(event.zones)) ? event.zones : []),
-        ...(isOct25Mega ? [
-          { id: 'zone-heartbeat', name: 'Heartbeat', price: 999, gate: 'Gate C / Gate D' },
-          { id: 'zone-warm-hug', name: 'Warm Hug', price: 1499, gate: 'Gate C / Gate D' },
-          { id: 'zone-pure-love', name: 'Pure Love', price: 2999, gate: 'Gate C1 - C2' },
-          { id: 'zone-beloved', name: 'Beloved', price: 3499, gate: 'Gate C1 - C2' },
-          { id: 'zone-forever-love', name: 'Forever Love', price: 4999, gate: 'Gate C1 - C2' },
-          { id: 'zone-vvip-guest', name: 'Special VVIP Guest', price: 0, gate: 'Gate B' }
-        ] : [])
-      ];
-
-      const effectiveLinkType = linkType || link.linkType;
+      const eventZones = getEventCandidateZones(event);
+      const effectiveLinkType = link.linkType;
       const effectiveZoneId = targetZoneId || link.targetZoneId;
 
-      let selectedZone = null;
-      if (effectiveLinkType === 'VVIP_GUEST') {
-        selectedZone = eventZones.find(z => z.id === 'zone-vvip-guest' || (z.id && z.id.includes('vvip')));
-      } else if (effectiveLinkType === 'INFLUENCER' || effectiveLinkType === 'GUEST_2999') {
-        selectedZone = eventZones.find(z => z.price === 2999 || z.price === 3000 || (z.id && z.id.includes('pure-love')));
-        if (!selectedZone && eventZones.length > 0 && !isOct25Mega) {
-          selectedZone = eventZones[0];
+      if (effectiveAnyTier) {
+        link.targetZoneId = eventZones[0]?.id || link.targetZoneId || 'zone-any-tier';
+        link.targetZoneName = 'Any Event Tier';
+        link.targetPrice = 0;
+        link.gate = '';
+      } else {
+        let selectedZone = null;
+        if (effectiveLinkType === 'VVIP_GUEST') {
+          selectedZone = eventZones.find((z) => z.id === 'zone-vvip-guest' || String(z.id).includes('vvip')) || {
+            id: 'zone-vvip-guest',
+            name: 'Special VVIP Guest',
+            price: 0,
+            gate: ''
+          };
+        } else if (effectiveZoneId && eventZones.length > 0) {
+          selectedZone = findEventZone({ zones: eventZones }, effectiveZoneId);
+        } else if ((effectiveLinkType === 'INFLUENCER' || effectiveLinkType === 'GUEST_2999') && eventZones.length > 0) {
+          selectedZone = eventZones.find((z) => z.price === 2999 || z.price === 3000 || String(z.id).includes('pure-love')) || eventZones[0];
         }
-      } else if (effectiveZoneId) {
-        selectedZone = eventZones.find(z => z.id === effectiveZoneId);
-      }
 
-      if (selectedZone) {
-        link.targetZoneId = selectedZone.id;
-        link.targetZoneName = selectedZone.name;
-        link.targetPrice = selectedZone.price;
-        link.gate = selectedZone.gate ? String(selectedZone.gate).trim() : null;
+        if (selectedZone) {
+          link.targetZoneId = selectedZone.id;
+          link.targetZoneName = selectedZone.name;
+          link.targetPrice = selectedZone.price;
+          link.gate = selectedZone.gate ? String(selectedZone.gate).trim() : '';
+        }
       }
     }
 
@@ -663,8 +707,7 @@ export const getFreeSeatLinkRegistrations = async (req, res) => {
       isDeleted: { $ne: true },
       $or: [
         { freeSeatLinkCode: codePattern },
-        { freeSeatLinkId: link._id },
-        { vipLinkCode: codePattern }
+        { freeSeatLinkId: link._id }
       ]
     };
 
@@ -755,24 +798,17 @@ export const resolveFreeSeatCode = async (req, res) => {
     }
 
     const { Registration: TargetReg, Event: TargetEvent } = resolveModelsForEvent(link.programId);
-    let liveCount = await TargetReg.countDocuments({
+    const linkMatchQuery = {
       $or: [
         { freeSeatLinkCode: link.code },
-        { freeSeatLinkId: link._id },
-        { vipLinkCode: link.code }
+        { freeSeatLinkId: link._id }
       ],
       isDeleted: { $ne: true }
-    });
+    };
+    let liveCount = await TargetReg.countDocuments(linkMatchQuery);
 
     if (TargetReg !== Registration) {
-      const primCount = await Registration.countDocuments({
-        $or: [
-          { freeSeatLinkCode: link.code },
-          { freeSeatLinkId: link._id },
-          { vipLinkCode: link.code }
-        ],
-        isDeleted: { $ne: true }
-      });
+      const primCount = await Registration.countDocuments(linkMatchQuery);
       liveCount = Math.max(liveCount, primCount);
     }
 
@@ -789,16 +825,7 @@ export const resolveFreeSeatCode = async (req, res) => {
       }).lean();
     }
 
-    const isEventClosed = Boolean(
-      event && (
-        event.status === 'completed' ||
-        event.status === 'archived' ||
-        event.status === 'registration_closed' ||
-        event.isInquiryClosed === true ||
-        event.isRegistrationOpen === false
-      )
-    );
-
+    const isEventClosed = isEventClosedForRegistration(event);
     const isLinkCapacityExceeded = link.maxSeats > 0 && liveCount >= link.maxSeats;
     let effectiveStatus = link.status;
     if (isEventClosed || effectiveStatus === 'CLOSED') {
@@ -807,88 +834,13 @@ export const resolveFreeSeatCode = async (req, res) => {
       effectiveStatus = 'HOUSEFULL';
     }
 
-    const isAnyTierAllowed = Boolean(link.allowAnyTier || link.linkType === 'GUEST_ANY_TIER' || link.code === 'freeguest');
-
-    // Build available seating tiers
-    let rawCandidateZones = [];
-    const rawZones = [
-      ...((event?.seatingZones && Array.isArray(event.seatingZones)) ? event.seatingZones : []),
-      ...((event?.zones && Array.isArray(event.zones)) ? event.zones : [])
-    ];
-
-    const isOct25Public = Boolean(event?.isMegaEvent || event?.id === 'prog-25oct-mega-seminar-2026');
-    if (rawZones.length > 0) {
-      const seenZoneIds = new Set();
-      for (const z of rawZones) {
-        if (!seenZoneIds.has(z.id)) {
-          seenZoneIds.add(z.id);
-          rawCandidateZones.push({
-            id: z.id,
-            name: z.name,
-            price: z.price || 0,
-            gate: z.gate || '',
-            capacity: Number(z.capacity || 0),
-            bookedCouples: Number(z.bookedCouples || 0)
-          });
-        }
-      }
-    } else if (isOct25Public) {
-      rawCandidateZones = [
-        { id: 'zone-forever-love', name: 'Forever Love (ફોરેવર લવ પાસ)', price: 4999, gate: 'Gate C1 - C2', capacity: 200, bookedCouples: 0 },
-        { id: 'zone-beloved', name: 'Beloved (બિલવ્ડ પાસ)', price: 3499, gate: 'Gate C1 - C2', capacity: 200, bookedCouples: 0 },
-        { id: 'zone-pure-love', name: 'Pure Love (પ્યોર લવ પાસ)', price: 2999, gate: 'Gate C1 - C2', capacity: 624, bookedCouples: 0 },
-        { id: 'zone-warm-hug', name: 'Warm Hug (વોર્મ હગ પાસ)', price: 1499, gate: 'Gate C / Gate D', capacity: 1110, bookedCouples: 0 },
-        { id: 'zone-heartbeat', name: 'Heartbeat (હાર્ટબીટ પાસ)', price: 999, gate: 'Gate C / Gate D', capacity: 918, bookedCouples: 0 }
-      ];
-    }
-
-    // Query live authoritative bookings per zone from TargetReg
-    const progMatch = {
-      $or: [
-        { programId: { $in: [event?.id, event?.slug, event?.date, link.programId].filter(Boolean) } },
-        ...(event?.date ? [{ programDate: event.date }] : [])
-      ],
-      isDeleted: { $ne: true },
-      status: 'approved'
-    };
-
-    const zoneAgg = await TargetReg.aggregate([
-      { $match: progMatch },
-      {
-        $group: {
-          _id: { $ifNull: ['$zoneId', '$zoneName'] },
-          count: { $sum: 1 }
-        }
-      }
-    ]).catch(() => []);
-
-    const zoneCountMap = new Map();
-    (zoneAgg || []).forEach((item) => {
-      if (item._id) {
-        zoneCountMap.set(String(item._id).toLowerCase(), item.count);
-        const clean = String(item._id).replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
-        if (clean) zoneCountMap.set(clean, item.count);
-      }
-    });
-
-    const availableZones = rawCandidateZones.map((z) => {
-      const zIdLower = (z.id || '').toLowerCase();
-      const zClean = (z.name || '').replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
-      const booked = zoneCountMap.get(zIdLower) || zoneCountMap.get(zClean) || Number(z.bookedCouples || 0);
-      const cap = Number(z.capacity || 0);
-      const isSoldOut = cap > 0 && booked >= cap;
-      const remaining = cap > 0 ? Math.max(0, cap - booked) : null;
-      return {
-        id: z.id,
-        name: z.name,
-        price: z.price || 0,
-        gate: z.gate || '',
-        capacity: cap,
-        bookedCouples: booked,
-        remainingSeats: remaining,
-        isSoldOut
-      };
-    });
+    const isAnyTierAllowed = Boolean(link.allowAnyTier || link.linkType === 'GUEST_ANY_TIER');
+    const availableZones = await computeEventZonesAvailability(
+      event,
+      TargetReg,
+      isAnyTierAllowed && Array.isArray(link.allowedTiers) ? link.allowedTiers : [],
+      link.programId
+    );
 
     // Determine target zone sold-out status for dedicated links
     let isTargetZoneSoldOut = false;
@@ -1018,12 +970,11 @@ export const submitFreeSeatRegistration = async (req, res) => {
       });
     }
 
-    // Live capacity verification
+    // Live capacity verification strictly scoped to Free Seat records
     const liveCount = await RegModel.countDocuments({
       $or: [
         { freeSeatLinkCode: link.code },
-        { freeSeatLinkId: link._id },
-        { vipLinkCode: link.code }
+        { freeSeatLinkId: link._id }
       ],
       isDeleted: { $ne: true }
     });
@@ -1087,27 +1038,37 @@ export const submitFreeSeatRegistration = async (req, res) => {
       });
     }
 
-    // Determine target zone and tier (Support dynamic selection if any tier is allowed)
-    const isAnyTierAllowed = Boolean(link.allowAnyTier || link.linkType === 'GUEST_ANY_TIER' || link.code === 'freeguest');
-    const isOct25FreeSeat = Boolean(event?.isMegaEvent || event?.id === 'prog-25oct-mega-seminar-2026');
+    // Determine target zone and tier dynamically from Event zones (never hardcoded event tiers)
+    const isAnyTierAllowed = Boolean(link.allowAnyTier || link.linkType === 'GUEST_ANY_TIER');
+    const allEventZones = getEventCandidateZones(event);
     let targetZoneId = link.targetZoneId;
     let targetZoneName = link.targetZoneName;
     let targetPrice = link.targetPrice;
     let targetGate = link.gate || null;
 
-    if (isAnyTierAllowed && req.body.zoneId) {
-      const allZones = [
-        ...((event?.seatingZones && Array.isArray(event.seatingZones)) ? event.seatingZones : []),
-        ...((event?.zones && Array.isArray(event.zones)) ? event.zones : []),
-        ...(isOct25FreeSeat ? [
-          { id: 'zone-forever-love', name: 'Forever Love (ફોરેવર લવ પાસ)', price: 4999, gate: 'Gate C1 - C2' },
-          { id: 'zone-beloved', name: 'Beloved (બિલવ્ડ પાસ)', price: 3499, gate: 'Gate C1 - C2' },
-          { id: 'zone-pure-love', name: 'Pure Love (પ્યોર લવ પાસ)', price: 2999, gate: 'Gate C1 - C2' },
-          { id: 'zone-warm-hug', name: 'Warm Hug (વોર્મ હગ પાસ)', price: 1499, gate: 'Gate C / Gate D' },
-          { id: 'zone-heartbeat', name: 'Heartbeat (હાર્ટબીટ પાસ)', price: 999, gate: 'Gate C / Gate D' }
-        ] : [])
-      ];
-      const match = allZones.find(z => z.id === req.body.zoneId || z.name === req.body.zoneId);
+    if (isAnyTierAllowed && allEventZones.length > 0) {
+      const allowedSet = Array.isArray(link.allowedTiers) && link.allowedTiers.length > 0
+        ? new Set(link.allowedTiers.map((t) => String(t).trim().toLowerCase()))
+        : null;
+      const eligibleZones = allowedSet
+        ? allEventZones.filter((z) => allowedSet.has(String(z.id).toLowerCase()))
+        : allEventZones;
+
+      const requestedZoneKey = String(req.body.zoneId || '').trim();
+      const match = requestedZoneKey
+        ? findEventZone({ zones: eligibleZones }, requestedZoneKey)
+        : (eligibleZones.length === 1 ? eligibleZones[0] : null);
+
+      if (requestedZoneKey && !match) {
+        return res.status(400).json({
+          error: 'પસંદ કરેલ ટિકિટ શ્રેણી આ લિંક માટે માન્ય નથી (Selected ticket tier is invalid).'
+        });
+      }
+      if (!match && eligibleZones.length > 1) {
+        return res.status(400).json({
+          error: 'કૃપા કરીને તમારી પસંદગીની બેઠક શ્રેણી પસંદ કરો (Please select a seating tier).'
+        });
+      }
       if (match) {
         targetZoneId = match.id;
         targetZoneName = match.name;
@@ -1116,47 +1077,21 @@ export const submitFreeSeatRegistration = async (req, res) => {
       }
     }
 
-    // Canonicalize targetZoneName so database fields never store Gujarati parentheticals
-    const cleanCanonicalZoneName = (name, zoneId) => {
-      const zId = (zoneId || '').toLowerCase();
-      if (zId === 'zone-forever-love' || name?.includes('Forever Love')) return 'Forever Love';
-      if (zId === 'zone-beloved' || name?.includes('Beloved')) return 'Beloved';
-      if (zId === 'zone-pure-love' || name?.includes('Pure Love')) return 'Pure Love';
-      if (zId === 'zone-warm-hug' || name?.includes('Warm Hug')) return 'Warm Hug';
-      if (zId === 'zone-heartbeat' || name?.includes('Heartbeat')) return 'Heartbeat';
-      if (zId === 'zone-vvip-guest' || name?.includes('Special VVIP Guest')) return 'Special VVIP Guest (સ્પેશિયલ VVIP ગેસ્ટ)';
-      return (name || '').replace(/\s*\([^)]*\)/g, '').trim() || name;
-    };
-    targetZoneName = cleanCanonicalZoneName(targetZoneName, targetZoneId);
+    targetZoneName = targetZoneId === 'zone-vvip-guest'
+      ? 'Special VVIP Guest (સ્પેશિયલ VVIP ગેસ્ટ)'
+      : cleanZoneDisplayName(targetZoneName);
 
     // Strict Zone Capacity Guard: Verify target zone capacity from active registrations
-    const allEventZones = [
-      ...((event?.zones && Array.isArray(event.zones)) ? event.zones : []),
-      ...((event?.seatingZones && Array.isArray(event.seatingZones)) ? event.seatingZones : [])
-    ];
-    const targetZoneObj = allEventZones.find((z) => z.id === targetZoneId || z.name === targetZoneName);
+    const targetZoneObj = findEventZone({ zones: allEventZones }, targetZoneId) || findEventZone({ zones: allEventZones }, targetZoneName);
     const targetZoneCapacity = Number(targetZoneObj?.capacity || 0);
 
     if (targetZoneCapacity > 0) {
-      const cleanTargetZone = (targetZoneName || '').replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
-      const currentBookedInZone = await RegModel.countDocuments({
-        isDeleted: { $ne: true },
-        status: 'approved',
-        $and: [
-          {
-            $or: [
-              { programId: { $in: [event.id, event.slug, event.date].filter(Boolean) } },
-              ...(event.date ? [{ programDate: event.date }] : [])
-            ]
-          },
-          {
-            $or: [
-              { zoneId: targetZoneId },
-              { zoneName: new RegExp(cleanTargetZone, 'i') }
-            ]
-          }
-        ]
-      });
+      const currentBookedInZone = await getZoneLiveBookedCount(
+        RegModel,
+        event,
+        targetZoneObj || { id: targetZoneId, name: targetZoneName },
+        link.programId
+      );
 
       if (currentBookedInZone >= targetZoneCapacity) {
         return res.status(400).json({
@@ -1167,20 +1102,13 @@ export const submitFreeSeatRegistration = async (req, res) => {
       }
     }
 
-    // Generate unique event-scoped Inquiry ID with Tier Prefix (e.g. EK09-WH-001, EK10-PL-001, or EKDL-WH-001 for Oct 25 Mega)
+    // Generate unique event-scoped Inquiry ID with Tier Prefix (e.g. EK09-WH-001, EK10-PL-001)
     const eventPrefix = resolveEventInquiryPrefix(event);
     const resolveTierPrefix = () => {
-      const zoneId = (targetZoneId || '').toLowerCase();
-      const linkType = (link.linkType || '').toUpperCase();
+      const zoneId = String(targetZoneId || '').toLowerCase();
+      const linkType = String(link.linkType || '').toUpperCase();
       if (zoneId.includes('vvip') || linkType.includes('VVIP')) return 'VVIP';
-      if (isOct25FreeSeat) {
-        if (zoneId.includes('forever-love') || targetPrice >= 4999) return 'FL';
-        if (zoneId.includes('beloved') || targetPrice >= 3499) return 'BL';
-        if (zoneId.includes('pure-love') || targetPrice === 2999) return 'PL';
-        if (zoneId.includes('warm-hug') || targetPrice === 1499) return 'WH';
-        if (zoneId.includes('heartbeat') || targetPrice === 999) return 'HB';
-      }
-      if (['zone-complimentary-pass', 'zone-custom-guest'].includes(zoneId)) {
+      if (['zone-complimentary-pass', 'zone-custom-guest', 'zone-any-tier'].includes(zoneId)) {
         return 'GN';
       }
       return resolveTierCode({ id: targetZoneId, name: targetZoneName });
@@ -1189,9 +1117,9 @@ export const submitFreeSeatRegistration = async (req, res) => {
     const tierCode = resolveTierPrefix();
     let inquiryId = '';
 
-    if (event.isMegaEvent || event.hasZones || (targetZoneId && !['zone-complimentary-pass', 'zone-custom-guest'].includes(String(targetZoneId).toLowerCase()))) {
+    if (event.isMegaEvent || event.hasZones || (targetZoneId && !['zone-complimentary-pass', 'zone-custom-guest', 'zone-any-tier'].includes(String(targetZoneId).toLowerCase()))) {
       const counterKey = `inquiryNumber_${event.id}_${tierCode}`;
-      const padLength = tierCode === 'VVIP' ? 2 : ((tierCode === 'HB' || (isOct25FreeSeat && link.targetPrice === 999)) ? 4 : 3);
+      const padLength = tierCode === 'VVIP' ? 2 : (tierCode === 'HB' ? 4 : 3);
       for (let attempt = 0; attempt < 50; attempt++) {
         const counterVal = await getNextSequence(counterKey);
         const candidateId = `${eventPrefix}-${tierCode}-${String(counterVal).padStart(padLength, '0')}`;
@@ -1202,10 +1130,10 @@ export const submitFreeSeatRegistration = async (req, res) => {
         }
       }
     } else {
-      const counterKey = `inquiryNumber_${event.id}`;
+      const counterKey = `inquiryNumber_${event.id}_FS`;
       for (let attempt = 0; attempt < 50; attempt++) {
         const counterVal = await getNextSequence(counterKey);
-        const candidateId = `${eventPrefix}-IP-${String(counterVal).padStart(2, '0')}`;
+        const candidateId = `${eventPrefix}-FS-${String(counterVal).padStart(2, '0')}`;
         const exists = await RegModel.findOne({ inquiryId: candidateId }).select('_id').lean();
         if (!exists) {
           inquiryId = candidateId;
@@ -1305,14 +1233,11 @@ export const submitFreeSeatRegistration = async (req, res) => {
       whatsappOptIn: req.body.whatsappOptIn !== false && req.body.whatsappOptIn !== 'false',
       whatsappOptInAt: new Date(),
       whatsappConsentSource: 'free_seat_form',
-      isVip: targetPrice >= 2999 || targetZoneId.includes('vvip') || targetZoneId.includes('pure-love'),
+      isVip: false,
       freeSeatLinkId: link._id,
       freeSeatLinkCode: link.code,
       freeSeatLinkName: link.name,
       freeSeatType: link.category,
-      vipLinkCode: link.code,
-      vipLinkName: link.name,
-      vipCategory: link.category === 'INFLUENCER' ? 'INFLUENCER' : (targetPrice >= 2999 ? 'VIP_GUEST' : 'GUEST'),
       zoneId: targetZoneId,
       zoneName: targetZoneName,
       zonePrice: targetPrice,

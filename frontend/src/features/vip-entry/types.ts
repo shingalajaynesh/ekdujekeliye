@@ -1,3 +1,5 @@
+import { FreeSeatZoneOption } from '@/types/freeSeats';
+
 export interface VipLinkInfo {
   found: boolean;
   isOpen: boolean;
@@ -8,6 +10,9 @@ export interface VipLinkInfo {
   sponsorName?: string;
   inviterName?: string;
   inviterPhone?: string;
+  allowAnyTier?: boolean;
+  allowedTiers?: string[];
+  availableZones?: FreeSeatZoneOption[];
   targetZoneId?: string | null;
   targetZoneName?: string;
   zonePrice?: number | null;

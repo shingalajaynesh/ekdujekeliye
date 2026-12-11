@@ -186,10 +186,14 @@ https://www.ekdujekeliye.in/photo/${sub.inquiryId}
 };
 
 export const isVipRegistration = (sub: Partial<Submission>): boolean => {
+  const s = sub as any;
+  if (s.freeSeatLinkId || s.freeSeatLinkCode || s.freeSeatType) {
+    return false;
+  }
   return Boolean(
     sub.isVip ||
-    sub.inquiryId?.startsWith('IP') ||
-    sub.inquiryId?.includes('-IP-') ||
+    (sub.inquiryId && /(?:^|-)IP-/i.test(sub.inquiryId)) ||
+    (sub.inquiryId && /(?:^|-)VIP-/i.test(sub.inquiryId)) ||
     sub.payment?.provider === 'manual_invite'
   );
 };

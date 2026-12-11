@@ -3,6 +3,12 @@ import { Event } from '../../models/Event.js';
 import { Registration } from '../../models/Registration.js';
 import { getOct25Database, resolveModelsForEvent } from '../../db/megaEventDb.js';
 import { isEventAllowedForUser } from '../../middleware/auth.js';
+import {
+  computeEventZonesAvailability,
+  findEventZone,
+  getEventCandidateZones,
+  isEventClosedForRegistration
+} from '../events/eventZone.helper.js';
 
 /**
  * Public endpoint to check VIP link status, housefull state, and remaining seats
@@ -61,24 +67,33 @@ export const checkVipLink = async (req, res) => {
       liveCount = Math.max(liveCount, primCount);
     }
 
-    // Resolve target tier / zone if assigned to this link
-    let assignedZone = null;
-    let isZoneCapacityExceeded = false;
-    const eventZones = [
-      ...(Array.isArray(event?.zones) ? event.zones : []),
-      ...(Array.isArray(event?.seatingZones) ? event.seatingZones : [])
-    ];
-    if (link.targetZoneId && eventZones.length > 0) {
-      assignedZone = eventZones.find(z => z.id === link.targetZoneId);
-      if (assignedZone && assignedZone.capacity > 0) {
-        const zoneLiveBooked = Number(assignedZone.bookedCouples || 0);
-        isZoneCapacityExceeded = zoneLiveBooked >= assignedZone.capacity;
-      }
-    }
+    // Resolve dynamic event zones and live availability
+    const isAnyTierAllowed = Boolean(link.allowAnyTier);
+    const allowedTiers = Array.isArray(link.allowedTiers) ? link.allowedTiers : [];
+    const availableZones = await computeEventZonesAvailability(
+      event,
+      TargetReg,
+      isAnyTierAllowed ? allowedTiers : [],
+      link.programId
+    );
+    const assignedZone = !isAnyTierAllowed && link.targetZoneId
+      ? (availableZones.find((z) => z.id === link.targetZoneId) || findEventZone(event, link.targetZoneId))
+      : null;
 
+    const isEventClosed = isEventClosedForRegistration(event);
+    const isTargetZoneSoldOut = Boolean(!isAnyTierAllowed && assignedZone?.isSoldOut);
+    const areAllAnyTiersSoldOut = Boolean(
+      isAnyTierAllowed &&
+      availableZones.length > 0 &&
+      availableZones.every((z) => z.isSoldOut)
+    );
+    const isZoneCapacityExceeded = isTargetZoneSoldOut || areAllAnyTiersSoldOut;
     const isLinkCapacityExceeded = link.maxSeats > 0 && liveCount >= link.maxSeats;
+
     let effectiveStatus = link.status;
-    if (effectiveStatus === 'ACTIVE' && (isLinkCapacityExceeded || isZoneCapacityExceeded)) {
+    if (isEventClosed || effectiveStatus === 'CLOSED') {
+      effectiveStatus = 'CLOSED';
+    } else if (effectiveStatus === 'ACTIVE' && (isLinkCapacityExceeded || isZoneCapacityExceeded)) {
       effectiveStatus = 'HOUSEFULL';
     }
 
@@ -94,13 +109,18 @@ export const checkVipLink = async (req, res) => {
       sponsorName: link.sponsorName || '',
       inviterName: link.inviterName || '',
       inviterPhone: link.inviterPhone || '',
-      targetZoneId: link.targetZoneId || assignedZone?.id || null,
-      targetZoneName: link.targetZoneName || assignedZone?.name || '',
-      zonePrice: assignedZone?.price || null,
-      zoneGate: assignedZone?.gate || '',
-      zoneBadge: assignedZone?.badge || '',
-      zoneSubtitle: assignedZone?.subtitle || '',
-      zoneAmenities: assignedZone?.amenities || [],
+      allowAnyTier: isAnyTierAllowed,
+      allowedTiers,
+      availableZones,
+      targetZoneId: isAnyTierAllowed ? null : (link.targetZoneId || assignedZone?.id || null),
+      targetZoneName: isAnyTierAllowed
+        ? 'Any Event Tier'
+        : (link.targetZoneName || assignedZone?.name || ''),
+      zonePrice: isAnyTierAllowed ? null : (assignedZone?.price ?? null),
+      zoneGate: isAnyTierAllowed ? '' : (assignedZone?.gate || ''),
+      zoneBadge: isAnyTierAllowed ? '' : (assignedZone?.badge || ''),
+      zoneSubtitle: isAnyTierAllowed ? '' : (assignedZone?.subtitle || ''),
+      zoneAmenities: isAnyTierAllowed ? [] : (assignedZone?.amenities || []),
       programId: link.programId,
       programName: event?.name || link.programName || 'Ek Duje Ke Liye',
       programDate: event?.date || link.programDate || '',
@@ -254,6 +274,8 @@ export const createVipLink = async (req, res) => {
       inviterPhone = '',
       targetZoneId = null,
       targetZoneName = '',
+      allowAnyTier = false,
+      allowedTiers = [],
       maxSeats = 0,
       status = 'ACTIVE',
       notes = ''
@@ -295,14 +317,19 @@ export const createVipLink = async (req, res) => {
       return res.status(403).json({ error: 'Access Denied: You are not assigned to this event.' });
     }
 
+    const isAnyTier = Boolean(allowAnyTier);
+    const cleanAllowedTiers = Array.isArray(allowedTiers)
+      ? allowedTiers.map((t) => String(t).trim()).filter(Boolean)
+      : [];
+
     let resolvedZoneId = null;
     let resolvedZoneName = '';
-    const eventZones = [
-      ...(Array.isArray(event?.zones) ? event.zones : []),
-      ...(Array.isArray(event?.seatingZones) ? event.seatingZones : [])
-    ];
-    if (targetZoneId && eventZones.length > 0) {
-      const matchZone = eventZones.find(z => z.id === targetZoneId);
+    const eventZones = getEventCandidateZones(event);
+    if (isAnyTier) {
+      resolvedZoneId = null;
+      resolvedZoneName = targetZoneName?.trim() || 'Any Event Tier';
+    } else if (targetZoneId && eventZones.length > 0) {
+      const matchZone = findEventZone(event, targetZoneId);
       if (matchZone) {
         resolvedZoneId = matchZone.id;
         resolvedZoneName = matchZone.name;
@@ -322,6 +349,8 @@ export const createVipLink = async (req, res) => {
       inviterPhone: inviterPhone.trim(),
       targetZoneId: resolvedZoneId,
       targetZoneName: resolvedZoneName,
+      allowAnyTier: isAnyTier,
+      allowedTiers: isAnyTier ? cleanAllowedTiers : [],
       programId: event?.id || programId,
       programName: event?.name || 'Ek Duje Ke Liye',
       programDate: event?.date || '',
@@ -366,7 +395,9 @@ export const updateVipLink = async (req, res) => {
       inviterName,
       inviterPhone,
       targetZoneId,
-      targetZoneName
+      targetZoneName,
+      allowAnyTier,
+      allowedTiers
     } = req.body;
 
     const link = await VipLink.findById(id);
@@ -388,8 +419,18 @@ export const updateVipLink = async (req, res) => {
     }
     if (notes !== undefined) link.notes = notes.trim();
 
+    if (allowAnyTier !== undefined) {
+      link.allowAnyTier = Boolean(allowAnyTier);
+    }
+    if (Array.isArray(allowedTiers)) {
+      link.allowedTiers = link.allowAnyTier ? allowedTiers.map((t) => String(t).trim()).filter(Boolean) : [];
+    }
+
     const effectiveProgramId = programId || link.programId;
-    if (targetZoneId !== undefined) {
+    if (link.allowAnyTier) {
+      link.targetZoneId = null;
+      link.targetZoneName = 'Any Event Tier';
+    } else if (targetZoneId !== undefined) {
       if (!targetZoneId) {
         link.targetZoneId = null;
         link.targetZoneName = '';

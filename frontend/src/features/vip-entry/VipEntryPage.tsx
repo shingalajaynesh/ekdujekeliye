@@ -16,6 +16,8 @@ function VipEntryContent() {
     rawCode,
     loadingLink,
     linkInfo,
+    selectedZoneId,
+    setSelectedZoneId,
     husbandName,
     setHusbandName,
     wifeName,
@@ -94,10 +96,16 @@ function VipEntryContent() {
                     <span className="text-[10px] font-black uppercase tracking-wider text-amber-900 bg-amber-200/80 px-2 py-0.5 rounded-full border border-amber-300">
                       {categoryBadgeLabel}
                     </span>
-                    {linkInfo.targetZoneName && (
-                      <span className="text-[10px] font-black uppercase tracking-wider text-rose-900 bg-rose-100 px-2 py-0.5 rounded-full border border-rose-300">
-                        {linkInfo.targetZoneName} {linkInfo.zoneGate ? `(${linkInfo.zoneGate})` : ''}
+                    {linkInfo.allowAnyTier ? (
+                      <span className="text-[10px] font-black uppercase tracking-wider text-purple-900 bg-purple-100 px-2 py-0.5 rounded-full border border-purple-200">
+                        Any Tier (Dynamic Selection)
                       </span>
+                    ) : (
+                      linkInfo.targetZoneName && (
+                        <span className="text-[10px] font-black uppercase tracking-wider text-rose-900 bg-rose-100 px-2 py-0.5 rounded-full border border-rose-300">
+                          {linkInfo.targetZoneName} {linkInfo.zoneGate ? `(${linkInfo.zoneGate})` : ''}
+                        </span>
+                      )
                     )}
                   </div>
                   <h3 className="text-sm sm:text-base font-extrabold text-stone-900 mt-1">
@@ -142,6 +150,10 @@ function VipEntryContent() {
                 submitting={submitting}
                 errorMessage={errorMessage}
                 handleSubmit={handleSubmit}
+                allowAnyTier={Boolean(linkInfo.allowAnyTier)}
+                availableZones={linkInfo.availableZones || []}
+                selectedZoneId={selectedZoneId}
+                setSelectedZoneId={setSelectedZoneId}
               />
             </div>
           </div>

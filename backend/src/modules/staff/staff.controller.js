@@ -10,6 +10,7 @@ import { createStaffSessionToken, isEventAllowedForUser } from '../../middleware
 import { formatToDDMMYYYY, parseDateToISO } from '../../utils/dateFormat.js';
 import { qrPassService } from '../passes/qrPass.service.js';
 import { recordAuditLog } from '../../services/auditLog.service.js';
+import { EXCLUDE_FREE_SEAT_CONDITION } from '../vip/vipFilter.helper.js';
 
 function getDateVariants(dateStr) {
   if (!dateStr || dateStr === 'TBD' || dateStr === 'TBA') return [];
@@ -468,7 +469,8 @@ export const getStaffVipGuests = async (req, res) => {
             { vipPassIssued: true },
             { vipTier: { $exists: true, $ne: '' } }
           ]
-        }
+        },
+        EXCLUDE_FREE_SEAT_CONDITION
       ]
     };
 

@@ -28,6 +28,7 @@ import { phonePeService } from '../../integrations/phonepe/phonepe.service.js';
 import { getRazorpayInstance } from '../../integrations/razorpay/razorpay.service.js';
 import { isEventAllowedForUser } from '../../middleware/auth.js';
 import { recordAuditLog } from '../../services/auditLog.service.js';
+import { VIP_FALSE_FILTER, VIP_TRUE_FILTER } from '../vip/vipFilter.helper.js';
 
 // High-speed In-Memory Query Cache for Admin Registrations List (8s TTL to deduplicate polling without persisting stale data)
 const submissionsQueryCache = new Map();
@@ -831,7 +832,7 @@ export const adminCreateRegistration = async (req, res) => {
       whatsappMarketingOptIn: false,
       whatsappOptOutAt: null,
       whatsappOptOutReason: '',
-      isVip: selectedZone?.price >= 2999 || selectedZone?.id === 'zone-vvip-guest',
+      isVip: Boolean(req.body?.isVip === true || resolvedProvider === 'manual_invite'),
       zoneId: selectedZone?.id || null,
       zoneName: selectedZone ? cleanCanonicalZoneName(selectedZone.name, selectedZone.id) : null,
       zonePrice: selectedZone?.price !== undefined ? selectedZone.price : null,
@@ -1245,21 +1246,9 @@ export const getSubmissionsList = async (req, res) => {
   }
 
   if (isVip === 'true') {
-    andConditions.push({
-      $or: [
-        { isVip: true },
-        { inquiryId: { $regex: 'IP-', $options: 'i' } },
-        { 'payment.provider': 'manual_invite' }
-      ]
-    });
+    andConditions.push(VIP_TRUE_FILTER);
   } else if (isVip === 'false') {
-    andConditions.push({
-      isVip: { $ne: true },
-      inquiryId: { $not: /IP-/i },
-      'payment.provider': { $ne: 'manual_invite' },
-      team100MemberId: { $in: [null, undefined] },
-      team100ReferralCode: { $in: [null, undefined] }
-    });
+    andConditions.push(VIP_FALSE_FILTER);
   } else if (isVip === 'team100') {
     andConditions.push({
       $or: [

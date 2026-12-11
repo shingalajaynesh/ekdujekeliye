@@ -23,22 +23,26 @@ const EK09_CODE = `${TEST_PREFIX}-wh`;
 const EK10_CODE = `${TEST_PREFIX}-pl`;
 const EK09_VIP_CODE = `${TEST_PREFIX}-vip-ek09`;
 const EK10_VIP_CODE = `${TEST_PREFIX}-vip-ek10`;
+const EK09_VIP_ANY_CODE = `${TEST_PREFIX}-vip-any-ek09`;
+const EK09_FS_ANY_CODE = `${TEST_PREFIX}-fs-any-ek09`;
 
 const VIDURA_PHONE = '9876500101';
 const KARNA_PHONE = '9876500102';
 const ATTENDEE_PHONE_1 = '9876500201';
 const ATTENDEE_PHONE_2 = '9876500202';
 const ATTENDEE_PHONE_3 = '9876500203';
+const ATTENDEE_PHONE_4 = '9876500204';
+const ATTENDEE_PHONE_5 = '9876500205';
 
 async function cleanupTestFixtures() {
   await Promise.all([
     Event.deleteMany({ id: { $in: [EK09_ID, EK10_ID] } }),
-    FreeSeatLink.deleteMany({ code: { $in: [EK09_CODE, EK10_CODE] } }),
-    VipLink.deleteMany({ code: { $in: [EK09_VIP_CODE, EK10_VIP_CODE] } }),
+    FreeSeatLink.deleteMany({ code: { $in: [EK09_CODE, EK10_CODE, EK09_FS_ANY_CODE] } }),
+    VipLink.deleteMany({ code: { $in: [EK09_VIP_CODE, EK10_VIP_CODE, EK09_VIP_ANY_CODE] } }),
     Registration.deleteMany({ programId: { $in: [EK09_ID, EK10_ID] } }),
     Pass.deleteMany({ eventId: { $in: [EK09_ID, EK10_ID] } }),
     StaffUser.deleteMany({ phone: { $in: [VIDURA_PHONE, KARNA_PHONE] } }),
-    Counter.deleteMany({ id: { $regex: new RegExp(TEST_PREFIX) } })
+    Counter.deleteMany({ $or: [{ _id: { $regex: new RegExp(TEST_PREFIX) } }, { name: { $regex: new RegExp(TEST_PREFIX) } }] })
   ]);
 }
 
@@ -240,9 +244,15 @@ test('Free Seats Read-Only, Dynamic Event Scoping, and EK09/EK10 Inquiry ID Pref
     const ek10Out = await submitEk10.json();
     assert.equal(submitEk10.status, 200, `EK10 submit failed: ${JSON.stringify(ek10Out)}`);
     assert.match(ek10Out.inquiryId, /^EK10-PL-\d{3}$/);
+
+    // Verify Free Seat submission on Pure Love (₹2999/3000) NEVER gets isVip: true or vipLinkCode
+    const ek10Doc = await Registration.findOne({ inquiryId: ek10Out.inquiryId }).lean();
+    assert.equal(ek10Doc.isVip, false, 'Free seat link registration must NEVER have isVip=true');
+    assert.equal(ek10Doc.vipLinkCode, null, 'Free seat link registration must NEVER set vipLinkCode');
+    assert.equal(ek10Doc.freeSeatLinkCode, EK10_CODE);
   });
 
-  await t.test('5. VIP Link & Submission on EK09 generate EK09-IP-xx', async () => {
+  await t.test('5. VIP Link & Submission on EK09 generate EK09-IP-xx and remain strictly isolated from Free Seat links', async () => {
     const vipCreate = await fetch(`${baseUrl}/api/admin/vip-links`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
@@ -269,6 +279,111 @@ test('Free Seats Read-Only, Dynamic Event Scoping, and EK09/EK10 Inquiry ID Pref
     const vipOut = await vipSubmit.json();
     assert.equal(vipSubmit.status, 200, `EK09 VIP submit failed: ${JSON.stringify(vipOut)}`);
     assert.match(vipOut.inquiryId, /^EK09-IP-\d{2}$/);
+
+    // Verify ?isVip=true includes EK09-IP-01 but excludes EK09 Free Seat & EK10 Pure Love Free Seat
+    const vipQueryRes = await fetch(`${baseUrl}/api/submissions?isVip=true&limit=100`, {
+      headers: { Authorization: `Bearer ${superToken}` }
+    });
+    assert.equal(vipQueryRes.status, 200);
+    const vipQueryJson = await vipQueryRes.json();
+    const vipIds = (vipQueryJson.data || []).map((r) => r.inquiryId);
+    assert.ok(vipIds.includes(vipOut.inquiryId), 'Real VIP link registration must appear in ?isVip=true');
+    assert.ok(!vipIds.some((id) => id.startsWith(`${TEST_PREFIX}`) || id.includes('-PL-') || id.includes('-WH-')), 'No Free Seat test submissions may appear in ?isVip=true');
+    const ek09FreeListCheck = (vipQueryJson.data || []).filter((r) => [EK09_CODE, EK10_CODE].includes(r.freeSeatLinkCode));
+    assert.equal(ek09FreeListCheck.length, 0, 'Free seat registrations must be excluded from ?isVip=true');
+  });
+
+  await t.test('5b. Dynamic allowAnyTier works for both VIP Links and Free Seat Links', async () => {
+    const vipAnyCreate = await fetch(`${baseUrl}/api/admin/vip-links`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+      body: JSON.stringify({
+        name: 'EK09 Dynamic Any Tier VIP',
+        code: EK09_VIP_ANY_CODE,
+        programId: EK09_ID,
+        allowAnyTier: true,
+        maxSeats: 5
+      })
+    });
+    assert.equal(vipAnyCreate.status, 201);
+
+    const checkAnyRes = await fetch(`${baseUrl}/api/vip-links/check?code=${EK09_VIP_ANY_CODE}`);
+    const checkAnyJson = await checkAnyRes.json();
+    assert.equal(checkAnyRes.status, 200);
+    assert.equal(checkAnyJson.allowAnyTier, true);
+    assert.equal(checkAnyJson.availableZones.length, 2);
+
+    // Reject missing zoneId on multi-tier allowAnyTier VIP link
+    const missingTierRes = await fetch(`${baseUrl}/api/vip/submit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        linkCode: EK09_VIP_ANY_CODE,
+        husbandName: 'Dev',
+        wifeName: 'Riya',
+        surname: 'Patel',
+        phoneNumber: ATTENDEE_PHONE_4
+      })
+    });
+    assert.equal(missingTierRes.status, 400);
+
+    // Accept dynamic guest-selected zoneId on VIP link
+    const vipAnySubmit = await fetch(`${baseUrl}/api/vip/submit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        linkCode: EK09_VIP_ANY_CODE,
+        zoneId: 'zone-pure-love',
+        husbandName: 'Dev',
+        wifeName: 'Riya',
+        surname: 'Patel',
+        phoneNumber: ATTENDEE_PHONE_4
+      })
+    });
+    const vipAnyOut = await vipAnySubmit.json();
+    assert.equal(vipAnySubmit.status, 200, `Dynamic VIP submit failed: ${JSON.stringify(vipAnyOut)}`);
+    const vipAnyDoc = await Registration.findOne({ inquiryId: vipAnyOut.inquiryId }).lean();
+    assert.equal(vipAnyDoc.zoneId, 'zone-pure-love');
+    assert.equal(vipAnyDoc.isVip, true);
+
+    // Dynamic allowAnyTier on Free Seat Link
+    const fsAnyCreate = await fetch(`${baseUrl}/api/admin/free-seats`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+      body: JSON.stringify({
+        name: 'EK09 Dynamic Any Tier Free Link',
+        code: EK09_FS_ANY_CODE,
+        programId: EK09_ID,
+        allowAnyTier: true,
+        maxSeats: 5
+      })
+    });
+    assert.equal(fsAnyCreate.status, 201);
+
+    const fsAnyResolve = await fetch(`${baseUrl}/api/free-seats/resolve?code=${EK09_FS_ANY_CODE}`);
+    const fsAnyResolveJson = await fsAnyResolve.json();
+    assert.equal(fsAnyResolve.status, 200);
+    assert.equal(fsAnyResolveJson.allowAnyTier, true);
+    assert.equal(fsAnyResolveJson.availableZones.length, 2);
+
+    const fsAnySubmit = await fetch(`${baseUrl}/api/free-seats/submit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        code: EK09_FS_ANY_CODE,
+        zoneId: 'zone-warm-hug',
+        husbandName: 'Kabir',
+        wifeName: 'Ananya',
+        surname: 'Mehta',
+        phoneNumber: ATTENDEE_PHONE_5
+      })
+    });
+    const fsAnyOut = await fsAnySubmit.json();
+    assert.equal(fsAnySubmit.status, 200, `Dynamic Free Seat submit failed: ${JSON.stringify(fsAnyOut)}`);
+    assert.match(fsAnyOut.inquiryId, /^EK09-WH-\d{3}$/);
+    const fsAnyDoc = await Registration.findOne({ inquiryId: fsAnyOut.inquiryId }).lean();
+    assert.equal(fsAnyDoc.isVip, false);
+    assert.equal(fsAnyDoc.zoneId, 'zone-warm-hug');
   });
 
   await t.test('6. Vidura & Karna get full CRUD in assigned events when free_seats is ON, and 403 when OFF or unassigned', async () => {

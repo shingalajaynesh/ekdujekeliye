@@ -7,6 +7,8 @@ import {
   SparklesIcon
 } from '@/components/Icons';
 import { SharedCoupleFormFields } from '@/components/forms/SharedCoupleFormFields';
+import { DynamicTierSelector } from '@/components/forms/DynamicTierSelector';
+import { FreeSeatZoneOption } from '@/types/freeSeats';
 
 interface VipRegistrationFormProps {
   husbandName: string;
@@ -28,6 +30,10 @@ interface VipRegistrationFormProps {
   submitting: boolean;
   errorMessage: string | null;
   handleSubmit: (e: FormEvent) => void;
+  allowAnyTier?: boolean;
+  availableZones?: FreeSeatZoneOption[];
+  selectedZoneId?: string;
+  setSelectedZoneId?: (id: string) => void;
 }
 
 export function VipRegistrationForm({
@@ -49,7 +55,11 @@ export function VipRegistrationForm({
   handleRemovePhoto,
   submitting,
   errorMessage,
-  handleSubmit
+  handleSubmit,
+  allowAnyTier = false,
+  availableZones = [],
+  selectedZoneId = '',
+  setSelectedZoneId
 }: VipRegistrationFormProps) {
   return (
     <div className="lg:col-span-7 bg-white border border-amber-200/90 rounded-3xl p-6 md:p-8 shadow-xl relative overflow-hidden">
@@ -77,6 +87,16 @@ export function VipRegistrationForm({
       )}
 
       <form onSubmit={handleSubmit} className="space-y-5">
+        {allowAnyTier && availableZones.length > 0 && setSelectedZoneId && (
+          <DynamicTierSelector
+            zones={availableZones}
+            selectedZoneId={selectedZoneId}
+            onSelect={setSelectedZoneId}
+            badgeText="VIP Complimentary"
+            passPriceBadge="VIP PASS"
+          />
+        )}
+
         <SharedCoupleFormFields
           idPrefix="vip"
           husbandName={husbandName}

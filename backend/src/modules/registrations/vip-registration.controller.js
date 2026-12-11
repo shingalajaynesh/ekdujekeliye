@@ -14,6 +14,12 @@ import { communicationSchedulerService } from '../../services/communicationSched
 import { clearSubmissionsCache } from './registration.controller.js';
 import { resolveModelsForEvent, resolveEventInquiryPrefix, LEAD_INQUIRY_ID_REGEX } from '../../db/megaEventDb.js';
 import { recordAuditLog } from '../../services/auditLog.service.js';
+import {
+  cleanZoneDisplayName,
+  findEventZone,
+  getEventCandidateZones,
+  getZoneLiveBookedCount
+} from '../events/eventZone.helper.js';
 
 export const manualInviteeRegistration = async (req, res) => {
   const { husbandName, wifeName, surname, phoneNumber, programId, zoneId, targetZoneId } = req.body;
@@ -416,44 +422,50 @@ export const submitVipRequest = async (req, res) => {
       }
     }
 
-    // Resolve assigned zone from VIP link if bound to a specific tier
+    // Resolve assigned zone dynamically: either selected by guest (when allowAnyTier) or locked by VIP link
+    const programZones = getEventCandidateZones(program);
     let assignedZone = null;
-    const programZones = [
-      ...(Array.isArray(program?.zones) ? program.zones : []),
-      ...(Array.isArray(program?.seatingZones) ? program.seatingZones : [])
-    ];
-    if (vipLink.targetZoneId && programZones.length > 0) {
-      assignedZone = programZones.find((z) => z.id === vipLink.targetZoneId);
-      if (assignedZone && assignedZone.capacity > 0) {
-        const cleanZoneName = (assignedZone.name || '').replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
-        const { Registration: RegModelCheck } = resolveModelsForEvent(program);
-        const zoneLiveBooked = await RegModelCheck.countDocuments({
-          status: 'approved',
-          isDeleted: { $ne: true },
-          $and: [
-            {
-              $or: [
-                { programId: { $in: [program.id, program.slug, program.date].filter(Boolean) } },
-                ...(program.date ? [{ programDate: program.date }] : [])
-              ]
-            },
-            {
-              $or: [
-                { zoneId: assignedZone.id },
-                { zoneName: new RegExp(cleanZoneName, 'i') }
-              ]
-            }
-          ]
-        });
-        if (zoneLiveBooked >= assignedZone.capacity) {
-          vipLink.status = 'HOUSEFULL';
-          await vipLink.save().catch(() => {});
-          return res.status(403).json({
-            error: `HOUSEFULL: "${assignedZone.name}" ઝોનની તમામ ${assignedZone.capacity} બેઠકો પૂર્ણ થઈ ગયેલ છે (Zone is completely full).`,
-            housefull: true,
-            status: 'HOUSEFULL'
+
+    if (vipLink.allowAnyTier && programZones.length > 0) {
+      const allowedSet = Array.isArray(vipLink.allowedTiers) && vipLink.allowedTiers.length > 0
+        ? new Set(vipLink.allowedTiers.map((t) => String(t).trim().toLowerCase()))
+        : null;
+      const eligibleZones = allowedSet
+        ? programZones.filter((z) => allowedSet.has(String(z.id).toLowerCase()))
+        : programZones;
+
+      const requestedZoneKey = String(req.body.zoneId || req.body.targetZoneId || '').trim();
+      if (requestedZoneKey) {
+        assignedZone = findEventZone({ zones: eligibleZones }, requestedZoneKey);
+        if (!assignedZone) {
+          return res.status(400).json({
+            error: 'પસંદ કરેલ ટિકિટ શ્રેણી આ VIP લિંક માટે માન્ય નથી (Selected ticket tier is not valid for this VIP link).'
           });
         }
+      } else if (eligibleZones.length === 1) {
+        assignedZone = eligibleZones[0];
+      } else if (eligibleZones.length > 1) {
+        return res.status(400).json({
+          error: 'કૃપા કરીને તમારી પસંદગીની બેઠક શ્રેણી પસંદ કરો (Please select a seating tier).'
+        });
+      }
+    } else if (vipLink.targetZoneId && programZones.length > 0) {
+      assignedZone = findEventZone({ zones: programZones }, vipLink.targetZoneId);
+    }
+
+    if (assignedZone && assignedZone.capacity > 0) {
+      const { Registration: RegModelCheck } = resolveModelsForEvent(program);
+      const zoneLiveBooked = await getZoneLiveBookedCount(RegModelCheck, program, assignedZone, program.id);
+      if (zoneLiveBooked >= assignedZone.capacity) {
+        if (!vipLink.allowAnyTier) {
+          vipLink.status = 'HOUSEFULL';
+          await vipLink.save().catch(() => {});
+        }
+        return res.status(403).json({
+          error: `HOUSEFULL: "${assignedZone.name}" ઝોનની તમામ ${assignedZone.capacity} બેઠકો પૂર્ણ થઈ ગયેલ છે (Zone is completely full).`,
+          housefull: true,
+          status: 'HOUSEFULL'
+        });
       }
     }
 
@@ -470,7 +482,7 @@ export const submitVipRequest = async (req, res) => {
       vipLinkName: vipLink.name,
       vipCategory: vipLink.category || 'CUSTOM',
       zoneId: assignedZone ? assignedZone.id : null,
-      zoneName: assignedZone ? assignedZone.name : (vipLink.targetZoneName || null),
+      zoneName: assignedZone ? cleanZoneDisplayName(assignedZone.name) : (vipLink.allowAnyTier ? null : (vipLink.targetZoneName || null)),
       zonePrice: assignedZone ? assignedZone.price : null,
       gate: assignedZone ? assignedZone.gate : null,
       programId: program.id,

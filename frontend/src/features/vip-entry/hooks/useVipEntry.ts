@@ -13,6 +13,7 @@ export function useVipEntry() {
 
   const [loadingLink, setLoadingLink] = useState(true);
   const [linkInfo, setLinkInfo] = useState<VipLinkInfo | null>(null);
+  const [selectedZoneId, setSelectedZoneId] = useState<string>('');
 
   const [husbandName, setHusbandName] = useState('');
   const [wifeName, setWifeName] = useState('');
@@ -47,8 +48,14 @@ export function useVipEntry() {
       const res = await fetch(
         `${API_BASE_URL}/api/vip-links/check?code=${encodeURIComponent(rawCode)}`
       );
-      const data = await res.json();
+      const data: VipLinkInfo = await res.json();
       setLinkInfo(data);
+      if (data.allowAnyTier && data.availableZones && data.availableZones.length > 0) {
+        const firstAvailable = data.availableZones.find((z) => !z.isSoldOut);
+        setSelectedZoneId(firstAvailable ? firstAvailable.id : data.availableZones[0].id);
+      } else {
+        setSelectedZoneId(data.targetZoneId || '');
+      }
     } catch {
       setLinkInfo({
         found: true,
@@ -125,6 +132,18 @@ export function useVipEntry() {
       return;
     }
 
+    if (linkInfo.allowAnyTier && linkInfo.availableZones && linkInfo.availableZones.length > 0) {
+      if (!selectedZoneId) {
+        setErrorMessage('કૃપા કરીને તમારી પસંદગીની બેઠક શ્રેણી પસંદ કરો (Please select a seating tier).');
+        return;
+      }
+      const chosen = linkInfo.availableZones.find((z) => z.id === selectedZoneId);
+      if (chosen?.isSoldOut) {
+        setErrorMessage(`"${chosen.name}" ઝોન સંપૂર્ણ ભરાઈ ગયેલ છે (Housefull). કૃપા કરીને અન્ય બેઠક શ્રેણી પસંદ કરો.`);
+        return;
+      }
+    }
+
     setSubmitting(true);
 
     try {
@@ -136,6 +155,9 @@ export function useVipEntry() {
       formData.append('whatsappOptIn', whatsappOptIn ? 'true' : 'false');
       formData.append('programId', linkInfo?.programId || '');
       formData.append('linkCode', rawCode);
+      if (linkInfo.allowAnyTier && selectedZoneId) {
+        formData.append('zoneId', selectedZoneId);
+      }
       if (couplePhoto) {
         formData.append('couplePhoto', couplePhoto);
       }
@@ -208,6 +230,8 @@ export function useVipEntry() {
     rawCode,
     loadingLink,
     linkInfo,
+    selectedZoneId,
+    setSelectedZoneId,
     husbandName,
     setHusbandName,
     wifeName,

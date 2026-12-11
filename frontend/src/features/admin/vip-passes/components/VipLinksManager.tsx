@@ -222,6 +222,11 @@ export function VipLinksManager({
                           {link.sponsorName}
                         </span>
                       )}
+                      {(link.allowAnyTier || link.targetZoneName) && (
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">
+                          {link.allowAnyTier ? 'Any Tier (Dynamic)' : link.targetZoneName}
+                        </span>
+                      )}
                     </div>
 
                     {isClosed ? (

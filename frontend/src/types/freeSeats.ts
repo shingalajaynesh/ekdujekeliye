@@ -39,13 +39,25 @@ export interface FreeSeatLinkItem {
   updatedAt?: string;
 }
 
+export interface FreeSeatZoneBreakdownItem {
+  key: string;
+  zoneId: string | null;
+  label: string;
+  price: number | null;
+  linkCount: number;
+  claimedSeats: number;
+}
+
 export interface FreeSeatStats {
   totalLinks: number;
-  vvipGuestLinks: number;
-  influencer2999Links: number;
-  guest2999Links: number;
-  guestCustomLinks: number;
+  anyTierLinks?: number;
+  customTierLinks?: number;
+  vvipGuestLinks?: number;
+  influencer2999Links?: number;
+  guest2999Links?: number;
+  guestCustomLinks?: number;
   totalClaimedSeats: number;
+  zoneBreakdown?: FreeSeatZoneBreakdownItem[];
 }
 
 export interface FreeSeatRegistrationItem {

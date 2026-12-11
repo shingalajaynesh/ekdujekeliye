@@ -25,6 +25,7 @@ export const VipPassesPage = () => {
   const canSendVipPass = hasFeature('send_pass');
   const {
     programs,
+    vipGuests,
     setVipGuests,
     loading,
     searchQuery,
@@ -72,6 +73,8 @@ export const VipPassesPage = () => {
     setLinkInviterPhone,
     linkTargetZoneId,
     setLinkTargetZoneId,
+    linkAllowAnyTier,
+    setLinkAllowAnyTier,
     tierFilter,
     setTierFilter,
     savingLink,
@@ -180,6 +183,7 @@ export const VipPassesPage = () => {
         setAttendanceFilter={setAttendanceFilter}
         programs={programs}
         vipLinks={vipLinks}
+        vipGuests={vipGuests}
       />
 
       {/* VIP Passes Container (Table & Mobile Cards) */}
@@ -303,6 +307,8 @@ export const VipPassesPage = () => {
         setLinkInviterPhone={setLinkInviterPhone}
         linkTargetZoneId={linkTargetZoneId}
         setLinkTargetZoneId={setLinkTargetZoneId}
+        linkAllowAnyTier={linkAllowAnyTier}
+        setLinkAllowAnyTier={setLinkAllowAnyTier}
         linkCode={linkCode}
         setLinkCode={setLinkCode}
         linkProgramId={linkProgramId}

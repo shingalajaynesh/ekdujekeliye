@@ -51,6 +51,7 @@ export function useVipPasses() {
   const [linkInviterName, setLinkInviterName] = useState('');
   const [linkInviterPhone, setLinkInviterPhone] = useState('');
   const [linkTargetZoneId, setLinkTargetZoneId] = useState('');
+  const [linkAllowAnyTier, setLinkAllowAnyTier] = useState(false);
   const [savingLink, setSavingLink] = useState(false);
   const [togglingLinkId, setTogglingLinkId] = useState<string | null>(null);
   const [deletingLinkId, setDeletingLinkId] = useState<string | null>(null);
@@ -387,7 +388,10 @@ export function useVipPasses() {
     setLinkProgramId(targetProg?.id || '');
     setLinkMaxSeats(preset.defaultSeats);
     setLinkStatus('ACTIVE');
-    setLinkNotes('');
+    setLinkInviterName('');
+    setLinkInviterPhone('');
+    setLinkTargetZoneId('');
+    setLinkAllowAnyTier(false);
     setShowLinkModal(true);
   };
 
@@ -408,6 +412,7 @@ export function useVipPasses() {
     setLinkInviterName('');
     setLinkInviterPhone('');
     setLinkTargetZoneId('');
+    setLinkAllowAnyTier(false);
     setShowLinkModal(true);
   };
 
@@ -424,6 +429,7 @@ export function useVipPasses() {
     setLinkInviterName(link.inviterName || '');
     setLinkInviterPhone(link.inviterPhone || '');
     setLinkTargetZoneId(link.targetZoneId || '');
+    setLinkAllowAnyTier(Boolean(link.allowAnyTier));
     setShowLinkModal(true);
   };
 
@@ -442,7 +448,8 @@ export function useVipPasses() {
         sponsorName: linkSponsorName.trim(),
         inviterName: linkInviterName.trim(),
         inviterPhone: linkInviterPhone.trim(),
-        targetZoneId: linkTargetZoneId || null,
+        targetZoneId: linkAllowAnyTier ? null : (linkTargetZoneId || null),
+        allowAnyTier: linkAllowAnyTier,
         code: linkCode
           .trim()
           .toLowerCase()
@@ -740,6 +747,8 @@ export function useVipPasses() {
     setLinkInviterPhone,
     linkTargetZoneId,
     setLinkTargetZoneId,
+    linkAllowAnyTier,
+    setLinkAllowAnyTier,
     tierFilter,
     setTierFilter,
     savingLink,

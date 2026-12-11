@@ -5,6 +5,8 @@ import { SearchIcon, XIcon } from '@/components/Icons';
 import { LuxurySelect } from '@/components/LuxurySelect';
 import { VipLinkItem } from '../types';
 import { formatToDDMMYYYY } from '@/utils/dateFormat';
+import { buildDynamicTierOptions } from '@/utils/eventTiers';
+import { Submission } from '@/types';
 
 interface VipGuestsFilterBarProps {
   approvalFilter: 'all' | 'approved' | 'pending';
@@ -22,8 +24,9 @@ interface VipGuestsFilterBarProps {
   setTierFilter: (val: string) => void;
   attendanceFilter: string;
   setAttendanceFilter: (val: string) => void;
-  programs: Array<{ id: string; name?: string; date?: string; zones?: any[] }>;
+  programs: Array<{ id: string; slug?: string; name?: string; date?: string; zones?: any[] }>;
   vipLinks: VipLinkItem[];
+  vipGuests?: Array<Partial<Submission>>;
 }
 
 export function VipGuestsFilterBar({
@@ -43,8 +46,16 @@ export function VipGuestsFilterBar({
   attendanceFilter,
   setAttendanceFilter,
   programs,
-  vipLinks
+  vipLinks,
+  vipGuests = []
 }: VipGuestsFilterBarProps) {
+  const selectedEvent = programs.find(
+    (p) => p.id === selectedProgramId || p.slug === selectedProgramId
+  );
+  const tierOptions = React.useMemo(
+    () => buildDynamicTierOptions(selectedEvent, vipGuests),
+    [selectedEvent, vipGuests]
+  );
   return (
     <div className="space-y-4">
       {/* Approval Status Filter Tabs */}
@@ -151,14 +162,7 @@ export function VipGuestsFilterBar({
               label="Tier / Zone"
               value={tierFilter}
               onChange={(val) => setTierFilter(val)}
-              options={[
-                { value: 'all', label: 'All Tiers' },
-                { value: 'zone-forever-love', label: 'Forever Love' },
-                { value: 'zone-beloved', label: 'Beloved' },
-                { value: 'zone-pure-love', label: 'Pure Love' },
-                { value: 'zone-warm-hug', label: 'Warm Hug' },
-                { value: 'zone-heartbeat', label: 'Heartbeat' }
-              ]}
+              options={tierOptions}
             />
           </div>
 

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Submission, Program } from '../../../types';
+import { isVipRegistration } from './types';
 import { registrationsApi } from '../../../services/admin/registrationsApi';
 import { API_BASE_URL } from '../../../config';
 import {
@@ -60,12 +61,7 @@ export const EditRegistrationModal: React.FC<EditRegistrationModalProps> = ({
   const [paymentStatus, setPaymentStatus] = useState<string>(
     submission.payment?.status || (submission.status === 'approved' ? 'captured' : 'pending')
   );
-  const isVip = Boolean(
-    submission.isVip ||
-    submission.inquiryId?.startsWith('IP-') ||
-    submission.inquiryId?.includes('-IP-') ||
-    submission.payment?.provider === 'manual_invite'
-  );
+  const isVip = isVipRegistration(submission);
 
   const [paymentAmount, setPaymentAmount] = useState<number>(
     submission.payment?.amount !== undefined && submission.payment?.amount !== null
