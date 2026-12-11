@@ -29,6 +29,7 @@ import { EventCardsManagerPage } from './event-cards/EventCardsManagerPage';
 import { OrganizerAgreementsPage } from './organizer-agreements/OrganizerAgreementsPage';
 import { FreeSeatsPage } from './free-seats/FreeSeatsPage';
 import { BookOrdersPage } from '../admin/book-orders/BookOrdersPage';
+import { CityLeadsAdminPage } from '../admin/city-leads/CityLeadsAdminPage';
 import { BatchExportModal } from '../admin/reports/BatchExportModal';
 import { settingsApi } from '../../services/admin/settingsApi';
 import { apiClient } from '../../services/apiClient';
@@ -341,6 +342,11 @@ const SuperAdminAppContent = () => {
       {visitedSections.has('book_orders') && (
         <div className={activeSection === 'book_orders' ? 'block' : 'hidden'}>
           <BookOrdersPage />
+        </div>
+      )}
+      {visitedSections.has('city_leads') && (
+        <div className={activeSection === 'city_leads' ? 'block' : 'hidden'}>
+          <CityLeadsAdminPage />
         </div>
       )}
       {visitedSections.has('vvip_guests') && (

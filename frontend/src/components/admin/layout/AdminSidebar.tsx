@@ -34,7 +34,8 @@ import {
   BookOpenIcon,
   CalendarIcon,
   GlobeIcon,
-  ClockIcon
+  ClockIcon,
+  MapPinIcon
 } from '../../Icons';
 
 interface AdminSidebarProps {
@@ -69,7 +70,8 @@ const iconMap: Record<string, React.FC<{ className?: string }>> = {
   BookOpenIcon,
   CalendarIcon,
   GlobeIcon,
-  ClockIcon
+  ClockIcon,
+  MapPinIcon
 };
 
 export const AdminSidebar: React.FC<AdminSidebarProps> = ({

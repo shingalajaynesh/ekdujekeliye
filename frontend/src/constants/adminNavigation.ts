@@ -21,7 +21,8 @@ export type NormalAdminSection =
   | 'organizer_agreements'
   | 'influencers'
   | 'storage'
-  | 'book_orders';
+  | 'book_orders'
+  | 'city_leads';
 
 export interface AdminNavItem {
   id: NormalAdminSection;
@@ -67,6 +68,12 @@ export const NORMAL_ADMIN_NAVIGATION: AdminNavItem[] = [
     label: 'Book Orders',
     gujaratiLabel: 'પુસ્તક ઓર્ડર્સ',
     iconName: 'BookOpenIcon'
+  },
+  {
+    id: 'city_leads',
+    label: 'City & State Leads',
+    gujaratiLabel: 'શહેર અને રાજ્ય લીડ્સ',
+    iconName: 'MapPinIcon'
   },
   {
     id: 'team100',

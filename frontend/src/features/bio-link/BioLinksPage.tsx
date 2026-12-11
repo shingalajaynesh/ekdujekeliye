@@ -509,6 +509,28 @@ export function BioLinksPage({ initialData }: BioLinksPageProps = {}) {
                 </section>
               </>
             )}
+
+            {/* City / State Upcoming Show Lead Request Card */}
+            <Link
+              href="/request-show"
+              className="group flex min-h-[58px] w-full items-center gap-3 rounded-2xl px-4 py-3 bg-white border border-rose-200/90 shadow-2xs hover:border-[#BE123C]/50 hover:-translate-y-0.5 transition-all"
+            >
+              <span className="flex w-10 h-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-[#881337]">
+                <MapPinIcon className="w-5 h-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-bold text-[#362630] group-hover:text-[#881337] transition-colors">
+                  તમારા શહેરમાં આગામી શો માટે નામ નોંધાવો
+                </span>
+                <span className="block text-xs text-stone-500">
+                  Request an Ek Duje Ke Liye show in your City / State
+                </span>
+              </span>
+              <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-50 text-[#881337] px-3 py-1.5 text-xs font-extrabold group-hover:bg-[#BE123C] group-hover:text-white transition-colors shrink-0">
+                <span>Notify</span>
+                <ChevronRightIcon className="w-3.5 h-3.5" />
+              </span>
+            </Link>
           </div>
         )}
       </main>

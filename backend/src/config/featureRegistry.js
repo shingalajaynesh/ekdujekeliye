@@ -140,6 +140,18 @@ export const FEATURE_CATALOG = [
     legacyUndefinedDefault: { STAFF: false, EVENT_ADMIN: false, SUPER_ADMIN: true },
     sensitive: true
   },
+  {
+    key: 'city_leads',
+    label: 'City & State Leads',
+    gujaratiLabel: 'શહેર અને રાજ્ય લીડ્સ',
+    category: 'Events & Commerce',
+    kind: 'module',
+    icon: 'MapPinIcon',
+    description: 'View and export state-wise and city-wise upcoming show lead inquiries.',
+    defaultByRole: { STAFF: false, EVENT_ADMIN: true, SUPER_ADMIN: true },
+    legacyUndefinedDefault: { STAFF: false, EVENT_ADMIN: true, SUPER_ADMIN: true },
+    sensitive: false
+  },
 
   // --- Communications ---
   {

@@ -12,14 +12,16 @@ interface SharedCoupleFormFieldsProps {
   setSurname: (val: string) => void;
   phoneNumber: string;
   setPhoneNumber: (val: string) => void;
-  photoPreview: string | null;
-  fileInputRef: RefObject<HTMLInputElement | null>;
-  onPhotoSelect: (e: ChangeEvent<HTMLInputElement>) => void;
+  showPhotoField?: boolean;
+  photoPreview?: string | null;
+  fileInputRef?: RefObject<HTMLInputElement | null>;
+  onPhotoSelect?: (e: ChangeEvent<HTMLInputElement>) => void;
   onRemovePhoto?: (e: React.MouseEvent) => void;
   photoSizeKb?: number | null;
   compressingPhoto?: boolean;
   whatsappOptIn: boolean;
   setWhatsappOptIn: (val: boolean) => void;
+  whatsappOptInText?: string;
   idPrefix?: string;
 }
 
@@ -46,7 +48,8 @@ export function SharedCoupleFormFields({
   setSurname,
   phoneNumber,
   setPhoneNumber,
-  photoPreview,
+  showPhotoField = true,
+  photoPreview = null,
   fileInputRef,
   onPhotoSelect,
   onRemovePhoto,
@@ -54,6 +57,7 @@ export function SharedCoupleFormFields({
   compressingPhoto = false,
   whatsappOptIn,
   setWhatsappOptIn,
+  whatsappOptInText = 'I agree to receive registration, digital pass, invitation card, and event updates on WhatsApp.',
   idPrefix = 'couple'
 }: SharedCoupleFormFieldsProps) {
   const inputClass =
@@ -141,86 +145,88 @@ export function SharedCoupleFormFields({
       </div>
 
       {/* Optional Couple Photograph */}
-      <div>
-        <div className="flex items-center justify-between mb-1.5">
-          <label className="text-xs font-bold text-stone-700">
-            યુગલ ફોટો (Couple Photograph)
-          </label>
-          <span className="text-[10px] font-semibold text-stone-500 bg-stone-100 px-2 py-0.5 rounded-full border border-stone-200">
-            Optional • વૈકલ્પિક
-          </span>
-        </div>
-
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/jpeg,image/png,image/webp,image/heic,image/*"
-          onChange={onPhotoSelect}
-          className="hidden"
-        />
-
-        {compressingPhoto ? (
-          <div className="border-2 border-dashed border-rose-300 rounded-2xl p-5 bg-rose-50/40 text-center space-y-2">
-            <div className="w-7 h-7 border-2 border-rose-600 border-t-transparent rounded-full animate-spin mx-auto" />
-            <span className="text-xs font-bold text-stone-700 block">
-              ફોટો ઓપ્ટિમાઇઝ થઈ રહ્યો છે... (Preparing Image)
+      {showPhotoField && (
+        <div>
+          <div className="flex items-center justify-between mb-1.5">
+            <label className="text-xs font-bold text-stone-700">
+              યુગલ ફોટો (Couple Photograph)
+            </label>
+            <span className="text-[10px] font-semibold text-stone-500 bg-stone-100 px-2 py-0.5 rounded-full border border-stone-200">
+              Optional • વૈકલ્પિક
             </span>
           </div>
-        ) : photoPreview ? (
-          <div className="relative rounded-2xl overflow-hidden border-2 border-rose-200 p-3.5 bg-rose-50/40 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3.5 min-w-0">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={photoPreview}
-                alt="Couple Preview"
-                className="w-18 h-20 object-cover rounded-xl shadow-xs border border-white shrink-0"
-              />
-              <div className="space-y-1 min-w-0">
-                <span className="text-xs font-bold text-emerald-700 flex items-center gap-1">
-                  <CheckIcon className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>
-                    ફોટો પસંદ થઈ ગયો છે{photoSizeKb ? ` (${photoSizeKb} KB)` : ''}
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/heic,image/*"
+            onChange={onPhotoSelect}
+            className="hidden"
+          />
+
+          {compressingPhoto ? (
+            <div className="border-2 border-dashed border-rose-300 rounded-2xl p-5 bg-rose-50/40 text-center space-y-2">
+              <div className="w-7 h-7 border-2 border-rose-600 border-t-transparent rounded-full animate-spin mx-auto" />
+              <span className="text-xs font-bold text-stone-700 block">
+                ફોટો ઓપ્ટિમાઇઝ થઈ રહ્યો છે... (Preparing Image)
+              </span>
+            </div>
+          ) : photoPreview ? (
+            <div className="relative rounded-2xl overflow-hidden border-2 border-rose-200 p-3.5 bg-rose-50/40 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3.5 min-w-0">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={photoPreview}
+                  alt="Couple Preview"
+                  className="w-18 h-20 object-cover rounded-xl shadow-xs border border-white shrink-0"
+                />
+                <div className="space-y-1 min-w-0">
+                  <span className="text-xs font-bold text-emerald-700 flex items-center gap-1">
+                    <CheckIcon className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>
+                      ફોટો પસંદ થઈ ગયો છે{photoSizeKb ? ` (${photoSizeKb} KB)` : ''}
+                    </span>
                   </span>
-                </span>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef?.current?.click()}
+                    className="min-h-[34px] px-3 py-1 bg-white hover:bg-rose-100 border border-rose-200 rounded-xl text-xs text-rose-700 font-bold inline-flex items-center cursor-pointer transition-colors"
+                  >
+                    ફોટો બદલો (Change)
+                  </button>
+                </div>
+              </div>
+
+              {onRemovePhoto && (
                 <button
                   type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="min-h-[34px] px-3 py-1 bg-white hover:bg-rose-100 border border-rose-200 rounded-xl text-xs text-rose-700 font-bold inline-flex items-center cursor-pointer transition-colors"
+                  onClick={onRemovePhoto}
+                  title="Remove Photo"
+                  className="w-7 h-7 rounded-full bg-stone-900 hover:bg-rose-600 text-white text-xs font-bold flex items-center justify-center shrink-0 cursor-pointer transition-colors"
                 >
-                  ફોટો બદલો (Change)
+                  ✕
                 </button>
+              )}
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => fileInputRef?.current?.click()}
+              className="w-full border-2 border-dashed border-stone-300 hover:border-rose-400 rounded-2xl p-5 text-center cursor-pointer transition-all bg-stone-50 hover:bg-rose-50/40 group flex flex-col items-center justify-center gap-1.5"
+            >
+              <div className="w-9 h-9 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center group-hover:scale-105 transition-transform">
+                <CameraIcon className="w-5 h-5" />
               </div>
-            </div>
-
-            {onRemovePhoto && (
-              <button
-                type="button"
-                onClick={onRemovePhoto}
-                title="Remove Photo"
-                className="w-7 h-7 rounded-full bg-stone-900 hover:bg-rose-600 text-white text-xs font-bold flex items-center justify-center shrink-0 cursor-pointer transition-colors"
-              >
-                ✕
-              </button>
-            )}
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="w-full border-2 border-dashed border-stone-300 hover:border-rose-400 rounded-2xl p-5 text-center cursor-pointer transition-all bg-stone-50 hover:bg-rose-50/40 group flex flex-col items-center justify-center gap-1.5"
-          >
-            <div className="w-9 h-9 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center group-hover:scale-105 transition-transform">
-              <CameraIcon className="w-5 h-5" />
-            </div>
-            <span className="text-xs font-bold text-stone-800 block">
-              પતિ-પત્ની બંનેનો સાથે ફોટો અપલોડ કરો (Optional)
-            </span>
-            <span className="text-[11px] text-stone-500 block">
-              JPG, PNG, WebP • તમારા પાસ અને આમંત્રણ કાર્ડ પર ફોટો સેટ થશે
-            </span>
-          </button>
-        )}
-      </div>
+              <span className="text-xs font-bold text-stone-800 block">
+                પતિ-પત્ની બંનેનો સાથે ફોટો અપલોડ કરો (Optional)
+              </span>
+              <span className="text-[11px] text-stone-500 block">
+                JPG, PNG, WebP • તમારા પાસ અને આમંત્રણ કાર્ડ પર ફોટો સેટ થશે
+              </span>
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Operational WhatsApp Consent */}
       <label
@@ -235,7 +241,7 @@ export function SharedCoupleFormFields({
           className="mt-0.5 h-4 w-4 rounded border-stone-300 text-rose-600 focus:ring-rose-500 shrink-0"
         />
         <span className="leading-relaxed font-medium">
-          I agree to receive registration, digital pass, invitation card, and event updates on WhatsApp.
+          {whatsappOptInText}
         </span>
       </label>
     </div>

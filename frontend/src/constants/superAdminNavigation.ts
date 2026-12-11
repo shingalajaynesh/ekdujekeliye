@@ -65,6 +65,12 @@ export const SUPER_ADMIN_NAVIGATION: SuperAdminNavItem[] = [
     iconName: 'BookOpenIcon'
   },
   {
+    id: 'city_leads',
+    label: 'City & State Leads',
+    gujaratiLabel: 'શહેર અને રાજ્ય લીડ્સ',
+    iconName: 'MapPinIcon'
+  },
+  {
     id: 'vvip_guests',
     label: 'Special VVIP (50)',
     gujaratiLabel: 'સ્પેશિયલ VVIP ગેસ્ટ (૫૦)',

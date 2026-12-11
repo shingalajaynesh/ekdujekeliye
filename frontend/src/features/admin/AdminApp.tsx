@@ -32,6 +32,7 @@ const WhatsAppBroadcastPage = dynamic(() => import('../super-admin/whatsapp/What
 const ActivitiesManagementPage = dynamic(() => import('../super-admin/activities/ActivitiesManagementPage').then((m) => m.ActivitiesManagementPage), { ssr: false, loading: TabLoader });
 const FreeSeatsPage = dynamic(() => import('../super-admin/free-seats/FreeSeatsPage').then((m) => m.FreeSeatsPage), { ssr: false, loading: TabLoader });
 const BookOrdersPage = dynamic(() => import('./book-orders/BookOrdersPage').then((m) => m.BookOrdersPage), { ssr: false, loading: TabLoader });
+const CityLeadsAdminPage = dynamic(() => import('./city-leads/CityLeadsAdminPage').then((m) => m.CityLeadsAdminPage), { ssr: false, loading: TabLoader });
 const TrackingLinksPage = dynamic(() => import('./tracking-links/TrackingLinksPage').then((m) => m.TrackingLinksPage), { ssr: false, loading: TabLoader });
 const PromoCodesPage = dynamic(() => import('../super-admin/promo-codes/PromoCodesPage').then((m) => m.PromoCodesPage), { ssr: false, loading: TabLoader });
 const BioLinksManagerPage = dynamic(() => import('../super-admin/bio-links/BioLinksManagerPage').then((m) => m.BioLinksManagerPage), { ssr: false, loading: TabLoader });
@@ -267,6 +268,11 @@ const NormalAdminAppContent = ({ isStaffPortal = false }: { isStaffPortal?: bool
       {hasFeature('book_orders') && visitedSections.has('book_orders') && (
         <div className={activeSection === 'book_orders' ? 'block' : 'hidden'}>
           <BookOrdersPage />
+        </div>
+      )}
+      {hasFeature('city_leads') && visitedSections.has('city_leads') && (
+        <div className={activeSection === 'city_leads' ? 'block' : 'hidden'}>
+          <CityLeadsAdminPage />
         </div>
       )}
       {hasFeature('team100') && visitedSections.has('team100') && (

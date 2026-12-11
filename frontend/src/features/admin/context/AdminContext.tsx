@@ -124,6 +124,7 @@ function parseSectionFromUrl(): AdminSection | null {
   if (secParam === 'free_seats' || secParam === 'free-seats' || secParam === 'freeseats') return 'free_seats';
   if (secParam === 'vvip_guests' || secParam === 'vvip-guests' || secParam === 'vvip') return 'vvip_guests';
   if (secParam === 'book_orders' || secParam === 'book-orders' || secParam === 'books') return 'book_orders';
+  if (secParam === 'city_leads' || secParam === 'city-leads' || secParam === 'leads' || secParam === 'request-show') return 'city_leads';
   if (secParam === 'tracking_links' || secParam === 'tracking-links') return 'tracking_links';
   if (secParam === 'organizer_agreements' || secParam === 'agreements') return 'organizer_agreements';
   if (secParam === 'team100' || secParam === 'team-100' || secParam === 'scoreboard') return 'team100';
@@ -265,6 +266,7 @@ export const AdminProvider = ({
           'registrations',
           'scanner',
           'book_orders',
+          'city_leads',
           'team100',
           'event_cards',
           'export_data',
