@@ -12,7 +12,7 @@ import { invitationCardService } from '../../services/invitationCard.service.js'
 import { sendUtilityTemplate } from '../../integrations/whatsapp/whatsapp.service.js';
 import { communicationSchedulerService } from '../../services/communicationScheduler.service.js';
 import { clearSubmissionsCache } from './registration.controller.js';
-import { resolveModelsForEvent, resolveEventInquiryPrefix } from '../../db/megaEventDb.js';
+import { resolveModelsForEvent, resolveEventInquiryPrefix, LEAD_INQUIRY_ID_REGEX } from '../../db/megaEventDb.js';
 import { recordAuditLog } from '../../services/auditLog.service.js';
 
 export const manualInviteeRegistration = async (req, res) => {
@@ -47,6 +47,7 @@ export const manualInviteeRegistration = async (req, res) => {
       phoneNumber: { $in: [cleanPhone, `91${cleanPhone}`, `+91${cleanPhone}`] },
       ...eventFilter,
       status: { $ne: 'rejected' },
+      inquiryId: { $not: LEAD_INQUIRY_ID_REGEX }, // Step-1 leads never block this flow
       isDeleted: { $ne: true }
     });
 
@@ -334,6 +335,7 @@ export const submitVipRequest = async (req, res) => {
         ...(program.date ? [{ programDate: program.date }] : [])
       ],
       status: { $ne: 'rejected' },
+      inquiryId: { $not: LEAD_INQUIRY_ID_REGEX }, // Step-1 leads never block this flow
       isDeleted: { $ne: true }
     });
 

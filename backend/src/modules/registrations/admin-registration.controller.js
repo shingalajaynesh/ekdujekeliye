@@ -20,7 +20,7 @@ import { transferNotificationService } from '../../services/transferNotification
 import { communicationSchedulerService } from '../../services/communicationScheduler.service.js';
 import { mediaService } from '../media/media.service.js';
 import { warmRegistrationMediaCache, invalidateRegistrationMediaCache } from '../media/media.controller.js';
-import { resolveModelsForEvent, getOct25Database, resolveEventInquiryPrefix } from '../../db/megaEventDb.js';
+import { resolveModelsForEvent, getOct25Database, resolveEventInquiryPrefix, LEAD_INQUIRY_ID_REGEX } from '../../db/megaEventDb.js';
 import { sendUtilityTemplate } from '../../integrations/whatsapp/whatsapp.service.js';
 import { formatToDDMMYYYY } from '../../utils/dateFormat.js';
 import { paymentService } from '../payments/payment.service.js';
@@ -64,6 +64,14 @@ export const approveRegistration = async (req, res) => {
     }) || await eventService.getEventBySlug(sub.programId) || await Event.findOne({
       $or: [{ id: sub.programId }, { slug: sub.programId }, { date: sub.programDate }]
     }).lean();
+
+    // Step-1 leads have no category yet; they must register/choose a tier before any approval.
+    if (sub.status === 'inquiry' && !sub.zoneId && LEAD_INQUIRY_ID_REGEX.test(sub.inquiryId || '')) {
+      return res.status(400).json({
+        error: 'This is an inquiry lead without a ticket category. The couple must choose a category and register before approval.',
+        code: 'LEAD_CATEGORY_REQUIRED'
+      });
+    }
 
     const finalAmount = sub.isVip ? 0 : (sub.payment?.amount || sub.zonePrice || (event?.price || 1500));
 
@@ -651,6 +659,7 @@ export const adminCreateRegistration = async (req, res) => {
       phoneNumber: { $in: [cleanPhone, `91${cleanPhone}`, `+91${cleanPhone}`] },
       ...eventFilter,
       status: { $ne: 'rejected' },
+      inquiryId: { $not: LEAD_INQUIRY_ID_REGEX }, // Step-1 leads never block this flow
       isDeleted: { $ne: true }
     });
 

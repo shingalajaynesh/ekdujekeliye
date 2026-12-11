@@ -80,6 +80,12 @@ export function isMegaEventRecord(eventOrId) {
  * - 'EKDL' strictly for the Oct 25 Mega Event
  * - 'EK09', 'EK10', ... from event.sequenceNumber for regular events
  */
+/**
+ * Step-1 lead identity (e.g. EK10-INQ-001): couple clicked "Next" but has not chosen a category.
+ * Leads never hold seats, never receive automated/broadcast WhatsApp, and never block other registration flows.
+ */
+export const LEAD_INQUIRY_ID_REGEX = /-INQ-[A-Z0-9]+$/i;
+
 export function resolveEventInquiryPrefix(eventOrId) {
   if (isMegaEventRecord(eventOrId)) {
     return 'EKDL';

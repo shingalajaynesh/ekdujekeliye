@@ -18,6 +18,7 @@ import {
 import { IndoorStadiumMap } from './IndoorStadiumMap';
 import { WorldRecordSealIcon } from '../../../components/WorldRecordSealIcon';
 import { SharedCoupleFormFields } from '../../../components/forms/SharedCoupleFormFields';
+import { API_BASE_URL } from '../../../config';
 
 interface RegistrationZone {
   id: string;
@@ -121,6 +122,7 @@ interface RegistrationFormProps {
     paymentMode?: string;
   } | null;
   referralCode?: string;
+  programId?: string;
 }
 
 export function RegistrationForm(props: RegistrationFormProps) {
@@ -1316,12 +1318,15 @@ function ClassicRegistrationForm(props: RegistrationFormProps) {
     validateAndApply,
     removePromoCode,
     ambassadorInfo,
-    referralCode
+    referralCode,
+    programId
   } = props;
 
   const isMultiTier = Boolean(hasZones && zones && zones.length > 0);
   const [step, setStep] = useState<'details' | 'tier'>('details');
   const [localError, setLocalError] = useState<string | null>(null);
+  const leadRequestRef = useRef<Promise<void> | null>(null);
+  const tierSubmitWaitingRef = useRef(false);
 
   const availableZones = useMemo(() => {
     if (!zones || zones.length === 0) return [];
@@ -1370,25 +1375,50 @@ function ClassicRegistrationForm(props: RegistrationFormProps) {
       return;
     }
 
-    // Background lead capture to MongoDB so inquiry appears in Admin Panel if user drops off at Step 2
-    try {
-      const fd = new FormData();
-      fd.append('husbandName', husbandName.trim());
-      fd.append('wifeName', wifeName.trim());
-      fd.append('surname', surname.trim());
-      fd.append('phoneNumber', cleanPhone);
-      const fallbackLeadZoneId = selectedZoneObj?.id || availableZones[0]?.id || '';
-      if (fallbackLeadZoneId) {
-        fd.append('zoneId', fallbackLeadZoneId);
-      }
-      fd.append('whatsappOptIn', whatsappOptIn ? 'true' : 'false');
-      fetch('/api/submit', { method: 'POST', body: fd }).catch(() => { });
-    } catch (_) { }
+    // Background lead capture: saves an "inquiry" lead (temporary EKnn-INQ-nnn number, no category)
+    // so the couple appears in the Admin Panel even if they leave on the category step.
+    if (programId) {
+      try {
+        const fd = new FormData();
+        fd.append('leadOnly', 'true');
+        fd.append('programId', programId);
+        fd.append('husbandName', husbandName.trim());
+        fd.append('wifeName', wifeName.trim());
+        fd.append('surname', surname.trim());
+        fd.append('phoneNumber', cleanPhone);
+        fd.append('whatsappOptIn', whatsappOptIn ? 'true' : 'false');
+        const request: Promise<void> = Promise.race([
+          fetch(`${API_BASE_URL}/api/submit`, { method: 'POST', body: fd }).then(() => undefined),
+          new Promise<void>((resolve) => setTimeout(resolve, 4000))
+        ])
+          .catch(() => undefined)
+          .finally(() => {
+            if (leadRequestRef.current === request) leadRequestRef.current = null;
+          });
+        leadRequestRef.current = request;
+      } catch { }
+    }
 
     setStep('tier');
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 120, behavior: 'smooth' });
     }
+  };
+
+  // Pay waits (max 4s) for an in-flight Step-1 lead save so the backend per-phone lock never rejects checkout.
+  const handleTierSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const pendingLead = leadRequestRef.current;
+    if (pendingLead) {
+      if (tierSubmitWaitingRef.current) return;
+      tierSubmitWaitingRef.current = true;
+      try {
+        await pendingLead;
+      } finally {
+        tierSubmitWaitingRef.current = false;
+      }
+    }
+    handleSubmit(e);
   };
 
   const isDirectTierMode = useMemo(() => {
@@ -1528,7 +1558,7 @@ function ClassicRegistrationForm(props: RegistrationFormProps) {
         /* ================================================================== */
         /* STEP 2 (ZONED EVENT): CHOOSE CATEGORY & PROCEED TO PAYMENT          */
         /* ================================================================== */
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleTierSubmit} className="space-y-6">
           {/* Progress Step Bar */}
           <div className="flex items-center justify-between gap-2 p-3 sm:p-4 bg-stone-50 border border-stone-200 rounded-2xl text-xs font-bold">
             <button

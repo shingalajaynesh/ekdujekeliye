@@ -13,7 +13,7 @@ import { r2Provider } from '../../integrations/r2/r2.provider.js';
 import { sendUtilityTemplate } from '../../integrations/whatsapp/whatsapp.service.js';
 import { communicationSchedulerService } from '../../services/communicationScheduler.service.js';
 import { invitationCardService } from '../../services/invitationCard.service.js';
-import { resolveModelsForEvent, getOct25Database } from '../../db/megaEventDb.js';
+import { resolveModelsForEvent, getOct25Database, resolveEventInquiryPrefix } from '../../db/megaEventDb.js';
 import { TransactionReadinessPolicy } from '../../policies/transactionReadiness.policy.js';
 import { resolveAuthoritativePrice } from '../../policies/capacity.policy.js';
 import { qrPassService } from '../passes/qrPass.service.js';
@@ -392,6 +392,10 @@ export class RegistrationService {
           // Automatically update the mobile on the existing inquiry rather than creating a duplicate entry!
           if (existingByCouple.status === 'pending' || existingByCouple.status === 'inquiry') {
             existingByCouple.phoneNumber = cleanPhone;
+            // A Step-1 lead that now has a chosen category enters checkout as a normal pending registration.
+            if (existingByCouple.status === 'inquiry' && selectedZone) {
+              existingByCouple.status = 'pending';
+            }
             if (couplePhotoFile && couplePhotoFile.buffer) {
               const base64Data = `data:${couplePhotoFile.mimetype};base64,${couplePhotoFile.buffer.toString('base64')}`;
               existingByCouple.couplePhoto = await storageService.upload({
@@ -1030,6 +1034,164 @@ export class RegistrationService {
       isAutoApproved: Boolean(isExplicitCash && teamMember && isWithinQuota),
       status: newRegistration.status
     };
+    } finally {
+      registrationLocks.delete(lockKey);
+    }
+  }
+
+  /**
+   * Step-1 lead capture for tiered events ("Next" clicked, category not chosen yet).
+   * Saves one `inquiry` record with a temporary EKnn-INQ-nnn number and no zone/amount.
+   * Never touches an existing record, never holds a seat, never uploads media or sends messages.
+   * The later Pay submit (createRegistration) supersedes the lead and assigns the real tier number.
+   */
+  async captureLead(data, options = {}) {
+    const { husbandName, wifeName, surname, phoneNumber, programId, whatsappOptIn = true } = data;
+
+    const program = await eventService.getEventBySlug(programId) || await Event.findOne({
+      $or: [{ id: programId }, { slug: programId }, { date: programId }]
+    }).lean();
+    if (!program) {
+      const err = new Error('Invalid program/slot selected.');
+      err.status = 400;
+      throw err;
+    }
+
+    TransactionReadinessPolicy.assertRegistrationReady(program, options);
+
+    if (!(program.hasZones && Array.isArray(program.zones) && program.zones.length > 0)) {
+      const err = new Error('Lead capture is only available for events with ticket categories.');
+      err.status = 400;
+      err.code = 'LEAD_NOT_SUPPORTED';
+      throw err;
+    }
+
+    const isConcluded = program.status === 'completed' || program.status === 'archived';
+    const isRegistrationClosed = program.status === 'registration_closed' || program.isInquiryClosed === true || program.isRegistrationOpen === false;
+    if (isConcluded || isRegistrationClosed) {
+      const err = new Error('Registrations for this program slot are currently closed.');
+      err.status = 400;
+      throw err;
+    }
+    if (program.date && program.date.toUpperCase() !== 'TBD') {
+      const eventStartAt = communicationSchedulerService.parseEventDateTime(program.date, program.time || '8:30 PM');
+      if (eventStartAt && Date.now() >= eventStartAt.getTime()) {
+        const err = new Error('Registration closed. This event has already started or concluded.');
+        err.status = 400;
+        err.code = 'EVENT_STARTED';
+        throw err;
+      }
+    }
+
+    const hName = String(husbandName || '').trim();
+    const wName = String(wifeName || '').trim();
+    const sName = String(surname || '').trim();
+    const cleanPhone = String(phoneNumber || '').replace(/\D/g, '').slice(-10);
+    if (!hName || !wName || !sName || cleanPhone.length !== 10) {
+      const err = new Error('Couple names and a valid 10-digit mobile number are required.');
+      err.status = 400;
+      throw err;
+    }
+
+    const { Registration: RegModel } = resolveModelsForEvent(program);
+
+    const lockKey = `${cleanPhone}_${program.id}`;
+    if (registrationLocks.has(lockKey)) {
+      const err = new Error('Registration is currently being processed. Please wait a moment.');
+      err.status = 429;
+      throw err;
+    }
+    registrationLocks.add(lockKey);
+
+    try {
+      const progIdentifiers = [program.id, program.slug, program.date].filter(Boolean);
+      const eventFilter = {
+        $or: [
+          { programId: { $in: progIdentifiers } },
+          ...(program.date ? [{ programDate: program.date }] : [])
+        ]
+      };
+      const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const normalizedPhone = `+91${cleanPhone}`;
+
+      // Any active record for this phone or couple on this event (lead, pending, approved) is left untouched.
+      const existing = await RegModel.findOne({
+        $and: [
+          eventFilter,
+          {
+            $or: [
+              { phoneNumber: { $in: [cleanPhone, `91${cleanPhone}`, normalizedPhone] } },
+              { 'husband.normalizedPhone': normalizedPhone },
+              { 'wife.normalizedPhone': normalizedPhone },
+              {
+                husbandName: { $regex: new RegExp(`^${escapeRegExp(hName)}$`, 'i') },
+                wifeName: { $regex: new RegExp(`^${escapeRegExp(wName)}$`, 'i') },
+                surname: { $regex: new RegExp(`^${escapeRegExp(sName)}$`, 'i') }
+              }
+            ]
+          }
+        ],
+        status: { $ne: 'rejected' },
+        isDeleted: { $ne: true }
+      }).select('_id').lean();
+
+      if (existing) {
+        return { created: false };
+      }
+
+      const eventPrefix = resolveEventInquiryPrefix(program);
+      const counterKey = `inquiryNumber_${program.id}_INQ`;
+      const generateLeadId = async () => {
+        for (let attempt = 0; attempt < 50; attempt++) {
+          const counterVal = await getNextSequence(counterKey);
+          const candidateId = `${eventPrefix}-INQ-${String(counterVal).padStart(3, '0')}`;
+          const taken = await RegModel.findOne({ inquiryId: candidateId }).select('_id').lean();
+          if (!taken) return candidateId;
+        }
+        return `${eventPrefix}-INQ-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+      };
+
+      const lead = new RegModel({
+        inquiryId: await generateLeadId(),
+        customerToken: crypto.randomBytes(16).toString('hex'),
+        husbandName: hName,
+        wifeName: wName,
+        surname: sName,
+        phoneNumber: cleanPhone,
+        husband: { name: hName, phone: cleanPhone, normalizedPhone, email: null, normalizedEmail: null },
+        wife: { name: wName, phone: null, normalizedPhone: null, email: null, normalizedEmail: null },
+        primaryContact: 'husband',
+        whatsappOptIn: Boolean(whatsappOptIn),
+        whatsappOptInAt: whatsappOptIn ? new Date() : null,
+        whatsappConsentSource: whatsappOptIn ? 'registration_form' : '',
+        whatsappMarketingOptIn: false,
+        programId: program.id,
+        programName: program.name,
+        programDate: program.date,
+        programTime: program.time || '8:30 PM',
+        status: 'inquiry',
+        zoneId: null,
+        zoneName: null,
+        zonePrice: null,
+        gate: null,
+        payment: { provider: 'razorpay', status: 'pending', amount: 0, currency: 'INR', paidAt: null },
+        ...(options?.testRunId || data?.testRunId ? { testRunId: options?.testRunId || data?.testRunId } : {})
+      });
+
+      for (let retries = 0; ; retries++) {
+        try {
+          await lead.save();
+          break;
+        } catch (saveErr) {
+          if (saveErr.code === 11000 && String(saveErr.message).includes('inquiryId') && retries < 5) {
+            lead.inquiryId = await generateLeadId();
+            continue;
+          }
+          throw saveErr;
+        }
+      }
+
+      return { created: true, inquiryId: lead.inquiryId };
     } finally {
       registrationLocks.delete(lockKey);
     }

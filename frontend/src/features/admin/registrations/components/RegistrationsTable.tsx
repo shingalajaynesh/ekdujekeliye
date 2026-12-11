@@ -136,6 +136,7 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
               const isPending = !isApproved && !isRejected;
               const isVip = isVipRegistration(sub);
               const isPaid = isPaidRegistration(sub);
+              const isLead = sub.status === 'inquiry' && !sub.zoneId; // Step-1 lead: category not chosen yet
               const isPaymentFailed = sub.payment?.status === 'failed';
               const cleanDigits = getCleanDigits(sub.phoneNumber);
               const { cleanPrimary, hasTwoDistinctNumbers, husbandPhone, wifePhone } = getCoupleContactInfo(sub);
@@ -322,7 +323,7 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
                             Email: {sub.husband?.email || sub.wife?.email}
                           </span>
                         )}
-                        {!isPaid && (
+                        {!isPaid && !isLead && (
                           <div className="flex items-center gap-1 mt-0.5">
                             <a
                               href={getWhatsAppMessageUrl(sub, husbandPhone)}
@@ -371,7 +372,7 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
                             <WhatsappIcon className="w-3 h-3 text-emerald-600" />
                             <span>WhatsApp</span>
                           </a>
-                          {!isPaid && (
+                          {!isPaid && !isLead && (
                             <a
                               href={getWhatsAppMessageUrl(sub)}
                               target="_blank"
@@ -518,6 +519,10 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
                           FAILED
                         </span>
                       </div>
+                    ) : sub.status === 'inquiry' && !sub.zoneId ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-sky-50 border border-sky-200 text-sky-800 whitespace-nowrap">
+                        LEAD · CATEGORY NOT SELECTED
+                      </span>
                     ) : (
                       <div className="space-y-1">
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-50 border border-amber-200 text-amber-800 whitespace-nowrap">
@@ -661,7 +666,7 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
                   </td>
                   <td className="px-4 py-3.5 text-right">
                     <div className="flex items-center justify-end gap-1.5">
-                      {isPending && canApprove && (
+                      {isPending && !isLead && canApprove && (
                         <>
                           <button
                             onClick={() => onApprove(sub.inquiryId)}

@@ -313,6 +313,7 @@ export function EventRegistrationPage() {
                   ambassadorInfo={ambassadorInfo}
                   trackingLinkInfo={trackingLinkInfo}
                   referralCode={referralCode}
+                  programId={event.id}
                 />
               </div>
             )

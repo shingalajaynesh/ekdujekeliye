@@ -10,7 +10,7 @@ import { qrPassService } from '../passes/qrPass.service.js';
 import { invitationCardService } from '../../services/invitationCard.service.js';
 import { sendUtilityTemplate } from '../../integrations/whatsapp/whatsapp.service.js';
 import { communicationSchedulerService } from '../../services/communicationScheduler.service.js';
-import { resolveModelsForEvent, getOct25Database, isMegaEventRecord, resolveEventInquiryPrefix } from '../../db/megaEventDb.js';
+import { resolveModelsForEvent, getOct25Database, isMegaEventRecord, resolveEventInquiryPrefix, LEAD_INQUIRY_ID_REGEX } from '../../db/megaEventDb.js';
 import { isEventAllowedForUser } from '../../middleware/auth.js';
 import { resolveTierCode } from '../../policies/upgrade.policy.js';
 import { eventService } from '../events/event.service.js';
@@ -1077,6 +1077,7 @@ export const submitFreeSeatRegistration = async (req, res) => {
         ...(event.date ? [{ programDate: event.date }] : [])
       ],
       status: { $ne: 'rejected' },
+      inquiryId: { $not: LEAD_INQUIRY_ID_REGEX }, // Step-1 leads never block this flow
       isDeleted: { $ne: true }
     });
 

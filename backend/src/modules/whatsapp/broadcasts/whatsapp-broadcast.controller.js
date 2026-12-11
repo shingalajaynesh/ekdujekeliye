@@ -3,7 +3,7 @@ import path from 'path';
 import { env } from '../../../config/env.js';
 import { Event } from '../../../models/Event.js';
 import { Registration } from '../../../models/Registration.js';
-import { resolveModelsForEvent, getOct25Database } from '../../../db/megaEventDb.js';
+import { resolveModelsForEvent, getOct25Database, LEAD_INQUIRY_ID_REGEX } from '../../../db/megaEventDb.js';
 import { WhatsappMessage, WHATSAPP_MESSAGE_STATUSES } from '../../../models/WhatsappMessage.js';
 import { WhatsappConversation } from '../../../models/WhatsappConversation.js';
 import { sendUtilityTemplate, normalizePhoneNumber, maskPhoneNumber } from '../../../integrations/whatsapp/whatsapp.service.js';
@@ -38,7 +38,10 @@ export const previewBroadcastAudience = async (req, res) => {
       ];
     }
     if (audience === 'ALL_CONFIRMED') match.status = 'approved';
-    if (audience === 'PAYMENT_PENDING') match.status = { $in: ['pending', 'inquiry'] };
+    if (audience === 'PAYMENT_PENDING') {
+      match.status = { $in: ['pending', 'inquiry'] };
+      match.inquiryId = { $not: LEAD_INQUIRY_ID_REGEX }; // Step-1 leads (no category chosen) are never messaged
+    }
     if (audience === 'ATTENDED') {
       match.status = 'approved';
       match.$or = [{ attendance: 'PRESENT' }, { attendance: 'present' }, { attendance: true }];
@@ -92,7 +95,10 @@ export const createEventBroadcast = async (req, res) => {
       ];
     }
     if (audience === 'ALL_CONFIRMED') match.status = 'approved';
-    if (audience === 'PAYMENT_PENDING') match.status = { $in: ['pending', 'inquiry'] };
+    if (audience === 'PAYMENT_PENDING') {
+      match.status = { $in: ['pending', 'inquiry'] };
+      match.inquiryId = { $not: LEAD_INQUIRY_ID_REGEX }; // Step-1 leads (no category chosen) are never messaged
+    }
     if (audience === 'ATTENDED') {
       match.status = 'approved';
       match.$or = [{ attendance: 'PRESENT' }, { attendance: 'present' }, { attendance: true }];
@@ -732,6 +738,7 @@ export const launchBroadcastCampaign = async (req, res) => {
         programDate: { $nin: upcomingDates },
         inquiryId: { $not: /^(EK06|EK07|EK08)/ },
         status: { $in: ['pending', 'inquiry'] },
+        $nor: [{ inquiryId: LEAD_INQUIRY_ID_REGEX }], // Step-1 leads (no category chosen) are never messaged
         isDeleted: { $ne: true }
       };
 

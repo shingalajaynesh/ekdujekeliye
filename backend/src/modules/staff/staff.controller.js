@@ -3,7 +3,7 @@ import { Event } from '../../models/Event.js';
 import { Registration } from '../../models/Registration.js';
 import { ScanRecord } from '../../models/ScanRecord.js';
 import { env } from '../../config/env.js';
-import { getOct25Database, resolveEventInquiryPrefix } from '../../db/megaEventDb.js';
+import { getOct25Database, resolveEventInquiryPrefix, LEAD_INQUIRY_ID_REGEX } from '../../db/megaEventDb.js';
 import { invalidateLiveAttendanceStatsCache } from '../scanner/scanner.controller.js';
 import { clearSubmissionsCache } from '../registrations/admin-registration.controller.js';
 import { createStaffSessionToken, isEventAllowedForUser } from '../../middleware/auth.js';
@@ -551,6 +551,7 @@ export const staffVipIssue = async (req, res) => {
         ...dateVariants.map(d => ({ programDate: d }))
       ],
       status: { $ne: 'rejected' },
+      inquiryId: { $not: LEAD_INQUIRY_ID_REGEX }, // Step-1 leads never block this flow
       isDeleted: { $ne: true }
     });
 

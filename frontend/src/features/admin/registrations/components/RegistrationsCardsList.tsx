@@ -122,6 +122,7 @@ const RegistrationsCardsListBase: React.FC<RegistrationsCardsListProps> = ({
           const isPending = !isApproved && !isRejected;
           const isVip = isVipRegistration(sub);
           const isPaid = isPaidRegistration(sub);
+          const isLead = sub.status === 'inquiry' && !sub.zoneId; // Step-1 lead: category not chosen yet
           const isPaymentFailed = sub.payment?.status === 'failed';
           const cleanDigits = getCleanDigits(sub.phoneNumber);
           const { cleanPrimary, hasTwoDistinctNumbers, husbandPhone, wifePhone } = getCoupleContactInfo(sub);
@@ -204,6 +205,10 @@ const RegistrationsCardsListBase: React.FC<RegistrationsCardsListProps> = ({
                       <span>Paid (₹{displayAmount})</span>
                     </span>
                   )
+                ) : isLead ? (
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-sky-50 border border-sky-200 text-sky-800 flex items-center gap-1">
+                    <span>Lead · Category Not Selected</span>
+                  </span>
                 ) : isPaymentFailed ? (
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-red-50 border border-red-200 text-red-700 flex items-center gap-1">
                     <AlertTriangleIcon className="w-3 h-3 text-red-600" />
@@ -584,7 +589,7 @@ const RegistrationsCardsListBase: React.FC<RegistrationsCardsListProps> = ({
               )}
 
               {/* Unpaid Payment Action Box */}
-              {!isPaid && (
+              {!isPaid && !isLead && (
                 <div className="bg-amber-50/90 border border-amber-200 rounded-xl p-2.5 space-y-2">
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="font-bold text-amber-900">Payment Pending:</span>
@@ -650,7 +655,7 @@ const RegistrationsCardsListBase: React.FC<RegistrationsCardsListProps> = ({
 
                 {/* Action Buttons */}
                 <div className="flex items-center gap-1.5 flex-shrink-0 flex-wrap">
-                  {isPending && canApprove && (
+                  {isPending && !isLead && canApprove && (
                     <>
                       <button
                         onClick={() => onApprove(sub.inquiryId)}

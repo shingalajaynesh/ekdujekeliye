@@ -221,6 +221,7 @@ export const RegistrationsFilterBar: React.FC<RegistrationsFilterBarProps> = ({
           onChange={(val) => setStatusFilter(val)}
           options={[
             { value: 'all', label: 'All Statuses' },
+            { value: 'inquiry', label: 'Inquiry Leads', badge: 'Lead' },
             { value: 'pending', label: 'Pending', badge: 'Review' },
             { value: 'approved', label: 'Approved', badge: 'Verified' },
             { value: 'rejected', label: 'Rejected' }

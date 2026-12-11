@@ -56,6 +56,24 @@ export const submitRegistration = async (req, res) => {
     return res.status(400).json({ error: 'All fields including couple names, phone number, and program slot are required.' });
   }
 
+  // Step-1 lead capture ("Next" clicked before choosing a category): saves an inquiry lead only.
+  if (req.body.leadOnly === 'true' || req.body.leadOnly === true) {
+    try {
+      const lead = await registrationService.captureLead({
+        husbandName: effectiveHName,
+        wifeName: effectiveWName,
+        surname,
+        phoneNumber: effectivePhone,
+        programId,
+        whatsappOptIn: whatsappOptIn === true || whatsappOptIn === 'true' || whatsappOptIn === 'on'
+      });
+      if (lead.created) clearSubmissionsCache();
+      return res.status(200).json({ success: true });
+    } catch (err) {
+      return res.status(err.status || 500).json({ error: err.message || 'Server error saving inquiry.' });
+    }
+  }
+
   const couplePhotoFile = req.files && req.files['couplePhoto'] ? req.files['couplePhoto'][0] : null;
 
   try {

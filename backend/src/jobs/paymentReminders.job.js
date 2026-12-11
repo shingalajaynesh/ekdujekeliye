@@ -5,7 +5,7 @@ import { WhatsappMessage, WHATSAPP_MESSAGE_STATUSES } from '../models/WhatsappMe
 import { normalizePhoneNumber, env } from '../config/env.js';
 import { maskPhoneNumber } from '../integrations/whatsapp/whatsapp.service.js';
 import { logger } from '../utils/logger.js';
-import { getOct25Database, resolveModelsForEvent } from '../db/megaEventDb.js';
+import { getOct25Database, resolveModelsForEvent, LEAD_INQUIRY_ID_REGEX } from '../db/megaEventDb.js';
 
 import { communicationSchedulerService } from '../services/communicationScheduler.service.js';
 
@@ -104,6 +104,9 @@ export const runPaymentReminders = async () => {
 
     for (const reg of pendingSubmissions) {
       if (!reg.phoneNumber || String(reg.phoneNumber).trim().length < 10) continue;
+
+      // Step-1 leads (no category chosen yet) never receive automated payment reminders.
+      if (LEAD_INQUIRY_ID_REGEX.test(reg.inquiryId || '')) continue;
 
       // Strict exclusion of old legacy event prefixes
       const inqPrefix = (reg.inquiryId || '').split('-')[0].toUpperCase();

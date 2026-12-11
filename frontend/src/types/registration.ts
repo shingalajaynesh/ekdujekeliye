@@ -36,7 +36,7 @@ export interface Submission {
   driveFileId?: string;
   driveUrl?: string;
   paymentScreenshot?: string;
-  status: 'pending' | 'approved' | 'rejected';
+  status: 'inquiry' | 'pending' | 'approved' | 'rejected';
   rejectionReason?: string;
   programId: string;
   programName?: string;
