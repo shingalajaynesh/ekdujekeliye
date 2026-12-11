@@ -19,7 +19,6 @@ export const VipPassesPage = () => {
   const { hasFeature, role } = useAdmin();
   const canManageVipLinks = role !== 'staff';
   const canExportData = hasFeature('export_data');
-  const canApproveVip = hasFeature('registrations_approve');
   const canEditVip = hasFeature('registrations_edit');
   const canDeleteVip = hasFeature('registrations_delete');
   const canSendVipPass = hasFeature('send_pass');
@@ -43,9 +42,6 @@ export const VipPassesPage = () => {
     setShowExportModal,
     editingGuest,
     setEditingGuest,
-    approvingId,
-    approvalFilter,
-    setApprovalFilter,
     vipLinks,
     loadingLinks,
     showLinkModal,
@@ -106,7 +102,6 @@ export const VipPassesPage = () => {
     handleIssueSubmit,
     handleResendWhatsApp,
     handleDeleteVip,
-    handleApproveVip,
     handleToggleLinkStatus,
     handleDeleteLink,
     handleOpenPresetLinkModal,
@@ -116,8 +111,6 @@ export const VipPassesPage = () => {
     handleCopySpecificLink,
     filteredGuests,
     totalVipCount,
-    pendingApprovalCount,
-    approvedVipCount,
     presentCount,
     pendingCheckinCount
   } = useVipPasses();
@@ -166,11 +159,6 @@ export const VipPassesPage = () => {
 
       {/* Search & Filter Toolbar */}
       <VipGuestsFilterBar
-        approvalFilter={approvalFilter}
-        setApprovalFilter={setApprovalFilter}
-        totalVipCount={totalVipCount}
-        approvedVipCount={approvedVipCount}
-        pendingApprovalCount={pendingApprovalCount}
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
         selectedProgramId={selectedProgramId}
@@ -190,7 +178,6 @@ export const VipPassesPage = () => {
       <VipGuestsTable
         loading={loading}
         filteredGuests={filteredGuests}
-        approvingId={approvingId}
         resendingId={resendingId}
         copiedId={copiedId}
         onCopyId={(id) => {
@@ -200,11 +187,9 @@ export const VipPassesPage = () => {
         }}
         onAttendanceChange={handleAttendance}
         onSelectImage={setSelectedImage}
-        onApproveVip={handleApproveVip}
         onDeleteVip={handleDeleteVip}
         onResendWhatsApp={handleResendWhatsApp}
         onEditGuest={setEditingGuest}
-        canApprove={canApproveVip}
         canEdit={canEditVip}
         canDelete={canDeleteVip}
         canSendPass={canSendVipPass}

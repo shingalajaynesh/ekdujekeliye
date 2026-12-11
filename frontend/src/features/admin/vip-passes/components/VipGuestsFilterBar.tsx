@@ -9,11 +9,6 @@ import { buildDynamicTierOptions } from '@/utils/eventTiers';
 import { Submission } from '@/types';
 
 interface VipGuestsFilterBarProps {
-  approvalFilter: 'all' | 'approved' | 'pending';
-  setApprovalFilter: (f: 'all' | 'approved' | 'pending') => void;
-  totalVipCount: number;
-  approvedVipCount: number;
-  pendingApprovalCount: number;
   searchQuery: string;
   setSearchQuery: (q: string) => void;
   selectedProgramId: string;
@@ -30,11 +25,6 @@ interface VipGuestsFilterBarProps {
 }
 
 export function VipGuestsFilterBar({
-  approvalFilter,
-  setApprovalFilter,
-  totalVipCount,
-  approvedVipCount,
-  pendingApprovalCount,
   searchQuery,
   setSearchQuery,
   selectedProgramId,
@@ -58,46 +48,6 @@ export function VipGuestsFilterBar({
   );
   return (
     <div className="space-y-4">
-      {/* Approval Status Filter Tabs */}
-      <div className="flex items-center gap-1.5 p-1 bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold w-fit">
-        <button
-          type="button"
-          onClick={() => setApprovalFilter('all')}
-          className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-            approvalFilter === 'all'
-              ? 'bg-white text-slate-900 shadow-xs'
-              : 'text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          All VIPs ({totalVipCount})
-        </button>
-        <button
-          type="button"
-          onClick={() => setApprovalFilter('approved')}
-          className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-            approvalFilter === 'approved'
-              ? 'bg-white text-emerald-700 shadow-xs'
-              : 'text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          Approved Passes ({approvedVipCount})
-        </button>
-        <button
-          type="button"
-          onClick={() => setApprovalFilter('pending')}
-          className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
-            approvalFilter === 'pending'
-              ? 'bg-white text-amber-900 shadow-xs'
-              : 'text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <span>Pending Approval ({pendingApprovalCount})</span>
-          {pendingApprovalCount > 0 && (
-            <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" />
-          )}
-        </button>
-      </div>
-
       {/* Search & Filter Toolbar */}
       <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
         <div className="relative flex-1">

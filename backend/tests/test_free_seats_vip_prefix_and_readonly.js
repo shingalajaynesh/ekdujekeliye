@@ -279,6 +279,13 @@ test('Free Seats Read-Only, Dynamic Event Scoping, and EK09/EK10 Inquiry ID Pref
     const vipOut = await vipSubmit.json();
     assert.equal(vipSubmit.status, 200, `EK09 VIP submit failed: ${JSON.stringify(vipOut)}`);
     assert.match(vipOut.inquiryId, /^EK09-IP-\d{2}$/);
+    assert.equal(vipOut.status, 'approved', 'VIP link submission must auto-approve immediately like Free Seats');
+    const vipDoc = await Registration.findOne({ inquiryId: vipOut.inquiryId }).lean();
+    assert.equal(vipDoc.status, 'approved');
+    assert.equal(vipDoc.payment?.status, 'captured');
+    assert.equal(vipDoc.payment?.amount, 0);
+    const vipPassDoc = await Pass.findOne({ inquiryId: vipOut.inquiryId }).lean();
+    assert.ok(vipPassDoc, 'Cryptographic QR pass must be generated immediately on VIP submission');
 
     // Verify ?isVip=true includes EK09-IP-01 but excludes EK09 Free Seat & EK10 Pure Love Free Seat
     const vipQueryRes = await fetch(`${baseUrl}/api/submissions?isVip=true&limit=100`, {

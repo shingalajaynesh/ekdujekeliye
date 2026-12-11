@@ -5,8 +5,6 @@ import {
   SparklesIcon,
   PhoneIcon,
   WhatsappIcon,
-  ClockIcon,
-  CheckIcon,
   ExternalLinkIcon,
   EditIcon,
   TrashIcon,
@@ -21,18 +19,15 @@ import { auditApi } from '@/services/admin/auditApi';
 interface VipGuestsTableProps {
   loading: boolean;
   filteredGuests: Submission[];
-  approvingId: string | null;
   resendingId: string | null;
   copiedId: string | null;
   onCopyId: (id: string) => void;
   onAttendanceChange: (inquiryId: string, attendance: 'present' | 'absent' | 'unmarked') => void;
   onSelectImage: (url: string) => void;
-  onApproveVip: (inquiryId: string, name: string) => void;
   onDeleteVip: (id: string, name: string) => void;
   onResendWhatsApp: (guest: Submission) => void;
   onEditGuest: (guest: Submission) => void;
   onOpenIssueModal: () => void;
-  canApprove?: boolean;
   canEdit?: boolean;
   canDelete?: boolean;
   canSendPass?: boolean;
@@ -41,18 +36,15 @@ interface VipGuestsTableProps {
 export function VipGuestsTable({
   loading,
   filteredGuests,
-  approvingId,
   resendingId,
   copiedId,
   onCopyId,
   onAttendanceChange,
   onSelectImage,
-  onApproveVip,
   onDeleteVip,
   onResendWhatsApp,
   onEditGuest,
   onOpenIssueModal,
-  canApprove = true,
   canEdit = true,
   canDelete = true,
   canSendPass = true
@@ -218,17 +210,10 @@ export function VipGuestsTable({
 
                       {/* Payment Pill */}
                       <td className="py-3.5 px-4">
-                        {g.status === 'pending' ? (
-                          <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase bg-amber-100 border border-amber-300 text-amber-900 inline-flex items-center gap-1 whitespace-nowrap animate-pulse">
-                            <ClockIcon className="w-3 h-3 text-amber-700" />
-                            <span>⏳ Pending Approval</span>
-                          </span>
-                        ) : (
-                          <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase bg-amber-50 border border-amber-300 text-amber-900 inline-flex items-center gap-1 whitespace-nowrap">
-                            <SparklesIcon className="w-3 h-3 text-amber-600" />
-                            <span>Paid (₹0) MANUAL_INVITE</span>
-                          </span>
-                        )}
+                        <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase bg-emerald-50 border border-emerald-200 text-emerald-800 inline-flex items-center gap-1 whitespace-nowrap">
+                          <SparklesIcon className="w-3 h-3 text-emerald-600" />
+                          <span>Confirmed (₹0 VIP)</span>
+                        </span>
                       </td>
 
                       {/* Attendance Dropdown */}
@@ -284,82 +269,37 @@ export function VipGuestsTable({
                       {/* Actions */}
                       <td className="py-3.5 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
-                          {g.status === 'pending' ? (
-                            <>
-                              {canApprove && (
-                                <button
-                                  type="button"
-                                  disabled={approvingId === g.inquiryId}
-                                  onClick={() =>
-                                    onApproveVip(
-                                      g.inquiryId,
-                                      `${g.husbandName} & ${g.wifeName}`
-                                    )
-                                  }
-                                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-lg text-xs font-black transition-all shadow-xs flex items-center gap-1 cursor-pointer whitespace-nowrap disabled:opacity-50"
-                                  title="Approve and activate this VIP pass"
-                                >
-                                  {approvingId === g.inquiryId ? (
-                                    <span>Approving...</span>
-                                  ) : (
-                                    <>
-                                      <CheckIcon className="w-3.5 h-3.5" />
-                                      <span>Approve Pass</span>
-                                    </>
-                                  )}
-                                </button>
-                              )}
-                              {canDelete && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    onDeleteVip(
-                                      g._id || g.inquiryId,
-                                      `${g.husbandName} & ${g.wifeName}`
-                                    )
-                                  }
-                                  className="px-2 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-bold transition-all cursor-pointer"
-                                  title="Decline / Delete Request"
-                                >
-                                  <span>✕</span>
-                                </button>
-                              )}
-                            </>
-                          ) : (
-                            <>
-                              <a
-                                href={`/pass/${g.inquiryId}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-[11px] font-bold transition-all whitespace-nowrap"
-                                title="Open Gate Entry Pass"
-                              >
-                                Pass ↗
-                              </a>
-                              <a
-                                href={`/invitation/${g.inquiryId}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-[11px] font-bold transition-all whitespace-nowrap"
-                                title="Open Personalized Invitation Card"
-                              >
-                                Card ↗
-                              </a>
-                              {canSendPass && (
-                                <button
-                                  type="button"
-                                  onClick={() => onResendWhatsApp(g)}
-                                  disabled={resendingId === g.inquiryId}
-                                  className="px-2 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 whitespace-nowrap disabled:opacity-50"
-                                  title="Send VIP Pass & Invitation via WhatsApp"
-                                >
-                                  <WhatsappIcon className="w-3 h-3 text-emerald-600" />
-                                  <span>
-                                    {resendingId === g.inquiryId ? 'Sending...' : 'WhatsApp'}
-                                  </span>
-                                </button>
-                              )}
-                            </>
+                          <a
+                            href={`/pass/${g.inquiryId}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-[11px] font-bold transition-all whitespace-nowrap"
+                            title="Open Gate Entry Pass"
+                          >
+                            Pass ↗
+                          </a>
+                          <a
+                            href={`/invitation/${g.inquiryId}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-[11px] font-bold transition-all whitespace-nowrap"
+                            title="Open Personalized Invitation Card"
+                          >
+                            Card ↗
+                          </a>
+                          {canSendPass && (
+                            <button
+                              type="button"
+                              onClick={() => onResendWhatsApp(g)}
+                              disabled={resendingId === g.inquiryId}
+                              className="px-2 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 whitespace-nowrap disabled:opacity-50"
+                              title="Send VIP Pass & Invitation via WhatsApp"
+                            >
+                              <WhatsappIcon className="w-3 h-3 text-emerald-600" />
+                              <span>
+                                {resendingId === g.inquiryId ? 'Sending...' : 'WhatsApp'}
+                              </span>
+                            </button>
                           )}
                           {canSendPass && (
                             <a
@@ -462,17 +402,10 @@ export function VipGuestsTable({
 
                   {/* Row 2: Status Chips */}
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {g.status === 'pending' ? (
-                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-amber-100 border border-amber-300 text-amber-900 inline-flex items-center gap-1 animate-pulse">
-                        <ClockIcon className="w-3 h-3 text-amber-700" />
-                        <span>⏳ Pending Approval</span>
-                      </span>
-                    ) : (
-                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-amber-50 border border-amber-300 text-amber-900 inline-flex items-center gap-1">
-                        <SparklesIcon className="w-3 h-3 text-amber-600" />
-                        <span>Paid (₹0) MANUAL_INVITE</span>
-                      </span>
-                    )}
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-emerald-50 border border-emerald-200 text-emerald-800 inline-flex items-center gap-1">
+                      <SparklesIcon className="w-3 h-3 text-emerald-600" />
+                      <span>Confirmed (₹0 VIP)</span>
+                    </span>
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-amber-100 text-amber-900 border border-amber-200">
                       Honorary VIP
                     </span>
@@ -592,84 +525,42 @@ export function VipGuestsTable({
                     </div>
 
                     <div className="flex items-center gap-1.5 flex-shrink-0">
-                      {g.status === 'pending' ? (
-                        <>
-                          {canApprove && (
-                            <button
-                              type="button"
-                              disabled={approvingId === g.inquiryId}
-                              onClick={() =>
-                                onApproveVip(g.inquiryId, `${g.husbandName} & ${g.wifeName}`)
-                              }
-                              className="px-3 py-1.5 min-h-[34px] bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-black text-xs rounded-xl flex items-center gap-1 shadow-xs cursor-pointer disabled:opacity-50 whitespace-nowrap"
-                              title="Approve and activate this VIP pass"
-                            >
-                              {approvingId === g.inquiryId ? (
-                                <span>Approving...</span>
-                              ) : (
-                                <>
-                                  <CheckIcon className="w-3.5 h-3.5" />
-                                  <span>Approve Pass</span>
-                                </>
-                              )}
-                            </button>
-                          )}
-                          {canDelete && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                onDeleteVip(
-                                  g._id || g.inquiryId,
-                                  `${g.husbandName} & ${g.wifeName}`
-                                )
-                              }
-                              className="px-2.5 py-1.5 min-h-[34px] bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold rounded-xl cursor-pointer"
-                              title="Decline / Delete Request"
-                            >
-                              <span>✕</span>
-                            </button>
-                          )}
-                        </>
-                      ) : (
-                        <>
-                          <a
-                            href={`/pass/${g.inquiryId}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="px-2.5 py-1.5 min-h-[34px] bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 font-bold text-xs rounded-xl flex items-center gap-1 shadow-2xs"
-                            title="Open Gate Entry Pass"
-                          >
-                            <span>Pass</span>
-                            <span>↗</span>
-                          </a>
+                      <a
+                        href={`/pass/${g.inquiryId}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2.5 py-1.5 min-h-[34px] bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 font-bold text-xs rounded-xl flex items-center gap-1 shadow-2xs"
+                        title="Open Gate Entry Pass"
+                      >
+                        <span>Pass</span>
+                        <span>↗</span>
+                      </a>
 
-                          <a
-                            href={`/invitation/${g.inquiryId}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="px-2.5 py-1.5 min-h-[34px] bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold text-xs rounded-xl flex items-center gap-1 shadow-2xs"
-                            title="Open Personalized Invitation Card"
-                          >
-                            <span>Card</span>
-                            <span>↗</span>
-                          </a>
+                      <a
+                        href={`/invitation/${g.inquiryId}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2.5 py-1.5 min-h-[34px] bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold text-xs rounded-xl flex items-center gap-1 shadow-2xs"
+                        title="Open Personalized Invitation Card"
+                      >
+                        <span>Card</span>
+                        <span>↗</span>
+                      </a>
 
-                          {canSendPass && (
-                            <button
-                              type="button"
-                              onClick={() => onResendWhatsApp(g)}
-                              disabled={resendingId === g.inquiryId}
-                              className="px-2.5 py-1.5 min-h-[34px] bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl flex items-center gap-1 shadow-xs cursor-pointer disabled:opacity-50"
-                              title="Send Official VIP Pass & Invitation Card via Meta WhatsApp API"
-                            >
-                              <WhatsappIcon
-                                className={`w-3.5 h-3.5 ${
-                                  resendingId === g.inquiryId ? 'animate-spin' : ''
-                                }`}
-                              />
-                            </button>
-                          )}
-                        </>
+                      {canSendPass && (
+                        <button
+                          type="button"
+                          onClick={() => onResendWhatsApp(g)}
+                          disabled={resendingId === g.inquiryId}
+                          className="px-2.5 py-1.5 min-h-[34px] bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl flex items-center gap-1 shadow-xs cursor-pointer disabled:opacity-50"
+                          title="Send Official VIP Pass & Invitation Card via Meta WhatsApp API"
+                        >
+                          <WhatsappIcon
+                            className={`w-3.5 h-3.5 ${
+                              resendingId === g.inquiryId ? 'animate-spin' : ''
+                            }`}
+                          />
+                        </button>
                       )}
                     </div>
 

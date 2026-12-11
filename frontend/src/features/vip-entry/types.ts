@@ -41,5 +41,8 @@ export interface SubmittedVipData {
   status: string;
   programName?: string;
   programDate?: string;
+  programTime?: string;
   venue?: string;
+  zoneName?: string;
+  gate?: string;
 }

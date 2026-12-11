@@ -6,17 +6,19 @@ import { Event } from '../../models/Event.js';
 import { getNextSequence } from '../../models/Counter.js';
 import { storageService } from '../../services/storage.service.js';
 import { r2Provider } from '../../integrations/r2/r2.provider.js';
-import { qrPassService } from '../passes/qrPass.service.js';
-import { invitationCardService } from '../../services/invitationCard.service.js';
-import { sendUtilityTemplate } from '../../integrations/whatsapp/whatsapp.service.js';
-import { communicationSchedulerService } from '../../services/communicationScheduler.service.js';
-import { resolveModelsForEvent, getOct25Database, isMegaEventRecord, resolveEventInquiryPrefix, LEAD_INQUIRY_ID_REGEX } from '../../db/megaEventDb.js';
+import {
+  resolveModelsForEvent,
+  getOct25Database,
+  isMegaEventRecord,
+  resolveEventInquiryPrefix,
+  LEAD_INQUIRY_ID_REGEX
+} from '../../db/megaEventDb.js';
 import { isEventAllowedForUser } from '../../middleware/auth.js';
 import { resolveTierCode } from '../../policies/upgrade.policy.js';
 import { eventService } from '../events/event.service.js';
 import { env } from '../../config/env.js';
-import { formatToDDMMYYYY } from '../../utils/dateFormat.js';
 import { warmRegistrationMediaCache, invalidateRegistrationMediaCache } from '../media/media.controller.js';
+import { clearSubmissionsCache } from '../registrations/admin-registration.controller.js';
 import {
   cleanZoneDisplayName,
   computeEventZonesAvailability,
@@ -25,6 +27,10 @@ import {
   getZoneLiveBookedCount,
   isEventClosedForRegistration
 } from '../events/eventZone.helper.js';
+import {
+  ensureAndDispatchComplimentaryPass,
+  incrementEventCapacity
+} from '../events/complimentaryPass.helper.js';
 
 function userHasFeature(user, key) {
   if (!user) return false;
@@ -1284,100 +1290,19 @@ export const submitFreeSeatRegistration = async (req, res) => {
     }
     await link.save().catch(() => {});
 
-    // Atomically update event zone counters
-    if (event?._id && targetZoneId && TargetEvent) {
-      await TargetEvent.updateOne(
-        {
-          _id: event._id,
-          'zones.id': targetZoneId,
-          'zones.bookedInquiryIds': { $ne: inquiryId }
-        },
-        {
-          $inc: { 'zones.$.bookedCouples': 1, bookingsCount: 1 },
-          $addToSet: { 'zones.$.bookedInquiryIds': inquiryId }
-        }
-      ).catch(() => {});
-    }
-
-    // Ensure cryptographic QR pass and send WhatsApp confirmation
-    try {
-      await qrPassService.ensurePass(reg, event);
-    } catch (passErr) {
-      console.warn('[FreeSeatRegistration] Pass generation warning:', passErr.message);
-    }
-
-    (async () => {
-      const customerName = `${cleanHusband} & ${cleanWife}`.trim();
-      let headerImageUrl = reg.couplePhoto || 'https://www.ekdujekeliye.in/sample_couple.png';
-
-      try {
-        const cardRes = await invitationCardService.ensureInvitationCardImage(reg, event);
-        if (cardRes && cardRes.cardUrl) {
-          headerImageUrl = cardRes.cardUrl;
-        }
-      } catch (cardErr) {
-        console.warn('[FreeSeatRegistration] Invitation card warning:', cardErr.message);
-      }
-
-      let waSent = false;
-      try {
-        await sendUtilityTemplate({
-          recipientPhone: cleanPhone,
-          templateKey: 'edkl_personal_invitation_24h_v2',
-          languageCode: 'en_US',
-          variables: {
-            customerName,
-            eventName: event.name || 'Ek Duje Ke Liye Seminar',
-            eventDate: formatToDDMMYYYY(event.date) || 'TBD',
-            eventTime: event.time || '8:30 PM',
-            venue: event.venue || '',
-            registrationId: inquiryId,
-            inquiryId,
-            headerImageUrl
-          },
-          idempotencyKey: `FREE_SEAT_INVITATION:${reg._id}:${inquiryId}`,
-          registrationId: reg._id,
-          eventId: event.id,
-          inquiryId,
-          trigger: 'free_seat_invitation'
-        });
-        waSent = true;
-      } catch (invErr) {
-        console.warn('[FreeSeatRegistration] Invitation template notice, attempting pass fallback:', invErr.message);
-      }
-
-      if (!waSent) {
-        try {
-          await sendUtilityTemplate({
-            recipientPhone: cleanPhone,
-            templateKey: 'edkl_payment_confirmed_pass_v1',
-            languageCode: 'en_US',
-            variables: {
-              customerName,
-              eventName: event.name || 'Ek Duje Ke Liye Seminar',
-              eventDate: formatToDDMMYYYY(event.date) || 'TBD',
-              eventTime: event.time || '8:30 PM',
-              venue: event.venue || '',
-              registrationId: inquiryId,
-              inquiryId
-            },
-            idempotencyKey: `FREE_SEAT_CONFIRMED:${reg._id}:${inquiryId}`,
-            registrationId: reg._id,
-            eventId: event.id,
-            inquiryId,
-            trigger: 'free_seat_invitation_fallback'
-          });
-        } catch (passSendErr) {
-          console.warn('[FreeSeatRegistration] WhatsApp pass fallback notice:', passSendErr.message);
-        }
-      }
-
-      try {
-        await communicationSchedulerService.scheduleRegistrationLifecycle(reg, event);
-      } catch (lcErr) {
-        console.warn('[FreeSeatRegistration] Lifecycle schedule notice:', lcErr.message);
-      }
-    })().catch((err) => console.warn('[FreeSeatRegistration] WhatsApp async dispatch notice:', err.message));
+    // Atomically update event zone counters, generate pass immediately, and dispatch WhatsApp
+    await incrementEventCapacity({ TargetEvent, event, zoneId: targetZoneId, inquiryId });
+    clearSubmissionsCache();
+    await ensureAndDispatchComplimentaryPass({
+      reg,
+      event,
+      recipientPhone: cleanPhone,
+      logTag: 'FreeSeatRegistration',
+      invitationIdempotencyPrefix: 'FREE_SEAT_INVITATION',
+      confirmedIdempotencyPrefix: 'FREE_SEAT_CONFIRMED',
+      trigger: 'free_seat_invitation',
+      fallbackTrigger: 'free_seat_invitation_fallback'
+    });
 
     return res.json({
       success: true,

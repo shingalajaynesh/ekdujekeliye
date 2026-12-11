@@ -132,7 +132,7 @@ export function VipRegistrationForm({
             ) : (
               <>
                 <SparklesIcon className="w-4 h-4" />
-                <span>VIP પાસ માટે વિનંતી કરો (Submit VIP Request)</span>
+                <span>કન્ફર્મ કરો અને VIP પાસ મેળવો (Confirm &amp; Get VIP Pass)</span>
               </>
             )}
           </button>

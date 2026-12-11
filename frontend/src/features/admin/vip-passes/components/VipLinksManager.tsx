@@ -48,7 +48,6 @@ export function VipLinksManager({
   const activeProg = programs.find((p) => p.id === selectedProgramId);
   const totalAllocatedSeats = vipLinks.reduce((acc, l) => acc + (l.maxSeats || 0), 0);
   const totalUsedSeats = vipLinks.reduce((acc, l) => acc + (l.usedSeats || 0), 0);
-  const totalApprovedInLinks = vipLinks.reduce((acc, l) => acc + (l.approvedSeats || 0), 0);
 
   return (
     <div className="bg-white border border-slate-200/90 rounded-2xl shadow-xs overflow-hidden">
@@ -82,13 +81,8 @@ export function VipLinksManager({
           </div>
           <div className="w-px h-6 bg-slate-200" />
           <div className="text-center">
-            <div className="text-[10px] uppercase font-extrabold text-amber-600">Registered</div>
-            <div className="text-xs font-black text-amber-700">{totalUsedSeats}</div>
-          </div>
-          <div className="w-px h-6 bg-slate-200" />
-          <div className="text-center">
-            <div className="text-[10px] uppercase font-extrabold text-emerald-600">Approved</div>
-            <div className="text-xs font-black text-emerald-700">{totalApprovedInLinks}</div>
+            <div className="text-[10px] uppercase font-extrabold text-emerald-600">Confirmed</div>
+            <div className="text-xs font-black text-emerald-700">{totalUsedSeats}</div>
           </div>
         </div>
       </div>
@@ -182,8 +176,7 @@ export function VipLinksManager({
                 VIP_TIER_PRESETS.find((p) => p.id === link.category) || VIP_TIER_PRESETS[5];
               const isClosed = link.status === 'HOUSEFULL' || link.status === 'CLOSED';
               const isQuotaFull =
-                link.maxSeats > 0 &&
-                (link.usedSeats >= link.maxSeats || link.approvedSeats >= link.maxSeats);
+                link.maxSeats > 0 && link.usedSeats >= link.maxSeats;
               const remainingSeats =
                 link.maxSeats > 0 ? Math.max(0, link.maxSeats - link.usedSeats) : '∞';
               const pctUsed =
@@ -278,9 +271,6 @@ export function VipLinksManager({
                         <strong className="text-slate-900 font-black">
                           {link.usedSeats || 0} / {link.maxSeats > 0 ? link.maxSeats : '∞'}
                         </strong>
-                        <span className="text-[10px] text-slate-400">
-                          ({link.approvedSeats || 0} Approved)
-                        </span>
                       </span>
                       <span
                         className={`text-[10px] font-black uppercase ${

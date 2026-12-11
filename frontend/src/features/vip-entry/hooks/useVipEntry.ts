@@ -183,13 +183,16 @@ export function useVipEntry() {
         inquiryId: data.inquiryId,
         husbandName: data.husbandName || cleanH,
         wifeName: data.wifeName || cleanW,
-        status: data.status || 'pending',
+        status: data.status || 'approved',
         programName: data.programName || linkInfo?.programName || 'Ek Duje Ke Liye',
         programDate: data.programDate || linkInfo?.programDate || '',
-        venue: linkInfo?.venue || ''
+        programTime: data.programTime || linkInfo?.programTime || '',
+        venue: data.venue || linkInfo?.venue || '',
+        zoneName: data.zoneName || linkInfo?.targetZoneName || '',
+        gate: data.gate || linkInfo?.zoneGate || ''
       });
 
-      toast.success('VIP પાસ વિનંતી સફળતાપૂર્વક નોંધાઈ ગઈ છે!');
+      toast.success('તમારો VIP પાસ સફળતાપૂર્વક કન્ફર્મ થઈ ગયો છે!');
       fetchLinkStatus();
     } catch (err: any) {
       setErrorMessage(err.message || 'VIP પાસ નોંધણી નિષ્ફળ ગઈ. કૃપા કરીને ફરી પ્રયત્ન કરો.');

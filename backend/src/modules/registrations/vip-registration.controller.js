@@ -14,12 +14,18 @@ import { communicationSchedulerService } from '../../services/communicationSched
 import { clearSubmissionsCache } from './registration.controller.js';
 import { resolveModelsForEvent, resolveEventInquiryPrefix, LEAD_INQUIRY_ID_REGEX } from '../../db/megaEventDb.js';
 import { recordAuditLog } from '../../services/auditLog.service.js';
+import { warmRegistrationMediaCache, invalidateRegistrationMediaCache } from '../media/media.controller.js';
 import {
   cleanZoneDisplayName,
   findEventZone,
   getEventCandidateZones,
-  getZoneLiveBookedCount
+  getZoneLiveBookedCount,
+  isEventClosedForRegistration
 } from '../events/eventZone.helper.js';
+import {
+  ensureAndDispatchComplimentaryPass,
+  incrementEventCapacity
+} from '../events/complimentaryPass.helper.js';
 
 export const manualInviteeRegistration = async (req, res) => {
   const { husbandName, wifeName, surname, phoneNumber, programId, zoneId, targetZoneId } = req.body;
@@ -38,7 +44,7 @@ export const manualInviteeRegistration = async (req, res) => {
     }).lean();
     if (!program) return res.status(404).json({ error: 'Program not found.' });
 
-    const { Registration: RegModel } = resolveModelsForEvent(program);
+    const { Registration: RegModel, Event: ProgramEvtModel } = resolveModelsForEvent(program);
 
     const progIdentifiers = [program.id, program.slug, program.date].filter(Boolean);
     const eventFilter = {
@@ -331,7 +337,13 @@ export const submitVipRequest = async (req, res) => {
       return res.status(400).json({ error: 'Event slot for this VIP invitation was not found.' });
     }
 
-    const { Registration: RegModel } = resolveModelsForEvent(program);
+    if (isEventClosedForRegistration(program)) {
+      return res.status(400).json({
+        error: 'આ કાર્યક્રમ સંપન્ન થઈ ગયેલ છે અને રજીસ્ટ્રેશન બંધ છે (This event has concluded. Registrations are closed).'
+      });
+    }
+
+    const { Registration: RegModel, Event: ProgramEvtModel } = resolveModelsForEvent(program);
 
     // 3. Prevent duplicate active registrations for this phone number and event
     const existing = await RegModel.findOne({
@@ -469,7 +481,7 @@ export const submitVipRequest = async (req, res) => {
       }
     }
 
-    // 6. Create Registration Document with status: 'pending' (Awaiting Admin Approval)
+    // 6. Auto-approve VIP registration with ₹0 captured payment (instant pass like Free Seats)
     const reg = new RegModel({
       inquiryId,
       customerToken: crypto.randomBytes(16).toString('hex'),
@@ -495,12 +507,18 @@ export const submitVipRequest = async (req, res) => {
       couplePhoto: couplePhotoUrl,
       mediaProvider: r2MediaData ? 'R2' : 'CLOUDINARY',
       ...(r2MediaData ? { r2Media: r2MediaData } : {}),
-      status: 'pending',
+      status: 'approved',
+      finalization: {
+        state: 'COMPLETE',
+        passIssued: true,
+        completedAt: new Date()
+      },
       payment: {
         provider: 'manual_invite',
-        status: 'pending',
+        status: 'captured',
         amount: 0,
-        currency: 'INR'
+        currency: 'INR',
+        paidAt: new Date()
       }
     });
 
@@ -513,29 +531,58 @@ export const submitVipRequest = async (req, res) => {
       ).catch(() => {});
     }
 
-    // Increment used seats on dynamic VIP link and mark Housefull if quota reached
+    try {
+      invalidateRegistrationMediaCache(reg.inquiryId);
+      warmRegistrationMediaCache([reg.toObject ? reg.toObject() : reg]);
+    } catch (_) {}
+
+    // Increment used + approved seats on dynamic VIP link and mark Housefull if quota reached
     if (vipLink) {
       const newUsed = (vipLink.usedSeats || 0) + 1;
       vipLink.usedSeats = newUsed;
+      vipLink.approvedSeats = (vipLink.approvedSeats || 0) + 1;
       if (vipLink.maxSeats > 0 && newUsed >= vipLink.maxSeats) {
         vipLink.status = 'HOUSEFULL';
       }
       await vipLink.save().catch(() => {});
     }
 
+    await incrementEventCapacity({
+      TargetEvent: ProgramEvtModel || TargetEvent || Event,
+      event: program,
+      zoneId: reg.zoneId,
+      inquiryId: reg.inquiryId
+    });
+
     clearSubmissionsCache();
+
+    // Generate QR pass immediately and dispatch invitation card + WhatsApp asynchronously
+    await ensureAndDispatchComplimentaryPass({
+      reg,
+      event: program,
+      recipientPhone: cleanPhone,
+      logTag: 'VipRegistration',
+      invitationIdempotencyPrefix: 'VIP_INVITATION',
+      confirmedIdempotencyPrefix: 'VIP_CONFIRMED',
+      trigger: 'vip_invitation_pass',
+      fallbackTrigger: 'vip_invitation_fallback'
+    });
 
     res.json({
       success: true,
       inquiryId,
-      status: 'pending',
+      status: 'approved',
       husbandName: reg.husbandName,
       wifeName: reg.wifeName,
+      surname: reg.surname,
       programName: reg.programName,
       programDate: reg.programDate,
       programTime: reg.programTime,
       venue: program.venue || '',
-      message: 'VIP registration request submitted successfully! It is pending organizer approval.'
+      zoneId: reg.zoneId,
+      zoneName: reg.zoneName,
+      gate: reg.gate,
+      message: 'તમારો VIP પાસ સફળતાપૂર્વક કન્ફર્મ થઈ ગયો છે! (VIP pass confirmed successfully!)'
     });
   } catch (err) {
     console.error('[submitVipRequest] Error:', err);

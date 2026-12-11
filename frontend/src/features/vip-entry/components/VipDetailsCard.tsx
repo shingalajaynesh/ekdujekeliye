@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { CalendarIcon, ClockIcon, MapPinIcon, TicketIcon } from '@/components/Icons';
+import { CalendarIcon, CheckCircle2Icon, ClockIcon, MapPinIcon, TicketIcon } from '@/components/Icons';
 import { formatToDDMMYYYY } from '@/utils/dateFormat';
 import { VipLinkInfo } from '../types';
 
@@ -107,6 +107,14 @@ export function VipDetailsCard({ linkInfo }: VipDetailsCardProps) {
         </div>
       )}
 
+      {/* Zero-Payment Instant Pass Box */}
+      <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl text-emerald-900 text-xs font-bold flex items-start gap-2.5">
+        <CheckCircle2Icon className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
+        <span className="leading-relaxed">
+          આ સત્તાવાર VIP આમંત્રણ લિંક દ્વારા ₹0 (નિઃશુલ્ક) તાત્કાલિક કન્ફર્મ પાસ અને આમંત્રણ કાર્ડ તરત જ મળશે.
+        </span>
+      </div>
+
       {/* Guidelines Card */}
       <div className="bg-rose-50 border border-rose-200/80 rounded-2xl p-4 text-xs text-rose-900 space-y-2">
         <p className="font-bold flex items-center gap-1.5 text-rose-950">
@@ -116,7 +124,7 @@ export function VipDetailsCard({ linkInfo }: VipDetailsCardProps) {
         <ul className="list-disc list-inside space-y-1 text-stone-700 font-medium pl-1">
           <li>આ સેમિનાર ફક્ત પરિણીત યુગલો (Couples) માટે છે.</li>
           <li>બાળકોને પ્રવેશ મળશે નહીં (Strictly No Kids).</li>
-          <li>એન્ટ્રી પાસ ફક્ત આયોજક દ્વારા મંજૂરી બાદ જ એક્ટિવ થશે.</li>
+          <li>કન્ફર્મેશન બાદ QR પાસ અને આમંત્રણ કાર્ડ તરત જ સ્ક્રીન પર અને WhatsApp પર મળશે.</li>
         </ul>
       </div>
     </div>
