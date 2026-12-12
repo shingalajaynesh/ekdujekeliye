@@ -18,7 +18,7 @@ export const BatchExportFormatSelector: React.FC<BatchExportFormatSelectorProps>
       <label className="block text-[10px] font-extrabold text-slate-600 uppercase tracking-wider">
         1. Select Export Format
       </label>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
         <button
           type="button"
           onClick={() => onSelectFormat('excel')}
@@ -60,6 +60,28 @@ export const BatchExportFormatSelector: React.FC<BatchExportFormatSelectorProps>
           <div className="min-w-0">
             <span className="font-extrabold text-[11px] block truncate">PDF Report</span>
             <span className="text-[9px] text-slate-500 block truncate">.PDF Doc</span>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onSelectFormat('invitation_zip')}
+          className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col gap-1.5 ${
+            selectedFormat === 'invitation_zip'
+              ? 'bg-indigo-50/90 border-indigo-400 ring-2 ring-indigo-500/20 text-indigo-950 shadow-xs'
+              : 'bg-slate-50 border-slate-200 hover:bg-slate-100 text-slate-700'
+          }`}
+        >
+          <div
+            className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${
+              selectedFormat === 'invitation_zip' ? 'bg-indigo-600 text-white shadow-xs' : 'bg-slate-200 text-slate-600'
+            }`}
+          >
+            <SparklesIcon className="w-3.5 h-3.5" />
+          </div>
+          <div className="min-w-0">
+            <span className="font-extrabold text-[11px] block truncate">Invitation Cards</span>
+            <span className="text-[9px] text-slate-500 block truncate">Card .ZIP</span>
           </div>
         </button>
 
@@ -107,6 +129,13 @@ export const BatchExportFormatSelector: React.FC<BatchExportFormatSelectorProps>
           </div>
         </button>
       </div>
+
+      {/* Invitation ZIP Note Banner */}
+      {selectedFormat === 'invitation_zip' && (
+        <div className="p-3 bg-indigo-50/80 border border-indigo-200 rounded-2xl text-[11px] text-indigo-950 font-medium leading-relaxed">
+          <span className="font-extrabold">Bulk Personalized Invitation Cards:</span> Downloads official rendered invitation cards for matching couples with uploaded photos. Couples missing a couple photo are automatically skipped and listed in <code className="font-mono text-[10px] bg-white/80 px-1 py-0.5 rounded">Skipped_Missing_Photo_Links.csv</code> inside the ZIP.
+        </div>
+      )}
 
       {/* Framed ZIP Review Banner */}
       {selectedFormat === 'framed_zip' && (

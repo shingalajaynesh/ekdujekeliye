@@ -29,6 +29,7 @@ import {
   getDirectWhatsAppUrl,
   getWhatsAppMessageUrl,
   getMissingPhotoWhatsAppUrl,
+  getPhotoUploadPageUrl,
   getCoupleContactInfo,
   isMissingCouplePhoto,
   formatSubmissionTime,
@@ -413,6 +414,20 @@ const RegistrationsCardsListBase: React.FC<RegistrationsCardsListProps> = ({
                           </a>
                         )}
                       </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const url = getPhotoUploadPageUrl(sub.inquiryId);
+                          if (await copyTextSafely(url)) {
+                            toast.success(`Copied photo upload link for ${sub.inquiryId}`);
+                          }
+                        }}
+                        className="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-md text-[9px] font-bold text-slate-700 flex items-center gap-1 cursor-pointer"
+                        title={`Copy Photo Upload Link (${getPhotoUploadPageUrl(sub.inquiryId)})`}
+                      >
+                        <LinkIcon className="w-2.5 h-2.5" />
+                        <span>Copy Link</span>
+                      </button>
                     </div>
                   )}
 

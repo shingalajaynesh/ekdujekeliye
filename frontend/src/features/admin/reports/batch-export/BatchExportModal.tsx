@@ -159,6 +159,8 @@ export const BatchExportModal: React.FC<BatchExportModalProps> = ({
                 ? 'bg-rose-700 hover:bg-rose-800'
                 : selectedFormat === 'framed_zip'
                 ? 'bg-amber-600 hover:bg-amber-700'
+                : selectedFormat === 'invitation_zip'
+                ? 'bg-indigo-600 hover:bg-indigo-700'
                 : 'bg-purple-700 hover:bg-purple-800'
             }`}
           >
@@ -170,6 +172,8 @@ export const BatchExportModal: React.FC<BatchExportModalProps> = ({
                 ? `Export ${matchCount !== null ? `(${matchCount}) ` : ''}Excel Sheet`
                 : selectedFormat === 'pdf'
                 ? `Export ${matchCount !== null ? `(${matchCount}) ` : ''}PDF Report`
+                : selectedFormat === 'invitation_zip'
+                ? `Export ${matchCount !== null ? `(${matchCount}) ` : ''}Invitation Cards ZIP`
                 : selectedFormat === 'framed_zip'
                 ? `Direct Export ZIP`
                 : `Export ${matchCount !== null ? `(${matchCount}) ` : ''}Raw Photos ZIP`}

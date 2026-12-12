@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import sharp from 'sharp';
+import { ensureSharpReadableBuffer, uploadCouplePhotoVariantsToPrivateR2 } from '../../utils/imageCodec.js';
 import { Registration } from '../../models/Registration.js';
 import { Event } from '../../models/Event.js';
 import { VipLink } from '../../models/VipLink.js';
@@ -98,42 +98,20 @@ export const manualInviteeRegistration = async (req, res) => {
 
     if (couplePhotoFile && couplePhotoFile.buffer) {
       try {
-        const opaqueMediaId = crypto.randomBytes(16).toString('hex');
         const eventKey = program.sequenceNumber ? `EK${String(program.sequenceNumber).padStart(2, '0')}` : (inquiryId.split('-')[0] || 'EK06');
-        const baseKey = `prod/events/${eventKey}/registrations/${inquiryId}/couple/${opaqueMediaId}`;
-        const thumbKey = `${baseKey}/thumb.webp`;
-        const normalKey = `${baseKey}/normal.webp`;
-        const largeKey = `${baseKey}/large.webp`;
-
-        // Generate WebP variants via Sharp
-        const [thumbBuf, normBuf, largeBuf] = await Promise.all([
-          sharp(couplePhotoFile.buffer).rotate().resize(240, null, { withoutEnlargement: true }).webp({ quality: 80, effort: 4 }).toBuffer(),
-          sharp(couplePhotoFile.buffer).rotate().resize(720, null, { withoutEnlargement: true }).webp({ quality: 82, effort: 4 }).toBuffer(),
-          sharp(couplePhotoFile.buffer).rotate().resize(1200, null, { withoutEnlargement: true }).webp({ quality: 85, effort: 4 }).toBuffer()
-        ]);
-
-        // Upload directly to private R2 bucket
-        await Promise.all([
-          r2Provider.putObject({ bucket: r2Provider.privateBucket, key: thumbKey, body: thumbBuf, contentType: 'image/webp', cacheControl: 'private, max-age=3600, no-transform' }),
-          r2Provider.putObject({ bucket: r2Provider.privateBucket, key: normalKey, body: normBuf, contentType: 'image/webp', cacheControl: 'private, max-age=3600, no-transform' }),
-          r2Provider.putObject({ bucket: r2Provider.privateBucket, key: largeKey, body: largeBuf, contentType: 'image/webp', cacheControl: 'private, max-age=3600, no-transform' })
-        ]);
-
-        r2MediaData = {
-          status: 'R2_PRIMARY',
-          bucket: r2Provider.privateBucket,
-          isPrivate: true,
-          key: normalKey,
-          thumbKey,
-          normalKey,
-          largeKey,
-          verifiedAt: new Date()
-        };
-        couplePhotoUrl = `/api/media/${inquiryId}/couple-photo?preset=normal`;
+        const uploaded = await uploadCouplePhotoVariantsToPrivateR2({
+          buffer: couplePhotoFile.buffer,
+          inquiryId,
+          eventKey,
+          effort: 4
+        });
+        r2MediaData = uploaded.r2Media;
+        couplePhotoUrl = uploaded.couplePhoto;
       } catch (uploadErr) {
         console.error(`[ManualInvitee] Direct private R2 upload failed for ${inquiryId}, falling back to storageService:`, uploadErr.message);
         try {
-          const base64Data = `data:${couplePhotoFile.mimetype};base64,${couplePhotoFile.buffer.toString('base64')}`;
+          const readableBuf = await ensureSharpReadableBuffer(couplePhotoFile.buffer);
+          const base64Data = `data:image/jpeg;base64,${readableBuf.toString('base64')}`;
           couplePhotoUrl = await storageService.upload({
             data: base64Data,
             folder: 'couplePhotos',
@@ -395,40 +373,15 @@ export const submitVipRequest = async (req, res) => {
 
     if (couplePhotoFile && couplePhotoFile.buffer) {
       try {
-        const opaqueMediaId = crypto.randomBytes(16).toString('hex');
         const eventKey = program.sequenceNumber ? `EK${String(program.sequenceNumber).padStart(2, '0')}` : (inquiryId.split('-')[0] || 'EK06');
-        const baseKey = `prod/events/${eventKey}/registrations/${inquiryId}/couple/${opaqueMediaId}`;
-        const thumbKey = `${baseKey}/thumb.webp`;
-        const normalKey = `${baseKey}/normal.webp`;
-        const largeKey = `${baseKey}/large.webp`;
-
-        const [thumbBuf, normBuf, largeBuf] = await Promise.all([
-          sharp(couplePhotoFile.buffer).rotate().resize(240, null, { withoutEnlargement: true }).webp({ quality: 80, effort: 4 }).toBuffer(),
-          sharp(couplePhotoFile.buffer).rotate().resize(720, null, { withoutEnlargement: true }).webp({ quality: 82, effort: 4 }).toBuffer(),
-          sharp(couplePhotoFile.buffer).rotate().resize(1200, null, { withoutEnlargement: true }).webp({ quality: 85, effort: 4 }).toBuffer()
-        ]);
-
-        await Promise.all([
-          r2Provider.putObject({ bucket: r2Provider.privateBucket, key: thumbKey, body: thumbBuf, contentType: 'image/webp', cacheControl: 'private, max-age=3600, no-transform' }),
-          r2Provider.putObject({ bucket: r2Provider.privateBucket, key: normalKey, body: normBuf, contentType: 'image/webp', cacheControl: 'private, max-age=3600, no-transform' }),
-          r2Provider.putObject({ bucket: r2Provider.privateBucket, key: largeKey, body: largeBuf, contentType: 'image/webp', cacheControl: 'private, max-age=3600, no-transform' })
-        ]);
-
-        const publicPhotoUrl = r2Provider.getPublicUrl(normalKey);
-        r2MediaData = {
-          status: 'R2_PRIMARY',
-          bucket: r2Provider.privateBucket,
-          isPrivate: true,
-          key: normalKey,
-          thumbKey,
-          normalKey,
-          largeKey,
-          thumbUrl: publicPhotoUrl,
-          normalUrl: publicPhotoUrl,
-          largeUrl: publicPhotoUrl,
-          verifiedAt: new Date()
-        };
-        couplePhotoUrl = `/api/media/${inquiryId}/couple-photo?preset=normal`;
+        const uploaded = await uploadCouplePhotoVariantsToPrivateR2({
+          buffer: couplePhotoFile.buffer,
+          inquiryId,
+          eventKey,
+          effort: 4
+        });
+        r2MediaData = uploaded.r2Media;
+        couplePhotoUrl = uploaded.couplePhoto;
       } catch (uploadErr) {
         console.error(`[submitVipRequest] R2 upload error for ${inquiryId}:`, uploadErr.message);
       }

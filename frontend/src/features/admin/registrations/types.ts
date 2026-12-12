@@ -165,6 +165,10 @@ https://www.ekdujekeliye.in/invitation/${sub.inquiryId}
   return `https://wa.me/91${digits}?text=${encodeURIComponent(text)}`;
 };
 
+export const getPhotoUploadPageUrl = (inquiryId: string): string => {
+  return `https://www.ekdujekeliye.in/photo/${encodeURIComponent(String(inquiryId || '').trim())}`;
+};
+
 export const getMissingPhotoWhatsAppUrl = (sub: Submission, targetPhone?: string): string => {
   const digits = getBestContactPhone(sub, targetPhone);
   if (!digits || digits.length < 10) return '#';
@@ -177,7 +181,7 @@ export const getMissingPhotoWhatsAppUrl = (sub: Submission, targetPhone?: string
 સેમિનારના ડિજિટલ એન્ટ્રી પાસ અને પર્સનલાઇઝ્ડ ઇન્વિટેશન કાર્ડ માટે તમારો કપલ ફોટો જરૂરી છે.
 
 કૃપા કરીને નીચે આપેલ લિંક પર ક્લિક કરીને તમારો સારો કપલ ફોટો અપલોડ કરવા નમ્ર વિનંતી છે:
-https://www.ekdujekeliye.in/photo/${sub.inquiryId}
+${getPhotoUploadPageUrl(sub.inquiryId)}
 
 આભાર,
 — ટીમ એક દુજે કે લિયે`;

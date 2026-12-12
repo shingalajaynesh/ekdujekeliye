@@ -9,6 +9,7 @@ import { storageService } from './storage.service.js';
 import { r2Provider } from '../integrations/r2/r2.provider.js';
 import { formatToDDMMYYYY } from '../utils/dateFormat.js';
 import { getOct25Database, isMegaEventRecord } from '../db/megaEventDb.js';
+import { ensureSharpReadableBuffer } from '../utils/imageCodec.js';
 
 // In-Memory Template & SVG Caches for sub-10ms response times
 const transparentTemplateCache = new Map();
@@ -647,6 +648,7 @@ export class InvitationCardService {
 
     if (photoBuf) {
       try {
+        photoBuf = await ensureSharpReadableBuffer(photoBuf);
         const meta = await sharp(photoBuf).metadata();
         const imgW = meta.width || 1;
         const imgH = meta.height || 1;

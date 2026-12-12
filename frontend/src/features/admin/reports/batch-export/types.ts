@@ -1,4 +1,4 @@
-export type ExportFormat = 'excel' | 'pdf' | 'framed_zip' | 'raw_zip';
+export type ExportFormat = 'excel' | 'pdf' | 'framed_zip' | 'raw_zip' | 'invitation_zip';
 
 export type ExportType = 'all' | 'regular' | 'vip';
 

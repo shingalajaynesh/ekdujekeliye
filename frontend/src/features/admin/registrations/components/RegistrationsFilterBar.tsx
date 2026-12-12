@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { SearchIcon, DownloadIcon } from '../../../../components/Icons';
+import { SearchIcon, DownloadIcon, CameraIcon } from '../../../../components/Icons';
 import { LuxurySelect } from '../../../../components/LuxurySelect';
 import { LuxuryDateRangePicker } from '../../../../components/LuxuryDateRangePicker';
 import { EntryTypeFilter } from '../types';
@@ -11,6 +11,7 @@ interface RegistrationsFilterBarProps {
   setSearchQuery: (query: string) => void;
   onOpenAddModal: () => void;
   onOpenExportModal: () => void;
+  onOpenPhotoLinksModal?: () => void;
   entryTypeFilter: EntryTypeFilter;
   setEntryTypeFilter: (val: EntryTypeFilter) => void;
   statusFilter: string;
@@ -43,6 +44,7 @@ export const RegistrationsFilterBar: React.FC<RegistrationsFilterBarProps> = ({
   setSearchQuery,
   onOpenAddModal,
   onOpenExportModal,
+  onOpenPhotoLinksModal,
   entryTypeFilter,
   setEntryTypeFilter,
   statusFilter,
@@ -175,6 +177,18 @@ export const RegistrationsFilterBar: React.FC<RegistrationsFilterBarProps> = ({
                 <line x1="5" y1="12" x2="19" y2="12" />
               </svg>
               <span>+ Add Registration</span>
+            </button>
+          )}
+
+          {onOpenPhotoLinksModal && (
+            <button
+              type="button"
+              onClick={onOpenPhotoLinksModal}
+              className="w-full sm:w-auto px-3.5 py-2.5 min-h-[42px] bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 font-extrabold text-xs rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all whitespace-nowrap active:scale-95"
+              title="View, copy, or export photo upload links for couples with missing photos"
+            >
+              <CameraIcon className="w-4 h-4 flex-shrink-0 text-amber-700" />
+              <span>Photo Links</span>
             </button>
           )}
 

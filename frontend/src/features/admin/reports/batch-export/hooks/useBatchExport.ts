@@ -9,7 +9,8 @@ import {
   generateExcelDownload,
   generatePdfPrintView,
   handleDownloadFramedZip,
-  handleDownloadRawZip
+  handleDownloadRawZip,
+  handleDownloadInvitationCardsZip
 } from '../services/exportGenerators';
 import toast from 'react-hot-toast';
 
@@ -258,6 +259,8 @@ export const useBatchExport = ({
         }
         if (hasDuplicates) return;
         await handleDownloadFramedZip(photosList, progName, setZipProgress, onClose);
+      } else if (selectedFormat === 'invitation_zip') {
+        await handleDownloadInvitationCardsZip(list, progName, setZipProgress, onClose);
       } else if (selectedFormat === 'raw_zip') {
         await handleDownloadRawZip(list, progName, setZipProgress, onClose);
       }

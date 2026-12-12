@@ -4,7 +4,7 @@ import React, { useRef, useState } from 'react';
 import { SubmissionData } from '../types';
 import { MoveIcon, SparklesIcon } from '../../../components/Icons';
 import { API_BASE_URL } from '../../../config';
-import { safeLocalStorage, safeSessionStorage } from '../../../utils/safeStorage';
+import { appendPassAuthParams } from '../../../utils/passLinkUtils';
 
 interface InvitationCardPreviewProps {
   setCanvasRef: (node: HTMLCanvasElement | null) => void;
@@ -158,42 +158,8 @@ export function InvitationCardPreview({
   const staticImgSrc = React.useMemo(() => {
     if (!submission?.invitationCardUrl) return '';
     const rawUrl = submission.invitationCardUrl;
-    let resolved = rawUrl.startsWith('http') ? rawUrl : `${API_BASE_URL}${rawUrl}`;
-    if (resolved.includes('/api/invitations/') && typeof window !== 'undefined') {
-      const searchSp = new URLSearchParams(window.location.search);
-      let tokenQs = (searchSp.get('token') || '').trim();
-      if (!tokenQs && window.location.pathname) {
-        try {
-          const decodedPath = decodeURIComponent(window.location.pathname);
-          const qIdx = decodedPath.search(/[?&]/);
-          if (qIdx >= 0) {
-            tokenQs = (new URLSearchParams(decodedPath.slice(qIdx + 1)).get('token') || '').trim();
-          }
-        } catch {}
-      }
-      if (tokenQs && !resolved.includes('token=')) {
-        const sep = resolved.includes('?') ? '&' : '?';
-        resolved = `${resolved}${sep}token=${encodeURIComponent(tokenQs)}`;
-      }
-      if (!resolved.includes('auth_token=')) {
-        const tok =
-          safeLocalStorage.getItem('edkl_attendee_token') ||
-          safeLocalStorage.getItem('edkl_krishna_token') ||
-          safeSessionStorage.getItem('edkl_krishna_token') ||
-          safeLocalStorage.getItem('edkl_vidura_token') ||
-          safeSessionStorage.getItem('edkl_vidura_token') ||
-          safeLocalStorage.getItem('edkl_karna_token') ||
-          safeSessionStorage.getItem('edkl_karna_token') ||
-          safeLocalStorage.getItem('edkl_staff_token') ||
-          safeSessionStorage.getItem('edkl_staff_token') ||
-          '';
-        if (tok) {
-          const sep = resolved.includes('?') ? '&' : '?';
-          resolved = `${resolved}${sep}auth_token=${encodeURIComponent(tok)}`;
-        }
-      }
-    }
-    return resolved;
+    const resolved = rawUrl.startsWith('http') ? rawUrl : `${API_BASE_URL}${rawUrl}`;
+    return appendPassAuthParams(resolved);
   }, [submission?.invitationCardUrl]);
 
   return (

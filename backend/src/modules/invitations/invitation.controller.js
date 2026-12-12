@@ -5,6 +5,8 @@ import { r2Provider } from '../../integrations/r2/r2.provider.js';
 import { verifySessionToken } from '../auth/auth.service.js';
 import { qrPassService } from '../passes/qrPass.service.js';
 import { env } from '../../config/env.js';
+import { isEventAllowedForUser } from '../../middleware/auth.js';
+import { getOct25Database } from '../../db/megaEventDb.js';
 import {
   extractInquiryAndEmbeddedToken,
   collectValidSessionsFromRequest,
@@ -226,6 +228,127 @@ export async function getInvitationCardJpeg(req, res) {
   } catch (err) {
     console.error('[getInvitationCardJpeg Error]:', err);
     return res.status(500).json({ error: 'Failed to stream invitation card JPEG' });
+  }
+}
+
+/**
+ * Ensure official R2 JPEG invitation cards exist and match the current event template hash
+ * for a bounded batch of registrations (used by Admin Bulk Invitation ZIP export).
+ */
+export async function ensureInvitationBatch(req, res) {
+  try {
+    const rawIds = Array.isArray(req.body?.inquiryIds) ? req.body.inquiryIds : [];
+    const uniqueIds = Array.from(
+      new Set(rawIds.map((id) => String(id || '').trim()).filter(Boolean))
+    );
+
+    if (uniqueIds.length === 0) {
+      return res.status(400).json({ error: 'inquiryIds array is required.' });
+    }
+    if (uniqueIds.length > 50) {
+      return res.status(400).json({ error: 'Batch size cannot exceed 50 inquiry IDs per request.' });
+    }
+
+    const skipMissingPhotos = req.body?.skipMissingPhotos !== false;
+    const selectFields =
+      'inquiryId previousInquiryId husbandName wifeName surname husband wife programId programName programDate programVenue programTime couplePhoto r2Media photoZoom photoOffsetX photoOffsetY photoRotate invitationCardUrl invitationKey invitationHash invitationVersion invitationGeneratedAt status isDeleted';
+
+    const primaryRegs = await Registration.find({
+      inquiryId: { $in: uniqueIds },
+      isDeleted: { $ne: true }
+    }).select(selectFields);
+
+    const foundSet = new Set(primaryRegs.map((r) => String(r.inquiryId).toUpperCase()));
+    const remainingIds = uniqueIds.filter((id) => !foundSet.has(id.toUpperCase()));
+
+    let oct25Regs = [];
+    if (remainingIds.length > 0) {
+      try {
+        const oct25Db = getOct25Database();
+        if (oct25Db?.Registration) {
+          oct25Regs = await oct25Db.Registration.find({
+            inquiryId: { $in: remainingIds },
+            isDeleted: { $ne: true }
+          }).select(selectFields);
+        }
+      } catch {}
+    }
+
+    const allRegs = [...primaryRegs, ...oct25Regs];
+    const programIds = Array.from(new Set(allRegs.map((r) => r.programId).filter(Boolean)));
+    const eventDocs = programIds.length > 0
+      ? await Event.find({ $or: [{ id: { $in: programIds } }, { slug: { $in: programIds } }] }).lean()
+      : [];
+
+    const eventMap = new Map();
+    for (const ev of eventDocs) {
+      if (ev.id) eventMap.set(ev.id, ev);
+      if (ev.slug) eventMap.set(ev.slug, ev);
+    }
+
+    const cards = [];
+    const missingPhotoIds = [];
+    const failedIds = [];
+    const userRole = req.user?.role;
+    const needsScopeCheck = userRole === 'STAFF' || userRole === 'EVENT_ADMIN';
+
+    const CONCURRENCY = 4;
+    for (let i = 0; i < allRegs.length; i += CONCURRENCY) {
+      const chunk = allRegs.slice(i, i + CONCURRENCY);
+      await Promise.all(chunk.map(async (reg) => {
+        const ev = eventMap.get(reg.programId) || null;
+        if (needsScopeCheck && ev && !isEventAllowedForUser(req.user, ev)) {
+          failedIds.push(reg.inquiryId);
+          return;
+        }
+
+        const photoStr = String(reg.couplePhoto || '').trim();
+        const hasRealPhoto = Boolean(photoStr && !photoStr.toLowerCase().includes('sample_couple'));
+        if (!hasRealPhoto && skipMissingPhotos) {
+          missingPhotoIds.push(reg.inquiryId);
+          return;
+        }
+
+        try {
+          const expectedHash = invitationCardService.calculateInvitationHash(reg, ev);
+          const hasValidCachedUrl = Boolean(
+            reg.invitationCardUrl &&
+            /^https?:\/\//i.test(reg.invitationCardUrl) &&
+            reg.invitationHash === expectedHash
+          );
+
+          let cardUrl = reg.invitationCardUrl || '';
+          if (!hasValidCachedUrl) {
+            const ensured = await invitationCardService.ensureInvitationCardImage(reg, ev);
+            cardUrl = ensured?.cardUrl || '';
+          }
+
+          if (!cardUrl) {
+            failedIds.push(reg.inquiryId);
+            return;
+          }
+
+          cards.push({
+            inquiryId: reg.inquiryId,
+            invitationCardUrl: cardUrl,
+            coupleName: `${reg.husbandName || ''} & ${reg.wifeName || ''} ${reg.surname || ''}`.trim()
+          });
+        } catch (err) {
+          console.warn(`[ensureInvitationBatch] Card generation error for ${reg.inquiryId}:`, err.message);
+          failedIds.push(reg.inquiryId);
+        }
+      }));
+    }
+
+    return res.json({
+      success: true,
+      cards,
+      missingPhotoIds,
+      failedIds
+    });
+  } catch (err) {
+    console.error('[ensureInvitationBatch Error]:', err);
+    return res.status(500).json({ error: 'Failed to prepare invitation card batch.' });
   }
 }
 

@@ -7,7 +7,7 @@ import { API_BASE_URL } from '@/config';
 import { CheckCircleIcon, AlertTriangleIcon, CameraIcon, ZapIcon } from '@/components/Icons';
 import { resolveDisplayImageUrl } from '@/utils/mediaPresets';
 import { trackPhotoUploadComplete } from '@/utils/analytics';
-import { compressImage } from '@/features/event-registration/utils/imageCompression';
+import { compressImage, isHeicFile } from '@/features/event-registration/utils/imageCompression';
 
 export default function CouplePhotoUploadPage() {
   const params = useParams();
@@ -52,8 +52,9 @@ export default function CouplePhotoUploadPage() {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      alert('કૃપા કરીને માત્ર ફોટો (JPG, PNG, WEBP) પસંદ કરો.');
+    const looksLikeHeic = isHeicFile(file);
+    if (!file.type.startsWith('image/') && !looksLikeHeic) {
+      alert('કૃપા કરીને માત્ર ફોટો (JPG, PNG, WEBP, HEIC) પસંદ કરો.');
       return;
     }
 
@@ -62,18 +63,24 @@ export default function CouplePhotoUploadPage() {
       return;
     }
 
-    setPreviewUrl(URL.createObjectURL(file));
+    if (!looksLikeHeic) {
+      setPreviewUrl(URL.createObjectURL(file));
+    }
 
     try {
       setCompressing(true);
       const compressed = await compressImage(file, 1200, 1200, 0.82);
       setSelectedFile(compressed);
+      if (looksLikeHeic || !previewUrl) {
+        setPreviewUrl(URL.createObjectURL(compressed));
+      }
       const originalMb = (file.size / (1024 * 1024)).toFixed(1);
       const compressedKb = Math.round(compressed.size / 1024);
       setPhotoInfo(`${compressedKb} KB (optimized from ${originalMb} MB)`);
     } catch (err) {
       console.warn('Canvas compression fallback:', err);
       setSelectedFile(file);
+      setPreviewUrl(URL.createObjectURL(file));
       setPhotoInfo(`${Math.round(file.size / 1024)} KB`);
     } finally {
       setCompressing(false);
@@ -263,7 +270,7 @@ export default function CouplePhotoUploadPage() {
                   <label className="w-full cursor-pointer">
                     <input
                       type="file"
-                      accept="image/*"
+                      accept="image/*,.heic,.heif"
                       onChange={handleFileSelect}
                       className="hidden"
                     />

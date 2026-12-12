@@ -26,6 +26,7 @@ export interface Submission {
   gate?: string | null;
   couplePhoto: string;
   photoThumbnailUrl?: string;
+  invitationCardUrl?: string | null;
   thumbnailUrl?: string;
   normalUrl?: string;
   largeUrl?: string;

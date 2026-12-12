@@ -100,3 +100,29 @@ export function getStoredAccessToken(): string {
     ''
   );
 }
+
+/**
+ * Appends `token` and `auth_token` parameters to `/api/invitations/` URLs so direct
+ * `<img>` tags and CORS fetches succeed across domains without requiring cross-site cookies.
+ */
+export function appendPassAuthParams(rawUrl: string, routeSearch = ''): string {
+  if (!rawUrl || !rawUrl.includes('/api/invitations/')) return rawUrl;
+  let resolved = rawUrl;
+  const searchSource =
+    routeSearch ||
+    (typeof window !== 'undefined' ? window.location.search : '');
+  const parsed = parsePassRouteParam(
+    typeof window !== 'undefined' ? window.location.pathname.split('/').pop() : '',
+    searchSource
+  );
+  if (parsed.extractedToken && !resolved.includes('token=')) {
+    const sep = resolved.includes('?') ? '&' : '?';
+    resolved = `${resolved}${sep}token=${encodeURIComponent(parsed.extractedToken)}`;
+  }
+  const authTok = parsed.extractedAuthToken || getStoredAccessToken();
+  if (authTok && !resolved.includes('auth_token=')) {
+    const sep = resolved.includes('?') ? '&' : '?';
+    resolved = `${resolved}${sep}auth_token=${encodeURIComponent(authTok)}`;
+  }
+  return resolved;
+}

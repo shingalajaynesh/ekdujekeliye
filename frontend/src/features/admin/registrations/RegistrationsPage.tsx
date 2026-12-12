@@ -19,6 +19,7 @@ import { RegistrationsPagination } from './components/RegistrationsPagination';
 import { PhotoLightboxModal } from './components/PhotoLightboxModal';
 import { ArchivedDriveModal } from './components/ArchivedDriveModal';
 import { RegistrationsOverviewRibbon } from './components/RegistrationsOverviewRibbon';
+import { PhotoLinksModal } from './components/PhotoLinksModal';
 import { dashboardApi } from '../../../services/admin/dashboardApi';
 import { useAdmin } from '../context/AdminContext';
 
@@ -119,6 +120,7 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
   } = useRegistrationSelection();
 
   const [upgradingSubmission, setUpgradingSubmission] = React.useState<any>(null);
+  const [showPhotoLinksModal, setShowPhotoLinksModal] = React.useState(false);
 
   // Responsive device view check: conditionally mount Table on desktop or Cards on mobile
   const [isDesktop, setIsDesktop] = React.useState<boolean>(() => {
@@ -307,6 +309,7 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
             setSearchQuery={setSearchQuery}
             onOpenAddModal={() => setShowAddModal(true)}
             onOpenExportModal={() => setShowExportModal(true)}
+            onOpenPhotoLinksModal={() => setShowPhotoLinksModal(true)}
             entryTypeFilter={entryTypeFilter}
             setEntryTypeFilter={setEntryTypeFilter}
             statusFilter={statusFilter}
@@ -434,6 +437,14 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
       <ArchivedDriveModal
         archivedViewer={archivedViewer}
         onClose={() => setArchivedViewer((prev) => ({ ...prev, isOpen: false }))}
+      />
+
+      {/* Missing Couple Photo Upload Links Modal */}
+      <PhotoLinksModal
+        isOpen={showPhotoLinksModal}
+        onClose={() => setShowPhotoLinksModal(false)}
+        programId={selectedProgramId}
+        programs={programs}
       />
 
       {/* Dynamic Data Export Center Modal (Permission-based) */}

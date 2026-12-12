@@ -242,6 +242,23 @@ export const registrationsApi = {
     });
   },
 
+  async ensureInvitationCardsBatch(
+    inquiryIds: string[],
+    skipMissingPhotos = true
+  ): Promise<{
+    success: boolean;
+    cards: Array<{ inquiryId: string; invitationCardUrl: string; coupleName?: string }>;
+    missingPhotoIds: string[];
+    failedIds: string[];
+  }> {
+    return apiClient('/api/invitations/ensure-batch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ inquiryIds, skipMissingPhotos }),
+      skipCache: true
+    });
+  },
+
   async createAdminRegistration(
     formData: FormData
   ): Promise<{ success: boolean; data: Submission; inquiryId: string; paymentUrl: string }> {

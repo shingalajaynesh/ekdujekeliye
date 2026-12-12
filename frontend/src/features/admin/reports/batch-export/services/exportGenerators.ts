@@ -1,8 +1,11 @@
+import JSZip from 'jszip';
 import { API_BASE_URL } from '../../../../../config';
 import { registrationsApi } from '../../../../../services/admin/registrationsApi';
 import { Submission } from '../../../../../types';
 import { Program } from '../../../../../types/event';
 import { formatToDDMMYYYY } from '../../../../../utils/dateFormat';
+import { fetchImageBlobCorsSafe } from '../../../../../utils/canvasMediaDownload';
+import { isMissingCouplePhoto, getBestContactPhone, getMissingPhotoWhatsAppUrl } from '../../../registrations/types';
 import {
   resolvePhotoUrl as sharedResolvePhotoUrl,
   loadSafeCanvasImage,
@@ -514,5 +517,153 @@ export const handleDownloadRawZip = async (
   }, 15000);
 
   toast.success(`Raw photos ZIP downloaded (${result.exportedIds.length} photos)!`);
+  onClose();
+};
+
+export const handleDownloadInvitationCardsZip = async (
+  list: Submission[],
+  progName: string,
+  setProgress: (msg: string) => void,
+  onClose: () => void
+) => {
+  const skippedMissing = list.filter((sub) => isMissingCouplePhoto(sub));
+  const withPhotos = list.filter((sub) => !isMissingCouplePhoto(sub));
+
+  if (withPhotos.length === 0) {
+    toast.error(`All ${list.length} selected registrations are missing couple photos.`);
+    return;
+  }
+
+  // Ensure up-to-date rendered card URLs in bounded backend batches (skips re-rendering cached hashes)
+  const resolvedCardUrlMap = new Map<string, string>();
+  const BATCH_SIZE = 40;
+  for (let i = 0; i < withPhotos.length; i += BATCH_SIZE) {
+    const chunk = withPhotos.slice(i, i + BATCH_SIZE);
+    setProgress(
+      `Preparing invitation cards ${Math.min(i + chunk.length, withPhotos.length)} of ${withPhotos.length}...`
+    );
+    try {
+      const res = await registrationsApi.ensureInvitationCardsBatch(
+        chunk.map((s) => s.inquiryId),
+        true
+      );
+      for (const item of res.cards || []) {
+        if (item.inquiryId && item.invitationCardUrl) {
+          resolvedCardUrlMap.set(item.inquiryId, item.invitationCardUrl);
+        }
+      }
+    } catch {
+      // Fall back to cached invitationCardUrl or authenticated /card.jpg endpoint per item below
+    }
+  }
+
+  const zip = new JSZip();
+  const downloadedIds: string[] = [];
+  const failedItems: Array<{ inquiryId: string; coupleName: string; reason: string }> = [];
+  const manifestRows: Array<{ file: string; inquiryId: string; coupleName: string; phone: string; tier: string }> = [];
+  let completed = 0;
+
+  const CONCURRENCY = 8;
+  for (let i = 0; i < withPhotos.length; i += CONCURRENCY) {
+    const chunk = withPhotos.slice(i, i + CONCURRENCY);
+    await Promise.all(
+      chunk.map(async (sub) => {
+        const coupleName = [
+          sub.husbandName && sub.wifeName ? `${sub.husbandName} & ${sub.wifeName}` : sub.husbandName || sub.wifeName || '',
+          sub.surname || ''
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .trim();
+
+        try {
+          const rawUrl =
+            resolvedCardUrlMap.get(sub.inquiryId) ||
+            sub.invitationCardUrl ||
+            `/api/invitations/${encodeURIComponent(sub.inquiryId)}/card.jpg`;
+
+          const cardUrl = rawUrl.startsWith('http')
+            ? rawUrl
+            : `${API_BASE_URL}${rawUrl.startsWith('/') ? rawUrl : `/${rawUrl}`}`;
+
+          const blob = await fetchImageBlobCorsSafe(cardUrl);
+          if (!blob || blob.size < 1000) {
+            failedItems.push({ inquiryId: sub.inquiryId, coupleName, reason: 'empty_card' });
+            return;
+          }
+
+          const safeCouple = (coupleName || 'Couple').replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
+          const filename = `${sub.inquiryId}_${safeCouple || 'Couple'}.jpg`;
+          zip.file(filename, blob);
+          downloadedIds.push(sub.inquiryId);
+          manifestRows.push({
+            file: filename,
+            inquiryId: sub.inquiryId,
+            coupleName: coupleName || 'Couple',
+            phone: getBestContactPhone(sub) || sub.phoneNumber || '',
+            tier: sub.zoneName || 'Standard'
+          });
+        } catch {
+          failedItems.push({ inquiryId: sub.inquiryId, coupleName, reason: 'download_failed' });
+        } finally {
+          completed++;
+          setProgress(`Downloading invitation card ${completed} of ${withPhotos.length} (${sub.inquiryId})...`);
+        }
+      })
+    );
+  }
+
+  if (downloadedIds.length === 0) {
+    throw new Error('Could not download any invitation cards for the selected registrations.');
+  }
+
+  manifestRows.sort((a, b) => a.inquiryId.localeCompare(b.inquiryId, undefined, { numeric: true }));
+  let manifestCsv = '\uFEFFFile,Token ID,Couple Name,Mobile,Tier\n';
+  for (const row of manifestRows) {
+    manifestCsv += `"${row.file.replace(/"/g, '""')}","${row.inquiryId.replace(/"/g, '""')}","${row.coupleName.replace(/"/g, '""')}","'${row.phone}","${row.tier.replace(/"/g, '""')}"\n`;
+  }
+  zip.file('Invitation_Manifest.csv', manifestCsv);
+
+  if (skippedMissing.length > 0 || failedItems.length > 0) {
+    let skippedCsv = '\uFEFFToken ID,Couple Name,Status,Tier,Mobile,Reason,Photo Upload Link,WhatsApp Request Link\n';
+    for (const sub of skippedMissing) {
+      const coupleName = [
+        sub.husbandName && sub.wifeName ? `${sub.husbandName} & ${sub.wifeName}` : sub.husbandName || sub.wifeName || '',
+        sub.surname || ''
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .trim();
+      const phone = getBestContactPhone(sub) || sub.phoneNumber || '';
+      const photoLink = `https://www.ekdujekeliye.in/photo/${encodeURIComponent(sub.inquiryId)}`;
+      const waLink = getMissingPhotoWhatsAppUrl(sub, phone);
+      skippedCsv += `"${sub.inquiryId}","${coupleName.replace(/"/g, '""')}","${sub.status}","${(sub.zoneName || '').replace(/"/g, '""')}","'${phone}","missing_photo","${photoLink}","${waLink}"\n`;
+    }
+    for (const f of failedItems) {
+      const photoLink = `https://www.ekdujekeliye.in/photo/${encodeURIComponent(f.inquiryId)}`;
+      skippedCsv += `"${f.inquiryId}","${f.coupleName.replace(/"/g, '""')}","","","",'${f.reason}',"${photoLink}",""\n`;
+    }
+    zip.file('Skipped_Missing_Photo_Links.csv', skippedCsv);
+  }
+
+  setProgress('Packaging Invitation Cards ZIP...');
+  const zipBlob = await zip.generateAsync(
+    { type: 'blob', mimeType: 'application/zip', compression: 'STORE' },
+    (meta) => {
+      setProgress(`Packaging ZIP: ${Math.round(meta.percent)}%`);
+    }
+  );
+
+  const safePrefix = (progName || 'Event').replace(/[^a-zA-Z0-9_-]+/g, '_');
+  const blobUrl = triggerBlobDownload(zipBlob, `${safePrefix}_invitation_cards.zip`);
+  setTimeout(() => {
+    try {
+      URL.revokeObjectURL(blobUrl);
+    } catch {}
+  }, 15000);
+
+  const skippedNotice = skippedMissing.length > 0 ? ` (${skippedMissing.length} missing-photo skipped into CSV)` : '';
+  const failedNotice = failedItems.length > 0 ? `, ${failedItems.length} failed` : '';
+  toast.success(`Downloaded ${downloadedIds.length} invitation cards${skippedNotice}${failedNotice}!`);
   onClose();
 };

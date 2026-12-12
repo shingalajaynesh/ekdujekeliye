@@ -1,6 +1,6 @@
 'use client';
 
-import { parsePassRouteParam } from '@/utils/passLinkUtils';
+import { parsePassRouteParam, appendPassAuthParams } from '@/utils/passLinkUtils';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
@@ -285,12 +285,13 @@ export function usePersonalizedInvitation() {
         }
       }
 
-      // 2. Fetch pre-rendered official card from R2 CDN or API endpoint (CORS-safe)
-      const defaultCardUrl = submission.invitationCardUrl
+      // 2. Fetch pre-rendered official card from R2 CDN or API endpoint (CORS-safe + auth-forwarded)
+      const rawDefaultUrl = submission.invitationCardUrl
         ? submission.invitationCardUrl.startsWith('http')
           ? submission.invitationCardUrl
           : `${API_BASE_URL}${submission.invitationCardUrl}`
         : `${API_BASE_URL}/api/invitations/${encodeURIComponent(submission.inquiryId)}/card.jpg`;
+      const defaultCardUrl = appendPassAuthParams(rawDefaultUrl, parsedRoute.effectiveSearch);
 
       if (!finalBlob && defaultCardUrl) {
         try {

@@ -10,6 +10,7 @@ import { r2Provider } from '../../integrations/r2/r2.provider.js';
 import { mediaVariantWorker } from '../../workers/mediaVariantWorker.js';
 import { getOct25Database } from '../../db/megaEventDb.js';
 import { env } from '../../config/env.js';
+import { ensureSharpReadableBuffer } from '../../utils/imageCodec.js';
 
 // --- High Performance In-Memory Caches for Rapid Photo Delivery ---
 // Strictly tuned for 512MB RAM environments (capping memory buffer usage to < 8MB)
@@ -633,11 +634,18 @@ export const getPrivateCouplePhoto = async (req, res) => {
         return res.send(cached.buffer);
       }
       try {
-        const buffer = await r2Provider.getObjectBuffer({
+        const rawBuffer = await r2Provider.getObjectBuffer({
           bucket: r2Provider.publicBucket,
           key: extractedKey
         });
-        const contentType = extractedKey.endsWith('.png') ? 'image/png' : 'image/jpeg';
+        const buffer = await ensureSharpReadableBuffer(rawBuffer).catch(() => rawBuffer);
+        const contentType = buffer !== rawBuffer
+          ? 'image/jpeg'
+          : extractedKey.endsWith('.png')
+            ? 'image/png'
+            : extractedKey.endsWith('.webp')
+              ? 'image/webp'
+              : 'image/jpeg';
         if (buffer.length <= 600 * 1024) {
           mediaBufferCache.set(cacheKey, {
             buffer,

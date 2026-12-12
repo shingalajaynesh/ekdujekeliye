@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import sharp from 'sharp';
+import { ensureSharpReadableBuffer, uploadCouplePhotoVariantsToPrivateR2 } from '../../utils/imageCodec.js';
 import { registrationService } from './registration.service.js';
 import { Registration } from '../../models/Registration.js';
 import { MediaArchive } from '../../models/MediaArchive.js';
@@ -310,48 +310,24 @@ export const uploadCouplePhotoPublic = async (req, res) => {
     let photoThumbUrl = `/api/media/${existing.inquiryId}/couple-photo?preset=thumb`;
 
     try {
-      const opaqueMediaId = crypto.randomBytes(16).toString('hex');
       const eventKey = existing.programId?.startsWith('prog-')
         ? (existing.inquiryId.split('-')[0] || 'EK06')
         : (existing.programId || 'EK06');
-      const baseKey = `prod/events/${eventKey}/registrations/${existing.inquiryId}/couple/${opaqueMediaId}`;
-      const thumbKey = `${baseKey}/thumb.webp`;
-      const normalKey = `${baseKey}/normal.webp`;
-      const largeKey = `${baseKey}/large.webp`;
-
-      const [thumbBuf, normBuf, largeBuf] = await Promise.all([
-        sharp(couplePhotoFile.buffer).rotate().resize(240, null, { withoutEnlargement: true }).webp({ quality: 80, effort: 4 }).toBuffer(),
-        sharp(couplePhotoFile.buffer).rotate().resize(720, null, { withoutEnlargement: true }).webp({ quality: 82, effort: 4 }).toBuffer(),
-        sharp(couplePhotoFile.buffer).rotate().resize(1200, null, { withoutEnlargement: true }).webp({ quality: 85, effort: 4 }).toBuffer()
-      ]);
-
-      await Promise.all([
-        r2Provider.putObject({ bucket: r2Provider.privateBucket, key: thumbKey, body: thumbBuf, contentType: 'image/webp', cacheControl: 'private, max-age=3600, no-transform' }),
-        r2Provider.putObject({ bucket: r2Provider.privateBucket, key: normalKey, body: normBuf, contentType: 'image/webp', cacheControl: 'private, max-age=3600, no-transform' }),
-        r2Provider.putObject({ bucket: r2Provider.privateBucket, key: largeKey, body: largeBuf, contentType: 'image/webp', cacheControl: 'private, max-age=3600, no-transform' })
-      ]);
-
-      const publicPhotoUrl = r2Provider.getPublicUrl(normalKey);
-      existing.mediaProvider = 'R2';
-      existing.r2Media = {
-        status: 'R2_PRIMARY',
-        bucket: r2Provider.privateBucket,
-        isPrivate: true,
-        key: normalKey,
-        thumbKey,
-        normalKey,
-        largeKey,
-        thumbUrl: publicPhotoUrl,
-        normalUrl: publicPhotoUrl,
-        largeUrl: publicPhotoUrl,
-        verifiedAt: new Date()
-      };
+      const uploaded = await uploadCouplePhotoVariantsToPrivateR2({
+        buffer: couplePhotoFile.buffer,
+        inquiryId: existing.inquiryId,
+        eventKey,
+        effort: 4
+      });
+      existing.mediaProvider = uploaded.mediaProvider;
+      existing.r2Media = uploaded.r2Media;
       existing.couplePhoto = photoNormalUrl;
       existing.photoThumbnailUrl = photoThumbUrl;
     } catch (uploadErr) {
       console.error(`[uploadCouplePhotoPublic] Private R2 upload failed for ${existing.inquiryId}, falling back to storage:`, uploadErr.message);
       try {
-        const base64Data = `data:${couplePhotoFile.mimetype || 'image/jpeg'};base64,${couplePhotoFile.buffer.toString('base64')}`;
+        const readableBuf = await ensureSharpReadableBuffer(couplePhotoFile.buffer);
+        const base64Data = `data:image/jpeg;base64,${readableBuf.toString('base64')}`;
         const couplePhotoUrl = await storageService.upload({
           data: base64Data,
           folder: 'couplePhotos',
@@ -373,6 +349,7 @@ export const uploadCouplePhotoPublic = async (req, res) => {
         };
       } catch (storageErr) {
         console.error(`[uploadCouplePhotoPublic] Storage upload fallback failed for ${existing.inquiryId}:`, storageErr.message);
+        return res.status(400).json({ error: 'Unable to process this image format. Please try a JPG or PNG photo.' });
       }
     }
 
@@ -408,20 +385,23 @@ export const uploadCouplePhotoPublic = async (req, res) => {
     warmRegistrationMediaCache([existing.toObject ? existing.toObject() : existing]);
     clearSubmissionsCache();
 
-    Promise.resolve().then(async () => {
-      try {
-        const eventObj = await eventService.getEventBySlug(existing.programId);
-        await invitationCardService.ensureInvitationCard(existing, eventObj);
-      } catch (e) {
-        console.warn(`[uploadCouplePhotoPublic] Card regen notice:`, e.message);
+    let updatedCardUrl = null;
+    try {
+      const eventObj = await eventService.getEventBySlug(existing.programId);
+      const cardRes = await invitationCardService.ensureInvitationCardImage(existing, eventObj);
+      if (cardRes?.cardUrl) {
+        updatedCardUrl = cardRes.cardUrl;
       }
-    });
+    } catch (e) {
+      console.warn(`[uploadCouplePhotoPublic] Card regen notice:`, e.message);
+    }
 
     return res.status(200).json({
       success: true,
       message: 'Couple photo uploaded successfully.',
       couplePhoto: existing.couplePhoto,
       photoThumbnailUrl: existing.photoThumbnailUrl,
+      invitationCardUrl: updatedCardUrl || existing.invitationCardUrl || null,
       inquiryId: existing.inquiryId
     });
   } catch (err) {

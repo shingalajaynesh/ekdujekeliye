@@ -11,6 +11,7 @@ import { TicketIcon, CheckIcon } from '@/components/Icons';
 import { API_BASE_URL } from '@/config';
 import { safeLocalStorage } from '@/utils/safeStorage';
 import { triggerAnchorDownload } from '@/utils/canvasMediaDownload';
+import { appendPassAuthParams } from '@/utils/passLinkUtils';
 
 // Persistent client-side memory cache for generated QR data URLs
 const qrCache = new Map<string, string>();
@@ -27,10 +28,10 @@ export function PassesSection({ tickets }: { tickets: AttendeeTicket[] }) {
       const token = safeLocalStorage.getItem('edkl_attendee_token') || '';
       const headers: Record<string, string> = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
-      const res = await fetch(
-        `${API_BASE_URL}/api/invitations/${encodeURIComponent(inquiryId)}/card.jpg?download=1`,
-        { headers, credentials: 'include', cache: 'no-store' }
+      const cardEndpoint = appendPassAuthParams(
+        `${API_BASE_URL}/api/invitations/${encodeURIComponent(inquiryId)}/card.jpg?download=1`
       );
+      const res = await fetch(cardEndpoint, { headers, credentials: 'include', cache: 'no-store' });
       if (res.ok) {
         const blob = await res.blob();
         if (triggerAnchorDownload(blob, `EDKL_Invitation_${inquiryId}.jpg`)) return;
