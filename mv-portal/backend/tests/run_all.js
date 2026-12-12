@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import zlib from 'node:zlib';
 
 import { validateIsolationConfig } from '../src/config/env.js';
 import {
@@ -19,7 +21,7 @@ import {
 import { renderInvoicePdfBuffer } from '../src/modules/invoices/invoicePdf.service.js';
 import { renderGreetingPdfBuffer } from '../src/modules/documents/greetingPdf.service.js';
 import { buildBookingMessage, MESSAGE_STAGES } from '../src/modules/messaging/messaging.service.js';
-import { parseSheetDate } from '../scripts/migrate-sheets-2026-2027.js';
+import { parseSheetDate, buildSheetMigrationPlan } from '../scripts/migrate-sheets-2026-2027.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_MV = path.resolve(__dirname, '../..');
@@ -324,6 +326,130 @@ async function main() {
     const typo2027 = parseSheetDate(new Date('2026-01-01T18:29:50.000Z'), 2027);
     assert.equal(typo2027.ymd, '2027-01-02');
     assert.equal(typo2027.yearCorrectedFrom, 2026);
+  });
+
+  await test('Sheet migration parser reads real .xlsx sheets via read-excel-file without xlsx package', async () => {
+    function buildMinimalXlsxBuffer(entries) {
+      const locals = [];
+      const centrals = [];
+      let offset = 0;
+      for (const { name, content } of entries) {
+        const nameBuf = Buffer.from(name, 'utf8');
+        const dataBuf = Buffer.from(content, 'utf8');
+        const crc = zlib.crc32(dataBuf) >>> 0;
+        const lfh = Buffer.alloc(30 + nameBuf.length);
+        lfh.writeUInt32LE(0x04034b50, 0);
+        lfh.writeUInt16LE(20, 4);
+        lfh.writeUInt32LE(crc, 14);
+        lfh.writeUInt32LE(dataBuf.length, 18);
+        lfh.writeUInt32LE(dataBuf.length, 22);
+        lfh.writeUInt16LE(nameBuf.length, 26);
+        nameBuf.copy(lfh, 30);
+        locals.push(lfh, dataBuf);
+
+        const cdh = Buffer.alloc(46 + nameBuf.length);
+        cdh.writeUInt32LE(0x02014b50, 0);
+        cdh.writeUInt16LE(20, 4);
+        cdh.writeUInt16LE(20, 6);
+        cdh.writeUInt32LE(crc, 16);
+        cdh.writeUInt32LE(dataBuf.length, 20);
+        cdh.writeUInt32LE(dataBuf.length, 24);
+        cdh.writeUInt16LE(nameBuf.length, 28);
+        cdh.writeUInt32LE(offset, 42);
+        nameBuf.copy(cdh, 46);
+        centrals.push(cdh);
+        offset += lfh.length + dataBuf.length;
+      }
+      const cdSize = centrals.reduce((s, b) => s + b.length, 0);
+      const eocd = Buffer.alloc(22);
+      eocd.writeUInt32LE(0x06054b50, 0);
+      eocd.writeUInt16LE(entries.length, 8);
+      eocd.writeUInt16LE(entries.length, 10);
+      eocd.writeUInt32LE(cdSize, 12);
+      eocd.writeUInt32LE(offset, 16);
+      return Buffer.concat([...locals, ...centrals, eocd]);
+    }
+
+    const tmpXlsx = path.join(os.tmpdir(), `mv-sheet-test-${Date.now()}.xlsx`);
+    const sheetXml =
+      '<?xml version="1.0" encoding="UTF-8"?>' +
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' +
+      '<row r="1">' +
+      '<c r="A1" t="inlineStr"><is><t>CITY</t></is></c>' +
+      '<c r="B1" t="inlineStr"><is><t>PROGRAM NAME</t></is></c>' +
+      '<c r="C1" t="inlineStr"><is><t>PROGRAM DATE</t></is></c>' +
+      '<c r="D1" t="inlineStr"><is><t>PROGRAM TIME</t></is></c>' +
+      '<c r="E1" t="inlineStr"><is><t>CONTACT PERSON</t></is></c>' +
+      '<c r="F1" t="inlineStr"><is><t>CONTACT NUMBER</t></is></c>' +
+      '<c r="G1" t="inlineStr"><is><t>PROGRAM RATE</t></is></c>' +
+      '<c r="H1" t="inlineStr"><is><t>ADVANCE PAYMENT</t></is></c>' +
+      '</row>' +
+      '<row r="2">' +
+      '<c r="A2" t="inlineStr"><is><t>Surat</t></is></c>' +
+      '<c r="B2" t="inlineStr"><is><t>Parivarotsav</t></is></c>' +
+      '<c r="C2" t="inlineStr"><is><t>15-11-2026</t></is></c>' +
+      '<c r="D2" t="inlineStr"><is><t>8:30 PM</t></is></c>' +
+      '<c r="E2" t="inlineStr"><is><t>Test Organizer</t></is></c>' +
+      '<c r="F2" t="inlineStr"><is><t>9898000001</t></is></c>' +
+      '<c r="G2"><v>150000</v></c>' +
+      '<c r="H2"><v>25000</v></c>' +
+      '</row>' +
+      '</sheetData></worksheet>';
+
+    fs.writeFileSync(
+      tmpXlsx,
+      buildMinimalXlsxBuffer([
+        {
+          name: '[Content_Types].xml',
+          content:
+            '<?xml version="1.0" encoding="UTF-8"?>' +
+            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+            '<Default Extension="xml" ContentType="application/xml"/>' +
+            '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+            '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+            '</Types>'
+        },
+        {
+          name: '_rels/.rels',
+          content:
+            '<?xml version="1.0" encoding="UTF-8"?>' +
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+            '</Relationships>'
+        },
+        {
+          name: 'xl/workbook.xml',
+          content:
+            '<?xml version="1.0" encoding="UTF-8"?>' +
+            '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+            '<sheets><sheet name="November Clean" sheetId="1" r:id="rId1"/></sheets>' +
+            '</workbook>'
+        },
+        {
+          name: 'xl/_rels/workbook.xml.rels',
+          content:
+            '<?xml version="1.0" encoding="UTF-8"?>' +
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+            '</Relationships>'
+        },
+        { name: 'xl/worksheets/sheet1.xml', content: sheetXml }
+      ])
+    );
+
+    try {
+      const plan = await buildSheetMigrationPlan({ file2026: tmpXlsx });
+      assert.equal(plan.summary.upcoming2026, 1);
+      assert.equal(plan.records.length, 1);
+      assert.equal(plan.records[0].city, 'Surat');
+      assert.equal(plan.records[0].eventDate, '2026-11-15');
+      assert.equal(plan.records[0].agreedRate, 150000);
+      assert.equal(plan.records[0].payments[0].amount, 25000);
+      assert.equal(plan.records[0].status, 'CONFIRMED');
+    } finally {
+      if (fs.existsSync(tmpXlsx)) fs.unlinkSync(tmpXlsx);
+    }
   });
 
   await test('Static safety check ensures zero hardcoded live phones/GSTINs in portal source', () => {

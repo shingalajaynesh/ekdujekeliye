@@ -14,7 +14,18 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import XLSX from 'xlsx';
+import readXlsxFile from 'read-excel-file/node';
+
+async function loadWorkbookSheetMap(filePath) {
+  const sheets = await readXlsxFile(filePath, { trim: false });
+  const map = new Map();
+  const names = [];
+  for (const entry of sheets) {
+    map.set(entry.sheet, entry.data || []);
+    names.push(entry.sheet);
+  }
+  return { names, map };
+}
 import {
   recomputeFinancials,
   inferTimeSlotBucket,
@@ -130,7 +141,7 @@ function cleanText(v) {
   return String(v ?? '').trim();
 }
 
-export function buildSheetMigrationPlan({ file2026, file2027, scaleShorthand = false }) {
+export async function buildSheetMigrationPlan({ file2026, file2027, scaleShorthand = false }) {
   const records = [];
   const anomalies = [];
   const summary = {
@@ -144,13 +155,12 @@ export function buildSheetMigrationPlan({ file2026, file2027, scaleShorthand = f
   };
 
   if (file2026 && fs.existsSync(file2026)) {
-    const wb26 = XLSX.readFile(file2026, { cellDates: true });
+    const wb26 = await loadWorkbookSheetMap(file2026);
 
     // 1. November Clean & December Clean
     for (const tabName of ['November Clean', 'December Clean']) {
-      const sheet = wb26.Sheets[tabName];
-      if (!sheet) continue;
-      const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+      const rows = wb26.map.get(tabName);
+      if (!rows || rows.length === 0) continue;
       const headers = cleanRow(rows[0]).map(h => cleanText(h).toUpperCase());
 
       for (let i = 1; i < rows.length; i++) {
@@ -248,9 +258,8 @@ export function buildSheetMigrationPlan({ file2026, file2027, scaleShorthand = f
 
     // 2. INQUIRY & fail lead tabs
     for (const [tabName, targetStatus] of [['INQUIRY', 'INQUIRY'], ['fail lead', 'LOST_CANCELLED']]) {
-      const sheet = wb26.Sheets[tabName];
-      if (!sheet) continue;
-      const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+      const rows = wb26.map.get(tabName);
+      if (!rows || rows.length === 0) continue;
       const headers = cleanRow(rows[0]).map(h => cleanText(h).toUpperCase());
       const nameIdx = headers.indexOf('NAME');
       const cityIdx = headers.indexOf('CITY');
@@ -308,11 +317,10 @@ export function buildSheetMigrationPlan({ file2026, file2027, scaleShorthand = f
 
   // 3. 2027 Workbook
   if (file2027 && fs.existsSync(file2027)) {
-    const wb27 = XLSX.readFile(file2027, { cellDates: true });
-    for (const tabName of wb27.SheetNames) {
-      const sheet = wb27.Sheets[tabName];
-      if (!sheet) continue;
-      const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+    const wb27 = await loadWorkbookSheetMap(file2027);
+    for (const tabName of wb27.names) {
+      const rows = wb27.map.get(tabName);
+      if (!rows || rows.length === 0) continue;
       const headers = cleanRow(rows[0]).map(h => cleanText(h).toUpperCase());
 
       for (let i = 1; i < rows.length; i++) {
@@ -416,7 +424,7 @@ async function runCli() {
     throw new Error('Provide --file2026 and/or --file2027 paths.');
   }
 
-  const plan = buildSheetMigrationPlan({ file2026, file2027, scaleShorthand });
+  const plan = await buildSheetMigrationPlan({ file2026, file2027, scaleShorthand });
   console.log('[Sheet Migration Summary]', JSON.stringify(plan.summary, null, 2));
   console.log(`[Anomalies Detected]: ${plan.anomalies.length}`);
   if (plan.anomalies.length > 0) {
