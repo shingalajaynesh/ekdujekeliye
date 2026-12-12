@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAdmin } from '../../../context/AdminContext';
-import { registrationsApi } from '../../../../../services/admin/registrationsApi';
+import { FrameDuplicateEntry, registrationsApi } from '../../../../../services/admin/registrationsApi';
 import { Submission } from '../../../../../types';
 import { Program } from '../../../../../types/event';
 import { ExportFormat, ExportType } from '../types';
@@ -49,6 +49,19 @@ export const useBatchExport = ({
   const [matchCount, setMatchCount] = useState<number | null>(null);
   const [countingMatches, setCountingMatches] = useState(false);
   const [showFrameReviewModal, setShowFrameReviewModal] = useState(false);
+  const [duplicateWarning, setDuplicateWarning] = useState<{
+    isOpen: boolean;
+    duplicates: FrameDuplicateEntry[];
+    freshIds: string[];
+    candidateList: Submission[];
+    progName: string;
+  }>({
+    isOpen: false,
+    duplicates: [],
+    freshIds: [],
+    candidateList: [],
+    progName: 'Event'
+  });
 
   // Sync defaults when modal opens
   useEffect(() => {
@@ -195,7 +208,56 @@ export const useBatchExport = ({
       } else if (selectedFormat === 'pdf') {
         generatePdfPrintView(list, programs, exportProgramId, onClose);
       } else if (selectedFormat === 'framed_zip') {
-        await handleDownloadFramedZip(list, progName, setZipProgress, onClose);
+        const photosList = list.filter((sub) => sub.couplePhoto && !sub.couplePhoto.includes('sample_couple'));
+        if (photosList.length === 0) {
+          toast.error('No registrations with couple photos found for the selected filters.');
+          return;
+        }
+        setZipProgress('Checking previous export logs...');
+        let hasDuplicates = false;
+        try {
+          const checkRes = await registrationsApi.checkFrameDuplicates(photosList.map((s) => s.inquiryId));
+          if (checkRes.duplicates && checkRes.duplicates.length > 0) {
+            hasDuplicates = true;
+            setDuplicateWarning({
+              isOpen: true,
+              duplicates: checkRes.duplicates,
+              freshIds: checkRes.freshIds || [],
+              candidateList: photosList,
+              progName
+            });
+          }
+        } catch {
+          const localPrinted = photosList.filter(
+            (s) =>
+              s.frameExportStatus === 'EXPORTED' ||
+              (s.frameExportStatus === 'MODIFIED' && Boolean(s.frameExportedAt))
+          );
+          if (localPrinted.length > 0) {
+            hasDuplicates = true;
+            const dupSet = new Set(localPrinted.map((d) => d.inquiryId));
+            setDuplicateWarning({
+              isOpen: true,
+              duplicates: localPrinted.map((s) => ({
+                inquiryId: s.inquiryId,
+                husbandName: s.husbandName,
+                wifeName: s.wifeName,
+                surname: s.surname,
+                frameExportStatus: s.frameExportStatus,
+                frameExportedAt: s.frameExportedAt || null,
+                frameExportBatch: s.frameExportBatch || null,
+                latestBatchNumber: s.frameExportBatch || null,
+                latestExportedAt: s.frameExportedAt || null,
+                exportCount: 1
+              })),
+              freshIds: photosList.map((s) => s.inquiryId).filter((id) => !dupSet.has(id)),
+              candidateList: photosList,
+              progName
+            });
+          }
+        }
+        if (hasDuplicates) return;
+        await handleDownloadFramedZip(photosList, progName, setZipProgress, onClose);
       } else if (selectedFormat === 'raw_zip') {
         await handleDownloadRawZip(list, progName, setZipProgress, onClose);
       }
@@ -226,6 +288,35 @@ export const useBatchExport = ({
     }
   };
 
+  const closeDuplicateWarning = useCallback(() => {
+    setDuplicateWarning((prev) => ({ ...prev, isOpen: false }));
+  }, []);
+
+  const handleConfirmDuplicateWarning = useCallback(
+    async (finalIdsToExport: string[], confirmedReprintIds: string[]) => {
+      const { candidateList, progName } = duplicateWarning;
+      setDuplicateWarning((prev) => ({ ...prev, isOpen: false }));
+      if (finalIdsToExport.length === 0) return;
+      const keepSet = new Set(finalIdsToExport);
+      const filteredList = candidateList.filter((s) => keepSet.has(s.inquiryId));
+      if (filteredList.length === 0) return;
+
+      try {
+        setIsExporting(true);
+        await handleDownloadFramedZip(filteredList, progName, setZipProgress, onClose, {
+          reexportedIds: confirmedReprintIds,
+          duplicateOverrideConfirmed: confirmedReprintIds.length > 0
+        });
+      } catch (err: any) {
+        toast.error('Export failed: ' + (err.message || 'Unknown error'));
+      } finally {
+        setIsExporting(false);
+        setZipProgress('');
+      }
+    },
+    [duplicateWarning, onClose]
+  );
+
   return {
     programs,
     selectedFormat,
@@ -248,6 +339,9 @@ export const useBatchExport = ({
     countingMatches,
     showFrameReviewModal,
     setShowFrameReviewModal,
+    duplicateWarning,
+    closeDuplicateWarning,
+    handleConfirmDuplicateWarning,
     handleExport
   };
 };

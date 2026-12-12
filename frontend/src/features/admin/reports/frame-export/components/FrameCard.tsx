@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Submission } from '../../../../../types';
 import { CheckIcon, DownloadIcon, StarIcon, ClockIcon, SettingsIcon } from '../../../../../components/Icons';
-import { CoordPatch } from '../types';
+import { CoordPatch, isFrameAdjusted, isFramePrinted } from '../types';
 import { LivePreviewCanvas } from './LivePreviewCanvas';
 import { FrameAlignmentSliders } from './FrameAlignmentSliders';
 import { getTierDisplayInfo } from '../services/canvasUtils';
@@ -182,18 +182,20 @@ export const FrameCard: React.FC<FrameCardProps> = React.memo(({
                 </span>
               )}
 
-              {sub.frameExportStatus === 'EXPORTED' ? (
+              {isFramePrinted(sub) ? (
                 <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-0.5 shrink-0">
                   <CheckIcon className="w-2.5 h-2.5" />
                   <span>Printed</span>
                 </span>
-              ) : sub.frameExportStatus === 'MODIFIED' ? (
+              ) : (
+                <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
+                  Pending Print
+                </span>
+              )}
+
+              {isFrameAdjusted(sub) && (
                 <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
                   Adjusted
-                </span>
-              ) : (
-                <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
-                  Unprinted
                 </span>
               )}
             </div>

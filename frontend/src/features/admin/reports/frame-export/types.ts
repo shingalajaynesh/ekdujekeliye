@@ -42,3 +42,20 @@ export interface TierSummaryItem {
   hasPhotoFrame: boolean;
   count: number;
 }
+
+export function isFramePrinted(sub: {
+  frameExportStatus?: string;
+  frameExportedAt?: string | null;
+}): boolean {
+  return (
+    sub.frameExportStatus === 'EXPORTED' ||
+    (sub.frameExportStatus === 'MODIFIED' && Boolean(sub.frameExportedAt))
+  );
+}
+
+export function isFrameAdjusted(sub: {
+  frameAdjusted?: boolean;
+  frameExportStatus?: string;
+}): boolean {
+  return Boolean(sub.frameAdjusted) || sub.frameExportStatus === 'MODIFIED';
+}

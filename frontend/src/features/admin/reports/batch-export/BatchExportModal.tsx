@@ -7,6 +7,7 @@ import { useBatchExport } from './hooks/useBatchExport';
 import { BatchExportFormatSelector } from './components/BatchExportFormatSelector';
 import { BatchExportFilterControls } from './components/BatchExportFilterControls';
 import { FrameReviewExportModal } from '../FrameReviewExportModal';
+import { FrameDuplicateWarningModal } from '../frame-export/components/FrameDuplicateWarningModal';
 
 export const BatchExportModal: React.FC<BatchExportModalProps> = ({
   isOpen,
@@ -39,6 +40,9 @@ export const BatchExportModal: React.FC<BatchExportModalProps> = ({
     countingMatches,
     showFrameReviewModal,
     setShowFrameReviewModal,
+    duplicateWarning,
+    closeDuplicateWarning,
+    handleConfirmDuplicateWarning,
     handleExport
   } = useBatchExport({
     isOpen,
@@ -178,6 +182,16 @@ export const BatchExportModal: React.FC<BatchExportModalProps> = ({
           isOpen={showFrameReviewModal}
           onClose={() => setShowFrameReviewModal(false)}
           defaultProgramId={exportProgramId}
+        />
+
+        {/* Batch Export Framed ZIP Duplicate Warning Modal */}
+        <FrameDuplicateWarningModal
+          isOpen={duplicateWarning.isOpen}
+          actionLabel="Batch Framed ZIP"
+          duplicates={duplicateWarning.duplicates}
+          freshIds={duplicateWarning.freshIds}
+          onClose={closeDuplicateWarning}
+          onProceed={handleConfirmDuplicateWarning}
         />
       </div>
     </div>

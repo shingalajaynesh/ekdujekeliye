@@ -67,6 +67,8 @@ export interface Submission {
   frameExportStatus?: 'NOT_EXPORTED' | 'EXPORTED' | 'MODIFIED';
   frameExportedAt?: string;
   frameExportBatch?: number;
+  frameAdjusted?: boolean;
+  frameAdjustedAt?: string;
 
   payment?: {
     provider?: string;

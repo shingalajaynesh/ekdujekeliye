@@ -15,6 +15,7 @@ import { useFrameReview } from './hooks/useFrameReview';
 import { FrameExportToolbar } from './components/FrameExportToolbar';
 import { FrameCard } from './components/FrameCard';
 import { FrameExportLogDrawer } from './components/FrameExportLogDrawer';
+import { FrameDuplicateWarningModal } from './components/FrameDuplicateWarningModal';
 
 export const FrameReviewExportModal: React.FC<FrameReviewExportModalProps> = ({
   isOpen,
@@ -393,10 +394,15 @@ export const FrameReviewExportModal: React.FC<FrameReviewExportModalProps> = ({
             <button
               type="button"
               onClick={frame.handleDownloadFramedZip}
-              disabled={frame.zipping || frame.selectedCount === 0}
+              disabled={frame.zipping || frame.checkingDuplicates || frame.selectedCount === 0}
               className="flex-1 sm:flex-initial px-3.5 sm:px-4 py-2 bg-gradient-to-r from-amber-600 to-rose-600 hover:from-amber-700 hover:to-rose-700 disabled:opacity-50 text-white font-extrabold rounded-xl text-xs shadow-md cursor-pointer flex items-center justify-center gap-1.5 active:scale-95"
             >
-              {frame.zipping ? (
+              {frame.checkingDuplicates ? (
+                <>
+                  <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  <span>Checking Logs...</span>
+                </>
+              ) : frame.zipping ? (
                 <>
                   <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                   <span>{frame.zipPercent !== null ? `Zipping ${frame.zipPercent}%` : 'Processing...'}</span>
@@ -420,6 +426,17 @@ export const FrameReviewExportModal: React.FC<FrameReviewExportModalProps> = ({
           onRefresh={frame.fetchExportLogs}
           onLoadBatchSelection={frame.handleLoadBatchSelection}
           onResetBatchToUnprinted={frame.handleResetBatchToUnprinted}
+        />
+
+        {/* Duplicate / Already Printed Warning & Two-Step Confirm Modal */}
+        <FrameDuplicateWarningModal
+          isOpen={frame.duplicateWarning.isOpen}
+          actionLabel={frame.duplicateWarning.actionLabel}
+          duplicates={frame.duplicateWarning.duplicates}
+          freshIds={frame.duplicateWarning.freshIds}
+          onClose={frame.closeDuplicateWarning}
+          onDeselectDuplicates={frame.handleDeselectDuplicatesInSelection}
+          onProceed={frame.handleConfirmDuplicateWarning}
         />
       </div>
     </div>

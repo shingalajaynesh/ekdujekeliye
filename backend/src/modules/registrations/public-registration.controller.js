@@ -378,9 +378,8 @@ export const uploadCouplePhotoPublic = async (req, res) => {
 
     existing.invitationHash = null;
     existing.invitationCardUrl = null;
-    if (existing.frameExportStatus === 'EXPORTED') {
-      existing.frameExportStatus = 'MODIFIED';
-    }
+    existing.frameAdjusted = true;
+    existing.frameAdjustedAt = new Date();
     await existing.save();
 
     if (isOct25) {
@@ -395,7 +394,8 @@ export const uploadCouplePhotoPublic = async (req, res) => {
               r2Media: existing.r2Media,
               invitationHash: null,
               invitationCardUrl: null,
-              frameExportStatus: existing.frameExportStatus
+              frameAdjusted: existing.frameAdjusted,
+              frameAdjustedAt: existing.frameAdjustedAt
             }
           }
         );

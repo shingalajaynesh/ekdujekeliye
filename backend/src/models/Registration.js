@@ -102,6 +102,8 @@ const RegistrationSchema = new mongoose.Schema({
   },
   frameExportedAt: { type: Date, default: null },
   frameExportBatch: { type: Number, default: 0 },
+  frameAdjusted: { type: Boolean, default: false },
+  frameAdjustedAt: { type: Date, default: null },
   paymentReminder: {
     count: { type: Number, default: 0 },
     lastSentAt: { type: Date, default: null },

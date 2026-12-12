@@ -74,7 +74,7 @@ export const FrameExportToolbar: React.FC<FrameExportToolbarProps> = ({
   const activeProg = programs.find((p) => p.id === selectedProgramId);
   const printLabelMap: Record<PrintStatusFilter, string> = {
     ALL: 'All',
-    UNPRINTED: 'Unprinted',
+    UNPRINTED: 'Pending Print',
     MODIFIED: 'Adjusted',
     EXPORTED: 'Printed'
   };
@@ -272,26 +272,15 @@ export const FrameExportToolbar: React.FC<FrameExportToolbarProps> = ({
 
             <button
               type="button"
-              onClick={() => onPrintStatusFilterChange('ALL')}
-              className={`px-2.5 py-1 rounded-xl font-bold transition-all text-xs cursor-pointer shrink-0 ${
-                printStatusFilter === 'ALL'
-                  ? 'bg-slate-800 text-white shadow-xs'
-                  : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-300'
-              }`}
-            >
-              All ({totalCount})
-            </button>
-
-            <button
-              type="button"
               onClick={() => onPrintStatusFilterChange('UNPRINTED')}
+              title="Pending Print (Unprinted)"
               className={`px-2.5 py-1 rounded-xl font-bold transition-all text-xs cursor-pointer shrink-0 flex items-center gap-1.5 ${
                 printStatusFilter === 'UNPRINTED'
                   ? 'bg-rose-600 text-white shadow-xs'
                   : 'bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200'
               }`}
             >
-              <span>Unprinted</span>
+              <span>Pending Print</span>
               <span
                 className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
                   printStatusFilter === 'UNPRINTED' ? 'bg-rose-700 text-white' : 'bg-rose-200 text-rose-800'
@@ -304,6 +293,7 @@ export const FrameExportToolbar: React.FC<FrameExportToolbarProps> = ({
             <button
               type="button"
               onClick={() => onPrintStatusFilterChange('MODIFIED')}
+              title="Adjusted Photos (keeps existing print status)"
               className={`px-2.5 py-1 rounded-xl font-bold transition-all text-xs cursor-pointer shrink-0 flex items-center gap-1.5 ${
                 printStatusFilter === 'MODIFIED'
                   ? 'bg-amber-600 text-white shadow-xs'
@@ -337,6 +327,18 @@ export const FrameExportToolbar: React.FC<FrameExportToolbarProps> = ({
               >
                 {exportedCount}
               </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onPrintStatusFilterChange('ALL')}
+              className={`px-2.5 py-1 rounded-xl font-bold transition-all text-xs cursor-pointer shrink-0 ${
+                printStatusFilter === 'ALL'
+                  ? 'bg-slate-800 text-white shadow-xs'
+                  : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-300'
+              }`}
+            >
+              All ({totalCount})
             </button>
           </div>
 

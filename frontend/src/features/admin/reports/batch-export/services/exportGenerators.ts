@@ -433,7 +433,11 @@ export const handleDownloadFramedZip = async (
   list: Submission[],
   progName: string,
   setProgress: (msg: string) => void,
-  onClose: () => void
+  onClose: () => void,
+  options?: {
+    reexportedIds?: string[];
+    duplicateOverrideConfirmed?: boolean;
+  }
 ) => {
   const photosList = list.filter((sub) => sub.couplePhoto && !sub.couplePhoto.includes('sample_couple'));
   if (photosList.length === 0) {
@@ -467,7 +471,9 @@ export const handleDownloadFramedZip = async (
         programId: firstProgramId,
         format: result.format,
         failedIds,
-        totalAttempted: photosList.length
+        totalAttempted: photosList.length,
+        reexportedIds: options?.reexportedIds,
+        duplicateOverrideConfirmed: options?.duplicateOverrideConfirmed
       })
       .catch(console.error);
   }

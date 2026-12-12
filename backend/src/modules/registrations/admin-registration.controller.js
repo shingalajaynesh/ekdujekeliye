@@ -1351,7 +1351,23 @@ export const getSubmissionsList = async (req, res) => {
         $or: [
           { frameExportStatus: 'NOT_EXPORTED' },
           { frameExportStatus: { $exists: false } },
-          { frameExportStatus: null }
+          { frameExportStatus: null },
+          { frameExportStatus: 'MODIFIED', frameExportedAt: null },
+          { frameExportStatus: 'MODIFIED', frameExportedAt: { $exists: false } }
+        ]
+      });
+    } else if (frameExportStatus === 'EXPORTED') {
+      andConditions.push({
+        $or: [
+          { frameExportStatus: 'EXPORTED' },
+          { frameExportStatus: 'MODIFIED', frameExportedAt: { $ne: null, $exists: true } }
+        ]
+      });
+    } else if (frameExportStatus === 'MODIFIED') {
+      andConditions.push({
+        $or: [
+          { frameAdjusted: true },
+          { frameExportStatus: 'MODIFIED' }
         ]
       });
     } else {
@@ -1475,7 +1491,7 @@ export const getSubmissionsList = async (req, res) => {
     let total = 0;
     const isFrameReviewView = view === 'frame_review';
     const selectProjection = isFrameReviewView
-      ? 'inquiryId husbandName wifeName surname husband wife phoneNumber status isVip vipCategory freeSeatLinkCode freeSeatLinkId freeSeatType team100MemberId team100MemberName team100ReferralCode zoneId zoneName zonePrice ticketTier tierCode gate couplePhoto photoThumbnailUrl r2Media mediaProvider mediaArchive cloudinaryPublicId photoZoom photoOffsetX photoOffsetY photoRotate frameExportStatus frameExportedAt frameExportBatch programId programName programDate amount payment.status payment.amount payment.provider createdAt updatedAt'
+      ? 'inquiryId husbandName wifeName surname husband wife phoneNumber status isVip vipCategory freeSeatLinkCode freeSeatLinkId freeSeatType team100MemberId team100MemberName team100ReferralCode zoneId zoneName zonePrice ticketTier tierCode gate couplePhoto photoThumbnailUrl r2Media mediaProvider mediaArchive cloudinaryPublicId photoZoom photoOffsetX photoOffsetY photoRotate frameExportStatus frameExportedAt frameExportBatch frameAdjusted frameAdjustedAt programId programName programDate amount payment.status payment.amount payment.provider createdAt updatedAt'
       : '-paymentScreenshot';
 
     if (isMega) {
@@ -2193,9 +2209,8 @@ export const updateSubmission = async (req, res) => {
         updateData.photoThumbnailUrl = `/api/media/${existing.inquiryId}/couple-photo?preset=thumb`;
         updateData.invitationHash = null;
         updateData.invitationCardUrl = null;
-        if (existing.frameExportStatus === 'EXPORTED') {
-          updateData.frameExportStatus = 'MODIFIED';
-        }
+        updateData.frameAdjusted = true;
+        updateData.frameAdjustedAt = new Date();
       } catch (uploadErr) {
         console.error(`[updateSubmission] Direct private R2 upload failed for ${existing.inquiryId}, falling back to storage upload:`, uploadErr.message);
         try {
@@ -2221,17 +2236,15 @@ export const updateSubmission = async (req, res) => {
           };
           updateData.invitationHash = null;
           updateData.invitationCardUrl = null;
-          if (existing.frameExportStatus === 'EXPORTED') {
-            updateData.frameExportStatus = 'MODIFIED';
-          }
+          updateData.frameAdjusted = true;
+          updateData.frameAdjustedAt = new Date();
         } catch (fallbackErr) {
           console.error(`[updateSubmission] Fallback storage upload failed for ${existing.inquiryId}:`, fallbackErr.message);
         }
       }
     } else if (updateData.couplePhoto && updateData.couplePhoto !== existing.couplePhoto) {
-      if (existing.frameExportStatus === 'EXPORTED') {
-        updateData.frameExportStatus = 'MODIFIED';
-      }
+      updateData.frameAdjusted = true;
+      updateData.frameAdjustedAt = new Date();
       updateData.invitationHash = null;
       updateData.invitationCardUrl = null;
       if (updateData.couplePhoto.includes('.r2.dev') || updateData.couplePhoto.includes('media.ekdujekeliye.in')) {
@@ -2251,9 +2264,10 @@ export const updateSubmission = async (req, res) => {
     }
 
     if (updateData.photoZoom !== undefined || updateData.photoOffsetX !== undefined || updateData.photoOffsetY !== undefined || updateData.photoRotate !== undefined || updateData.couplePhoto || newPhotoUploaded) {
-      if (existing.frameExportStatus === 'EXPORTED') {
-        updateData.frameExportStatus = 'MODIFIED';
-      }
+      // Preserve existing print status (EXPORTED vs NOT_EXPORTED) when photo framing changes;
+      // record adjustment independently via frameAdjusted.
+      updateData.frameAdjusted = true;
+      updateData.frameAdjustedAt = new Date();
     }
 
     const mongoUpdate = { $set: updateData };

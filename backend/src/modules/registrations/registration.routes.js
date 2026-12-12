@@ -33,7 +33,8 @@ import {
   bulkDeleteSubmissions,
   markFramesExported,
   getFrameExportLogs,
-  bulkUpdateFrameAlignments
+  bulkUpdateFrameAlignments,
+  checkFrameExportDuplicates
 } from './registration-bulk.controller.js';
 import {
   bulkMoveSubmissions
@@ -75,6 +76,7 @@ registrationRouter.post('/attendance-by-absentees', requireAuth, requireAnyFeatu
 registrationRouter.post('/bulk-move', requireAuth, requireFeature('registrations_transfer'), bulkMoveSubmissions);
 registrationRouter.post('/bulk-delete', requireSuperAuth, bulkDeleteSubmissions);
 registrationRouter.post('/mark-frame-exported', requireAuth, requireFeature('export_data'), markFramesExported);
+registrationRouter.post('/check-frame-duplicates', requireAuth, requireAnyFeature(['registrations', 'export_data']), checkFrameExportDuplicates);
 registrationRouter.get('/frame-export-logs', requireAuth, requireAnyFeature(['registrations', 'export_data']), requireAssignedEvent, getFrameExportLogs);
 registrationRouter.post('/bulk-alignments', requireAuth, requireAnyFeature(['registrations', 'export_data']), bulkUpdateFrameAlignments);
 

@@ -41,6 +41,33 @@ export interface FrameExportLogEntry {
   createdAt: string;
 }
 
+export interface FrameDuplicateEntry {
+  inquiryId: string;
+  husbandName?: string;
+  wifeName?: string;
+  surname?: string;
+  couplePhoto?: string;
+  photoThumbnailUrl?: string;
+  frameExportStatus?: string;
+  frameExportedAt?: string | null;
+  frameExportBatch?: number | null;
+  frameAdjusted?: boolean;
+  latestBatchNumber?: number | null;
+  latestFilename?: string | null;
+  latestExportedAt?: string | null;
+  latestActor?: string | null;
+  exportCount: number;
+}
+
+export interface CheckFrameDuplicatesResponse {
+  success: boolean;
+  totalChecked: number;
+  duplicatesCount: number;
+  freshCount: number;
+  freshIds: string[];
+  duplicates: FrameDuplicateEntry[];
+}
+
 export const registrationsApi = {
   async getSubmissions(params: GetSubmissionsParams = {}): Promise<SubmissionsResponse> {
     const query = new URLSearchParams();
@@ -179,12 +206,23 @@ export const registrationsApi = {
       failedIds?: string[];
       totalAttempted?: number;
       note?: string;
+      reexportedIds?: string[];
+      duplicateOverrideConfirmed?: boolean;
     }
   ): Promise<{ success: boolean; modifiedCount: number; batchNumber?: number; exportedAt: string; logId?: string | null }> {
     return apiClient('/api/submissions/mark-frame-exported', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ inquiryIds, batchNumber, status, ...(meta || {}) })
+    });
+  },
+
+  async checkFrameDuplicates(inquiryIds: string[]): Promise<CheckFrameDuplicatesResponse> {
+    return apiClient('/api/submissions/check-frame-duplicates', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ inquiryIds }),
+      skipCache: true
     });
   },
 

@@ -1,6 +1,10 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useAdmin } from '../../../context/AdminContext';
-import { FrameExportLogEntry, registrationsApi } from '../../../../../services/admin/registrationsApi';
+import {
+  FrameDuplicateEntry,
+  FrameExportLogEntry,
+  registrationsApi
+} from '../../../../../services/admin/registrationsApi';
 import { Submission } from '../../../../../types';
 import {
   CoordField,
@@ -10,7 +14,9 @@ import {
   PrintStatusFilter,
   ReadyDownloadState,
   TierFilter,
-  TierSummaryItem
+  TierSummaryItem,
+  isFrameAdjusted,
+  isFramePrinted
 } from '../types';
 import {
   matchCplToken,
@@ -60,7 +66,7 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
   const [savedSuccessIds, setSavedSuccessIds] = useState<Record<string, boolean>>({});
   const [autoSavingMap, setAutoSavingMap] = useState<Record<string, 'saving' | 'saved'>>({});
 
-  const [printStatusFilter, setPrintStatusFilter] = useState<PrintStatusFilter>('ALL');
+  const [printStatusFilter, setPrintStatusFilter] = useState<PrintStatusFilter>('UNPRINTED');
   const [paymentFilter, setPaymentFilter] = useState<PaymentFilter>('PAID');
   const [tierFilter, setTierFilter] = useState<TierFilter>('ALL');
 
@@ -68,8 +74,40 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
   const [loadingLogs, setLoadingLogs] = useState(false);
   const [isLogDrawerOpen, setIsLogDrawerOpen] = useState(false);
 
+  const [checkingDuplicates, setCheckingDuplicates] = useState(false);
+  const [duplicateWarning, setDuplicateWarning] = useState<{
+    isOpen: boolean;
+    actionType: 'zip' | 'single';
+    actionLabel: string;
+    duplicates: FrameDuplicateEntry[];
+    freshIds: string[];
+    candidateSubmissions: Submission[];
+  }>({
+    isOpen: false,
+    actionType: 'zip',
+    actionLabel: 'Framed ZIP',
+    duplicates: [],
+    freshIds: [],
+    candidateSubmissions: []
+  });
+
   const autoSaveTimerRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const fetchAbortRef = useRef<AbortController | null>(null);
+  const wasOpenRef = useRef(false);
+  const prevSessionIdRef = useRef<string>('');
+
+  // Always default to Pending Print (UNPRINTED) whenever the modal opens,
+  // and reset selection tracking on close/reopen.
+  useEffect(() => {
+    if (isOpen && !wasOpenRef.current) {
+      setPrintStatusFilter('UNPRINTED');
+      setCurrentPage(1);
+      prevSessionIdRef.current = '';
+    } else if (!isOpen && wasOpenRef.current) {
+      prevSessionIdRef.current = '';
+    }
+    wasOpenRef.current = isOpen;
+  }, [isOpen]);
 
   // Sync defaultProgramId on open
   useEffect(() => {
@@ -340,15 +378,15 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
 
   const totalCount = tierScopedCohort.length;
   const unprintedCount = useMemo(
-    () => tierScopedCohort.filter((s) => s.frameExportStatus !== 'EXPORTED').length,
+    () => tierScopedCohort.filter((s) => !isFramePrinted(s)).length,
     [tierScopedCohort]
   );
   const modifiedCount = useMemo(
-    () => tierScopedCohort.filter((s) => s.frameExportStatus === 'MODIFIED').length,
+    () => tierScopedCohort.filter((s) => isFrameAdjusted(s)).length,
     [tierScopedCohort]
   );
   const exportedCount = useMemo(
-    () => tierScopedCohort.filter((s) => s.frameExportStatus === 'EXPORTED').length,
+    () => tierScopedCohort.filter((s) => isFramePrinted(s)).length,
     [tierScopedCohort]
   );
 
@@ -364,11 +402,11 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
   const filteredSubmissions = useMemo(() => {
     return tierScopedCohort.filter((sub) => {
       if (printStatusFilter === 'UNPRINTED') {
-        if (sub.frameExportStatus === 'EXPORTED') return false;
+        if (isFramePrinted(sub)) return false;
       } else if (printStatusFilter === 'MODIFIED') {
-        if (sub.frameExportStatus !== 'MODIFIED') return false;
+        if (!isFrameAdjusted(sub)) return false;
       } else if (printStatusFilter === 'EXPORTED') {
-        if (sub.frameExportStatus !== 'EXPORTED') return false;
+        if (!isFramePrinted(sub)) return false;
       }
 
       if (!cplSearchQuery.trim()) return true;
@@ -394,16 +432,16 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
 
   const selectedCount = selectedFilteredSubmissions.length;
 
-  // Sync default selection once per program session load
-  const prevSessionIdRef = useRef<string>('');
+  // Sync default selection once fresh submissions finish loading per session/open
   useEffect(() => {
-    if (prevSessionIdRef.current !== selectedProgramId && filteredSubmissions.length > 0) {
+    if (!isOpen || loadingSubmissions) return;
+    if (selectedProgramId && prevSessionIdRef.current !== selectedProgramId) {
       prevSessionIdRef.current = selectedProgramId;
       setSelectedInquiryIds(filteredSubmissions.map((s) => s.inquiryId));
     }
-  }, [selectedProgramId, filteredSubmissions]);
+  }, [isOpen, loadingSubmissions, selectedProgramId, filteredSubmissions]);
 
-  const triggerAutoSave = useCallback((inquiryId: string, fullCoords: Required<CoordPatch>, wasExported: boolean) => {
+  const triggerAutoSave = useCallback((inquiryId: string, fullCoords: Required<CoordPatch>) => {
     if (autoSaveTimerRef.current[inquiryId]) {
       clearTimeout(autoSaveTimerRef.current[inquiryId]);
     }
@@ -413,11 +451,6 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
       try {
         await registrationsApi.updateSubmission(inquiryId, fullCoords);
         setAutoSavingMap((prev) => ({ ...prev, [inquiryId]: 'saved' }));
-        if (wasExported) {
-          setSubmissions((prev) =>
-            prev.map((s) => (s.inquiryId === inquiryId ? { ...s, frameExportStatus: 'MODIFIED' } : s))
-          );
-        }
         setTimeout(() => {
           setAutoSavingMap((prev) => {
             const next = { ...prev };
@@ -437,16 +470,21 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
   }, []);
 
   // Batched coordinate update (single React state update + single backend PUT)
+  // Adjusting photo framing marks frameAdjusted=true while preserving print status (EXPORTED vs NOT_EXPORTED).
   const updateCoords = useCallback(
     (inquiryId: string, patch: CoordPatch) => {
       let coordsToSave: Required<CoordPatch> | null = null;
-      let wasExported = false;
+      const adjustedAt = new Date().toISOString();
 
       setSubmissions((prev) =>
         prev.map((sub) => {
           if (sub.inquiryId !== inquiryId) return sub;
-          const updated = { ...sub, ...patch };
-          wasExported = sub.frameExportStatus === 'EXPORTED';
+          const updated = {
+            ...sub,
+            ...patch,
+            frameAdjusted: true,
+            frameAdjustedAt: adjustedAt
+          };
           coordsToSave = {
             photoZoom: updated.photoZoom ?? 1.0,
             photoOffsetX: updated.photoOffsetX ?? 0,
@@ -458,7 +496,7 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
       );
 
       if (coordsToSave) {
-        triggerAutoSave(inquiryId, coordsToSave, wasExported);
+        triggerAutoSave(inquiryId, coordsToSave);
       }
     },
     [triggerAutoSave]
@@ -494,6 +532,7 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
         photoRotate: sub.photoRotate ?? 0
       };
       await registrationsApi.updateSubmission(sub.inquiryId, payload);
+      const adjustedAt = new Date().toISOString();
       setSavedSuccessIds((prev) => ({ ...prev, [sub.inquiryId]: true }));
       setSubmissions((prev) =>
         prev.map((s) =>
@@ -501,7 +540,8 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
             ? {
                 ...s,
                 ...payload,
-                frameExportStatus: s.frameExportStatus === 'EXPORTED' ? 'MODIFIED' : s.frameExportStatus
+                frameAdjusted: true,
+                frameAdjustedAt: adjustedAt
               }
             : s
         )
@@ -523,6 +563,20 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
       if (targetIds.length === 0) {
         toast.error('No registrations selected.');
         return;
+      }
+      // Guard against accidental bulk print/reset clicks (e.g. "Reset Selected" / "Mark Printed" on whole event)
+      if (!customIds) {
+        if (status === 'NOT_EXPORTED') {
+          const confirmed = window.confirm(
+            `Are you sure you want to RESET ${targetIds.length} selected photo(s) back to Pending Print (Unprinted)? Already printed records in this selection will become Pending Print.`
+          );
+          if (!confirmed) return;
+        } else if (status === 'EXPORTED' && targetIds.length > 5) {
+          const confirmed = window.confirm(
+            `Manually mark ${targetIds.length} selected photo(s) as PRINTED without downloading a new ZIP?`
+          );
+          if (!confirmed) return;
+        }
       }
       try {
         const res = await registrationsApi.markFramesExported(targetIds, batchNumber, status, {
@@ -561,6 +615,12 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
   const handleResetBatchToUnprinted = useCallback(
     async (inquiryIds: string[], batchNumber?: number | null) => {
       if (!inquiryIds || inquiryIds.length === 0) return;
+      if (inquiryIds.length > 1) {
+        const confirmed = window.confirm(
+          `Reset all ${inquiryIds.length} photo(s) from Batch #${batchNumber || 'latest'} back to Pending Print (Unprinted)?`
+        );
+        if (!confirmed) return;
+      }
       try {
         await registrationsApi.markFramesExported(inquiryIds, batchNumber ?? undefined, 'NOT_EXPORTED', {
           programId: selectedProgramId,
@@ -604,8 +664,8 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
     toast.success(`Loaded ${inquiryIds.length} couple(s) into selection.`);
   }, []);
 
-  const handleDownloadSingleFrame = useCallback(
-    async (sub: Submission) => {
+  const executeSingleFrameDownload = useCallback(
+    async (sub: Submission, confirmedReprintIds: string[] = []) => {
       const photoCandidate = sub.largeUrl || sub.downloadUrl || sub.couplePhoto || sub.photoThumbnailUrl || sub.normalUrl || '';
       if (!photoCandidate || photoCandidate.includes('sample_couple')) {
         toast.error('No photo available for this registration.');
@@ -683,7 +743,9 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
               filename,
               programId: selectedProgramId,
               format: exportFormat,
-              totalAttempted: 1
+              totalAttempted: 1,
+              reexportedIds: confirmedReprintIds,
+              duplicateOverrideConfirmed: confirmedReprintIds.length > 0
             })
             .catch(console.error);
           setSubmissions((prev) =>
@@ -707,6 +769,191 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
   );
 
   // Fast Canvas-Pooled Framed ZIP Generation
+  const executeFramedZipExport = useCallback(
+    async (listToExport: Submission[], confirmedReprintIds: string[] = []) => {
+      if (listToExport.length === 0) {
+        toast.error('No selected registrations to download.');
+        return;
+      }
+
+      try {
+        setZipping(true);
+        setZipProgress('Starting...');
+        setZipPercent(0);
+
+        const progName = selectedProgram?.name || 'Event';
+        const payTag = paymentFilter === 'PAID' ? 'PAID' : paymentFilter === 'PENDING' ? 'PENDING' : 'ALL';
+        const tierTag = tierFilter !== 'ALL' ? `_${tierFilter.replace(/[^a-zA-Z0-9]/g, '_')}` : '';
+
+        const result = await buildFramedPhotosZip({
+          submissions: listToExport,
+          programName: progName,
+          filenamePrefix: `${progName}_${payTag}${tierTag}`,
+          format: exportFormat,
+          preloadedFrameImg: globalFrameImg,
+          concurrency: 4,
+          allowMissingPhotos: false,
+          onProgress: (pct, msg) => {
+            setZipPercent(pct);
+            setZipProgress(msg);
+          }
+        });
+
+        const failedIds = result.failedItems.map((f) => f.inquiryId);
+        const blobUrl = triggerBlobDownload(result.zipBlob, result.zipFilename);
+
+        let recordedBatchNumber: number | null = null;
+        if (autoMarkPrinted && result.exportedIds.length > 0) {
+          try {
+            const markRes = await registrationsApi.markFramesExported(result.exportedIds, undefined, 'EXPORTED', {
+              filename: result.zipFilename,
+              programId: selectedProgramId,
+              format: result.format,
+              failedIds,
+              totalAttempted: listToExport.length,
+              reexportedIds: confirmedReprintIds,
+              duplicateOverrideConfirmed: confirmedReprintIds.length > 0
+            });
+            recordedBatchNumber = markRes.batchNumber || null;
+            const exportedSet = new Set(result.exportedIds);
+            setSubmissions((prev) =>
+              prev.map((s) =>
+                exportedSet.has(s.inquiryId)
+                  ? {
+                      ...s,
+                      frameExportStatus: 'EXPORTED',
+                      frameExportedAt: markRes.exportedAt || new Date().toISOString(),
+                      frameExportBatch: recordedBatchNumber ?? s.frameExportBatch
+                    }
+                  : s
+              )
+            );
+          } catch (markErr) {
+            console.error('Failed to mark frames exported cleanly:', markErr);
+          }
+        }
+
+        setReadyDownload((prev) => {
+          if (prev?.url) {
+            try {
+              URL.revokeObjectURL(prev.url);
+            } catch {}
+          }
+          return {
+            url: blobUrl,
+            filename: result.zipFilename,
+            count: result.exportedIds.length,
+            failedCount: failedIds.length,
+            failedIds,
+            type: 'framed',
+            format: result.format,
+            batchNumber: recordedBatchNumber,
+            exportedIds: result.exportedIds,
+            markedPrinted: autoMarkPrinted
+          };
+        });
+
+        if (failedIds.length > 0) {
+          toast.success(`ZIP ready (${result.exportedIds.length} ok, ${failedIds.length} skipped — click Retry Failed if needed).`);
+        } else {
+          toast.success(`ZIP downloaded (${result.exportedIds.length} framed photos)!`);
+        }
+        if (isLogDrawerOpen) fetchExportLogs();
+      } catch (err: any) {
+        toast.error(err.message || 'Error creating ZIP.');
+      } finally {
+        setZipping(false);
+        setZipProgress('');
+        setZipPercent(null);
+      }
+    },
+    [
+      selectedProgram,
+      paymentFilter,
+      tierFilter,
+      exportFormat,
+      globalFrameImg,
+      autoMarkPrinted,
+      selectedProgramId,
+      isLogDrawerOpen,
+      fetchExportLogs
+    ]
+  );
+
+  const runPreExportDuplicateCheck = useCallback(
+    async (
+      candidateSubmissions: Submission[],
+      actionType: 'zip' | 'single',
+      actionLabel: string
+    ) => {
+      if (candidateSubmissions.length === 0) return;
+
+      const candidateIds = candidateSubmissions.map((s) => s.inquiryId);
+      setCheckingDuplicates(true);
+      try {
+        const res = await registrationsApi.checkFrameDuplicates(candidateIds);
+        if (res.duplicates && res.duplicates.length > 0) {
+          setDuplicateWarning({
+            isOpen: true,
+            actionType,
+            actionLabel,
+            duplicates: res.duplicates,
+            freshIds: res.freshIds || [],
+            candidateSubmissions
+          });
+          return;
+        }
+      } catch {
+        // Fallback to local state if network check fails transiently (never fail open on known printed records)
+        const localPrinted = candidateSubmissions.filter((s) => isFramePrinted(s));
+        if (localPrinted.length > 0) {
+          const dupSet = new Set(localPrinted.map((d) => d.inquiryId));
+          setDuplicateWarning({
+            isOpen: true,
+            actionType,
+            actionLabel,
+            duplicates: localPrinted.map((s) => ({
+              inquiryId: s.inquiryId,
+              husbandName: s.husbandName,
+              wifeName: s.wifeName,
+              surname: s.surname,
+              frameExportStatus: s.frameExportStatus,
+              frameExportedAt: s.frameExportedAt || null,
+              frameExportBatch: s.frameExportBatch || null,
+              latestBatchNumber: s.frameExportBatch || null,
+              latestExportedAt: s.frameExportedAt || null,
+              exportCount: 1
+            })),
+            freshIds: candidateIds.filter((id) => !dupSet.has(id)),
+            candidateSubmissions
+          });
+          return;
+        }
+      } finally {
+        setCheckingDuplicates(false);
+      }
+
+      if (actionType === 'single' && candidateSubmissions[0]) {
+        await executeSingleFrameDownload(candidateSubmissions[0], []);
+      } else {
+        await executeFramedZipExport(candidateSubmissions, []);
+      }
+    },
+    [executeSingleFrameDownload, executeFramedZipExport]
+  );
+
+  const handleDownloadSingleFrame = useCallback(
+    async (sub: Submission) => {
+      const photoCandidate = sub.largeUrl || sub.downloadUrl || sub.couplePhoto || sub.photoThumbnailUrl || sub.normalUrl || '';
+      if (!photoCandidate || photoCandidate.includes('sample_couple')) {
+        toast.error('No photo available for this registration.');
+        return;
+      }
+      await runPreExportDuplicateCheck([sub], 'single', `Single Photo (${sub.inquiryId})`);
+    },
+    [runPreExportDuplicateCheck]
+  );
+
   const handleDownloadFramedZip = useCallback(async () => {
     const selectedIdSet = new Set(selectedInquiryIds);
     const listToExport = filteredSubmissions.filter((s) => selectedIdSet.has(s.inquiryId));
@@ -714,108 +961,36 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
       toast.error('No selected registrations to download in current filter.');
       return;
     }
+    await runPreExportDuplicateCheck(listToExport, 'zip', 'Framed ZIP');
+  }, [selectedInquiryIds, filteredSubmissions, runPreExportDuplicateCheck]);
 
-    try {
-      setZipping(true);
-      setZipProgress('Starting...');
-      setZipPercent(0);
+  const closeDuplicateWarning = useCallback(() => {
+    setDuplicateWarning((prev) => ({ ...prev, isOpen: false }));
+  }, []);
 
-      const progName = selectedProgram?.name || 'Event';
-      const payTag = paymentFilter === 'PAID' ? 'PAID' : paymentFilter === 'PENDING' ? 'PENDING' : 'ALL';
-      const tierTag = tierFilter !== 'ALL' ? `_${tierFilter.replace(/[^a-zA-Z0-9]/g, '_')}` : '';
+  const handleDeselectDuplicatesInSelection = useCallback((skippedIds: string[]) => {
+    if (!skippedIds || skippedIds.length === 0) return;
+    const skipSet = new Set(skippedIds);
+    setSelectedInquiryIds((prev) => prev.filter((id) => !skipSet.has(id)));
+  }, []);
 
-      const result = await buildFramedPhotosZip({
-        submissions: listToExport,
-        programName: progName,
-        filenamePrefix: `${progName}_${payTag}${tierTag}`,
-        format: exportFormat,
-        preloadedFrameImg: globalFrameImg,
-        concurrency: 4,
-        allowMissingPhotos: false,
-        onProgress: (pct, msg) => {
-          setZipPercent(pct);
-          setZipProgress(msg);
-        }
-      });
+  const handleConfirmDuplicateWarning = useCallback(
+    async (finalIdsToExport: string[], confirmedReprintIds: string[]) => {
+      const { actionType, candidateSubmissions } = duplicateWarning;
+      setDuplicateWarning((prev) => ({ ...prev, isOpen: false }));
 
-      const failedIds = result.failedItems.map((f) => f.inquiryId);
-      const blobUrl = triggerBlobDownload(result.zipBlob, result.zipFilename);
+      if (finalIdsToExport.length === 0) return;
+      const keepSet = new Set(finalIdsToExport);
+      const filteredSubs = candidateSubmissions.filter((s) => keepSet.has(s.inquiryId));
 
-      let recordedBatchNumber: number | null = null;
-      if (autoMarkPrinted && result.exportedIds.length > 0) {
-        try {
-          const markRes = await registrationsApi.markFramesExported(result.exportedIds, undefined, 'EXPORTED', {
-            filename: result.zipFilename,
-            programId: selectedProgramId,
-            format: result.format,
-            failedIds,
-            totalAttempted: listToExport.length
-          });
-          recordedBatchNumber = markRes.batchNumber || null;
-          const exportedSet = new Set(result.exportedIds);
-          setSubmissions((prev) =>
-            prev.map((s) =>
-              exportedSet.has(s.inquiryId)
-                ? {
-                    ...s,
-                    frameExportStatus: 'EXPORTED',
-                    frameExportedAt: markRes.exportedAt || new Date().toISOString(),
-                    frameExportBatch: recordedBatchNumber ?? s.frameExportBatch
-                  }
-                : s
-            )
-          );
-        } catch (markErr) {
-          console.error('Failed to mark frames exported cleanly:', markErr);
-        }
-      }
-
-      setReadyDownload((prev) => {
-        if (prev?.url) {
-          try {
-            URL.revokeObjectURL(prev.url);
-          } catch {}
-        }
-        return {
-          url: blobUrl,
-          filename: result.zipFilename,
-          count: result.exportedIds.length,
-          failedCount: failedIds.length,
-          failedIds,
-          type: 'framed',
-          format: result.format,
-          batchNumber: recordedBatchNumber,
-          exportedIds: result.exportedIds,
-          markedPrinted: autoMarkPrinted
-        };
-      });
-
-      if (failedIds.length > 0) {
-        toast.success(`ZIP ready (${result.exportedIds.length} ok, ${failedIds.length} skipped — click Retry Failed if needed).`);
+      if (actionType === 'single' && filteredSubs[0]) {
+        await executeSingleFrameDownload(filteredSubs[0], confirmedReprintIds);
       } else {
-        toast.success(`ZIP downloaded (${result.exportedIds.length} framed photos)!`);
+        await executeFramedZipExport(filteredSubs, confirmedReprintIds);
       }
-      if (isLogDrawerOpen) fetchExportLogs();
-    } catch (err: any) {
-      toast.error(err.message || 'Error creating ZIP.');
-    } finally {
-      setZipping(false);
-      setZipProgress('');
-      setZipPercent(null);
-    }
-  }, [
-    selectedInquiryIds,
-    filteredSubmissions,
-    selectedProgram,
-    paymentFilter,
-    tierFilter,
-    exportFormat,
-    globalFrameImg,
-    autoMarkPrinted,
-    selectedProgramId,
-    isLogDrawerOpen,
-    fetchExportLogs
-  ]);
+    },
+    [duplicateWarning, executeSingleFrameDownload, executeFramedZipExport]
+  );
 
   const handleDownloadRawZip = useCallback(async () => {
     const selectedIdSet = new Set(selectedInquiryIds);
@@ -978,6 +1153,11 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
     loadingLogs,
     isLogDrawerOpen,
     setIsLogDrawerOpen,
-    fetchExportLogs
+    fetchExportLogs,
+    checkingDuplicates,
+    duplicateWarning,
+    closeDuplicateWarning,
+    handleConfirmDuplicateWarning,
+    handleDeselectDuplicatesInSelection
   };
 };

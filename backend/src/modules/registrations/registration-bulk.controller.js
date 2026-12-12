@@ -86,7 +86,19 @@ export const bulkDeleteSubmissions = async (req, res) => {
 };
 
 export const markFramesExported = async (req, res) => {
-  const { inquiryIds, batchNumber, status, filename, programId, format, failedIds, totalAttempted, note } = req.body;
+  const {
+    inquiryIds,
+    batchNumber,
+    status,
+    filename,
+    programId,
+    format,
+    failedIds,
+    totalAttempted,
+    note,
+    reexportedIds,
+    duplicateOverrideConfirmed
+  } = req.body;
   if (!Array.isArray(inquiryIds) || inquiryIds.length === 0) {
     return res.status(400).json({ error: 'No inquiry IDs provided.' });
   }
@@ -153,6 +165,8 @@ export const markFramesExported = async (req, res) => {
         modifiedCount,
         failedIds: normalizedFailedIds,
         inquiryIds: inquiryIds.slice(0, 3000),
+        reexportedIds: Array.isArray(reexportedIds) ? reexportedIds.slice(0, 3000) : [],
+        duplicateOverrideConfirmed: Boolean(duplicateOverrideConfirmed),
         note: note ? String(note).slice(0, 200) : null
       },
       ip: req.ip,
@@ -251,6 +265,7 @@ export const bulkUpdateFrameAlignments = async (req, res) => {
   }
 
   try {
+    const adjustedAt = new Date();
     const ops = alignments.map((item) => ({
       updateOne: {
         filter: { inquiryId: item.inquiryId },
@@ -260,7 +275,8 @@ export const bulkUpdateFrameAlignments = async (req, res) => {
             photoOffsetX: item.photoOffsetX,
             photoOffsetY: item.photoOffsetY,
             ...(item.photoRotate !== undefined ? { photoRotate: item.photoRotate } : {}),
-            frameExportStatus: 'MODIFIED'
+            frameAdjusted: true,
+            frameAdjustedAt: adjustedAt
           }
         }
       }
@@ -278,5 +294,130 @@ export const bulkUpdateFrameAlignments = async (req, res) => {
   } catch (err) {
     console.error('[Registration Controller] Error bulk updating frame alignments:', err);
     res.status(500).json({ error: 'Server error bulk updating frame alignments.' });
+  }
+};
+
+/**
+ * Pre-export duplicate / already-printed check against both current registration
+ * print state and historical FrameExportBatch audit logs (respecting subsequent resets).
+ */
+export const checkFrameExportDuplicates = async (req, res) => {
+  const rawIds = req.body?.inquiryIds;
+  if (!Array.isArray(rawIds) || rawIds.length === 0) {
+    return res.status(400).json({ error: 'No inquiry IDs provided.' });
+  }
+
+  const uniqueIds = Array.from(
+    new Set(rawIds.map((id) => String(id || '').trim()).filter(Boolean))
+  ).slice(0, 5000);
+
+  try {
+    const idSet = new Set(uniqueIds);
+    const selectFields =
+      'inquiryId husbandName wifeName surname frameExportStatus frameExportedAt frameExportBatch frameAdjusted couplePhoto photoThumbnailUrl';
+
+    const [primaryDocs, oct25Docs, batchLogs] = await Promise.all([
+      Registration.find({ inquiryId: { $in: uniqueIds }, isDeleted: { $ne: true } })
+        .select(selectFields)
+        .lean(),
+      getOct25Database()
+        .Registration.find({ inquiryId: { $in: uniqueIds }, isDeleted: { $ne: true } })
+        .select(selectFields)
+        .lean()
+        .catch(() => []),
+      AuditLog.find({
+        entityType: 'FrameExportBatch',
+        'metadata.inquiryIds': { $in: uniqueIds }
+      })
+        .sort({ createdAt: 1 })
+        .select('action entityId metadata createdAt actorName userId')
+        .lean()
+    ]);
+
+    const regMap = new Map();
+    for (const doc of [...oct25Docs, ...primaryDocs]) {
+      if (doc?.inquiryId) regMap.set(doc.inquiryId, doc);
+    }
+
+    const logHistoryMap = new Map();
+    for (const log of batchLogs) {
+      const logIds = Array.isArray(log.metadata?.inquiryIds) ? log.metadata.inquiryIds : [];
+      const batchNum = Number(log.metadata?.batchNumber || log.entityId) || null;
+      const isReset = log.action === 'FRAME_BATCH_RESET' || log.metadata?.status === 'NOT_EXPORTED';
+
+      for (const id of logIds) {
+        if (!idSet.has(id)) continue;
+        const entry = logHistoryMap.get(id) || {
+          activeInLogs: false,
+          exportCount: 0,
+          latestBatchNumber: null,
+          latestFilename: null,
+          latestExportedAt: null,
+          latestActor: null,
+          lastResetAt: null
+        };
+
+        if (isReset) {
+          entry.activeInLogs = false;
+          entry.lastResetAt = log.createdAt;
+        } else {
+          entry.activeInLogs = true;
+          entry.exportCount += 1;
+          entry.latestBatchNumber = batchNum;
+          entry.latestFilename = log.metadata?.filename || entry.latestFilename || null;
+          entry.latestExportedAt = log.createdAt;
+          entry.latestActor = log.actorName || log.userId || 'admin';
+        }
+        logHistoryMap.set(id, entry);
+      }
+    }
+
+    const duplicates = [];
+    const freshIds = [];
+
+    for (const id of uniqueIds) {
+      const doc = regMap.get(id);
+      const logInfo = logHistoryMap.get(id);
+      const isPrintedOnDoc = Boolean(
+        doc &&
+          (doc.frameExportStatus === 'EXPORTED' ||
+            (doc.frameExportStatus === 'MODIFIED' && Boolean(doc.frameExportedAt)))
+      );
+      const isExportedInLogs = Boolean(logInfo?.activeInLogs);
+
+      if (isPrintedOnDoc || isExportedInLogs) {
+        duplicates.push({
+          inquiryId: id,
+          husbandName: doc?.husbandName || '',
+          wifeName: doc?.wifeName || '',
+          surname: doc?.surname || '',
+          couplePhoto: doc?.couplePhoto || '',
+          photoThumbnailUrl: doc?.photoThumbnailUrl || '',
+          frameExportStatus: doc?.frameExportStatus || (isExportedInLogs ? 'EXPORTED' : 'NOT_EXPORTED'),
+          frameExportedAt: doc?.frameExportedAt || logInfo?.latestExportedAt || null,
+          frameExportBatch: doc?.frameExportBatch || logInfo?.latestBatchNumber || null,
+          frameAdjusted: Boolean(doc?.frameAdjusted) || doc?.frameExportStatus === 'MODIFIED',
+          latestBatchNumber: logInfo?.latestBatchNumber || doc?.frameExportBatch || null,
+          latestFilename: logInfo?.latestFilename || null,
+          latestExportedAt: logInfo?.latestExportedAt || doc?.frameExportedAt || null,
+          latestActor: logInfo?.latestActor || null,
+          exportCount: Math.max(logInfo?.exportCount || 0, isPrintedOnDoc ? 1 : 0)
+        });
+      } else {
+        freshIds.push(id);
+      }
+    }
+
+    return res.json({
+      success: true,
+      totalChecked: uniqueIds.length,
+      duplicatesCount: duplicates.length,
+      freshCount: freshIds.length,
+      freshIds,
+      duplicates
+    });
+  } catch (err) {
+    console.error('[Registration Controller] Error checking frame export duplicates:', err);
+    return res.status(500).json({ error: 'Server error checking previous frame exports.' });
   }
 };
