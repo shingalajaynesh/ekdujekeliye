@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import toast from 'react-hot-toast';
 import {
   CameraIcon,
@@ -169,13 +170,13 @@ export const PhotoLinksModal: React.FC<PhotoLinksModalProps> = ({
     toast.success(`Exported ${filteredItems.length} photo links CSV`);
   };
 
-  return (
+  const modalContent = (
     <div
-      className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 z-50 overflow-y-auto"
+      className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 z-[90] overflow-y-auto"
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-3xl max-w-4xl w-full p-4 sm:p-6 shadow-2xl border border-slate-200 my-auto text-slate-800 max-h-[90dvh] flex flex-col gap-4"
+        className="bg-white rounded-t-3xl sm:rounded-3xl max-w-4xl w-full p-4 sm:p-6 pb-[max(env(safe-area-inset-bottom),1rem)] sm:pb-6 shadow-2xl border border-slate-200 my-auto text-slate-800 h-[100dvh] sm:h-auto sm:max-h-[90dvh] flex flex-col gap-3.5 sm:gap-4"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
@@ -367,4 +368,9 @@ export const PhotoLinksModal: React.FC<PhotoLinksModalProps> = ({
       </div>
     </div>
   );
+
+  if (typeof document !== 'undefined') {
+    return createPortal(modalContent, document.body);
+  }
+  return modalContent;
 };

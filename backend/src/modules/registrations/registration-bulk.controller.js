@@ -276,7 +276,8 @@ export const bulkUpdateFrameAlignments = async (req, res) => {
             photoOffsetY: item.photoOffsetY,
             ...(item.photoRotate !== undefined ? { photoRotate: item.photoRotate } : {}),
             frameAdjusted: true,
-            frameAdjustedAt: adjustedAt
+            frameAdjustedAt: adjustedAt,
+            invitationHash: null
           }
         }
       }

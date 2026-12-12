@@ -44,13 +44,13 @@ export const BatchExportFilterControls: React.FC<BatchExportFilterControlsProps>
 
       {/* Search Box */}
       <div className="relative">
-        <SearchIcon className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <SearchIcon className="w-4 h-4 sm:w-3.5 sm:h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
         <input
           type="text"
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder="Filter by name, phone, or Token ID..."
-          className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-rose-500 font-medium"
+          className="w-full min-h-[42px] pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-base md:text-xs text-slate-900 focus:outline-none focus:border-rose-500 font-medium"
         />
       </div>
 

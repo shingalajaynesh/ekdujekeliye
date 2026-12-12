@@ -395,7 +395,8 @@ export function drawInvitationFrameSync(
   assets: LoadedInvitationAssets,
   userZoom: number = 1.0,
   userOffsetY: number = 0,
-  userOffsetX: number = 0
+  userOffsetX: number = 0,
+  userRotate: number = 0
 ): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -406,12 +407,16 @@ export function drawInvitationFrameSync(
   }
 
   const { templateImg, coupleImg, templateImgSrc } = assets;
-  const { is25Oct, hX, hY, hW, hH, isCircleCutout } = resolveCutoutRect(sub, templateImgSrc);
+  const { hX, hY, hW, hH, isCircleCutout } = resolveCutoutRect(sub, templateImgSrc);
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  const imgW = coupleImg.naturalWidth || coupleImg.width || 1;
-  const imgH = coupleImg.naturalHeight || coupleImg.height || 1;
+  const rawW = coupleImg.naturalWidth || coupleImg.width || 1;
+  const rawH = coupleImg.naturalHeight || coupleImg.height || 1;
+  const rotation = (((userRotate || 0) % 360) + 360) % 360;
+  const isSideways = rotation === 90 || rotation === 270;
+  const imgW = isSideways ? rawH : rawW;
+  const imgH = isSideways ? rawW : rawH;
   const imgAspect = imgW / imgH;
   const holeAspect = hW / hH;
 
@@ -429,7 +434,7 @@ export function drawInvitationFrameSync(
   drawW *= bleedFactor;
   drawH *= bleedFactor;
 
-  const safeZoom = Math.max(0.85, userZoom || 1.0);
+  const safeZoom = Math.max(0.5, userZoom || 1.0);
   const finalW = drawW * safeZoom;
   const finalH = drawH * safeZoom;
 
@@ -451,7 +456,15 @@ export function drawInvitationFrameSync(
     ctx.rect(hX - 6, hY - 6, hW + 12, hH + 12);
   }
   ctx.clip();
-  ctx.drawImage(coupleImg, finalX, finalY, finalW, finalH);
+  if (rotation !== 0) {
+    const drawImgW = isSideways ? finalH : finalW;
+    const drawImgH = isSideways ? finalW : finalH;
+    ctx.translate(finalX + finalW / 2, finalY + finalH / 2);
+    ctx.rotate((rotation * Math.PI) / 180);
+    ctx.drawImage(coupleImg, -drawImgW / 2, -drawImgH / 2, drawImgW, drawImgH);
+  } else {
+    ctx.drawImage(coupleImg, finalX, finalY, finalW, finalH);
+  }
   ctx.restore();
 
   ctx.drawImage(templateImg, 0, 0, canvas.width, canvas.height);
@@ -468,7 +481,7 @@ export const renderInvitationCard = async (
   userOffsetY: number = 0,
   userOffsetX: number = 0,
   onComplete?: (dataUrl?: string, useDirect?: boolean) => void,
-  options?: { skipExport?: boolean }
+  options?: { skipExport?: boolean; userRotate?: number }
 ) => {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -485,7 +498,7 @@ export const renderInvitationCard = async (
       return;
     }
 
-    drawInvitationFrameSync(canvas, sub, assets, userZoom, userOffsetY, userOffsetX);
+    drawInvitationFrameSync(canvas, sub, assets, userZoom, userOffsetY, userOffsetX, options?.userRotate || 0);
 
     if (options?.skipExport) {
       if (onComplete) onComplete(undefined, true);

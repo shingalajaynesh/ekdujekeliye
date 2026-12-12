@@ -8,6 +8,7 @@ import { ensureInvitationBatch } from '../src/modules/invitations/invitation.con
 import { Registration } from '../src/models/Registration.js';
 import { Event } from '../src/models/Event.js';
 import { invitationCardService } from '../src/services/invitationCard.service.js';
+import { bulkUpdateFrameAlignments } from '../src/modules/registrations/registration-bulk.controller.js';
 
 async function runTests() {
   console.log('Running HEIC & Invitation Batch Tests...');
@@ -140,14 +141,123 @@ async function runTests() {
       json() { return this; }
     });
     assert.strictEqual(oversizedStatus, 400, 'Expected 400 for oversized batch (>50 IDs)');
-
-    console.log('ALL 5 TESTS PASSED cleanly!');
   } finally {
     Registration.find = origRegFind;
     Event.find = origEventFind;
     invitationCardService.calculateInvitationHash = origCalcHash;
     invitationCardService.ensureInvitationCardImage = origEnsureImg;
   }
+
+  // 6. calculateInvitationHash preserves legacy hashes when zoom=1/offset=0/rotate=0 and invalidates on edits
+  const baseReg = {
+    inquiryId: 'TST-CROP-1',
+    husbandName: 'Aarav',
+    wifeName: 'Diya',
+    surname: 'Patel',
+    couplePhoto: '/api/media/TST-CROP-1/couple-photo?preset=normal',
+    programName: 'Test Event',
+    programDate: '2026-12-13'
+  };
+  const baseEvent = { id: 'prog-crop', name: 'Test Event', date: '2026-12-13', cardTemplateUrl: 'https://example.com/tpl.webp' };
+  const hDefault = invitationCardService.calculateInvitationHash(baseReg, baseEvent);
+  const hExplicitDefault = invitationCardService.calculateInvitationHash(
+    { ...baseReg, photoZoom: 1, photoOffsetX: 0, photoOffsetY: 0, photoRotate: 360 },
+    baseEvent
+  );
+  assert.strictEqual(hDefault, hExplicitDefault, 'Default 1/0/0/360 crop fields must preserve baseline hash');
+
+  const hZoom = invitationCardService.calculateInvitationHash({ ...baseReg, photoZoom: 1.25 }, baseEvent);
+  const hOffsetX = invitationCardService.calculateInvitationHash({ ...baseReg, photoOffsetX: 15 }, baseEvent);
+  const hOffsetY = invitationCardService.calculateInvitationHash({ ...baseReg, photoOffsetY: -20 }, baseEvent);
+  const hRotate = invitationCardService.calculateInvitationHash({ ...baseReg, photoRotate: 90 }, baseEvent);
+  assert.notStrictEqual(hZoom, hDefault, 'photoZoom must change invitation hash');
+  assert.notStrictEqual(hOffsetX, hDefault, 'photoOffsetX must change invitation hash');
+  assert.notStrictEqual(hOffsetY, hDefault, 'photoOffsetY must change invitation hash');
+  assert.notStrictEqual(hRotate, hDefault, 'photoRotate must change invitation hash');
+  assert.notStrictEqual(hRotate, hZoom, 'Distinct edits must produce distinct hashes');
+
+  // 7. generateOfficialCardBuffer supports photoZoom=0.6 & photoRotate=90 -> 576x1024 JPEG
+  const splitHalfPhoto = await sharp({
+    create: { width: 120, height: 60, channels: 3, background: { r: 210, g: 30, b: 50 } }
+  })
+    .composite([
+      {
+        input: await sharp({ create: { width: 60, height: 60, channels: 3, background: { r: 30, g: 90, b: 220 } } })
+          .png()
+          .toBuffer(),
+        left: 60,
+        top: 0
+      }
+    ])
+    .jpeg()
+    .toBuffer();
+
+  const origFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async (url) => {
+      if (String(url).includes('couple-photo-split')) {
+        return new Response(splitHalfPhoto, { status: 200, headers: { 'content-type': 'image/jpeg' } });
+      }
+      return new Response(null, { status: 404 });
+    };
+
+    const renderEvent = { id: 'prog-render-test', name: 'Render Test', date: '2026-12-13' };
+    const card0 = await invitationCardService.generateOfficialCardBuffer(
+      { ...baseReg, couplePhoto: 'https://test.invalid/couple-photo-split.jpg', photoZoom: 0.6, photoRotate: 0 },
+      renderEvent
+    );
+    const card90 = await invitationCardService.generateOfficialCardBuffer(
+      { ...baseReg, couplePhoto: 'https://test.invalid/couple-photo-split.jpg', photoZoom: 0.6, photoRotate: 90 },
+      renderEvent
+    );
+    const m0 = await sharp(card0).metadata();
+    const m90 = await sharp(card90).metadata();
+    assert.strictEqual(m0.width, 576);
+    assert.strictEqual(m0.height, 1024);
+    assert.strictEqual(m90.width, 576);
+    assert.strictEqual(m90.height, 1024);
+    assert(!card0.equals(card90), '90-degree photo rotation must change rendered invitation card bytes');
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+
+  // 8. bulkUpdateFrameAlignments persists photoRotate & invalidates invitationHash
+  const origBulkWrite = Registration.bulkWrite;
+  let capturedOps = [];
+  try {
+    Registration.bulkWrite = async (ops) => {
+      capturedOps = ops;
+      return { modifiedCount: ops.length };
+    };
+    let bulkStatus = 200;
+    let bulkPayload = null;
+    await bulkUpdateFrameAlignments(
+      {
+        body: {
+          alignments: [
+            { inquiryId: 'TST-CROP-1', photoZoom: 1.35, photoOffsetX: -12, photoOffsetY: 18, photoRotate: 90 }
+          ]
+        }
+      },
+      {
+        status(c) { bulkStatus = c; return this; },
+        json(p) { bulkPayload = p; return this; }
+      }
+    );
+    assert.strictEqual(bulkStatus, 200);
+    assert.strictEqual(bulkPayload.success, true);
+    assert.strictEqual(capturedOps.length, 1);
+    const setDoc = capturedOps[0].updateOne.update.$set;
+    assert.strictEqual(setDoc.photoZoom, 1.35);
+    assert.strictEqual(setDoc.photoOffsetX, -12);
+    assert.strictEqual(setDoc.photoOffsetY, 18);
+    assert.strictEqual(setDoc.photoRotate, 90);
+    assert.strictEqual(setDoc.invitationHash, null);
+  } finally {
+    Registration.bulkWrite = origBulkWrite;
+  }
+
+  console.log('ALL 8 TESTS PASSED cleanly!');
 }
 
 runTests().catch((err) => {

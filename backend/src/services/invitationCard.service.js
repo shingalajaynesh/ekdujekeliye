@@ -34,11 +34,18 @@ export class InvitationCardService {
     const venue = event?.venue || '';
     const template = event?.cardTemplate || event?.cardTemplateUrl || registration?.cardTemplate || '';
     const heartCoords = `${event?.photoShape || 'heart'}_${event?.heartX ?? 68}_${event?.heartY ?? 83}_${event?.heartWidth ?? 440}_${event?.heartHeight ?? 440}_${event?.photoZoom ?? 1.0}_${event?.photoOffsetY ?? 0}_${event?.idBoxX ?? ''}_${event?.idBoxY ?? ''}_${event?.idBoxWidth ?? ''}_${event?.idBoxHeight ?? ''}_${event?.idBoxColor || ''}`;
+    const regZoom = Number(registration.photoZoom ?? 1.0);
+    const regOffX = Number(registration.photoOffsetX ?? 0);
+    const regOffY = Number(registration.photoOffsetY ?? 0);
+    const regRot = (((Number(registration.photoRotate) || 0) % 360) + 360) % 360;
+    const cropSig = (regZoom !== 1 || regOffX !== 0 || regOffY !== 0 || regRot !== 0)
+      ? `|crop:${regZoom}:${regOffX}:${regOffY}:${regRot}`
+      : '';
     const designVersion = 'v4_dynamic_shape_and_idbox';
 
     return crypto
       .createHash('sha256')
-      .update(`${coupleTitle}|${photo}|${eventName}|${eventDate}|${eventTime}|${venue}|${template}|${heartCoords}|${designVersion}`)
+      .update(`${coupleTitle}|${photo}|${eventName}|${eventDate}|${eventTime}|${venue}|${template}|${heartCoords}|${designVersion}${cropSig}`)
       .digest('hex');
   }
 
@@ -649,6 +656,14 @@ export class InvitationCardService {
     if (photoBuf) {
       try {
         photoBuf = await ensureSharpReadableBuffer(photoBuf);
+        const preMeta = await sharp(photoBuf).metadata();
+        if (preMeta.orientation && preMeta.orientation > 1) {
+          photoBuf = await sharp(photoBuf).rotate().toBuffer();
+        }
+        const regRotate = (((Number(registration.photoRotate) || 0) % 360) + 360) % 360;
+        if (regRotate !== 0) {
+          photoBuf = await sharp(photoBuf).rotate(regRotate).toBuffer();
+        }
         const meta = await sharp(photoBuf).metadata();
         const imgW = meta.width || 1;
         const imgH = meta.height || 1;
@@ -669,7 +684,7 @@ export class InvitationCardService {
         drawW = Math.round(drawW * bleedFactor);
         drawH = Math.round(drawH * bleedFactor);
 
-        const userZoom = Math.max(0.85, Number(registration.photoZoom) || 1.0);
+        const userZoom = Math.max(0.5, Number(registration.photoZoom) || 1.0);
         const userOffsetX = Number(registration.photoOffsetX) || 0;
         const userOffsetY = Number(registration.photoOffsetY) || 0;
 

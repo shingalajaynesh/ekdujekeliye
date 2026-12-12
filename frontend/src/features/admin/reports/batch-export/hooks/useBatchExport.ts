@@ -50,6 +50,8 @@ export const useBatchExport = ({
   const [matchCount, setMatchCount] = useState<number | null>(null);
   const [countingMatches, setCountingMatches] = useState(false);
   const [showFrameReviewModal, setShowFrameReviewModal] = useState(false);
+  const [showInvitationReviewModal, setShowInvitationReviewModal] = useState(false);
+  const [showPhotoLinksModal, setShowPhotoLinksModal] = useState(false);
   const [duplicateWarning, setDuplicateWarning] = useState<{
     isOpen: boolean;
     duplicates: FrameDuplicateEntry[];
@@ -342,6 +344,10 @@ export const useBatchExport = ({
     countingMatches,
     showFrameReviewModal,
     setShowFrameReviewModal,
+    showInvitationReviewModal,
+    setShowInvitationReviewModal,
+    showPhotoLinksModal,
+    setShowPhotoLinksModal,
     duplicateWarning,
     closeDuplicateWarning,
     handleConfirmDuplicateWarning,
