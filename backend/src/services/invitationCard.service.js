@@ -696,8 +696,14 @@ export class InvitationCardService {
         const defaultPortraitShiftY = Math.min(rawPortraitShiftY, maxSafeShiftY);
         const rawFinalX = Math.round(holeCenterX - finalW / 2 + userOffsetX);
         const rawFinalY = Math.round(holeCenterY - finalH / 2 + defaultPortraitShiftY + userOffsetY);
-        const finalX = userOffsetX === 0 ? Math.min(hX, Math.max(hX + hW - finalW, rawFinalX)) : rawFinalX;
-        const finalY = userOffsetY === 0 ? Math.min(hY, Math.max(hY + hH - finalH, rawFinalY)) : rawFinalY;
+        const finalX =
+          userOffsetX === 0 && finalW >= hW
+            ? Math.min(hX, Math.max(hX + hW - finalW, rawFinalX))
+            : rawFinalX;
+        const finalY =
+          userOffsetY === 0 && finalH >= hH
+            ? Math.min(hY, Math.max(hY + hH - finalH, rawFinalY))
+            : rawFinalY;
 
         const resizedPhoto = await sharp(photoBuf)
           .resize(finalW, finalH, { fit: 'fill' })

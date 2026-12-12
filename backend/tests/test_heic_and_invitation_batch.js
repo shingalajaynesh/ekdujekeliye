@@ -257,7 +257,63 @@ async function runTests() {
     Registration.bulkWrite = origBulkWrite;
   }
 
-  console.log('ALL 8 TESTS PASSED cleanly!');
+  // 9. Zoomed-out rectangle card (photoZoom=0.6, photoOffsetX=0) centers cleanly over white instead of slamming to left edge
+  const origFetchZoom = globalThis.fetch;
+  try {
+    const solidPhoto = await sharp({
+      create: { width: 100, height: 100, channels: 3, background: { r: 10, g: 20, b: 200 } }
+    }).jpeg().toBuffer();
+    const blankTpl = await sharp({
+      create: { width: 576, height: 1024, channels: 4, background: { r: 255, g: 255, b: 255, alpha: 0 } }
+    }).png().toBuffer();
+
+    globalThis.fetch = async (url) => {
+      if (String(url).includes('solid-blue')) {
+        return new Response(solidPhoto, { status: 200, headers: { 'content-type': 'image/jpeg' } });
+      }
+      if (String(url).includes('blank-tpl')) {
+        return new Response(blankTpl, { status: 200, headers: { 'content-type': 'image/png' } });
+      }
+      return new Response(null, { status: 404 });
+    };
+
+    const rectEvent = {
+      id: 'prog-zoom-center',
+      name: 'Zoom Center Test',
+      date: '2026-12-13',
+      photoShape: 'rectangle',
+      heartX: 157,
+      heartY: 91,
+      heartWidth: 260,
+      heartHeight: 312,
+      cardTemplateUrl: 'https://test.invalid/blank-tpl.png'
+    };
+    const zoomedOutBuf = await invitationCardService.generateOfficialCardBuffer(
+      {
+        ...baseReg,
+        couplePhoto: 'https://test.invalid/solid-blue.jpg',
+        photoZoom: 0.6,
+        photoOffsetX: 0,
+        photoOffsetY: 0,
+        photoRotate: 0
+      },
+      rectEvent
+    );
+    const { data: rawPixels, info } = await sharp(zoomedOutBuf).raw().toBuffer({ resolveWithObject: true });
+    // Center of cutout: x=287, y=247 should be blue (b > 120, r < 80); left edge x=160, y=247 should be white (r > 220, g > 220, b > 220)
+    const samplePixel = (px, py) => {
+      const idx = (py * info.width + px) * info.channels;
+      return { r: rawPixels[idx], g: rawPixels[idx + 1], b: rawPixels[idx + 2] };
+    };
+    const leftEdge = samplePixel(160, 247);
+    const centerPx = samplePixel(287, 247);
+    assert(leftEdge.r > 210 && leftEdge.b > 210, `Expected white margin on left edge at zoom 0.6, got ${JSON.stringify(leftEdge)}`);
+    assert(centerPx.b > 120 && centerPx.r < 80, `Expected blue photo at center at zoom 0.6, got ${JSON.stringify(centerPx)}`);
+  } finally {
+    globalThis.fetch = origFetchZoom;
+  }
+
+  console.log('ALL 9 TESTS PASSED cleanly!');
 }
 
 runTests().catch((err) => {

@@ -87,6 +87,8 @@ export const drawProceduralCard = async (
   onComplete: (dataUrl?: string, useDirect?: boolean) => void
 ) => {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
   const bgGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
   bgGrad.addColorStop(0, '#3b000f');
   bgGrad.addColorStop(0.35, '#610b1a');
@@ -410,6 +412,8 @@ export function drawInvitationFrameSync(
   const { hX, hY, hW, hH, isCircleCutout } = resolveCutoutRect(sub, templateImgSrc);
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   const rawW = coupleImg.naturalWidth || coupleImg.width || 1;
   const rawH = coupleImg.naturalHeight || coupleImg.height || 1;
@@ -445,8 +449,14 @@ export function drawInvitationFrameSync(
   const holeCenterY = hY + hH / 2;
   const rawFinalX = holeCenterX - finalW / 2 + (userOffsetX || 0);
   const rawFinalY = holeCenterY - finalH / 2 + defaultPortraitShiftY + (userOffsetY || 0);
-  const finalX = (userOffsetX || 0) === 0 ? Math.min(hX, Math.max(hX + hW - finalW, rawFinalX)) : rawFinalX;
-  const finalY = (userOffsetY || 0) === 0 ? Math.min(hY, Math.max(hY + hH - finalH, rawFinalY)) : rawFinalY;
+  const finalX =
+    (userOffsetX || 0) === 0 && finalW >= hW
+      ? Math.min(hX, Math.max(hX + hW - finalW, rawFinalX))
+      : rawFinalX;
+  const finalY =
+    (userOffsetY || 0) === 0 && finalH >= hH
+      ? Math.min(hY, Math.max(hY + hH - finalH, rawFinalY))
+      : rawFinalY;
 
   ctx.save();
   ctx.beginPath();

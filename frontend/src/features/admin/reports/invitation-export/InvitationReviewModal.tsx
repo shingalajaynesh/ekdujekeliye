@@ -80,7 +80,8 @@ export const InvitationReviewModal: React.FC<InvitationReviewModalProps> = ({
                 Invitation Card Photo Studio &amp; Bulk Editor
               </h2>
               <p className="text-[11px] text-slate-500 font-medium truncate">
-                {review.selectedProgram?.name || 'Event'} &bull; Adjust crop/zoom/rotate across cards &amp; export ZIP
+                {review.selectedProgram?.name || 'Event'} &bull; Adjust Zoom / X / Y / Rotate
+                {review.loadDurationMs !== null ? ` \u2022 ${(review.loadDurationMs / 1000).toFixed(2)}s (${review.counts.total})` : ''}
               </p>
             </div>
           </div>
@@ -271,7 +272,7 @@ export const InvitationReviewModal: React.FC<InvitationReviewModalProps> = ({
                 </div>
               )}
 
-              <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3.5">
                 {review.paginatedSubmissions.map((sub) => (
                   <InvitationReviewCard
                     key={sub.inquiryId}
@@ -284,7 +285,7 @@ export const InvitationReviewModal: React.FC<InvitationReviewModalProps> = ({
                     isUploadingPhoto={review.uploadingPhotoId === sub.inquiryId}
                     isDownloading={review.downloadingSingleId === sub.inquiryId}
                     isSaved={Boolean(review.savedIds[sub.inquiryId])}
-                    isAlignOpen={Boolean(review.expandedAlignIds[sub.inquiryId])}
+                    isAlignOpen={!review.collapsedAlignIds[sub.inquiryId]}
                     onToggleAlign={review.handleToggleAlign}
                     onUpdateCoords={review.handleUpdateCoords}
                     onRotatePhoto={review.handleRotatePhoto}
@@ -294,6 +295,33 @@ export const InvitationReviewModal: React.FC<InvitationReviewModalProps> = ({
                   />
                 ))}
               </div>
+
+              {review.totalPages > 1 && (
+                <div className="bg-white border border-slate-200 rounded-xl px-3 py-2 flex items-center justify-between text-xs shadow-2xs">
+                  <span className="text-slate-600 font-medium">
+                    Page <strong className="text-slate-900">{review.currentPage}</strong> /{' '}
+                    <strong className="text-slate-900">{review.totalPages}</strong>
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => review.setCurrentPage((p) => Math.max(1, p - 1))}
+                      disabled={review.currentPage === 1}
+                      className="px-3 py-1.5 min-h-[38px] bg-slate-50 hover:bg-slate-100 disabled:opacity-40 border border-slate-200 rounded-lg font-bold cursor-pointer"
+                    >
+                      ◀ Prev
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => review.setCurrentPage((p) => Math.min(review.totalPages, p + 1))}
+                      disabled={review.currentPage === review.totalPages}
+                      className="px-3 py-1.5 min-h-[38px] bg-slate-50 hover:bg-slate-100 disabled:opacity-40 border border-slate-200 rounded-lg font-bold cursor-pointer"
+                    >
+                      Next ▶
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

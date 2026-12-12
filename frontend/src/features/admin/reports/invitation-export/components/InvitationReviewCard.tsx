@@ -71,7 +71,7 @@ export const InvitationReviewCard: React.FC<InvitationReviewCardProps> = React.m
   const [localOffsetX, setLocalOffsetX] = useState(sub.photoOffsetX ?? 0);
   const [localOffsetY, setLocalOffsetY] = useState(sub.photoOffsetY ?? 0);
   const [localRotate, setLocalRotate] = useState(sub.photoRotate ?? 0);
-  const [touchDragOn, setTouchDragOn] = useState(false);
+  const [touchDragOn, setTouchDragOn] = useState(true);
 
   const canvasNodeRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -79,19 +79,27 @@ export const InvitationReviewCard: React.FC<InvitationReviewCardProps> = React.m
   const flushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    setLocalZoom(sub.photoZoom ?? 1.0);
+    if (pendingPatchRef.current.photoZoom === undefined) {
+      setLocalZoom(sub.photoZoom ?? 1.0);
+    }
   }, [sub.photoZoom]);
 
   useEffect(() => {
-    setLocalOffsetX(sub.photoOffsetX ?? 0);
+    if (pendingPatchRef.current.photoOffsetX === undefined) {
+      setLocalOffsetX(sub.photoOffsetX ?? 0);
+    }
   }, [sub.photoOffsetX]);
 
   useEffect(() => {
-    setLocalOffsetY(sub.photoOffsetY ?? 0);
+    if (pendingPatchRef.current.photoOffsetY === undefined) {
+      setLocalOffsetY(sub.photoOffsetY ?? 0);
+    }
   }, [sub.photoOffsetY]);
 
   useEffect(() => {
-    setLocalRotate(sub.photoRotate ?? 0);
+    if (pendingPatchRef.current.photoRotate === undefined) {
+      setLocalRotate(sub.photoRotate ?? 0);
+    }
   }, [sub.photoRotate]);
 
   useEffect(() => {
@@ -99,6 +107,18 @@ export const InvitationReviewCard: React.FC<InvitationReviewCardProps> = React.m
       if (flushTimerRef.current) clearTimeout(flushTimerRef.current);
     };
   }, []);
+
+  const flushPendingPatch = useCallback(() => {
+    if (flushTimerRef.current) {
+      clearTimeout(flushTimerRef.current);
+      flushTimerRef.current = null;
+    }
+    const batch = pendingPatchRef.current;
+    pendingPatchRef.current = {};
+    if (Object.keys(batch).length > 0) {
+      onUpdateCoords(sub.inquiryId, batch);
+    }
+  }, [onUpdateCoords, sub.inquiryId]);
 
   const handleLocalCoordsPatch = useCallback(
     (inquiryId: string, patch: CoordPatch) => {
@@ -111,12 +131,13 @@ export const InvitationReviewCard: React.FC<InvitationReviewCardProps> = React.m
       if (flushTimerRef.current) clearTimeout(flushTimerRef.current);
 
       flushTimerRef.current = setTimeout(() => {
+        flushTimerRef.current = null;
         const batch = pendingPatchRef.current;
         pendingPatchRef.current = {};
         if (Object.keys(batch).length > 0) {
           onUpdateCoords(inquiryId, batch);
         }
-      }, 150);
+      }, 60);
     },
     [onUpdateCoords]
   );
@@ -150,9 +171,6 @@ export const InvitationReviewCard: React.FC<InvitationReviewCardProps> = React.m
       heartY: program?.heartY,
       heartWidth: program?.heartWidth,
       heartHeight: program?.heartHeight,
-      photoZoom: localZoom,
-      photoOffsetX: localOffsetX,
-      photoOffsetY: localOffsetY,
       program: program
         ? {
             id: program.id,
@@ -178,7 +196,22 @@ export const InvitationReviewCard: React.FC<InvitationReviewCardProps> = React.m
           }
         : undefined
     }),
-    [sub, program, localZoom, localOffsetX, localOffsetY]
+    [
+      sub._id,
+      sub.inquiryId,
+      sub.husbandName,
+      sub.wifeName,
+      sub.surname,
+      sub.couplePhoto,
+      sub.photoThumbnailUrl,
+      sub.status,
+      sub.programId,
+      sub.programName,
+      sub.programDate,
+      sub.programTime,
+      sub.invitationCardUrl,
+      program
+    ]
   );
 
   const mergedSub = (): Submission => ({
@@ -293,8 +326,11 @@ export const InvitationReviewCard: React.FC<InvitationReviewCardProps> = React.m
         <div className="flex flex-wrap items-center gap-1.5 shrink-0 justify-end">
           <button
             type="button"
-            onClick={() => onRotatePhoto(sub.inquiryId, 90)}
-            className="px-2.5 py-1.5 min-h-[36px] bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 rounded-xl text-[11px] font-bold flex items-center gap-1 cursor-pointer active:scale-95"
+            onClick={() => {
+              flushPendingPatch();
+              onRotatePhoto(sub.inquiryId, 90);
+            }}
+            className="px-2.5 py-1.5 min-h-[38px] sm:min-h-[34px] bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 rounded-xl text-[11px] font-bold flex items-center gap-1 cursor-pointer active:scale-95"
             title="Rotate photo 90° clockwise"
           >
             <span className="font-black">↻</span>
@@ -305,7 +341,7 @@ export const InvitationReviewCard: React.FC<InvitationReviewCardProps> = React.m
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={isUploadingPhoto}
-            className="px-2.5 py-1.5 min-h-[36px] bg-slate-100 hover:bg-slate-200 disabled:opacity-50 text-slate-800 border border-slate-300 rounded-xl text-[11px] font-bold flex items-center gap-1 cursor-pointer active:scale-95"
+            className="px-2.5 py-1.5 min-h-[38px] sm:min-h-[34px] bg-slate-100 hover:bg-slate-200 disabled:opacity-50 text-slate-800 border border-slate-300 rounded-xl text-[11px] font-bold flex items-center gap-1 cursor-pointer active:scale-95"
             title="Upload or replace couple photo"
           >
             <UploadIcon className="w-3.5 h-3.5" />
@@ -321,9 +357,12 @@ export const InvitationReviewCard: React.FC<InvitationReviewCardProps> = React.m
 
           <button
             type="button"
-            onClick={() => onSaveSingle(mergedSub())}
+            onClick={() => {
+              flushPendingPatch();
+              onSaveSingle(mergedSub());
+            }}
             disabled={isSaving}
-            className={`px-2.5 py-1.5 min-h-[36px] rounded-xl text-[11px] font-bold border flex items-center gap-1 cursor-pointer active:scale-95 ${
+            className={`px-2.5 py-1.5 min-h-[38px] sm:min-h-[34px] rounded-xl text-[11px] font-bold border flex items-center gap-1 cursor-pointer active:scale-95 ${
               isSaved
                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                 : 'bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-700'
@@ -344,19 +383,22 @@ export const InvitationReviewCard: React.FC<InvitationReviewCardProps> = React.m
 
           <button
             type="button"
-            onClick={() => onDownloadSingle(mergedSub(), canvasNodeRef.current)}
+            onClick={() => {
+              flushPendingPatch();
+              onDownloadSingle(mergedSub(), canvasNodeRef.current);
+            }}
             disabled={isDownloading || missingPhoto}
-            className="px-2.5 py-1.5 min-h-[36px] bg-rose-50 hover:bg-rose-100 disabled:opacity-45 text-rose-800 border border-rose-200 rounded-xl text-[11px] font-bold flex items-center gap-1 cursor-pointer active:scale-95"
+            className="px-2.5 py-1.5 min-h-[38px] sm:min-h-[34px] bg-rose-50 hover:bg-rose-100 disabled:opacity-45 text-rose-800 border border-rose-200 rounded-xl text-[11px] font-bold flex items-center gap-1 cursor-pointer active:scale-95"
             title="Download single adjusted invitation card JPEG"
           >
             <DownloadIcon className="w-3.5 h-3.5" />
-            <span>Card</span>
+            <span>{isDownloading ? 'Saving...' : 'Card'}</span>
           </button>
         </div>
       </div>
 
       {/* Main Content: Live Invitation Canvas + Controls + Photo Link Bar */}
-      <div className="flex flex-col sm:flex-row items-center sm:items-start gap-3 w-full">
+      <div className="flex flex-col sm:flex-row items-center sm:items-start gap-3.5 w-full">
         <div className="flex flex-col items-center gap-2 shrink-0">
           <InvitationReviewCanvas
             submissionData={submissionData}
@@ -366,30 +408,31 @@ export const InvitationReviewCard: React.FC<InvitationReviewCardProps> = React.m
             photoRotate={localRotate}
             enableTouchPan={touchDragOn}
             onPanOffset={handleCanvasPan}
+            onPanEnd={flushPendingPatch}
             onCanvasReady={(el) => {
               canvasNodeRef.current = el;
             }}
           />
 
-          {/* Mobile touch pan + Adjust toggle pills */}
-          <div className="flex items-center gap-1.5 sm:hidden w-full justify-center">
+          {/* Touch pan + mobile Adjust toggle pills */}
+          <div className="flex items-center gap-1.5 lg:hidden w-full justify-center">
             <button
               type="button"
               onClick={() => setTouchDragOn((v) => !v)}
-              className={`px-2.5 py-1.5 min-h-[36px] rounded-xl text-[11px] font-bold border flex items-center gap-1 cursor-pointer ${
+              className={`px-2.5 py-1.5 min-h-[38px] rounded-xl text-[11px] font-bold border flex items-center gap-1 cursor-pointer ${
                 touchDragOn
                   ? 'bg-indigo-600 text-white border-indigo-700'
                   : 'bg-slate-50 text-slate-700 border-slate-300'
               }`}
             >
               <MoveIcon className="w-3.5 h-3.5" />
-              <span>{touchDragOn ? 'Touch Drag ON' : 'Touch Pan'}</span>
+              <span>{touchDragOn ? 'Swipe Photo ON' : 'Scroll Mode'}</span>
             </button>
 
             <button
               type="button"
               onClick={() => onToggleAlign(sub.inquiryId)}
-              className={`px-2.5 py-1.5 min-h-[36px] rounded-xl text-[11px] font-bold border flex items-center gap-1 cursor-pointer ${
+              className={`sm:hidden px-2.5 py-1.5 min-h-[38px] rounded-xl text-[11px] font-bold border flex items-center gap-1 cursor-pointer ${
                 isAlignOpen
                   ? 'bg-amber-600 text-white border-amber-700'
                   : 'bg-white text-slate-700 border-slate-300'

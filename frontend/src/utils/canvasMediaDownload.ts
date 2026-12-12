@@ -64,6 +64,8 @@ function getOptionalAuthHeaders(url: string): Record<string, string> {
     safeSessionStorage.getItem('edkl_attendee_token') ||
     safeLocalStorage.getItem('edkl_krishna_token') ||
     safeSessionStorage.getItem('edkl_krishna_token') ||
+    safeLocalStorage.getItem('edkl_superadmin_token') ||
+    safeSessionStorage.getItem('edkl_superadmin_token') ||
     safeLocalStorage.getItem('edkl_vidura_token') ||
     safeSessionStorage.getItem('edkl_vidura_token') ||
     safeLocalStorage.getItem('edkl_karna_token') ||
@@ -74,6 +76,14 @@ function getOptionalAuthHeaders(url: string): Record<string, string> {
     safeLocalStorage.getItem('edkl_admin_token') ||
     safeSessionStorage.getItem('edkl_scanner_token') ||
     safeLocalStorage.getItem('edkl_scanner_token') ||
+    safeSessionStorage.getItem('krishnaPassword') ||
+    safeLocalStorage.getItem('krishnaPassword') ||
+    safeSessionStorage.getItem('superAdminPassword') ||
+    safeLocalStorage.getItem('superAdminPassword') ||
+    safeSessionStorage.getItem('viduraPassword') ||
+    safeLocalStorage.getItem('viduraPassword') ||
+    safeSessionStorage.getItem('adminPassword') ||
+    safeLocalStorage.getItem('adminPassword') ||
     safeSessionStorage.getItem('attendee_token') ||
     safeLocalStorage.getItem('attendee_token') ||
     '';
@@ -91,8 +101,9 @@ export async function fetchImageBlobCorsSafe(src: string): Promise<Blob> {
     return res.blob();
   }
 
-  const isDynamicApi = src.includes('/api/') || src.includes('_edkl_cors=');
-  const fetchCacheMode: RequestCache = isDynamicApi ? 'no-store' : 'force-cache';
+  const isMediaPresetRoute = src.includes('/api/media/') && src.includes('preset=');
+  const isDynamicApi = (src.includes('/api/') && !isMediaPresetRoute) || src.includes('_edkl_cors=');
+  const fetchCacheMode: RequestCache = isMediaPresetRoute ? 'default' : isDynamicApi ? 'no-store' : 'force-cache';
 
   const sameOrigin = isSameApiOrSiteOrigin(src);
   if (sameOrigin) {

@@ -9,6 +9,7 @@ import { CoordPatch } from '../../frame-export/types';
 import { matchCplToken } from '../../frame-export/services/canvasUtils';
 import { handleDownloadInvitationCardsZip } from '../../batch-export/services/exportGenerators';
 import { isMissingCouplePhoto } from '../../../registrations/types';
+import { renderInvitationCard } from '../../../../invitation/utils/invitationCanvas';
 import { canvasToImageData, triggerAnchorDownload } from '../../../../../utils/canvasMediaDownload';
 
 export type InvitationCohortFilter =
@@ -35,12 +36,13 @@ export const useInvitationReview = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadDurationMs, setLoadDurationMs] = useState<number | null>(null);
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 20;
 
-  const [expandedAlignIds, setExpandedAlignIds] = useState<Record<string, boolean>>({});
+  const [collapsedAlignIds, setCollapsedAlignIds] = useState<Record<string, boolean>>({});
   const [dirtyMap, setDirtyMap] = useState<Record<string, boolean>>({});
   const [autoSaveMap, setAutoSaveMap] = useState<Record<string, 'saving' | 'saved'>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -65,8 +67,16 @@ export const useInvitationReview = ({
     if (!isOpen) return;
     if (defaultProgramId && defaultProgramId !== 'all') {
       setSelectedProgramId(defaultProgramId);
-    } else if (!selectedProgramId && programs.length > 0) {
-      setSelectedProgramId(programs[0].id);
+    } else if ((!selectedProgramId || selectedProgramId === 'all') && programs.length > 0) {
+      const preferred =
+        programs.find(
+          (p) =>
+            p.status !== 'completed' &&
+            !String(p.id).startsWith('prog-test') &&
+            !String(p.id).startsWith('test-') &&
+            !String(p.id).startsWith('prog-EDGE')
+        ) || programs[0];
+      setSelectedProgramId(preferred.id);
     }
   }, [isOpen, defaultProgramId, programs, selectedProgramId]);
 
@@ -89,11 +99,15 @@ export const useInvitationReview = ({
 
     try {
       setLoading(true);
+      const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
       const res = await registrationsApi.getSubmissions({
         programId: selectedProgramId !== 'all' ? selectedProgramId : undefined,
         limit: 3000,
+        view: 'frame_review',
         signal: controller.signal
       });
+      const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      setLoadDurationMs(Math.max(1, Math.round(t1 - t0)));
       const list: Submission[] = res.submissions || [];
       setSubmissions(list);
       setDirtyMap({});
@@ -277,9 +291,10 @@ export const useInvitationReview = ({
 
   const handleUpdateCoords = useCallback(
     (inquiryId: string, patch: CoordPatch) => {
-      setSubmissions((prev) =>
-        prev.map((s) => (s.inquiryId === inquiryId ? { ...s, ...patch } : s))
+      submissionsRef.current = submissionsRef.current.map((s) =>
+        s.inquiryId === inquiryId ? { ...s, ...patch } : s
       );
+      setSubmissions(submissionsRef.current);
       setDirtyMap((prev) => ({ ...prev, [inquiryId]: true }));
       scheduleAutoSave(inquiryId);
     },
@@ -380,13 +395,85 @@ export const useInvitationReview = ({
 
   const handleDownloadSingle = useCallback(
     async (sub: Submission, canvasEl: HTMLCanvasElement | null) => {
-      if (!canvasEl) {
-        toast.error('Card preview is still loading. Please try again.');
-        return;
-      }
       try {
         setDownloadingSingleId(sub.inquiryId);
-        const { blob, dataUrl } = await canvasToImageData(canvasEl, 'image/jpeg', 0.94);
+        const prog =
+          programs.find(
+            (p) => p.id === sub.programId || p.slug === sub.programId || p.date === sub.programDate
+          ) || selectedProgram;
+
+        // Render deterministically onto an offscreen 576x1024 canvas with exact current Zoom/X/Y/Rotate
+        const exportCanvas = document.createElement('canvas');
+        exportCanvas.width = 576;
+        exportCanvas.height = 1024;
+        const subData = {
+          _id: sub._id,
+          inquiryId: sub.inquiryId,
+          husbandName: sub.husbandName,
+          wifeName: sub.wifeName,
+          surname: sub.surname,
+          couplePhoto: sub.couplePhoto,
+          photoThumbnailUrl: sub.photoThumbnailUrl,
+          status: sub.status,
+          programId: sub.programId,
+          programName: prog?.name || sub.programName,
+          programDate: prog?.date || sub.programDate,
+          programTime: prog?.time || sub.programTime,
+          venue: prog?.venue || '',
+          cardTemplate: prog?.cardTemplate || undefined,
+          cardTemplateUrl: prog?.cardTemplateUrl || prog?.cardTemplate || undefined,
+          heartX: prog?.heartX,
+          heartY: prog?.heartY,
+          heartWidth: prog?.heartWidth,
+          heartHeight: prog?.heartHeight,
+          program: prog
+            ? {
+                id: prog.id,
+                slug: prog.slug,
+                name: prog.name,
+                isMegaEvent: prog.isMegaEvent,
+                date: prog.date,
+                time: prog.time,
+                city: prog.city,
+                venue: prog.venue,
+                cardTemplate: prog.cardTemplate || undefined,
+                cardTemplateUrl: prog.cardTemplateUrl || prog.cardTemplate || undefined,
+                photoShape: prog.photoShape,
+                heartX: prog.heartX,
+                heartY: prog.heartY,
+                heartWidth: prog.heartWidth,
+                heartHeight: prog.heartHeight,
+                idBoxX: prog.idBoxX,
+                idBoxY: prog.idBoxY,
+                idBoxWidth: prog.idBoxWidth,
+                idBoxHeight: prog.idBoxHeight,
+                idBoxColor: prog.idBoxColor
+              }
+            : undefined
+        };
+
+        let targetCanvas: HTMLCanvasElement | null = canvasEl;
+        try {
+          await renderInvitationCard(
+            exportCanvas,
+            subData,
+            sub.photoZoom ?? 1.0,
+            sub.photoOffsetY ?? 0,
+            sub.photoOffsetX ?? 0,
+            undefined,
+            { skipExport: true, userRotate: sub.photoRotate ?? 0 }
+          );
+          targetCanvas = exportCanvas;
+        } catch {
+          targetCanvas = canvasEl;
+        }
+
+        if (!targetCanvas) {
+          toast.error('Card preview is still loading. Please try again.');
+          return;
+        }
+
+        const { blob, dataUrl } = await canvasToImageData(targetCanvas, 'image/jpeg', 0.94);
         const cleanName = `${sub.husbandName || ''}_${sub.wifeName || ''}_${sub.surname || ''}`
           .replace(/[^a-zA-Z0-9_-]+/g, '_')
           .replace(/^_+|_+$/g, '');
@@ -398,7 +485,7 @@ export const useInvitationReview = ({
         setDownloadingSingleId(null);
       }
     },
-    []
+    [programs, selectedProgram]
   );
 
   const handleDownloadSelectedZip = useCallback(async () => {
@@ -456,7 +543,7 @@ export const useInvitationReview = ({
   }, []);
 
   const handleToggleAlign = useCallback((inquiryId: string) => {
-    setExpandedAlignIds((prev) => ({ ...prev, [inquiryId]: !prev[inquiryId] }));
+    setCollapsedAlignIds((prev) => ({ ...prev, [inquiryId]: !prev[inquiryId] }));
   }, []);
 
   const getProgramForSubmission = useCallback(
@@ -483,6 +570,7 @@ export const useInvitationReview = ({
     searchQuery,
     setSearchQuery,
     loading,
+    loadDurationMs,
     counts,
     filteredSubmissions,
     paginatedSubmissions,
@@ -491,7 +579,7 @@ export const useInvitationReview = ({
     pageSize,
     setCurrentPage,
     selectedIds,
-    expandedAlignIds,
+    collapsedAlignIds,
     dirtyIds,
     autoSaveMap,
     savingId,

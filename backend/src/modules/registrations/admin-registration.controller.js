@@ -1470,7 +1470,7 @@ export const getSubmissionsList = async (req, res) => {
     let total = 0;
     const isFrameReviewView = view === 'frame_review';
     const selectProjection = isFrameReviewView
-      ? 'inquiryId husbandName wifeName surname husband wife phoneNumber status isVip vipCategory freeSeatLinkCode freeSeatLinkId freeSeatType team100MemberId team100MemberName team100ReferralCode zoneId zoneName zonePrice ticketTier tierCode gate couplePhoto photoThumbnailUrl r2Media mediaProvider mediaArchive cloudinaryPublicId photoZoom photoOffsetX photoOffsetY photoRotate frameExportStatus frameExportedAt frameExportBatch frameAdjusted frameAdjustedAt programId programName programDate amount payment.status payment.amount payment.provider createdAt updatedAt'
+      ? 'inquiryId husbandName wifeName surname husband wife phoneNumber status isVip vipCategory freeSeatLinkCode freeSeatLinkId freeSeatType team100MemberId team100MemberName team100ReferralCode zoneId zoneName zonePrice ticketTier tierCode gate couplePhoto photoThumbnailUrl invitationCardUrl r2Media mediaProvider mediaArchive cloudinaryPublicId photoZoom photoOffsetX photoOffsetY photoRotate frameExportStatus frameExportedAt frameExportBatch frameAdjusted frameAdjustedAt programId programName programDate amount payment.status payment.amount payment.provider createdAt updatedAt'
       : '-paymentScreenshot';
 
     if (isMega) {
