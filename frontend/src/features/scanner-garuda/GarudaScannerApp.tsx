@@ -15,6 +15,23 @@ import { RecentAdmissionsCard } from '../admin/scanner/components/RecentAdmissio
 import { ScannerStationData, ScanDisplayResult } from '../admin/scanner/types';
 import { ShieldCheckIcon, RadioIcon, CameraIcon, RefreshCwIcon, LockIcon, UserIcon, PhoneIcon, AlertTriangleIcon, LightbulbIcon } from '../../components/Icons';
 
+const GARUDA_SESSION_EVENT_KEY = 'edkl_garuda_session_event';
+
+// A station session is only valid for the event it was unlocked for, and until its token expires.
+// Expiry is not enforced while offline so a guard is never locked out at the gate mid-event.
+function hasValidGarudaSession(eventId: string): boolean {
+  if (typeof window === 'undefined' || !eventId) return false;
+  const token = localStorage.getItem('edkl_garuda_token') || sessionStorage.getItem('edkl_garuda_token') || '';
+  if (!token || localStorage.getItem(GARUDA_SESSION_EVENT_KEY) !== eventId) return false;
+  try {
+    const payload = JSON.parse(atob(token.split('.')[0].replace(/-/g, '+').replace(/_/g, '/')));
+    const expired = !payload?.exp || payload.exp * 1000 <= Date.now();
+    return !(expired && navigator.onLine);
+  } catch {
+    return false;
+  }
+}
+
 export const GarudaScannerApp: React.FC = () => {
   const searchParams = useSearchParams();
 
@@ -34,7 +51,7 @@ export const GarudaScannerApp: React.FC = () => {
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`${API_BASE_URL}/api/programs/upcoming`)
+    fetch(`${API_BASE_URL}/api/programs/public`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (cancelled) return;
@@ -60,7 +77,7 @@ export const GarudaScannerApp: React.FC = () => {
 
   // Guard & Station States from Storage
   const [stationNumber, setStationNumber] = useState<number | null>(() => {
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && hasValidGarudaSession(activeEventId)) {
       const saved = localStorage.getItem('edkl_garuda_station');
       if (saved && !isNaN(Number(saved))) return Number(saved);
     }
@@ -183,6 +200,7 @@ export const GarudaScannerApp: React.FC = () => {
         localStorage.setItem('edkl_garuda_token', data.token);
         sessionStorage.setItem('edkl_garuda_token', data.token);
         localStorage.setItem('edkl_garuda_station', String(stNum));
+        localStorage.setItem(GARUDA_SESSION_EVENT_KEY, activeEventId);
         localStorage.setItem('edkl_garuda_guard_mobile', cleanPhone);
         if (data.station?.operatorName) {
           localStorage.setItem('edkl_garuda_operator_name', data.station.operatorName);
@@ -243,6 +261,26 @@ export const GarudaScannerApp: React.FC = () => {
 
   // Real-Time Station Admitted Counter State (Resets accurately when Super Admin resets station)
   const [liveAdmittedCount, setLiveAdmittedCount] = useState<number>(0);
+
+  // Return to PIN login when the saved station session belongs to another event or its token expired.
+  // Pending offline scans stay in IndexedDB and auto-sync after the guard unlocks again.
+  useEffect(() => {
+    if (!stationNumber) return;
+    const enforceSession = () => {
+      if (hasValidGarudaSession(activeEventId)) return;
+      setStationNumber(null);
+      setCurrentStation(null);
+      setLiveAdmittedCount(0);
+      try {
+        localStorage.removeItem('edkl_garuda_station');
+        localStorage.removeItem('edkl_garuda_token');
+        sessionStorage.removeItem('edkl_garuda_token');
+      } catch (_) {}
+    };
+    enforceSession();
+    const timer = setInterval(enforceSession, 60 * 1000);
+    return () => clearInterval(timer);
+  }, [activeEventId, stationNumber]);
 
   // Sync admitted count from station (respecting 0 on fresh/reset station)
   useEffect(() => {
