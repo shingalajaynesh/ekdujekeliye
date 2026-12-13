@@ -332,6 +332,10 @@ export class EventService {
       ]);
 
       const totalLiveConfirmed = zoneStats.reduce((sum, s) => sum + (s.count || 0), 0);
+      const eventCap = Number(event.capacity || 0) || event.zones.reduce((sum, x) => sum + (Number(x.capacity) || 0), 0);
+      const effectiveEventHousefull = (totalLiveConfirmed > 0 && eventCap > 0)
+        ? totalLiveConfirmed >= eventCap
+        : Boolean(event.status === 'housefull' || event.isHousefull === true);
 
       const hydratedZones = event.zones.map((rawZone) => {
         const z = typeof rawZone.toObject === 'function' ? rawZone.toObject() : { ...rawZone };
@@ -357,8 +361,7 @@ export class EventService {
         const effectiveBooked = totalLiveConfirmed > 0 ? liveBooked : Number(z.bookedCouples || 0);
         const remainingSeats = cap > 0 ? Math.max(0, cap - effectiveBooked) : null;
         const zoneHousefull = Boolean(
-          event.status === 'housefull' ||
-          event.isHousefull === true ||
+          effectiveEventHousefull ||
           (cap > 0 && totalLiveConfirmed > 0 ? effectiveBooked >= cap : (z.isHousefull === true || z.status === 'housefull' || (cap > 0 && effectiveBooked >= cap)))
         );
 
@@ -373,11 +376,15 @@ export class EventService {
 
       const publicZones = hydratedZones.filter((z) => z.isPublic !== false && !String(z.id || '').toLowerCase().includes('vvip'));
       const allPublicZonesFull = publicZones.length > 0 && publicZones.every((z) => z.isHousefull);
+      const nextEventStatus = (event.status === 'housefull' && !effectiveEventHousefull && !allPublicZonesFull)
+        ? ((eventCap > 0 && totalLiveConfirmed / eventCap >= 0.85) ? 'few_seats' : 'upcoming')
+        : event.status;
 
       return {
         ...event,
+        status: nextEventStatus,
         zones: hydratedZones,
-        isHousefull: event.status === 'housefull' || event.isHousefull === true || allPublicZonesFull
+        isHousefull: effectiveEventHousefull || allPublicZonesFull
       };
     } catch (err) {
       console.warn('[EventService] hydrateEventZones warning:', err.message);

@@ -339,10 +339,16 @@ test('Rejected-with-captured registrations do not count as confirmed or block Fr
   });
   assert.equal(editEventRes.status, 200);
   const editEventJson = await editEventRes.json();
-  const editedProg = editEventJson.data || editEventJson;
+  const editedProg = editEventJson.program;
   assert.equal(editedProg.status, 'upcoming');
-  assert.equal(editedProg.isHousefull, false);
   assert.equal(editedProg.isRegistrationOpen, true);
+  assert.equal(editedProg.isInquiryClosed, false);
+  const editedPureLove = editedProg.zones.find((z) => z.id === 'zone-pure-love');
+  assert.equal(editedPureLove.isHousefull, false);
+
+  const pubReopenedRes = await fetch(`${baseUrl}/api/events/slug/${EVENT_ID}`);
+  const pubReopenedJson = await pubReopenedRes.json();
+  assert.equal(pubReopenedJson.isHousefull, false);
 
   const resolveAfterReopen = await fetch(`${baseUrl}/api/free-seats/resolve?code=${LINK_CODE}`);
   const resolveAfterJson = await resolveAfterReopen.json();

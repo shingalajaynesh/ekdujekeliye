@@ -899,6 +899,9 @@ export class PaymentService {
 
       return submission;
     } catch (err) {
+      if (err.code === 'EVENT_HOUSEFULL' || err.code === 'ZONE_FULL') {
+        throw err;
+      }
       const attempts = (submission.finalization?.attempts || 0) + 1;
       const nextRetryAt = new Date(Date.now() + 60000 * Math.min(attempts, 10));
 
