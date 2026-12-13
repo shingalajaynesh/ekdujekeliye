@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { API_BASE_URL } from '../../config';
 import { useScannerCamera } from '../admin/scanner/hooks/useScannerCamera';
@@ -13,23 +13,44 @@ import { ExpandedPhotoModal } from '../admin/scanner/components/ExpandedPhotoMod
 import { ManualEntryForm } from '../admin/scanner/components/ManualEntryForm';
 import { RecentAdmissionsCard } from '../admin/scanner/components/RecentAdmissionsCard';
 import { ScannerStationData, ScanDisplayResult } from '../admin/scanner/types';
-import { ShieldCheckIcon, RadioIcon, CameraIcon, RefreshCwIcon, LockIcon, UserIcon, PhoneIcon, AlertTriangleIcon, LightbulbIcon } from '../../components/Icons';
+import { ShieldCheckIcon, RefreshCwIcon, AlertTriangleIcon, LightbulbIcon } from '../../components/Icons';
+import {
+  isGarudaTokenValidForContext,
+  clearGarudaSessionState,
+  isScannerAuthFailure,
+  normalizeLast10Phone
+} from '../admin/scanner/utils/scannerAuth';
 
 const GARUDA_SESSION_EVENT_KEY = 'edkl_garuda_session_event';
 
-// A station session is only valid for the event it was unlocked for, and until its token expires.
-// Expiry is not enforced while offline so a guard is never locked out at the gate mid-event.
-function hasValidGarudaSession(eventId: string): boolean {
+// A station session is valid only when its token matches the event, station, and optional URL phone.
+// Expired tokens stay usable strictly while offline so a guard is never locked out mid-shift.
+function hasValidGarudaSession(
+  eventId: string,
+  expectedPhone?: string | null,
+  expectedEventIds?: string[]
+): boolean {
   if (typeof window === 'undefined' || !eventId) return false;
   const token = localStorage.getItem('edkl_garuda_token') || sessionStorage.getItem('edkl_garuda_token') || '';
-  if (!token || localStorage.getItem(GARUDA_SESSION_EVENT_KEY) !== eventId) return false;
-  try {
-    const payload = JSON.parse(atob(token.split('.')[0].replace(/-/g, '+').replace(/_/g, '/')));
-    const expired = !payload?.exp || payload.exp * 1000 <= Date.now();
-    return !(expired && navigator.onLine);
-  } catch {
+  const savedStation = localStorage.getItem('edkl_garuda_station');
+  const savedStationNum = savedStation && !isNaN(Number(savedStation)) ? Number(savedStation) : null;
+  if (!token || !savedStationNum) return false;
+
+  const eventCandidates = Array.from(new Set([eventId, ...(expectedEventIds || [])].filter(Boolean)));
+  const storedSessionEvent = localStorage.getItem(GARUDA_SESSION_EVENT_KEY);
+  if (storedSessionEvent && !eventCandidates.includes(storedSessionEvent)) {
     return false;
   }
+
+  // The login for this exact event key already bound the token to the server's canonical event id,
+  // so only compare token.eventId when there is no stored session event (legacy sessions).
+  const check = isGarudaTokenValidForContext(token, {
+    expectedEventIds: storedSessionEvent ? [] : eventCandidates,
+    expectedPhone,
+    expectedStationNumber: savedStationNum,
+    allowExpiredOffline: true
+  });
+  return check.valid;
 }
 
 export const GarudaScannerApp: React.FC = () => {
@@ -39,8 +60,8 @@ export const GarudaScannerApp: React.FC = () => {
   const paramPhone = searchParams.get('phone') || searchParams.get('mobile');
   const paramEvent = searchParams.get('event') || searchParams.get('eventId');
 
-  // Active Event (resolve dynamically from upcoming events when ?event= is omitted)
-  const [availableEvents, setAvailableEvents] = useState<Array<{ id: string; name: string; date?: string; status?: string }>>([]);
+  // Active Event (resolve from /api/programs/options so live event remains visible after 8:30 PM start time)
+  const [availableEvents, setAvailableEvents] = useState<Array<{ id: string; slug?: string; name: string; date?: string; status?: string }>>([]);
   const [activeEventId, setActiveEventId] = useState<string>(() => {
     if (paramEvent) return paramEvent;
     if (typeof window !== 'undefined') {
@@ -51,12 +72,17 @@ export const GarudaScannerApp: React.FC = () => {
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`${API_BASE_URL}/api/programs/public`)
+    fetch(`${API_BASE_URL}/api/programs/options`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (cancelled) return;
+        // Gate scanning is for today's event: drop past events (yesterday kept for shows running past midnight IST)
+        // and list the nearest date first so a new device defaults to the live event.
+        const yesterdayIst = new Date(Date.now() - 24 * 60 * 60 * 1000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
         const list = (Array.isArray(data) ? data : data?.programs || data?.events || [])
-          .filter((e: any) => e?.id && e.status !== 'completed' && e.status !== 'archived' && e.date !== 'TBD');
+          .filter((e: any) => e?.id && e.status !== 'completed' && e.status !== 'archived' && e.date !== 'TBD' && e.date !== 'TBA')
+          .filter((e: any) => !/^\d{4}-\d{2}-\d{2}$/.test(String(e.date || '')) || e.date >= yesterdayIst)
+          .sort((a: any, b: any) => String(a.date || '').localeCompare(String(b.date || '')));
         setAvailableEvents(list);
         if (!paramEvent && list.length > 0) {
           setActiveEventId((prev) => {
@@ -75,11 +101,36 @@ export const GarudaScannerApp: React.FC = () => {
     };
   }, [paramEvent]);
 
+  const activeEventMeta = useMemo(
+    () =>
+      availableEvents.find(
+        (e) => e.id === activeEventId || e.slug === activeEventId || e.date === activeEventId
+      ),
+    [availableEvents, activeEventId]
+  );
+
+  const activeEventAliases = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          [activeEventId, activeEventMeta?.id, activeEventMeta?.slug, activeEventMeta?.date].filter(
+            (v): v is string => Boolean(v)
+          )
+        )
+      ),
+    [activeEventId, activeEventMeta]
+  );
+
   // Guard & Station States from Storage
   const [stationNumber, setStationNumber] = useState<number | null>(() => {
-    if (typeof window !== 'undefined' && hasValidGarudaSession(activeEventId)) {
-      const saved = localStorage.getItem('edkl_garuda_station');
-      if (saved && !isNaN(Number(saved))) return Number(saved);
+    if (typeof window !== 'undefined') {
+      if (hasValidGarudaSession(activeEventId, paramPhone)) {
+        const saved = localStorage.getItem('edkl_garuda_station');
+        if (saved && !isNaN(Number(saved))) return Number(saved);
+      }
+      if (activeEventId) {
+        clearGarudaSessionState(activeEventId);
+      }
     }
     return null;
   });
@@ -119,36 +170,81 @@ export const GarudaScannerApp: React.FC = () => {
   const [inputPin, setInputPin] = useState<string>('');
   const [loginError, setLoginError] = useState<string>('');
   const [loginLoading, setLoginLoading] = useState<boolean>(false);
+  // Real-Time Station Admitted Counter State (Resets accurately when Super Admin resets station)
+  const [liveAdmittedCount, setLiveAdmittedCount] = useState<number>(0);
+
+  const effectiveDeviceId = `GARUDA-${stationNumber ? String(stationNumber).padStart(2, '0') : 'INIT'}-${operatorPhone || 'SEC'}`;
+
+  useEffect(() => {
+    const cleanParamPhone = normalizeLast10Phone(paramPhone);
+    if (!stationNumber && cleanParamPhone.length === 10) {
+      setInputMobile(cleanParamPhone);
+    }
+  }, [paramPhone, stationNumber]);
+
+  const handleAuthFailure = useCallback((reasonMsg?: string) => {
+    clearGarudaSessionState(activeEventId);
+    setStationNumber(null);
+    setCurrentStation(null);
+    setLiveAdmittedCount(0);
+    setInputPin('');
+    setLoginError(
+      reasonMsg ||
+        'Station session expired or unauthorized for this event. Enter your 4-digit PIN to unlock (any offline scans remain safely saved on device).'
+    );
+  }, [activeEventId]);
 
   // Fetch Station Details once authenticated
   const loadStationDetails = useCallback(async () => {
-    if (!stationNumber) return;
+    if (!stationNumber || !activeEventId) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
     try {
       const savedToken = typeof window !== 'undefined'
         ? localStorage.getItem('edkl_garuda_token') || sessionStorage.getItem('edkl_garuda_token') || ''
         : '';
+      if (!savedToken) {
+        handleAuthFailure('No active station token found. Please enter your 4-digit PIN.');
+        return;
+      }
 
       const res = await fetch(`${API_BASE_URL}/api/admin/scanner/stations?eventId=${encodeURIComponent(activeEventId)}`, {
-        headers: savedToken ? { Authorization: `Bearer ${savedToken}` } : {}
+        headers: { Authorization: `Bearer ${savedToken}` }
       });
 
-      if (res.ok) {
-        const data = await res.json();
-        if (data.stations && Array.isArray(data.stations)) {
-          const found = data.stations.find((s: ScannerStationData) => s.stationNumber === stationNumber);
-          if (found) {
-            setCurrentStation(found);
-            try {
-              localStorage.setItem(`edkl_garuda_station_data_${activeEventId}`, JSON.stringify(found));
-            } catch (_) {}
-            if (found.operatorName && !operatorName) setOperatorName(found.operatorName);
-            if (found.operatorPhone && !operatorPhone) setOperatorPhone(found.operatorPhone);
-          }
+      if (!res.ok) {
+        const errData = await res.json().catch(() => null);
+        if (isScannerAuthFailure(res.status, errData)) {
+          handleAuthFailure(errData?.error || 'Station access expired or unassigned. Please enter your 4-digit PIN.');
+        }
+        return;
+      }
+
+      const data = await res.json();
+      if (data.stations && Array.isArray(data.stations)) {
+        const found = data.stations.find((s: ScannerStationData) => s.stationNumber === stationNumber);
+        if (!found) {
+          handleAuthFailure(`Station #${stationNumber} is no longer assigned for this event. Please re-enter PIN.`);
+          return;
+        }
+        if ((found as any).status === 'PAUSED') {
+          handleAuthFailure(`Station #${stationNumber} (${found.gate || 'Gate'}) is currently PAUSED by Super Admin.`);
+          return;
+        }
+        setCurrentStation(found);
+        try {
+          localStorage.setItem(`edkl_garuda_station_data_${activeEventId}`, JSON.stringify(found));
+        } catch (_) {}
+        if (found.operatorName && !operatorName) setOperatorName(found.operatorName);
+        if (found.operatorPhone) {
+          setOperatorPhone(found.operatorPhone);
+          try {
+            localStorage.setItem('edkl_garuda_operator_phone', found.operatorPhone);
+          } catch (_) {}
         }
       }
     } catch (_) {
     }
-  }, [activeEventId, stationNumber, operatorName, operatorPhone]);
+  }, [activeEventId, stationNumber, operatorName, handleAuthFailure]);
 
   useEffect(() => {
     loadStationDetails();
@@ -201,6 +297,7 @@ export const GarudaScannerApp: React.FC = () => {
         sessionStorage.setItem('edkl_garuda_token', data.token);
         localStorage.setItem('edkl_garuda_station', String(stNum));
         localStorage.setItem(GARUDA_SESSION_EVENT_KEY, activeEventId);
+        localStorage.setItem('edkl_garuda_active_event', activeEventId);
         localStorage.setItem('edkl_garuda_guard_mobile', cleanPhone);
         if (data.station?.operatorName) {
           localStorage.setItem('edkl_garuda_operator_name', data.station.operatorName);
@@ -229,19 +326,15 @@ export const GarudaScannerApp: React.FC = () => {
       setStationNumber(null);
       setCurrentStation(null);
       setLiveAdmittedCount(0);
+      setInputPin('');
+      setLoginError('');
       clearStoredRecentAdmissions(activeEventId);
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem('edkl_garuda_station');
-        if (activeEventId) localStorage.removeItem(`edkl_garuda_station_data_${activeEventId}`);
-        localStorage.removeItem('edkl_garuda_token');
-        sessionStorage.removeItem('edkl_garuda_token');
-      }
+      clearGarudaSessionState(activeEventId);
     }
   };
 
   // Scanner Stats & Sync Hook
   const {
-    deviceId,
     isOnline,
     preparedEvent,
     isPrepping,
@@ -256,31 +349,23 @@ export const GarudaScannerApp: React.FC = () => {
     handleSyncScans
   } = useScannerStats(activeEventId, Boolean(stationNumber), {
     stationNumber,
-    gate: currentStation?.gate || null
+    gate: currentStation?.gate || null,
+    deviceId: effectiveDeviceId,
+    onAuthError: handleAuthFailure
   });
 
-  // Real-Time Station Admitted Counter State (Resets accurately when Super Admin resets station)
-  const [liveAdmittedCount, setLiveAdmittedCount] = useState<number>(0);
-
-  // Return to PIN login when the saved station session belongs to another event or its token expired.
+  // Return to PIN login when the saved station session belongs to another event, another phone, or its token expired.
   // Pending offline scans stay in IndexedDB and auto-sync after the guard unlocks again.
   useEffect(() => {
     if (!stationNumber) return;
     const enforceSession = () => {
-      if (hasValidGarudaSession(activeEventId)) return;
-      setStationNumber(null);
-      setCurrentStation(null);
-      setLiveAdmittedCount(0);
-      try {
-        localStorage.removeItem('edkl_garuda_station');
-        localStorage.removeItem('edkl_garuda_token');
-        sessionStorage.removeItem('edkl_garuda_token');
-      } catch (_) {}
+      if (hasValidGarudaSession(activeEventId, paramPhone, activeEventAliases)) return;
+      handleAuthFailure('Station session expired or switched event/guard. Please enter your 4-digit PIN.');
     };
     enforceSession();
     const timer = setInterval(enforceSession, 60 * 1000);
     return () => clearInterval(timer);
-  }, [activeEventId, stationNumber]);
+  }, [activeEventId, activeEventAliases, paramPhone, stationNumber, handleAuthFailure]);
 
   // Sync admitted count from station (respecting 0 on fresh/reset station)
   useEffect(() => {
@@ -351,7 +436,7 @@ export const GarudaScannerApp: React.FC = () => {
     handleManualSubmit
   } = useScanProcessor({
     activeEventId,
-    deviceId: `GARUDA-${stationNumber ? String(stationNumber).padStart(2, '0') : 'INIT'}-${operatorPhone || 'SEC'}`,
+    deviceId: effectiveDeviceId,
     selectedGate: currentStation?.gate || 'All Gates',
     stationNumber,
     allowedTiers: currentStation?.allowedTiers,
@@ -364,6 +449,7 @@ export const GarudaScannerApp: React.FC = () => {
     setServerStats,
     recordAdmittedPass: (passId: string) => camera.recordAdmittedPass(passId),
     onPassAdmitted: handlePassAdmitted,
+    onAuthError: handleAuthFailure,
     resetNonce
   });
 
@@ -386,7 +472,6 @@ export const GarudaScannerApp: React.FC = () => {
 
   // Render Secure Station Login Screen if no station is authenticated
   if (!stationNumber) {
-    const activeEventMeta = availableEvents.find((e) => e.id === activeEventId);
     return (
       <div className="min-h-[100dvh] bg-[#FAF9F6] text-stone-900 flex flex-col justify-between pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] px-[max(1rem,env(safe-area-inset-left))] px-[max(1rem,env(safe-area-inset-right))] font-sans">
         <div className="max-w-md mx-auto w-full space-y-5 pt-2 sm:pt-6">

@@ -172,12 +172,13 @@ export function useScannerCamera({ onQrDetected, isBlocked }: UseScannerCameraPr
     };
   }, []);
 
-  // Re-attach existing stream if videoRef mounts late (e.g. after guard station login)
+  // Re-attach existing stream if videoRef mounts late (e.g. after guard station login).
+  // Runs after every render: the <video> mounting does not change cameraActive, so a deps list misses it.
   useEffect(() => {
     if (streamRef.current && videoRef.current && videoRef.current.srcObject !== streamRef.current) {
       bindStreamToVideo(streamRef.current);
     }
-  }, [cameraActive, bindStreamToVideo]);
+  });
 
   const stopCamera = useCallback(() => {
     if (loopTimerRef.current) {

@@ -251,13 +251,16 @@ export async function getPendingOfflineScans(eventId: string): Promise<OfflineSc
 /**
  * Mark offline scans as synced
  */
-export async function markScansSynced(syncedResults: Array<{ scanLocalId: string; result: string }>): Promise<void> {
+export async function markScansSynced(
+  syncedResults: Array<{ scanLocalId: string; result: string; status?: string }>
+): Promise<void> {
   const db = await getDb();
   return new Promise((resolve) => {
     const tx = db.transaction('offline_scans', 'readwrite');
     const store = tx.objectStore('offline_scans');
 
-    syncedResults.forEach(({ scanLocalId, result }) => {
+    syncedResults.forEach(({ scanLocalId, result, status }) => {
+      if (status === 'FAILED') return;
       const getReq = store.get(scanLocalId);
       getReq.onsuccess = () => {
         if (getReq.result) {

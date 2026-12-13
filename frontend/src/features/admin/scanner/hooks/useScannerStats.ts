@@ -17,14 +17,26 @@ import {
 import { canUseOfflineCrypto, computeSha256Hex } from '../../../../services/offlineCrypto';
 import { ServerGateStats } from '../types';
 import { formatToDDMMYYYY } from '../../../../utils/dateFormat';
-import { getScannerAuthHeader, isSlowMobileConnection, recordNetworkLatency } from '../utils/scannerAuth';
+import {
+  getScannerAuthHeader,
+  isSlowMobileConnection,
+  recordNetworkLatency,
+  clearNetworkDegraded,
+  isScannerAuthFailure
+} from '../utils/scannerAuth';
 
 export function useScannerStats(
   activeEventId: string,
   isAuthenticated = true,
-  stationInfo?: { stationNumber?: number | null; gate?: string | null }
+  stationInfo?: {
+    stationNumber?: number | null;
+    gate?: string | null;
+    deviceId?: string | null;
+    onAuthError?: (message?: string) => void;
+  }
 ) {
-  const [deviceId, setDeviceId] = useState<string>('EDKL-GATE-INIT');
+  const [storedDeviceId, setStoredDeviceId] = useState<string>('EDKL-GATE-INIT');
+  const deviceId = stationInfo?.deviceId || storedDeviceId;
   const [isOnline, setIsOnline] = useState<boolean>(true);
   const [preparedEvent, setPreparedEvent] = useState<PreparedEventData | null>(null);
   const [isPrepping, setIsPrepping] = useState<boolean>(false);
@@ -38,9 +50,14 @@ export function useScannerStats(
   const [serverStats, setServerStats] = useState<ServerGateStats | null>(null);
   const [resetNonce, setResetNonce] = useState<number>(0);
 
+  const onAuthErrorRef = useRef(stationInfo?.onAuthError);
+  useEffect(() => {
+    onAuthErrorRef.current = stationInfo?.onAuthError;
+  }, [stationInfo?.onAuthError]);
+
   // Initialize Device ID & Network Listeners
   useEffect(() => {
-    getOrCreateDeviceId().then(setDeviceId);
+    getOrCreateDeviceId().then(setStoredDeviceId);
 
     const updateOnlineStatus = () => {
       setIsOnline(navigator.onLine);
@@ -86,6 +103,9 @@ export function useScannerStats(
   const lastAutoPrepAtRef = useRef<number>(0);
   const prevPresentCountRef = useRef<number | null>(null);
   const [presentDropVersion, setPresentDropVersion] = useState<number>(0);
+  const isSyncingRef = useRef<boolean>(false);
+  const syncFailuresRef = useRef<number>(0);
+  const syncCooldownUntilRef = useRef<number>(0);
 
   // Server Stats Polling (Abort-safe & network-adaptive so E/2G bandwidth stays free for /scan)
   const fetchServerStats = useCallback(async () => {
@@ -106,6 +126,13 @@ export function useScannerStats(
         signal: controller.signal
       });
       recordNetworkLatency(performance.now() - startedAt, !res.ok && res.status >= 500);
+      if (!res.ok) {
+        const errData = await res.clone().json().catch(() => null);
+        if (isScannerAuthFailure(res.status, errData)) {
+          onAuthErrorRef.current?.(errData?.error || 'Station authorization expired or revoked. Please re-enter PIN.');
+        }
+        return;
+      }
       if (res.ok) {
         const data: ServerGateStats = await res.json();
         setServerStats(data);
@@ -178,11 +205,11 @@ export function useScannerStats(
   }, [fetchServerStats]);
 
   // Prepare Event Offline (supports silent background pre-fetch for BookMyShow-style instant failover)
-  const handlePrepareOffline = useCallback(async (silent: unknown = false) => {
+  const handlePrepareOffline = useCallback(async (silent: unknown = false): Promise<boolean> => {
     const isSilent = silent === true;
-    if (!activeEventId || !isOnline) return;
+    if (!activeEventId || !isOnline) return false;
     const authHeader = getScannerAuthHeader();
-    if (!authHeader) return;
+    if (!authHeader) return false;
 
     if (!isSilent) {
       setIsPrepping(true);
@@ -199,7 +226,14 @@ export function useScannerStats(
         body: JSON.stringify({ eventId: activeEventId })
       });
 
-      if (!res.ok) throw new Error('Failed to download offline cryptographic keys.');
+      if (!res.ok) {
+        const errData = await res.json().catch(() => null);
+        if (isScannerAuthFailure(res.status, errData)) {
+          onAuthErrorRef.current?.(errData?.error || 'Station authorization expired or denied. Please re-enter PIN.');
+          return false;
+        }
+        throw new Error(errData?.error || 'Failed to download offline cryptographic keys.');
+      }
 
       const data: PreparedEventData = await res.json();
       const hasRosterHashes = Boolean(data.roster && Object.values(data.roster).some((r) => Boolean(r?.tokenHash)));
@@ -213,6 +247,9 @@ export function useScannerStats(
       }
 
       await savePreparedEvent(data);
+      if (data.eventId && activeEventId && data.eventId !== activeEventId) {
+        await savePreparedEvent({ ...data, eventId: activeEventId });
+      }
       if (Array.isArray(data.admittedPassIds)) {
         await reconcileOfflineScansWithServer(activeEventId, data.admittedPassIds);
       }
@@ -223,10 +260,12 @@ export function useScannerStats(
         toast.success(`Offline database ready for ${data.eventName}!`);
         setTimeout(() => setPrepSuccessMessage(null), 4000);
       }
+      return true;
     } catch (err: any) {
       if (!isSilent) {
         toast.error(`Offline preparation error: ${err.message}`);
       }
+      return false;
     } finally {
       if (!isSilent) {
         setIsPrepping(false);
@@ -264,9 +303,11 @@ export function useScannerStats(
       const attemptKey = `${activeEventId}:${serverStats?.qrKeyFingerprint || 'init'}:c${rosterGrew ? serverStats?.totalConfirmed : cachedRosterCount}:d${presentDropVersion}`;
 
       if ((!isFresh || serverKeyRotated || shouldRefreshForRosterGrowth || presentDropVersion > 0) && !autoPrepAttemptedRef.current.has(attemptKey)) {
-        autoPrepAttemptedRef.current.add(attemptKey);
         lastAutoPrepAtRef.current = Date.now();
-        await handlePrepareOffline(true);
+        const prepSucceeded = await handlePrepareOffline(true);
+        if (prepSucceeded) {
+          autoPrepAttemptedRef.current.add(attemptKey);
+        }
       }
     }, 400);
 
@@ -276,67 +317,117 @@ export function useScannerStats(
     };
   }, [activeEventId, isOnline, isAuthenticated, serverStats?.qrKeyFingerprint, serverStats?.totalConfirmed, presentDropVersion, handlePrepareOffline]);
 
-  // Synchronize Offline Batches to MongoDB
+  // Synchronize Offline Batches to MongoDB (chunked, race-safe, backoff-protected)
   const handleSyncScans = useCallback(async (silent: unknown = false) => {
     const isSilent = silent === true;
-    if (!isOnline || !activeEventId || isSyncing) return;
+    if (!isOnline || !activeEventId || !isAuthenticated || isSyncingRef.current) return;
+    if (isSilent && Date.now() < syncCooldownUntilRef.current) return;
+
     const authHeader = getScannerAuthHeader();
     if (!authHeader) return;
 
+    if (!isSilent) {
+      syncCooldownUntilRef.current = 0;
+    }
+
+    isSyncingRef.current = true;
     setIsSyncing(true);
 
     try {
-      const pendingScans = await getPendingOfflineScans(activeEventId);
+      const pendingScans = (await getPendingOfflineScans(activeEventId)).sort((a, b) => {
+        const timeA = new Date(a.scannedAtDevice || 0).getTime();
+        const timeB = new Date(b.scannedAtDevice || 0).getTime();
+        return timeA - timeB;
+      });
       if (pendingScans.length === 0) {
+        syncFailuresRef.current = 0;
+        syncCooldownUntilRef.current = 0;
         if (!isSilent) {
           toast('No pending offline scans to sync.', { icon: 'ℹ️' });
         }
-        setIsSyncing(false);
         return;
       }
 
-      const res = await fetch(`${API_BASE_URL}/api/admin/scanner/sync`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: authHeader
-        },
-        body: JSON.stringify({
-          deviceId,
-          eventId: activeEventId,
-          stationNumber: stationInfo?.stationNumber ?? undefined,
-          gate: stationInfo?.gate || undefined,
-          scans: pendingScans
-        })
-      });
+      const CHUNK_SIZE = 25;
+      let totalProcessed = 0;
+      let latestLiveStats: ServerGateStats | null = null;
 
-      if (!res.ok) throw new Error('Server error syncing offline batch.');
+      for (let i = 0; i < pendingScans.length; i += CHUNK_SIZE) {
+        const chunk = pendingScans.slice(i, i + CHUNK_SIZE);
+        const controller = new AbortController();
+        const chunkTimeout = setTimeout(() => controller.abort(), 20000);
+        let res: Response;
+        try {
+          res = await fetch(`${API_BASE_URL}/api/admin/scanner/sync`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: authHeader
+            },
+            body: JSON.stringify({
+              deviceId,
+              eventId: activeEventId,
+              stationNumber: stationInfo?.stationNumber ?? undefined,
+              gate: stationInfo?.gate || undefined,
+              scans: chunk
+            }),
+            signal: controller.signal
+          });
+        } finally {
+          clearTimeout(chunkTimeout);
+        }
 
-      const data = await res.json();
-      if (data.results && Array.isArray(data.results)) {
-        await markScansSynced(data.results);
+        const data = await res.json().catch(() => null);
+        if (!res.ok) {
+          if (isScannerAuthFailure(res.status, data)) {
+            syncFailuresRef.current = 0;
+            onAuthErrorRef.current?.(data?.error || 'Station session expired while syncing offline scans. Re-enter PIN to upload saved scans.');
+            return;
+          }
+          throw new Error(data?.error || 'Server error syncing offline batch.');
+        }
+
+        if (data?.results && Array.isArray(data.results)) {
+          await markScansSynced(data.results);
+          totalProcessed += data.processedCount || data.results.length;
+        } else {
+          totalProcessed += chunk.length;
+        }
+        if (data?.liveStats) {
+          latestLiveStats = data.liveStats;
+        }
       }
-      if (data.liveStats) {
-        setServerStats(data.liveStats);
+
+      syncFailuresRef.current = 0;
+      syncCooldownUntilRef.current = 0;
+      clearNetworkDegraded();
+
+      if (latestLiveStats) {
+        setServerStats(latestLiveStats);
       }
 
       await refreshLocalStats();
       await fetchServerStats();
       if (!isSilent) {
-        toast.success(`Sync complete: ${data.processedCount || pendingScans.length} scan(s) synced.`);
+        toast.success(`Sync complete: ${totalProcessed} scan(s) synced.`);
       }
     } catch (err: any) {
+      syncFailuresRef.current = Math.min(syncFailuresRef.current + 1, 5);
+      const backoffMs = Math.min(60000, 10000 * Math.pow(2, syncFailuresRef.current - 1));
+      syncCooldownUntilRef.current = Date.now() + backoffMs;
+      await refreshLocalStats();
       if (!isSilent) {
-        toast.error(`Sync failed: ${err.message}`);
+        toast.error(`Sync failed: ${err?.name === 'AbortError' ? 'Connection timed out' : err.message}`);
       }
     } finally {
+      isSyncingRef.current = false;
       setIsSyncing(false);
     }
-  }, [isOnline, activeEventId, isSyncing, deviceId, stationInfo?.stationNumber, stationInfo?.gate, refreshLocalStats, fetchServerStats]);
+  }, [isOnline, activeEventId, isAuthenticated, deviceId, stationInfo?.stationNumber, stationInfo?.gate, refreshLocalStats, fetchServerStats]);
 
-  // Auto-sync pending offline scans in background when online
+  // Auto-sync pending offline scans in background when online, on reconnect, and on focus
   useEffect(() => {
-    if (!isOnline || !activeEventId || pendingCount === 0) return;
+    if (!isOnline || !activeEventId || !isAuthenticated || pendingCount === 0) return;
 
     const timer = setTimeout(() => {
       handleSyncScans(true);
@@ -348,11 +439,25 @@ export function useScannerStats(
       }
     }, 15000);
 
+    const triggerImmediateSync = () => {
+      if (!navigator.onLine) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      syncCooldownUntilRef.current = 0;
+      handleSyncScans(true);
+    };
+
+    window.addEventListener('online', triggerImmediateSync);
+    window.addEventListener('focus', triggerImmediateSync);
+    document.addEventListener('visibilitychange', triggerImmediateSync);
+
     return () => {
       clearTimeout(timer);
       clearInterval(interval);
+      window.removeEventListener('online', triggerImmediateSync);
+      window.removeEventListener('focus', triggerImmediateSync);
+      document.removeEventListener('visibilitychange', triggerImmediateSync);
     };
-  }, [isOnline, activeEventId, pendingCount, handleSyncScans]);
+  }, [isOnline, activeEventId, isAuthenticated, pendingCount, handleSyncScans]);
 
   return {
     deviceId,

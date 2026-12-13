@@ -1205,7 +1205,10 @@ export async function handleOfflineSync(req, res) {
     const stationMap = new Map(eventStations.map((st) => [Number(st.stationNumber), st]));
 
     const resolveSyncStationMeta = (scanItem) => {
-      const stNum = Number(scanItem?.stationNumber ?? fallbackStationNum) || null;
+      const itemDeviceMatch = String(scanItem?.deviceId || '').match(/^GARUDA-(\d{1,3})\b/i);
+      const stNum = Number(
+        scanItem?.stationNumber ?? fallbackStationNum ?? (itemDeviceMatch ? itemDeviceMatch[1] : null)
+      ) || null;
       const stDoc = stNum ? stationMap.get(stNum) || null : null;
       return {
         stationNumber: stDoc?.stationNumber || stNum || null,
@@ -1218,207 +1221,264 @@ export async function handleOfflineSync(req, res) {
 
     // Process scans in chronological device order
     const sortedScans = [...scans].sort((a, b) => {
-      const timeA = new Date(a.scannedAtDevice || 0).getTime();
-      const timeB = new Date(b.scannedAtDevice || 0).getTime();
+      const timeA = new Date(a?.scannedAtDevice || 0).getTime();
+      const timeB = new Date(b?.scannedAtDevice || 0).getTime();
       return timeA - timeB;
     });
 
     for (const scan of sortedScans) {
-      const { scanLocalId, qrToken, passId: clientPassId, scannedAtDevice, deviceSequence } = scan;
-      const scannedAt = scannedAtDevice ? new Date(scannedAtDevice) : new Date();
-      const stMeta = resolveSyncStationMeta(scan);
+      const scanLocalId = scan?.scanLocalId ? String(scan.scanLocalId).trim() : '';
+      try {
+        const qrToken = scan?.qrToken ? String(scan.qrToken).trim() : '';
+        const clientPassId = scan?.passId ? String(scan.passId).trim().toUpperCase() : '';
+        const scannedAtDevice = scan?.scannedAtDevice;
+        const deviceSequence = scan?.deviceSequence;
+        const scanDeviceId = String(scan?.deviceId || deviceId).trim();
+        const parsedScannedAt = scannedAtDevice ? new Date(scannedAtDevice) : new Date();
+        const scannedAt = Number.isNaN(parsedScannedAt.getTime()) ? new Date() : parsedScannedAt;
+        const stMeta = resolveSyncStationMeta(scan);
 
-      // Idempotency check: Has this specific local scan already been synchronized?
-      const existingScan = await ScanRecord.findOne({ deviceId, scanLocalId });
-      if (existingScan) {
-        results.push({
-          scanLocalId,
-          result: existingScan.result,
-          status: 'ALREADY_SYNCED',
-          passId: existingScan.passId
-        });
-        continue;
-      }
-
-      // Verify QR signature independently on server (or match server-issued pass token across ephemeral key rotations)
-      let verifyResult = qrPassService.verifyPassToken(qrToken);
-      if (!verifyResult.valid && qrToken) {
-        const dbPass = await Pass.findOne({ qrToken: String(qrToken).trim() });
-        if (dbPass) {
-          verifyResult = {
-            valid: true,
-            payload: {
-              v: dbPass.version || 1,
-              eventId: dbPass.eventId,
-              passId: dbPass.passId,
-              version: dbPass.version || 1,
-              issuedAt: dbPass.issuedAt ? Math.floor(dbPass.issuedAt.getTime() / 1000) : 0,
-              keyId: dbPass.keyId
-            }
-          };
+        // Idempotency check across explicit scan.deviceId, request deviceId, and deviceId embedded in scanLocalId
+        // (protects against online-timeout -> offline-failover races where online used GARUDA-* and legacy cached clients sent EDKL-DEVICE-*)
+        const embeddedDevMatch = scanLocalId.match(/^SCN-(?:MANUAL-)?(.+?)-\d{12,}/i);
+        const deviceCandidates = Array.from(
+          new Set([scanDeviceId, deviceId, embeddedDevMatch?.[1]].filter(Boolean))
+        );
+        const existingScan = scanLocalId
+          ? await ScanRecord.findOne({ scanLocalId, deviceId: { $in: deviceCandidates } })
+          : null;
+        if (existingScan) {
+          results.push({
+            scanLocalId,
+            result: existingScan.result,
+            status: 'ALREADY_SYNCED',
+            passId: existingScan.passId
+          });
+          continue;
         }
-      }
 
-      if (!verifyResult.valid) {
-        await ScanRecord.create({
-          scanId: `SCAN-OFF-${crypto.randomBytes(8).toString('hex')}`,
-          eventId: canonicalEventId,
-          deviceId,
-          stationNumber: stMeta.stationNumber,
-          gate: stMeta.gate,
-          operatorUserId,
-          operatorName: stMeta.operatorName,
-          operatorPhone: stMeta.operatorPhone,
-          mode: 'OFFLINE_SYNC',
-          result: 'INVALID_SIGNATURE',
-          scanLocalId,
-          deviceSequence: deviceSequence || 1,
-          scannedAtDevice: scannedAt,
-          receivedAtServer: new Date()
-        });
+        const isManualOfflineScan = qrToken.startsWith('MANUAL-');
+        let verifyResult = isManualOfflineScan ? { valid: false } : qrPassService.verifyPassToken(qrToken);
 
-        results.push({ scanLocalId, result: 'INVALID_SIGNATURE', status: 'PROCESSED' });
-        continue;
-      }
-
-      const payload = verifyResult.payload;
-
-      const isMatchingCurrentEvent = !payload.eventId || validEventIds.includes(payload.eventId);
-      if (!isMatchingCurrentEvent) {
-        await ScanRecord.create({
-          scanId: `SCAN-OFF-${crypto.randomBytes(8).toString('hex')}`,
-          eventId: canonicalEventId,
-          passId: payload.passId,
-          deviceId,
-          stationNumber: stMeta.stationNumber,
-          gate: stMeta.gate,
-          operatorUserId,
-          operatorName: stMeta.operatorName,
-          operatorPhone: stMeta.operatorPhone,
-          mode: 'OFFLINE_SYNC',
-          result: 'WRONG_EVENT',
-          scanLocalId,
-          deviceSequence: deviceSequence || 1,
-          scannedAtDevice: scannedAt,
-          receivedAtServer: new Date()
-        });
-
-        results.push({ scanLocalId, result: 'WRONG_EVENT', status: 'PROCESSED' });
-        continue;
-      }
-
-      // Atomic attendance claim (supporting all event aliases)
-      const updatedPass = await Pass.findOneAndUpdate(
-        {
-          passId: payload.passId,
-          eventId: { $in: validEventIds },
-          firstScannedAt: null,
-          status: 'ACTIVE'
-        },
-        {
-          $set: {
-            firstScannedAt: scannedAt,
-            lastScannedAt: new Date(),
-            firstScannedBy: {
-              deviceId,
-              stationNumber: stMeta.stationNumber,
-              gate: stMeta.gate,
-              operatorUserId,
-              mode: 'OFFLINE_SYNC'
-            },
-            eventId: canonicalEventId
-          },
-          $inc: { scanCount: 1 }
-        },
-        { returnDocument: 'after' }
-      );
-
-      if (updatedPass) {
-        // First valid scan synchronized! Update registration, station counter, and ScanRecord
-        await Promise.all([
-          updatedPass.registrationId
-            ? updateRegistrationAttendance(updatedPass.registrationId, canonicalEventId, {
-                attendance: 'present',
-                attendanceAt: scannedAt,
-                attendanceMethod: 'QR_OFFLINE'
-              })
-            : Promise.resolve(),
-          stMeta.stationDoc
-            ? ScannerStation.updateOne(
-                { _id: stMeta.stationDoc._id },
-                {
-                  $inc: { admittedCount: 1 },
-                  $set: { lastActiveAt: new Date(), lastScannedPassId: updatedPass.passId }
+        // Offline Manual Roster Entry fallback (`MANUAL-<passId>`)
+        if (!verifyResult.valid && isManualOfflineScan) {
+          const manualPassId = qrToken.slice('MANUAL-'.length).trim().toUpperCase() || clientPassId;
+          if (manualPassId) {
+            const dbPass =
+              (await Pass.findOne({ passId: manualPassId, eventId: { $in: validEventIds } })) ||
+              (await Pass.findOne({ passId: manualPassId }));
+            if (dbPass) {
+              verifyResult = {
+                valid: true,
+                payload: {
+                  v: dbPass.version || 1,
+                  eventId: dbPass.eventId,
+                  passId: dbPass.passId,
+                  version: dbPass.version || 1,
+                  issuedAt: dbPass.issuedAt ? Math.floor(dbPass.issuedAt.getTime() / 1000) : 0,
+                  keyId: dbPass.keyId
                 }
-              )
-            : Promise.resolve(),
-          ScanRecord.create({
+              };
+            }
+          }
+        }
+
+        // Fallback: match server-issued qrToken directly across ephemeral key rotations
+        if (!verifyResult.valid && qrToken && !isManualOfflineScan) {
+          const dbPass = await Pass.findOne({ qrToken });
+          if (dbPass) {
+            verifyResult = {
+              valid: true,
+              payload: {
+                v: dbPass.version || 1,
+                eventId: dbPass.eventId,
+                passId: dbPass.passId,
+                version: dbPass.version || 1,
+                issuedAt: dbPass.issuedAt ? Math.floor(dbPass.issuedAt.getTime() / 1000) : 0,
+                keyId: dbPass.keyId
+              }
+            };
+          }
+        }
+
+        if (!verifyResult.valid) {
+          await ScanRecord.create({
             scanId: `SCAN-OFF-${crypto.randomBytes(8).toString('hex')}`,
             eventId: canonicalEventId,
-            passId: updatedPass.passId,
-            registrationId: updatedPass.registrationId,
-            inquiryId: updatedPass.inquiryId,
-            deviceId,
+            passId: clientPassId || undefined,
+            deviceId: scanDeviceId,
             stationNumber: stMeta.stationNumber,
             gate: stMeta.gate,
             operatorUserId,
             operatorName: stMeta.operatorName,
             operatorPhone: stMeta.operatorPhone,
             mode: 'OFFLINE_SYNC',
-            result: 'ACCEPTED',
+            result: 'INVALID_SIGNATURE',
             scanLocalId,
             deviceSequence: deviceSequence || 1,
             scannedAtDevice: scannedAt,
             receivedAtServer: new Date()
-          })
-        ]);
+          });
 
-        results.push({
-          scanLocalId,
-          result: 'ACCEPTED',
-          passId: updatedPass.passId,
-          inquiryId: updatedPass.inquiryId,
-          status: 'PROCESSED'
-        });
-      } else {
-        // Already scanned online or by another phone previously -> OFFLINE_DUPLICATE_CONFLICT
-        const currentPass = await Pass.findOne({ passId: payload.passId });
+          results.push({ scanLocalId, result: 'INVALID_SIGNATURE', status: 'PROCESSED' });
+          continue;
+        }
 
-        await Promise.all([
-          stMeta.stationDoc
-            ? ScannerStation.updateOne(
-                { _id: stMeta.stationDoc._id },
-                { $inc: { duplicateCount: 1 }, $set: { lastActiveAt: new Date() } }
-              )
-            : Promise.resolve(),
-          ScanRecord.create({
+        const payload = verifyResult.payload;
+
+        const isMatchingCurrentEvent = !payload.eventId || validEventIds.includes(payload.eventId);
+        if (!isMatchingCurrentEvent) {
+          await ScanRecord.create({
             scanId: `SCAN-OFF-${crypto.randomBytes(8).toString('hex')}`,
             eventId: canonicalEventId,
             passId: payload.passId,
-            registrationId: currentPass?.registrationId,
-            inquiryId: currentPass?.inquiryId,
-            deviceId,
+            deviceId: scanDeviceId,
             stationNumber: stMeta.stationNumber,
             gate: stMeta.gate,
             operatorUserId,
             operatorName: stMeta.operatorName,
             operatorPhone: stMeta.operatorPhone,
             mode: 'OFFLINE_SYNC',
-            result: 'CONFLICT',
+            result: 'WRONG_EVENT',
             scanLocalId,
             deviceSequence: deviceSequence || 1,
             scannedAtDevice: scannedAt,
             receivedAtServer: new Date()
-          })
-        ]);
+          });
 
+          results.push({ scanLocalId, result: 'WRONG_EVENT', status: 'PROCESSED' });
+          continue;
+        }
+
+        // Atomic attendance claim (supporting all event aliases)
+        const updatedPass = await Pass.findOneAndUpdate(
+          {
+            passId: payload.passId,
+            eventId: { $in: validEventIds },
+            firstScannedAt: null,
+            status: 'ACTIVE'
+          },
+          {
+            $set: {
+              firstScannedAt: scannedAt,
+              lastScannedAt: new Date(),
+              firstScannedBy: {
+                deviceId: scanDeviceId,
+                stationNumber: stMeta.stationNumber,
+                gate: stMeta.gate,
+                operatorUserId,
+                mode: 'OFFLINE_SYNC'
+              },
+              eventId: canonicalEventId
+            },
+            $inc: { scanCount: 1 }
+          },
+          { returnDocument: 'after' }
+        );
+
+        if (updatedPass) {
+          // First valid scan synchronized! Update registration, station counter, and ScanRecord
+          await Promise.all([
+            updatedPass.registrationId
+              ? updateRegistrationAttendance(updatedPass.registrationId, canonicalEventId, {
+                  attendance: 'present',
+                  attendanceAt: scannedAt,
+                  attendanceMethod: isManualOfflineScan ? 'MANUAL' : 'QR_OFFLINE'
+                })
+              : Promise.resolve(),
+            stMeta.stationDoc
+              ? ScannerStation.updateOne(
+                  { _id: stMeta.stationDoc._id },
+                  {
+                    $inc: { admittedCount: 1 },
+                    $set: { lastActiveAt: new Date(), lastScannedPassId: updatedPass.passId }
+                  }
+                )
+              : Promise.resolve(),
+            ScanRecord.create({
+              scanId: `SCAN-OFF-${crypto.randomBytes(8).toString('hex')}`,
+              eventId: canonicalEventId,
+              passId: updatedPass.passId,
+              registrationId: updatedPass.registrationId,
+              inquiryId: updatedPass.inquiryId,
+              deviceId: scanDeviceId,
+              stationNumber: stMeta.stationNumber,
+              gate: stMeta.gate,
+              operatorUserId,
+              operatorName: stMeta.operatorName,
+              operatorPhone: stMeta.operatorPhone,
+              mode: 'OFFLINE_SYNC',
+              result: 'ACCEPTED',
+              scanLocalId,
+              deviceSequence: deviceSequence || 1,
+              scannedAtDevice: scannedAt,
+              receivedAtServer: new Date()
+            })
+          ]);
+
+          results.push({
+            scanLocalId,
+            result: 'ACCEPTED',
+            passId: updatedPass.passId,
+            inquiryId: updatedPass.inquiryId,
+            status: 'PROCESSED'
+          });
+        } else {
+          // Distinguish genuine duplicate conflict from cancelled/revoked or missing pass
+          const currentPass = await Pass.findOne({ passId: payload.passId });
+          let nonAdmittedResult = 'CONFLICT';
+          if (!currentPass) {
+            nonAdmittedResult = 'UNKNOWN_PASS';
+          } else if (currentPass.status !== 'ACTIVE') {
+            nonAdmittedResult = 'REVOKED';
+          } else if (currentPass.eventId && !validEventIds.includes(currentPass.eventId)) {
+            nonAdmittedResult = 'WRONG_EVENT';
+          }
+
+          await Promise.all([
+            nonAdmittedResult === 'CONFLICT' && stMeta.stationDoc
+              ? ScannerStation.updateOne(
+                  { _id: stMeta.stationDoc._id },
+                  { $inc: { duplicateCount: 1 }, $set: { lastActiveAt: new Date() } }
+                )
+              : Promise.resolve(),
+            ScanRecord.create({
+              scanId: `SCAN-OFF-${crypto.randomBytes(8).toString('hex')}`,
+              eventId: canonicalEventId,
+              passId: payload.passId,
+              registrationId: currentPass?.registrationId,
+              inquiryId: currentPass?.inquiryId,
+              deviceId: scanDeviceId,
+              stationNumber: stMeta.stationNumber,
+              gate: stMeta.gate,
+              operatorUserId,
+              operatorName: stMeta.operatorName,
+              operatorPhone: stMeta.operatorPhone,
+              mode: 'OFFLINE_SYNC',
+              result: nonAdmittedResult,
+              scanLocalId,
+              deviceSequence: deviceSequence || 1,
+              scannedAtDevice: scannedAt,
+              receivedAtServer: new Date()
+            })
+          ]);
+
+          results.push({
+            scanLocalId,
+            result: nonAdmittedResult,
+            passId: payload.passId,
+            inquiryId: currentPass?.inquiryId,
+            firstScannedAt: currentPass?.firstScannedAt,
+            status: 'PROCESSED'
+          });
+        }
+      } catch (scanErr) {
+        console.error('[Scanner Controller] Single offline scan sync error:', scanLocalId, scanErr);
         results.push({
           scanLocalId,
-          result: 'CONFLICT',
-          passId: payload.passId,
-          inquiryId: currentPass?.inquiryId,
-          firstScannedAt: currentPass?.firstScannedAt,
-          status: 'PROCESSED'
+          result: 'ERROR',
+          status: 'FAILED',
+          error: scanErr?.message || 'Failed to sync scan item'
         });
       }
     }

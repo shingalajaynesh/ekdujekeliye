@@ -6,6 +6,7 @@ import { API_BASE_URL } from '../../../../config';
 import { Program } from '../../../../types';
 import {
   isPassScannedOnThisDevice,
+  getPendingOfflineScans,
   saveOfflineScan,
   OfflineScan,
   PreparedEventData
@@ -13,7 +14,13 @@ import {
 import { verifyQrTokenOffline } from '../../../../services/offlineCrypto';
 import { playScanFeedback } from '../../../../services/scannerFeedback';
 import { ScanDisplayResult, ServerGateStats } from '../types';
-import { getScannerAuthHeader, isSlowMobileConnection, isNetworkDegraded, recordNetworkLatency } from '../utils/scannerAuth';
+import {
+  getScannerAuthHeader,
+  isSlowMobileConnection,
+  isNetworkDegraded,
+  recordNetworkLatency,
+  isScannerAuthFailure
+} from '../utils/scannerAuth';
 
 interface UseScanProcessorProps {
   activeEventId: string;
@@ -31,6 +38,7 @@ interface UseScanProcessorProps {
   setServerStats: React.Dispatch<React.SetStateAction<ServerGateStats | null>>;
   recordAdmittedPass: (passId: string) => void;
   onPassAdmitted?: (newStationCount?: number, result?: ScanDisplayResult) => void;
+  onAuthError?: (message?: string) => void;
   resetNonce?: number;
 }
 
@@ -130,6 +138,7 @@ export function useScanProcessor({
   setServerStats,
   recordAdmittedPass,
   onPassAdmitted,
+  onAuthError,
   resetNonce = 0
 }: UseScanProcessorProps) {
   const [latestResult, setLatestResult] = useState<ScanDisplayResult | null>(null);
@@ -137,6 +146,11 @@ export function useScanProcessor({
   const [showPhotoModal, setShowPhotoModal] = useState<boolean>(false);
   const [manualCode, setManualCode] = useState<string>('');
   const [manualLoading, setManualLoading] = useState<boolean>(false);
+
+  const onAuthErrorRef = useRef(onAuthError);
+  useEffect(() => {
+    onAuthErrorRef.current = onAuthError;
+  }, [onAuthError]);
 
   const sequenceRef = useRef<number>(1);
   const dismissTimerRef = useRef<any>(null);
@@ -154,15 +168,29 @@ export function useScanProcessor({
     setLatestResult(null);
   }, [resetNonce]);
 
-  // Keep in-memory cross-gate blacklist reconciled with authoritative server admittedPassIds on prep refresh
+  // Keep in-memory cross-gate blacklist aligned with server admittedPassIds + unsynced local pending scans
   useEffect(() => {
     if (!preparedEvent) return;
-    if (Array.isArray(preparedEvent.admittedPassIds)) {
-      admittedPassesSetRef.current = new Set(
-        preparedEvent.admittedPassIds.map((pid) => String(pid).toUpperCase())
+    let cancelled = false;
+    const syncBlacklist = async () => {
+      const nextSet = new Set(
+        (Array.isArray(preparedEvent.admittedPassIds) ? preparedEvent.admittedPassIds : [])
+          .map((pid) => String(pid).toUpperCase())
       );
-    }
-  }, [preparedEvent]);
+      if (activeEventId) {
+        const pendingLocal = await getPendingOfflineScans(activeEventId);
+        if (cancelled) return;
+        pendingLocal.forEach((scan) => {
+          if (scan.passId) nextSet.add(String(scan.passId).toUpperCase());
+        });
+      }
+      admittedPassesSetRef.current = nextSet;
+    };
+    syncBlacklist();
+    return () => {
+      cancelled = true;
+    };
+  }, [preparedEvent, activeEventId]);
 
   // Auto-dismiss feedback timer (3.6s)
   useEffect(() => {
@@ -211,6 +239,13 @@ export function useScanProcessor({
           signal: controller.signal
         });
         recordNetworkLatency(performance.now() - deltaStarted, !res.ok && res.status >= 500);
+        if (!res.ok) {
+          const errData = await res.clone().json().catch(() => null);
+          if (isScannerAuthFailure(res.status, errData)) {
+            onAuthErrorRef.current?.(errData?.error || 'Station session expired or unassigned. Please unlock again.');
+          }
+          return;
+        }
         if (res.ok) {
           const data = await res.json();
           if (isSubscribed && data.admittedPassIds && Array.isArray(data.admittedPassIds)) {
@@ -281,6 +316,10 @@ export function useScanProcessor({
     const data = await res.json().catch(() => ({ error: 'Invalid server response' }));
 
     if (!res.ok) {
+      if (isScannerAuthFailure(res.status, data)) {
+        onAuthErrorRef.current?.(data?.error || 'Station session expired or unauthorized. Please re-enter your 4-digit PIN.');
+        return;
+      }
       if (res.status >= 500 && (preparedEvent?.publicKey?.publicKeySpkiBase64 || preparedEvent?.roster)) {
         throw new Error(`Server returned ${res.status}`);
       }
@@ -302,6 +341,7 @@ export function useScanProcessor({
 
     if (data.result === 'VALID') {
       if (data.passId) {
+        admittedPassesSetRef.current.add(String(data.passId).toUpperCase());
         recordAdmittedPass(data.passId);
       }
       playScanFeedback('VALID');
@@ -339,6 +379,9 @@ export function useScanProcessor({
         fetchServerStats();
       }
     } else if (data.result === 'ALREADY_SCANNED') {
+      if (data.passId) {
+        admittedPassesSetRef.current.add(String(data.passId).toUpperCase());
+      }
       playScanFeedback('ALREADY_SCANNED');
       setLatestResult({
         type: 'ALREADY_SCANNED',
@@ -725,7 +768,17 @@ export function useScanProcessor({
       });
       clearTimeout(manualTimeout);
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({ error: 'Invalid server response' }));
+
+      if (!res.ok) {
+        if (isScannerAuthFailure(res.status, data)) {
+          onAuthErrorRef.current?.(data?.error || 'Station session expired or unauthorized. Please re-enter your 4-digit PIN.');
+          return;
+        }
+        if (res.status >= 500) {
+          throw new Error(data?.error || `Server error ${res.status}`);
+        }
+      }
 
       if (data.liveStats) {
         setServerStats(data.liveStats);
@@ -734,6 +787,7 @@ export function useScanProcessor({
       if (data.result === 'VALID') {
         playScanFeedback('VALID');
         if (data.passId) {
+          admittedPassesSetRef.current.add(String(data.passId).toUpperCase());
           recordAdmittedPass(data.passId);
         }
         const manualValidResult: ScanDisplayResult = {
@@ -820,6 +874,9 @@ export function useScanProcessor({
           timestamp: new Date().toLocaleTimeString()
         });
       } else if (data.result === 'ALREADY_SCANNED') {
+        if (data.passId) {
+          admittedPassesSetRef.current.add(String(data.passId).toUpperCase());
+        }
         playScanFeedback('ALREADY_SCANNED');
         setLatestResult({
           type: 'ALREADY_SCANNED',
@@ -910,6 +967,8 @@ export function useScanProcessor({
           passId: matchedPassId,
           eventId: activeEventId,
           deviceId,
+          stationNumber: stationNumber ?? null,
+          gate: selectedGate || null,
           deviceSequence: currentSeq,
           scannedAtDevice: new Date().toISOString(),
           syncStatus: 'PENDING',

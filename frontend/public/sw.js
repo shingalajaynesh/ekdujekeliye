@@ -3,7 +3,7 @@
  * Enables offline shell caching, instant loading, and installability on Chrome/Android/Desktop/iOS
  */
 
-const CACHE_NAME = 'edkl-pwa-v4';
+const CACHE_NAME = 'edkl-pwa-v5';
 
 const PRECACHE_ASSETS = [
   '/',
@@ -61,8 +61,15 @@ self.addEventListener('fetch', (event) => {
   }
 
   const navUrl = new URL(request.url);
+  // Keep admin/internal panels network-only while allowing the offline gate scanner (/0703/garuda) to work offline
+  const isOfflineScannerShell =
+    navUrl.pathname === '/0703/garuda' ||
+    navUrl.pathname.startsWith('/0703/garuda/') ||
+    navUrl.pathname === '/garuda' ||
+    navUrl.pathname.startsWith('/garuda/');
   const bypassNavigationCache =
     request.mode === 'navigate' &&
+    !isOfflineScannerShell &&
     [
       '/pass',
       '/invitation',
@@ -109,7 +116,9 @@ self.addEventListener('fetch', (event) => {
           return networkResponse;
         })
         .catch(async () => {
-          const cachedResponse = await caches.match(request);
+          const cachedResponse =
+            (await caches.match(request, { ignoreSearch: isOfflineScannerShell })) ||
+            (isOfflineScannerShell ? await caches.match(navUrl.pathname) : null);
           if (cachedResponse) {
             return cachedResponse;
           }

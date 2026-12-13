@@ -197,11 +197,135 @@ async function runPhaseCandETests() {
   const syncIdempotent = syncResA2.data?.results?.[0]?.status === 'ALREADY_SYNCED';
   console.log(`Re-sync Idempotency: ${syncResA2.data?.results?.[0]?.status} (${syncIdempotent ? 'PASS' : 'FAIL'})`);
 
+  // Step D: Online timeout -> offline failover cross-deviceId idempotency (SCN-GARUDA-... vs EDKL-DEVICE-...)
+  const regFailover = await Registration.create({
+    inquiryId: 'TEST-SCAN-03',
+    husbandName: 'Nikhil',
+    wifeName: 'Meera',
+    surname: 'Desai',
+    phoneNumber: '9825100003',
+    programId: eventA,
+    status: 'approved',
+    attendance: 'unmarked'
+  });
+  const passFailover = await qrPassService.ensurePass(regFailover, { id: eventA });
+  const timeoutLocalId = 'SCN-GARUDA-01-9825100003-1765000000001-ab12';
+  const onlineFailoverRes = createMockRes();
+  await handleOnlineScan({
+    body: {
+      qrToken: passFailover.qrToken,
+      eventId: eventA,
+      deviceId: 'GARUDA-01-9825100003',
+      scanLocalId: timeoutLocalId,
+      deviceSequence: 1
+    },
+    user: { username: 'guard_failover' }
+  }, onlineFailoverRes);
+
+  const syncFailoverRes = createMockRes();
+  await handleOfflineSync({
+    body: {
+      deviceId: 'EDKL-DEVICE-LEGACY99',
+      eventId: eventA,
+      scans: [{
+        scanLocalId: timeoutLocalId,
+        qrToken: passFailover.qrToken,
+        passId: passFailover.passId,
+        scannedAtDevice: new Date().toISOString(),
+        deviceSequence: 1
+      }]
+    },
+    user: { username: 'guard_failover' }
+  }, syncFailoverRes);
+  const crossDeviceIdempotent =
+    onlineFailoverRes.data?.result === 'VALID' &&
+    syncFailoverRes.data?.results?.[0]?.status === 'ALREADY_SYNCED' &&
+    syncFailoverRes.data?.results?.[0]?.result === 'ACCEPTED';
+  console.log(`Online-Timeout Offline Failover Idempotency: ${syncFailoverRes.data?.results?.[0]?.status}/${syncFailoverRes.data?.results?.[0]?.result} (${crossDeviceIdempotent ? 'PASS' : 'FAIL'})`);
+
+  // Step E: Offline manual roster sync (`MANUAL-<passId>`)
+  const regManualOff = await Registration.create({
+    inquiryId: 'TEST-SCAN-04',
+    husbandName: 'Arjun',
+    wifeName: 'Kavya',
+    surname: 'Joshi',
+    phoneNumber: '9825100004',
+    programId: eventA,
+    status: 'approved',
+    attendance: 'unmarked'
+  });
+  const passManualOff = await qrPassService.ensurePass(regManualOff, { id: eventA });
+  const syncManualRes = createMockRes();
+  await handleOfflineSync({
+    body: {
+      deviceId: 'GARUDA-02-9825100004',
+      eventId: eventA,
+      scans: [{
+        scanLocalId: 'SCN-MANUAL-GARUDA-02-9825100004-1765000000002',
+        qrToken: `MANUAL-${passManualOff.passId}`,
+        passId: passManualOff.passId,
+        scannedAtDevice: new Date().toISOString(),
+        deviceSequence: 2
+      }]
+    },
+    user: { username: 'guard_manual' }
+  }, syncManualRes);
+  const updatedManualReg = await Registration.findById(regManualOff._id);
+  const offlineManualPass =
+    syncManualRes.data?.results?.[0]?.result === 'ACCEPTED' &&
+    updatedManualReg?.attendance === 'present' &&
+    updatedManualReg?.attendanceMethod === 'MANUAL';
+  console.log(`Offline Manual Roster Sync: ${syncManualRes.data?.results?.[0]?.result} (${offlineManualPass ? 'PASS' : 'FAIL'})`);
+
+  // Step F: Cancelled/Revoked pass in offline sync returns REVOKED (not CONFLICT)
+  const regRevoked = await Registration.create({
+    inquiryId: 'TEST-SCAN-05',
+    husbandName: 'Dev',
+    wifeName: 'Riya',
+    surname: 'Modi',
+    phoneNumber: '9825100005',
+    programId: eventA,
+    status: 'rejected',
+    attendance: 'unmarked'
+  });
+  const passRevoked = await qrPassService.ensurePass(regRevoked, { id: eventA });
+  await Pass.updateOne({ _id: passRevoked._id }, { $set: { status: 'CANCELLED' } });
+  const syncRevokedRes = createMockRes();
+  await handleOfflineSync({
+    body: {
+      deviceId: 'GARUDA-02-9825100005',
+      eventId: eventA,
+      scans: [{
+        scanLocalId: 'SCN-GARUDA-02-9825100005-1765000000003-cd34',
+        qrToken: passRevoked.qrToken,
+        passId: passRevoked.passId,
+        scannedAtDevice: new Date().toISOString(),
+        deviceSequence: 3
+      }]
+    },
+    user: { username: 'guard_revoked' }
+  }, syncRevokedRes);
+  const offlineRevokedPass = syncRevokedRes.data?.results?.[0]?.result === 'REVOKED';
+  console.log(`Offline Revoked Pass Classification: ${syncRevokedRes.data?.results?.[0]?.result} (${offlineRevokedPass ? 'PASS' : 'FAIL'})`);
+
   // Clean up
-  await Pass.deleteMany({ inquiryId: /^TEST-SCAN-/ });
-  await Registration.deleteMany({ inquiryId: /^TEST-SCAN-/ });
-  await ScanRecord.deleteMany({ inquiryId: /^TEST-SCAN-/ });
+  await Pass.deleteMany({ $or: [{ inquiryId: /^TEST-SCAN-/ }, { eventId: { $in: [eventA, eventB] } }] });
+  await Registration.deleteMany({ $or: [{ inquiryId: /^TEST-SCAN-/ }, { programId: { $in: [eventA, eventB] } }] });
+  await ScanRecord.deleteMany({ $or: [{ inquiryId: /^TEST-SCAN-/ }, { eventId: { $in: [eventA, eventB] } }] });
   await mongoose.disconnect();
+
+  const allPassed =
+    scan1Pass &&
+    scan2Duplicate &&
+    wrongEventPass &&
+    invalidSigPass &&
+    attendanceMarked &&
+    syncAPass &&
+    syncBConflict &&
+    syncIdempotent &&
+    crossDeviceIdempotent &&
+    offlineManualPass &&
+    offlineRevokedPass;
 
   console.log('\n=========================================');
   console.log('PHASE C & E REPORT:');
@@ -213,7 +337,17 @@ async function runPhaseCandETests() {
   console.log(`OFFLINE MULTI-DEVICE SYNC: ${syncAPass ? 'PASS' : 'FAIL'}`);
   console.log(`OFFLINE CONFLICT RESOLUTION: ${syncBConflict ? 'PASS' : 'FAIL'}`);
   console.log(`SYNC IDEMPOTENCY: ${syncIdempotent ? 'PASS' : 'FAIL'}`);
+  console.log(`CROSS-DEVICE FAILOVER IDEMPOTENCY: ${crossDeviceIdempotent ? 'PASS' : 'FAIL'}`);
+  console.log(`OFFLINE MANUAL ROSTER SYNC: ${offlineManualPass ? 'PASS' : 'FAIL'}`);
+  console.log(`OFFLINE REVOKED PASS HANDLING: ${offlineRevokedPass ? 'PASS' : 'FAIL'}`);
   console.log('=========================================\n');
+
+  if (!allPassed) {
+    process.exitCode = 1;
+  }
 }
 
-runPhaseCandETests().catch(console.error);
+runPhaseCandETests().catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});
