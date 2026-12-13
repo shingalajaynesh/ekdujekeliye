@@ -359,9 +359,7 @@ export class EventService {
         const zoneHousefull = Boolean(
           event.status === 'housefull' ||
           event.isHousefull === true ||
-          z.isHousefull === true ||
-          z.status === 'housefull' ||
-          (cap > 0 && effectiveBooked >= cap)
+          (cap > 0 && totalLiveConfirmed > 0 ? effectiveBooked >= cap : (z.isHousefull === true || z.status === 'housefull' || (cap > 0 && effectiveBooked >= cap)))
         );
 
         return {

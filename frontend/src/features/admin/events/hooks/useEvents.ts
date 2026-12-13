@@ -293,8 +293,15 @@ export function useEvents() {
         finalFormData.cardTemplateUrl = '';
         finalFormData.clearCardTemplate = true;
       }
-      if (finalFormData.capacity && finalFormData.capacity > approved && finalFormData.status === 'housefull') {
-        finalFormData.status = (approved / finalFormData.capacity >= 0.85) ? 'few_seats' : 'upcoming';
+      if (finalFormData.capacity && finalFormData.capacity > approved) {
+        if (finalFormData.status === 'housefull' || editingProgram?.status === 'housefull' || editingProgram?.isHousefull) {
+          finalFormData.status = (approved / finalFormData.capacity >= 0.85) ? 'few_seats' : 'upcoming';
+        }
+        if (editingProgram && Number(finalFormData.capacity) > Number(editingProgram.capacity || 0) && finalFormData.status !== 'registration_closed' && finalFormData.status !== 'completed' && finalFormData.status !== 'archived') {
+          finalFormData.isHousefull = false;
+          finalFormData.isInquiryClosed = false;
+          finalFormData.isRegistrationOpen = true;
+        }
       } else if (finalFormData.capacity && approved >= finalFormData.capacity && finalFormData.status !== 'completed' && finalFormData.status !== 'archived') {
         finalFormData.status = 'housefull';
       }

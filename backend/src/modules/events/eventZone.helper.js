@@ -51,20 +51,35 @@ export function buildEventMatchIds(event, fallbackProgramId) {
   return [event?.id, event?.slug, event?.date, fallbackProgramId].filter(Boolean);
 }
 
-export async function getZoneLiveBookedCount(TargetReg, event, zone, fallbackProgramId = '') {
+function buildApprovedScopeFilter(event, fallbackProgramId = '', excludeRegistrationId = null) {
+  const ids = buildEventMatchIds(event, fallbackProgramId);
+  const dated = event?.date && !['TBD', 'TBA'].includes(String(event.date).toUpperCase());
+  return {
+    status: 'approved',
+    isDeleted: { $ne: true },
+    ...(excludeRegistrationId ? { _id: { $ne: excludeRegistrationId } } : {}),
+    $or: [
+      { programId: { $in: ids } },
+      ...(dated ? [{ programDate: event.date }] : [])
+    ]
+  };
+}
+
+export async function getEventLiveBookedCount(TargetReg, event, fallbackProgramId = '', excludeRegistrationId = null) {
+  if (!TargetReg || !event) return 0;
+  return TargetReg.countDocuments(buildApprovedScopeFilter(event, fallbackProgramId, excludeRegistrationId));
+}
+
+export async function getZoneLiveBookedCount(TargetReg, event, zone, fallbackProgramId = '', excludeRegistrationId = null) {
   if (!TargetReg || !zone) return 0;
   const cleanName = cleanZoneDisplayName(zone.name).toLowerCase();
-  const ids = buildEventMatchIds(event, fallbackProgramId);
+  const baseFilter = buildApprovedScopeFilter(event, fallbackProgramId, excludeRegistrationId);
   return TargetReg.countDocuments({
     status: 'approved',
     isDeleted: { $ne: true },
+    ...(excludeRegistrationId ? { _id: { $ne: excludeRegistrationId } } : {}),
     $and: [
-      {
-        $or: [
-          { programId: { $in: ids } },
-          ...(event?.date ? [{ programDate: event.date }] : [])
-        ]
-      },
+      { $or: baseFilter.$or },
       {
         $or: [
           { zoneId: zone.id },
@@ -73,6 +88,134 @@ export async function getZoneLiveBookedCount(TargetReg, event, zone, fallbackPro
       }
     ]
   });
+}
+
+function capacityError(message, code) {
+  const err = new Error(message);
+  err.status = 400;
+  err.code = code;
+  err.housefull = true;
+  return err;
+}
+
+function resolveTotalCap(event) {
+  if (Number(event?.capacity || 0) > 0) return Number(event.capacity);
+  if (event?.hasZones && Array.isArray(event.zones)) {
+    return event.zones.reduce((s, z) => s + Number(z.capacity || 0), 0);
+  }
+  return 0;
+}
+
+/**
+ * Checks live capacity against configured limits and (when `inquiryId` is set & `!dryRun`)
+ * atomically claims 1 counter slot via `$lt` so bookings can never exceed event or zone limits.
+ */
+export async function assertAndClaimEventCapacity({
+  TargetEvent,
+  TargetReg,
+  event,
+  zoneId = null,
+  zoneName = '',
+  inquiryId = '',
+  excludeRegistrationId = null,
+  dryRun = false
+}) {
+  if (!event?._id || !TargetEvent) return { ok: true, idempotent: false };
+
+  const fresh = await TargetEvent.findById(event._id).lean();
+  if (!fresh) throw capacityError('Event slot not found.', 'EVENT_NOT_FOUND');
+
+  const targetZone = findEventZone(fresh, zoneId || zoneName);
+  const rawZone = targetZone ? (fresh.zones || []).find((z) => z.id === targetZone.id) : null;
+  if (inquiryId) {
+    const alreadyInZone = rawZone && (rawZone.bookedInquiryIds || []).includes(inquiryId);
+    const alreadyInEvt = !rawZone && (fresh.bookedInquiryIds || []).includes(inquiryId);
+    if (alreadyInZone || alreadyInEvt) return { ok: true, idempotent: true };
+  }
+
+  const eventCap = resolveTotalCap(fresh);
+  const zoneCap = Number(rawZone?.capacity || 0);
+  const liveTotal = TargetReg ? await getEventLiveBookedCount(TargetReg, fresh, '', excludeRegistrationId) : Number(fresh.bookingsCount || 0);
+  const effTotal = liveTotal > 0 ? liveTotal : Number(fresh.bookingsCount || 0);
+  if (eventCap > 0 && effTotal >= eventCap) {
+    throw capacityError(`Housefull: Event capacity (${effTotal}/${eventCap}) reached.`, 'EVENT_HOUSEFULL');
+  }
+
+  let liveZone = 0;
+  if (rawZone) {
+    liveZone = TargetReg ? await getZoneLiveBookedCount(TargetReg, fresh, rawZone, '', excludeRegistrationId) : Number(rawZone.bookedCouples || 0);
+    const effZone = liveTotal > 0 ? liveZone : Number(rawZone.bookedCouples || 0);
+    if (zoneCap > 0 && effZone >= zoneCap) {
+      throw capacityError(`HOUSEFULL: "${rawZone.name}" zone capacity (${effZone}/${zoneCap}) reached.`, 'ZONE_FULL');
+    }
+  }
+
+  if (dryRun || !inquiryId) return { ok: true, idempotent: false };
+
+  // Heal stale high cached counters before atomic $lt claim when live records exist
+  if (liveTotal > 0) {
+    const syncSet = {};
+    if (Number(fresh.bookingsCount || 0) !== liveTotal) {
+      syncSet.bookingsCount = liveTotal;
+      syncSet.isHousefull = false;
+      if (fresh.status === 'housefull') syncSet.status = (eventCap > 0 && liveTotal / eventCap >= 0.85) ? 'few_seats' : 'upcoming';
+    }
+    if (rawZone && Number(rawZone.bookedCouples || 0) !== liveZone) {
+      syncSet['zones.$.bookedCouples'] = liveZone;
+      syncSet['zones.$.isHousefull'] = false;
+      syncSet['zones.$.status'] = '';
+    }
+    if (Object.keys(syncSet).length > 0) {
+      await TargetEvent.updateOne(rawZone ? { _id: fresh._id, 'zones.id': rawZone.id } : { _id: fresh._id }, { $set: syncSet }).catch(() => { });
+    }
+  }
+
+  const useZone = Boolean(rawZone && fresh.hasZones);
+  const claimed = await TargetEvent.findOneAndUpdate(
+    useZone
+      ? {
+        _id: fresh._id,
+        ...(eventCap > 0 ? { bookingsCount: { $lt: eventCap } } : {}),
+        zones: { $elemMatch: { id: rawZone.id, ...(zoneCap > 0 ? { bookedCouples: { $lt: zoneCap } } : {}), bookedInquiryIds: { $ne: inquiryId } } }
+      }
+      : {
+        _id: fresh._id,
+        ...(eventCap > 0 ? { bookingsCount: { $lt: eventCap } } : {}),
+        bookedInquiryIds: { $ne: inquiryId }
+      },
+    useZone
+      ? { $inc: { 'zones.$.bookedCouples': 1, bookingsCount: 1 }, $addToSet: { 'zones.$.bookedInquiryIds': inquiryId } }
+      : { $inc: { bookingsCount: 1 }, $addToSet: { bookedInquiryIds: inquiryId } },
+    { returnDocument: 'after' }
+  ).lean();
+
+  if (!claimed) {
+    const recheck = await TargetEvent.findById(fresh._id).lean();
+    const rz = rawZone && recheck ? (recheck.zones || []).find((z) => z.id === rawZone.id) : null;
+    if ((rz && (rz.bookedInquiryIds || []).includes(inquiryId)) || (!rz && recheck && (recheck.bookedInquiryIds || []).includes(inquiryId))) {
+      return { ok: true, idempotent: true };
+    }
+    if (rawZone && zoneCap > 0 && Number(rz?.bookedCouples || 0) >= zoneCap) {
+      throw capacityError(`HOUSEFULL: "${rawZone.name}" zone capacity reached.`, 'ZONE_FULL');
+    }
+    throw capacityError(`Housefull: Event capacity (${eventCap}) reached.`, 'EVENT_HOUSEFULL');
+  }
+
+  // Seal zone / event housefull flags when capacity hits limit
+  const cz = rawZone ? (claimed.zones || []).find((z) => z.id === rawZone.id) : null;
+  const sealSet = {};
+  if (cz && zoneCap > 0 && Number(cz.bookedCouples || 0) >= zoneCap && !cz.isHousefull) {
+    sealSet['zones.$.isHousefull'] = true;
+    sealSet['zones.$.status'] = 'housefull';
+  }
+  if (eventCap > 0 && Number(claimed.bookingsCount || 0) >= eventCap && !['completed', 'archived', 'registration_closed'].includes(claimed.status)) {
+    sealSet.status = 'housefull';
+    sealSet.isHousefull = true;
+  }
+  if (Object.keys(sealSet).length > 0) {
+    await TargetEvent.updateOne(cz ? { _id: claimed._id, 'zones.id': cz.id } : { _id: claimed._id }, { $set: sealSet }).catch(() => { });
+  }
+  return { ok: true, idempotent: false };
 }
 
 export async function computeEventZonesAvailability(event, TargetReg, allowedTiers = [], fallbackProgramId = '') {
@@ -95,17 +238,17 @@ export async function computeEventZonesAvailability(event, TargetReg, allowedTie
 
   const zoneAgg = TargetReg
     ? await TargetReg.aggregate([
-        { $match: progMatch },
-        {
-          $group: {
-            _id: {
-              zoneId: { $toLower: { $ifNull: ['$zoneId', ''] } },
-              zoneName: { $toLower: { $ifNull: ['$zoneName', ''] } }
-            },
-            count: { $sum: 1 }
-          }
+      { $match: progMatch },
+      {
+        $group: {
+          _id: {
+            zoneId: { $toLower: { $ifNull: ['$zoneId', ''] } },
+            zoneName: { $toLower: { $ifNull: ['$zoneName', ''] } }
+          },
+          count: { $sum: 1 }
         }
-      ]).catch(() => [])
+      }
+    ]).catch(() => [])
     : [];
 
   const totalLiveApproved = (zoneAgg || []).reduce((sum, s) => sum + Number(s.count || 0), 0);

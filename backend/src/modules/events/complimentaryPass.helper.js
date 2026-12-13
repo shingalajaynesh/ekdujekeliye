@@ -4,42 +4,23 @@ import { invitationCardService } from '../../services/invitationCard.service.js'
 import { sendUtilityTemplate } from '../../integrations/whatsapp/whatsapp.service.js';
 import { communicationSchedulerService } from '../../services/communicationScheduler.service.js';
 import { formatToDDMMYYYY } from '../../utils/dateFormat.js';
+import { assertAndClaimEventCapacity } from './eventZone.helper.js';
 
 /**
- * Atomically increments zone or event booked counts for an instantly approved pass,
- * idempotently guarded by `inquiryId`.
+ * Atomically enforces capacity limits and increments zone or event booked counts
+ * for an instantly approved pass, idempotently guarded by `inquiryId`.
  */
-export async function incrementEventCapacity({ TargetEvent, event, zoneId, inquiryId }) {
+export async function incrementEventCapacity({ TargetEvent, TargetReg = null, event, zoneId, zoneName = '', inquiryId, excludeRegistrationId = null }) {
   if (!event?._id || !inquiryId) return;
-  const EventModel = TargetEvent || Event;
-  const hasZoneTarget = Boolean(
-    zoneId && (event.hasZones || (Array.isArray(event.zones) && event.zones.length > 0))
-  );
-
-  if (hasZoneTarget) {
-    await EventModel.updateOne(
-      {
-        _id: event._id,
-        'zones.id': zoneId,
-        'zones.bookedInquiryIds': { $ne: inquiryId }
-      },
-      {
-        $inc: { 'zones.$.bookedCouples': 1, bookingsCount: 1 },
-        $addToSet: { 'zones.$.bookedInquiryIds': inquiryId }
-      }
-    ).catch(() => {});
-  } else {
-    await EventModel.updateOne(
-      {
-        _id: event._id,
-        bookedInquiryIds: { $ne: inquiryId }
-      },
-      {
-        $inc: { bookingsCount: 1 },
-        $addToSet: { bookedInquiryIds: inquiryId }
-      }
-    ).catch(() => {});
-  }
+  return assertAndClaimEventCapacity({
+    TargetEvent: TargetEvent || Event,
+    TargetReg,
+    event,
+    zoneId,
+    zoneName,
+    inquiryId,
+    excludeRegistrationId
+  });
 }
 
 /**

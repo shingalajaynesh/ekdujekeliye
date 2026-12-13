@@ -216,6 +216,7 @@ export class RegistrationService {
         $and: [
           eventFilter,
           { isDeleted: { $ne: true } },
+          { status: { $ne: 'rejected' } },
           {
             $or: [
               { status: 'approved' },
@@ -263,6 +264,7 @@ export class RegistrationService {
               ]
             },
             { isDeleted: { $ne: true } },
+            { status: { $ne: 'rejected' } },
             {
               $or: [
                 { status: 'approved' },

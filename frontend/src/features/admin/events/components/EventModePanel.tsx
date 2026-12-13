@@ -475,9 +475,16 @@ export const EventModePanel: React.FC<EventModePanelProps> = ({
                       value={zone.capacity}
                       onChange={(e) => {
                         const newZones = [...(formData.zones || [])];
-                        newZones[index] = { ...newZones[index], capacity: Number(e.target.value) };
+                        newZones[index] = { ...newZones[index], capacity: Number(e.target.value), isHousefull: false, status: '' };
                         const newTotal = newZones.reduce((sum, z) => sum + (Number(z.capacity) || 0), 0);
-                        setFormData((prev) => ({ ...prev, zones: newZones, capacity: newTotal }));
+                        const approved = editingProgram ? (editingProgram.approvedCount ?? editingProgram.bookingsCount ?? 0) : 0;
+                        let newStatus = formData.status || 'upcoming';
+                        if (newTotal > approved && newStatus === 'housefull') {
+                          newStatus = (newTotal > 0 && (approved / newTotal >= 0.85)) ? 'few_seats' : 'upcoming';
+                        } else if (newTotal > 0 && approved >= newTotal && newStatus !== 'completed' && newStatus !== 'archived') {
+                          newStatus = 'housefull';
+                        }
+                        setFormData((prev) => ({ ...prev, zones: newZones, capacity: newTotal, status: newStatus }));
                       }}
                       className="w-full px-2.5 py-1.5 bg-stone-50 border border-stone-300 rounded-lg text-xs font-bold text-stone-900 focus:outline-none focus:border-rose-500"
                     />

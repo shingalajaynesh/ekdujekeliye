@@ -250,4 +250,102 @@ test('Rejected-with-captured registrations do not count as confirmed or block Fr
   assert.equal(refreshedEvent.bookingsCount, 3);
   assert.equal(refreshedPureLove.bookedCouples, 1);
   assert.equal(refreshedPureLove.isHousefull, false);
+
+  // 6. Strict capacity cap: fill the remaining Pure Love slot (2/2, 4/4 total), then block overflow attempts
+  const adminCreateOk = await fetch(`${baseUrl}/api/registrations/admin-create`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${superToken}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      husbandName: 'Cap',
+      wifeName: 'Fill',
+      surname: 'Tester',
+      phoneNumber: '9000000101',
+      programId: EVENT_ID,
+      zoneId: 'zone-pure-love',
+      status: 'approved',
+      paymentStatus: 'captured'
+    })
+  });
+  assert.equal(adminCreateOk.status, 201);
+
+  const overflowCreateRes = await fetch(`${baseUrl}/api/registrations/admin-create`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${superToken}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      husbandName: 'Overflow',
+      wifeName: 'Blocked',
+      surname: 'Tester',
+      phoneNumber: '9000000102',
+      programId: EVENT_ID,
+      zoneId: 'zone-pure-love',
+      status: 'approved',
+      paymentStatus: 'captured'
+    })
+  });
+  assert.equal(overflowCreateRes.status, 400);
+
+  // Also test late Razorpay capture on pre-existing pending inquiry after capacity is 4/4
+  const { paymentService } = await import('../src/modules/payments/payment.service.js');
+  const pendingLate = await Registration.create({
+    inquiryId: `${TEST_PREFIX}-LATE-1`,
+    husbandName: 'Late',
+    wifeName: 'Pay',
+    phoneNumber: '9000000103',
+    programId: EVENT_ID,
+    programDate: event.date,
+    zoneId: 'zone-pure-love',
+    zoneName: 'Pure Love',
+    status: 'pending',
+    payment: { provider: 'razorpay', status: 'pending', amount: 3000 }
+  });
+  const lateEventObj = await Event.findOne({ id: EVENT_ID });
+  await assert.rejects(
+    async () => paymentService.reconcilePaymentFinalization({
+      submission: pendingLate,
+      eventObj: lateEventObj,
+      paymentId: `pay_late_${Date.now()}`,
+      orderId: `order_late_${Date.now()}`,
+      amount: 3000
+    }),
+    (err) => err.code === 'EVENT_HOUSEFULL' || err.code === 'ZONE_FULL'
+  );
+  const confirmedAfterLate = await Registration.countDocuments({ programId: EVENT_ID, status: 'approved', isDeleted: { $ne: true } });
+  assert.equal(confirmedAfterLate, 4, 'Must strictly remain capped at 4/4');
+
+  // 7. Admin Slot Update increases Pure Love capacity (2 -> 3, total 4 -> 5) -> event & link auto-reopen
+  await FreeSeatLink.updateOne({ code: LINK_CODE }, { $set: { status: 'ACTIVE', maxSeats: 4, usedSeats: 1 } });
+  await StaffUser.updateOne({ _id: superAdmin._id }, { $set: { 'features.programs': true } });
+  const editEventRes = await fetch(`${baseUrl}/api/events/${EVENT_ID}`, {
+    method: 'PUT',
+    headers: {
+      Authorization: `Bearer ${superToken}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      capacity: 5,
+      status: 'housefull', // Simulate stale client status when increasing capacity
+      isRegistrationOpen: false,
+      zones: [
+        { id: 'zone-warm-hug', name: 'Warm Hug', price: 1500, capacity: 2 },
+        { id: 'zone-pure-love', name: 'Pure Love', price: 3000, capacity: 3 }
+      ]
+    })
+  });
+  assert.equal(editEventRes.status, 200);
+  const editEventJson = await editEventRes.json();
+  const editedProg = editEventJson.data || editEventJson;
+  assert.equal(editedProg.status, 'upcoming');
+  assert.equal(editedProg.isHousefull, false);
+  assert.equal(editedProg.isRegistrationOpen, true);
+
+  const resolveAfterReopen = await fetch(`${baseUrl}/api/free-seats/resolve?code=${LINK_CODE}`);
+  const resolveAfterJson = await resolveAfterReopen.json();
+  assert.equal(resolveAfterJson.isOpen, true);
+  assert.equal(resolveAfterJson.status, 'ACTIVE');
 });

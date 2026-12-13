@@ -30,6 +30,7 @@ import { getRazorpayInstance } from '../../integrations/razorpay/razorpay.servic
 import { isEventAllowedForUser } from '../../middleware/auth.js';
 import { recordAuditLog } from '../../services/auditLog.service.js';
 import { VIP_FALSE_FILTER, VIP_TRUE_FILTER } from '../vip/vipFilter.helper.js';
+import { assertAndClaimEventCapacity } from '../events/eventZone.helper.js';
 
 // High-speed In-Memory Query Cache for Admin Registrations List (8s TTL to deduplicate polling without persisting stale data)
 const submissionsQueryCache = new Map();
@@ -77,39 +78,21 @@ export const approveRegistration = async (req, res) => {
 
     const finalAmount = sub.isVip ? 0 : (sub.payment?.amount || sub.zonePrice || (event?.price || 1500));
 
-    // Zone capacity guard for approving registrations
-    if (sub.status !== 'approved' && sub.zoneId && event?.zones && Array.isArray(event.zones)) {
-      const targetZone = event.zones.find((z) => z.id === sub.zoneId);
-      if (targetZone && targetZone.capacity > 0) {
-        const cleanZoneName = (targetZone.name || '').replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
-        const RegModelToUse = resolveModelsForEvent(event).Registration;
-        const currentZoneBooked = await RegModelToUse.countDocuments({
-          status: 'approved',
-          isDeleted: { $ne: true },
-          $and: [
-            {
-              $or: [
-                { programId: { $in: [event.id, event.slug, event.date, sub.programId].filter(Boolean) } },
-                ...(event.date ? [{ programDate: event.date }] : [])
-              ]
-            },
-            {
-              $or: [
-                { zoneId: targetZone.id },
-                { zoneName: new RegExp(cleanZoneName, 'i') }
-              ]
-            }
-          ]
+    // Strict Event & Zone capacity guard (no override past capacity limits)
+    const { Registration: ApproveRegModel } = resolveModelsForEvent(event || sub.programId);
+    if (sub.status !== 'approved' && event) {
+      try {
+        await assertAndClaimEventCapacity({
+          TargetEvent: TargetEvtModel,
+          TargetReg: ApproveRegModel,
+          event,
+          zoneId: sub.zoneId,
+          zoneName: sub.zoneName,
+          dryRun: true,
+          excludeRegistrationId: sub._id
         });
-
-        if (currentZoneBooked >= targetZone.capacity && !req.body?.forceOverride) {
-          return res.status(400).json({
-            error: `Capacity exceeded: Zone "${targetZone.name}" is already at full capacity (${currentZoneBooked}/${targetZone.capacity}). Registration cannot be approved into a full zone.`,
-            code: 'ZONE_CAPACITY_EXCEEDED',
-            currentCount: currentZoneBooked,
-            capacity: targetZone.capacity
-          });
-        }
+      } catch (capErr) {
+        return res.status(capErr.status || 400).json({ error: capErr.message, code: capErr.code, housefull: true });
       }
     }
 
@@ -225,6 +208,22 @@ export const approveRegistration = async (req, res) => {
       }
     }
 
+    if (sub.status !== 'approved' && event) {
+      try {
+        await assertAndClaimEventCapacity({
+          TargetEvent: TargetEvtModel,
+          TargetReg: ApproveRegModel,
+          event,
+          zoneId: sub.zoneId,
+          zoneName: sub.zoneName,
+          inquiryId: sub.inquiryId,
+          excludeRegistrationId: sub._id
+        });
+      } catch (capErr) {
+        return res.status(capErr.status || 400).json({ error: capErr.message, code: capErr.code, housefull: true });
+      }
+    }
+
     sub.status = 'approved';
     const resolvedProvider = verifiedGateway || (cleanUtr ? 'phonepe' : (sub.isVip ? 'manual_invite' : (isSuperAdmin ? 'super_admin_manual' : (sub.payment?.provider || 'manual'))));
 
@@ -263,35 +262,9 @@ export const approveRegistration = async (req, res) => {
       sub.finalization.completedAt = sub.finalization.completedAt || new Date();
     }
     await sub.save();
+    eventService.invalidateCache();
+    invalidateDashboardCache();
     clearSubmissionsCache();
-
-    // Increment event zone / bookings capacity
-    if (event) {
-      if (sub.zoneId && event.hasZones) {
-        await TargetEvtModel.updateOne(
-          {
-            _id: event._id,
-            'zones.id': sub.zoneId,
-            'zones.bookedInquiryIds': { $ne: sub.inquiryId }
-          },
-          {
-            $inc: { 'zones.$.bookedCouples': 1, bookingsCount: 1 },
-            $addToSet: { 'zones.$.bookedInquiryIds': sub.inquiryId }
-          }
-        ).catch(() => {});
-      } else {
-        await TargetEvtModel.updateOne(
-          {
-            _id: event._id,
-            bookedInquiryIds: { $ne: sub.inquiryId }
-          },
-          {
-            $inc: { bookingsCount: 1 },
-            $addToSet: { bookedInquiryIds: sub.inquiryId }
-          }
-        ).catch(() => {});
-      }
-    }
 
     // Sync central payment ledger
     const pmtId = cleanUtr || sub.payment?.razorpayPaymentId || sub.payment?.utr || `SUPER_MANUAL_${sub.inquiryId}`;
@@ -683,7 +656,7 @@ export const adminCreateRegistration = async (req, res) => {
       ]
     };
 
-    const { Registration: RegModel } = resolveModelsForEvent(program);
+    const { Registration: RegModel, Event: CreateEvtModel } = resolveModelsForEvent(program);
 
     // Duplicate phone check for the same event date
     const existing = await RegModel.findOne({
@@ -876,7 +849,24 @@ export const adminCreateRegistration = async (req, res) => {
       transferHistory: []
     });
 
+    if (finalStatus === 'approved') {
+      try {
+        await assertAndClaimEventCapacity({
+          TargetEvent: CreateEvtModel || Event,
+          TargetReg: RegModel,
+          event: program,
+          zoneId: sub.zoneId,
+          zoneName: sub.zoneName,
+          inquiryId: sub.inquiryId
+        });
+      } catch (capErr) {
+        return res.status(capErr.status || 400).json({ error: capErr.message, code: capErr.code, housefull: true });
+      }
+    }
+
     await sub.save();
+    eventService.invalidateCache();
+    invalidateDashboardCache();
 
     // Mirror to primary registration collection if separate
     if (RegModel !== Registration) {
@@ -2384,7 +2374,7 @@ export const adminUpgradeRegistration = async (req, res) => {
       utr,
       adminNotes,
       waiveDelta: Boolean(waiveDelta),
-      forceCapacityOverride: Boolean(forceCapacityOverride && req.user?.role === 'SUPER_ADMIN'),
+      forceCapacityOverride: false,
       adminUser: req.user
     });
 

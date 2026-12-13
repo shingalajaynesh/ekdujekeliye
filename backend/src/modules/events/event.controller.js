@@ -398,18 +398,32 @@ export const updateEvent = async (req, res) => {
     }
 
     // Dynamic capacity & status normalization:
-    // Ensure that increasing capacity automatically re-opens booking, and reaching capacity marks housefull
-    const targetCapacity = updates.capacity !== undefined ? Number(updates.capacity) : (event.capacity || 1000);
+    // Ensure that increasing capacity (event or zone) automatically re-opens booking, and reaching capacity marks housefull
+    const isZonedUpdate = (updates.hasZones ?? event.hasZones) && Array.isArray(updates.zones) && updates.zones.length > 0;
+    const zonesCapSum = isZonedUpdate ? updates.zones.reduce((sum, z) => sum + Number(z.capacity || 0), 0) : 0;
+    const prevZonesCapSum = Array.isArray(event.zones) ? event.zones.reduce((sum, z) => sum + Number(z.capacity || 0), 0) : 0;
+    const targetCapacity = (isZonedUpdate && zonesCapSum > 0 && (updates.capacity === undefined || (zonesCapSum !== prevZonesCapSum && Number(updates.capacity) === Number(event.capacity))))
+      ? zonesCapSum
+      : (updates.capacity !== undefined ? Number(updates.capacity) : (event.capacity || 1000));
+    if (isZonedUpdate && zonesCapSum > 0 && targetCapacity === zonesCapSum) {
+      updates.capacity = targetCapacity;
+    }
+
     const RegModel = (isOct25 || (env.OCT25_DB_NAME && event.targetDatabase === env.OCT25_DB_NAME))
       ? getOct25Database().Registration
       : Registration;
+    const progIds = [event.id, event.slug, event.date, id].filter(Boolean);
     const approvedCount = await RegModel.countDocuments({
-      programId: { $in: [event.id, event.slug, event.date, id].filter(Boolean) },
+      $or: [
+        { programId: { $in: progIds } },
+        ...(event.date && !['TBD', 'TBA'].includes(String(event.date).toUpperCase()) ? [{ programDate: event.date }] : [])
+      ],
       status: 'approved',
       isDeleted: { $ne: true }
     });
 
     const isCapacityReached = targetCapacity > 0 && approvedCount >= targetCapacity;
+    const capacityIncreased = targetCapacity > Number(event.capacity || 0) || zonesCapSum > prevZonesCapSum;
 
     if (isCapacityReached) {
       if (updates.status !== 'completed' && updates.status !== 'archived') {
@@ -422,7 +436,8 @@ export const updateEvent = async (req, res) => {
         updates.status = (targetCapacity > 0 && (approvedCount / targetCapacity >= 0.85)) ? 'few_seats' : 'upcoming';
       }
       updates.isHousefull = false;
-      if (event.status === 'housefull' && event.isInquiryClosed) {
+      const explicitClosedStatus = ['registration_closed', 'completed', 'archived'].includes(updates.status);
+      if ((event.status === 'housefull' || event.isHousefull === true || capacityIncreased) && !explicitClosedStatus) {
         updates.isInquiryClosed = false;
         updates.isRegistrationOpen = true;
       }

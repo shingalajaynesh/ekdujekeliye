@@ -11,6 +11,9 @@ import { formatToDDMMYYYY, parseDateToISO } from '../../utils/dateFormat.js';
 import { qrPassService } from '../passes/qrPass.service.js';
 import { recordAuditLog } from '../../services/auditLog.service.js';
 import { EXCLUDE_FREE_SEAT_CONDITION } from '../vip/vipFilter.helper.js';
+import { assertAndClaimEventCapacity } from '../events/eventZone.helper.js';
+import { eventService } from '../events/event.service.js';
+import { invalidateDashboardCache } from '../admin/admin.controller.js';
 
 function getDateVariants(dateStr) {
   if (!dateStr || dateStr === 'TBD' || dateStr === 'TBA') return [];
@@ -359,6 +362,8 @@ export const staffCheckin = async (req, res) => {
     registration.attendance = attendance === 'present' ? 'present' : 'unmarked';
     registration.attendanceMarkedAt = attendance === 'present' ? new Date() : null;
 
+    const wasApprovedBefore = registration.status === 'approved';
+    const StaffEvtModel = RegModel !== Registration ? getOct25Database().Event : Event;
     if (req.body.markPaid && registration.payment?.status !== 'captured') {
       const isSuper = req.user?.role === 'SUPER_ADMIN';
       const staffUtr = req.body.utr ? String(req.body.utr).trim().toUpperCase() : null;
@@ -377,6 +382,21 @@ export const staffCheckin = async (req, res) => {
           });
         }
       }
+      if (!wasApprovedBefore) {
+        try {
+          await assertAndClaimEventCapacity({
+            TargetEvent: StaffEvtModel,
+            TargetReg: RegModel,
+            event,
+            zoneId: registration.zoneId,
+            zoneName: registration.zoneName,
+            inquiryId: registration.inquiryId,
+            excludeRegistrationId: registration._id
+          });
+        } catch (capErr) {
+          return res.status(capErr.status || 400).json({ error: capErr.message, code: capErr.code, housefull: true });
+        }
+      }
       if (!registration.payment) registration.payment = {};
       registration.payment.status = 'captured';
       registration.payment.method = staffUtr ? 'upi' : 'spot_cash';
@@ -386,6 +406,10 @@ export const staffCheckin = async (req, res) => {
     }
 
     await registration.save();
+    if (req.body.markPaid && !wasApprovedBefore) {
+      eventService.invalidateCache();
+      invalidateDashboardCache();
+    }
 
     // Record scan audit log
     try {

@@ -7,6 +7,7 @@ import {
   computeEventZonesAvailability,
   findEventZone,
   getEventCandidateZones,
+  getEventLiveBookedCount,
   isEventClosedForRegistration
 } from '../events/eventZone.helper.js';
 
@@ -81,6 +82,9 @@ export const checkVipLink = async (req, res) => {
       : null;
 
     const isEventClosed = isEventClosedForRegistration(event);
+    const liveEventBooked = event ? await getEventLiveBookedCount(TargetReg, event, link.programId) : 0;
+    const eventCap = Number(event?.capacity || 0) || (Array.isArray(event?.zones) ? event.zones.reduce((s, z) => s + Number(z.capacity || 0), 0) : 0);
+    const isEventCapacityReached = Boolean(event?.status === 'housefull' || event?.isHousefull === true || (eventCap > 0 && liveEventBooked >= eventCap));
     const isTargetZoneSoldOut = Boolean(!isAnyTierAllowed && assignedZone?.isSoldOut);
     const areAllAnyTiersSoldOut = Boolean(
       isAnyTierAllowed &&
@@ -93,11 +97,11 @@ export const checkVipLink = async (req, res) => {
     let effectiveStatus = link.status;
     if (isEventClosed || effectiveStatus === 'CLOSED') {
       effectiveStatus = 'CLOSED';
-    } else if (effectiveStatus === 'ACTIVE' && (isLinkCapacityExceeded || isZoneCapacityExceeded)) {
+    } else if (effectiveStatus === 'ACTIVE' && (isLinkCapacityExceeded || isZoneCapacityExceeded || isEventCapacityReached)) {
       effectiveStatus = 'HOUSEFULL';
     }
 
-    const isOpen = effectiveStatus === 'ACTIVE' && !isLinkCapacityExceeded && !isZoneCapacityExceeded;
+    const isOpen = effectiveStatus === 'ACTIVE' && !isLinkCapacityExceeded && !isZoneCapacityExceeded && !isEventCapacityReached;
 
     res.json({
       found: true,

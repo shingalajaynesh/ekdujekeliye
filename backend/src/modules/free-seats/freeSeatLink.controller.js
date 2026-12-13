@@ -20,16 +20,16 @@ import { env } from '../../config/env.js';
 import { warmRegistrationMediaCache, invalidateRegistrationMediaCache } from '../media/media.controller.js';
 import { clearSubmissionsCache } from '../registrations/admin-registration.controller.js';
 import {
+  assertAndClaimEventCapacity,
   cleanZoneDisplayName,
   computeEventZonesAvailability,
   findEventZone,
   getEventCandidateZones,
-  getZoneLiveBookedCount,
+  getEventLiveBookedCount,
   isEventClosedForRegistration
 } from '../events/eventZone.helper.js';
 import {
-  ensureAndDispatchComplimentaryPass,
-  incrementEventCapacity
+  ensureAndDispatchComplimentaryPass
 } from '../events/complimentaryPass.helper.js';
 
 function userHasFeature(user, key) {
@@ -834,11 +834,14 @@ export const resolveFreeSeatCode = async (req, res) => {
     }
 
     const isEventClosed = isEventClosedForRegistration(event);
+    const liveEventBooked = event ? await getEventLiveBookedCount(TargetReg, event, link.programId) : 0;
+    const eventCap = Number(event?.capacity || 0) || (Array.isArray(event?.zones) ? event.zones.reduce((s, z) => s + Number(z.capacity || 0), 0) : 0);
+    const isEventCapacityReached = Boolean(event?.status === 'housefull' || event?.isHousefull === true || (eventCap > 0 && liveEventBooked >= eventCap));
     const isLinkCapacityExceeded = link.maxSeats > 0 && liveCount >= link.maxSeats;
     let effectiveStatus = link.status;
     if (isEventClosed || effectiveStatus === 'CLOSED') {
       effectiveStatus = 'CLOSED';
-    } else if (effectiveStatus === 'ACTIVE' && isLinkCapacityExceeded) {
+    } else if (effectiveStatus === 'ACTIVE' && (isLinkCapacityExceeded || isEventCapacityReached)) {
       effectiveStatus = 'HOUSEFULL';
     }
 
@@ -866,7 +869,7 @@ export const resolveFreeSeatCode = async (req, res) => {
       effectiveStatus = 'HOUSEFULL';
     }
 
-    const isOpen = effectiveStatus === 'ACTIVE' && !isLinkCapacityExceeded && !isTargetZoneSoldOut && !allTiersSoldOut;
+    const isOpen = effectiveStatus === 'ACTIVE' && !isLinkCapacityExceeded && !isEventCapacityReached && !isTargetZoneSoldOut && !allTiersSoldOut;
 
     let housefullMessage = 'આ લિંક પર ઉપલબ્ધ તમામ બેઠકો પૂર્ણ થઈ ગયેલ છે (Housefull).';
     if (isEventClosed || effectiveStatus === 'CLOSED') {
@@ -1090,25 +1093,11 @@ export const submitFreeSeatRegistration = async (req, res) => {
       ? 'Special VVIP Guest (સ્પેશિયલ VVIP ગેસ્ટ)'
       : cleanZoneDisplayName(targetZoneName);
 
-    // Strict Zone Capacity Guard: Verify target zone capacity from active registrations
-    const targetZoneObj = findEventZone({ zones: allEventZones }, targetZoneId) || findEventZone({ zones: allEventZones }, targetZoneName);
-    const targetZoneCapacity = Number(targetZoneObj?.capacity || 0);
-
-    if (targetZoneCapacity > 0) {
-      const currentBookedInZone = await getZoneLiveBookedCount(
-        RegModel,
-        event,
-        targetZoneObj || { id: targetZoneId, name: targetZoneName },
-        link.programId
-      );
-
-      if (currentBookedInZone >= targetZoneCapacity) {
-        return res.status(400).json({
-          error: `HOUSEFULL: "${targetZoneName}" ઝોનની તમામ ${targetZoneCapacity} બેઠકો પૂર્ણ થઈ ગયેલ છે. આ ઝોન માટે હવે ફ્રી પાસ રજીસ્ટ્રેશન શક્ય નથી (Selected zone has reached full capacity).`,
-          housefull: true,
-          zoneId: targetZoneId
-        });
-      }
+    // Strict Event & Zone Capacity Guard before ID generation / media upload
+    try {
+      await assertAndClaimEventCapacity({ TargetEvent: TargetEvent || Event, TargetReg: RegModel, event, zoneId: targetZoneId, zoneName: targetZoneName, dryRun: true });
+    } catch (capErr) {
+      return res.status(capErr.status || 400).json({ error: capErr.message, housefull: true, code: capErr.code, zoneId: targetZoneId });
     }
 
     // Generate unique event-scoped Inquiry ID with Tier Prefix (e.g. EK09-WH-001, EK10-PL-001)
@@ -1245,6 +1234,12 @@ export const submitFreeSeatRegistration = async (req, res) => {
       }
     });
 
+    try {
+      await assertAndClaimEventCapacity({ TargetEvent: TargetEvent || Event, TargetReg: RegModel, event, zoneId: targetZoneId, zoneName: targetZoneName, inquiryId });
+    } catch (capErr) {
+      return res.status(capErr.status || 400).json({ error: capErr.message, housefull: true, code: capErr.code, zoneId: targetZoneId });
+    }
+
     await reg.save();
 
     // Mirror to primary registration collection if separate
@@ -1269,8 +1264,7 @@ export const submitFreeSeatRegistration = async (req, res) => {
     }
     await link.save().catch(() => {});
 
-    // Atomically update event zone counters, generate pass immediately, and dispatch WhatsApp
-    await incrementEventCapacity({ TargetEvent, event, zoneId: targetZoneId, inquiryId });
+    // Event counters already claimed atomically prior to save; invalidate caches & dispatch pass
     eventService.invalidateCache();
     clearSubmissionsCache();
     await ensureAndDispatchComplimentaryPass({

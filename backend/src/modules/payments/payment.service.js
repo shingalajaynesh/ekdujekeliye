@@ -19,6 +19,7 @@ import { invalidateRegistrationMediaCache } from '../media/media.controller.js';
 import { finalizeBookOrderWebhook } from '../book/bookPaymentReconcile.service.js';
 import { TransactionReadinessPolicy } from '../../policies/transactionReadiness.policy.js';
 import { resolveAuthoritativePrice } from '../../policies/capacity.policy.js';
+import { assertAndClaimEventCapacity } from '../events/eventZone.helper.js';
 import {
   validateUpgradeEligibility,
   getAvailableUpgradeOptions,
@@ -595,7 +596,87 @@ export class PaymentService {
     }
 
     try {
-      // 1. Core Registration Capture Transition (Atomic Conditional Transition)
+      // 1. Atomic Capacity Gate BEFORE marking registration approved
+      // Ensures concurrent/late Razorpay captures NEVER overflow event or zone limits (e.g. 551/550)
+      const isCapacityDone = submission.finalization?.capacityState === 'COMPLETE' || submission.finalization?.capacityIncremented === true;
+      if (!isCapacityDone && eventObj) {
+        const capacityLeaseId = crypto.randomUUID();
+        const capacityLeaseExpires = new Date(Date.now() + 30000);
+        const acquired = await TargetRegModel.findOneAndUpdate(
+          {
+            _id: submission._id,
+            'finalization.capacityState': { $ne: 'COMPLETE' },
+            'finalization.capacityIncremented': { $ne: true },
+            $or: [
+              { 'finalization.capacityState': 'PENDING' },
+              { 'finalization.capacityLease.expiresAt': { $lt: new Date() } },
+              { 'finalization.capacityLease.leaseId': null },
+              { 'finalization.capacityLease': { $exists: false } }
+            ]
+          },
+          {
+            $set: {
+              'finalization.capacityState': 'PROCESSING',
+              'finalization.capacityLease.leaseId': capacityLeaseId,
+              'finalization.capacityLease.expiresAt': capacityLeaseExpires
+            }
+          },
+          { returnDocument: 'after' }
+        );
+
+        if (acquired) {
+          submission = acquired;
+          try {
+            await assertAndClaimEventCapacity({
+              TargetEvent: TargetEvtModel,
+              TargetReg: TargetRegModel,
+              event: eventObj,
+              zoneId: submission.zoneId,
+              zoneName: submission.zoneName,
+              inquiryId: submission.inquiryId,
+              excludeRegistrationId: submission._id
+            });
+          } catch (capErr) {
+            await TargetRegModel.findOneAndUpdate(
+              { _id: submission._id },
+              {
+                $set: {
+                  status: 'rejected',
+                  rejectionReason: `Auto-declined: ${capErr.message} (Payment captured after full capacity; refund required)`,
+                  'payment.status': 'captured',
+                  'payment.provider': 'razorpay',
+                  'payment.razorpayPaymentId': paymentId,
+                  'payment.paymentId': paymentId,
+                  'finalization.state': 'CANCELLED',
+                  'finalization.capacityState': 'PENDING',
+                  'finalization.lastError': capErr.message,
+                  'finalization.capacityLease.leaseId': null,
+                  'finalization.capacityLease.expiresAt': null
+                }
+              }
+            ).catch(() => {});
+            eventService?.invalidateCache?.();
+            throw capErr;
+          }
+
+          const completedCapacity = await TargetRegModel.findOneAndUpdate(
+            { _id: submission._id, 'finalization.capacityLease.leaseId': capacityLeaseId },
+            {
+              $set: {
+                'finalization.capacityState': 'COMPLETE',
+                'finalization.capacityIncremented': true,
+                'finalization.capacityLease.leaseId': null,
+                'finalization.capacityLease.expiresAt': null
+              }
+            },
+            { returnDocument: 'after' }
+          );
+          if (completedCapacity) submission = completedCapacity;
+          eventService?.invalidateCache?.();
+        }
+      }
+
+      // 2. Core Registration Capture Transition (after capacity slot is secured)
       const resolvedUtr = rawPayload?.acquirer_data?.rrn ||
         rawPayload?.acquirer_data?.upi_transaction_id ||
         rawPayload?.acquirer_data?.bank_transaction_id ||
@@ -622,133 +703,6 @@ export class PaymentService {
       );
       if (transitionResult) {
         submission = transitionResult;
-      }
-
-      // 2. Capacity Increment & Housefull Marking
-      // Require durable effect before marking COMPLETE.
-      // Use leased PROCESSING state to prevent concurrent duplicate increments.
-      const isCapacityDone = submission.finalization?.capacityState === 'COMPLETE' || submission.finalization?.capacityIncremented === true;
-      if (!isCapacityDone) {
-        const capacityLeaseId = crypto.randomUUID();
-        const capacityLeaseExpires = new Date(Date.now() + 30000); // 30s lease
-
-        const acquired = await TargetRegModel.findOneAndUpdate(
-          {
-            _id: submission._id,
-            'finalization.capacityState': { $ne: 'COMPLETE' },
-            'finalization.capacityIncremented': { $ne: true },
-            $or: [
-              { 'finalization.capacityState': 'PENDING' },
-              { 'finalization.capacityLease.expiresAt': { $lt: new Date() } },
-              { 'finalization.capacityLease.leaseId': null },
-              { 'finalization.capacityLease': { $exists: false } }
-            ]
-          },
-          {
-            $set: {
-              'finalization.capacityState': 'PROCESSING',
-              'finalization.capacityLease.leaseId': capacityLeaseId,
-              'finalization.capacityLease.expiresAt': capacityLeaseExpires
-            }
-          },
-          { returnDocument: 'after' }
-        );
-
-        if (acquired) {
-          submission = acquired;
-          let incSuccess = false;
-
-          if (submission.zoneId && eventObj && eventObj.hasZones) {
-            const alreadyCounted = await TargetEvtModel.findOne({
-              _id: eventObj._id,
-              'zones.id': submission.zoneId,
-              'zones.bookedInquiryIds': submission.inquiryId
-            });
-
-            if (!alreadyCounted) {
-              const incResult = await TargetEvtModel.updateOne(
-                { _id: eventObj._id, 'zones.id': submission.zoneId, 'zones.bookedInquiryIds': { $ne: submission.inquiryId } },
-                {
-                  $inc: { 'zones.$.bookedCouples': 1, bookingsCount: 1 },
-                  $addToSet: { 'zones.$.bookedInquiryIds': submission.inquiryId }
-                }
-              );
-              if (incResult.matchedCount > 0) {
-                incSuccess = true;
-              } else {
-                const alreadyRecorded = await TargetEvtModel.exists({
-                  _id: eventObj._id,
-                  'zones.id': submission.zoneId,
-                  'zones.bookedInquiryIds': submission.inquiryId
-                });
-                incSuccess = Boolean(alreadyRecorded);
-              }
-            } else {
-              incSuccess = true;
-            }
-          } else if (eventObj) {
-            const incResult = await TargetEvtModel.updateOne(
-              { _id: eventObj._id, bookedInquiryIds: { $ne: submission.inquiryId } },
-              {
-                $inc: { bookingsCount: 1 },
-                $addToSet: { bookedInquiryIds: submission.inquiryId }
-              }
-            );
-            incSuccess = incResult.matchedCount > 0 || Boolean(await TargetEvtModel.exists({
-              _id: eventObj._id,
-              bookedInquiryIds: submission.inquiryId
-            }));
-          } else {
-            incSuccess = true;
-          }
-
-          if (!incSuccess && eventObj) {
-            throw new Error(`Failed to update capacity counters for event ${eventObj._id}`);
-          }
-
-          // Check housefull threshold
-          if (eventObj && eventObj.capacity > 0) {
-            const progIdentifiers = [eventObj.id, eventObj.slug, submission.programId, eventObj.date, submission.programDate].filter(Boolean);
-            const currentApproved = await TargetRegModel.countDocuments({
-              $or: [
-                { programId: { $in: progIdentifiers } },
-                ...(submission.programDate ? [{ programDate: submission.programDate }] : []),
-                ...(eventObj.date ? [{ programDate: eventObj.date }] : [])
-              ],
-              status: 'approved',
-              isDeleted: { $ne: true }
-            });
-            if (currentApproved >= eventObj.capacity && eventObj.status !== 'completed' && eventObj.status !== 'archived') {
-              eventObj.status = 'housefull';
-              eventObj.isHousefull = true;
-              // eventObj may be a lean/hydrated plain object (payment-status self-heal), so persist via the model.
-              await TargetEvtModel.updateOne({ _id: eventObj._id }, { $set: { status: 'housefull' } });
-              if (eventService && typeof eventService.invalidateCache === 'function') {
-                eventService.invalidateCache();
-              }
-            }
-          }
-
-          // Mark capacity COMPLETE and release lease ONLY after durable increment is executed
-          const completedCapacity = await TargetRegModel.findOneAndUpdate(
-            {
-              _id: submission._id,
-              'finalization.capacityLease.leaseId': capacityLeaseId
-            },
-            {
-              $set: {
-                'finalization.capacityState': 'COMPLETE',
-                'finalization.capacityIncremented': true,
-                'finalization.capacityLease.leaseId': null,
-                'finalization.capacityLease.expiresAt': null
-              }
-            },
-            { returnDocument: 'after' }
-          );
-          if (completedCapacity) {
-            submission = completedCapacity;
-          }
-        }
       }
 
       // 3. Central Payment Ledger
@@ -1661,6 +1615,60 @@ export class PaymentService {
     };
   }
 
+  async _reallocateUpgradeZoneAtomic({ EvtModel, event, fromZoneId, targetZone, inquiryId }) {
+    if (!targetZone || !event?.hasZones) return;
+    const targetCap = Number(targetZone.capacity || 0);
+    const fresh = await EvtModel.findById(event._id).lean();
+    const targetInFresh = fresh ? (fresh.zones || []).find((z) => z.id === targetZone.id) : targetZone;
+    const alreadyInTarget = Boolean(targetInFresh && (targetInFresh.bookedInquiryIds || []).includes(inquiryId));
+
+    if (!alreadyInTarget) {
+      const claimed = await EvtModel.findOneAndUpdate(
+        {
+          _id: event._id,
+          zones: {
+            $elemMatch: {
+              id: targetZone.id,
+              ...(targetCap > 0 ? { bookedCouples: { $lt: targetCap } } : {}),
+              bookedInquiryIds: { $ne: inquiryId }
+            }
+          }
+        },
+        {
+          $inc: { 'zones.$.bookedCouples': 1 },
+          $addToSet: { 'zones.$.bookedInquiryIds': inquiryId }
+        },
+        { returnDocument: 'after' }
+      ).lean();
+
+      if (!claimed && targetCap > 0) {
+        const err = new Error(`Tier "${targetZone.name}" is at full capacity (${targetCap}/${targetCap}).`);
+        err.status = 400;
+        err.code = 'ZONE_FULL';
+        throw err;
+      }
+
+      const updatedTarget = claimed ? (claimed.zones || []).find((z) => z.id === targetZone.id) : null;
+      if (updatedTarget && targetCap > 0 && Number(updatedTarget.bookedCouples || 0) >= targetCap) {
+        await EvtModel.updateOne(
+          { _id: event._id, 'zones.id': targetZone.id },
+          { $set: { 'zones.$.isHousefull': true, 'zones.$.status': 'housefull' } }
+        ).catch(() => {});
+      }
+    }
+
+    if (fromZoneId && fromZoneId !== targetZone.id) {
+      await EvtModel.updateOne(
+        { _id: event._id, 'zones.id': fromZoneId },
+        {
+          $inc: { 'zones.$.bookedCouples': -1 },
+          $pull: { 'zones.$.bookedInquiryIds': inquiryId },
+          $set: { 'zones.$.isHousefull': false, 'zones.$.status': '' }
+        }
+      ).catch(() => {});
+    }
+  }
+
   /**
    * Verify and Authorize Delta Payment for Paid Registration Upgrade
    */
@@ -1770,30 +1778,8 @@ export class PaymentService {
       };
     }
 
-    // 4. Atomic Zone Capacity Reallocation
-    if (fromZoneId && event.hasZones) {
-      await EvtModel.updateOne(
-        { _id: event._id, 'zones.id': fromZoneId },
-        {
-          $inc: { 'zones.$.bookedCouples': -1 },
-          $pull: { 'zones.$.bookedInquiryIds': submission.inquiryId }
-        }
-      ).catch(() => {});
-    }
-
-    if (targetZone && event.hasZones) {
-      await EvtModel.updateOne(
-        {
-          _id: event._id,
-          'zones.id': targetZone.id,
-          'zones.bookedInquiryIds': { $ne: submission.inquiryId }
-        },
-        {
-          $inc: { 'zones.$.bookedCouples': 1 },
-          $addToSet: { 'zones.$.bookedInquiryIds': submission.inquiryId }
-        }
-      ).catch(() => {});
-    }
+    // 4. Atomic Zone Capacity Reallocation (strict $lt targetZone.capacity guard)
+    await this._reallocateUpgradeZoneAtomic({ EvtModel, event, fromZoneId, targetZone, inquiryId: submission.inquiryId });
 
     // Authoritative Gate Assignment
     let assignedGate = targetZone.gate || submission.gate || null;
@@ -1993,9 +1979,9 @@ export class PaymentService {
       throw err;
     }
 
-    // Capacity validation (unless Super Admin overrides)
+    // Strict zone capacity check (never allow out-of-limit upgrades)
     const isZoneFull = targetZone.capacity && targetZone.capacity > 0 && (targetZone.bookedCouples || 0) >= targetZone.capacity;
-    if (isZoneFull && !forceCapacityOverride) {
+    if (isZoneFull) {
       const err = new Error(`Tier "${targetZone.name}" is at full capacity.`);
       err.status = 400;
       err.code = 'ZONE_FULL';
@@ -2010,30 +1996,8 @@ export class PaymentService {
     const fromZoneId = submission.zoneId;
     const fromZoneName = currentZone?.name || submission.zoneName || 'Previous Tier';
 
-    // 1. Atomic zone capacity rebalancing
-    if (fromZoneId && event.hasZones) {
-      await EvtModel.updateOne(
-        { _id: event._id, 'zones.id': fromZoneId },
-        {
-          $inc: { 'zones.$.bookedCouples': -1 },
-          $pull: { 'zones.$.bookedInquiryIds': submission.inquiryId }
-        }
-      ).catch(() => {});
-    }
-
-    if (targetZone && event.hasZones) {
-      await EvtModel.updateOne(
-        {
-          _id: event._id,
-          'zones.id': targetZone.id,
-          'zones.bookedInquiryIds': { $ne: submission.inquiryId }
-        },
-        {
-          $inc: { 'zones.$.bookedCouples': 1 },
-          $addToSet: { 'zones.$.bookedInquiryIds': submission.inquiryId }
-        }
-      ).catch(() => {});
-    }
+    // 1. Atomic zone capacity rebalancing (strict $lt target capacity check)
+    await this._reallocateUpgradeZoneAtomic({ EvtModel, event, fromZoneId, targetZone, inquiryId: submission.inquiryId });
 
     // 2. Update Registration
     const finalAmount = isPaid ? (waiveDelta ? currentPaid : targetPrice) : targetPrice;

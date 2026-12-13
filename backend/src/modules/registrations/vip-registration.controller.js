@@ -16,10 +16,10 @@ import { resolveModelsForEvent, resolveEventInquiryPrefix, LEAD_INQUIRY_ID_REGEX
 import { recordAuditLog } from '../../services/auditLog.service.js';
 import { warmRegistrationMediaCache, invalidateRegistrationMediaCache } from '../media/media.controller.js';
 import {
+  assertAndClaimEventCapacity,
   cleanZoneDisplayName,
   findEventZone,
   getEventCandidateZones,
-  getZoneLiveBookedCount,
   isEventClosedForRegistration
 } from '../events/eventZone.helper.js';
 import {
@@ -67,6 +67,12 @@ export const manualInviteeRegistration = async (req, res) => {
       return res.status(400).json({
         error: `This mobile number is already registered for this event date (${existing.inquiryId}).`
       });
+    }
+
+    try {
+      await assertAndClaimEventCapacity({ TargetEvent: ProgramEvtModel || Event, TargetReg: RegModel, event: program, zoneId: zoneId || targetZoneId, dryRun: true });
+    } catch (capErr) {
+      return res.status(capErr.status || 400).json({ error: capErr.message, housefull: true, code: capErr.code });
     }
 
     // Generate authoritative VIP Inquiry ID dynamically scoped to event prefix (EK09-IP-01, EK10-IP-01, or EKDL-IP-01 for Mega)
@@ -165,7 +171,14 @@ export const manualInviteeRegistration = async (req, res) => {
       }
     });
 
+    try {
+      await assertAndClaimEventCapacity({ TargetEvent: ProgramEvtModel || Event, TargetReg: RegModel, event: program, zoneId: sub.zoneId, zoneName: sub.zoneName, inquiryId: sub.inquiryId });
+    } catch (capErr) {
+      return res.status(capErr.status || 400).json({ error: capErr.message, housefull: true, code: capErr.code });
+    }
+
     await sub.save();
+    eventService.invalidateCache();
     if (RegModel !== Registration) {
       await Registration.findOneAndUpdate(
         { inquiryId: sub.inquiryId },
@@ -418,23 +431,29 @@ export const submitVipRequest = async (req, res) => {
       assignedZone = findEventZone({ zones: programZones }, vipLink.targetZoneId);
     }
 
-    if (assignedZone && assignedZone.capacity > 0) {
-      const { Registration: RegModelCheck } = resolveModelsForEvent(program);
-      const zoneLiveBooked = await getZoneLiveBookedCount(RegModelCheck, program, assignedZone, program.id);
-      if (zoneLiveBooked >= assignedZone.capacity) {
-        if (!vipLink.allowAnyTier) {
-          vipLink.status = 'HOUSEFULL';
-          await vipLink.save().catch(() => {});
-        }
-        return res.status(403).json({
-          error: `HOUSEFULL: "${assignedZone.name}" ઝોનની તમામ ${assignedZone.capacity} બેઠકો પૂર્ણ થઈ ગયેલ છે (Zone is completely full).`,
-          housefull: true,
-          status: 'HOUSEFULL'
-        });
+    try {
+      await assertAndClaimEventCapacity({
+        TargetEvent: ProgramEvtModel || TargetEvent || Event,
+        TargetReg: RegModel,
+        event: program,
+        zoneId: assignedZone ? assignedZone.id : vipLink.targetZoneId,
+        zoneName: assignedZone ? assignedZone.name : (vipLink.targetZoneName || ''),
+        dryRun: true
+      });
+    } catch (capErr) {
+      if (capErr.code === 'ZONE_FULL' && !vipLink.allowAnyTier) {
+        vipLink.status = 'HOUSEFULL';
+        await vipLink.save().catch(() => {});
       }
+      return res.status(capErr.status || 403).json({
+        error: capErr.message,
+        housefull: true,
+        code: capErr.code,
+        status: 'HOUSEFULL'
+      });
     }
 
-    // 6. Auto-approve VIP registration with ₹0 captured payment (instant pass like Free Seats)
+    // 6. Auto-approve VIP registration with ₹0 captured payment (atomically claim slot first)
     const reg = new RegModel({
       inquiryId,
       customerToken: crypto.randomBytes(16).toString('hex'),
@@ -475,6 +494,19 @@ export const submitVipRequest = async (req, res) => {
       }
     });
 
+    try {
+      await assertAndClaimEventCapacity({
+        TargetEvent: ProgramEvtModel || TargetEvent || Event,
+        TargetReg: RegModel,
+        event: program,
+        zoneId: reg.zoneId,
+        zoneName: reg.zoneName,
+        inquiryId: reg.inquiryId
+      });
+    } catch (capErr) {
+      return res.status(capErr.status || 400).json({ error: capErr.message, housefull: true, code: capErr.code });
+    }
+
     await reg.save();
     if (RegModel !== Registration) {
       await Registration.findOneAndUpdate(
@@ -500,13 +532,7 @@ export const submitVipRequest = async (req, res) => {
       await vipLink.save().catch(() => {});
     }
 
-    await incrementEventCapacity({
-      TargetEvent: ProgramEvtModel || TargetEvent || Event,
-      event: program,
-      zoneId: reg.zoneId,
-      inquiryId: reg.inquiryId
-    });
-
+    eventService.invalidateCache();
     clearSubmissionsCache();
 
     // Generate QR pass immediately and dispatch invitation card + WhatsApp asynchronously
