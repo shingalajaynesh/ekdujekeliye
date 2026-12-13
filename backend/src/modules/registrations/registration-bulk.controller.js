@@ -115,7 +115,8 @@ export const markFramesExported = async (req, res) => {
 
     const query = { inquiryId: { $in: inquiryIds } };
     if (targetStatus === 'EXPORTED') {
-      // Security Guard: Physical print status can ONLY be marked EXPORTED for paid attendees
+      // Security Guard: Physical print status can ONLY be marked EXPORTED for non-rejected paid attendees
+      query.status = { $ne: 'rejected' };
       query.$or = [{ status: 'approved' }, { 'payment.status': 'captured' }];
     }
 

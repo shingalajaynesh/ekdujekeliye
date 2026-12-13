@@ -309,6 +309,7 @@ export class EventService {
                 ]
               },
               { isDeleted: { $ne: true } },
+              { status: { $ne: 'rejected' } },
               {
                 $or: [
                   { status: 'approved' },
@@ -602,10 +603,10 @@ export class EventService {
 
         if (matches) {
           const count = bucket.count || 0;
-          if (status === 'approved' || isPaid) {
-            approved += count;
-          } else if (status === 'rejected') {
+          if (status === 'rejected') {
             rejected += count;
+          } else if (status === 'approved' || isPaid) {
+            approved += count;
           } else if (status === 'inquiry') {
             inquiry += count;
           } else {
@@ -687,9 +688,10 @@ export class EventService {
       throw err;
     }
 
-    // Count confirmed attendees (paid or approved)
+    // Count confirmed attendees (paid or approved, excluding rejected)
     const confirmedCount = await Registration.countDocuments({
       programId: event.id,
+      status: { $ne: 'rejected' },
       $or: [{ status: 'approved' }, { 'payment.status': 'captured' }],
       isDeleted: { $ne: true }
     });

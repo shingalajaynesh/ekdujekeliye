@@ -98,27 +98,35 @@ export async function computeEventZonesAvailability(event, TargetReg, allowedTie
         { $match: progMatch },
         {
           $group: {
-            _id: { $ifNull: ['$zoneId', '$zoneName'] },
+            _id: {
+              zoneId: { $toLower: { $ifNull: ['$zoneId', ''] } },
+              zoneName: { $toLower: { $ifNull: ['$zoneName', ''] } }
+            },
             count: { $sum: 1 }
           }
         }
       ]).catch(() => [])
     : [];
 
-  const zoneCountMap = new Map();
-  (zoneAgg || []).forEach((item) => {
-    if (!item?._id) return;
-    const rawKey = String(item._id).toLowerCase();
-    zoneCountMap.set(rawKey, (zoneCountMap.get(rawKey) || 0) + item.count);
-  });
+  const totalLiveApproved = (zoneAgg || []).reduce((sum, s) => sum + Number(s.count || 0), 0);
 
   return zones.map((z) => {
-    const zIdLower = String(z.id).toLowerCase();
+    const zIdLower = String(z.id || '').trim().toLowerCase();
     const zClean = cleanZoneDisplayName(z.name).toLowerCase();
-    const byId = zoneCountMap.get(zIdLower) || 0;
-    const byName = zClean && zClean !== zIdLower ? (zoneCountMap.get(zClean) || 0) : 0;
-    const liveBooked = byId + byName;
-    const booked = Math.max(liveBooked, Number(z.bookedCouples || 0));
+
+    let liveBooked = 0;
+    for (const stat of zoneAgg || []) {
+      const sId = String(stat._id?.zoneId || '').trim().toLowerCase();
+      const sName = cleanZoneDisplayName(stat._id?.zoneName || '').toLowerCase();
+      const matchesId = Boolean(zIdLower && sId && sId === zIdLower);
+      const matchesName = Boolean(!sId && zClean && sName && sName === zClean) || Boolean(zClean && sName && sName === zClean);
+      if (matchesId || matchesName) {
+        liveBooked += Number(stat.count || 0);
+      }
+    }
+
+    // Prefer live approved count whenever active registrations exist so stale zone counters never permanently block seats
+    const booked = totalLiveApproved > 0 ? liveBooked : Number(z.bookedCouples || 0);
     const cap = Number(z.capacity || 0);
     const isSoldOut = cap > 0 && booked >= cap;
     const remainingSeats = cap > 0 ? Math.max(0, cap - booked) : null;

@@ -774,6 +774,7 @@ export class RegistrationService {
         ];
         const confirmedCouplesCount = await RegModel.countDocuments({
           isDeleted: { $ne: true },
+          status: { $ne: 'rejected' },
           $and: [
             { $or: memberOr },
             { $or: [{ status: 'approved' }, { 'payment.status': 'captured' }] }

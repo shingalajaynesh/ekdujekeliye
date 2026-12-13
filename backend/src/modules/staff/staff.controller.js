@@ -258,6 +258,7 @@ export const getStaffAttendees = async (req, res) => {
       }),
       RegModel.countDocuments({
         isDeleted: { $ne: true },
+        status: { $ne: 'rejected' },
         $and: [
           {
             $or: [

@@ -154,6 +154,7 @@ export const getAdminFreeSeatLinks = async (req, res) => {
           { freeSeatLinkCode: link.code },
           { freeSeatLinkId: link._id }
         ],
+        status: { $ne: 'rejected' },
         isDeleted: { $ne: true }
       };
       let liveCount = await TargetReg.countDocuments(countFilter);
@@ -809,6 +810,7 @@ export const resolveFreeSeatCode = async (req, res) => {
         { freeSeatLinkCode: link.code },
         { freeSeatLinkId: link._id }
       ],
+      status: { $ne: 'rejected' },
       isDeleted: { $ne: true }
     };
     let liveCount = await TargetReg.countDocuments(linkMatchQuery);
@@ -982,6 +984,7 @@ export const submitFreeSeatRegistration = async (req, res) => {
         { freeSeatLinkCode: link.code },
         { freeSeatLinkId: link._id }
       ],
+      status: { $ne: 'rejected' },
       isDeleted: { $ne: true }
     });
 
@@ -1268,6 +1271,7 @@ export const submitFreeSeatRegistration = async (req, res) => {
 
     // Atomically update event zone counters, generate pass immediately, and dispatch WhatsApp
     await incrementEventCapacity({ TargetEvent, event, zoneId: targetZoneId, inquiryId });
+    eventService.invalidateCache();
     clearSubmissionsCache();
     await ensureAndDispatchComplimentaryPass({
       reg,

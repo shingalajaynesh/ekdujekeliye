@@ -11,6 +11,7 @@ import { VipLink } from '../../models/VipLink.js';
 import { invalidateLiveAttendanceStatsCache } from '../scanner/scanner.controller.js';
 import { MediaArchive } from '../../models/MediaArchive.js';
 import { eventService } from '../events/event.service.js';
+import { invalidateDashboardCache } from '../admin/admin.controller.js';
 import { getNextSequence } from '../../models/Counter.js';
 import { storageService } from '../../services/storage.service.js';
 import { r2Provider } from '../../integrations/r2/r2.provider.js';
@@ -438,7 +439,7 @@ export const rejectRegistration = async (req, res) => {
       { returnDocument: 'after' }
     );
 
-    // If previously approved, safely release booked capacity and cancel issued passes
+    // If previously approved, resync live booked capacity, clear stale housefull flags, and cancel issued passes
     if (wasApproved) {
       try {
         const { Event: TargetEvtModel } = resolveModelsForEvent(sub.programId);
@@ -447,33 +448,60 @@ export const rejectRegistration = async (req, res) => {
         }).catch(() => null);
 
         if (event) {
+          const progIds = [event.id, event.slug, event.date].filter(Boolean);
+          const progScope = {
+            isDeleted: { $ne: true },
+            status: 'approved',
+            $or: [
+              { programId: { $in: progIds } },
+              ...(event.date ? [{ programDate: event.date }] : [])
+            ]
+          };
+          const liveTotalApproved = await TargetRegModel.countDocuments(progScope);
+          const totalCap = Number(event.capacity || 0);
+          const eventStillFull = totalCap > 0 && liveTotalApproved >= totalCap;
+          const nextEventStatus = eventStillFull
+            ? (['completed', 'archived'].includes(event.status) ? event.status : 'housefull')
+            : (event.status === 'housefull'
+                ? ((totalCap > 0 && (liveTotalApproved / totalCap >= 0.85)) ? 'few_seats' : 'upcoming')
+                : event.status);
+
           if (sub.zoneId && event.hasZones) {
+            const targetZone = (event.zones || []).find((z) => z.id === sub.zoneId);
+            const liveZoneApproved = await TargetRegModel.countDocuments({ ...progScope, zoneId: sub.zoneId });
+            const zoneCap = Number(targetZone?.capacity || 0);
+            const zoneStillFull = zoneCap > 0 && liveZoneApproved >= zoneCap;
+
             await TargetEvtModel.updateOne(
+              { _id: event._id, 'zones.id': sub.zoneId },
               {
-                _id: event._id,
-                'zones.id': sub.zoneId,
-                'zones.bookedInquiryIds': sub.inquiryId
-              },
-              {
-                $inc: { 'zones.$.bookedCouples': -1, bookingsCount: -1 },
+                $set: {
+                  bookingsCount: liveTotalApproved,
+                  status: nextEventStatus,
+                  isHousefull: eventStillFull,
+                  'zones.$.bookedCouples': liveZoneApproved,
+                  'zones.$.isHousefull': zoneStillFull,
+                  'zones.$.status': zoneStillFull ? 'housefull' : ''
+                },
                 $pull: { 'zones.$.bookedInquiryIds': sub.inquiryId, bookedInquiryIds: sub.inquiryId }
               }
             ).catch(() => {});
           } else {
             await TargetEvtModel.updateOne(
+              { _id: event._id },
               {
-                _id: event._id,
-                bookedInquiryIds: sub.inquiryId
-              },
-              {
-                $inc: { bookingsCount: -1 },
+                $set: {
+                  bookingsCount: liveTotalApproved,
+                  status: nextEventStatus,
+                  isHousefull: eventStillFull
+                },
                 $pull: { bookedInquiryIds: sub.inquiryId }
               }
             ).catch(() => {});
           }
         }
       } catch (capErr) {
-        console.warn(`[rejectRegistration] Capacity decrement notice for ${sub.inquiryId}:`, capErr.message);
+        console.warn(`[rejectRegistration] Capacity sync notice for ${sub.inquiryId}:`, capErr.message);
       }
 
       try {
@@ -486,6 +514,8 @@ export const rejectRegistration = async (req, res) => {
       }
     }
 
+    eventService.invalidateCache();
+    invalidateDashboardCache();
     clearSubmissionsCache();
     invalidateRegistrationMediaCache(sub.inquiryId);
 
@@ -1925,6 +1955,8 @@ export const softDeleteSubmission = async (req, res) => {
         result = await getOct25Database().Registration.updateOne({ inquiryId }, { $set: { isDeleted: true } });
       } catch {}
     }
+    eventService.invalidateCache();
+    invalidateDashboardCache();
     clearSubmissionsCache();
     void recordAuditLog({
       req,
