@@ -144,7 +144,7 @@ async function finalizeApprovedPhonePeRegistration({
           eventDate,
           eventTime,
           venue,
-          registrationId: registration.inquiryId,
+          registrationId: registration.seatNumber || registration.inquiryId,
           inquiryId: registration.inquiryId
         },
         idempotencyKey: `PAYMENT_CONFIRMED:${registration._id}:${txId || Date.now()}`,

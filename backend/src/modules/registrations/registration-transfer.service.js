@@ -1,7 +1,7 @@
 import { Event } from '../../models/Event.js';
 import { Registration } from '../../models/Registration.js';
 import { Pass } from '../../models/Pass.js';
-import { getNextSequence } from '../../models/Counter.js';
+import { generateInquiryId } from './registration.service.js';
 import { transferNotificationService } from '../../services/transferNotification.service.js';
 
 export class RegistrationTransferService {
@@ -21,18 +21,14 @@ export class RegistrationTransferService {
     const submissions = await Registration.find({ inquiryId: { $in: inquiryIds }, isDeleted: { $ne: true } });
     const movedItems = [];
 
-    const seqPad = String(targetProgram.sequenceNumber || 1).padStart(2, '0');
-    const counterKey = targetProgram.sequenceNumber ? `inquiryNumber_${targetProgram.id}` : 'inquiryNumber';
 
     for (const sub of submissions) {
       if (sub.programId === targetProgram.id) {
         continue;
       }
 
-      const nextSeq = await getNextSequence(counterKey);
-      const newInquiryId = targetProgram.sequenceNumber
-        ? `EK${seqPad}-${String(nextSeq).padStart(2, '0')}`
-        : `CPL-${nextSeq}`;
+      // New event gets a new permanent inquiry number; the seat moves when the pass is reissued.
+      const newInquiryId = await generateInquiryId(targetProgram, Registration);
 
       await Registration.updateOne(
         { _id: sub._id },

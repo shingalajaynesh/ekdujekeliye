@@ -158,6 +158,11 @@ const RegistrationsCardsListBase: React.FC<RegistrationsCardsListProps> = ({
                     >
                       {sub.inquiryId}
                     </span>
+                    {sub.seatNumber && sub.seatNumber !== sub.inquiryId ? (
+                      <span className="font-mono font-extrabold text-xs px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-900 border border-emerald-300" title="Seat number">
+                        {sub.seatNumber}
+                      </span>
+                    ) : null}
                     <button
                       type="button"
                       onClick={() => void handleCopyToken(sub.inquiryId)}

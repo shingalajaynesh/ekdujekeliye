@@ -100,7 +100,8 @@ export async function getPassDetails(req, res) {
       { inquiryId: cleanInquiryId },
       { inquiryId: rawInquiryId },
       { previousInquiryId: cleanInquiryId },
-      { previousInquiryId: rawInquiryId }
+      { previousInquiryId: rawInquiryId },
+      { seatNumber: cleanInquiryId }
     ];
 
     let submission = null;
@@ -441,6 +442,7 @@ export async function getPassDetails(req, res) {
       passId: pass.passId,
       qrToken: pass.qrToken,
       inquiryId: submission.inquiryId,
+      seatNumber: submission.seatNumber || null,
       husbandName: submission.husbandName,
       wifeName: submission.wifeName,
       surname: submission.surname,

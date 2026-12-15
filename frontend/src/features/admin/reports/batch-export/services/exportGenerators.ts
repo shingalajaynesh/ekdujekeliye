@@ -27,6 +27,7 @@ export const generateExcelDownload = (
   const rows = [
     [
       'Registration ID',
+      'Seat Number',
       'Husband Name',
       'Husband Mobile',
       'Husband Email',
@@ -64,6 +65,7 @@ export const generateExcelDownload = (
 
       return [
         s.inquiryId,
+        s.seatNumber || '',
         `"${hName.replace(/"/g, '""')}"`,
         `'${hMobile}`,
         `"${hEmail.replace(/"/g, '""')}"`,

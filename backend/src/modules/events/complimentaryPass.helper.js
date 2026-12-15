@@ -98,7 +98,7 @@ export async function ensureAndDispatchComplimentaryPass({
             eventDate: formatToDDMMYYYY(event.date) || 'TBD',
             eventTime: event.time || '8:30 PM',
             venue: event.venue || '',
-            registrationId: reg.inquiryId,
+            registrationId: reg.seatNumber || reg.inquiryId,
             inquiryId: reg.inquiryId
           },
           idempotencyKey: `${confirmedIdempotencyPrefix}:${reg._id}:${reg.inquiryId}`,

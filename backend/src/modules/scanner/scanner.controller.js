@@ -985,6 +985,7 @@ export async function handleOnlineScan(req, res) {
       result: 'VALID',
       passId: updatedPass.passId,
       inquiryId: updatedPass.inquiryId,
+      seatNumber: reg?.seatNumber || null,
       coupleName,
       couplePhoto,
       isVip: Boolean(reg?.isVip),

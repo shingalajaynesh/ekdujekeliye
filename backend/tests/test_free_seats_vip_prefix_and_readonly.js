@@ -207,7 +207,7 @@ test('Free Seats Read-Only, Dynamic Event Scoping, and EK09/EK10 Inquiry ID Pref
     ek10LinkId = d2.link._id;
   });
 
-  await t.test('4. Public resolve & submit generate EK09-WH-xxx and EK10-PL-xxx (never EKDL-)', async () => {
+  await t.test('4. Public resolve & submit generate EK09-FS-xx and EK10-FS-xx identities (never EKDL-; seat number comes on approval)', async () => {
     const resolveRes = await fetch(`${baseUrl}/api/free-seats/resolve?code=${EK09_CODE}`);
     const resolveData = await resolveRes.json();
     assert.equal(resolveRes.status, 200);
@@ -228,7 +228,7 @@ test('Free Seats Read-Only, Dynamic Event Scoping, and EK09/EK10 Inquiry ID Pref
     });
     const ek09Out = await submitEk09.json();
     assert.equal(submitEk09.status, 200, `EK09 submit failed: ${JSON.stringify(ek09Out)}`);
-    assert.match(ek09Out.inquiryId, /^EK09-WH-\d{3}$/);
+    assert.match(ek09Out.inquiryId, /^EK09-FS-[0-9A-F]{2,4}$/);
 
     const submitEk10 = await fetch(`${baseUrl}/api/free-seats/submit`, {
       method: 'POST',
@@ -243,7 +243,7 @@ test('Free Seats Read-Only, Dynamic Event Scoping, and EK09/EK10 Inquiry ID Pref
     });
     const ek10Out = await submitEk10.json();
     assert.equal(submitEk10.status, 200, `EK10 submit failed: ${JSON.stringify(ek10Out)}`);
-    assert.match(ek10Out.inquiryId, /^EK10-PL-\d{3}$/);
+    assert.match(ek10Out.inquiryId, /^EK10-FS-[0-9A-F]{2,4}$/);
 
     // Verify Free Seat submission on Pure Love (₹2999/3000) NEVER gets isVip: true or vipLinkCode
     const ek10Doc = await Registration.findOne({ inquiryId: ek10Out.inquiryId }).lean();
@@ -387,7 +387,7 @@ test('Free Seats Read-Only, Dynamic Event Scoping, and EK09/EK10 Inquiry ID Pref
     });
     const fsAnyOut = await fsAnySubmit.json();
     assert.equal(fsAnySubmit.status, 200, `Dynamic Free Seat submit failed: ${JSON.stringify(fsAnyOut)}`);
-    assert.match(fsAnyOut.inquiryId, /^EK09-WH-\d{3}$/);
+    assert.match(fsAnyOut.inquiryId, /^EK09-FS-[0-9A-F]{2,4}$/);
     const fsAnyDoc = await Registration.findOne({ inquiryId: fsAnyOut.inquiryId }).lean();
     assert.equal(fsAnyDoc.isVip, false);
     assert.equal(fsAnyDoc.zoneId, 'zone-warm-hug');

@@ -193,8 +193,34 @@ const RegistrationSchema = new mongoose.Schema({
     provider: { type: String },
     adminId: { type: String, default: null },
     adminNotes: { type: String, default: '' },
+    status: { type: String, default: 'COMPLETED' }, // COMPLETED | REFUND_DUE (difference paid but target tier was full)
     upgradedAt: { type: Date, default: Date.now }
   }],
+  // Seat number (e.g. EK11-WH-001) is given only once the couple is approved (paid / free seat / VIP / admin),
+  // lowest free number first, never above tier capacity. inquiryId stays the permanent link identity.
+  seatNumber: { type: String },
+  seatSeq: { type: Number },
+  seatEventId: { type: String },
+  seatZoneId: { type: String },
+  seatAssignedAt: { type: Date },
+  seatHistory: [{
+    _id: false,
+    action: { type: String }, // assigned | released
+    seatNumber: { type: String },
+    eventId: { type: String },
+    zoneId: { type: String },
+    reason: { type: String, default: '' },
+    at: { type: Date, default: Date.now }
+  }],
+  // Target-tier seat held while a paid couple completes an upgrade payment
+  upgradeHold: {
+    type: new mongoose.Schema({
+      zoneId: { type: String },
+      orderId: { type: String },
+      expiresAt: { type: Date }
+    }, { _id: false }),
+    default: undefined
+  },
   mediaProvider: {
     type: String,
     enum: ['CLOUDINARY', 'R2', 'DRIVE_ARCHIVE', 'FALLBACK'],
@@ -229,6 +255,13 @@ const RegistrationSchema = new mongoose.Schema({
 });
 
 RegistrationSchema.index({ inquiryId: 1 }, { unique: true });
+// One couple per seat number per event tier. Created by scripts/migrate-registration-seat-indexes.mjs (autoIndex is off).
+RegistrationSchema.index(
+  { seatEventId: 1, seatZoneId: 1, seatSeq: 1 },
+  { unique: true, name: 'uniq_event_zone_seat', partialFilterExpression: { seatSeq: { $type: 'number' } } }
+);
+RegistrationSchema.index({ seatNumber: 1 }, { sparse: true, name: 'seat_number_lookup' });
+RegistrationSchema.index({ 'upgradeHold.expiresAt': 1 }, { sparse: true, name: 'upgrade_hold_expiry' });
 RegistrationSchema.index({ createdAt: -1 });
 RegistrationSchema.index({ isDeleted: 1, createdAt: -1 });
 RegistrationSchema.index({ isDeleted: 1, isVip: 1, createdAt: -1 });

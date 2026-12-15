@@ -215,9 +215,9 @@ export const ScanResultCard: React.FC<ScanResultCardProps> = ({
               )}
 
               <div className="flex items-center gap-2 text-xs flex-wrap pt-0.5">
-                {latestResult.inquiryId && (
+                {(latestResult.seatNumber || latestResult.inquiryId) && (
                   <span className="font-mono font-black text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200/60 text-[11px]">
-                    {latestResult.inquiryId}
+                    {latestResult.seatNumber || latestResult.inquiryId}
                   </span>
                 )}
                 {latestResult.phoneNumber && (

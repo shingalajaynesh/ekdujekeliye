@@ -162,6 +162,11 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
                           }`}>
                           {sub.inquiryId}
                         </span>
+                        {sub.seatNumber && sub.seatNumber !== sub.inquiryId ? (
+                          <span className="font-mono font-extrabold text-xs px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-900 border border-emerald-300" title="Seat number">
+                            {sub.seatNumber}
+                          </span>
+                        ) : null}
                         {((sub as any).freeSeatType === 'INFLUENCER' || (sub as any).vipCategory === 'INFLUENCER' || (sub as any).freeSeatLinkCode === 'influencer') ? (
                           <span className="text-[9px] font-black uppercase px-1.5 py-0.5 bg-purple-100 text-purple-900 border border-purple-300 rounded shadow-2xs">
                             INFLUENCER

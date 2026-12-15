@@ -25,6 +25,7 @@ import { resolveModelsForEvent, getOct25Database, resolveEventInquiryPrefix, LEA
 import { sendUtilityTemplate } from '../../integrations/whatsapp/whatsapp.service.js';
 import { formatToDDMMYYYY } from '../../utils/dateFormat.js';
 import { paymentService } from '../payments/payment.service.js';
+import { generateInquiryId } from './registration.service.js';
 import { phonePeService } from '../../integrations/phonepe/phonepe.service.js';
 import { getRazorpayInstance } from '../../integrations/razorpay/razorpay.service.js';
 import { isEventAllowedForUser } from '../../middleware/auth.js';
@@ -322,7 +323,7 @@ export const approveRegistration = async (req, res) => {
                 eventDate,
                 eventTime,
                 venue,
-                registrationId: sub.inquiryId,
+                registrationId: sub.seatNumber || sub.inquiryId,
                 inquiryId: sub.inquiryId
               },
               idempotencyKey: `PAYMENT_CONFIRMED:${sub._id}:${Date.now()}`,
@@ -704,57 +705,8 @@ export const adminCreateRegistration = async (req, res) => {
       return (name || '').replace(/\s*\([^)]*\)/g, '').trim() || name;
     };
 
-    const eventPrefix = resolveEventInquiryPrefix(program);
-    let inquiryId = '';
-    if (program.isMegaEvent || program.hasZones || selectedZone) {
-      const resolveTierPrefix = () => {
-        const zid = (selectedZone?.id || zoneId || '').toLowerCase();
-        if (zid.includes('vvip')) return 'VVIP';
-        if (zid.includes('forever-love') || selectedZone?.price >= 4999) return 'FL';
-        if (zid.includes('beloved') || selectedZone?.price >= 3499) return 'BL';
-        if (zid.includes('pure-love') || selectedZone?.price === 2999) return 'PL';
-        if (zid.includes('warm-hug') || selectedZone?.price === 1499) return 'WH';
-        if (zid.includes('heartbeat') || (isOct25Mega && selectedZone?.price === 999)) return 'HB';
-        if (selectedZone?.name) {
-          return String(selectedZone.name).replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || 'GN';
-        }
-        return 'GN';
-      };
-
-      const tierCode = resolveTierPrefix();
-      const counterKey = `inquiryNumber_${program.id}_${tierCode}`;
-      const padLength = tierCode === 'VVIP' ? 2 : (tierCode === 'HB' ? 4 : 3);
-
-      for (let attempt = 0; attempt < 50; attempt++) {
-        const counterVal = await getNextSequence(counterKey);
-        const candidateId = `${eventPrefix}-${tierCode}-${String(counterVal).padStart(padLength, '0')}`;
-        const exists = await RegModel.findOne({ inquiryId: candidateId }).select('_id').lean();
-        if (!exists) {
-          inquiryId = candidateId;
-          break;
-        }
-      }
-    } else {
-      const counterKey = program.sequenceNumber ? `inquiryNumber_${program.id}` : 'inquiryNumber';
-
-      for (let attempt = 0; attempt < 50; attempt++) {
-        const counterVal = await getNextSequence(counterKey);
-        const candidateId = program.sequenceNumber
-          ? `${eventPrefix}-${String(counterVal).padStart(2, '0')}`
-          : `CPL-${counterVal}`;
-
-        const exists = await RegModel.findOne({ inquiryId: candidateId }).select('_id').lean();
-        if (!exists) {
-          inquiryId = candidateId;
-          break;
-        }
-      }
-    }
-
-    if (!inquiryId) {
-      const rand = crypto.randomBytes(3).toString('hex').toUpperCase();
-      inquiryId = `${eventPrefix}-${rand}`;
-    }
+    // Permanent inquiry number; the seat number is assigned on approval by seatNumber.service.js
+    const inquiryId = await generateInquiryId(program, RegModel);
 
     let couplePhotoUrl = '/sample_couple.png';
     let r2MediaData = null;
@@ -995,6 +947,8 @@ function buildRegistrationSearchFilter(rawInput) {
       { inquiryId: upperSearch },
       { inquiryId: idRegex },
       { previousInquiryId: upperSearch },
+      { seatNumber: upperSearch },
+      { seatNumber: idRegex },
       { tokenNumber: upperSearch },
       { tokenNumber: idRegex },
       { customerToken: rawSearch },
@@ -2022,12 +1976,8 @@ export const updateSubmission = async (req, res) => {
       if (eventObj) {
         isEventTransferred = true;
         targetEventObj = eventObj;
-        const seqPad = String(eventObj.sequenceNumber || 1).padStart(2, '0');
-        const counterKey = eventObj.sequenceNumber ? `inquiryNumber_${eventObj.id}` : 'inquiryNumber';
-        const nextSeq = await getNextSequence(counterKey);
-        const newInquiryId = eventObj.sequenceNumber
-          ? `EK${seqPad}-${String(nextSeq).padStart(2, '0')}`
-          : `CPL-${nextSeq}`;
+        // New event gets a new permanent inquiry number; the seat moves on the next pass issue.
+        const newInquiryId = await generateInquiryId(eventObj, resolveModelsForEvent(eventObj).Registration);
 
         updateData.inquiryId = newInquiryId;
         updateData.previousInquiryId = existing.inquiryId;

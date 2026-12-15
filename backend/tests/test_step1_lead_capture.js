@@ -100,7 +100,7 @@ async function run() {
     // 4. Lead never holds a seat: Warm Hug capacity is 1; lead A exists, couple B can still pay for it
     console.log('\n[4] Leads never hold seats');
     const payB = await registrationService.createRegistration({ ...couple('B', '9000000002'), zoneId: 'zone-warm-hug' });
-    assert(payB.inquiryId && /^EK97-WH-\d{3}$/.test(payB.inquiryId), `paying couple gets real tier number (${payB.inquiryId})`);
+    assert(payB.inquiryId && /^EK97-INQ-\d{3}$/.test(payB.inquiryId), `unpaid couple keeps an inquiry number, no seat number yet (${payB.inquiryId})`);
 
     // 3. Lead never touches an existing pending registration
     console.log('\n[3] Lead leaves existing pending registration untouched');
@@ -110,11 +110,12 @@ async function run() {
     assert(regB && regB.status === 'pending' && regB.isDeleted !== true && regB.zoneId === 'zone-warm-hug', 'pending registration unchanged');
 
     // 5. Pay with the same phone supersedes the lead
-    console.log('\n[5] Pay with same phone supersedes lead and assigns real tier');
+    console.log('\n[5] Pay with same phone supersedes lead and keeps the lead\'s inquiry number');
     const payA = await registrationService.createRegistration({ ...couple('A', '9000000001'), zoneId: 'zone-pure-love' });
     const oldLead = await Registration.findById(lead1._id).lean();
     const activeA = await Registration.find({ programId: zonedId, phoneNumber: '9000000001', isDeleted: { $ne: true } }).lean();
-    assert(/^EK97-PL-\d{3}$/.test(payA.inquiryId), `real tier number assigned (${payA.inquiryId})`);
+    assert(payA.inquiryId === lead1.inquiryId, `couple keeps their Step-1 inquiry number (${payA.inquiryId})`);
+    assert(oldLead.inquiryId !== lead1.inquiryId && oldLead.inquiryId.startsWith(`${lead1.inquiryId}-R`), 'superseded lead record released the number');
     assert(payA.amount === 3000, 'authoritative zone price used');
     assert(oldLead.isDeleted === true && oldLead.status === 'replaced', 'lead superseded');
     assert(activeA.length === 1 && activeA[0].status === 'pending', 'exactly one active pending record for the couple');
@@ -127,7 +128,7 @@ async function run() {
     const promotedC = await Registration.findById(leadC._id).lean();
     assert(String(payC.registration?._id) === String(leadC._id), 'same document reused');
     assert(promotedC.status === 'pending', 'promoted lead is pending (holds seat during checkout)');
-    assert(/^EK97-PL-\d{3}$/.test(promotedC.inquiryId) && promotedC.previousInquiryId === leadC.inquiryId, 'tier number migrated from INQ');
+    assert(promotedC.inquiryId === leadC.inquiryId, 'inquiry number unchanged on promotion (seat number is given after payment)');
     assert(promotedC.phoneNumber === '9000000004' && promotedC.payment?.amount === 3000, 'phone and amount updated');
 
     // 7. Events without categories reject lead capture

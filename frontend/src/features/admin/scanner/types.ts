@@ -4,6 +4,7 @@ export interface ScanDisplayResult {
   message: string;
   passId?: string;
   inquiryId?: string;
+  seatNumber?: string | null;
   coupleName?: string;
   couplePhoto?: string | null;
   isVip?: boolean;

@@ -103,6 +103,8 @@ const EventSchema = new mongoose.Schema({
   zones: [{
     id: { type: String, required: true },
     name: { type: String, required: true },
+    // Short seat-number code shown on passes (WH, PL …). Empty = derived from the tier name.
+    code: { type: String, default: '' },
     price: { type: Number, required: true },
     capacity: { type: Number, required: true },
     bookedCouples: { type: Number, default: 0 },

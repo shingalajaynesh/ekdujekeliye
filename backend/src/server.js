@@ -68,6 +68,7 @@ const startServer = async () => {
         await communicationSchedulerService.processScheduledJobs({ batchSize: 25 });
         await runPaymentReminders();
         await paymentService.reconcilePendingFinalizations({ limit: 25 });
+        await paymentService.releaseExpiredUpgradeHolds({ limit: 50 });
         // Run heavy multi-page Razorpay book reconciliation every ~3 minutes so 1-vCPU gate traffic stays snappy
         if (workerTick % 3 === 0) {
           await reconcilePendingBookOrders({ limit: 30, lookbackDays: 180, scanPages: 2 });

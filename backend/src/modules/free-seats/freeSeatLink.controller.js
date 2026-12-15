@@ -14,7 +14,6 @@ import {
   LEAD_INQUIRY_ID_REGEX
 } from '../../db/megaEventDb.js';
 import { isEventAllowedForUser } from '../../middleware/auth.js';
-import { resolveTierCode } from '../../policies/upgrade.policy.js';
 import { eventService } from '../events/event.service.js';
 import { env } from '../../config/env.js';
 import { warmRegistrationMediaCache, invalidateRegistrationMediaCache } from '../media/media.controller.js';
@@ -1100,34 +1099,12 @@ export const submitFreeSeatRegistration = async (req, res) => {
       return res.status(capErr.status || 400).json({ error: capErr.message, housefull: true, code: capErr.code, zoneId: targetZoneId });
     }
 
-    // Generate unique event-scoped Inquiry ID with Tier Prefix (e.g. EK09-WH-001, EK10-PL-001)
+    // Event-scoped free-seat identity (e.g. EK11-FS-01)
     const eventPrefix = resolveEventInquiryPrefix(event);
-    const resolveTierPrefix = () => {
-      const zoneId = String(targetZoneId || '').toLowerCase();
-      const linkType = String(link.linkType || '').toUpperCase();
-      if (zoneId.includes('vvip') || linkType.includes('VVIP')) return 'VVIP';
-      if (['zone-complimentary-pass', 'zone-custom-guest', 'zone-any-tier'].includes(zoneId)) {
-        return 'GN';
-      }
-      return resolveTierCode({ id: targetZoneId, name: targetZoneName });
-    };
-
-    const tierCode = resolveTierPrefix();
     let inquiryId = '';
 
-    if (event.isMegaEvent || event.hasZones || (targetZoneId && !['zone-complimentary-pass', 'zone-custom-guest', 'zone-any-tier'].includes(String(targetZoneId).toLowerCase()))) {
-      const counterKey = `inquiryNumber_${event.id}_${tierCode}`;
-      const padLength = tierCode === 'VVIP' ? 2 : (tierCode === 'HB' ? 4 : 3);
-      for (let attempt = 0; attempt < 50; attempt++) {
-        const counterVal = await getNextSequence(counterKey);
-        const candidateId = `${eventPrefix}-${tierCode}-${String(counterVal).padStart(padLength, '0')}`;
-        const exists = await RegModel.findOne({ inquiryId: candidateId }).select('_id').lean();
-        if (!exists) {
-          inquiryId = candidateId;
-          break;
-        }
-      }
-    } else {
+    // Free-seat couples keep an FS identity number; their tier seat number (EK11-PL-012) is assigned on approval.
+    {
       const counterKey = `inquiryNumber_${event.id}_FS`;
       for (let attempt = 0; attempt < 50; attempt++) {
         const counterVal = await getNextSequence(counterKey);
@@ -1142,7 +1119,7 @@ export const submitFreeSeatRegistration = async (req, res) => {
 
     if (!inquiryId) {
       const rand = crypto.randomBytes(2).toString('hex').toUpperCase();
-      inquiryId = `${eventPrefix}-${tierCode}-${rand}`;
+      inquiryId = `${eventPrefix}-FS-${rand}`;
     }
 
     // Upload Couple Photo if provided

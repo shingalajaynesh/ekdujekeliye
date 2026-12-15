@@ -357,7 +357,7 @@ function LuxuryEventTicketStub({ pass, qrDataUrl }: PassCardProps) {
   const gateDisplay = String(pass.gate || '').trim();
   const hasGate = Boolean(gateDisplay);
   const tierDisplay = pass.zoneName || theme.name;
-  const inquiryNumber = pass.inquiryId;
+  const inquiryNumber = pass.seatNumber || pass.inquiryId;
   const badgeDisplay = pass.zoneBadge || theme.badge;
 
   const handleCopyNumber = () => {
@@ -665,7 +665,7 @@ function ClassicPassCard({ pass, qrDataUrl }: PassCardProps) {
             REGISTRATION NUMBER
           </span>
           <div className="text-2xl sm:text-3xl font-black tracking-tight text-amber-950 my-0.5">
-            {pass.inquiryId}
+            {pass.seatNumber || pass.inquiryId}
           </div>
           <span className="text-[10px] text-amber-800/80 font-semibold block">
             Please present this number or QR code at entry
@@ -741,7 +741,7 @@ function ClassicPassCard({ pass, qrDataUrl }: PassCardProps) {
             open={qrExpanded}
             onClose={() => setQrExpanded(false)}
             qrDataUrl={qrDataUrl}
-            inquiryId={pass.inquiryId}
+            inquiryId={pass.seatNumber || pass.inquiryId}
             passId={pass.passId}
           />
           <span className="text-[10px] font-bold text-stone-500 mt-2 uppercase tracking-wider">

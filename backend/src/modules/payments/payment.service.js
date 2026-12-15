@@ -20,6 +20,7 @@ import { finalizeBookOrderWebhook } from '../book/bookPaymentReconcile.service.j
 import { TransactionReadinessPolicy } from '../../policies/transactionReadiness.policy.js';
 import { resolveAuthoritativePrice } from '../../policies/capacity.policy.js';
 import { assertAndClaimEventCapacity } from '../events/eventZone.helper.js';
+import { hasLegacyTierNumber } from '../registrations/seatNumber.service.js';
 import {
   validateUpgradeEligibility,
   getAvailableUpgradeOptions,
@@ -27,6 +28,10 @@ import {
   extractTierCodeFromInquiryId
 } from '../../policies/upgrade.policy.js';
 import { env } from '../../config/env.js';
+
+// A paid couple upgrading tier gets the target seat held while they pay; unpaid holds are released by the worker.
+const UPGRADE_HOLD_MINUTES = 15;
+const UPGRADE_HOLD_GRACE_MINUTES = 10;
 
 export class PaymentService {
   /**
@@ -825,7 +830,7 @@ export class PaymentService {
               eventDate,
               eventTime,
               venue,
-              registrationId: submission.inquiryId,
+              registrationId: submission.seatNumber || submission.inquiryId,
               inquiryId: submission.inquiryId
             },
             idempotencyKey: `PAYMENT_CONFIRMED:${submission._id}:${paymentId}`,
@@ -1406,6 +1411,8 @@ export class PaymentService {
    */
   async _maybeMigrateInquiryIdForNewTier({ submission, event, targetZone, RegModel, EvtModel }) {
     if (!submission || !event || !targetZone) return submission.inquiryId;
+    // New-scheme registrations keep their inquiryId forever; the seat number moves instead (seatNumber.service.js).
+    if (!hasLegacyTierNumber(submission.inquiryId, event)) return submission.inquiryId;
 
     const oldInquiryId = submission.inquiryId;
     const currentTierCode = extractTierCodeFromInquiryId(oldInquiryId);
@@ -1539,7 +1546,8 @@ export class PaymentService {
    * Create Razorpay Delta Order for PAID registration upgrade
    */
   async createUpgradeOrder({ inquiryId, customerToken, targetZoneId }) {
-    const { submission, event } = await this._resolveRegistrationAndEvent(inquiryId);
+    const { submission, event, isOct25, EvtModel } = await this._resolveRegistrationAndEvent(inquiryId);
+    const RegModel = isOct25 ? getOct25Database().Registration : Registration;
 
     if (customerToken && submission.customerToken && submission.customerToken !== customerToken.trim()) {
       const err = new Error('Invalid customer authorization token.');
@@ -1577,6 +1585,20 @@ export class PaymentService {
       throw err;
     }
 
+    // Upgrades close when the event starts.
+    if (event.date && /^\d{4}-\d{2}-\d{2}$/.test(String(event.date))) {
+      const eventStartAt = communicationSchedulerService.parseEventDateTime(event.date, event.time || '8:30 PM');
+      if (eventStartAt && Date.now() >= eventStartAt.getTime()) {
+        const err = new Error('The event has started. Tier upgrades are closed.');
+        err.status = 400;
+        err.code = 'UPGRADE_CLOSED';
+        throw err;
+      }
+    }
+
+    // Hold the target seat while the couple pays, so the last seat can never be sold to two couples.
+    await this._holdUpgradeSeat({ EvtModel, RegModel, event, submission, targetZone });
+
     const receipt = `UPG_${submission.inquiryId}_${Date.now()}`.substring(0, 40);
     const notes = {
       type: 'TIER_UPGRADE',
@@ -1593,13 +1615,20 @@ export class PaymentService {
       entries: '2'
     };
 
-    const order = await razorpayService.createOrder({
-      amountInr: deltaAmount,
-      currency: 'INR',
-      receipt,
-      notes,
-      eventOrId: event
-    });
+    let order;
+    try {
+      order = await razorpayService.createOrder({
+        amountInr: deltaAmount,
+        currency: 'INR',
+        receipt,
+        notes,
+        eventOrId: event
+      });
+    } catch (orderErr) {
+      await this._releaseUpgradeHold({ EvtModel, RegModel, event, registration: submission }).catch(() => {});
+      throw orderErr;
+    }
+    await RegModel.updateOne({ _id: submission._id, 'upgradeHold.zoneId': targetZone.id }, { $set: { 'upgradeHold.orderId': order.id } });
 
     const resolvedKeyId = getRazorpayKeyId(event) || razorpayService.keyId;
 
@@ -1619,6 +1648,23 @@ export class PaymentService {
   }
 
   async _reallocateUpgradeZoneAtomic({ EvtModel, event, fromZoneId, targetZone, inquiryId }) {
+    if (!targetZone || !event?.hasZones) return;
+    await this._claimUpgradeZoneSeat({ EvtModel, event, targetZone, inquiryId });
+
+    if (fromZoneId && fromZoneId !== targetZone.id) {
+      await EvtModel.updateOne(
+        { _id: event._id, 'zones.id': fromZoneId },
+        {
+          $inc: { 'zones.$.bookedCouples': -1 },
+          $pull: { 'zones.$.bookedInquiryIds': inquiryId },
+          $set: { 'zones.$.isHousefull': false, 'zones.$.status': '' }
+        }
+      ).catch(() => {});
+    }
+  }
+
+  /** Atomically takes one seat in the target tier ($lt capacity); idempotent per inquiryId. */
+  async _claimUpgradeZoneSeat({ EvtModel, event, targetZone, inquiryId }) {
     if (!targetZone || !event?.hasZones) return;
     const targetCap = Number(targetZone.capacity || 0);
     const fresh = await EvtModel.findById(event._id).lean();
@@ -1659,17 +1705,109 @@ export class PaymentService {
         ).catch(() => {});
       }
     }
+  }
 
-    if (fromZoneId && fromZoneId !== targetZone.id) {
-      await EvtModel.updateOne(
-        { _id: event._id, 'zones.id': fromZoneId },
-        {
-          $inc: { 'zones.$.bookedCouples': -1 },
-          $pull: { 'zones.$.bookedInquiryIds': inquiryId },
-          $set: { 'zones.$.isHousefull': false, 'zones.$.status': '' }
-        }
-      ).catch(() => {});
+  /** Holds the target-tier seat for a paid couple's pending upgrade (released if unpaid). */
+  async _holdUpgradeSeat({ EvtModel, RegModel, event, submission, targetZone }) {
+    if (!event?.hasZones) return;
+    const previous = submission.upgradeHold;
+    if (previous?.zoneId && previous.zoneId !== targetZone.id) {
+      await this._releaseUpgradeHold({ EvtModel, RegModel, event, registration: submission });
     }
+    await this._claimUpgradeZoneSeat({ EvtModel, event, targetZone, inquiryId: submission.inquiryId });
+    const hold = { zoneId: targetZone.id, orderId: null, expiresAt: new Date(Date.now() + UPGRADE_HOLD_MINUTES * 60 * 1000) };
+    await RegModel.updateOne({ _id: submission._id }, { $set: { upgradeHold: hold } });
+    submission.upgradeHold = hold;
+  }
+
+  /** Gives back a held upgrade seat. Never touches the tier the couple actually sits in. */
+  async _releaseUpgradeHold({ EvtModel, RegModel, event, registration }) {
+    const zoneId = registration?.upgradeHold?.zoneId;
+    if (!zoneId) return false;
+    const cleared = await RegModel.findOneAndUpdate(
+      { _id: registration._id, 'upgradeHold.zoneId': zoneId, zoneId: { $ne: zoneId } },
+      { $unset: { upgradeHold: 1 } }
+    ).lean();
+    registration.upgradeHold = undefined;
+    if (!cleared || !event?._id) return false;
+    await EvtModel.updateOne(
+      { _id: event._id, zones: { $elemMatch: { id: zoneId, bookedInquiryIds: registration.inquiryId } } },
+      {
+        $inc: { 'zones.$.bookedCouples': -1 },
+        $pull: { 'zones.$.bookedInquiryIds': registration.inquiryId },
+        $set: { 'zones.$.isHousefull': false, 'zones.$.status': '' }
+      }
+    );
+    return true;
+  }
+
+  /** Worker: releases upgrade seat holds whose payment never arrived. */
+  async releaseExpiredUpgradeHolds({ limit = 50 } = {}) {
+    const cutoff = new Date(Date.now() - UPGRADE_HOLD_GRACE_MINUTES * 60 * 1000);
+    let released = 0;
+    const sources = [{ RegModel: Registration, EvtModel: Event }];
+    try {
+      const oct = getOct25Database();
+      sources.push({ RegModel: oct.Registration, EvtModel: oct.Event });
+    } catch (_) {}
+    for (const { RegModel, EvtModel } of sources) {
+      const expired = await RegModel.find({ 'upgradeHold.expiresAt': { $lt: cutoff } })
+        .select('_id inquiryId programId programDate zoneId upgradeHold').limit(limit).lean();
+      for (const reg of expired) {
+        const event = await EvtModel.findOne({
+          $or: [{ id: reg.programId }, { slug: reg.programId }, ...(reg.programDate ? [{ date: reg.programDate }] : [])]
+        }).select('_id').lean();
+        if (await this._releaseUpgradeHold({ EvtModel, RegModel, event, registration: reg })) released += 1;
+      }
+    }
+    return { released };
+  }
+
+  /** Difference was captured but the target tier was full: keep the old seat and record the refund owed. */
+  async _recordUpgradeRefundDue({ RegModel, PmtModel, submission, targetZone, paymentId, orderId, deltaAmount, paymentEntity }) {
+    await RegModel.updateOne(
+      { _id: submission._id, upgradeHistory: { $not: { $elemMatch: { paymentId, status: 'REFUND_DUE' } } } },
+      {
+        $push: {
+          upgradeHistory: {
+            fromZoneId: submission.zoneId,
+            fromZoneName: submission.zoneName,
+            toZoneId: targetZone.id,
+            toZoneName: targetZone.name,
+            deltaAmount,
+            previousAmount: submission.payment?.amount,
+            newAmount: submission.payment?.amount,
+            paymentId,
+            orderId,
+            provider: 'razorpay',
+            status: 'REFUND_DUE',
+            adminNotes: `Upgrade difference ₹${deltaAmount} received but "${targetZone.name}" was full. Refund due.`,
+            upgradedAt: new Date()
+          }
+        },
+        $unset: { upgradeHold: 1 }
+      }
+    );
+    await PmtModel.findOneAndUpdate(
+      { paymentId },
+      {
+        $set: {
+          paymentId,
+          orderId,
+          inquiryId: submission.inquiryId,
+          eventId: submission.programId,
+          amount: deltaAmount,
+          currency: 'INR',
+          status: 'captured',
+          provider: 'razorpay',
+          rawResponse: { ...(paymentEntity || {}), edklType: 'TIER_UPGRADE_REFUND_DUE', toZoneId: targetZone.id },
+          capturedAt: new Date(),
+          ...(submission.testRunId ? { testRunId: submission.testRunId } : {})
+        }
+      },
+      { upsert: true }
+    );
+    console.error(`[PaymentService] REFUND DUE: ${submission.inquiryId} paid ₹${deltaAmount} (${paymentId}) to upgrade to "${targetZone.name}" but the tier was full.`);
   }
 
   /**
@@ -1770,7 +1908,7 @@ export class PaymentService {
     }
 
     // 3. Idempotency Check
-    const alreadyProcessed = submission.upgradeHistory?.some(h => h.paymentId === paymentId || h.orderId === orderId);
+    const alreadyProcessed = submission.upgradeHistory?.some(h => (h.paymentId === paymentId || h.orderId === orderId) && h.status !== 'REFUND_DUE');
     if (alreadyProcessed) {
       return {
         success: true,
@@ -1781,19 +1919,28 @@ export class PaymentService {
       };
     }
 
-    // 4. Atomic Zone Capacity Reallocation (strict $lt targetZone.capacity guard)
-    await this._reallocateUpgradeZoneAtomic({ EvtModel, event, fromZoneId, targetZone, inquiryId: submission.inquiryId });
+    // 4. Atomic Zone Capacity Reallocation (strict $lt targetZone.capacity guard; a held seat is reused)
+    try {
+      await this._reallocateUpgradeZoneAtomic({ EvtModel, event, fromZoneId, targetZone, inquiryId: submission.inquiryId });
+    } catch (zoneErr) {
+      if (zoneErr.code === 'ZONE_FULL') {
+        await this._recordUpgradeRefundDue({ RegModel, PmtModel, submission, targetZone, paymentId, orderId, deltaAmount, paymentEntity });
+      }
+      throw zoneErr;
+    }
+    submission.upgradeHold = undefined;
 
     // Authoritative Gate Assignment
     let assignedGate = targetZone.gate || submission.gate || null;
 
     // 5. Update Registration State
     const previousAmount = Number(submission.payment?.amount || submission.zonePrice || 0);
-    const newTotalAmount = Number(targetZone.price);
+    // payment.amount is what the couple actually paid in total (earlier payment + this difference)
+    const newTotalAmount = previousAmount + Number(deltaAmount || 0);
 
     submission.zoneId = targetZone.id;
     submission.zoneName = targetZone.name;
-    submission.zonePrice = newTotalAmount;
+    submission.zonePrice = Number(targetZone.price);
     submission.gate = assignedGate;
     if (submission.payment) {
       submission.payment.amount = newTotalAmount;
@@ -1891,7 +2038,7 @@ export class PaymentService {
             eventDate,
             eventTime,
             venue,
-            registrationId: submission.inquiryId,
+            registrationId: submission.seatNumber || submission.inquiryId,
             inquiryId: submission.inquiryId
           },
           idempotencyKey: `UPGRADE_CONFIRMED:${submission._id}:${paymentId}`,

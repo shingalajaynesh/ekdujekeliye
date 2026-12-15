@@ -85,6 +85,8 @@ export interface Submission {
   createdAt?: string;
   updatedAt?: string;
   previousInquiryId?: string;
+  /** Seat number given after payment (e.g. EK11-WH-001). */
+  seatNumber?: string;
   transferHistory?: Array<{
     fromProgramId?: string;
     toProgramId?: string;

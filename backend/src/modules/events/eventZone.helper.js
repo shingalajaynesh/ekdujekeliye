@@ -4,6 +4,9 @@
  * tiers strictly from the configured Event document without hardcoded tier lists.
  */
 
+// Must match UPGRADE_HOLD_GRACE_MINUTES in payment.service.js
+const UPGRADE_HOLD_GRACE_MS = 10 * 60 * 1000;
+
 export function cleanZoneDisplayName(name = '') {
   return String(name || '').replace(/\s*\([^)]*\)/g, '').trim() || String(name || '');
 }
@@ -74,7 +77,17 @@ export async function getZoneLiveBookedCount(TargetReg, event, zone, fallbackPro
   if (!TargetReg || !zone) return 0;
   const cleanName = cleanZoneDisplayName(zone.name).toLowerCase();
   const baseFilter = buildApprovedScopeFilter(event, fallbackProgramId, excludeRegistrationId);
-  return TargetReg.countDocuments({
+  // Seats held for paid couples finishing an upgrade into this tier (released by the worker if unpaid).
+  const heldForUpgrade = await TargetReg.countDocuments({
+    status: 'approved',
+    isDeleted: { $ne: true },
+    zoneId: { $ne: zone.id },
+    'upgradeHold.zoneId': zone.id,
+    'upgradeHold.expiresAt': { $gt: new Date(Date.now() - UPGRADE_HOLD_GRACE_MS) },
+    ...(excludeRegistrationId ? { _id: { $ne: excludeRegistrationId } } : {}),
+    $or: baseFilter.$or
+  });
+  return heldForUpgrade + await TargetReg.countDocuments({
     status: 'approved',
     isDeleted: { $ne: true },
     ...(excludeRegistrationId ? { _id: { $ne: excludeRegistrationId } } : {}),

@@ -56,6 +56,14 @@ export function validateUpgradeEligibility({ event, registration, targetZoneId }
     throw err;
   }
 
+  // A couple already checked in at the gate cannot change tier (admin desk upgrade remains available).
+  if (registration.attendance === 'present') {
+    const err = new Error('Already checked in at the gate. Please contact the help desk to change tier.');
+    err.status = 400;
+    err.code = 'UPGRADE_AFTER_CHECKIN';
+    throw err;
+  }
+
   const currentZone = event.zones.find(z => z.id === registration.zoneId) || null;
   const isPaid = registration.payment?.status === 'captured' || registration.status === 'approved';
 
@@ -92,8 +100,12 @@ export function validateUpgradeEligibility({ event, registration, targetZoneId }
     throw err;
   }
 
-  // Calculate Delta Amount
-  const deltaAmount = isPaid ? Math.max(0, targetPrice - currentPaid) : targetPrice;
+  // Difference = new tier price − current tier price (a promo discount on the first payment is not charged again).
+  // Free-seat / VIP couples (nothing paid) pay the full new tier price.
+  const isComplimentary = isPaid && (currentPaid <= 0 || registration.isVip === true || Boolean(registration.freeSeatLinkId));
+  const deltaAmount = isPaid
+    ? (isComplimentary ? targetPrice : Math.max(0, targetPrice - currentBasePrice))
+    : targetPrice;
 
   return {
     isPaid,
@@ -132,6 +144,9 @@ export function getAvailableUpgradeOptions({ event, registration }) {
     ? Number(currentZone.price)
     : Number(registration.zonePrice || registration.payment?.amount || 0);
 
+  // Same price rule as validateUpgradeEligibility
+  const isComplimentary = isPaid && (currentPaid <= 0 || registration.isVip === true || Boolean(registration.freeSeatLinkId));
+
   // Filter ONLY strictly higher priced tiers (No downgrades, no same tier)
   const eligibleUpgrades = event.zones
     .filter(z => {
@@ -141,7 +156,9 @@ export function getAvailableUpgradeOptions({ event, registration }) {
     })
     .map(z => {
       const zPrice = Number(z.price);
-      const deltaAmount = isPaid ? Math.max(0, zPrice - currentPaid) : zPrice;
+      const deltaAmount = isPaid
+        ? (isComplimentary ? zPrice : Math.max(0, zPrice - currentBasePrice))
+        : zPrice;
       const booked = z.bookedCouples || 0;
       const capacity = z.capacity || 0;
       const remainingCapacity = capacity > 0 ? Math.max(0, capacity - booked) : 9999;

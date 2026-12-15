@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { Pass } from '../../models/Pass.js';
 import { env } from '../../config/env.js';
+import { ensureSeatNumber } from '../registrations/seatNumber.service.js';
 
 const KEY_ID = 'edkl-k1';
 
@@ -190,6 +191,13 @@ export function getPublicKeyInfo() {
 export async function ensurePass(registration, event) {
   if (!registration || !registration._id) {
     throw new Error('Registration document is required to issue a pass.');
+  }
+
+  // Every approval path issues a pass, so the seat number (EK11-WH-001) is settled here, once, for all of them.
+  try {
+    await ensureSeatNumber(registration, event);
+  } catch (seatErr) {
+    console.error(`[QRPassService] Seat number not assigned for ${registration.inquiryId}: ${seatErr.message}`);
   }
 
   const eventId = String(registration.programId || event?.id || '');
