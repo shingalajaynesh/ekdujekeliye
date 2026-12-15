@@ -29,9 +29,10 @@ export interface FeedbackStats {
   totalSubmitted: number;
   totalPending: number;
   submissionRate: number;
-  averageOverallRating: number;
-  averageVenueRating: number;
-  recommendationRate: number;
+  /** null until at least one couple has submitted */
+  averageOverallRating: number | null;
+  averageVenueRating: number | null;
+  recommendationRate: number | null;
   testimonialCount: number;
   testimonialRate: number;
   withCommentsCount: number;

@@ -14,6 +14,7 @@ export function useFeedbackDashboard() {
 
   const [feedbacks, setFeedbacks] = useState<FeedbackItem[]>([]);
   const [loadingList, setLoadingList] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [totalCount, setTotalCount] = useState<number>(0);
   const [page, setPage] = useState<number>(1);
   const [totalPages, setTotalPages] = useState<number>(1);
@@ -48,6 +49,7 @@ export function useFeedbackDashboard() {
       setStats(data);
     } catch (err: any) {
       console.error('Failed to load feedback stats:', err);
+      setLoadError(err?.message || 'Could not load feedback.');
     } finally {
       setLoadingStats(false);
     }
@@ -70,10 +72,13 @@ export function useFeedbackDashboard() {
         setFeedbacks(res.data || []);
         setTotalCount(res.pagination?.total || 0);
         setTotalPages(res.pagination?.totalPages || 1);
+        setLoadError(null);
+      } else {
+        setLoadError('Could not load feedback.');
       }
     } catch (err: any) {
       console.error('Failed to load feedback list:', err);
-      toast.error(err.message || 'Failed to fetch reviews list');
+      setLoadError(err?.message || 'Could not load feedback.');
     } finally {
       setLoadingList(false);
     }
@@ -173,6 +178,7 @@ export function useFeedbackDashboard() {
     loadingStats,
     feedbacks,
     loadingList,
+    loadError,
     totalCount,
     page,
     setPage,

@@ -18,6 +18,7 @@ export const FeedbackDashboardPage = () => {
     loadingStats,
     feedbacks,
     loadingList,
+    loadError,
     totalCount,
     page,
     setPage,
@@ -50,6 +51,26 @@ export const FeedbackDashboardPage = () => {
 
   return (
     <div className="space-y-6">
+      {loadError && (
+        <div role="alert" className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+          <div className="min-w-0">
+            <p className="text-sm font-bold text-amber-900">Could not load feedback · પ્રતિભાવ લોડ થયા નથી</p>
+            <p className="text-xs text-amber-800 mt-0.5">
+              {feedbacks.length > 0 ? 'The figures below may be out of date.' : 'This does not mean no couple has given feedback.'}{' '}
+              <span className="text-amber-700">({loadError})</span>
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => { fetchStats(); fetchList(); }}
+            disabled={loadingList || loadingStats}
+            className="shrink-0 min-h-[40px] px-4 rounded-xl bg-white border border-amber-300 text-amber-900 text-xs font-bold hover:bg-amber-100 disabled:opacity-60 cursor-pointer"
+          >
+            {loadingList || loadingStats ? 'Retrying…' : 'Retry'}
+          </button>
+        </div>
+      )}
+
       {/* Header Bar & Event Selector */}
       <FeedbackHeader
         selectedEventSlot={selectedEventSlot}
@@ -110,6 +131,8 @@ export const FeedbackDashboardPage = () => {
             <div className="w-8 h-8 border-3 border-rose-800 border-t-transparent rounded-full animate-spin mx-auto" />
             <p>Loading couple feedback reviews...</p>
           </div>
+        ) : feedbacks.length === 0 && loadError ? (
+          <div className="py-16 text-center text-xs font-bold text-amber-800">Feedback could not be loaded. Use Retry above.</div>
         ) : feedbacks.length === 0 ? (
           <div className="py-16 text-center text-slate-500 space-y-2">
             <div className="w-12 h-12 bg-slate-100 text-slate-400 rounded-2xl flex items-center justify-center mx-auto">

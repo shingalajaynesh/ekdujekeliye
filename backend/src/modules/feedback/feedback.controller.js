@@ -8,6 +8,30 @@ import { WhatsappMessage } from '../../models/WhatsappMessage.js';
 import { eventService } from '../events/event.service.js';
 import { getOct25Database } from '../../db/megaEventDb.js';
 import { recordAuditLog } from '../../services/auditLog.service.js';
+import { isEventAllowedForUser } from '../../middleware/auth.js';
+
+/**
+ * Event scope for admin feedback reads. An admin limited to some events only ever sees those:
+ * a named event outside their access is refused; "all" means all of *their* events.
+ * Returns false when the caller may not read the requested event.
+ */
+function applyFeedbackScope(req, query) {
+  const { eventId } = req.query;
+  const user = req.user;
+  if (eventId && eventId !== 'all') {
+    if (user && !isEventAllowedForUser(user, String(eventId))) return false;
+    query.eventId = eventId;
+    return true;
+  }
+  // An id no event has is only "allowed" for accounts with access to every event.
+  const seesEveryEvent = !user || user.role === 'SUPER_ADMIN' || isEventAllowedForUser(user, '__every_event__');
+  if (!seesEveryEvent) {
+    query.eventId = { $in: (user.assignedEvents || []).map(String) };
+  }
+  return true;
+}
+
+const FEEDBACK_EVENT_DENIED = { error: 'Access Denied: You are not assigned to this event.', code: 'EVENT_NOT_ASSIGNED' };
 
 /**
  * Cross-database lookup for registration by inquiryId or customerToken
@@ -209,11 +233,8 @@ export async function ensureFeedbackToken(inquiryId, eventId, coupleName) {
  */
 export async function getAdminFeedbackStats(req, res) {
   try {
-    const { eventId } = req.query;
     const matchFilter = {};
-    if (eventId && eventId !== 'all') {
-      matchFilter.eventId = eventId;
-    }
+    if (!applyFeedbackScope(req, matchFilter)) return res.status(403).json(FEEDBACK_EVENT_DENIED);
 
     const totalGenerated = await Feedback.countDocuments(matchFilter);
     const totalSubmitted = await Feedback.countDocuments({ ...matchFilter, isSubmitted: true });
@@ -236,8 +257,8 @@ export async function getAdminFeedbackStats(req, res) {
     const takeawaysFrequency = {};
 
     for (const fb of submittedRecords) {
-      const overall = fb.overallRating || 5;
-      const venue = fb.venueRating || 5;
+      const overall = Number(fb.overallRating) || 0;
+      const venue = Number(fb.venueRating) || 0;
       sumOverall += overall;
       sumVenue += venue;
 
@@ -271,15 +292,16 @@ export async function getAdminFeedbackStats(req, res) {
       }
     }
 
-    const averageOverallRating = totalSubmitted > 0 ? Number((sumOverall / totalSubmitted).toFixed(1)) : 5.0;
-    const averageVenueRating = totalSubmitted > 0 ? Number((sumVenue / totalSubmitted).toFixed(1)) : 5.0;
-    const recommendationRate = totalSubmitted > 0 ? Math.round((countWouldRecommend / totalSubmitted) * 100) : 100;
+    // No submissions = no score yet (null), never an invented 5.0 or 100%.
+    const averageOverallRating = totalSubmitted > 0 ? Number((sumOverall / totalSubmitted).toFixed(1)) : null;
+    const averageVenueRating = totalSubmitted > 0 ? Number((sumVenue / totalSubmitted).toFixed(1)) : null;
+    const recommendationRate = totalSubmitted > 0 ? Math.round((countWouldRecommend / totalSubmitted) * 100) : null;
     const testimonialRate = totalSubmitted > 0 ? Math.round((testimonialCount / totalSubmitted) * 100) : 0;
 
     // True response rate: submitted forms vs couples whose feedback WhatsApp actually reached them
     // (totalGenerated only counts couples who opened the link).
     const messagesDelivered = await WhatsappMessage.countDocuments({
-      ...(matchFilter.eventId ? { eventId: matchFilter.eventId } : {}),
+      ...(matchFilter.eventId ? { eventId: matchFilter.eventId } : {}), // single id or the caller's $in list
       templateName: { $in: ['edkl_post_event_memories_feedback_v1', 'edkl_post_event_video_feedback_v1'] },
       status: { $in: ['SENT', 'DELIVERED', 'READ'] }
     });
@@ -327,10 +349,7 @@ export async function getAdminFeedbackList(req, res) {
     } = req.query;
 
     const query = {};
-
-    if (eventId && eventId !== 'all') {
-      query.eventId = eventId;
-    }
+    if (!applyFeedbackScope(req, query)) return res.status(403).json(FEEDBACK_EVENT_DENIED);
 
     if (status === 'submitted') {
       query.isSubmitted = true;
@@ -443,6 +462,9 @@ export async function toggleTestimonialPermission(req, res) {
     if (!feedback) {
       return res.status(404).json({ error: 'Feedback record not found.' });
     }
+    if (req.user && !isEventAllowedForUser(req.user, String(feedback.eventId || ''))) {
+      return res.status(403).json(FEEDBACK_EVENT_DENIED);
+    }
 
     feedback.isTestimonialAllowed = !feedback.isTestimonialAllowed;
     await feedback.save();
@@ -501,6 +523,9 @@ export async function resetFeedbackSubmission(req, res) {
     const feedback = await Feedback.findOne(filter);
     if (!feedback) {
       return res.status(404).json({ error: 'Feedback record not found.' });
+    }
+    if (req.user && !isEventAllowedForUser(req.user, String(feedback.eventId || ''))) {
+      return res.status(403).json(FEEDBACK_EVENT_DENIED);
     }
 
     feedback.isSubmitted = false;
@@ -563,9 +588,7 @@ export async function exportFeedbackData(req, res) {
   try {
     const { eventId, format = 'csv' } = req.query;
     const query = { isSubmitted: true };
-    if (eventId && eventId !== 'all') {
-      query.eventId = eventId;
-    }
+    if (!applyFeedbackScope(req, query)) return res.status(403).json(FEEDBACK_EVENT_DENIED);
 
     const records = await Feedback.find(query).sort({ submittedAt: -1 }).lean();
 

@@ -46,7 +46,7 @@ export function FeedbackMetrics({ stats }: FeedbackMetricsProps) {
         </div>
         <div className="flex items-baseline gap-1.5">
           <span className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-            {stats ? stats.averageOverallRating.toFixed(1) : '5.0'}
+            {stats?.averageOverallRating != null ? stats.averageOverallRating.toFixed(1) : '—'}
           </span>
           <span className="inline-flex items-center gap-0.5 text-xs text-amber-500 font-black">
             <StarIcon className="w-3.5 h-3.5 fill-amber-400" />
@@ -69,7 +69,7 @@ export function FeedbackMetrics({ stats }: FeedbackMetricsProps) {
         </div>
         <div className="flex items-baseline gap-1.5">
           <span className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-            {stats ? stats.averageVenueRating.toFixed(1) : '5.0'}
+            {stats?.averageVenueRating != null ? stats.averageVenueRating.toFixed(1) : '—'}
           </span>
           <span className="inline-flex items-center gap-0.5 text-xs text-rose-600 font-black">
             <StarIcon className="w-3.5 h-3.5 fill-rose-500 text-rose-600" />
@@ -107,7 +107,7 @@ export function FeedbackMetrics({ stats }: FeedbackMetricsProps) {
         </div>
         <div className="flex items-baseline gap-1.5">
           <span className="text-2xl sm:text-3xl font-extrabold text-emerald-600">
-            {stats?.recommendationRate ?? 100}%
+            {stats?.recommendationRate != null ? `${stats.recommendationRate}%` : '—'}
           </span>
         </div>
         <div className="text-[11px] text-slate-500 font-medium pt-1 truncate">
