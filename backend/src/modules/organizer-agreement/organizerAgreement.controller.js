@@ -1,5 +1,22 @@
 import crypto from 'crypto';
 import { OrganizerAgreement } from '../../models/OrganizerAgreement.js';
+import { isEventAllowedForUser } from '../../middleware/auth.js';
+
+/**
+ * Agreements are contracts, so an agreement with no event is visible only to all-events admins.
+ * Replies 403 and returns true when the admin may not see or change an agreement for this event.
+ */
+function denyAgreementEvent(req, res, eventId) {
+  const allowed = eventId
+    ? isEventAllowedForUser(req.user, String(eventId))
+    : isEventAllowedForUser(req.user, '__every_event__');
+  if (allowed) return false;
+  res.status(403).json({
+    error: eventId ? 'Access Denied: You are not assigned to this event.' : 'Access Denied: choose one of your events for this agreement.',
+    code: eventId ? 'EVENT_NOT_ASSIGNED' : 'EVENT_REQUIRED'
+  });
+  return true;
+}
 
 function generateAgreementCode(city = 'EVENT') {
   const cleanCity = String(city || 'EVENT').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4) || 'EVNT';
@@ -125,7 +142,12 @@ export const getAdminAgreements = async (req, res) => {
       filter.status = status;
     }
     if (eventId) {
+      if (denyAgreementEvent(req, res, eventId)) return;
       filter.eventId = eventId;
+    } else if (!isEventAllowedForUser(req.user, '__every_event__')) {
+      // "All" for an admin limited to some events = their events' agreements only.
+      const assigned = (Array.isArray(req.user?.assignedEvents) ? req.user.assignedEvents : []).filter((e) => e && e !== 'all');
+      filter.eventId = { $in: assigned };
     }
     if (search && search.trim()) {
       const q = search.trim();
@@ -179,6 +201,7 @@ export const getAdminAgreementById = async (req, res) => {
     if (!agreement) {
       return res.status(404).json({ error: 'Agreement not found.' });
     }
+    if (denyAgreementEvent(req, res, agreement.eventId)) return;
     return res.status(200).json({ success: true, agreement });
   } catch (error) {
     console.error('Error fetching agreement by id:', error);
@@ -189,6 +212,7 @@ export const getAdminAgreementById = async (req, res) => {
 export const createAgreement = async (req, res) => {
   try {
     const body = req.body;
+    if (denyAgreementEvent(req, res, body.eventId)) return;
 
     if (!body.programName || !body.organizerName || !body.eventDate || !body.eventVenue || !body.eventCity) {
       return res.status(400).json({
@@ -266,6 +290,9 @@ export const updateAgreement = async (req, res) => {
     if (!agreement) {
       return res.status(404).json({ error: 'Agreement not found.' });
     }
+    if (denyAgreementEvent(req, res, agreement.eventId)) return;
+    // Moving it to another event needs access to that event too.
+    if (body.eventId !== undefined && denyAgreementEvent(req, res, body.eventId)) return;
 
     const updatableFields = [
       'programName', 'organizerName', 'organizerRepresentative', 'organizerPhone', 'organizerEmail',
@@ -304,6 +331,8 @@ export const updateAgreement = async (req, res) => {
 export const deleteAgreement = async (req, res) => {
   try {
     const { id } = req.params;
+    const target = await OrganizerAgreement.findById(id).select('eventId').lean();
+    if (target && denyAgreementEvent(req, res, target.eventId)) return;
     const agreement = await OrganizerAgreement.findByIdAndDelete(id);
     if (!agreement) {
       return res.status(404).json({ error: 'Agreement not found.' });

@@ -1,5 +1,5 @@
 /**
- * Tracking links, TEAM 100 and media admin scope — test DB only.
+ * Tracking links, TEAM 100, organizer agreements and media admin scope — test DB only.
  * An admin limited to event A never lists, creates, edits, deletes or opens event B's
  * tracking links, TEAM 100 ambassadors, payment proofs or media; "all" means their events only.
  */
@@ -17,6 +17,10 @@ import {
 import {
   getTeam100Members, createTeam100Member, updateTeam100Member, deleteTeam100Member, getTeam100MemberRegistrations
 } from '../src/modules/team100/team100.controller.js';
+import { OrganizerAgreement } from '../src/models/OrganizerAgreement.js';
+import {
+  getAdminAgreements, getAdminAgreementById, createAgreement, updateAgreement, deleteAgreement
+} from '../src/modules/organizer-agreement/organizerAgreement.controller.js';
 import { getPrivatePaymentProof } from '../src/modules/media/media.controller.js';
 import { mediaService } from '../src/modules/media/media.service.js';
 import { mediaRouter } from '../src/modules/media/media.routes.js';
@@ -68,6 +72,8 @@ async function run() {
     { name: `${RUN} A`, phone: '9000000001', referralCode: `${RUN}TA`, programId: EV_A },
     { name: `${RUN} B`, phone: '9000000002', referralCode: `${RUN}TB`, programId: EV_B }
   ]);
+  const agr = (tag, eventId) => ({ agreementCode: `${RUN}${tag}`, eventId, programName: `${RUN} ${tag}`, organizerName: 'Org', eventDate: '2027-01-01', eventVenue: 'Hall', eventCity: 'City' });
+  const [agA, agB, agNone] = await OrganizerAgreement.insertMany([agr('AA', EV_A), agr('AB', EV_B), agr('AN', null)]);
   // Bare couple record in event B (raw insert: only the fields these checks read).
   const inqB = `EK95-INQ-${RUN}`;
   await Registration.collection.insertOne({ inquiryId: inqB, programId: EV_B, isDeleted: false });
@@ -108,6 +114,24 @@ async function run() {
     check(r.statusCode === 403, 'TEAM 100: cannot list event B ambassador couples');
     check(Boolean(memA), 'TEAM 100 fixtures created');
 
+    // Organizer agreements
+    r = await call(getAdminAgreements, { user: limited, query: {} });
+    const agCodes = JSON.stringify(r.body || {});
+    check(r.statusCode === 200 && agCodes.includes(`${RUN}AA`) && !agCodes.includes(`${RUN}AB`) && !agCodes.includes(`${RUN}AN`),
+      'Agreements: list = their events only (not event B, not unassigned)');
+    r = await call(getAdminAgreementById, { user: limited, params: { id: String(agB._id) } });
+    check(r.statusCode === 403, 'Agreements: cannot open event B agreement (fees, payments)');
+    r = await call(getAdminAgreementById, { user: limited, params: { id: String(agNone._id) } });
+    check(r.statusCode === 403, 'Agreements: cannot open an agreement with no event');
+    r = await call(createAgreement, { user: limited, body: { ...agr('NEW', EV_B), agreementCode: undefined } });
+    check(r.statusCode === 403 && !(await OrganizerAgreement.exists({ programName: `${RUN} NEW` })), 'Agreements: cannot create for event B');
+    r = await call(updateAgreement, { user: limited, params: { id: String(agA._id) }, body: { eventId: EV_B } });
+    check(r.statusCode === 403 && (await OrganizerAgreement.findById(agA._id).lean()).eventId === EV_A, 'Agreements: cannot move own agreement to event B');
+    r = await call(deleteAgreement, { user: limited, params: { id: String(agB._id) } });
+    check(r.statusCode === 403 && Boolean(await OrganizerAgreement.exists({ _id: agB._id })), 'Agreements: cannot delete event B agreement');
+    r = await call(getAdminAgreementById, { user: superAdmin, params: { id: String(agNone._id) } });
+    check(r.statusCode === 200, 'Agreements: super admin unaffected');
+
     // Media
     r = await call(getPrivatePaymentProof, { user: limited, params: { registrationId: inqB } });
     check(r.statusCode === 403, 'Media: payment-view admin cannot open event B payment proof');
@@ -124,6 +148,7 @@ async function run() {
   } finally {
     await TrackingLink.deleteMany({ code: { $regex: `^${RUN}` } });
     await Team100Member.deleteMany({ name: { $regex: `^${RUN}` } });
+    await OrganizerAgreement.deleteMany({ programName: { $regex: `^${RUN}` } });
     await Registration.collection.deleteOne({ inquiryId: inqB });
     await mongoose.disconnect();
   }
