@@ -23,7 +23,7 @@
 - Payment between T−48h and T−2h can use configured cooldown catch-up for the invitation.
 - Inside T−2h invitation is skipped unless an explicit authorized override exists.
 - Approved registrations >24h before event receive T−24h digital pass reminder (`edkl_event_pass_reminder_24h_v1`).
-- Post-event memories/feedback auto-queues for 10:00 AM IST next day (manual trigger unlocked past 00:00 IST midnight with safe late-attendance re-queue).
+- Post-event memories/feedback auto-queues for 1:00 AM IST next day (manual trigger unlocked past 00:00 IST midnight with safe late-attendance re-queue).
 - Event update/cancellation reconciles future jobs.
 
 ## Worker

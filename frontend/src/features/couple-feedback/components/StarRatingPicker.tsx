@@ -17,7 +17,7 @@ export function StarRatingPicker({
   title,
   gujTitle
 }: StarRatingPickerProps) {
-  const activeLabel = STAR_LABELS[value] || STAR_LABELS[5];
+  const activeLabel = STAR_LABELS[value] || { eng: 'Tap a star to rate', guj: 'સ્ટાર પસંદ કરો' };
 
   return (
     <div className="p-4 rounded-2xl bg-stone-50/80 border border-stone-200/90 space-y-2">
@@ -27,7 +27,7 @@ export function StarRatingPicker({
           <p className="text-[11px] text-stone-500 font-medium">{gujTitle}</p>
         </div>
         <span className="text-xs font-black text-rose-900 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-lg">
-          {value} / 5
+          {value || '–'} / 5
         </span>
       </div>
 

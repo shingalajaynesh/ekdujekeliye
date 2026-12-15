@@ -35,6 +35,9 @@ export interface FeedbackStats {
   testimonialCount: number;
   testimonialRate: number;
   withCommentsCount: number;
+  messagesDelivered?: number;
+  responseRate?: number;
+  lowRatingCount?: number;
   ratingDistribution: Record<number, number>;
   connectionBreakdown: Record<string, number>;
   takeawaysFrequency: Record<string, number>;

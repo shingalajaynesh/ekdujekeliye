@@ -16,18 +16,15 @@ export function useCoupleFeedback() {
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<FeedbackData | null>(null);
 
-  // Form State
-  const [overallRating, setOverallRating] = useState<number>(5);
-  const [connectionRating, setConnectionRating] = useState<string>('MUCH_CLOSER');
-  const [selectedTakeaways, setSelectedTakeaways] = useState<string[]>([
-    'communication',
-    'appreciation'
-  ]);
-  const [venueRating, setVenueRating] = useState<number>(5);
+  // Form State: starts empty so every answer is the couple's own choice (0 / '' = not answered yet)
+  const [overallRating, setOverallRating] = useState<number>(0);
+  const [connectionRating, setConnectionRating] = useState<string>('');
+  const [selectedTakeaways, setSelectedTakeaways] = useState<string[]>([]);
+  const [venueRating, setVenueRating] = useState<number>(0);
   const [wouldRecommend, setWouldRecommend] = useState<boolean>(true);
-  const [recommendLevel, setRecommendLevel] = useState<RecommendLevel>('DEFINITELY');
+  const [recommendLevel, setRecommendLevel] = useState<RecommendLevel | ''>('');
   const [feedbackText, setFeedbackText] = useState<string>('');
-  const [isTestimonialAllowed, setIsTestimonialAllowed] = useState<boolean>(true);
+  const [isTestimonialAllowed, setIsTestimonialAllowed] = useState<boolean>(false);
 
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [submitted, setSubmitted] = useState<boolean>(false);
@@ -44,21 +41,18 @@ export function useCoupleFeedback() {
         if (!res.ok) throw new Error(result.error || 'Feedback form not available.');
 
         setData(result);
-        if (result.overallRating) setOverallRating(result.overallRating);
-        if (result.venueRating) setVenueRating(result.venueRating);
-        if (result.wouldRecommend !== undefined) setWouldRecommend(result.wouldRecommend);
-        if (result.feedbackText) setFeedbackText(result.feedbackText);
-        if (result.keyTakeaways && result.keyTakeaways.length > 0) {
-          setSelectedTakeaways(result.keyTakeaways);
-        }
-        if (result.connectionRating) setConnectionRating(result.connectionRating);
+        // Only show stored answers for an already-submitted form; a new form stays empty
         if (result.isSubmitted) {
-          setSubmitted(true);
-          if (result.isTestimonialAllowed !== undefined) {
-            setIsTestimonialAllowed(result.isTestimonialAllowed);
+          if (result.overallRating) setOverallRating(result.overallRating);
+          if (result.venueRating) setVenueRating(result.venueRating);
+          if (result.wouldRecommend !== undefined) setWouldRecommend(result.wouldRecommend);
+          if (result.feedbackText) setFeedbackText(result.feedbackText);
+          if (result.keyTakeaways && result.keyTakeaways.length > 0) {
+            setSelectedTakeaways(result.keyTakeaways);
           }
-        } else {
-          setIsTestimonialAllowed(true);
+          if (result.connectionRating) setConnectionRating(result.connectionRating);
+          setIsTestimonialAllowed(result.isTestimonialAllowed === true);
+          setSubmitted(true);
         }
       } catch (err: any) {
         setError(err.message || 'Feedback form is currently not available.');
@@ -81,6 +75,10 @@ export function useCoupleFeedback() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!token) return;
+    if (!overallRating || !venueRating || !recommendLevel) {
+      toast.error('કૃપા કરીને પ્રશ્ન 1, 4 અને 5 નો જવાબ આપો. (Please answer questions 1, 4 and 5.)');
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -89,13 +87,11 @@ export function useCoupleFeedback() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           overallRating,
-          contentRating: 5,
-          speakerRating: 5,
           venueRating,
           wouldRecommend: recommendLevel !== 'NEUTRAL',
           feedbackText,
           keyTakeaways: selectedTakeaways,
-          connectionRating,
+          connectionRating: connectionRating || undefined,
           isTestimonialAllowed
         })
       });
@@ -107,7 +103,7 @@ export function useCoupleFeedback() {
       trackFeedbackComplete({
         token,
         overall_rating: overallRating,
-        would_recommend: wouldRecommend
+        would_recommend: recommendLevel !== 'NEUTRAL'
       });
       toast.success('આપનો પ્રતિભાવ સફળતાપૂર્વક સ્વીકારવામાં આવ્યો છે!');
     } catch (err: any) {

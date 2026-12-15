@@ -15,7 +15,7 @@ interface FeedbackFormProps {
   toggleTakeaway: (id: string) => void;
   venueRating: number;
   setVenueRating: (v: number) => void;
-  recommendLevel: RecommendLevel;
+  recommendLevel: RecommendLevel | '';
   setRecommendLevel: (v: RecommendLevel) => void;
   feedbackText: string;
   setFeedbackText: (v: string) => void;
@@ -60,7 +60,7 @@ export function FeedbackForm({
             1
           </span>
           <span className="text-sm font-bold text-stone-900">
-            Overall Seminar Experience (સમગ્ર સેમિનારનો અનુભવ)
+            Overall Seminar Experience (સમગ્ર સેમિનારનો અનુભવ) <span className="text-rose-700">*</span>
           </span>
         </div>
 
@@ -79,7 +79,7 @@ export function FeedbackForm({
             2
           </span>
           <span className="text-sm font-bold text-stone-900">
-            Marital Connection &amp; Impact (સંબંધ પર પ્રભાવ)
+            Marital Connection &amp; Impact (સંબંધ પર પ્રભાવ) <span className="text-stone-400 font-medium text-xs">(Optional)</span>
           </span>
         </div>
         <p className="text-xs text-stone-600 pl-8">
@@ -118,7 +118,7 @@ export function FeedbackForm({
             3
           </span>
           <span className="text-sm font-bold text-stone-900">
-            Key Takeaways (તમને સૌથી વધુ શું સ્પર્શી ગયું?)
+            Key Takeaways (તમને સૌથી વધુ શું સ્પર્શી ગયું?) <span className="text-stone-400 font-medium text-xs">(Optional)</span>
           </span>
         </div>
         <p className="text-xs text-stone-600 pl-8">
@@ -165,7 +165,7 @@ export function FeedbackForm({
             4
           </span>
           <span className="text-sm font-bold text-stone-900">
-            Venue &amp; Hospitality (સ્થળ અને વ્યવસ્થા)
+            Venue &amp; Hospitality (સ્થળ અને વ્યવસ્થા) <span className="text-rose-700">*</span>
           </span>
         </div>
 
@@ -185,7 +185,7 @@ export function FeedbackForm({
           <span className="w-6 h-6 rounded-full bg-rose-900 text-white font-bold text-xs flex items-center justify-center">
             5
           </span>
-          <span className="text-sm font-bold text-stone-900">Recommendation (ભલામણ)</span>
+          <span className="text-sm font-bold text-stone-900">Recommendation (ભલામણ) <span className="text-rose-700">*</span></span>
         </div>
         <p className="text-xs text-stone-600 pl-8">
           શું આપ અન્ય યુગલોને આ સેમિનારમાં જોડાવા ભલામણ કરશો? (Would you recommend this seminar to others?)
@@ -246,7 +246,7 @@ export function FeedbackForm({
             className="w-full bg-[#FAF9F5] border border-stone-300 rounded-2xl p-3.5 text-xs text-stone-900 placeholder:text-stone-400 focus:bg-white focus:border-rose-800 focus:outline-none focus:ring-1 focus:ring-rose-800 transition-all leading-relaxed"
           />
 
-          {/* Testimonial Consent Checkbox - Auto-selected by default */}
+          {/* Testimonial Consent Checkbox - explicit opt-in, unticked by default */}
           <label className="flex items-start gap-2.5 p-3.5 bg-rose-50/50 hover:bg-rose-50/80 rounded-2xl border border-rose-200/80 cursor-pointer transition-all">
             <input
               type="checkbox"

@@ -79,14 +79,14 @@ export class CommunicationSchedulerService {
       // Canonical aliases aligned to T-48h invitation & T-24h pass reminder
       invitationSendAt: new Date(eventStartAt.getTime() - 48 * 60 * 60 * 1000),
       reminderSendAt: new Date(eventStartAt.getTime() - 24 * 60 * 60 * 1000),
-      // Post-Event combined memories & feedback: 10:00 AM IST on the day following the event (allows morning gate sync + gallery upload)
+      // Post-Event combined memories & feedback: 1:00 AM IST on the day following the event (after the 8:30 PM show ends and offline gate scans sync)
       feedbackSendAt: (() => {
         const iso = parseDateToISO(date);
         if (iso && iso.includes('-')) {
           const parts = iso.split('-').map(Number);
           if (parts.length === 3) {
             const [year, month, day] = parts;
-            return new Date(Date.UTC(year, month - 1, day + 1, 10, 0, 0) - (5.5 * 60 * 60 * 1000));
+            return new Date(Date.UTC(year, month - 1, day + 1, 1, 0, 0) - (5.5 * 60 * 60 * 1000));
           }
         }
         return new Date(eventEndAt.getTime());
@@ -820,10 +820,21 @@ export class CommunicationSchedulerService {
 
         if (sendResult.success) {
           summary.sent++;
-          job.status = WHATSAPP_MESSAGE_STATUSES.SENT;
-          job.lockedAt = null;
-          job.providerMessageId = sendResult.providerMessageId || job.providerMessageId;
-          await persistJob();
+          // sendUtilityTemplate already rewrote this ledger record and webhooks may have advanced it,
+          // so the in-memory doc is stale: update atomically and never downgrade DELIVERED/READ.
+          await WhatsappMessage.updateOne(
+            {
+              _id: job._id,
+              status: { $in: [WHATSAPP_MESSAGE_STATUSES.QUEUED, 'SENDING', WHATSAPP_MESSAGE_STATUSES.FAILED] }
+            },
+            {
+              $set: {
+                status: WHATSAPP_MESSAGE_STATUSES.SENT,
+                lockedAt: null,
+                ...(sendResult.providerMessageId ? { providerMessageId: sendResult.providerMessageId } : {})
+              }
+            }
+          );
         } else {
           summary.failed++;
           job.status = WHATSAPP_MESSAGE_STATUSES.FAILED;
@@ -844,7 +855,8 @@ export class CommunicationSchedulerService {
         } catch (jobErr) {
           summary.failed++;
           await WhatsappMessage.updateOne(
-            { _id: job._id },
+            // Never mark a message FAILED after Meta accepted it (SENT/DELIVERED/READ)
+            { _id: job._id, status: { $nin: ['SENT', 'DELIVERED', 'READ'] } },
             {
               $set: {
                 status: WHATSAPP_MESSAGE_STATUSES.FAILED,

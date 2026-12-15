@@ -27,11 +27,14 @@ export function FeedbackMetrics({ stats }: FeedbackMetricsProps) {
           <span className="text-2xl sm:text-3xl font-extrabold text-slate-900">
             {stats?.totalSubmitted ?? 0}
           </span>
-          <span className="text-xs text-slate-400 font-medium">/ {stats?.totalGenerated ?? 0}</span>
+          <span className="text-xs text-slate-400 font-medium">/ {stats?.messagesDelivered ?? stats?.totalGenerated ?? 0} received</span>
         </div>
         <div className="flex items-center justify-between text-[11px] pt-1">
           <span className="text-slate-500 font-medium">Response Rate</span>
-          <span className="font-extrabold text-emerald-600">{stats?.submissionRate ?? 0}%</span>
+          <span className="font-extrabold text-emerald-600">{stats?.responseRate ?? stats?.submissionRate ?? 0}%</span>
+        </div>
+        <div className="text-[10px] text-slate-400 font-medium truncate">
+          {stats?.totalGenerated ?? 0} opened the form link
         </div>
       </div>
 
@@ -52,6 +55,9 @@ export function FeedbackMetrics({ stats }: FeedbackMetricsProps) {
         </div>
         <div className="text-[11px] text-slate-500 font-medium pt-1">
           {stats?.ratingDistribution[5] ?? 0} Five-Star reviews
+        </div>
+        <div className={`text-[11px] font-bold ${(stats?.lowRatingCount ?? 0) > 0 ? 'text-rose-600' : 'text-slate-400'}`}>
+          {stats?.lowRatingCount ?? 0} need follow-up (3★ or less)
         </div>
       </div>
 

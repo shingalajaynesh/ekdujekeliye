@@ -125,7 +125,7 @@ export function FeedbackFilters({
             <option value="5">5 Stars (Outstanding)</option>
             <option value="4">4 Stars (Very Good)</option>
             <option value="3">3 Stars (Good)</option>
-            <option value="low">2 or Less Stars</option>
+            <option value="low">Needs Follow-up (3★ or less)</option>
           </select>
 
           {activeTab === 'all' && (

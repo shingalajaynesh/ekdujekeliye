@@ -4,6 +4,7 @@ import { Feedback } from '../../models/Feedback.js';
 import { Registration } from '../../models/Registration.js';
 import { Pass } from '../../models/Pass.js';
 import { Event } from '../../models/Event.js';
+import { WhatsappMessage } from '../../models/WhatsappMessage.js';
 import { eventService } from '../events/event.service.js';
 import { getOct25Database } from '../../db/megaEventDb.js';
 import { recordAuditLog } from '../../services/auditLog.service.js';
@@ -88,14 +89,14 @@ export async function getFeedbackForm(req, res) {
       eventVenue: event?.venue || '',
       isSubmitted: feedback.isSubmitted,
       overallRating: feedback.overallRating || 5,
-      contentRating: feedback.contentRating || 5,
-      speakerRating: feedback.speakerRating || 5,
+      contentRating: feedback.contentRating ?? null,
+      speakerRating: feedback.speakerRating ?? null,
       venueRating: feedback.venueRating || 5,
       wouldRecommend: feedback.wouldRecommend !== false,
       feedbackText: feedback.feedbackText || '',
       keyTakeaways: feedback.keyTakeaways || [],
       connectionRating: feedback.connectionRating || 'MUCH_CLOSER',
-      isTestimonialAllowed: feedback.isSubmitted ? (feedback.isTestimonialAllowed ?? true) : true
+      isTestimonialAllowed: feedback.isSubmitted ? feedback.isTestimonialAllowed === true : false
     });
   } catch (err) {
     return res.status(500).json({ error: 'Failed to retrieve feedback form.' });
@@ -146,10 +147,23 @@ export async function submitFeedback(req, res) {
       });
     }
 
-    feedback.overallRating = Math.max(1, Math.min(5, Number(overallRating) || 5));
-    feedback.contentRating = Math.max(1, Math.min(5, Number(contentRating) || 5));
-    feedback.speakerRating = Math.max(1, Math.min(5, Number(speakerRating) || 5));
-    feedback.venueRating = Math.max(1, Math.min(5, Number(venueRating) || 5));
+    // Store only what the couple actually chose: no silent 5-star defaults.
+    const toRating = (v) => {
+      const n = Number(v);
+      return Number.isInteger(n) && n >= 1 && n <= 5 ? n : null;
+    };
+    const overall = toRating(overallRating);
+    const venue = toRating(venueRating);
+    if (!overall || !venue) {
+      return res.status(400).json({
+        error: 'Please rate the seminar and the venue (1–5 stars). (કૃપા કરીને સેમિનાર અને સ્થળને સ્ટાર આપો.)'
+      });
+    }
+
+    feedback.overallRating = overall;
+    feedback.contentRating = toRating(contentRating);
+    feedback.speakerRating = toRating(speakerRating);
+    feedback.venueRating = venue;
     feedback.wouldRecommend = wouldRecommend !== false;
     feedback.feedbackText = String(feedbackText || '').trim();
 
@@ -159,9 +173,8 @@ export async function submitFeedback(req, res) {
     if (connectionRating) {
       feedback.connectionRating = String(connectionRating).trim();
     }
-    if (isTestimonialAllowed !== undefined) {
-      feedback.isTestimonialAllowed = Boolean(isTestimonialAllowed);
-    }
+    // Publishing on the website requires an explicit opt-in tick
+    feedback.isTestimonialAllowed = isTestimonialAllowed === true;
 
     feedback.isSubmitted = true;
     feedback.submittedAt = new Date();
@@ -216,6 +229,7 @@ export async function getAdminFeedbackStats(req, res) {
     let countWouldRecommend = 0;
     let testimonialCount = 0;
     let withCommentsCount = 0;
+    let lowRatingCount = 0;
 
     const ratingDistribution = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
     const connectionBreakdown = { MUCH_CLOSER: 0, REFRESHED: 0, HELPFUL: 0, GOOD: 0 };
@@ -229,6 +243,9 @@ export async function getAdminFeedbackStats(req, res) {
 
       if (ratingDistribution[overall] !== undefined) {
         ratingDistribution[overall]++;
+      }
+      if (overall <= 3 || venue <= 3) {
+        lowRatingCount++;
       }
 
       if (fb.connectionRating && connectionBreakdown[fb.connectionRating] !== undefined) {
@@ -259,6 +276,15 @@ export async function getAdminFeedbackStats(req, res) {
     const recommendationRate = totalSubmitted > 0 ? Math.round((countWouldRecommend / totalSubmitted) * 100) : 100;
     const testimonialRate = totalSubmitted > 0 ? Math.round((testimonialCount / totalSubmitted) * 100) : 0;
 
+    // True response rate: submitted forms vs couples whose feedback WhatsApp actually reached them
+    // (totalGenerated only counts couples who opened the link).
+    const messagesDelivered = await WhatsappMessage.countDocuments({
+      ...(matchFilter.eventId ? { eventId: matchFilter.eventId } : {}),
+      templateName: { $in: ['edkl_post_event_memories_feedback_v1', 'edkl_post_event_video_feedback_v1'] },
+      status: { $in: ['SENT', 'DELIVERED', 'READ'] }
+    });
+    const responseRate = messagesDelivered > 0 ? Math.round((totalSubmitted / messagesDelivered) * 1000) / 10 : 0;
+
     return res.json({
       success: true,
       stats: {
@@ -272,6 +298,9 @@ export async function getAdminFeedbackStats(req, res) {
         testimonialCount,
         testimonialRate,
         withCommentsCount,
+        messagesDelivered,
+        responseRate,
+        lowRatingCount,
         ratingDistribution,
         connectionBreakdown,
         takeawaysFrequency
@@ -311,7 +340,8 @@ export async function getAdminFeedbackList(req, res) {
 
     if (rating !== 'all') {
       if (rating === 'low') {
-        query.overallRating = { $lte: 2 };
+        // Needs follow-up: a weak overall OR venue score (matches lowRatingCount in stats)
+        query.$and = [{ $or: [{ overallRating: { $lte: 3 } }, { venueRating: { $lte: 3 } }] }];
       } else {
         query.overallRating = Number(rating);
       }

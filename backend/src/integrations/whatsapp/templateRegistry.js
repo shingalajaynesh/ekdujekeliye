@@ -378,6 +378,38 @@ export const CORE_TEMPLATES = {
     ]
   },
 
+  // Post-event talk video + feedback link (manual per-event broadcast: scripts/broadcast_post_event_video_feedback.mjs).
+  // The video button URL is static and fixed at Meta submission time (scripts/submit_post_event_video_feedback_template.mjs).
+  edkl_post_event_video_feedback_v1: {
+    key: 'edkl_post_event_video_feedback_v1',
+    metaName: 'edkl_post_event_video_feedback_v1',
+    // Submitted as UTILITY; Meta re-categorised it MARKETING at approval (as it also did for the v2 rewording),
+    // so it carries marketing pricing, per-user frequency caps and the marketing opt-in rule.
+    category: 'MARKETING',
+    section: 'CORE',
+    language: 'gu',
+    purpose: 'Post-event talk video and feedback form link sent to approved couples of an event',
+    trigger: 'broadcast_post_event_video_feedback',
+    bodyVariables: ['customerName', 'eventName'],
+    buttonVariables: ['feedbackToken'],
+    requiredVariables: ['customerName', 'eventName', 'feedbackToken'],
+    components: [
+      {
+        type: 'BODY',
+        text: 'નમસ્તે {{1}} 🙏\n\nકેમ છો? મજામાં?\n{{2}} કાર્યક્રમ આપને ખૂબ સરસ લાગ્યો હશે. ❤️\n\nકાર્યક્રમ દરમિયાન મનીષભાઈએ જે વાત કરી હતી, તેનો વિડિયો નીચે "વિડિયો જુઓ" બટનમાં આપેલો છે. કૃપા કરીને જરૂર જોજો. 🎥\nતેમાં *Caring, Daring અને Sharing* ફોર્મ્યુલાનું ખૂબ સુંદર વર્ણન કરેલું છે. 💫\n\nવિડિયો જોયા પછી "પ્રતિભાવ આપો" બટન દ્વારા આપનું ફીડબેક ફોર્મ જરૂર ભરજો. આપનો પ્રતિભાવ અમારા માટે ખૂબ મહત્વનો છે. 🙏\n\nપ્રેમ સાથે,\n*મનીષ વઘાસિયા*\nEk Duje Ke Liye',
+        example: { body_text: [['Jaynesh & Pooja', 'Ek Duje Ke Liye Seminar']] }
+      },
+      { type: 'FOOTER', text: 'Ek Duje Ke Liye' },
+      {
+        type: 'BUTTONS',
+        buttons: [
+          { type: 'URL', text: 'વિડિયો જુઓ', url: 'https://pub-b443f0b5d5cd4f0e854c148656b56760.r2.dev/campaigns/edkl-13dec-2026-post-event-talk.mp4' },
+          { type: 'URL', text: 'પ્રતિભાવ આપો', url: 'https://www.ekdujekeliye.in/feedback/{{1}}', example: ['EK13-01'] }
+        ]
+      }
+    ]
+  },
+
   // 11. All Couples Seminar Invitation & Gift Broadcast (Married, Engaged & Committed)
   edkl_all_couples_invite_v1: {
     key: 'edkl_all_couples_invite_v1',
