@@ -7,28 +7,22 @@ import {
   LinkIcon,
   PlusIcon,
   RefreshCwIcon,
-  Share2Icon,
   CopyIcon,
-  ExternalLinkIcon,
   UsersIcon,
   DollarSignIcon,
-  ShieldCheckIcon,
-  Trash2Icon,
-  CheckCircle2Icon,
-  XCircleIcon,
   SearchIcon,
-  XIcon,
-  EyeIcon,
-  PhoneIcon,
-  EditIcon,
   CheckCircleIcon
 } from '../../../components/Icons';
 import { trackingLinkApi } from '../../../services/admin/trackingLinkApi';
 import { TrackingLink, TrackingLinkStats, TrackingRegistrationItem } from '../../../types/tracking';
 import { Program } from '../../../types/event';
 import { LoadErrorBanner } from '@/components/admin/LoadErrorBanner';
+import { TrackingLinkEditModal } from './TrackingLinkEditModal';
+import { TrackingLinkRegistrationsModal } from './TrackingLinkRegistrationsModal';
+import { TrackingLinkCreateModal } from './TrackingLinkCreateModal';
+import { TrackingLinksTable } from './TrackingLinksTable';
 
-type LinkTier = { id: string; name: string; price: number };
+export type LinkTier = { id: string; name: string; price: number };
 
 const findProgram = (programs: Program[], programId?: string) =>
   programs.find((p) => p.id === programId || p.slug === programId);
@@ -465,679 +459,69 @@ export function TrackingLinksPage() {
         </div>
       </div>
 
-      {/* Table of Tracking Links */}
-      <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-xs">
-        {loading ? (
-          <div className="p-12 text-center space-y-3">
-            <div className="w-8 h-8 border-3 border-rose-600 border-t-transparent rounded-full animate-spin mx-auto" />
-            <p className="text-xs font-bold text-slate-500">લોડ થઈ રહ્યું છે...</p>
-          </div>
-        ) : filteredLinks.length === 0 ? (
-          <div className="p-12 text-center space-y-4">
-            <div className="w-16 h-16 bg-slate-100 rounded-2xl flex items-center justify-center mx-auto text-slate-400 border border-slate-200">
-              <LinkIcon className="w-8 h-8" />
-            </div>
-            <div className="space-y-1">
-              <h3 className="text-sm font-extrabold text-slate-800">કોઈ ટ્રેકિંગ લિંક મળી નથી</h3>
-              <p className="text-xs text-slate-500">
-                {searchQuery ? 'સર્ચ ક્વેરી સાથે કોઈ લિંક મેળ ખાતી નથી.' : 'નવી લિંક ઉમેરવા માટે ઉપર "+ Add Tracking Link" બટન દબાવો.'}
-              </p>
-            </div>
-            {!searchQuery && (
-              <button
-                onClick={openCreateModal}
-                className="px-4 py-2 bg-rose-700 text-white rounded-xl text-xs font-bold hover:bg-rose-800 transition"
-              >
-                + Add First Tracking Link
-              </button>
-            )}
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-50/90 border-b border-slate-200 text-slate-600 uppercase text-[10px] tracking-wider font-extrabold">
-                  <th className="py-3.5 px-4">Partner &amp; Code</th>
-                  <th className="py-3.5 px-4">Seating Tier</th>
-                  <th className="py-3.5 px-4">Direct Registration Link</th>
-                  <th className="py-3.5 px-4">Public Stats (/track)</th>
-                  <th className="py-3.5 px-4 text-center">Confirmed</th>
-                  <th className="py-3.5 px-4 text-center">Revenue</th>
-                  <th className="py-3.5 px-4 text-center">Status</th>
-                  <th className="py-3.5 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredLinks.map(link => {
-                  const regUrl = getRegistrationUrl(link);
-                  const trackUrl = getPublicTrackUrl(link.code);
+      <TrackingLinksTable
+        loading={loading}
+        filteredLinks={filteredLinks}
+        searchQuery={searchQuery}
+        openCreateModal={openCreateModal}
+        getRegistrationUrl={getRegistrationUrl}
+        getPublicTrackUrl={getPublicTrackUrl}
+        tierLabel={tierLabel}
+        copyToClipboard={copyToClipboard}
+        shareOnWhatsApp={shareOnWhatsApp}
+        handleToggleStatus={handleToggleStatus}
+        handleOpenEditModal={handleOpenEditModal}
+        handleViewRegistrations={handleViewRegistrations}
+        handleDeleteLink={handleDeleteLink}
+      />
 
-                  return (
-                    <tr key={link._id} className="hover:bg-slate-50/80 transition-colors">
-                      {/* Partner Name & Code */}
-                      <td className="py-4 px-4 align-top">
-                        <div className="space-y-1">
-                          <div className="font-extrabold text-slate-900 text-sm">{link.name}</div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono font-black text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200 text-[11px]">
-                              {link.code}
-                            </span>
-                            {link.phone && (
-                              <span className="text-[11px] text-slate-500 font-medium flex items-center gap-1">
-                                <PhoneIcon className="w-3 h-3 text-slate-400" />
-                                {link.phone}
-                              </span>
-                            )}
-                          </div>
-                          {link.notes && <p className="text-[10px] text-slate-500 italic mt-0.5">{link.notes}</p>}
-                        </div>
-                      </td>
+      <TrackingLinkCreateModal
+        isCreateModalOpen={isCreateModalOpen}
+        setIsCreateModalOpen={setIsCreateModalOpen}
+        handleCreateLink={handleCreateLink}
+        newName={newName}
+        setNewName={setNewName}
+        newCode={newCode}
+        setNewCode={setNewCode}
+        newPhone={newPhone}
+        setNewPhone={setNewPhone}
+        newAllowedTiers={newAllowedTiers}
+        createTiers={createTiers}
+        setNewAllowedTiers={setNewAllowedTiers}
+        newNotes={newNotes}
+        setNewNotes={setNewNotes}
+        isCreating={isCreating}
+      />
 
-                      {/* Tier & Payment Mode */}
-                      <td className="py-4 px-4 align-top">
-                        <div className="space-y-1.5 max-w-xs">
-                          {link.allowedTiers && link.allowedTiers.length > 1 ? (
-                            <>
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className="font-extrabold text-slate-900 text-xs">
-                                  {link.allowedTiers.length} Tiers Allowed:
-                                </span>
-                              </div>
-                              <div className="flex flex-wrap gap-1">
-                                {link.allowedTiers.map(tierId => {
-                                  return (
-                                    <span
-                                      key={tierId}
-                                      className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-800 border border-slate-200"
-                                    >
-                                      {tierLabel(link.programId, tierId)}
-                                    </span>
-                                  );
-                                })}
-                              </div>
-                            </>
-                          ) : (
-                            <span className="font-bold text-slate-800 block">
-                              {link.targetZoneName || link.targetZoneId} (₹{Number(link.targetPrice || 0).toLocaleString('en-IN')})
-                            </span>
-                          )}
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                            <ShieldCheckIcon className="w-3 h-3 text-emerald-600" />
-                            Razorpay Online Only
-                          </span>
-                        </div>
-                      </td>
+      <TrackingLinkRegistrationsModal
+        selectedLinkForRegistrations={selectedLinkForRegistrations}
+        registrations={registrations}
+        setSelectedLinkForRegistrations={setSelectedLinkForRegistrations}
+        regSearchQuery={regSearchQuery}
+        setRegSearchQuery={setRegSearchQuery}
+        loadingRegistrations={loadingRegistrations}
+        filteredModalRegistrations={filteredModalRegistrations}
+      />
 
-                      {/* Direct Registration Link */}
-                      <td className="py-4 px-4 align-top">
-                        <div className="space-y-1.5 max-w-xs">
-                          <div className="p-2 bg-slate-50 rounded-lg border border-slate-200 font-mono text-[10px] text-slate-700 truncate select-all">
-                            {regUrl}
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => copyToClipboard(regUrl, 'રજીસ્ટ્રેશન લિંક')}
-                              className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg font-bold text-[10px] flex items-center gap-1 transition cursor-pointer"
-                            >
-                              <CopyIcon className="w-3 h-3" />
-                              Copy
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => shareOnWhatsApp(link)}
-                              className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg font-bold text-[10px] flex items-center gap-1 transition cursor-pointer"
-                            >
-                              <Share2Icon className="w-3 h-3 text-emerald-600" />
-                              WhatsApp
-                            </button>
-                          </div>
-                        </div>
-                      </td>
-
-                      {/* Public Stats Page Link */}
-                      <td className="py-4 px-4 align-top">
-                        <div className="space-y-1.5 max-w-xs">
-                          <div className="p-2 bg-amber-50/70 rounded-lg border border-amber-200 font-mono text-[10px] text-amber-900 truncate select-all">
-                            {trackUrl}
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => copyToClipboard(trackUrl, 'પબ્લિક સ્કોરબોર્ડ લિંક')}
-                              className="px-2.5 py-1 bg-amber-100 hover:bg-amber-200 text-amber-900 rounded-lg font-bold text-[10px] flex items-center gap-1 transition cursor-pointer"
-                            >
-                              <CopyIcon className="w-3 h-3" />
-                              Copy
-                            </button>
-                            <a
-                              href={`/track/${encodeURIComponent(link.code)}`}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="px-2.5 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded-lg font-bold text-[10px] flex items-center gap-1 transition"
-                            >
-                              <ExternalLinkIcon className="w-3 h-3" />
-                              Open
-                            </a>
-                          </div>
-                        </div>
-                      </td>
-
-                      {/* Confirmed Couples Count */}
-                      <td className="py-4 px-4 align-top text-center">
-                        <span className="font-extrabold text-sm text-slate-900 block font-mono">
-                          {link.registeredCount || 0}
-                        </span>
-                        <span className="text-[10px] text-slate-500 font-medium">Couples</span>
-                      </td>
-
-                      {/* Revenue */}
-                      <td className="py-4 px-4 align-top text-center">
-                        <span className="font-extrabold text-sm text-emerald-700 block font-mono">
-                          ₹{(link.totalRevenue || 0).toLocaleString('en-IN')}
-                        </span>
-                        <span className="text-[10px] text-slate-400 font-medium">{link.clickCount || 0} clicks</span>
-                      </td>
-
-                      {/* Status Toggle */}
-                      <td className="py-4 px-4 align-top text-center">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleStatus(link)}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-extrabold text-[10px] uppercase tracking-wider transition cursor-pointer border ${
-                            link.status === 'ACTIVE'
-                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
-                              : 'bg-slate-100 text-slate-600 border-slate-300 hover:bg-slate-200'
-                          }`}
-                        >
-                          {link.status === 'ACTIVE' ? (
-                            <>
-                              <CheckCircle2Icon className="w-3 h-3 text-emerald-600" />
-                              Active
-                            </>
-                          ) : (
-                            <>
-                              <XCircleIcon className="w-3 h-3 text-slate-500" />
-                              Inactive
-                            </>
-                          )}
-                        </button>
-                      </td>
-
-                      {/* Actions */}
-                      <td className="py-4 px-4 align-top text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEditModal(link)}
-                            className="p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition cursor-pointer border border-transparent hover:border-slate-200"
-                            title="લિંક એડિટ કરો (Edit Link)"
-                          >
-                            <EditIcon className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleViewRegistrations(link)}
-                            className="p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition cursor-pointer border border-transparent hover:border-slate-200"
-                            title="રજીસ્ટ્રેશન વિગતો જુઓ"
-                          >
-                            <EyeIcon className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteLink(link)}
-                            className="p-2 text-rose-600 hover:text-rose-800 hover:bg-rose-50 rounded-lg transition cursor-pointer"
-                            title="ડિલીટ કરો"
-                          >
-                            <Trash2Icon className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {/* CREATE TRACKING LINK MODAL */}
-      {isCreateModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-2xl border border-slate-200 relative">
-            <div className="flex items-center justify-between pb-3.5 border-b border-slate-200">
-              <div className="space-y-0.5">
-                <h3 className="text-base font-black text-slate-900">Create New Tracking Link</h3>
-                <p className="text-xs text-slate-500">નવી ઓનલાઇન કેમ્પેઈન ટ્રેકિંગ લિંક બનાવો</p>
-              </div>
-              <button
-                onClick={() => setIsCreateModalOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg transition cursor-pointer"
-              >
-                <XIcon className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateLink} className="space-y-4">
-              {/* Partner Name */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-800">
-                  Partner / Associate Name (પાર્ટનરનું નામ) <span className="text-rose-600">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newName}
-                  onChange={e => {
-                    setNewName(e.target.value);
-                    if (!newCode) {
-                      const slug = e.target.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-                      setNewCode(slug.slice(0, 15));
-                    }
-                  }}
-                  placeholder="e.g. Jaydeep Vekariya"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-rose-500 focus:bg-white transition"
-                />
-              </div>
-
-              {/* Code */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-800">
-                  Referral / Tracking Code (રેફરલ કોડ) <span className="text-rose-600">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newCode}
-                  onChange={e => setNewCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''))}
-                  placeholder="e.g. JAYDEEP"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-mono uppercase tracking-wider text-slate-900 focus:outline-none focus:border-rose-500 focus:bg-white transition"
-                />
-                <span className="text-[10px] text-slate-500 block">લિંક URL: ...?ref={newCode || 'CODE'}</span>
-              </div>
-
-              {/* WhatsApp Phone */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-800">
-                  Partner WhatsApp Mobile (પાર્ટનરનો મોબાઈલ નંબર)
-                </label>
-                <input
-                  type="tel"
-                  value={newPhone}
-                  onChange={e => setNewPhone(e.target.value)}
-                  placeholder="e.g. 9724502954"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-rose-500 focus:bg-white transition"
-                />
-              </div>
-
-              {/* Target Seating Tiers (Multi-Select) */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-800">
-                    Seating Tiers / બેઠક શ્રેણીઓ <span className="text-rose-600">*</span>
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (newAllowedTiers.length === createTiers.length) {
-                        setNewAllowedTiers(createTiers.slice(0, 1).map(t => t.id));
-                      } else {
-                        setNewAllowedTiers(createTiers.map(t => t.id));
-                      }
-                    }}
-                    className="text-[10px] font-bold text-rose-700 hover:underline cursor-pointer"
-                  >
-                    {newAllowedTiers.length === createTiers.length ? `Reset (${createTiers[0]?.name || 'first tier'} only)` : `Select all ${createTiers.length} tiers`}
-                  </button>
-                </div>
-                <div className="space-y-1.5 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-                  {createTiers.map(tier => {
-                    const isChecked = newAllowedTiers.includes(tier.id);
-                    return (
-                      <label
-                        key={tier.id}
-                        className={`flex items-center justify-between p-2 rounded-lg text-xs cursor-pointer transition border ${
-                          isChecked
-                            ? 'bg-rose-50/70 border-rose-200 text-rose-950 font-bold'
-                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100/60'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <input
-                            type="checkbox"
-                            checked={isChecked}
-                            onChange={() => {
-                              if (isChecked) {
-                                if (newAllowedTiers.length === 1) {
-                                  toast.error('ઓછામાં ઓછી એક બેઠક શ્રેણી પસંદ કરવી જરૂરી છે');
-                                  return;
-                                }
-                                setNewAllowedTiers(prev => prev.filter(id => id !== tier.id));
-                              } else {
-                                setNewAllowedTiers(prev => [...prev, tier.id]);
-                              }
-                            }}
-                            className="rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer"
-                          />
-                          <span>{tier.name}</span>
-                        </div>
-                        <span className="font-mono font-extrabold text-slate-900">
-                          ₹{tier.price.toLocaleString('en-IN')}
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-                <span className="text-[10px] text-slate-500 block">
-                  {newAllowedTiers.length > 1
-                    ? `આ લિંક પરથી યુગલ પસંદ કરેલ ${newAllowedTiers.length} શ્રેણીઓમાંથી કોઈપણ પસંદ કરી શકશે.`
-                    : 'આ લિંક પર ફક્ત આ એક જ શ્રેણી દેખાશે.'}
-                </span>
-              </div>
-
-              {/* Strict Notice */}
-              <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl space-y-1 text-emerald-900">
-                <div className="font-extrabold text-xs flex items-center gap-1.5">
-                  <ShieldCheckIcon className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Strict Online Payment Enforcement</span>
-                </div>
-                <p className="text-[11px] leading-relaxed text-emerald-800 font-medium">
-                  આ ટ્રેકિંગ લિંક માટે ફક્ત <strong>Razorpay ઓનલાઇન પેમેન્ટ</strong> સ્વીકારાશે. રોકડ (Cash) રજીસ્ટ્રેશન બ્લોક રહેશે.
-                </p>
-              </div>
-
-              {/* Notes */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-800">Notes (નોંધ - ઓપ્શનલ)</label>
-                <input
-                  type="text"
-                  value={newNotes}
-                  onChange={e => setNewNotes(e.target.value)}
-                  placeholder="e.g. Surat Youth Chapter"
-                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-rose-500"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setIsCreateModalOpen(false)}
-                  className="px-4 py-2.5 border border-slate-300 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
-                >
-                  રદ કરો
-                </button>
-                <button
-                  type="submit"
-                  disabled={isCreating}
-                  className="px-5 py-2.5 bg-rose-700 hover:bg-rose-800 text-white font-extrabold text-xs rounded-xl transition shadow-xs cursor-pointer disabled:opacity-50"
-                >
-                  {isCreating ? 'બની રહ્યું છે...' : 'લિંક બનાવો (Create Link)'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* VIEW REGISTRATIONS MODAL */}
-      {selectedLinkForRegistrations && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-4xl w-full p-6 space-y-5 shadow-2xl border border-slate-200 relative max-h-[90vh] flex flex-col">
-            <div className="flex items-center justify-between pb-3.5 border-b border-slate-200">
-              <div className="space-y-0.5">
-                <h3 className="text-base font-black text-slate-900">
-                  Registered Couples: {selectedLinkForRegistrations.name}
-                </h3>
-                <p className="text-xs text-slate-500 font-mono">
-                  Code: {selectedLinkForRegistrations.code} &bull; Total: {registrations.length} registrations
-                </p>
-              </div>
-              <button
-                onClick={() => setSelectedLinkForRegistrations(null)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg transition cursor-pointer"
-              >
-                <XIcon className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Filter */}
-            <div className="relative">
-              <SearchIcon className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={regSearchQuery}
-                onChange={e => setRegSearchQuery(e.target.value)}
-                placeholder="Search registered couples by name, phone, or token..."
-                className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-rose-500"
-              />
-            </div>
-
-            {/* Table */}
-            <div className="overflow-y-auto flex-1 border border-slate-200 rounded-xl">
-              {loadingRegistrations ? (
-                <div className="p-8 text-center text-xs text-slate-500 font-bold">
-                  વિગતો લોડ થઈ રહી છે...
-                </div>
-              ) : filteredModalRegistrations.length === 0 ? (
-                <div className="p-8 text-center text-xs text-slate-500">
-                  આ ટ્રેકિંગ લિંક પર હજી કોઈ રજીસ્ટ્રેશન નોંધાયું નથી.
-                </div>
-              ) : (
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead className="bg-slate-50 sticky top-0 border-b border-slate-200">
-                    <tr className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
-                      <th className="py-2.5 px-3">Inquiry ID</th>
-                      <th className="py-2.5 px-3">Couple Name</th>
-                      <th className="py-2.5 px-3">Phone</th>
-                      <th className="py-2.5 px-3">Amount</th>
-                      <th className="py-2.5 px-3">Status</th>
-                      <th className="py-2.5 px-3">Date</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {filteredModalRegistrations.map(r => (
-                      <tr key={r.inquiryId} className="hover:bg-slate-50">
-                        <td className="py-2.5 px-3 font-mono font-bold text-rose-700">{r.inquiryId}</td>
-                        <td className="py-2.5 px-3 font-bold text-slate-900">{r.coupleName}</td>
-                        <td className="py-2.5 px-3 text-slate-600">{r.phone}</td>
-                        <td className="py-2.5 px-3 font-bold text-emerald-700">₹{r.amount}</td>
-                        <td className="py-2.5 px-3">
-                          <span
-                            className={`px-2 py-0.5 rounded-full font-bold text-[10px] uppercase border ${
-                              r.paymentStatus === 'captured' || r.status === 'approved'
-                                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                : 'bg-amber-50 text-amber-800 border-amber-200'
-                            }`}
-                          >
-                            {r.paymentStatus === 'captured' || r.status === 'approved' ? 'Confirmed' : 'Pending'}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-3 text-slate-500 text-[10px]">
-                          {r.registeredAt ? new Date(r.registeredAt).toLocaleDateString('en-IN') : '-'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </div>
-
-            <div className="flex justify-end pt-2 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setSelectedLinkForRegistrations(null)}
-                className="px-4 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold hover:bg-slate-800 transition cursor-pointer"
-              >
-                બંધ કરો
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* EDIT TRACKING LINK MODAL */}
-      {isEditModalOpen && editingLink && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-2xl border border-slate-200 relative">
-            <div className="flex items-center justify-between pb-3.5 border-b border-slate-200">
-              <div className="space-y-0.5">
-                <h3 className="text-base font-black text-slate-900">Edit Tracking Link</h3>
-                <p className="text-xs text-slate-500">
-                  ટ્રેકિંગ લિંક &bull; <span className="font-mono font-bold text-rose-700">{editingLink.code}</span>
-                </p>
-              </div>
-              <button
-                onClick={() => {
-                  setIsEditModalOpen(false);
-                  setEditingLink(null);
-                }}
-                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg transition cursor-pointer"
-              >
-                <XIcon className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveEdit} className="space-y-4">
-              {/* Partner Name */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-800">
-                  Partner / Associate Name (પાર્ટનરનું નામ) <span className="text-rose-600">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editName}
-                  onChange={e => setEditName(e.target.value)}
-                  placeholder="Partner Name"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-rose-500 focus:bg-white transition"
-                />
-              </div>
-
-              {/* Status & Phone */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-800">Status (સ્ટેટસ)</label>
-                  <select
-                    value={editStatus}
-                    onChange={e => setEditStatus(e.target.value as 'ACTIVE' | 'INACTIVE')}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-rose-500 focus:bg-white cursor-pointer"
-                  >
-                    <option value="ACTIVE">ACTIVE (સક્રિય)</option>
-                    <option value="INACTIVE">INACTIVE (નિષ્ક્રિય)</option>
-                  </select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-800">WhatsApp Mobile</label>
-                  <input
-                    type="tel"
-                    value={editPhone}
-                    onChange={e => setEditPhone(e.target.value)}
-                    placeholder="Mobile Number"
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-rose-500 focus:bg-white transition"
-                  />
-                </div>
-              </div>
-
-              {/* Allowed Seating Tiers (Multi-Select) */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-800">
-                    Allowed Seating Tiers / ઉપલબ્ધ બેઠક શ્રેણીઓ <span className="text-rose-600">*</span>
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (editAllowedTiers.length === editTiers.length) {
-                        setEditAllowedTiers(editTiers.slice(0, 1).map(t => t.id));
-                      } else {
-                        setEditAllowedTiers(editTiers.map(t => t.id));
-                      }
-                    }}
-                    className="text-[10px] font-bold text-rose-700 hover:underline cursor-pointer"
-                  >
-                    {editAllowedTiers.length === editTiers.length ? `Reset (${editTiers[0]?.name || 'first tier'} only)` : `Select all ${editTiers.length} tiers`}
-                  </button>
-                </div>
-                <div className="space-y-1.5 bg-slate-50 p-2.5 rounded-xl border border-slate-200 max-h-48 overflow-y-auto">
-                  {editTiers.map(tier => {
-                    const isChecked = editAllowedTiers.includes(tier.id);
-                    return (
-                      <label
-                        key={tier.id}
-                        className={`flex items-center justify-between p-2 rounded-lg text-xs cursor-pointer transition border ${
-                          isChecked
-                            ? 'bg-rose-50/70 border-rose-200 text-rose-950 font-bold'
-                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100/60'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <input
-                            type="checkbox"
-                            checked={isChecked}
-                            onChange={() => {
-                              if (isChecked) {
-                                if (editAllowedTiers.length === 1) {
-                                  toast.error('ઓછામાં ઓછી એક બેઠક શ્રેણી પસંદ કરવી જરૂરી છે');
-                                  return;
-                                }
-                                setEditAllowedTiers(prev => prev.filter(id => id !== tier.id));
-                              } else {
-                                setEditAllowedTiers(prev => [...prev, tier.id]);
-                              }
-                            }}
-                            className="rounded border-slate-300 text-rose-600 focus:ring-rose-500 cursor-pointer"
-                          />
-                          <span>{tier.name}</span>
-                        </div>
-                        <span className="font-mono font-extrabold text-slate-900">
-                          ₹{tier.price.toLocaleString('en-IN')}
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-                <span className="text-[10px] text-slate-500 block">
-                  આ લિંક પરથી ફક્ત પસંદ કરેલ {editAllowedTiers.length} બેઠક શ્રેણી(ઓ) જ રજીસ્ટ્રેશન માટે ખુલ્લી રહેશે.
-                </span>
-              </div>
-
-              {/* Notes */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-800">Notes (નોંધ)</label>
-                <input
-                  type="text"
-                  value={editNotes}
-                  onChange={e => setEditNotes(e.target.value)}
-                  placeholder="Notes..."
-                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-rose-500"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsEditModalOpen(false);
-                    setEditingLink(null);
-                  }}
-                  className="px-4 py-2.5 border border-slate-300 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
-                >
-                  રદ કરો
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSavingEdit}
-                  className="px-5 py-2.5 bg-rose-700 hover:bg-rose-800 text-white font-extrabold text-xs rounded-xl transition shadow-xs cursor-pointer disabled:opacity-50"
-                >
-                  {isSavingEdit ? 'સેવ થઈ રહ્યું છે...' : 'અપડેટ કરો (Save Changes)'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <TrackingLinkEditModal
+        isEditModalOpen={isEditModalOpen}
+        editingLink={editingLink}
+        setIsEditModalOpen={setIsEditModalOpen}
+        setEditingLink={setEditingLink}
+        handleSaveEdit={handleSaveEdit}
+        editName={editName}
+        setEditName={setEditName}
+        editStatus={editStatus}
+        setEditStatus={setEditStatus}
+        editPhone={editPhone}
+        setEditPhone={setEditPhone}
+        editAllowedTiers={editAllowedTiers}
+        editTiers={editTiers}
+        setEditAllowedTiers={setEditAllowedTiers}
+        editNotes={editNotes}
+        setEditNotes={setEditNotes}
+        isSavingEdit={isSavingEdit}
+      />
     </div>
   );
 }
