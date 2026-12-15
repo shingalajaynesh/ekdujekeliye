@@ -58,7 +58,7 @@ import {
   getWabaHealth,
   getDeepWhatsappAnalytics
 } from './analytics/whatsapp-analytics.controller.js';
-import { requireAuth, requireSuperAuth, requireCronAuth, requireFeature } from '../../middleware/auth.js';
+import { requireAuth, requireSuperAuth, requireCronAuth, requireFeature, requireEventScope, requireAllEventsAccess } from '../../middleware/auth.js';
 
 const inboxMediaUpload = multer({
   storage: multer.memoryStorage(),
@@ -73,7 +73,7 @@ whatsappRouter.post('/webhook', handleEvents);
 
 // Deep Analytics & Live Meta WABA Health
 whatsappRouter.get('/analytics/waba-health', requireFeature('whatsapp'), getWabaHealth);
-whatsappRouter.get('/analytics/deep', requireFeature('whatsapp'), getDeepWhatsappAnalytics);
+whatsappRouter.get('/analytics/deep', requireFeature('whatsapp'), requireEventScope, getDeepWhatsappAnalytics);
 
 // Two-Way WhatsApp Support Inbox (Requires whatsapp_inbox toggle ON for this number)
 whatsappRouter.get('/conversations/stats', requireFeature('whatsapp_inbox'), getConversationStats);
@@ -98,22 +98,22 @@ whatsappRouter.patch('/conversations/:conversationId/status', requireFeature('wh
 // Meta Approved Templates & Live Test Tool
 whatsappRouter.get('/meta-templates', requireFeature('whatsapp'), getMetaTemplates);
 whatsappRouter.post('/send-test', requireFeature('whatsapp'), requireFeature('send_pass'), sendTestMessage);
-whatsappRouter.get('/logs', requireFeature('whatsapp'), getWhatsappLogs);
+whatsappRouter.get('/logs', requireFeature('whatsapp'), requireEventScope, getWhatsappLogs);
 
 // Communication Timeline, Dashboard & Manual Operations
 whatsappRouter.get('/timeline/:inquiryId', requireAuth, getRegistrationTimeline);
-whatsappRouter.get('/dashboard/events/:eventId', requireFeature('whatsapp'), getEventCommunicationDashboard);
-whatsappRouter.get('/dashboard/events/:eventId/registrations', requireFeature('whatsapp'), getEventRegistrationsCommunication);
-whatsappRouter.post('/broadcasts/preview', requireFeature('whatsapp_broadcast'), previewBroadcastAudience);
-whatsappRouter.post('/broadcasts', requireFeature('whatsapp_broadcast'), createEventBroadcast);
+whatsappRouter.get('/dashboard/events/:eventId', requireFeature('whatsapp'), requireEventScope, getEventCommunicationDashboard);
+whatsappRouter.get('/dashboard/events/:eventId/registrations', requireFeature('whatsapp'), requireEventScope, getEventRegistrationsCommunication);
+whatsappRouter.post('/broadcasts/preview', requireFeature('whatsapp_broadcast'), requireEventScope, previewBroadcastAudience);
+whatsappRouter.post('/broadcasts', requireFeature('whatsapp_broadcast'), requireEventScope, createEventBroadcast);
 whatsappRouter.post('/broadcasts/specific-preview', requireFeature('whatsapp_broadcast'), previewSpecificBroadcast);
 whatsappRouter.post('/broadcasts/specific-send', requireFeature('whatsapp_broadcast'), sendSpecificBroadcast);
-whatsappRouter.get('/events/:eventId/post-event-status', requireFeature('whatsapp'), getPostEventStatus);
-whatsappRouter.post('/events/:eventId/post-event-send', requireFeature('whatsapp'), requireFeature('send_pass'), triggerPostEventSend);
-whatsappRouter.post('/events/:eventId/gallery-ready', requireFeature('whatsapp'), requireFeature('send_pass'), triggerGalleryReady);
+whatsappRouter.get('/events/:eventId/post-event-status', requireFeature('whatsapp'), requireEventScope, getPostEventStatus);
+whatsappRouter.post('/events/:eventId/post-event-send', requireFeature('whatsapp'), requireEventScope, requireFeature('send_pass'), triggerPostEventSend);
+whatsappRouter.post('/events/:eventId/gallery-ready', requireFeature('whatsapp'), requireEventScope, requireFeature('send_pass'), triggerGalleryReady);
 whatsappRouter.post('/resend', requireFeature('whatsapp'), requireFeature('send_pass'), resendMessage);
-whatsappRouter.post('/events/:eventId/retry-failed', requireFeature('whatsapp'), requireFeature('send_pass'), retryEventFailedMessages);
-whatsappRouter.post('/retry-failed', requireFeature('whatsapp'), requireFeature('send_pass'), retryEventFailedMessages);
+whatsappRouter.post('/events/:eventId/retry-failed', requireFeature('whatsapp'), requireEventScope, requireFeature('send_pass'), retryEventFailedMessages);
+whatsappRouter.post('/retry-failed', requireFeature('whatsapp'), requireEventScope, requireFeature('send_pass'), retryEventFailedMessages);
 whatsappRouter.post('/run-worker', requireCronAuth, runSchedulerWorker);
 whatsappRouter.post('/run-worker-admin', requireSuperAuth, runSchedulerWorker);
 
@@ -123,6 +123,6 @@ whatsappRouter.post('/templates', requireFeature('whatsapp'), createTemplate);
 whatsappRouter.post('/templates/:id/use', requireFeature('whatsapp'), activateTemplate);
 
 // WhatsApp Marketing Broadcast & Campaign Management (Requires whatsapp_broadcast toggle ON)
-whatsappRouter.get('/campaigns/overview', requireFeature('whatsapp_broadcast'), getBroadcastOverview);
-whatsappRouter.get('/campaigns/logs', requireFeature('whatsapp_broadcast'), getBroadcastLogs);
-whatsappRouter.post('/campaigns/launch', requireFeature('whatsapp_broadcast'), launchBroadcastCampaign);
+whatsappRouter.get('/campaigns/overview', requireFeature('whatsapp_broadcast'), requireAllEventsAccess, getBroadcastOverview);
+whatsappRouter.get('/campaigns/logs', requireFeature('whatsapp_broadcast'), requireAllEventsAccess, getBroadcastLogs);
+whatsappRouter.post('/campaigns/launch', requireFeature('whatsapp_broadcast'), requireAllEventsAccess, launchBroadcastCampaign);

@@ -501,6 +501,36 @@ export const requireAssignedEvent = (req, res, next) => {
   return next();
 };
 
+/**
+ * requireAssignedEvent, plus: an account limited to some events must name one of them.
+ * No event (or "all") means every event, which only all-events accounts may read or act on.
+ * Use on routes that touch couples' data or send messages for an event.
+ */
+export const requireEventScope = (req, res, next) => requireAssignedEvent(req, res, () => {
+  if (req.user.role === 'SUPER_ADMIN') return next();
+  const eventId = req.params?.eventId || req.query?.eventId || req.query?.programId || req.body?.eventId || req.body?.programId;
+  // An id no event has is only "allowed" for accounts with access to every event.
+  if ((!eventId || eventId === 'all') && !isEventAllowedForUser(req.user, '__every_event__')) {
+    return res.status(403).json({
+      error: 'Access Denied: choose one of your events first.',
+      code: 'EVENT_REQUIRED'
+    });
+  }
+  return next();
+});
+
+/** For actions that always span every event (e.g. all-couples campaigns): all-events accounts only. */
+export const requireAllEventsAccess = (req, res, next) => {
+  if (!req.user || !req.user.authenticated) {
+    return requireAuth(req, res, () => requireAllEventsAccess(req, res, next));
+  }
+  if (req.user.role === 'SUPER_ADMIN' || isEventAllowedForUser(req.user, '__every_event__')) return next();
+  return res.status(403).json({
+    error: 'Access Denied: this covers every event, and your account is limited to some events.',
+    code: 'ALL_EVENTS_REQUIRED'
+  });
+};
+
 export const requireArchiveWorkerAuth = (req, res, next) => {
   const authHeader = req.headers.authorization;
   if (!authHeader) {

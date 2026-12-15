@@ -437,8 +437,9 @@ export const whatsappApi = {
     });
   },
 
-  async getLogs(limit: number = 30): Promise<{ success: boolean; logs: WhatsappLogItem[] }> {
-    return apiClient<{ success: boolean; logs: WhatsappLogItem[] }>(`/api/whatsapp/logs?limit=${limit}`, { skipCache: true });
+  async getLogs(limit: number = 30, eventId?: string): Promise<{ success: boolean; logs: WhatsappLogItem[] }> {
+    const scope = eventId && eventId !== 'all' ? `&eventId=${encodeURIComponent(eventId)}` : '';
+    return apiClient<{ success: boolean; logs: WhatsappLogItem[] }>(`/api/whatsapp/logs?limit=${limit}${scope}`, { skipCache: true });
   },
 
   async getTemplates(): Promise<WhatsappTemplate[]> {

@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { whatsappApi } from '../../../../services/admin/whatsappApi';
 import { WhatsappLogItem } from '../types';
 
-export const useWhatsAppLogs = (isActive: boolean) => {
+// eventId: the event picked in the top bar; admins limited to some events must send one.
+export const useWhatsAppLogs = (isActive: boolean, eventId?: string) => {
   const [logs, setLogs] = useState<WhatsappLogItem[]>([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
   const [logStatusFilter, setLogStatusFilter] = useState('ALL');
@@ -11,7 +12,7 @@ export const useWhatsAppLogs = (isActive: boolean) => {
   const fetchLogs = useCallback(async () => {
     try {
       setLoadingLogs(true);
-      const res = await whatsappApi.getLogs(100);
+      const res = await whatsappApi.getLogs(100, eventId);
       if (res && res.logs) {
         setLogs(res.logs);
       }
@@ -20,7 +21,7 @@ export const useWhatsAppLogs = (isActive: boolean) => {
     } finally {
       setLoadingLogs(false);
     }
-  }, []);
+  }, [eventId]);
 
   useEffect(() => {
     if (isActive) {

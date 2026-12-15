@@ -22,7 +22,7 @@ import { SpecificNumbersModal } from './components/SpecificNumbersModal';
 export const WhatsAppPage: React.FC<{ isSectionActive?: boolean }> = ({
   isSectionActive = true
 }) => {
-  const { hasFeature } = useAdmin();
+  const { hasFeature, selectedProgramId } = useAdmin();
   const canAccessInbox = hasFeature('whatsapp_inbox');
   const [activeTab, setActiveTab] = useState<WhatsAppSubTab>('dashboard');
 
@@ -51,7 +51,7 @@ export const WhatsAppPage: React.FC<{ isSectionActive?: boolean }> = ({
   });
 
   const templatesState = useWhatsAppTemplates(isSectionActive && (activeTab === 'templates' || activeTab === 'inbox'));
-  const logsState = useWhatsAppLogs(isSectionActive && activeTab === 'logs');
+  const logsState = useWhatsAppLogs(isSectionActive && activeTab === 'logs', selectedProgramId);
 
   return (
     <div className="space-y-3 sm:space-y-5 max-w-7xl mx-auto pb-4 lg:pb-16">
