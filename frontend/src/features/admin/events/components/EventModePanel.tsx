@@ -1,9 +1,22 @@
 'use client';
 
 import React from 'react';
-import { Program } from '../../../../types';
+import { Program, EventZone } from '../../../../types';
 import { LuxurySelect } from '../../../../components/LuxurySelect';
 import { STATUS_OPTIONS, REGISTRATION_MODE_OPTIONS } from '../types';
+
+// Same presets the digital pass uses (features/digital-pass/utils/tierTheme.ts)
+const PASS_THEME_OPTIONS = [
+  { value: '', label: 'Auto (from name)' },
+  { value: 'forever-love', label: 'Gold' },
+  { value: 'beloved', label: 'Indigo' },
+  { value: 'pure-love', label: 'Rose' },
+  { value: 'warm-hug', label: 'Copper' },
+  { value: 'heartbeat', label: 'Emerald' },
+  { value: 'vvip', label: 'VVIP' },
+  { value: 'vip', label: 'VIP' },
+  { value: 'classic', label: 'Classic' }
+];
 
 interface EventModePanelProps {
   formData: Partial<Program>;
@@ -16,6 +29,14 @@ export const EventModePanel: React.FC<EventModePanelProps> = ({
   setFormData,
   editingProgram
 }) => {
+  const updateZone = (index: number, patch: Partial<EventZone>) => {
+    setFormData((prev) => {
+      const zones = [...(prev.zones || [])];
+      zones[index] = { ...zones[index], ...patch };
+      return { ...prev, zones };
+    });
+  };
+
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
@@ -537,6 +558,59 @@ export const EventModePanel: React.FC<EventModePanelProps> = ({
                       className="w-full px-2.5 py-1.5 bg-stone-50 border border-stone-300 rounded-lg text-xs text-stone-700 focus:outline-none focus:border-rose-500"
                     />
                   </div>
+                </div>
+
+                {/* Pass & seat settings: replaces tier names hardcoded in code */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-2.5 bg-stone-50 rounded-lg border border-stone-200">
+                  <div>
+                    <label htmlFor={`zone-code-${index}`} className="block text-[11px] font-bold text-stone-700 mb-0.5">
+                      Seat code <span className="font-normal text-stone-400">(e.g. WH)</span>
+                    </label>
+                    <input
+                      id={`zone-code-${index}`}
+                      type="text"
+                      maxLength={5}
+                      value={zone.code || ''}
+                      onChange={(e) => updateZone(index, { code: e.target.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase() })}
+                      placeholder="Auto"
+                      className="w-full px-2.5 py-1.5 bg-white border border-stone-300 rounded-lg text-xs font-mono font-bold uppercase text-stone-900 focus:outline-none focus:border-rose-500"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor={`zone-theme-${index}`} className="block text-[11px] font-bold text-stone-700 mb-0.5">Pass colour</label>
+                    <select
+                      id={`zone-theme-${index}`}
+                      value={zone.theme || ''}
+                      onChange={(e) => updateZone(index, { theme: e.target.value })}
+                      className="w-full px-2 py-1.5 bg-white border border-stone-300 rounded-lg text-xs font-semibold text-stone-900 focus:outline-none focus:border-rose-500"
+                    >
+                      {PASS_THEME_OPTIONS.map((t) => (
+                        <option key={t.value} value={t.value}>{t.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor={`zone-frame-${index}`} className="block text-[11px] font-bold text-stone-700 mb-0.5">Photo frame</label>
+                    <select
+                      id={`zone-frame-${index}`}
+                      value={zone.hasPhotoFrame === undefined || zone.hasPhotoFrame === null ? '' : String(zone.hasPhotoFrame)}
+                      onChange={(e) => updateZone(index, { hasPhotoFrame: e.target.value === '' ? undefined : e.target.value === 'true' })}
+                      className="w-full px-2 py-1.5 bg-white border border-stone-300 rounded-lg text-xs font-semibold text-stone-900 focus:outline-none focus:border-rose-500"
+                    >
+                      <option value="">Auto</option>
+                      <option value="true">Yes</option>
+                      <option value="false">No</option>
+                    </select>
+                  </div>
+                  <label className="flex items-center gap-2 self-end pb-1.5 text-[11px] font-bold text-stone-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={zone.isPublic !== false}
+                      onChange={(e) => updateZone(index, { isPublic: e.target.checked })}
+                      className="w-4 h-4 accent-rose-600 cursor-pointer"
+                    />
+                    Show on public form
+                  </label>
                 </div>
 
                 <div>

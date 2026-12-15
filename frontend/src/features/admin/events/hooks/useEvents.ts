@@ -251,8 +251,8 @@ export function useEvents() {
           }));
           toast.success(
             dm
-              ? `Invitation PNG uploaded & ${dm.photoShape} cutout auto-detected!`
-              : 'Invitation card PNG uploaded successfully!'
+              ? `Invitation PNG uploaded & ${dm.photoShape} cutout auto-detected. Click Save to apply it to every card.`
+              : 'Invitation card PNG uploaded. Click Save to apply it to every card.'
           );
         } else {
           setFormData((prev) => ({ ...prev, [assetType]: res.url }));

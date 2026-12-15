@@ -419,6 +419,7 @@ export async function getPassDetails(req, res) {
     const zoneName = submission.zoneName || zoneObj?.name || null;
     const zonePrice = submission.zonePrice || zoneObj?.price || null;
     const zoneBadge = zoneObj?.badge || null;
+    const zoneTheme = zoneObj?.theme || null;
     const configuredZoneGate = zoneObj ? (String(zoneObj.gate || '').trim() || null) : undefined;
     const isOct25Event = Boolean(event?.isMegaEvent || event?.id === 'prog-25oct-mega-seminar-2026');
     const zoneGate = submission.assignedGate
@@ -460,6 +461,7 @@ export async function getPassDetails(req, res) {
       zoneName,
       zonePrice,
       zoneBadge,
+      zoneTheme,
       gate: zoneGate,
       amenities,
       isMegaEvent: Boolean(event?.isMegaEvent),

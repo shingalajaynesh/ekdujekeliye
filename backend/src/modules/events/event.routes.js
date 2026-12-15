@@ -13,7 +13,8 @@ import {
   enablePaymentAndCommunications,
   uploadCardTemplate,
   uploadEventAsset,
-  updateEventVisibility
+  updateEventVisibility,
+  previewEventCard
 } from './event.controller.js';
 import { requireAuth, requireSuperAuth, optionalAuth, requireFeature, requireAssignedEvent } from '../../middleware/auth.js';
 
@@ -38,6 +39,7 @@ eventRouter.post('/:id/enable-payment', requireAuth, requireFeature('programs'),
 eventRouter.post('/:id/duplicate', requireAuth, requireFeature('programs'), requireAssignedEvent, duplicateEvent);
 eventRouter.post('/:id/upload-template', requireAuth, requireFeature('programs'), requireAssignedEvent, upload.single('templateFile'), uploadCardTemplate);
 eventRouter.post('/:id/upload-asset', requireAuth, requireFeature('programs'), requireAssignedEvent, upload.single('assetFile'), uploadEventAsset);
+eventRouter.post('/:id/card-preview', requireAuth, requireFeature('programs'), requireAssignedEvent, previewEventCard);
 eventRouter.post('/upload-asset', requireAuth, requireFeature('programs'), upload.single('assetFile'), uploadEventAsset);
 eventRouter.patch('/:id/visibility', requireAuth, requireFeature('programs'), requireAssignedEvent, updateEventVisibility);
 eventRouter.put('/:id', requireAuth, requireFeature('programs'), requireAssignedEvent, updateEvent);

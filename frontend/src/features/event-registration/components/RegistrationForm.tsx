@@ -334,7 +334,8 @@ function MegaEventRegistrationForm({
     const seen = new Set<string>();
     const list: RegistrationZone[] = [];
 
-    const fallbackSubtitles: Record<string, string> = {
+    // 25 Oct copy only fills gaps on that event; other events show what the tier editor saved.
+    const fallbackSubtitles: Record<string, string> = !isMegaEvent ? {} : {
       'zone-forever-love': 'The Ultimate Ek Duje Ke Liye Experience',
       'zone-beloved': 'A Premium Couple Experience',
       'zone-pure-love': 'Closer to the Stage, Closer to the Experience',
@@ -360,14 +361,14 @@ function MegaEventRegistrationForm({
           ...zone,
           id: normalizedId,
           name: normalizedName,
-          capacity: zone.capacity || (normalizedId === 'zone-heartbeat' ? 1400 : 0),
+          capacity: zone.capacity || (isMegaEvent && normalizedId === 'zone-heartbeat' ? 1400 : 0),
           subtitle: zone.subtitle || fallbackSubtitles[normalizedId] || '',
-          badge: zone.badge || (normalizedId === 'zone-heartbeat' ? 'World Record Couple Pass' : '')
+          badge: zone.badge || (isMegaEvent && normalizedId === 'zone-heartbeat' ? 'World Record Couple Pass' : '')
         });
       }
     }
     return list;
-  }, [zones]);
+  }, [zones, isMegaEvent]);
 
   // If a specific tier is locked via URL or ambassador referral link, restrict to only that tier
   const displayZones = useMemo(() => {

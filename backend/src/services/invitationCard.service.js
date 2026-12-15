@@ -42,10 +42,12 @@ export class InvitationCardService {
       ? `|crop:${regZoom}:${regOffX}:${regOffY}:${regRot}`
       : '';
     const designVersion = 'v4_dynamic_shape_and_idbox';
+    // Seat number (Phase 1) is printed instead of the inquiry number once issued; a new/moved seat redraws the card.
+    const seatSig = registration.seatNumber ? `|seat:${registration.seatNumber}` : '';
 
     return crypto
       .createHash('sha256')
-      .update(`${coupleTitle}|${photo}|${eventName}|${eventDate}|${eventTime}|${venue}|${template}|${heartCoords}|${designVersion}${cropSig}`)
+      .update(`${coupleTitle}|${photo}|${eventName}|${eventDate}|${eventTime}|${venue}|${template}|${heartCoords}|${designVersion}${cropSig}${seatSig}`)
       .digest('hex');
   }
 
@@ -531,7 +533,7 @@ export class InvitationCardService {
   async generateOfficialCardBuffer(registration, event) {
     const width = 576;
     const height = 1024;
-    const inquiryId = registration.inquiryId || 'EDKL';
+    const inquiryId = registration.seatNumber || registration.inquiryId || 'EDKL';
 
     const is25OctEvent = isMegaEventRecord(event) || (!event && (String(registration.programId || '').includes('25oct') || inquiryId.startsWith('EKDL-')));
     const hX = event?.heartX ?? (is25OctEvent ? 68 : 157);

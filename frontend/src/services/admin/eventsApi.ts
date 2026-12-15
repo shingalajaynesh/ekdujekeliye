@@ -92,6 +92,15 @@ export const eventsApi = {
     });
   },
 
+  /** Server-drawn invitation card (exactly what couples receive) from unsaved editor settings. Nothing is saved. */
+  async previewCard(id: string, settings: Partial<Program> & { inquiryId?: string }): Promise<{ image: string; couple: string }> {
+    return apiClient<{ image: string; couple: string }>(`/api/programs/${id}/card-preview`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(settings)
+    });
+  },
+
   async updateEventVisibility(id: string, visibility: { visibleToStaff?: boolean; visibleToAdmin?: boolean; visibleToPublic?: boolean }): Promise<{ success: boolean; message: string; event: any }> {
     return apiClient<{ success: boolean; message: string; event: any }>(`/api/events/${id}/visibility`, {
       method: 'PATCH',

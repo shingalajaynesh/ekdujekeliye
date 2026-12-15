@@ -436,6 +436,32 @@ export function invalidateDashboardCache() {
   try { clearTeam100Cache(); } catch (_) {}
 }
 
+/** Tier name/price (latest event) and capacity (summed) per zone id, across both event databases. */
+async function loadTierCatalog() {
+  const query = { 'zones.0': { $exists: true }, isDeleted: { $ne: true } };
+  const fields = 'date zones.id zones.name zones.price zones.capacity';
+  const [prim, oct] = await Promise.all([
+    Event.find(query).select(fields).sort({ date: 1 }).lean().catch(() => []),
+    getOct25Database().Event.find(query).select(fields).sort({ date: 1 }).lean().catch(() => [])
+  ]);
+  const seenEvents = new Set();
+  const catalog = {};
+  for (const ev of [...oct, ...prim].sort((x, y) => String(x.date || '').localeCompare(String(y.date || '')))) {
+    if (seenEvents.has(String(ev._id))) continue;
+    seenEvents.add(String(ev._id));
+    for (const z of ev.zones || []) {
+      if (!z?.id) continue;
+      const prev = catalog[z.id];
+      catalog[z.id] = {
+        name: z.name || prev?.name || z.id,
+        price: Number(z.price) || 0,
+        capacity: (prev?.capacity || 0) + (Number(z.capacity) || 0)
+      };
+    }
+  }
+  return catalog;
+}
+
 export const getAdminDashboardSummary = async (req, res) => {
   try {
     const now = Date.now();
@@ -1006,14 +1032,8 @@ export const getAdminDashboardSummary = async (req, res) => {
     }
 
     let tierStats = [];
-    const KNOWN_MEGA_ZONES = {
-      'zone-forever-love': { price: 4999, capacity: 200, name: 'Forever Love' },
-      'zone-beloved': { price: 3499, capacity: 200, name: 'Beloved' },
-      'zone-pure-love': { price: 2999, capacity: 624, name: 'Pure Love' },
-      'zone-warm-hug': { price: 1499, capacity: 930, name: 'Warm Hug' },
-      'zone-heartbeat': { price: 999, capacity: 889, name: 'Heartbeat' },
-      'zone-vvip-guest': { price: 0, capacity: 48, name: 'Special VVIP Guest (સ્પેશિયલ VVIP ગેસ્ટ)' }
-    };
+    // Across several events, tier facts come from the events themselves (not a fixed 25 Oct list)
+    const KNOWN_MEGA_ZONES = configuredZones ? {} : await loadTierCatalog();
 
     if (configuredZones) {
       const mappedZoneNames = new Set();
@@ -1150,7 +1170,7 @@ export const getAdminDashboardSummary = async (req, res) => {
               return kzClean === tClean || kz.name.toLowerCase() === String(t._id || '').toLowerCase();
             });
 
-          const tierPrice = matchedKnown ? matchedKnown.price : (selectedEventObj?.price || 1500);
+          const tierPrice = matchedKnown ? matchedKnown.price : (Number(selectedEventObj?.price) || 0);
           const tierCapacity = matchedKnown ? matchedKnown.capacity : eventCapacity;
           const tierName = matchedKnown ? matchedKnown.name : (t._id || 'General');
 

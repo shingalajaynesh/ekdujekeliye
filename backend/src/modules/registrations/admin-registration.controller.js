@@ -695,6 +695,7 @@ export const adminCreateRegistration = async (req, res) => {
     }
 
     const cleanCanonicalZoneName = (name, zId) => {
+      if (!isOct25Mega) return name || null; // other events keep the tier name exactly as configured
       const zid = (zId || '').toLowerCase();
       if (zid === 'zone-forever-love' || name?.includes('Forever Love')) return 'Forever Love';
       if (zid === 'zone-beloved' || name?.includes('Beloved')) return 'Beloved';

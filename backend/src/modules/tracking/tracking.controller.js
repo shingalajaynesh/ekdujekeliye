@@ -42,6 +42,13 @@ export function getCodeAliases(code) {
   return Array.from(aliases);
 }
 
+/** Tiers of the link's event. The 25 Oct tier list is only a fallback for that finished event's records. */
+function eventZonesFor(programConfig, programId) {
+  const zones = programConfig?.seatingZones?.length ? programConfig.seatingZones : programConfig?.zones;
+  if (Array.isArray(zones) && zones.length > 0) return zones;
+  return programId === 'prog-25oct-mega-seminar-2026' ? CANONICAL_MEGA_TIERS : [];
+}
+
 async function getProgramConfig(programId) {
   try {
     return await eventService.getEventBySlug(programId) || await Event.findOne({
@@ -128,7 +135,7 @@ export async function getAdminTrackingLinks(req, res) {
           team100ReferralCode: 1,
           status: 1,
           paymentStatus: '$payment.status',
-          amount: { $ifNull: ['$payment.amount', { $ifNull: ['$zonePrice', 999] }] },
+          amount: { $ifNull: ['$payment.amount', { $ifNull: ['$zonePrice', 0] }] },
           isConfirmed: {
             $or: [
               { $eq: ['$status', 'approved'] },
@@ -185,7 +192,7 @@ export async function getAdminTrackingLinks(req, res) {
 
       return {
         ...link,
-        allowedTiers: link.allowedTiers && link.allowedTiers.length > 0 ? link.allowedTiers : [link.targetZoneId || 'zone-heartbeat'],
+        allowedTiers: link.allowedTiers && link.allowedTiers.length > 0 ? link.allowedTiers : [link.targetZoneId].filter(Boolean),
         registeredCount: agg.confirmedCount,
         inquiriesCount: agg.totalCount,
         totalRevenue: agg.confirmedRevenue
@@ -216,14 +223,17 @@ export async function createTrackingLink(req, res) {
       name,
       code,
       phone,
-      programId: rawProgramId = 'prog-25oct-mega-seminar-2026',
-      targetZoneId = 'zone-heartbeat',
+      programId: rawProgramId,
+      targetZoneId,
       allowedTiers: rawAllowedTiers,
       notes = ''
     } = req.body;
 
     const MEGA_IDS = ['prog-25oct-mega-seminar-2026', 'couple-seminar-25-october-2026', '25-10-2026', '2026-10-25'];
-    const programId = (!rawProgramId || rawProgramId === 'all' || MEGA_IDS.includes(rawProgramId) || rawProgramId.includes('25oct') || rawProgramId.includes('25-10'))
+    if (!rawProgramId || rawProgramId === 'all') {
+      return res.status(400).json({ success: false, error: 'Choose the event for this tracking link.' });
+    }
+    const programId = (MEGA_IDS.includes(rawProgramId) || rawProgramId.includes('25oct') || rawProgramId.includes('25-10'))
       ? 'prog-25oct-mega-seminar-2026'
       : rawProgramId;
 
@@ -243,29 +253,31 @@ export async function createTrackingLink(req, res) {
     }
 
     const programConfig = await getProgramConfig(programId);
-    const availableZones = programConfig?.seatingZones || programConfig?.zones || CANONICAL_MEGA_TIERS;
+    if (!programConfig) {
+      return res.status(404).json({ success: false, error: 'Event not found for this tracking link.' });
+    }
+    const availableZones = eventZonesFor(programConfig, programId);
 
     const cleanAllowedTiers = Array.isArray(rawAllowedTiers) && rawAllowedTiers.length > 0
       ? rawAllowedTiers.filter(Boolean)
-      : [targetZoneId || 'zone-heartbeat'];
+      : [targetZoneId].filter(Boolean);
 
-    const primaryZoneId = cleanAllowedTiers[0] || targetZoneId || 'zone-heartbeat';
-    const targetZone = availableZones?.find(z => z.id === primaryZoneId) ||
-      CANONICAL_MEGA_TIERS.find(z => z.id === primaryZoneId) || {
-        id: 'zone-heartbeat',
-        name: 'Heartbeat (હાર્ટબીટ પાસ)',
-        price: 999
-      };
+    const primaryZoneId = cleanAllowedTiers[0];
+    const targetZone = primaryZoneId && availableZones.find(z => z.id === primaryZoneId);
+    const unknownTier = cleanAllowedTiers.find(id => !availableZones.some(z => z.id === id));
+    if (!targetZone || unknownTier) {
+      return res.status(400).json({ success: false, error: `Tier "${unknownTier || primaryZoneId || ''}" is not a tier of this event.` });
+    }
 
     const newLink = await TrackingLink.create({
       name: name.trim(),
       code: cleanCode,
       phone: (phone || '').trim(),
       programId,
-      programName: programConfig?.name || 'Ek Duje Ke Liye World Record Couple Seminar',
+      programName: programConfig.name,
       targetZoneId: targetZone.id,
       targetZoneName: targetZone.name,
-      targetPrice: targetZone.price || 999,
+      targetPrice: Number(targetZone.price) || 0,
       allowedTiers: cleanAllowedTiers,
       paymentMode: 'ONLINE_ONLY',
       notes: notes.trim(),
@@ -333,13 +345,12 @@ export async function updateTrackingLink(req, res) {
     const effectiveZoneId = targetZoneId || (link.allowedTiers && link.allowedTiers.length > 0 ? link.allowedTiers[0] : link.targetZoneId);
     if (effectiveZoneId) {
       const programConfig = await getProgramConfig(link.programId);
-      const availableZones = programConfig?.seatingZones || programConfig?.zones || CANONICAL_MEGA_TIERS;
-      const targetZone = availableZones?.find(z => z.id === effectiveZoneId) ||
-        CANONICAL_MEGA_TIERS.find(z => z.id === effectiveZoneId);
+      const availableZones = eventZonesFor(programConfig, link.programId);
+      const targetZone = availableZones.find(z => z.id === effectiveZoneId);
       if (targetZone) {
         link.targetZoneId = targetZone.id;
         link.targetZoneName = targetZone.name;
-        link.targetPrice = targetZone.price || 999;
+        link.targetPrice = Number(targetZone.price) || 0;
       }
     }
 
@@ -646,10 +657,10 @@ export async function resolveTrackingCode(req, res) {
         id: link._id,
         name: link.name,
         code: link.code,
-        targetZoneId: link.targetZoneId || 'zone-heartbeat',
-        targetZoneName: link.targetZoneName || 'Heartbeat (હાર્ટબીટ પાસ)',
-        targetPrice: link.targetPrice || 999,
-        allowedTiers: link.allowedTiers && link.allowedTiers.length > 0 ? link.allowedTiers : [link.targetZoneId || 'zone-heartbeat'],
+        targetZoneId: link.targetZoneId || null,
+        targetZoneName: link.targetZoneName || null,
+        targetPrice: Number(link.targetPrice) || 0,
+        allowedTiers: link.allowedTiers && link.allowedTiers.length > 0 ? link.allowedTiers : [link.targetZoneId].filter(Boolean),
         paymentMode: link.paymentMode || 'ONLINE_ONLY',
         programId: link.programId || 'prog-25oct-mega-seminar-2026'
       }
@@ -875,7 +886,7 @@ export async function getPublicTrackingStats(req, res) {
       ? `https://www.ekdujekeliye.in/free-pass?code=${encodeURIComponent(freeSeat ? freeSeat.code : link.code)}`
       : hasMultipleTiers
         ? `https://www.ekdujekeliye.in/event/${link.programId}?ref=${encodeURIComponent(link.code)}`
-        : `https://www.ekdujekeliye.in/event/${link.programId}?ref=${encodeURIComponent(link.code)}&tier=${encodeURIComponent(link.targetZoneId || 'zone-heartbeat')}`;
+        : `https://www.ekdujekeliye.in/event/${link.programId}?ref=${encodeURIComponent(link.code)}${link.targetZoneId ? `&tier=${encodeURIComponent(link.targetZoneId)}` : ''}`;
 
     return res.json({
       success: true,
@@ -884,14 +895,14 @@ export async function getPublicTrackingStats(req, res) {
         code: link.code,
         programId: link.programId,
         programName: event?.name || link.programName || 'Ek Duje Ke Liye - World Record Couple Seminar',
-        programDate: event?.date || '2026-10-25',
-        programTime: event?.time || '1:30 PM',
-        venue: event?.venue || 'Pandit Dindayal Upadhyay Indoor Stadium, Athwalines, Surat',
-        city: event?.city || 'Surat',
+        programDate: event?.date || '',
+        programTime: event?.time || '',
+        venue: event?.venue || '',
+        city: event?.city || '',
         targetZoneId: link.targetZoneId,
         targetZoneName: link.targetZoneName,
-        targetPrice: typeof link.targetPrice === 'number' ? link.targetPrice : (isFreeSeat ? 0 : 999),
-        allowedTiers: link.allowedTiers && link.allowedTiers.length > 0 ? link.allowedTiers : [link.targetZoneId || 'zone-heartbeat'],
+        targetPrice: typeof link.targetPrice === 'number' ? link.targetPrice : 0,
+        allowedTiers: link.allowedTiers && link.allowedTiers.length > 0 ? link.allowedTiers : [link.targetZoneId].filter(Boolean),
         paymentMode: isFreeSeat ? 'FREE_SEAT' : (isCashQuota ? 'CASH_QUOTA' : (link.paymentMode || 'ONLINE_ONLY')),
         isCashQuota,
         isFreeSeat,

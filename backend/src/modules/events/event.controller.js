@@ -6,13 +6,14 @@ import { generateEventSlug } from '../../utils/slug.js';
 import { storageService } from '../../services/storage.service.js';
 import { invalidateDashboardCache } from '../admin/admin.controller.js';
 import { clearSubmissionsCache } from '../registrations/admin-registration.controller.js';
-import { getOct25Database } from '../../db/megaEventDb.js';
+import { getOct25Database, resolveEventInquiryPrefix } from '../../db/megaEventDb.js';
 import { env } from '../../config/env.js';
 import { parseDateToISO } from '../../utils/dateFormat.js';
 import { invitationCardService } from '../../services/invitationCard.service.js';
 import { optimizeOverlayToWebp } from '../event-card/eventCard.service.js';
 import { isEventAllowedForUser } from '../../middleware/auth.js';
 import { recordAuditLog } from '../../services/auditLog.service.js';
+import { validateZoneEdits, loadZoneUsage } from '../../policies/zoneEdit.policy.js';
 
 export const getPublicEvents = async (req, res) => {
   try {
@@ -240,7 +241,7 @@ export const createEvent = async (req, res) => {
       visibleToStaff: visibleToStaff !== undefined ? Boolean(visibleToStaff) : false,
       visibleToAdmin: visibleToAdmin !== undefined ? Boolean(visibleToAdmin) : true,
       targetDatabase: isOct25 ? env.OCT25_DB_NAME : 'primary',
-      zones: Array.isArray(req.body.zones) ? req.body.zones : []
+      zones: Array.isArray(req.body.zones) ? validateZoneEdits([], req.body.zones) : []
     });
 
     await newEvent.save();
@@ -248,6 +249,7 @@ export const createEvent = async (req, res) => {
     invalidateDashboardCache();
     res.status(201).json({ success: true, message: 'Event program created successfully.', program: newEvent });
   } catch (err) {
+    if (err.code === 'INVALID_TIER') return res.status(400).json({ error: err.message, code: err.code });
     res.status(500).json({ error: `Server error creating event: ${err.message}` });
   }
 };
@@ -394,6 +396,19 @@ export const updateEvent = async (req, res) => {
       } else {
         delete updates.cardTemplate;
         delete updates.cardTemplateUrl;
+      }
+    }
+
+    // Tier editor: server-side rules (ids, codes, capacity >= approved, no removing tiers in use)
+    if (Array.isArray(updates.zones)) {
+      const TierRegModel = (isOct25 || (env.OCT25_DB_NAME && event.targetDatabase === env.OCT25_DB_NAME))
+        ? getOct25Database().Registration
+        : Registration;
+      try {
+        updates.zones = validateZoneEdits(event.zones || [], updates.zones, await loadZoneUsage(TierRegModel, event));
+      } catch (tierErr) {
+        if (tierErr.code === 'INVALID_TIER') return res.status(400).json({ error: tierErr.message, code: tierErr.code });
+        throw tierErr;
       }
     }
 
@@ -775,15 +790,10 @@ export const uploadEventAsset = async (req, res) => {
         if (assetType === 'heroImage') event.heroImage = uploadedUrl;
         else if (assetType === 'posterImage') event.posterImage = uploadedUrl;
         else if (assetType === 'speakerImage') event.speakerImage = uploadedUrl;
-        else if (assetType === 'cardTemplate') {
-          event.cardTemplate = uploadedUrl;
-          event.cardTemplateUrl = uploadedUrl;
-          await Registration.updateMany(
-            { programId: { $in: [event.id, event.slug, id].filter(Boolean) } },
-            { $set: { invitationHash: null, invitationCardUrl: null } }
-          );
-        }
-        await event.save();
+        // cardTemplate is NOT applied here: the template and its detected photo window go live together
+        // when the admin saves the event (updateEvent then redraws every couple's card). Applying it now
+        // drew cards with the new template but the old photo window.
+        if (assetType !== 'cardTemplate') await event.save();
         eventService.invalidateCache();
       }
     }
@@ -878,5 +888,65 @@ export const updateEventVisibility = async (req, res) => {
   } catch (err) {
     console.error('[updateEventVisibility Error]:', err);
     return res.status(500).json({ error: 'Server error updating event visibility.', details: err.message });
+  }
+};
+
+const CARD_PREVIEW_NUMBERS = ['heartX', 'heartY', 'heartWidth', 'heartHeight', 'photoZoom', 'photoOffsetY', 'idBoxX', 'idBoxY', 'idBoxWidth', 'idBoxHeight'];
+
+/**
+ * Draws the exact invitation card a couple receives, using the editor's unsaved settings.
+ * Nothing is saved or uploaded. Template URLs are limited to this app's own event-assets storage.
+ */
+export const previewEventCard = async (req, res) => {
+  const { id } = req.params;
+  try {
+    const query = { $or: [{ id }, { slug: id }, { date: id }] };
+    let event = await Event.findOne(query).lean();
+    let isOct25 = false;
+    if (!event) {
+      event = await getOct25Database().Event.findOne(query).lean().catch(() => null);
+      isOct25 = Boolean(event);
+    }
+    if (!event) return res.status(404).json({ error: 'Event not found.' });
+
+    const body = req.body || {};
+    const overrides = {};
+    for (const key of CARD_PREVIEW_NUMBERS) {
+      if (body[key] === undefined) continue;
+      overrides[key] = body[key] === null || body[key] === '' ? null : Number(body[key]);
+      if (overrides[key] !== null && !Number.isFinite(overrides[key])) return res.status(400).json({ error: `${key} must be a number.` });
+    }
+    if (body.photoShape !== undefined) overrides.photoShape = ['heart', 'circle', 'rectangle'].includes(body.photoShape) ? body.photoShape : 'heart';
+    if (body.idBoxColor !== undefined) overrides.idBoxColor = String(body.idBoxColor || '').trim().slice(0, 20);
+    const tpl = String(body.cardTemplate || body.cardTemplateUrl || '').trim();
+    if (tpl) {
+      const current = event.cardTemplate || event.cardTemplateUrl || '';
+      if (tpl !== current && !(/^https:\/\//.test(tpl) && /\/event-assets\//.test(tpl)) && !tpl.startsWith('event-assets/')) {
+        return res.status(400).json({ error: 'Template must be an image uploaded in the event editor.' });
+      }
+      overrides.cardTemplate = tpl;
+      overrides.cardTemplateUrl = tpl;
+    }
+
+    const RegModel = isOct25 ? getOct25Database().Registration : Registration;
+    const scope = { isDeleted: { $ne: true }, programId: { $in: [event.id, event.slug].filter(Boolean) } };
+    const inquiryId = String(body.inquiryId || '').trim();
+    const registration = (inquiryId && await RegModel.findOne({ ...scope, $or: [{ inquiryId }, { seatNumber: inquiryId }] }).lean()) ||
+      await RegModel.findOne({
+        ...scope,
+        status: 'approved',
+        $or: [{ 'r2Media.normalKey': { $exists: true } }, { couplePhoto: { $regex: '^https?://' } }]
+      }).sort({ updatedAt: -1 }).lean() ||
+      { inquiryId: `${resolveEventInquiryPrefix(event)}-INQ-001`, husbandName: 'Sample', wifeName: 'Couple', surname: '', couplePhoto: '' };
+
+    const jpeg = await invitationCardService.generateOfficialCardBuffer(registration, { ...event, ...overrides });
+    res.set('Cache-Control', 'no-store');
+    return res.json({
+      image: `data:image/jpeg;base64,${jpeg.toString('base64')}`,
+      couple: registration.seatNumber || registration.inquiryId || ''
+    });
+  } catch (err) {
+    console.error('[previewEventCard Error]:', err.message);
+    return res.status(500).json({ error: 'Could not draw the card preview.' });
   }
 };

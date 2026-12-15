@@ -25,17 +25,22 @@ import {
 } from '../../../components/Icons';
 import { trackingLinkApi } from '../../../services/admin/trackingLinkApi';
 import { TrackingLink, TrackingLinkStats, TrackingRegistrationItem } from '../../../types/tracking';
+import { Program } from '../../../types/event';
 
-const CANONICAL_MEGA_TIERS = [
-  { id: 'zone-forever-love', name: 'Forever Love', price: 4999, label: 'Forever Love (₹4,999)' },
-  { id: 'zone-beloved', name: 'Beloved', price: 3499, label: 'Beloved (₹3,499)' },
-  { id: 'zone-pure-love', name: 'Pure Love', price: 2999, label: 'Pure Love (₹2,999)' },
-  { id: 'zone-warm-hug', name: 'Warm Hug', price: 1499, label: 'Warm Hug (₹1,499)' },
-  { id: 'zone-heartbeat', name: 'Heartbeat', price: 999, label: 'Heartbeat Pass (₹999)' }
-];
+type LinkTier = { id: string; name: string; price: number };
+
+const findProgram = (programs: Program[], programId?: string) =>
+  programs.find((p) => p.id === programId || p.slug === programId);
+
+/** Paid tiers a partner link can sell, read from the event (cheapest first). Private and free tiers are excluded. */
+const linkTiersFor = (program?: Program): LinkTier[] =>
+  (program?.zones || [])
+    .filter((z) => Number(z.price) > 0 && z.isPublic !== false)
+    .map((z) => ({ id: z.id, name: z.name, price: Number(z.price) }))
+    .sort((a, b) => a.price - b.price);
 
 export function TrackingLinksPage() {
-  const { selectedProgramId: globalProgramId } = useAdmin();
+  const { selectedProgramId: globalProgramId, programs } = useAdmin();
   const [selectedProgramId, setSelectedProgramId] = useState<string>(globalProgramId || 'all');
 
   const [links, setLinks] = useState<TrackingLink[]>([]);
@@ -54,8 +59,7 @@ export function TrackingLinksPage() {
   const [newName, setNewName] = useState('');
   const [newCode, setNewCode] = useState('');
   const [newPhone, setNewPhone] = useState('');
-  const [newTargetZoneId, setNewTargetZoneId] = useState('zone-heartbeat');
-  const [newAllowedTiers, setNewAllowedTiers] = useState<string[]>(['zone-heartbeat']);
+  const [newAllowedTiers, setNewAllowedTiers] = useState<string[]>([]);
   const [newNotes, setNewNotes] = useState('');
 
   // Modals state (Edit)
@@ -64,7 +68,7 @@ export function TrackingLinksPage() {
   const [editName, setEditName] = useState('');
   const [editPhone, setEditPhone] = useState('');
   const [editStatus, setEditStatus] = useState<'ACTIVE' | 'INACTIVE'>('ACTIVE');
-  const [editAllowedTiers, setEditAllowedTiers] = useState<string[]>(['zone-heartbeat']);
+  const [editAllowedTiers, setEditAllowedTiers] = useState<string[]>([]);
   const [editNotes, setEditNotes] = useState('');
   const [isSavingEdit, setIsSavingEdit] = useState(false);
 
@@ -79,6 +83,26 @@ export function TrackingLinksPage() {
       setSelectedProgramId(globalProgramId);
     }
   }, [globalProgramId]);
+
+  const createTiers = useMemo(() => linkTiersFor(findProgram(programs, selectedProgramId)), [programs, selectedProgramId]);
+  const editTiers = useMemo(() => linkTiersFor(findProgram(programs, editingLink?.programId)), [programs, editingLink]);
+  const tierLabel = (programId: string, tierId: string) => {
+    const zone = findProgram(programs, programId)?.zones?.find((z) => z.id === tierId);
+    return zone ? `${zone.name} (₹${Number(zone.price || 0).toLocaleString('en-IN')})` : tierId;
+  };
+
+  const openCreateModal = () => {
+    if (!selectedProgramId || selectedProgramId === 'all') {
+      toast.error('Choose the event first, then create its tracking link.');
+      return;
+    }
+    if (createTiers.length === 0) {
+      toast.error('This event has no paid public tiers yet. Add them in Event Slots first.');
+      return;
+    }
+    setNewAllowedTiers([createTiers[0].id]);
+    setIsCreateModalOpen(true);
+  };
 
   const fetchLinks = useCallback(async (isSilent = false) => {
     if (!isSilent) setLoading(true);
@@ -119,14 +143,18 @@ export function TrackingLinksPage() {
 
     setIsCreating(true);
     try {
-      const tiersToSave = newAllowedTiers.length > 0 ? newAllowedTiers : [newTargetZoneId || 'zone-heartbeat'];
+      if (newAllowedTiers.length === 0) {
+        toast.error('ઓછામાં ઓછી એક બેઠક શ્રેણી પસંદ કરો');
+        return;
+      }
+      const tiersToSave = newAllowedTiers;
       const res = await trackingLinkApi.createLink({
         name: newName.trim(),
         code: cleanCode,
         phone: newPhone.trim(),
         targetZoneId: tiersToSave[0],
         allowedTiers: tiersToSave,
-        programId: selectedProgramId && selectedProgramId !== 'all' ? selectedProgramId : 'prog-25oct-mega-seminar-2026',
+        programId: selectedProgramId,
         notes: newNotes.trim()
       });
 
@@ -137,7 +165,7 @@ export function TrackingLinksPage() {
         setNewCode('');
         setNewPhone('');
         setNewNotes('');
-        setNewAllowedTiers(['zone-heartbeat']);
+        setNewAllowedTiers([]);
         fetchLinks(true);
       }
     } catch (err: any) {
@@ -156,7 +184,7 @@ export function TrackingLinksPage() {
     setEditAllowedTiers(
       link.allowedTiers && link.allowedTiers.length > 0
         ? link.allowedTiers
-        : [link.targetZoneId || 'zone-heartbeat']
+        : [link.targetZoneId].filter(Boolean)
     );
     setEditNotes(link.notes || '');
     setIsEditModalOpen(true);
@@ -244,13 +272,12 @@ export function TrackingLinksPage() {
   };
 
   // Helper links
-  const getRegistrationUrl = (code: string, allowedTiers?: string[], zoneId = 'zone-heartbeat') => {
+  const getRegistrationUrl = (link: TrackingLink) => {
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://www.ekdujekeliye.in';
-    if (allowedTiers && allowedTiers.length > 1) {
-      return `${origin}/event/prog-25oct-mega-seminar-2026?ref=${encodeURIComponent(code)}`;
-    }
-    const singleTier = allowedTiers?.[0] || zoneId || 'zone-heartbeat';
-    return `${origin}/event/prog-25oct-mega-seminar-2026?ref=${encodeURIComponent(code)}&tier=${encodeURIComponent(singleTier)}`;
+    const eventPath = `${origin}/event/${encodeURIComponent(link.programId)}?ref=${encodeURIComponent(link.code)}`;
+    if (link.allowedTiers && link.allowedTiers.length > 1) return eventPath;
+    const singleTier = link.allowedTiers?.[0] || link.targetZoneId;
+    return singleTier ? `${eventPath}&tier=${encodeURIComponent(singleTier)}` : eventPath;
   };
 
   const getPublicTrackUrl = (code: string) => {
@@ -268,18 +295,17 @@ export function TrackingLinksPage() {
   };
 
   const shareOnWhatsApp = (link: TrackingLink) => {
-    const regUrl = getRegistrationUrl(link.code, link.allowedTiers, link.targetZoneId);
+    const regUrl = getRegistrationUrl(link);
     let tierText = '';
     if (link.allowedTiers && link.allowedTiers.length > 1) {
-      const tierNames = link.allowedTiers.map(id => {
-        const t = CANONICAL_MEGA_TIERS.find(ct => ct.id === id);
-        return t ? `${t.name} (₹${t.price.toLocaleString('en-IN')})` : id;
-      }).join(', ');
+      const tierNames = link.allowedTiers.map(id => tierLabel(link.programId, id)).join(', ');
       tierText = `\nઉપલબ્ધ બેઠક શ્રેણીઓ: ${tierNames}`;
-    } else {
-      tierText = `\n${link.targetZoneName || 'હાર્ટબીટ'} પાસ (₹${(link.targetPrice || 999).toLocaleString('en-IN')})`;
+    } else if (link.targetZoneName) {
+      tierText = `\n${link.targetZoneName} પાસ (₹${Number(link.targetPrice || 0).toLocaleString('en-IN')})`;
     }
-    const text = `નમસ્તે! હું ${link.name}.\n\nએક દુજે કે લિયે વિશ્વ રેકોર્ડ કપલ સેમિનાર (25 Oct, સુરત) માટે મારી ખાસ પાર્ટનર લિંક:\n${regUrl}\n${tierText}\n\nઆ લિંક દ્વારા તમારું ઓનલાઇન રજીસ્ટ્રેશન કન્ફર્મ કરો. (ઓનલાઇન પેમેન્ટ ફક્ત Razorpay દ્વારા માન્ય છે)`;
+    const event = findProgram(programs, link.programId);
+    const eventLabel = [event?.name || link.programName, [event?.date, event?.city].filter(Boolean).join(', ')].filter(Boolean).join(' · ');
+    const text = `નમસ્તે! હું ${link.name}.\n\n${eventLabel} માટે મારી ખાસ પાર્ટનર લિંક:\n${regUrl}\n${tierText}\n\nઆ લિંક દ્વારા તમારું ઓનલાઇન રજીસ્ટ્રેશન કન્ફર્મ કરો. (ઓનલાઇન પેમેન્ટ ફક્ત Razorpay દ્વારા માન્ય છે)`;
     const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
     window.open(waUrl, '_blank');
   };
@@ -343,7 +369,7 @@ export function TrackingLinksPage() {
           </button>
 
           <button
-            onClick={() => setIsCreateModalOpen(true)}
+            onClick={openCreateModal}
             className="px-4 py-2.5 bg-rose-700 hover:bg-rose-800 text-white font-extrabold text-xs rounded-xl shadow-xs transition-all flex items-center gap-2 cursor-pointer min-h-[42px]"
           >
             <PlusIcon className="w-4 h-4 stroke-[3]" />
@@ -444,7 +470,7 @@ export function TrackingLinksPage() {
             </div>
             {!searchQuery && (
               <button
-                onClick={() => setIsCreateModalOpen(true)}
+                onClick={openCreateModal}
                 className="px-4 py-2 bg-rose-700 text-white rounded-xl text-xs font-bold hover:bg-rose-800 transition"
               >
                 + Add First Tracking Link
@@ -468,7 +494,7 @@ export function TrackingLinksPage() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredLinks.map(link => {
-                  const regUrl = getRegistrationUrl(link.code, link.allowedTiers, link.targetZoneId);
+                  const regUrl = getRegistrationUrl(link);
                   const trackUrl = getPublicTrackUrl(link.code);
 
                   return (
@@ -504,13 +530,12 @@ export function TrackingLinksPage() {
                               </div>
                               <div className="flex flex-wrap gap-1">
                                 {link.allowedTiers.map(tierId => {
-                                  const tierObj = CANONICAL_MEGA_TIERS.find(t => t.id === tierId);
                                   return (
                                     <span
                                       key={tierId}
                                       className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-800 border border-slate-200"
                                     >
-                                      {tierObj ? `${tierObj.name} (₹${tierObj.price.toLocaleString('en-IN')})` : tierId}
+                                      {tierLabel(link.programId, tierId)}
                                     </span>
                                   );
                                 })}
@@ -518,7 +543,7 @@ export function TrackingLinksPage() {
                             </>
                           ) : (
                             <span className="font-bold text-slate-800 block">
-                              {link.targetZoneName || 'Heartbeat'} (₹{(link.targetPrice || 999).toLocaleString('en-IN')})
+                              {link.targetZoneName || link.targetZoneId} (₹{Number(link.targetPrice || 0).toLocaleString('en-IN')})
                             </span>
                           )}
                           <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
@@ -740,19 +765,19 @@ export function TrackingLinksPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      if (newAllowedTiers.length === CANONICAL_MEGA_TIERS.length) {
-                        setNewAllowedTiers(['zone-heartbeat']);
+                      if (newAllowedTiers.length === createTiers.length) {
+                        setNewAllowedTiers(createTiers.slice(0, 1).map(t => t.id));
                       } else {
-                        setNewAllowedTiers(CANONICAL_MEGA_TIERS.map(t => t.id));
+                        setNewAllowedTiers(createTiers.map(t => t.id));
                       }
                     }}
                     className="text-[10px] font-bold text-rose-700 hover:underline cursor-pointer"
                   >
-                    {newAllowedTiers.length === CANONICAL_MEGA_TIERS.length ? 'Reset (Heartbeat Only)' : 'Select All 5 Tiers'}
+                    {newAllowedTiers.length === createTiers.length ? `Reset (${createTiers[0]?.name || 'first tier'} only)` : `Select all ${createTiers.length} tiers`}
                   </button>
                 </div>
                 <div className="space-y-1.5 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-                  {CANONICAL_MEGA_TIERS.map(tier => {
+                  {createTiers.map(tier => {
                     const isChecked = newAllowedTiers.includes(tier.id);
                     return (
                       <label
@@ -1009,19 +1034,19 @@ export function TrackingLinksPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      if (editAllowedTiers.length === CANONICAL_MEGA_TIERS.length) {
-                        setEditAllowedTiers(['zone-heartbeat']);
+                      if (editAllowedTiers.length === editTiers.length) {
+                        setEditAllowedTiers(editTiers.slice(0, 1).map(t => t.id));
                       } else {
-                        setEditAllowedTiers(CANONICAL_MEGA_TIERS.map(t => t.id));
+                        setEditAllowedTiers(editTiers.map(t => t.id));
                       }
                     }}
                     className="text-[10px] font-bold text-rose-700 hover:underline cursor-pointer"
                   >
-                    {editAllowedTiers.length === CANONICAL_MEGA_TIERS.length ? 'Reset (Heartbeat Only)' : 'Select All 5 Tiers'}
+                    {editAllowedTiers.length === editTiers.length ? `Reset (${editTiers[0]?.name || 'first tier'} only)` : `Select all ${editTiers.length} tiers`}
                   </button>
                 </div>
                 <div className="space-y-1.5 bg-slate-50 p-2.5 rounded-xl border border-slate-200 max-h-48 overflow-y-auto">
-                  {CANONICAL_MEGA_TIERS.map(tier => {
+                  {editTiers.map(tier => {
                     const isChecked = editAllowedTiers.includes(tier.id);
                     return (
                       <label

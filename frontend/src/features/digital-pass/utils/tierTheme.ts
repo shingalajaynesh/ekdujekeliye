@@ -296,6 +296,10 @@ export const TIER_THEMES: Record<string, TierTheme> = {
  * Resolves the appropriate tier theme for a pass with bulletproof detection
  */
 export function resolveTierTheme(pass: PassData): TierTheme {
+  // Theme chosen for the tier in the event editor wins; name matching below is for older events.
+  const chosen = String(pass.zoneTheme || '').trim();
+  if (chosen && TIER_THEMES[chosen]) return TIER_THEMES[chosen];
+
   const zoneId = String(pass.zoneId || '').toLowerCase();
   const zoneName = String(pass.zoneName || '').toLowerCase();
   const inquiryId = String(pass.inquiryId || '').toUpperCase();

@@ -168,7 +168,7 @@ export const AddRegistrationModal: React.FC<AddRegistrationModalProps> = ({
       formData.append('phoneNumber', cleanPhone);
       formData.append('programId', programId);
       const zoneToSend = selectedZoneId === 'customer-choice'
-        ? (availableTiers[0]?.id || 'zone-warm-hug')
+        ? (availableTiers[0]?.id || '')
         : selectedZoneId;
       formData.append('zoneId', zoneToSend);
       formData.append('ticketingPlatform', ticketingPlatform);

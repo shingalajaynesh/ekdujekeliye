@@ -108,6 +108,14 @@ export interface EventZone {
   badge?: string;
   gate?: string;
   amenities?: string[];
+  /** Seat-number code (WH, PL …). Empty = derived from the name. Locked once seat numbers are issued. */
+  code?: string;
+  /** Pass colour preset. Empty = derived from the name. */
+  theme?: string;
+  /** false = hidden from the public form (invite / admin only). Unset = public. */
+  isPublic?: boolean;
+  /** Photo-frame export for this tier. Unset = derived from the name. */
+  hasPhotoFrame?: boolean;
 }
 
 export interface GlobalSettings {

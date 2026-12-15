@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Program } from '../../../../types';
 import { ImageIcon } from '../../../../components/Icons';
+import { eventsApi } from '../../../../services/admin/eventsApi';
 
 interface PassTemplateEditorProps {
   formData: Partial<Program>;
@@ -24,6 +25,43 @@ export const PassTemplateEditor: React.FC<PassTemplateEditorProps> = ({
 }) => {
   const [showSampleCouple, setShowSampleCouple] = useState(true);
   const templateSrc = formData.cardTemplate || formData.cardTemplateUrl || '';
+  const [exactCard, setExactCard] = useState<{ image: string; couple: string } | null>(null);
+  const [exactLoading, setExactLoading] = useState(false);
+  const [exactError, setExactError] = useState('');
+
+  // Any change to the card settings makes the drawn card stale.
+  useEffect(() => {
+    setExactCard(null);
+  }, [templateSrc, formData.photoShape, formData.heartX, formData.heartY, formData.heartWidth, formData.heartHeight,
+    formData.photoZoom, formData.photoOffsetY, formData.idBoxX, formData.idBoxY, formData.idBoxWidth, formData.idBoxHeight, formData.idBoxColor]);
+
+  const drawExactCard = async () => {
+    if (!formData.id) return;
+    setExactLoading(true);
+    setExactError('');
+    try {
+      const res = await eventsApi.previewCard(formData.id, {
+        cardTemplate: templateSrc,
+        photoShape: formData.photoShape,
+        heartX: formData.heartX,
+        heartY: formData.heartY,
+        heartWidth: formData.heartWidth,
+        heartHeight: formData.heartHeight,
+        photoZoom: formData.photoZoom,
+        photoOffsetY: formData.photoOffsetY,
+        idBoxX: formData.idBoxX,
+        idBoxY: formData.idBoxY,
+        idBoxWidth: formData.idBoxWidth,
+        idBoxHeight: formData.idBoxHeight,
+        idBoxColor: formData.idBoxColor
+      });
+      setExactCard(res);
+    } catch (err) {
+      setExactError(err instanceof Error ? err.message : 'Could not draw the card.');
+    } finally {
+      setExactLoading(false);
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -307,6 +345,9 @@ export const PassTemplateEditor: React.FC<PassTemplateEditorProps> = ({
             </button>
           </div>
           <div className="relative w-[170px] sm:w-[190px] h-[300px] sm:h-[338px] rounded-2xl overflow-hidden border border-stone-300 shadow-md bg-white">
+            {exactCard && (
+              <img src={exactCard.image} alt="Exact invitation card" className="absolute inset-0 z-[5] w-full h-full object-cover" />
+            )}
             {/* Cutout sample couple photo layer (behind template PNG cutout / or framed in cutout) */}
             {showSampleCouple && (
               <div
@@ -390,6 +431,24 @@ export const PassTemplateEditor: React.FC<PassTemplateEditorProps> = ({
           <span className="text-[11px] text-stone-600 mt-2.5 text-center font-semibold">
             {templateSrc ? '✓ Custom Event PNG Attached' : 'No Custom Card Attached'}
           </span>
+          {formData.id ? (
+            <div className="mt-2 flex flex-col items-center gap-1 text-center">
+              <button
+                type="button"
+                onClick={() => (exactCard ? setExactCard(null) : void drawExactCard())}
+                disabled={exactLoading}
+                className="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-stone-300 bg-white text-stone-800 hover:bg-stone-50 cursor-pointer disabled:opacity-50"
+              >
+                {exactLoading ? 'Drawing card…' : exactCard ? 'Back to layout guide' : 'Show exact card'}
+              </button>
+              {exactCard && (
+                <span className="text-[10px] text-stone-500">Exactly what couples receive{exactCard.couple ? ` · ${exactCard.couple}` : ''}. Not saved yet.</span>
+              )}
+              {exactError && <span role="alert" className="text-[10px] font-bold text-rose-700">{exactError}</span>}
+            </div>
+          ) : (
+            <span className="mt-2 text-[10px] text-stone-500">Save the event once to see the exact card.</span>
+          )}
         </div>
       </div>
     </div>

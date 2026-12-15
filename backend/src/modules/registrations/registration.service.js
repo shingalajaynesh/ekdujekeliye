@@ -78,7 +78,7 @@ export class RegistrationService {
 
     // Guard: Prevent public booking of private/VVIP-only tiers
     if (selectedZone && (selectedZone.isPublic === false || selectedZone.id === 'zone-vvip-guest' || selectedZone.id?.toLowerCase().includes('vvip'))) {
-      const err = new Error('Special VVIP Guest registrations are private by invitation only and cannot be booked through public registration.');
+      const err = new Error(`${selectedZone.name || 'This tier'} is by invitation only and cannot be booked through public registration.`);
       err.status = 403;
       err.code = 'PRIVATE_ZONE';
       throw err;
@@ -646,8 +646,8 @@ export class RegistrationService {
     if (trackingLink && selectedZone) {
       const allowedTiers = trackingLink.allowedTiers && trackingLink.allowedTiers.length > 0
         ? trackingLink.allowedTiers
-        : [trackingLink.targetZoneId || 'zone-heartbeat'];
-      const isAllowedTier = allowedTiers.includes(selectedZone.id) ||
+        : [trackingLink.targetZoneId].filter(Boolean);
+      const isAllowedTier = allowedTiers.length === 0 || allowedTiers.includes(selectedZone.id) ||
         (selectedZone.id?.includes('heartbeat') && allowedTiers.some(t => t.includes('heartbeat')));
       if (!isAllowedTier) {
         throw new Error(`આ ટ્રેકિંગ લિંક (${trackingLink.name}) માટે પસંદ કરેલ બેઠક શ્રેણી (${selectedZone.name || 'Tier'}) માન્ય નથી. કૃપા કરીને આ લિંક પર ઉપલબ્ધ બેઠક શ્રેણી પસંદ કરો.`);

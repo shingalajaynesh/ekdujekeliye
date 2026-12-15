@@ -9,12 +9,14 @@ import {
   resolveTrackingCode,
   getPublicTrackingStats
 } from './tracking.controller.js';
+import { resolveShortLink } from './shortLink.controller.js';
 
 export const trackingPublicRouter = express.Router();
 export const trackingAdminRouter = express.Router();
 
 // Public endpoints (no auth needed)
 trackingPublicRouter.get('/resolve', resolveTrackingCode);
+trackingPublicRouter.get('/short/:code', resolveShortLink);
 trackingPublicRouter.get('/stats/:code', getPublicTrackingStats);
 trackingPublicRouter.get('/:code', getPublicTrackingStats);
 

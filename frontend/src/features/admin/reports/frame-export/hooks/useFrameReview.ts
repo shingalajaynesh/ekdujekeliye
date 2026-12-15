@@ -315,7 +315,7 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
           name: z.name || canonical?.name || key,
           price: z.price,
           badge: z.badge || canonical?.badge || z.name,
-          hasPhotoFrame: canonical?.hasPhotoFrame ?? isPhotoFrameTier(z.id, z.name),
+          hasPhotoFrame: (z as { hasPhotoFrame?: boolean }).hasPhotoFrame ?? canonical?.hasPhotoFrame ?? isPhotoFrameTier(z.id, z.name),
           count: countsMap[key] || 0
         });
       });

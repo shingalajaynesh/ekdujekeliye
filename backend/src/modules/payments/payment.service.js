@@ -163,8 +163,9 @@ export class PaymentService {
         if (track && track.status === 'ACTIVE' && Number(track.targetPrice) > 0) {
           const allowedTiers = track.allowedTiers && track.allowedTiers.length > 0
             ? track.allowedTiers
-            : [track.targetZoneId || 'zone-heartbeat'];
-          if (track.targetZoneId === submission.zoneId || allowedTiers.includes(submission.zoneId)) {
+            : [track.targetZoneId].filter(Boolean);
+          // The link price belongs to its target tier. Another allowed tier pays its own tier price.
+          if (track.targetZoneId === effectiveZoneId || (allowedTiers.length === 1 && allowedTiers[0] === effectiveZoneId)) {
             amountInr = Number(track.targetPrice);
           }
         }

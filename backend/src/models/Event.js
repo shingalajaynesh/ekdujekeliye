@@ -115,7 +115,13 @@ const EventSchema = new mongoose.Schema({
     subtitle: { type: String, default: '' },
     badge: { type: String, default: '' },
     gate: { type: String, default: '' },
-    amenities: { type: [String], default: [] }
+    amenities: { type: [String], default: [] },
+    // Pass colour preset (forever-love, pure-love, warm-hug …). Empty = derived from the tier name.
+    theme: { type: String, default: '' },
+    // Unset = shown on the public form; false = invite/admin only (e.g. VVIP guests).
+    isPublic: { type: Boolean },
+    // Unset = derived from the tier name; true/false = set by admin for photo-frame export.
+    hasPhotoFrame: { type: Boolean }
   }],
   lastScannerResetAt: { type: Date, default: null },
   testRunId: { type: String, default: null, index: true }
