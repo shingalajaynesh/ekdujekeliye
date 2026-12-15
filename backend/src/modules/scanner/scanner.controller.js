@@ -13,6 +13,9 @@ import { formatToDDMMYYYY, parseDateToISO } from '../../utils/dateFormat.js';
 import { resolveModelsForEvent, getOct25Database } from '../../db/megaEventDb.js';
 import { resolveTierCode } from '../../policies/upgrade.policy.js';
 
+// Passes the offline gate must refuse: revoked by an admin, or cancelled when a couple is rejected or refunded.
+const OFFLINE_REFUSED_PASS_STATUSES = ['REVOKED', 'CANCELLED'];
+
 const TIER_REGEX = /(?:^|[-_])(VVIP|FL|BL|PL|WH|HB)(?:[-_]|\d|$)/i;
 const GENERIC_TIER_INQUIRY_REGEX = /^(?:EKDL|EK\d+)-([A-Z0-9]{2,4})-\d+$/i;
 
@@ -1063,7 +1066,7 @@ export async function prepareOfflineEvent(req, res) {
       const cachedBundle = prepareBundleCache.get(cacheKey);
       const [activeCount, revokedCount, admittedCount] = await Promise.all([
         Pass.countDocuments({ eventId: { $in: validOfflineEventIds }, status: 'ACTIVE' }),
-        Pass.countDocuments({ eventId: { $in: validOfflineEventIds }, status: 'REVOKED' }),
+        Pass.countDocuments({ eventId: { $in: validOfflineEventIds }, status: { $in: OFFLINE_REFUSED_PASS_STATUSES } }),
         Pass.countDocuments({ eventId: { $in: validOfflineEventIds }, status: 'ACTIVE', firstScannedAt: { $ne: null } })
       ]);
       const bundleSignature = `${cacheKey}:${activeCount}:${revokedCount}:${admittedCount}:${pubKey?.keyId || 'k'}`;
@@ -1073,7 +1076,7 @@ export async function prepareOfflineEvent(req, res) {
 
       // Fetch compact revocation list and already-admitted passes for this event
       const [revokedPasses, admittedPasses] = await Promise.all([
-        Pass.find({ eventId: { $in: validOfflineEventIds }, status: 'REVOKED' }).select('passId version').lean(),
+        Pass.find({ eventId: { $in: validOfflineEventIds }, status: { $in: OFFLINE_REFUSED_PASS_STATUSES } }).select('passId version').lean(),
         Pass.find({ eventId: { $in: validOfflineEventIds }, status: 'ACTIVE', firstScannedAt: { $ne: null } }).select('passId').lean()
       ]);
 

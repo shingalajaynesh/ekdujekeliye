@@ -708,6 +708,14 @@ export class CommunicationSchedulerService {
 
         // Revalidate: Payment Pending messages
         if (job.messageType === 'payment_pending') {
+          if (registration.status === 'rejected') {
+            job.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
+            job.lockedAt = null;
+            job.lastErrorMessage = 'Registration was rejected. Payment reminder cancelled.';
+            await persistJob();
+            summary.skippedIneligible++;
+            continue;
+          }
           const isPaid = registration.status === 'approved' || registration.payment?.status === 'captured';
           if (isPaid) {
             job.status = WHATSAPP_MESSAGE_STATUSES.CANCELLED;
