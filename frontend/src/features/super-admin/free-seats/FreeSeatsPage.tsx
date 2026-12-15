@@ -36,6 +36,7 @@ import {
 } from '../../../types/freeSeats';
 import { formatToDDMMYYYY } from '@/utils/dateFormat';
 import { getEventZonesList } from '@/utils/eventTiers';
+import { LoadErrorBanner } from '@/components/admin/LoadErrorBanner';
 
 interface FreeSeatsPageProps {
   initialTab?: string;
@@ -60,6 +61,8 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
   });
 
   const [loading, setLoading] = useState(true);
+  // A failed load stays visible, so an empty list is never shown as real.
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<string>(initialTab || 'ALL');
@@ -161,6 +164,7 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
       const res = await freeSeatsApi.getLinks(prog, includeClosedEvents);
       if (res.success) {
         setLinks(res.links || []);
+        setLoadError(null);
         setStats(res.stats || {
           totalLinks: 0,
           anyTierLinks: 0,
@@ -172,6 +176,7 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
     } catch (err: any) {
       if (!isSilent) {
         toast.error(err.message || 'Failed to load free seat links.');
+        setLoadError(err instanceof Error && err.message ? err.message : 'Could not load.');
       }
     } finally {
       setLoading(false);
@@ -473,6 +478,16 @@ export const FreeSeatsPage: React.FC<FreeSeatsPageProps> = ({ initialTab, readOn
 
   return (
     <div className="space-y-6">
+      {loadError && (
+        <LoadErrorBanner
+          title="Could not load free seat links"
+          gujaratiTitle="ફ્રી સીટ લિંક્સ લોડ થઈ નથી"
+          message={loadError}
+          hasStaleData={links.length > 0}
+          onRetry={() => fetchLinks()}
+          retrying={loading}
+        />
+      )}
       {/* Top Banner Header */}
       <div className="bg-gradient-to-r from-amber-600 via-rose-600 to-purple-700 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
         <div className="absolute -right-10 -bottom-10 w-64 h-64 bg-white/10 rounded-full blur-2xl pointer-events-none" />

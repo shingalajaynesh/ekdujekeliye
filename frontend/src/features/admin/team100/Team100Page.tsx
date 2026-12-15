@@ -31,6 +31,7 @@ import {
 } from '../../../components/Icons';
 import { formatToDDMMYYYY } from '../../../utils/dateFormat';
 import toast from 'react-hot-toast';
+import { LoadErrorBanner } from '@/components/admin/LoadErrorBanner';
 
 export const CANONICAL_5_TIERS = [
   { tierId: 'zone-heartbeat', tierName: 'Heartbeat', tierPrice: 999, prefix: '9', defaultActive: true, gate: 'Gate C / Gate D' },
@@ -97,6 +98,8 @@ export const Team100Page: React.FC = () => {
     topPerformer: null
   });
   const [loading, setLoading] = useState(true);
+  // A failed load stays visible, so an empty list is never shown as real.
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
@@ -138,6 +141,7 @@ export const Team100Page: React.FC = () => {
       const res = await team100Api.getMembers(selectedProgramId);
       if (res.success) {
         setMembers(res.members || []);
+        setLoadError(null);
         setStats(res.stats || {
           totalMembers: 0,
           activeMembers: 0,
@@ -147,6 +151,7 @@ export const Team100Page: React.FC = () => {
       }
     } catch (err: any) {
       toast.error(err.message || 'Failed to load Team 100 members.');
+      setLoadError(err instanceof Error && err.message ? err.message : 'Could not load.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -409,6 +414,16 @@ export const Team100Page: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-12 w-full min-w-0">
+      {loadError && (
+        <LoadErrorBanner
+          title="Could not load TEAM 100 ambassadors"
+          gujaratiTitle="TEAM 100 સભ્યો લોડ થયા નથી"
+          message={loadError}
+          hasStaleData={members.length > 0}
+          onRetry={() => fetchMembers()}
+          retrying={loading}
+        />
+      )}
       {/* Top Header Card - Clean Brand Design System */}
       <div className="bg-white border border-slate-200/90 shadow-xs rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="space-y-1.5">

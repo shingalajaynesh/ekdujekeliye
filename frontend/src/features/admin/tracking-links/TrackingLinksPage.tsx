@@ -26,6 +26,7 @@ import {
 import { trackingLinkApi } from '../../../services/admin/trackingLinkApi';
 import { TrackingLink, TrackingLinkStats, TrackingRegistrationItem } from '../../../types/tracking';
 import { Program } from '../../../types/event';
+import { LoadErrorBanner } from '@/components/admin/LoadErrorBanner';
 
 type LinkTier = { id: string; name: string; price: number };
 
@@ -50,6 +51,8 @@ export function TrackingLinksPage() {
     totalRevenue: 0
   });
   const [loading, setLoading] = useState(true);
+  // A failed load stays visible, so an empty list is never shown as real.
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -112,11 +115,13 @@ export function TrackingLinksPage() {
       const res = await trackingLinkApi.getLinks(prog);
       if (res.success) {
         setLinks(res.links || []);
+        setLoadError(null);
         setStats(res.stats || { totalLinks: 0, totalRegistrations: 0, totalRevenue: 0 });
       }
     } catch (err: any) {
       if (!isSilent) {
         toast.error(err.message || 'ટ્રેકિંગ લિંક્સ લોડ કરવામાં ભૂલ આવી');
+        setLoadError(err instanceof Error && err.message ? err.message : 'Could not load.');
       }
     } finally {
       setLoading(false);
@@ -336,6 +341,16 @@ export function TrackingLinksPage() {
 
   return (
     <div className="space-y-6 pb-12 w-full min-w-0">
+      {loadError && (
+        <LoadErrorBanner
+          title="Could not load tracking links"
+          gujaratiTitle="ટ્રેકિંગ લિંક્સ લોડ થઈ નથી"
+          message={loadError}
+          hasStaleData={links.length > 0}
+          onRetry={() => fetchLinks()}
+          retrying={loading}
+        />
+      )}
       {/* Top Header Card - Clean Brand Design System */}
       <div className="bg-white border border-slate-200/90 shadow-xs rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="space-y-1.5">

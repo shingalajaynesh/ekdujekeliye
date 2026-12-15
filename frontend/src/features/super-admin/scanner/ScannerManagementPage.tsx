@@ -65,6 +65,7 @@ interface ScannerEventConfigState {
 }
 
 import { safeLocalStorage, safeSessionStorage } from '../../../utils/safeStorage';
+import { LoadErrorBanner } from '@/components/admin/LoadErrorBanner';
 
 function getFleetAuthHeaders(): Record<string, string> {
   const headers: Record<string, string> = {
@@ -120,6 +121,8 @@ export const ScannerManagementPage: React.FC = () => {
   const [stations, setStations] = useState<ScannerStationData[]>([]);
   const [eventPresentCount, setEventPresentCount] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
+  // A failed fleet load stays visible, so "no stations" is never shown as real.
+  const [fleetError, setFleetError] = useState<string | null>(null);
   const [liveFeed, setLiveFeed] = useState<LiveFeedItem[]>([]);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedGateFilter, setSelectedGateFilter] = useState<string>('ALL');
@@ -248,7 +251,10 @@ export const ScannerManagementPage: React.FC = () => {
         }).catch(() => null)
       ]);
 
-      if (stationsRes.ok) {
+      if (!stationsRes.ok) {
+        setFleetError(`Server replied ${stationsRes.status}`);
+      } else {
+        setFleetError(null);
         const data = await stationsRes.json();
         if (data.stations) {
           setStations(data.stations);
@@ -265,6 +271,7 @@ export const ScannerManagementPage: React.FC = () => {
       }
     } catch (err) {
       console.error('[ScannerManagement] Load fleet error:', err);
+      setFleetError(err instanceof Error && err.message ? err.message : 'Could not load.');
     } finally {
       setLoading(false);
     }
@@ -695,6 +702,15 @@ export const ScannerManagementPage: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-20 font-sans text-stone-900">
+      {fleetError && (
+        <LoadErrorBanner
+          title="Could not load scanner stations"
+          gujaratiTitle="સ્કેનર સ્ટેશન લોડ થયા નથી"
+          message={fleetError}
+          hasStaleData={stations.length > 0}
+          onRetry={() => loadFleet()}
+        />
+      )}
       {/* 1. Header & Controls Strip */}
       <div className="bg-white border border-stone-200/90 rounded-3xl p-5 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">

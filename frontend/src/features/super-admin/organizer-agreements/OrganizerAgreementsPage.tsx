@@ -9,6 +9,7 @@ import {
   organizerAgreementApi
 } from '../../../services/admin/organizerAgreementApi';
 import toast from 'react-hot-toast';
+import { LoadErrorBanner } from '@/components/admin/LoadErrorBanner';
 
 /* -------------------------------------------------------------------------- */
 /* DATE MODULE UTILITIES & CONVERTERS                                         */
@@ -205,6 +206,8 @@ export const OrganizerAgreementsPage: React.FC = () => {
     totalAgreedFee: 0
   });
   const [loading, setLoading] = useState(true);
+  // A failed load stays visible, so an empty list is never shown as real.
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
 
@@ -254,11 +257,13 @@ export const OrganizerAgreementsPage: React.FC = () => {
       });
       if (res?.success) {
         setAgreements(res.agreements || []);
+        setLoadError(null);
         if (res.stats) setStats(res.stats);
       }
     } catch (err: unknown) {
       console.error(err);
       toast.error('Failed to load organizer agreements.');
+      setLoadError(err instanceof Error && err.message ? err.message : 'Could not load.');
     } finally {
       setLoading(false);
     }
@@ -426,6 +431,16 @@ export const OrganizerAgreementsPage: React.FC = () => {
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
+      {loadError && (
+        <LoadErrorBanner
+          title="Could not load organizer agreements"
+          gujaratiTitle="એગ્રીમેન્ટ્સ લોડ થયા નથી"
+          message={loadError}
+          hasStaleData={agreements.length > 0}
+          onRetry={() => fetchAgreements()}
+          retrying={loading}
+        />
+      )}
       {/* Top Banner & Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
         <div>

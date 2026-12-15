@@ -32,6 +32,7 @@ import { bioLinkApi } from '../../../services/bioLinkApi';
 import { BioLinkProfile, BioLinkItem } from '../../../types/bioLink';
 import { OFFICIAL_HELPLINE } from '../../../constants/helpline';
 import toast from 'react-hot-toast';
+import { LoadErrorBanner } from '@/components/admin/LoadErrorBanner';
 
 const AVAILABLE_ICONS = [
   'Ticket',
@@ -49,6 +50,7 @@ const AVAILABLE_ICONS = [
 export function BioLinksManagerPage() {
   const [profile, setProfile] = useState<BioLinkProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [uploadingImageTarget, setUploadingImageTarget] = useState<string | null>(null);
@@ -114,8 +116,10 @@ export function BioLinksManagerPage() {
       const data = await bioLinkApi.getAdminConfig();
       setProfile(data);
       setHasUnsavedChanges(false);
+      setLoadError(null);
     } catch (err: any) {
       toast.error(err.message || 'Failed to load Bio Link settings');
+      setLoadError(err?.message || 'Could not load.');
     } finally {
       setLoading(false);
     }
@@ -241,6 +245,19 @@ export function BioLinksManagerPage() {
     setShowAddModal(false);
     toast.success('Link added to list. Click Save Changes to publish.');
   };
+
+  if (!loading && !profile && loadError) {
+    // Without this the page would spin on "Loading..." forever after a failed load.
+    return (
+      <LoadErrorBanner
+        title="Could not load Bio Link settings"
+        gujaratiTitle="બાયો લિંક સેટિંગ્સ લોડ થઈ નથી"
+        message={loadError}
+        onRetry={loadData}
+        retrying={loading}
+      />
+    );
+  }
 
   if (loading || !profile) {
     return (
