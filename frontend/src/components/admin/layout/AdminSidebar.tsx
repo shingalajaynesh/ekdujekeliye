@@ -4,7 +4,7 @@ import React, { useEffect } from 'react';
 import Image from 'next/image';
 import { useAdmin } from '../../../features/admin/context/AdminContext';
 import { AdminSection } from '../../../types';
-import { NORMAL_ADMIN_NAVIGATION, STAFF_ADMIN_NAVIGATION } from '../../../constants/adminNavigation';
+import { NORMAL_ADMIN_NAVIGATION, STAFF_ADMIN_NAVIGATION, groupAdminNavItems } from '../../../constants/adminNavigation';
 import { SUPER_ADMIN_NAVIGATION } from '../../../constants/superAdminNavigation';
 import { safeLocalStorage, safeSessionStorage } from '../../../utils/safeStorage';
 import {
@@ -149,9 +149,18 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
             </button>
           </div>
 
-          {/* Navigation Links with Guaranteed Single-Line Height */}
-          <nav className="space-y-1 flex-grow overflow-y-auto pr-1">
-            {navigationItems.map((item) => {
+          {/* Navigation grouped by area (Today, Event, Couples, Communication, Revenue, Growth, System) */}
+          <nav className="flex-grow overflow-y-auto pr-1 space-y-4" aria-label="Admin sections">
+            {groupAdminNavItems(navigationItems).map(({ group, items }) => (
+              <div key={group.id} role="group" aria-labelledby={`nav-group-${group.id}`}>
+                <p
+                  id={`nav-group-${group.id}`}
+                  className="px-3.5 mb-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 truncate"
+                >
+                  {group.label} <span className="normal-case font-bold tracking-normal text-slate-400/80">· {group.gujaratiLabel}</span>
+                </p>
+                <div className="space-y-1">
+            {items.map((item) => {
               const IconComp = iconMap[item.iconName] || LayoutDashboardIcon;
               const isActive = activeSection === item.id;
 
@@ -163,6 +172,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                     setMobileOpen(false);
                   }}
                   title={item.label}
+                  aria-current={isActive ? 'page' : undefined}
                   className={`w-full h-11 flex items-center gap-3 px-3.5 rounded-xl text-xs font-bold transition-all cursor-pointer min-w-0 ${isActive
                       ? isSuperAdmin
                         ? 'bg-purple-50 border border-purple-200 text-purple-900 shadow-xs'
@@ -175,6 +185,9 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                 </button>
               );
             })}
+                </div>
+              </div>
+            ))}
           </nav>
         </div>
 

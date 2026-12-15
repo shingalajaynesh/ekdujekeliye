@@ -142,8 +142,10 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
               const cleanDigits = getCleanDigits(sub.phoneNumber);
               const { cleanPrimary, hasTwoDistinctNumbers, husbandPhone, wifePhone } = getCoupleContactInfo(sub);
               const programObj = programs.find((p) => p.id === sub.programId || p.slug === sub.programId || p.date === sub.programDate);
-              const dynamicPrice = programObj?.price !== undefined ? programObj.price : 1500;
-              const displayAmount = sub.payment?.amount !== undefined ? sub.payment.amount : (isVip ? 0 : dynamicPrice);
+              // Tier price first (multi-tier events), then the event price; unknown stays unknown.
+              const dynamicPrice: number | undefined = sub.zonePrice ?? programObj?.price;
+              const displayAmount: number | undefined = sub.payment?.amount !== undefined ? sub.payment.amount : (isVip ? 0 : dynamicPrice);
+              const amountLabel = displayAmount !== undefined ? ` (₹${displayAmount})` : '';
 
               return (
                 <tr key={sub.inquiryId} className={`hover:bg-slate-50/80 transition-colors ${isSelected ? 'bg-rose-50/40' : ''}`}>
@@ -410,7 +412,7 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-50 border border-emerald-200 text-emerald-800 whitespace-nowrap">
                             <CheckCircleIcon className="w-3 h-3 text-emerald-600" />
-                            PAID (₹{displayAmount})
+                            PAID{amountLabel}
                           </span>
                         )}
                         <div className="flex flex-col gap-0.5">
@@ -533,7 +535,7 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
                       <div className="space-y-1">
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-50 border border-amber-200 text-amber-800 whitespace-nowrap">
                           <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                          UNPAID (₹{displayAmount})
+                          UNPAID{amountLabel}
                         </span>
                         <div>
                           <button

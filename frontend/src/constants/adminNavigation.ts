@@ -279,3 +279,51 @@ export const STAFF_ADMIN_NAVIGATION: AdminNavItem[] = [
 
 
 export const ADMIN_NAVIGATION = NORMAL_ADMIN_NAVIGATION;
+
+/**
+ * Sidebar groups (Phase 5). One map for all three panels; each role's own list still decides
+ * labels, and the feature switchboard still decides which items a person sees.
+ * A section not listed here falls into the last group so nothing is ever hidden by grouping.
+ */
+export interface AdminNavGroup {
+  id: string;
+  label: string;
+  gujaratiLabel: string;
+  sections: string[];
+}
+
+export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
+  { id: 'today', label: 'Today', gujaratiLabel: 'આજે', sections: ['dashboard', 'scanner'] },
+  {
+    id: 'event',
+    label: 'Event',
+    gujaratiLabel: 'ઇવેન્ટ',
+    sections: ['programs', 'registrations', 'vip_passes', 'vvip_guests', 'free_seats', 'tracking_links', 'promo_codes', 'team100']
+  },
+  { id: 'couples', label: 'Couples', gujaratiLabel: 'કપલ્સ', sections: ['activities', 'feedback', 'event_cards'] },
+  { id: 'communication', label: 'Communication', gujaratiLabel: 'સંદેશા', sections: ['whatsapp', 'whatsapp_inbox', 'whatsapp_broadcast'] },
+  { id: 'revenue', label: 'Revenue', gujaratiLabel: 'આવક', sections: ['finance', 'book_orders'] },
+  { id: 'growth', label: 'Growth', gujaratiLabel: 'વૃદ્ધિ', sections: ['city_leads', 'influencers', 'bio_links'] },
+  {
+    id: 'system',
+    label: 'System',
+    gujaratiLabel: 'સિસ્ટમ',
+    sections: ['storage', 'resources', 'integrations', 'settings', 'staff', 'organizer_agreements']
+  }
+];
+
+/** Arrange already-filtered nav items into ADMIN_NAV_GROUPS order; empty groups are dropped. */
+export function groupAdminNavItems<T extends { id: string }>(items: T[]): { group: AdminNavGroup; items: T[] }[] {
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const placed = new Set<string>();
+  const groups = ADMIN_NAV_GROUPS.map((group) => {
+    const groupItems = group.sections
+      .map((id) => byId.get(id))
+      .filter((item): item is T => Boolean(item));
+    groupItems.forEach((item) => placed.add(item.id));
+    return { group, items: groupItems };
+  });
+  const leftovers = items.filter((item) => !placed.has(item.id));
+  if (leftovers.length > 0) groups[groups.length - 1].items.push(...leftovers);
+  return groups.filter((g) => g.items.length > 0);
+}

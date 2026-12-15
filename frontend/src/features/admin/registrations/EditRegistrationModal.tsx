@@ -68,7 +68,7 @@ export const EditRegistrationModal: React.FC<EditRegistrationModalProps> = ({
       ? submission.payment.amount
       : isVip
       ? 0
-      : (submission.zonePrice || 1500)
+      : (submission.zonePrice ?? programs.find((p) => p.id === submission.programId || p.slug === submission.programId)?.price ?? 0)
   );
   
   // Photo edit states
@@ -92,10 +92,10 @@ export const EditRegistrationModal: React.FC<EditRegistrationModalProps> = ({
     const customerName = `${husbandName} & ${wifeName}`.trim() || 'કપલ';
     const currentProgram = programs.find((p) => p.id === programId || p.slug === programId);
     const eventName = currentProgram?.name || submission.programName || 'એક દુજે કે લિયે સેમિનાર';
-    const eventDate = currentProgram?.date ? formatToDDMMYYYY(currentProgram.date) : (submission.programDate ? formatToDDMMYYYY(submission.programDate) : '25-10-2026');
-    const eventTime = submission.programTime || currentProgram?.time || '8:30 PM';
-    const venue = submission.zoneName ? `${submission.zoneName}, Surat` : 'Surat';
-    const feeAmount = `₹${paymentAmount !== undefined ? paymentAmount : (submission.payment?.amount || 1500)}`;
+    const eventDate = currentProgram?.date ? formatToDDMMYYYY(currentProgram.date) : (submission.programDate ? formatToDDMMYYYY(submission.programDate) : 'TBD');
+    const eventTime = submission.programTime || currentProgram?.time || 'TBD';
+    const venue = currentProgram?.venue || (submission.zoneName ? `${submission.zoneName}${currentProgram?.city ? `, ${currentProgram.city}` : ''}` : currentProgram?.city || '');
+    const feeAmount = `₹${paymentAmount ?? submission.payment?.amount ?? 0}`;
 
     const text = (isPaid || isVip)
       ? `નમસ્તે ${customerName},

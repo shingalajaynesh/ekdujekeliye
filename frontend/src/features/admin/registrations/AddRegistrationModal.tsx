@@ -60,7 +60,7 @@ export const AddRegistrationModal: React.FC<AddRegistrationModalProps> = ({
       }));
     }
     // If it's Oct 25 Mega Event
-    if (selectedProgram?.isMegaEvent || selectedProgram?.id === 'prog-25oct-mega-seminar-2026') {
+    if (selectedProgram?.id === 'prog-25oct-mega-seminar-2026') {
       return [
         { id: 'zone-heartbeat', name: 'Heartbeat', price: 999, gate: 'Gate C/D' },
         { id: 'zone-warm-hug', name: 'Warm Hug', price: 1499, gate: 'Gate C/D' },
@@ -71,7 +71,7 @@ export const AddRegistrationModal: React.FC<AddRegistrationModalProps> = ({
       ];
     }
     return [
-      { id: 'standard', name: 'Standard Couple Pass', price: selectedProgram?.price || 1500, gate: '' }
+      { id: 'standard', name: 'Standard Couple Pass', price: Number(selectedProgram?.price) || 0, gate: '' }
     ];
   }, [selectedProgram]);
 
@@ -94,7 +94,7 @@ export const AddRegistrationModal: React.FC<AddRegistrationModalProps> = ({
   const [wifeEmail, setWifeEmail] = useState('');
   const [anniversaryDate, setAnniversaryDate] = useState('');
   const [paymentStatus, setPaymentStatus] = useState<'pending' | 'captured'>('pending');
-  const [paymentAmount, setPaymentAmount] = useState<number>(() => availableTiers[0]?.price ?? selectedProgram?.price ?? 1500);
+  const [paymentAmount, setPaymentAmount] = useState<number>(() => availableTiers[0]?.price ?? selectedProgram?.price ?? 0);
   const [couplePhoto, setCouplePhoto] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
 
@@ -230,7 +230,7 @@ export const AddRegistrationModal: React.FC<AddRegistrationModalProps> = ({
     const venue = currentProgram?.venue || (sub?.zoneName ? `${sub.zoneName}${currentProgram?.city ? `, ${currentProgram.city}` : ''}` : currentProgram?.city || '');
     const feeAmount = selectedZoneId === 'customer-choice'
       ? (availableTiers.map((t) => `${t.name}: ₹${t.price.toLocaleString('en-IN')}`).join(' / ') || 'Standard Pass')
-      : `₹${paymentAmount !== undefined ? paymentAmount : (sub?.payment?.amount || 1500)}`;
+      : `₹${paymentAmount !== undefined ? paymentAmount : (sub?.payment?.amount ?? 0)}`;
 
     const text = isPaid
       ? `નમસ્તે ${customerName},
@@ -284,7 +284,7 @@ ${selectedZoneId === 'customer-choice'
     setExternalOrderId('');
     setExternalTicketId('');
     setPaymentStatus('pending');
-    setPaymentAmount(999);
+    setPaymentAmount(availableTiers[0]?.price ?? 0);
     setCouplePhoto(null);
     setPhotoPreview(null);
     setError(null);
@@ -380,7 +380,7 @@ ${selectedZoneId === 'customer-choice'
                   </button>
                 </div>
                 <p className="text-[11px] text-slate-500 font-medium">
-                  The couple can open this link to pay ₹{paymentAmount || 1500} via UPI or Card online. Once paid, their pass will be confirmed automatically!
+                  The couple can open this link to pay ₹{paymentAmount} via UPI or Card online. Once paid, their pass will be confirmed automatically!
                 </p>
               </div>
 
@@ -563,7 +563,7 @@ ${selectedZoneId === 'customer-choice'
                   <span>Select Seating Tier / Zone *</span>
                   {selectedProgram?.hasZones && (
                     <span className="text-[10px] text-amber-800 font-bold bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
-                      Surat Multi-Tier Event
+                      Multi-Tier Event
                     </span>
                   )}
                 </label>
@@ -605,7 +605,7 @@ ${selectedZoneId === 'customer-choice'
                       onClick={() => {
                         setSelectedZoneId('customer-choice');
                         setPaymentStatus('pending');
-                        setPaymentAmount(availableTiers[0]?.price || 1500);
+                        setPaymentAmount(availableTiers[0]?.price ?? 0);
                       }}
                       className={`p-2.5 rounded-xl border text-left cursor-pointer transition-all col-span-full ${
                         selectedZoneId === 'customer-choice'

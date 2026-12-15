@@ -128,9 +128,11 @@ const RegistrationsCardsListBase: React.FC<RegistrationsCardsListProps> = ({
           const cleanDigits = getCleanDigits(sub.phoneNumber);
           const { cleanPrimary, hasTwoDistinctNumbers, husbandPhone, wifePhone } = getCoupleContactInfo(sub);
           const programObj = programs.find((p) => p.id === sub.programId || p.slug === sub.programId || p.date === sub.programDate);
-          const dynamicPrice = programObj?.price !== undefined ? programObj.price : 1500;
-          const displayAmount =
+          // Tier price first (multi-tier events), then the event price; unknown stays unknown.
+          const dynamicPrice: number | undefined = sub.zonePrice ?? programObj?.price;
+          const displayAmount: number | undefined =
             sub.payment?.amount !== undefined ? sub.payment.amount : isVip ? 0 : dynamicPrice;
+          const amountLabel = displayAmount !== undefined ? ` (₹${displayAmount})` : '';
 
           return (
             <div
@@ -208,7 +210,7 @@ const RegistrationsCardsListBase: React.FC<RegistrationsCardsListProps> = ({
                   ) : (
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center gap-1">
                       <CheckCircleIcon className="w-3 h-3 text-emerald-600" />
-                      <span>Paid (₹{displayAmount})</span>
+                      <span>Paid{amountLabel}</span>
                     </span>
                   )
                 ) : isLead ? (
@@ -223,7 +225,7 @@ const RegistrationsCardsListBase: React.FC<RegistrationsCardsListProps> = ({
                 ) : (
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-amber-50 border border-amber-300 text-amber-900 flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                    <span>Unpaid (₹{displayAmount})</span>
+                    <span>Unpaid{amountLabel}</span>
                   </span>
                 )}
 

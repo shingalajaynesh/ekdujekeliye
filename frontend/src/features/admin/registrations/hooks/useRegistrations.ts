@@ -189,6 +189,7 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
   const fetchSeqRef = useRef(0);
   const abortControllerRef = useRef<AbortController | null>(null);
   const [isSearching, setIsSearching] = useState(false);
+  const [listError, setListError] = useState<string | null>(null);
 
   const fetchList = useCallback(async (page = 1, options: { silent?: boolean } = {}) => {
     // If staff has no events assigned, strictly return 0 registrations
@@ -252,10 +253,12 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
       setTotalPages(res.totalPages || 1);
       setTotalSubmissions(res.totalSubmissions || res.total || 0);
       setCurrentPage(res.currentPage || page);
+      setListError(null);
     } catch (err: any) {
       if (err?.name === 'AbortError') return;
       if (currentSeq === fetchSeqRef.current) {
         console.error('Failed to load registrations:', err);
+        setListError(err?.message || 'Could not load registrations.');
       }
     } finally {
       if (currentSeq === fetchSeqRef.current) {
@@ -502,6 +505,7 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
     submissions,
     setSubmissions,
     loading,
+    listError,
     isSearching,
     showExportModal,
     setShowExportModal,

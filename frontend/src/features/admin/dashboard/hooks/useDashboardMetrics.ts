@@ -82,6 +82,7 @@ export function useDashboardMetrics({
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(() => !initialCache);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const requestSeqRef = useRef(0);
 
@@ -98,7 +99,7 @@ export function useDashboardMetrics({
     const matched = programs.find((p) => p.id === effectiveProgramId || p.slug === effectiveProgramId);
     const cap = matched?.capacity && matched.capacity > 0
       ? matched.capacity
-      : (data.selectedEvent?.capacity || data.stats.capacity || (role === 'staff' && programs.length === 0 ? 0 : 1000));
+      : (data.selectedEvent?.capacity || data.stats.capacity || 0); // 0 = unknown, shown as such
     const rawStatus = matched?.status || data.selectedEvent?.status || data.stats.status || 'upcoming';
     const isCapacityFull = cap > 0 && app >= cap;
     const isClosed = rawStatus === 'registration_closed' || Boolean(data.stats.isClosed);
@@ -239,6 +240,7 @@ export function useDashboardMetrics({
       if (data && data.stats) {
         cachedDashboardMap.set(cacheKey, data);
         applyDashboardData(data, effectiveProgramId || 'all');
+        setLoadError(null);
       }
 
       const rawFeed = Array.isArray(feedRes?.feed) ? feedRes.feed : [];
@@ -268,6 +270,7 @@ export function useDashboardMetrics({
     } catch (err: unknown) {
       if (seq === requestSeqRef.current) {
         console.error('Failed to load operational stats:', err);
+        setLoadError(err instanceof Error && err.message ? err.message : 'Could not load the latest numbers.');
       }
     } finally {
       if (seq === requestSeqRef.current) {
@@ -301,6 +304,7 @@ export function useDashboardMetrics({
   const isStaffEmpty = role === 'staff' && !loadingPrograms && programs.length === 0;
 
   return {
+    loadError,
     totalInquiries,
     approvedCount,
     pendingCount,

@@ -1018,7 +1018,8 @@ export const getAdminDashboardSummary = async (req, res) => {
       ? configuredZones.reduce((sum, z) => sum + (Number(z.capacity) || 0), 0)
       : 0;
 
-    const eventCapacity = dynamicZoneCapacitySum > 0 ? dynamicZoneCapacitySum : (selectedEventObj?.capacity || 1000);
+    // 0 = capacity unknown (all-events view or event without capacity); never an invented figure
+    const eventCapacity = dynamicZoneCapacitySum > 0 ? dynamicZoneCapacitySum : (Number(selectedEventObj?.capacity) || 0);
     const isCapacityReached = eventCapacity > 0 && s.approved >= eventCapacity;
     const isHousefull = isCapacityReached;
     const isClosed = selectedEventObj?.status === 'registration_closed';
