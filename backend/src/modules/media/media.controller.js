@@ -11,6 +11,7 @@ import { mediaVariantWorker } from '../../workers/mediaVariantWorker.js';
 import { getOct25Database } from '../../db/megaEventDb.js';
 import { env } from '../../config/env.js';
 import { ensureSharpReadableBuffer } from '../../utils/imageCodec.js';
+import { isEventAllowedForUser } from '../../middleware/auth.js';
 
 // --- High Performance In-Memory Caches for Rapid Photo Delivery ---
 // Strictly tuned for 512MB RAM environments (capping memory buffer usage to < 8MB)
@@ -717,6 +718,9 @@ export const getPrivatePaymentProof = async (req, res) => {
 
     if (!registration) {
       return res.status(404).json({ error: 'Registration not found.' });
+    }
+    if (!isEventAllowedForUser(req.user, String(registration.programId || ''))) {
+      return res.status(403).json({ error: 'Access Denied: You are not assigned to this event.', code: 'EVENT_NOT_ASSIGNED' });
     }
 
     const paymentKey = registration.payment?.proofKey || registration.payment?.r2Key;

@@ -15,17 +15,17 @@ import {
   migrateSingleToR2Handler,
   migrateBatchToR2Handler
 } from './mediaMigration.controller.js';
-import { requireAuth, optionalAuth } from '../../middleware/auth.js';
+import { requireAuth, optionalAuth, requireFeature, requireEventScope, requireAllEventsAccess } from '../../middleware/auth.js';
 
 export const mediaRouter = Router();
 
 // =========================================================
 // 1. Super Admin Media Vault & R2 Migration Endpoints
 // =========================================================
-mediaRouter.get('/vault/overview', requireAuth, getMediaVaultOverviewHandler);
-mediaRouter.get('/vault/photos', requireAuth, queryCouplePhotosHandler);
-mediaRouter.post('/vault/migrate-one/:inquiryId', requireAuth, migrateSingleToR2Handler);
-mediaRouter.post('/vault/migrate-batch', requireAuth, migrateBatchToR2Handler);
+mediaRouter.get('/vault/overview', requireFeature('storage'), requireAllEventsAccess, getMediaVaultOverviewHandler);
+mediaRouter.get('/vault/photos', requireFeature('storage'), requireEventScope, queryCouplePhotosHandler);
+mediaRouter.post('/vault/migrate-one/:inquiryId', requireFeature('storage'), requireAllEventsAccess, migrateSingleToR2Handler);
+mediaRouter.post('/vault/migrate-batch', requireFeature('storage'), requireAllEventsAccess, migrateBatchToR2Handler);
 
 // =========================================================
 // 2. Hardened direct browser upload pipeline

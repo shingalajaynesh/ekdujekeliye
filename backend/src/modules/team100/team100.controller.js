@@ -5,6 +5,14 @@ import { PromoCode } from '../../models/PromoCode.js';
 import { FreeSeatLink } from '../../models/FreeSeatLink.js';
 import { promoService } from '../payments/promo.service.js';
 import { resolveModelsForEvent, getOct25Database } from '../../db/megaEventDb.js';
+import { isEventAllowedForUser } from '../../middleware/auth.js';
+
+/** Replies 403 and returns true when the admin is not assigned to this event. */
+function denyMemberEvent(req, res, eventId) {
+  if (isEventAllowedForUser(req.user, String(eventId || ''))) return false;
+  res.status(403).json({ error: 'Access Denied: You are not assigned to this event.', code: 'EVENT_NOT_ASSIGNED' });
+  return true;
+}
 
 /**
  * Helper to auto-generate tier promo codes for a Team 100 Ambassador.
@@ -320,8 +328,16 @@ export const getTeam100Members = async (req, res) => {
   try {
     const isSuperAdmin = req.user?.role === 'SUPER_ADMIN';
     const { programId } = req.query;
-    const query = programId && programId !== 'all' ? { programId } : {};
-    const cacheKey = `${isSuperAdmin ? 'sa' : 'st'}_${programId || 'all'}`;
+    if (programId && programId !== 'all' && denyMemberEvent(req, res, programId)) return;
+    let query = programId && programId !== 'all' ? { programId } : {};
+    let scopeKey = programId || 'all';
+    if ((!programId || programId === 'all') && !isEventAllowedForUser(req.user, '__every_event__')) {
+      // "All events" for an admin limited to some events = their events only (own cache slot).
+      const assigned = (Array.isArray(req.user?.assignedEvents) ? req.user.assignedEvents : []).filter((e) => e && e !== 'all').sort();
+      query = { programId: { $in: assigned } };
+      scopeKey = `only:${assigned.join(',')}`;
+    }
+    const cacheKey = `${isSuperAdmin ? 'sa' : 'st'}_${scopeKey}`;
     const now = Date.now();
 
     const cached = team100AdminCache.get(cacheKey);
@@ -477,6 +493,7 @@ export const getTeam100MemberRegistrations = async (req, res) => {
     if (!member) {
       return res.status(404).json({ error: 'Team 100 Ambassador not found.' });
     }
+    if (denyMemberEvent(req, res, member.programId)) return;
 
     const { Registration: TargetReg } = resolveModelsForEvent(member.programId);
     const codeList = (member.promoCodes || []).map(p => p.code).filter(Boolean);
@@ -599,6 +616,7 @@ export const createTeam100Member = async (req, res) => {
     if (!programId) {
       return res.status(400).json({ error: 'Event program slot is required.' });
     }
+    if (denyMemberEvent(req, res, programId)) return;
 
     // Resolve event details & zones
     const { Event: TargetEvent } = resolveModelsForEvent(programId);
@@ -671,6 +689,7 @@ export const updateTeam100Member = async (req, res) => {
     if (!member) {
       return res.status(404).json({ error: 'Team 100 member not found.' });
     }
+    if (denyMemberEvent(req, res, member.programId)) return;
 
     if (name !== undefined) member.name = name.trim();
     if (phone !== undefined) {
@@ -741,6 +760,7 @@ export const deleteTeam100Member = async (req, res) => {
     if (!member) {
       return res.status(404).json({ error: 'Team 100 member not found.' });
     }
+    if (denyMemberEvent(req, res, member.programId)) return;
 
     // Deactivate promo codes
     const codeList = (member.promoCodes || []).map(p => p.code).filter(Boolean);

@@ -3,6 +3,7 @@ import { Registration } from '../../models/Registration.js';
 import { MediaArchive } from '../../models/MediaArchive.js';
 import { Event } from '../../models/Event.js';
 import { env } from '../../config/env.js';
+import { isEventAllowedForUser } from '../../middleware/auth.js';
 import { getOptimizedPhotoUrl } from '../../utils/mediaPresets.js';
 import { v2 as cloudinary } from 'cloudinary';
 
@@ -466,11 +467,9 @@ export class MediaService {
     }
 
     // Enforce Event Authorization for Normal Admin
-    if (user.role !== 'SUPER_ADMIN') {
-      const assigned = user.assignedEventIds || [];
-      if (assigned.length > 0 && !assigned.includes(registration.programId)) {
-        throw { status: 403, message: 'You are not authorized to view media for this event.' };
-      }
+    // (Previously read user.assignedEventIds, a field signed-in users never carry, so it never ran.)
+    if (!isEventAllowedForUser(user, String(registration.programId || ''))) {
+      throw { status: 403, message: 'You are not authorized to view media for this event.' };
     }
 
     // Find verified MediaArchive record

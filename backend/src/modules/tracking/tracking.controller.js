@@ -5,6 +5,14 @@ import { Team100Member } from '../../models/Team100Member.js';
 import { FreeSeatLink } from '../../models/FreeSeatLink.js';
 import { eventService } from '../events/event.service.js';
 import { resolveModelsForEvent, getOct25Database } from '../../db/megaEventDb.js';
+import { isEventAllowedForUser } from '../../middleware/auth.js';
+
+/** Replies 403 and returns true when the admin is not assigned to this link's event. */
+function denyLinkEvent(req, res, eventId) {
+  if (isEventAllowedForUser(req.user, String(eventId || ''))) return false;
+  res.status(403).json({ success: false, error: 'Access Denied: You are not assigned to this event.', code: 'EVENT_NOT_ASSIGNED' });
+  return true;
+}
 
 export const TRACKING_ALIASES = {
   'GJ05': 'YARITU',
@@ -68,8 +76,14 @@ export async function getAdminTrackingLinks(req, res) {
     const MEGA_IDS = ['prog-25oct-mega-seminar-2026', 'couple-seminar-25-october-2026', '25-10-2026', '2026-10-25'];
     const isMega = programId && (MEGA_IDS.includes(programId) || programId.includes('25oct') || programId.includes('25-10') || programId.includes('mega'));
 
+    if (programId && programId !== 'all' && denyLinkEvent(req, res, programId)) return;
+
     let query = {};
-    if (programId && programId !== 'all') {
+    if ((!programId || programId === 'all') && !isEventAllowedForUser(req.user, '__every_event__')) {
+      // "All events" for an admin limited to some events = their events only.
+      const assigned = (Array.isArray(req.user?.assignedEvents) ? req.user.assignedEvents : []).filter((e) => e && e !== 'all');
+      query = { programId: { $in: assigned } };
+    } else if (programId && programId !== 'all') {
       if (isMega) {
         query = { programId: { $in: [...MEGA_IDS, programId] } };
       } else {
@@ -236,6 +250,7 @@ export async function createTrackingLink(req, res) {
     const programId = (MEGA_IDS.includes(rawProgramId) || rawProgramId.includes('25oct') || rawProgramId.includes('25-10'))
       ? 'prog-25oct-mega-seminar-2026'
       : rawProgramId;
+    if (denyLinkEvent(req, res, rawProgramId) || denyLinkEvent(req, res, programId)) return;
 
     if (!name || !name.trim()) {
       return res.status(400).json({ success: false, error: 'Partner / Campaign Name is required' });
@@ -332,6 +347,7 @@ export async function updateTrackingLink(req, res) {
     if (!link) {
       return res.status(404).json({ success: false, error: 'Tracking link not found' });
     }
+    if (denyLinkEvent(req, res, link.programId)) return;
 
     if (name) link.name = name.trim();
     if (phone !== undefined) link.phone = phone.trim();
@@ -389,6 +405,17 @@ export async function updateTrackingLink(req, res) {
 export async function deleteTrackingLink(req, res) {
   try {
     const { id } = req.params;
+    // Check the link's event before anything is deleted.
+    let target = await TrackingLink.findById(id).select('programId').lean();
+    if (!target) {
+      try {
+        const octDb = getOct25Database();
+        const OctTrackingLink = octDb.connection.models.TrackingLink || octDb.connection.model('TrackingLink', TrackingLink.schema, 'tracking_links');
+        target = await OctTrackingLink.findById(id).select('programId').lean();
+      } catch (e) {}
+    }
+    if (target && denyLinkEvent(req, res, target.programId)) return;
+
     let deleted = await TrackingLink.findByIdAndDelete(id);
 
     try {
@@ -437,6 +464,7 @@ export async function getTrackingLinkRegistrations(req, res) {
     if (!link) {
       return res.status(404).json({ success: false, error: 'Tracking link not found' });
     }
+    if (denyLinkEvent(req, res, link.programId)) return;
 
     const { Registration: TargetReg } = resolveModelsForEvent(link.programId);
     const codeAliases = getCodeAliases(link.code);
