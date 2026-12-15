@@ -15,6 +15,7 @@ import { AuditLog } from '../../models/AuditLog.js';
 import { clearFinanceCache } from '../finance/finance.service.js';
 import { OFFICIAL_HELPLINE, normalizePublicHelpline } from '../../config/helpline.js';
 import { clearTeam100Cache } from '../team100/team100.controller.js';
+import { getRegistrationFunnel } from '../registrations/registrationFunnel.service.js';
 
 // Cached monitoring stats
 let dbStatsCache = null;
@@ -959,6 +960,17 @@ export const getAdminDashboardSummary = async (req, res) => {
       activeEvents = eventsList;
     }
 
+    // Registration Desk funnel (status × source × tier) on the same filter as the cards above
+    const funnelModels = isMega
+      ? [resolveModelsForEvent(selectedEventObj || eventId).Registration]
+      : (eventId && eventId !== 'all')
+        ? [Registration]
+        : [
+            ...((userRole !== 'STAFF' || hasStaffPrimaryEvent) ? [Registration] : []),
+            ...((userRole !== 'STAFF' || hasStaffMegaEvent) ? [getOct25Database().Registration] : [])
+          ];
+    const funnel = await getRegistrationFunnel({ models: funnelModels, matchFilter, event: selectedEventObj });
+
     recentSubmissions = (recentSubmissions || []).map((sub) => {
       if (!sub) return sub;
       const isPaid = sub.payment?.status === 'captured' || sub.status === 'approved' || Boolean(sub.isVip);
@@ -1288,6 +1300,7 @@ export const getAdminDashboardSummary = async (req, res) => {
         status: eventStatus,
         attendanceRate: s.approved > 0 ? parseFloat(((s.present / s.approved) * 100).toFixed(1)) : 0
       },
+      funnel,
       selectedEvent: selectedEventObj ? {
         id: selectedEventObj.id,
         name: selectedEventObj.name,

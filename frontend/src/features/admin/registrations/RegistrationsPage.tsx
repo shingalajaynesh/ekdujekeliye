@@ -19,6 +19,8 @@ import { RegistrationsPagination } from './components/RegistrationsPagination';
 import { PhotoLightboxModal } from './components/PhotoLightboxModal';
 import { ArchivedDriveModal } from './components/ArchivedDriveModal';
 import { RegistrationsOverviewRibbon } from './components/RegistrationsOverviewRibbon';
+import { RegistrationFunnelPanel } from './components/RegistrationFunnelPanel';
+import type { RegistrationFunnel } from '../../../services/admin/dashboardApi';
 import { PhotoLinksModal } from './components/PhotoLinksModal';
 import { dashboardApi } from '../../../services/admin/dashboardApi';
 import { useAdmin } from '../context/AdminContext';
@@ -212,6 +214,7 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
     vipTotal: 0
   });
 
+  const [funnel, setFunnel] = React.useState<RegistrationFunnel | null>(null);
   const overviewSeqRef = React.useRef(0);
 
   const fetchOverviewStats = React.useCallback(async () => {
@@ -227,6 +230,7 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
         endDate: endDateFilter
       });
       if (seq !== overviewSeqRef.current) return;
+      setFunnel(data?.funnel || null);
       if (data?.stats) {
         setOverviewStats({
           total: data.stats.total || 0,
@@ -302,6 +306,8 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
               setAttendanceFilter(filters.attendance);
             }}
           />
+
+          {!isStaff && <RegistrationFunnelPanel funnel={funnel} />}
 
           {/* Filter & Search Bar with Direct Export Actions */}
           <RegistrationsFilterBar

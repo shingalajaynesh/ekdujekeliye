@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { dashboardApi, DashboardSummary, TierStat } from '../../../../services/admin/dashboardApi';
+import { dashboardApi, DashboardSummary, RegistrationFunnel, TierStat } from '../../../../services/admin/dashboardApi';
 import { apiClient, clearApiClientCache } from '../../../../services/apiClient';
 import { Program } from '../../../../types';
 import { formatToDDMMYYYY } from '../../../../utils/dateFormat';
@@ -69,6 +69,7 @@ export function useDashboardMetrics({
   const [selectedEvent, setSelectedEvent] = useState<DashboardSummary['selectedEvent'] | null>(() => initialCache?.selectedEvent || null);
   const [activeEvents, setActiveEvents] = useState<DashboardSummary['activeEvents']>(() => initialCache?.activeEvents || []);
   const [tierStats, setTierStats] = useState<TierStat[]>(() => initialCache?.stats?.tierStats || []);
+  const [funnel, setFunnel] = useState<RegistrationFunnel | null>(() => initialCache?.funnel || null);
   const [timeline, setTimeline] = useState<Array<{ date: string; total: number; approved: number }>>(() => initialCache?.stats?.timeline || []);
   const [cityStats, setCityStats] = useState<Array<{ city: string; count: number; percentage: number }>>(() => initialCache?.stats?.cityStats || []);
   const [recentSubmissions, setRecentSubmissions] = useState<DashboardSummary['recentSubmissions']>(() => initialCache?.recentSubmissions || []);
@@ -123,6 +124,7 @@ export function useDashboardMetrics({
     setIsHousefull(isCapacityFull);
     setEventStatus(effectiveStatus);
     setTierStats(data.stats.tierStats || []);
+    setFunnel(data.funnel || null);
     setTimeline(data.stats.timeline || []);
     setCityStats(data.stats.cityStats || []);
     setRecentSubmissions(data.recentSubmissions || []);
@@ -171,6 +173,7 @@ export function useDashboardMetrics({
       setSelectedEvent(null);
       setActiveEvents([]);
       setTierStats([]);
+      setFunnel(null);
       setTimeline([]);
       setCityStats([]);
       setRecentSubmissions([]);
@@ -317,6 +320,7 @@ export function useDashboardMetrics({
     activeEvents,
     isStaffEmpty,
     tierStats,
+    funnel,
     timeline,
     cityStats,
     recentSubmissions,
