@@ -1,38 +1,37 @@
-import fs from 'fs';
-import path from 'path';
 import { financeService } from './finance.service.js';
 import { Event } from '../../models/Event.js';
 import { recordAuditLog } from '../../services/auditLog.service.js';
+import { buildFinanceAuditPdf } from './financeAuditPdf.service.js';
 
-export const getFinancialSummary = async (req, res) => {
+/**
+ * Event scope for finance reads. EVENT_ADMIN accounts are held to their assigned events;
+ * returns { targetId, allowed } or { denied: true }.
+ */
+async function resolveFinanceScope(req) {
   const { eventId, programId } = req.query;
   const targetId = eventId || programId;
-
-  try {
-    // If user is Event Admin, enforce event boundary containment
-    if (req.user && req.user.role === 'EVENT_ADMIN') {
-      const assigned = req.user.assignedEvents;
-      if (Array.isArray(assigned) && assigned.length > 0 && !assigned.includes('all')) {
-        if (targetId && targetId !== 'all') {
-          const isDirectlyAssigned = assigned.includes(targetId) || assigned.some(a => String(a).toLowerCase() === String(targetId).toLowerCase());
-          if (!isDirectlyAssigned) {
-            const ev = await Event.findOne({ $or: [{ id: targetId }, { slug: targetId }] }).lean();
-            const isMatch = ev && (assigned.includes(ev.id) || assigned.includes(ev.slug));
-            if (!isMatch) {
-              return res.status(403).json({ error: 'Access Denied: You are not assigned to this event.' });
-            }
-          }
+  if (req.user && req.user.role === 'EVENT_ADMIN') {
+    const assigned = req.user.assignedEvents;
+    if (Array.isArray(assigned) && assigned.length > 0 && !assigned.includes('all')) {
+      if (targetId && targetId !== 'all') {
+        const isDirectlyAssigned = assigned.includes(targetId) || assigned.some(a => String(a).toLowerCase() === String(targetId).toLowerCase());
+        if (!isDirectlyAssigned) {
+          const ev = await Event.findOne({ $or: [{ id: targetId }, { slug: targetId }] }).lean();
+          const isMatch = ev && (assigned.includes(ev.id) || assigned.includes(ev.slug));
+          if (!isMatch) return { denied: true };
         }
-        const summary = await financeService.getFinancialOverview(targetId, assigned);
-        return res.json({
-          success: true,
-          summary,
-          ...summary
-        });
       }
+      return { targetId, allowed: assigned };
     }
+  }
+  return { targetId, allowed: null };
+}
 
-    const summary = await financeService.getFinancialOverview(targetId);
+export const getFinancialSummary = async (req, res) => {
+  try {
+    const scope = await resolveFinanceScope(req);
+    if (scope.denied) return res.status(403).json({ error: 'Access Denied: You are not assigned to this event.' });
+    const summary = await financeService.getFinancialOverview(scope.targetId, scope.allowed);
     res.json({
       success: true,
       summary,
@@ -43,42 +42,47 @@ export const getFinancialSummary = async (req, res) => {
   }
 };
 
+/** Audit PDF built live from the ledger for the selected event (or all events in the caller's scope). */
 export const downloadAuditPdf = async (req, res) => {
   const isDirectOnly = req.query.type === 'direct' || req.query.scope === 'direct' || req.path.includes('direct');
+  try {
+    const scope = await resolveFinanceScope(req);
+    if (scope.denied) return res.status(403).json({ error: 'Access Denied: You are not assigned to this event.' });
 
-  const candidatePaths = isDirectOnly ? [
-    'C:/Users/jayne/Downloads/EkDujeKeLiye_Direct_Banks_And_PhonePe_Audit_Report.pdf',
-    'C:/Users/jayne/Downloads/EkDujeKeLiye_Oct25_Direct_Collection_Audit_Report.pdf',
-    'C:/Users/jayne/.gemini/antigravity-ide/brain/e850c742-ab64-4c83-be6b-8fe7b85fd32e/EkDujeKeLiye_Direct_Banks_And_PhonePe_Audit_Report.pdf'
-  ] : [
-    'C:/Users/jayne/Downloads/EkDujeKeLiye_Oct25_Financial_Audit_Report.pdf',
-    'C:/Users/jayne/.gemini/antigravity-ide/brain/e850c742-ab64-4c83-be6b-8fe7b85fd32e/EkDujeKeLiye_Oct25_Financial_Audit_Report.pdf',
-    'C:/Users/jayne/.gemini/antigravity-ide/brain/58d4ac0c-fe72-4e1b-8520-71be6430cf86/EkDujeKeLiye_Oct25_Financial_Audit_Report.pdf'
-  ];
+    const summary = await financeService.getFinancialOverview(scope.targetId, scope.allowed);
+    const isSingle = scope.targetId && scope.targetId !== 'all';
+    const ev = isSingle ? (summary.eventBreakdown || []).find((e) => e.eventId === scope.targetId) : null;
+    const scopeLabel = ev
+      ? [ev.name, ev.date, ev.city].filter(Boolean).join(' · ')
+      : (isSingle ? String(scope.targetId) : 'All events in your access');
 
-  const fileName = isDirectOnly 
-    ? 'EkDujeKeLiye_Direct_Banks_And_PhonePe_Audit_Report.pdf'
-    : 'EkDujeKeLiye_Oct25_Financial_Audit_Report.pdf';
+    const pdf = await buildFinanceAuditPdf(summary, {
+      directOnly: isDirectOnly,
+      scopeLabel,
+      generatedBy: req.user?.name || req.user?.phone || req.user?.role || ''
+    });
 
-  for (const p of candidatePaths) {
-    if (fs.existsSync(p)) {
-      void recordAuditLog({
-        req,
-        res,
-        category: 'EXPORT',
-        action: 'EXPORT_FINANCE_AUDIT_PDF',
-        entityType: 'FinanceReport',
-        entityId: fileName,
-        summary: `Downloaded financial audit PDF (${fileName})`,
-        metadata: { format: 'PDF', filename: fileName, isDirectOnly }
-      });
-      res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
-      return fs.createReadStream(p).pipe(res);
-    }
+    const day = new Date().toISOString().slice(0, 10);
+    const safeScope = String(isSingle ? scope.targetId : 'all-events').replace(/[^a-z0-9_-]/gi, '');
+    const fileName = `EkDujeKeLiye_Finance_Audit_${safeScope}${isDirectOnly ? '_Direct' : ''}_${day}.pdf`;
+
+    void recordAuditLog({
+      req,
+      res,
+      category: 'EXPORT',
+      action: 'EXPORT_FINANCE_AUDIT_PDF',
+      entityType: 'FinanceReport',
+      entityId: fileName,
+      summary: `Downloaded financial audit PDF (${fileName})`,
+      metadata: { format: 'PDF', filename: fileName, isDirectOnly, eventId: scope.targetId || 'all' }
+    });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.send(pdf);
+  } catch (err) {
+    console.error('[finance] audit PDF failed:', err?.message);
+    return res.status(500).json({ error: 'Could not build the audit PDF.' });
   }
-
-  return res.status(404).json({ error: 'Audit PDF not found. Please compile the audit report first.' });
 };
-
-

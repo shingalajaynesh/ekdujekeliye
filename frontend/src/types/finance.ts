@@ -26,6 +26,7 @@ export interface UnmatchedCreditItem {
 }
 
 export interface VerifiedTransactionItem {
+  eventId?: string;
   inquiryId: string;
   customerToken?: string;
   coupleName: string;

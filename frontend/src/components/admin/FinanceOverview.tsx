@@ -6,6 +6,7 @@ import { apiClient } from '../../services/apiClient';
 import { DollarSignIcon, DownloadIcon, RefreshCwIcon } from '../Icons';
 import { FinanceOverviewData, VerifiedTransactionItem, PendingTransactionItem, UnmatchedCreditItem } from '../../types/finance';
 import toast from 'react-hot-toast';
+import { formatToDDMMYYYY } from '../../utils/dateFormat';
 
 // Inline Icons for rich self-contained UI
 const SearchIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
@@ -74,7 +75,7 @@ export const FinanceOverview = ({
       const refunds = raw.totalRefunds ?? 0;
       const net = raw.netRevenue ?? (gross - refunds);
       const couples = raw.approvedCouples ?? raw.totalTransactions ?? 0;
-      const avg = couples > 0 ? Math.round(gross / couples) : 1500;
+      const avg = couples > 0 ? Math.round(gross / couples) : 0;
       const pendingVal = raw.pendingExpectedValue ?? raw.pendingAmount ?? 0;
       const pendingCouples = raw.pendingCouples ?? raw.pendingTransactionsCount ?? 0;
 
@@ -123,6 +124,11 @@ export const FinanceOverview = ({
 
   const [downloadingDirectPdf, setDownloadingDirectPdf] = useState(false);
 
+  // Audit PDFs are built live for the event picked in the top bar (or all events in your access).
+  const scopeQuery = selectedProgramId && selectedProgramId !== 'all' ? `&programId=${encodeURIComponent(selectedProgramId)}` : '';
+  const fileNameFrom = (res: Response, fallback: string) =>
+    res.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] || fallback;
+
   const handleDownloadOfficialAuditPdf = async () => {
     try {
       setDownloadingPdf(true);
@@ -139,21 +145,21 @@ export const FinanceOverview = ({
         sessionStorage.getItem('edkl_staff_token') ||
         ''
       ) : '');
-      const url = `${API_BASE_URL}/api/finance/audit-pdf${token ? `?auth_token=${encodeURIComponent(token)}` : ''}`;
+      const url = `${API_BASE_URL}/api/finance/audit-pdf?type=full${scopeQuery}${token ? `&auth_token=${encodeURIComponent(token)}` : ''}`;
       const res = await fetch(url, {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
-      if (!res.ok) throw new Error('Official Audit PDF is not available. Please verify server scripts.');
+      if (!res.ok) throw new Error(res.status === 403 ? 'You do not have access to this event.' : 'Could not build the audit PDF. Please try again.');
       const blob = await res.blob();
       const blobUrl = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = blobUrl;
-      a.download = 'EkDujeKeLiye_Oct25_Financial_Audit_Report.pdf';
+      a.download = fileNameFrom(res, 'EkDujeKeLiye_Finance_Audit.pdf');
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       window.URL.revokeObjectURL(blobUrl);
-      toast.success('Official Financial Audit Report PDF downloaded successfully!');
+      toast.success('Audit PDF downloaded.');
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Error downloading audit PDF.');
     } finally {
@@ -177,21 +183,21 @@ export const FinanceOverview = ({
         sessionStorage.getItem('edkl_staff_token') ||
         ''
       ) : '');
-      const url = `${API_BASE_URL}/api/finance/audit-pdf?type=direct${token ? `&auth_token=${encodeURIComponent(token)}` : ''}`;
+      const url = `${API_BASE_URL}/api/finance/audit-pdf?type=direct${scopeQuery}${token ? `&auth_token=${encodeURIComponent(token)}` : ''}`;
       const res = await fetch(url, {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
-      if (!res.ok) throw new Error('Direct Collections Audit PDF is not available. Please verify server scripts.');
+      if (!res.ok) throw new Error(res.status === 403 ? 'You do not have access to this event.' : 'Could not build the direct audit PDF. Please try again.');
       const blob = await res.blob();
       const blobUrl = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = blobUrl;
-      a.download = 'EkDujeKeLiye_Direct_Banks_And_PhonePe_Audit_Report.pdf';
+      a.download = fileNameFrom(res, 'EkDujeKeLiye_Finance_Audit_Direct.pdf');
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       window.URL.revokeObjectURL(blobUrl);
-      toast.success('Direct Collections Audit PDF (Excl. Razorpay) downloaded successfully!');
+      toast.success('Direct collections PDF downloaded.');
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Error downloading direct audit PDF.');
     } finally {
@@ -653,7 +659,7 @@ export const FinanceOverview = ({
                                 {cleanPhone && (
                                   <>
                                     <a
-                                      href={`https://wa.me/91${cleanPhone}?text=${encodeURIComponent(`Namaste ${item.coupleName}, regards from Ek Duje Ke Liye! Your pass ${item.inquiryId} for the seminar on 25-Oct-2026 is confirmed.`)}`}
+                                      href={`https://wa.me/91${cleanPhone}?text=${encodeURIComponent(`Namaste ${item.coupleName}, regards from Ek Duje Ke Liye! Your pass ${item.inquiryId} for ${(() => { const ev = data.eventBreakdown?.find((e) => e.eventId === item.eventId); return ev ? `${ev.name}${ev.date ? ` on ${formatToDDMMYYYY(ev.date)}` : ''}` : 'the seminar'; })()} is confirmed.`)}`}
                                       target="_blank"
                                       rel="noopener noreferrer"
                                       className="p-1 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-800 transition-colors"

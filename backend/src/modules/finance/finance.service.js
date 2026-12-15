@@ -1,11 +1,14 @@
 import fs from 'fs';
 import path from 'path';
-import mongoose from 'mongoose';
 import { Payment } from '../../models/Payment.js';
 import { Registration } from '../../models/Registration.js';
 import { Event } from '../../models/Event.js';
 import { Team100Member } from '../../models/Team100Member.js';
 import { resolveModelsForEvent } from '../../db/megaEventDb.js';
+
+// The 25 Oct mega event lives in its own database; these are its id, slug and date aliases.
+const OCT25_EVENT_ID = 'prog-25oct-mega-seminar-2026';
+const OCT25_EVENT_IDS = [OCT25_EVENT_ID, 'couple-seminar-25-october-2026', '2026-10-25'];
 
 const financeCache = new Map();
 const FINANCE_CACHE_TTL = 15 * 1000; // 15s TTL
@@ -22,7 +25,8 @@ export class FinanceService {
    * 1. Three-way settlement verification (Gateway callback / Bank Statement / Ledger).
    * 2. Strict UTR idempotency (each settlement credit is assigned to at most one couple).
    * 3. Non-speculative accounting: No fuzzy guesswork.
-   * 4. Multi-tier pricing: Accurately reflects Heartbeat, Warm Hug, Pure Love, Beloved, Forever Love.
+   * 4. Multi-tier pricing: each couple is valued at their own tier price (zonePrice), then the event price.
+   * 5. Every event in scope is counted from its own database; totals are kept per event.
    */
   async getFinancialOverview(eventId = null, allowedEventIds = null) {
     const cacheKey = `${eventId || 'all'}_${(allowedEventIds || []).join(',')}`;
@@ -34,8 +38,8 @@ export class FinanceService {
 
     const isSingleEvent = eventId && eventId !== 'all';
     const isOct25 = isSingleEvent
-      ? (eventId === 'prog-25oct-mega-seminar-2026' || eventId === 'couple-seminar-25-october-2026' || eventId === '2026-10-25')
-      : (!allowedEventIds || allowedEventIds.includes('all') || allowedEventIds.some(id => id === 'prog-25oct-mega-seminar-2026' || id === 'couple-seminar-25-october-2026' || id === '2026-10-25'));
+      ? OCT25_EVENT_IDS.includes(eventId)
+      : (!allowedEventIds || allowedEventIds.includes('all') || allowedEventIds.some(id => OCT25_EVENT_IDS.includes(id)));
 
     // 1. Fetch active programs or specific program
     let targetEventIds = [];
@@ -46,7 +50,7 @@ export class FinanceService {
       targetEventIds = [eventId];
       const ev = await Event.findOne({ id: eventId }).lean();
       if (ev) {
-        eventPriceMap[ev.id] = Number(ev.price) || 1500;
+        eventPriceMap[ev.id] = Number(ev.price) || 0;
         eventDetailsMap[ev.id] = ev;
       }
     } else {
@@ -63,7 +67,7 @@ export class FinanceService {
 
       targetEventIds = activeEvents.map(e => e.id);
       activeEvents.forEach(e => {
-        eventPriceMap[e.id] = Number(e.price) || 1500;
+        eventPriceMap[e.id] = Number(e.price) || 0;
         eventDetailsMap[e.id] = e;
       });
     }
@@ -111,6 +115,12 @@ export class FinanceService {
     let totalPendingAmount = 0;
     let totalRejectedCount = 0;
     let totalRejectedAmount = 0;
+    let totalInquiryCount = 0;
+    const perEvent = new Map(); // eventId -> { paid, gross, pending, pendingAmount }
+    const eventTotals = (eId) => {
+      if (!perEvent.has(eId)) perEvent.set(eId, { paid: 0, gross: 0, pending: 0, pendingAmount: 0 });
+      return perEvent.get(eId);
+    };
     const usedUtrs = new Set();
     const verifiedTransactions = [];
     const pendingTransactions = [];
@@ -125,34 +135,40 @@ export class FinanceService {
     });
 
     // If Oct 25 is requested or part of active overview
+    // Each source = one database slice: the Oct-25 mega DB, and the primary DB per other event in scope.
+    const sources = [];
     if (isOct25) {
-      let octConn = mongoose.connection.useDb('ekdujekeliye_oct25');
-      let subCount = 0;
-      try {
-        subCount = await octConn.collection('submission').countDocuments({});
-      } catch { subCount = 0; }
-
-      let submissions = [];
-      let payments = [];
-
-      if (subCount > 0) {
-        submissions = await octConn.collection('submission').find({ isDeleted: { $ne: true } }).sort({ createdAt: -1 }).toArray();
-        payments = await octConn.collection('payments').find({}).toArray();
-      } else {
-        const models = resolveModelsForEvent('prog-25oct-mega-seminar-2026');
-        submissions = await models.Registration.find({ isDeleted: { $ne: true } }).sort({ createdAt: -1 }).lean();
-        payments = await models.Payment.find({}).lean();
+      const models = resolveModelsForEvent(OCT25_EVENT_ID);
+      sources.push({
+        eventId: OCT25_EVENT_ID,
+        submissions: await models.Registration.find({ isDeleted: { $ne: true } }).sort({ createdAt: -1 }).lean(),
+        payments: await models.Payment.find({}).lean()
+      });
+    }
+    const primaryEventIds = targetEventIds.filter((id) => !OCT25_EVENT_IDS.includes(id));
+    if (primaryEventIds.length > 0) {
+      const primarySubs = await Registration.find({ programId: { $in: primaryEventIds }, isDeleted: { $ne: true } }).sort({ createdAt: -1 }).lean();
+      const primaryPays = primarySubs.length > 0
+        ? await Payment.find({ inquiryId: { $in: primarySubs.map((s) => s.inquiryId).filter(Boolean) } }).lean()
+        : [];
+      for (const id of primaryEventIds) {
+        sources.push({ eventId: id, submissions: primarySubs.filter((s) => s.programId === id), payments: primaryPays });
       }
+    }
 
+    for (const source of sources) {
       const paymentMap = new Map();
-      payments.forEach(p => { if (p.inquiryId) paymentMap.set(p.inquiryId, p); });
+      source.payments.forEach(p => { if (p.inquiryId) paymentMap.set(p.inquiryId, p); });
+      const evTotals = eventTotals(source.eventId);
 
-      for (const sub of submissions) {
+      for (const sub of source.submissions) {
         const pLedger = paymentMap.get(sub.inquiryId);
         const pSub = sub.payment || {};
         const status = sub.status || 'pending';
+        // Leads that never reached checkout are not money owed or lost.
+        if (status === 'inquiry') { totalInquiryCount += 1; continue; }
         const tierName = sub.zoneName || 'Standard';
-        const tierPrice = Number(sub.zonePrice || pSub.amount || 1500);
+        const tierPrice = Number(sub.zonePrice || pSub.amount || eventPriceMap[source.eventId] || 0);
 
         if (!tierSummary[tierName]) {
           tierSummary[tierName] = {
@@ -208,13 +224,17 @@ export class FinanceService {
           resolvedMethod = 'manual_other';
         }
 
-        const effectiveAmount = status === 'approved' ? Number(pSub.amount || pLedger?.amount || tierPrice) : tierPrice;
+        // A recorded amount wins, including 0 for free/VIP seats; tier price only when nothing was recorded.
+        const recordedAmount = [pSub.amount, pLedger?.amount].find((v) => v !== undefined && v !== null && v !== '');
+        const effectiveAmount = status === 'approved' && recordedAmount !== undefined ? Number(recordedAmount) || 0 : tierPrice;
         const coupleName = `${sub.husbandName || sub.partner1?.name || ''} & ${sub.wifeName || sub.partner2?.name || ''} ${sub.surname || ''}`.trim() || 'N/A';
         const phone = sub.phoneNumber || sub.husband?.phone || sub.wife?.phone || sub.contact?.phone || '';
 
         if (status === 'approved') {
           totalApprovedCount += 1;
           totalApprovedAmount += effectiveAmount;
+          evTotals.paid += 1;
+          evTotals.gross += effectiveAmount;
           tierSummary[tierName].approvedCount += 1;
           tierSummary[tierName].approvedAmount += effectiveAmount;
           methodSummary[resolvedMethod].count += 1;
@@ -226,6 +246,7 @@ export class FinanceService {
           }
 
           verifiedTransactions.push({
+            eventId: source.eventId,
             inquiryId: sub.inquiryId,
             customerToken: sub.customerToken,
             coupleName,
@@ -244,10 +265,13 @@ export class FinanceService {
         } else if (status === 'pending') {
           totalPendingCount += 1;
           totalPendingAmount += tierPrice;
+          evTotals.pending += 1;
+          evTotals.pendingAmount += tierPrice;
           tierSummary[tierName].pendingCount += 1;
           tierSummary[tierName].pendingAmount += tierPrice;
 
           pendingTransactions.push({
+            eventId: source.eventId,
             inquiryId: sub.inquiryId,
             customerToken: sub.customerToken,
             coupleName,
@@ -266,6 +290,7 @@ export class FinanceService {
           tierSummary[tierName].rejectedAmount = (tierSummary[tierName].rejectedAmount || 0) + tierPrice;
 
           rejectedTransactions.push({
+            eventId: source.eventId,
             inquiryId: sub.inquiryId,
             coupleName,
             phone,
@@ -334,27 +359,41 @@ export class FinanceService {
       }
     }
 
-    const avgTicket = totalApprovedCount > 0 ? Math.round(totalApprovedAmount / totalApprovedCount) : 1500;
+    const avgTicket = totalApprovedCount > 0 ? Math.round(totalApprovedAmount / totalApprovedCount) : 0;
+    // Newest first across events, so the ledger tables read the same in single- and all-event views.
+    const byNewest = (key) => (a, b) => new Date(b[key] || 0) - new Date(a[key] || 0);
+    verifiedTransactions.sort(byNewest('paidAt'));
+    pendingTransactions.sort(byNewest('createdAt'));
+    rejectedTransactions.sort(byNewest('createdAt'));
 
     // Build event breakdown
-    const eventBreakdown = targetEventIds.map(eId => {
+    // Each event row carries its own totals (previously every row repeated the grand total).
+    const breakdownIds = [...new Set([...targetEventIds, ...perEvent.keys()])];
+    const missingDetails = breakdownIds.filter((id) => !eventDetailsMap[id]);
+    if (missingDetails.length > 0) {
+      const extra = await Event.find({ id: { $in: missingDetails } }).lean().catch(() => []);
+      extra.forEach((e) => { eventDetailsMap[e.id] = e; });
+    }
+    const eventBreakdown = breakdownIds.map(eId => {
       const ev = eventDetailsMap[eId];
-      const price = eventPriceMap[eId] || 1500;
+      const t = perEvent.get(eId) || { paid: 0, gross: 0, pending: 0, pendingAmount: 0 };
       return {
         eventId: eId,
-        name: ev?.name || (eId === 'prog-25oct-mega-seminar-2026' ? 'Ek Duje Ke Liye - World Record Couple Seminar' : eId),
-        date: ev?.date || (eId === 'prog-25oct-mega-seminar-2026' ? '2026-10-25' : ''),
-        city: ev?.city || 'Surat',
-        price,
-        paidRegistrations: totalApprovedCount,
-        grossRevenue: totalApprovedAmount,
+        name: ev?.name || eId,
+        date: ev?.date || '',
+        city: ev?.city || '',
+        price: Number(ev?.price) || eventPriceMap[eId] || 0,
+        paidRegistrations: t.paid,
+        grossRevenue: t.gross,
+        pendingRegistrations: t.pending,
+        pendingAmount: t.pendingAmount,
         refunds: 0,
-        netRevenue: totalApprovedAmount,
+        netRevenue: t.gross,
         status: ev?.status || 'upcoming'
       };
     });
 
-    return {
+    const summary = {
       eventId: eventId || 'all',
       // Legacy compatibility keys
       approvedCouples: totalApprovedCount,
@@ -375,6 +414,7 @@ export class FinanceService {
       scope: isSingleEvent ? 'single_event' : 'active_programs_only',
       // Enhanced Live Financial Reconciliation Attributes
       totalRegistrations: totalApprovedCount + totalPendingCount + totalRejectedCount,
+      inquiryCount: totalInquiryCount,
       rejectedCount: totalRejectedCount,
       rejectedAmount: totalRejectedAmount,
       methods: methodSummary,
