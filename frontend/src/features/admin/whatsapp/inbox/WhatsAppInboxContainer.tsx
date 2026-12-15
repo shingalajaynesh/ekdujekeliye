@@ -39,6 +39,7 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
   const {
     conversations,
     loading: loadingConversations,
+    listError,
     loadingMore,
     hasMore,
     loadMore,
@@ -559,6 +560,7 @@ export const WhatsAppInboxContainer: React.FC<WhatsAppInboxContainerProps> = ({
             selectedConvId={selectedConvId}
             onSelectConversation={handleSelectConversation}
             loading={loadingConversations}
+            loadError={listError}
             loadingMore={loadingMore}
             hasMore={hasMore}
             onLoadMore={loadMore}

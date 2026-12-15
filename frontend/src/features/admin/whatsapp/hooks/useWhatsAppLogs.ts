@@ -8,6 +8,7 @@ export const useWhatsAppLogs = (isActive: boolean, eventId?: string) => {
   const [loadingLogs, setLoadingLogs] = useState(false);
   const [logStatusFilter, setLogStatusFilter] = useState('ALL');
   const [logSearch, setLogSearch] = useState('');
+  const [logsError, setLogsError] = useState<string | null>(null);
 
   const fetchLogs = useCallback(async () => {
     try {
@@ -15,9 +16,11 @@ export const useWhatsAppLogs = (isActive: boolean, eventId?: string) => {
       const res = await whatsappApi.getLogs(100, eventId);
       if (res && res.logs) {
         setLogs(res.logs);
+        setLogsError(null);
       }
     } catch (err) {
       console.error('Failed to refresh logs:', err);
+      setLogsError(err instanceof Error && err.message ? err.message : 'Could not load.');
     } finally {
       setLoadingLogs(false);
     }
@@ -48,6 +51,7 @@ export const useWhatsAppLogs = (isActive: boolean, eventId?: string) => {
   return {
     logs,
     loadingLogs,
+    logsError,
     logStatusFilter,
     setLogStatusFilter,
     logSearch,

@@ -18,6 +18,7 @@ import { PersonTimelineModal } from './components/PersonTimelineModal';
 import { EventBroadcastModal } from './components/EventBroadcastModal';
 import { PostEventMemoriesModal } from './components/PostEventMemoriesModal';
 import { SpecificNumbersModal } from './components/SpecificNumbersModal';
+import { LoadErrorBanner } from '../../../components/admin/LoadErrorBanner';
 
 export const WhatsAppPage: React.FC<{ isSectionActive?: boolean }> = ({
   isSectionActive = true
@@ -59,6 +60,26 @@ export const WhatsAppPage: React.FC<{ isSectionActive?: boolean }> = ({
       <WhatsAppHeader activeTab={activeTab} onSelectTab={handleSelectTab} isActive={isSectionActive} />
 
       {/* 2. Sub-Tab Views */}
+      {activeTab === 'dashboard' && dashboard.loadError && (
+        <LoadErrorBanner
+          title="Could not load WhatsApp delivery figures"
+          gujaratiTitle="WhatsApp આંકડા લોડ થયા નથી"
+          message={dashboard.loadError}
+          hasStaleData={Boolean(dashboard.dashboardData)}
+          onRetry={handleRefreshAll}
+          retrying={dashboard.loadingDashboard}
+        />
+      )}
+      {activeTab === 'logs' && logsState.logsError && (
+        <LoadErrorBanner
+          title="Could not load the message log"
+          gujaratiTitle="મેસેજ લોગ લોડ થયો નથી"
+          message={logsState.logsError}
+          hasStaleData={logsState.logs.length > 0}
+          onRetry={logsState.fetchLogs}
+          retrying={logsState.loadingLogs}
+        />
+      )}
       {activeTab === 'dashboard' && (
         <WhatsAppDashboardTab
           events={dashboard.events}

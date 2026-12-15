@@ -79,6 +79,9 @@ export const useWhatsAppDashboard = (isActive = true) => {
     }
   }, [globalProgramId, globalPrograms]);
 
+  // Load failures stay visible (never shown as zero); cleared on the next good load.
+  const [loadError, setLoadError] = useState<string | null>(null);
+
   // Fetch Event Dashboard Data
   const fetchDashboardData = useCallback(async (eventId: string) => {
     if (!eventId) return;
@@ -87,9 +90,11 @@ export const useWhatsAppDashboard = (isActive = true) => {
       const res = await whatsappApi.getEventDashboard(eventId);
       if (res && res.summary) {
         setDashboardData(res);
+        setLoadError(null);
       }
     } catch (err) {
       console.error('Error fetching dashboard overview:', err);
+      setLoadError(err instanceof Error && err.message ? err.message : 'Could not load.');
     } finally {
       setLoadingDashboard(false);
     }
@@ -114,6 +119,7 @@ export const useWhatsAppDashboard = (isActive = true) => {
         }
       } catch (err) {
         console.error('Error fetching registrations communication:', err);
+        setLoadError(err instanceof Error && err.message ? err.message : 'Could not load.');
       } finally {
         setLoadingRegistrations(false);
       }
@@ -217,6 +223,7 @@ export const useWhatsAppDashboard = (isActive = true) => {
         : 'Selected Seminar Slot';
 
   return {
+    loadError,
     events,
     selectedEventId,
     handleSelectEvent,

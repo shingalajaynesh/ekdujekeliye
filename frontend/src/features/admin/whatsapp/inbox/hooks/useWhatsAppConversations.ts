@@ -14,6 +14,8 @@ export interface ConversationsFilterState {
 export function useWhatsAppConversations(isActive = true) {
   const [conversations, setConversations] = useState<WhatsappConversationItem[]>([]);
   const [loading, setLoading] = useState(false);
+  // A failed list load stays visible, so an empty list is never mistaken for "no chats".
+  const [listError, setListError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [stats, setStats] = useState({
@@ -100,6 +102,7 @@ export function useWhatsAppConversations(isActive = true) {
       });
 
       if (seq !== listReqSeqRef.current) return;
+      setListError(null);
 
       const newConvs = res.conversations || [];
       const currentSignature = newConvs
@@ -140,6 +143,7 @@ export function useWhatsAppConversations(isActive = true) {
       if (!isQuietPoll && seq === listReqSeqRef.current) {
         console.error('Error fetching conversations:', err);
         toast.error('Failed to load conversations.');
+        setListError(err?.message || 'Could not load.');
       }
     } finally {
       if (seq === listReqSeqRef.current) {
@@ -240,6 +244,7 @@ export function useWhatsAppConversations(isActive = true) {
   return {
     conversations,
     loading,
+    listError,
     loadingMore,
     hasMore: pagination.page < pagination.totalPages,
     syncing,

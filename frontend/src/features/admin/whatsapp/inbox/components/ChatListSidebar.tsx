@@ -19,6 +19,8 @@ interface ChatListSidebarProps {
   selectedConvId: string | null;
   onSelectConversation: (conv: WhatsappConversationItem) => void;
   loading: boolean;
+  /** Set when the last list load failed. */
+  loadError?: string | null;
   loadingMore: boolean;
   hasMore: boolean;
   onLoadMore: () => void;
@@ -44,6 +46,7 @@ export const ChatListSidebar: React.FC<ChatListSidebarProps> = ({
   selectedConvId,
   onSelectConversation,
   loading,
+  loadError = null,
   loadingMore,
   hasMore,
   onLoadMore,
@@ -281,6 +284,18 @@ export const ChatListSidebar: React.FC<ChatListSidebarProps> = ({
           <div className="p-8 text-center text-stone-400 text-xs space-y-2">
             <RefreshCwIcon className="w-5 h-5 mx-auto animate-spin text-[#881337]" />
             <span>Loading WhatsApp conversations...</span>
+          </div>
+        ) : conversations.length === 0 && loadError ? (
+          <div role="alert" className="m-2 p-4 text-center text-xs space-y-2 rounded-xl border border-amber-200 bg-amber-50">
+            <p className="font-bold text-amber-900">Could not load conversations · વાતચીત લોડ થઈ નથી</p>
+            <p className="text-[11px] text-amber-800">This does not mean the inbox is empty. ({loadError})</p>
+            <button
+              type="button"
+              onClick={onRefresh}
+              className="min-h-[40px] px-4 rounded-xl bg-white border border-amber-300 text-amber-900 font-bold hover:bg-amber-100 cursor-pointer"
+            >
+              Retry
+            </button>
           </div>
         ) : conversations.length === 0 ? (
           <div className="p-8 text-center text-stone-400 text-xs space-y-2">
