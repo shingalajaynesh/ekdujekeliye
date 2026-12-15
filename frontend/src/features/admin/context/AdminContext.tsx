@@ -207,7 +207,12 @@ export const AdminProvider = ({
   });
 
   const setCurrentUser = useCallback((user: any) => {
-    setCurrentUserState(user);
+    // Keep the same object when /api/auth/me returns an identical user. A new object here
+    // re-creates refreshPrograms, which re-runs the sync effect, which calls /api/auth/me
+    // again: a request loop of /auth/me + /events/summary several times a second.
+    setCurrentUserState((prev: any) =>
+      prev && user && JSON.stringify(prev) === JSON.stringify(user) ? prev : user
+    );
     if (typeof window !== 'undefined') {
       if (user) {
         safeLocalStorage.setItem(currentUserStorageKey, JSON.stringify(user));
