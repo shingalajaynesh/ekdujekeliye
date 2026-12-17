@@ -315,7 +315,8 @@ export async function syncLiveEventsToBioLinks() {
         url: eventUrl,
         badge: isGrandFinale ? 'Grand Finale' : 'Book Pass',
         icon: 'Ticket',
-        thumbnailUrl: event.bannerImage || event.heroImage || '/logo.png',
+        // The event has no bannerImage field: use its poster, then hero image.
+        thumbnailUrl: event.posterImage || event.heroImage || '/logo.png',
         group: isGrandFinale ? 'Grand Finale 2026' : (event.city ? `${event.city} Event` : 'Upcoming Events'),
         isActive: true,
         isHighlighted: isGrandFinale,
