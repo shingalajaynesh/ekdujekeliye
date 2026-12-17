@@ -21,7 +21,6 @@ export {
 // 3. Admin Registrations, Status Lifecycle, Query/Listing, Duplicates & Trash
 export {
   adminCreateRegistration,
-  approveRegistration,
   rejectRegistration,
   markAttendance,
   getSubmissionsList,

@@ -13,7 +13,6 @@ import {
 } from './vip-registration.controller.js';
 import {
   adminCreateRegistration,
-  approveRegistration,
   rejectRegistration,
   markAttendance,
   getSubmissionsList,
@@ -81,7 +80,6 @@ registrationRouter.get('/frame-export-logs', requireAuth, requireAnyFeature(['re
 registrationRouter.post('/bulk-alignments', requireAuth, requireAnyFeature(['registrations', 'export_data']), bulkUpdateFrameAlignments);
 
 // Admin Single Record Operations
-registrationRouter.post('/:inquiryId/approve', requireAuth, requireFeature('registrations_approve'), approveRegistration);
 registrationRouter.post('/:inquiryId/reject', requireAuth, requireFeature('registrations_approve'), rejectRegistration);
 registrationRouter.post('/:inquiryId/attendance', requireAuth, requireAnyFeature(['registrations', 'scanner']), markAttendance);
 registrationRouter.post('/:inquiryId/restore', requireAuth, requireFeature('registrations_delete'), restoreSubmission);

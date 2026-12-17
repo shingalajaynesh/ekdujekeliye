@@ -105,14 +105,6 @@ export const registrationsApi = {
     return apiClient<SubmissionsResponse>(`/api/submissions/trash?page=${page}&limit=${limit}`);
   },
 
-  async approveSubmission(inquiryId: string, data?: { utr?: string }): Promise<{ success: boolean; submission: Submission }> {
-    return apiClient(`/api/submissions/${inquiryId}/approve`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data || {})
-    });
-  },
-
   async rejectSubmission(inquiryId: string, reason?: string): Promise<{ success: boolean; submission: Submission }> {
     return apiClient(`/api/submissions/${inquiryId}/reject`, {
       method: 'POST',

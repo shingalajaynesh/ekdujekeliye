@@ -31,7 +31,6 @@ export function useVipPasses() {
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [showExportModal, setShowExportModal] = useState(false);
   const [editingGuest, setEditingGuest] = useState<Submission | null>(null);
-  const [approvingId, setApprovingId] = useState<string | null>(null);
   const [approvalFilter, setApprovalFilter] = useState<'all' | 'approved' | 'pending'>('all');
   const [tierFilter, setTierFilter] = useState<string>('all');
 
@@ -294,37 +293,6 @@ export function useVipPasses() {
       fetchVipGuests();
     } catch (err: any) {
       toast.error(err.message || 'Failed to delete VIP pass.');
-    }
-  };
-
-  const handleApproveVip = async (inquiryId: string, name: string) => {
-    try {
-      setApprovingId(inquiryId);
-      await apiClient(`/api/submissions/${inquiryId}/approve`, {
-        method: 'POST'
-      });
-      toast.success(`VIP Pass for ${name} approved successfully!`);
-      setVipGuests((prev) =>
-        prev.map((g) =>
-          g.inquiryId === inquiryId
-            ? {
-                ...g,
-                status: 'approved',
-                payment: {
-                  ...g.payment,
-                  status: 'captured',
-                  provider: 'manual_invite',
-                  amount: 0
-                }
-              }
-            : g
-        )
-      );
-      fetchVipGuests();
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to approve VIP pass.');
-    } finally {
-      setApprovingId(null);
     }
   };
 
@@ -717,7 +685,6 @@ export function useVipPasses() {
     setShowExportModal,
     editingGuest,
     setEditingGuest,
-    approvingId,
     approvalFilter,
     setApprovalFilter,
     vipLinks,
@@ -788,7 +755,6 @@ export function useVipPasses() {
     handleIssueSubmit,
     handleResendWhatsApp,
     handleDeleteVip,
-    handleApproveVip,
     handleToggleLinkStatus,
     handleDeleteLink,
     handleOpenPresetLinkModal,

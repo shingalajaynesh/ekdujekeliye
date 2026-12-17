@@ -46,7 +46,6 @@ interface RegistrationsTableProps {
   programs: Program[];
   copiedId: string | null;
   onCopyPaymentLink: (inquiryId: string) => void;
-  onApprove: (inquiryId: string) => void;
   onReject: (inquiryId: string) => void;
   onAttendance: (inquiryId: string, att: 'present' | 'absent' | 'unmarked') => void;
   onDelete?: (inquiryId: string) => void;
@@ -68,7 +67,6 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
   programs,
   copiedId,
   onCopyPaymentLink,
-  onApprove,
   onReject,
   onAttendance,
   onDelete,
@@ -690,13 +688,6 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
                       {isPending && !isLead && canApprove && (
                         <>
                           <button
-                            onClick={() => onApprove(sub.inquiryId)}
-                            className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] rounded-lg shadow-2xs cursor-pointer whitespace-nowrap"
-                            title="Approve & Confirm Registration"
-                          >
-                            Approve
-                          </button>
-                          <button
                             onClick={() => onReject(sub.inquiryId)}
                             className="px-2.5 py-1 bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 font-bold text-[11px] rounded-lg cursor-pointer whitespace-nowrap"
                           >
@@ -792,15 +783,6 @@ const RegistrationsTableBase: React.FC<RegistrationsTableProps> = ({
                             </a>
                           ))}
                         </>
-                      )}
-                      {isRejected && canApprove && (
-                        <button
-                          onClick={() => onApprove(sub.inquiryId)}
-                          className="px-2.5 py-1 bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border border-slate-200 font-bold text-[11px] rounded-lg cursor-pointer whitespace-nowrap"
-                          title="Re-approve this registration"
-                        >
-                          Re-Approve
-                        </button>
                       )}
                       {onUpgradeSubmission && canEdit && (
                         <button

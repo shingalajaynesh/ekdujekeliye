@@ -104,16 +104,17 @@ export function UpcomingEventsSection({
         ) : !showMegaHighlight && programs.length === 0 ? (
           <div className="bg-white border border-stone-200 rounded-2xl sm:rounded-3xl p-8 sm:p-12 text-center max-w-lg mx-auto space-y-4 shadow-md">
             <TicketIcon className="w-8 h-8 text-rose-600 mx-auto" />
-            <h3 className="text-lg sm:text-xl font-bold text-stone-900">Upcoming Seminars Announced</h3>
+            {/* Shown only when no upcoming event is published; event details always come from the database. */}
+            <h3 className="text-lg sm:text-xl font-bold text-stone-900">New Seminar Dates Coming Soon</h3>
             <p className="text-xs text-stone-600 leading-relaxed font-medium">
-              Registrations are now open for <strong>Jamnagar (04 December)</strong> and upcoming sessions across Gujarat.
+              નવી તારીખો ટૂંક સમયમાં જાહેર થશે. Follow our official links to hear first when registrations open.
             </p>
             <div className="pt-2">
               <Link
                 href="/links"
                 className="inline-flex items-center gap-2 px-6 py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-md transition-all hover:scale-105 active:scale-95 cursor-pointer"
               >
-                <span>View Jamnagar &amp; Official Passes</span>
+                <span>View Official Links</span>
                 <span>&rarr;</span>
               </Link>
             </div>

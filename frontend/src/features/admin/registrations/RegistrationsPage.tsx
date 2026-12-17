@@ -101,7 +101,6 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
     fetchList,
     handlePageChange,
     copyPaymentLink,
-    handleApprove,
     handleReject,
     handleAttendance,
     handleDelete
@@ -254,11 +253,6 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
     fetchOverviewStats();
   }, [fetchOverviewStats]);
 
-  const onApproveWithRefresh = async (inquiryId: string) => {
-    await handleApprove(inquiryId);
-    fetchOverviewStats();
-  };
-
   const onRejectWithRefresh = async (inquiryId: string) => {
     await handleReject(inquiryId);
     fetchOverviewStats();
@@ -397,7 +391,6 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
                 programs={programs}
                 copiedId={copiedId}
                 onCopyPaymentLink={copyPaymentLink}
-                onApprove={onApproveWithRefresh}
                 onReject={onRejectWithRefresh}
                 onAttendance={onAttendanceWithRefresh}
                 onDelete={canDeleteReg ? onDeleteWithRefresh : undefined}
@@ -418,7 +411,6 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
                 programs={programs}
                 copiedId={copiedId}
                 onCopyPaymentLink={copyPaymentLink}
-                onApprove={onApproveWithRefresh}
                 onReject={onRejectWithRefresh}
                 onAttendance={onAttendanceWithRefresh}
                 onDelete={canDeleteReg ? onDeleteWithRefresh : undefined}

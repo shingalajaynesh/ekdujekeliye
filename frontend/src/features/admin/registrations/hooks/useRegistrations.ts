@@ -395,65 +395,6 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
     }
   };
 
-  const handleApprove = async (inquiryId: string) => {
-    const sub = submissions.find((s) => s.inquiryId === inquiryId);
-    const isAlreadyPaid = sub?.payment?.status === 'captured' || sub?.isVip;
-    let utr: string | undefined = undefined;
-    const isSuperAdmin = role === 'superadmin';
-
-    if (!isAlreadyPaid && (sub?.payment?.amount || sub?.zonePrice || 0) > 0) {
-      const priceStr = sub?.zonePrice || sub?.payment?.amount;
-      const enteredUtr = prompt(
-        `Registration ${inquiryId} is currently UNPAID (₹${priceStr}).\n\nEnter the 10-22 character UPI UTR / Bank Reference Number from the client's payment:`
-      );
-      if (enteredUtr === null) return; // Cancelled
-      const cleanInput = enteredUtr.trim().toUpperCase();
-      if (cleanInput) {
-        if (!/^[A-Z0-9]{10,22}$/i.test(cleanInput)) {
-          toast.error('Invalid UTR format. Please enter a valid 10-22 character UPI reference number.');
-          return;
-        }
-        utr = cleanInput;
-      } else {
-        if (!isSuperAdmin) {
-          toast.error('Karna and Vidura cannot approve unpaid registrations without a valid verified UTR.');
-          return;
-        }
-        const proceedWithout = confirm(
-          `[Krishna Manual Override] No UTR was entered. Are you sure you want to approve ${inquiryId} as an unverified manual override?`
-        );
-        if (!proceedWithout) return;
-      }
-    }
-
-    try {
-      const res = await registrationsApi.approveSubmission(inquiryId, utr ? { utr } : undefined);
-      setSubmissions((prev) =>
-        prev.map((s) =>
-          s.inquiryId === inquiryId
-            ? {
-                ...s,
-                status: 'approved',
-                payment: {
-                  ...s.payment,
-                  status: 'captured',
-                  provider: utr ? 'phonepe' : s.payment?.provider || (isSuperAdmin ? 'super_admin_manual' : 'manual'),
-                  utr: utr || s.payment?.utr
-                }
-              }
-            : s
-        )
-      );
-      toast.success(
-        utr
-          ? `Registration ${inquiryId} approved with verified UTR ${utr}!`
-          : `Registration ${inquiryId} approved!`
-      );
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to approve submission.');
-    }
-  };
-
   const handleReject = async (inquiryId: string) => {
     const reason = prompt('Enter reason for rejection:');
     if (reason === null) return;
@@ -549,7 +490,6 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
     fetchList,
     handlePageChange,
     copyPaymentLink,
-    handleApprove,
     handleReject,
     handleAttendance,
     handleDelete

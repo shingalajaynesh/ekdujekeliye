@@ -219,6 +219,9 @@ export function getAvailableUpgradeOptions({ event, registration }) {
  */
 export function resolveTierCode(zone) {
   if (!zone) return 'GN';
+  // A code set on the tier in the database wins, so seat numbers, scanner and passes agree.
+  const explicit = String(zone.code || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  if (explicit) return explicit;
   const zoneId = (zone.id || '').toLowerCase();
   const zoneName = (zone.name || '').toLowerCase();
 

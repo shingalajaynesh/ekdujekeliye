@@ -151,7 +151,7 @@ export function TourArchiveModal({ isOpen, onClose }: TourArchiveModalProps) {
         {/* Modal Footer */}
         <div className="p-4 sm:p-5 border-t border-stone-200 bg-stone-50 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
           <div className="text-xs text-stone-600">
-            <strong>Upcoming Seminars:</strong> New city sessions including Jamnagar (04 Dec) announced.
+            <strong>Upcoming Seminars:</strong> New dates are announced on the Upcoming Events section.
           </div>
           <button
             onClick={onClose}

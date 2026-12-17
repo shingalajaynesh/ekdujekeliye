@@ -345,7 +345,7 @@ ${selectedZoneId === 'customer-choice'
                         : 'bg-amber-100 text-amber-800 border border-amber-200'
                     }`}
                   >
-                    {paymentStatus === 'captured' ? '● Paid / Captured' : '● Unpaid / Uncaptured (₹1,500 to collect)'}
+                    {paymentStatus === 'captured' ? '● Paid / Captured' : `● Unpaid (₹${Number(paymentAmount || 0).toLocaleString('en-IN')} to collect)`}
                   </span>
                 </div>
               </div>
@@ -779,46 +779,12 @@ ${selectedZoneId === 'customer-choice'
                     </span>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => setPaymentStatus('pending')}
-                      className={`p-3 rounded-2xl border text-left cursor-pointer transition-all ${
-                        paymentStatus === 'pending'
-                          ? 'border-amber-500 bg-amber-50/70 shadow-xs ring-2 ring-amber-500/20'
-                          : 'border-slate-200 bg-white hover:bg-slate-50'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-xs font-black text-amber-900">
-                          Pending / Uncaptured
-                        </span>
-                        <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-                      </div>
-                      <p className="text-[10px] text-amber-800 leading-tight">
-                        To collect amount. Gives link so couple can pay via online UPI/Card.
-                      </p>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setPaymentStatus('captured')}
-                      className={`p-3 rounded-2xl border text-left cursor-pointer transition-all ${
-                        paymentStatus === 'captured'
-                          ? 'border-emerald-500 bg-emerald-50/70 shadow-xs ring-2 ring-emerald-500/20'
-                          : 'border-slate-200 bg-white hover:bg-slate-50'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-xs font-black text-emerald-900">
-                          Paid / Captured
-                        </span>
-                        <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                      </div>
-                      <p className="text-[10px] text-emerald-800 leading-tight">
-                        Amount collected offline. Pass will be confirmed immediately.
-                      </p>
-                    </button>
+                  // No manual "paid" option: the couple pays online and Razorpay's confirmation approves them.
+                  <div className="p-3 rounded-2xl border border-amber-500 bg-amber-50/70">
+                    <span className="text-xs font-black text-amber-900 block">Unpaid · ચુકવણી બાકી</span>
+                    <p className="text-[10px] text-amber-800 leading-tight mt-1">
+                      Share the payment link. The pass and seat number are issued automatically once Razorpay confirms the payment.
+                    </p>
                   </div>
                 )}
               </div>

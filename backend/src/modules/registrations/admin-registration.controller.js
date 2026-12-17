@@ -41,337 +41,8 @@ export function clearSubmissionsCache() {
   submissionsQueryCache.clear();
 }
 
-export const approveRegistration = async (req, res) => {
-  const { inquiryId } = req.params;
-  const { utr } = req.body || {};
-  try {
-    let sub = await Registration.findOne({ inquiryId });
-    if (!sub) {
-      try {
-        sub = await getOct25Database().Registration.findOne({ inquiryId });
-      } catch (err) {
-        console.warn(`[approveRegistration] Oct25 lookup notice for ${inquiryId}:`, err.message);
-      }
-    }
-    if (!sub) return res.status(404).json({ error: 'Registration not found.' });
-    if (!isEventAllowedForUser(req.user, sub.programId)) {
-      return res.status(403).json({ error: 'Access Denied: You are not assigned to this registration event.' });
-    }
-
-    const userRole = req.user?.role || 'STAFF';
-    const isSuperAdmin = userRole === 'SUPER_ADMIN';
-    const isAlreadyPaid = (sub.payment?.status === 'captured' && (sub.payment?.razorpayPaymentId || sub.payment?.utr)) || sub.isVip;
-
-    const { Event: TargetEvtModel, Payment: TargetPmtModel } = resolveModelsForEvent(sub.programId);
-    const event = await TargetEvtModel.findOne({
-      $or: [{ id: sub.programId }, { slug: sub.programId }, { date: sub.programDate }]
-    }) || await eventService.getEventBySlug(sub.programId) || await Event.findOne({
-      $or: [{ id: sub.programId }, { slug: sub.programId }, { date: sub.programDate }]
-    }).lean();
-
-    // Step-1 leads have no category yet; they must register/choose a tier before any approval.
-    if (sub.status === 'inquiry' && !sub.zoneId && LEAD_INQUIRY_ID_REGEX.test(sub.inquiryId || '')) {
-      return res.status(400).json({
-        error: 'This is an inquiry lead without a ticket category. The couple must choose a category and register before approval.',
-        code: 'LEAD_CATEGORY_REQUIRED'
-      });
-    }
-
-    const finalAmount = sub.isVip ? 0 : (sub.payment?.amount || sub.zonePrice || (event?.price || 1500));
-
-    // Strict Event & Zone capacity guard (no override past capacity limits)
-    const { Registration: ApproveRegModel } = resolveModelsForEvent(event || sub.programId);
-    if (sub.status !== 'approved' && event) {
-      try {
-        await assertAndClaimEventCapacity({
-          TargetEvent: TargetEvtModel,
-          TargetReg: ApproveRegModel,
-          event,
-          zoneId: sub.zoneId,
-          zoneName: sub.zoneName,
-          dryRun: true,
-          excludeRegistrationId: sub._id
-        });
-      } catch (capErr) {
-        return res.status(capErr.status || 400).json({ error: capErr.message, code: capErr.code, housefull: true });
-      }
-    }
-
-    // Validate and check duplicate UTR if provided
-    let cleanUtr = utr ? String(utr).trim().toUpperCase() : null;
-    let verifiedGateway = null;
-    let verificationMethod = 'manual';
-
-    if (cleanUtr) {
-      const isValidUtr = /^[A-Z0-9]{10,22}$/i.test(cleanUtr);
-      if (!isValidUtr) {
-        return res.status(400).json({
-          error: 'Invalid UTR format. Please enter a valid 10-22 character UPI reference number.',
-          code: 'INVALID_UTR_FORMAT'
-        });
-      }
-
-      // Replay & double-spending guard across both databases and central ledger
-      const [priClaimed, octClaimed, pmtClaimed] = await Promise.all([
-        Registration.findOne({ 'payment.utr': cleanUtr, inquiryId: { $ne: inquiryId } }).select('inquiryId').lean().catch(() => null),
-        getOct25Database().Registration.findOne({ 'payment.utr': cleanUtr, inquiryId: { $ne: inquiryId } }).select('inquiryId').lean().catch(() => null),
-        TargetPmtModel.findOne({
-          $or: [{ paymentId: cleanUtr }, { utr: cleanUtr }, { 'rawResponse.utr': cleanUtr }],
-          inquiryId: { $ne: inquiryId },
-          status: 'captured'
-        }).select('inquiryId').lean().catch(() => null)
-      ]);
-
-      if (priClaimed || octClaimed || pmtClaimed) {
-        const otherId = priClaimed?.inquiryId || octClaimed?.inquiryId || pmtClaimed?.inquiryId;
-        return res.status(400).json({
-          error: `This UTR (${cleanUtr}) has already been claimed by registration ${otherId}. Duplicate approval is blocked.`,
-          code: 'UTR_ALREADY_CLAIMED'
-        });
-      }
-
-      // Authoritative Verification against Gateways & Bank Records
-      // 1. Check PhonePe / TrueUPI
-      try {
-        const phonePeMatch = await phonePeService.findMatchingTransaction({
-          inquiryId: sub.inquiryId,
-          expectedAmount: finalAmount,
-          utr: cleanUtr
-        });
-        if (phonePeMatch && !phonePeMatch.insufficientAmount) {
-          verifiedGateway = 'phonepe';
-          verificationMethod = 'phonepe_gateway';
-        }
-      } catch (err) {
-        console.warn(`[approveRegistration] PhonePe verification lookup notice for ${cleanUtr}:`, err.message);
-      }
-
-      // 2. Check Razorpay (if pay_ or order payments match)
-      if (!verifiedGateway) {
-        try {
-          const rzp = getRazorpayInstance(event);
-          if (cleanUtr.startsWith('PAY_')) {
-            const p = await rzp.payments.fetch(cleanUtr.toLowerCase()).catch(() => null);
-            if (p && p.status === 'captured') {
-              verifiedGateway = 'razorpay';
-              verificationMethod = 'razorpay_direct';
-            }
-          } else if (sub.payment?.razorpayOrderId) {
-            const orderPayments = await rzp.orders.fetchPayments(sub.payment.razorpayOrderId).catch(() => null);
-            if (orderPayments && Array.isArray(orderPayments.items)) {
-              const matched = orderPayments.items.find(p =>
-                p.status === 'captured' && (
-                  p.id?.toUpperCase() === cleanUtr ||
-                  p.acquirer_data?.rrn?.toUpperCase() === cleanUtr ||
-                  p.acquirer_data?.upi_transaction_id?.toUpperCase() === cleanUtr
-                )
-              );
-              if (matched) {
-                verifiedGateway = 'razorpay';
-                verificationMethod = 'razorpay_order_rrn';
-              }
-            }
-          }
-        } catch (err) {
-          console.warn(`[approveRegistration] Razorpay verification notice for ${cleanUtr}:`, err.message);
-        }
-      }
-
-      // 3. Check existing captured ledger in DB
-      if (!verifiedGateway) {
-        const existingPmt = await TargetPmtModel.findOne({
-          $or: [{ paymentId: cleanUtr }, { utr: cleanUtr }],
-          status: 'captured'
-        }).lean().catch(() => null);
-        if (existingPmt) {
-          verifiedGateway = existingPmt.provider || 'bank_transfer';
-          verificationMethod = 'database_ledger';
-        }
-      }
-
-      // Strict Enforcement: If not verified by any bank or gateway, reject for Staff / Admin
-      if (!verifiedGateway && !isSuperAdmin) {
-        return res.status(400).json({
-          error: `UTR verification failed: Reference number "${cleanUtr}" could not be matched against any bank statement or payment gateway record. Admin and Staff cannot approve unverified UTRs. Please verify with the bank or ask Super Admin to review.`,
-          code: 'UTR_NOT_FOUND_IN_GATEWAY'
-        });
-      }
-    } else {
-      // No UTR was provided
-      if (!isAlreadyPaid && !sub.isVip) {
-        if (!isSuperAdmin) {
-          return res.status(403).json({
-            error: 'Admin and Staff cannot approve unpaid registrations without a valid verified UTR. Only Super Admin has manual override permission.',
-            code: 'UTR_REQUIRED'
-          });
-        }
-        verificationMethod = 'super_admin_manual_override';
-      }
-    }
-
-    if (sub.status !== 'approved' && event) {
-      try {
-        await assertAndClaimEventCapacity({
-          TargetEvent: TargetEvtModel,
-          TargetReg: ApproveRegModel,
-          event,
-          zoneId: sub.zoneId,
-          zoneName: sub.zoneName,
-          inquiryId: sub.inquiryId,
-          excludeRegistrationId: sub._id
-        });
-      } catch (capErr) {
-        return res.status(capErr.status || 400).json({ error: capErr.message, code: capErr.code, housefull: true });
-      }
-    }
-
-    sub.status = 'approved';
-    const resolvedProvider = verifiedGateway || (cleanUtr ? 'phonepe' : (sub.isVip ? 'manual_invite' : (isSuperAdmin ? 'super_admin_manual' : (sub.payment?.provider || 'manual'))));
-
-    if (!sub.payment) {
-      sub.payment = {
-        provider: resolvedProvider,
-        status: 'captured',
-        amount: finalAmount,
-        currency: 'INR'
-      };
-    } else {
-      sub.payment.status = 'captured';
-      sub.payment.amount = finalAmount;
-      sub.payment.provider = resolvedProvider;
-      if (sub.isVip) {
-        sub.payment.provider = 'manual_invite';
-        sub.payment.amount = 0;
-      }
-    }
-    if (cleanUtr) {
-      sub.payment.utr = cleanUtr;
-      sub.payment.paymentId = cleanUtr;
-    }
-    sub.payment.paidAt = sub.payment.paidAt || new Date();
-    sub.frameExportStatus = 'NOT_EXPORTED';
-    sub.frameExportedAt = null;
-    if (!sub.finalization) {
-      sub.finalization = {
-        state: 'COMPLETE',
-        passIssued: true,
-        completedAt: new Date()
-      };
-    } else {
-      sub.finalization.state = 'COMPLETE';
-      sub.finalization.passIssued = true;
-      sub.finalization.completedAt = sub.finalization.completedAt || new Date();
-    }
-    await sub.save();
-    eventService.invalidateCache();
-    invalidateDashboardCache();
-    clearSubmissionsCache();
-
-    // Sync central payment ledger
-    const pmtId = cleanUtr || sub.payment?.razorpayPaymentId || sub.payment?.utr || `SUPER_MANUAL_${sub.inquiryId}`;
-    await TargetPmtModel.updateOne(
-      { paymentId: pmtId },
-      {
-        $set: {
-          paymentId: pmtId,
-          orderId: sub.payment?.razorpayOrderId || sub.inquiryId,
-          inquiryId: sub.inquiryId,
-          eventId: sub.programId,
-          amount: finalAmount,
-          currency: 'INR',
-          status: 'captured',
-          method: sub.payment?.provider === 'phonepe' ? 'upi' : (sub.isVip ? 'vip' : 'manual'),
-          provider: sub.payment?.provider || (sub.isVip ? 'manual_invite' : 'manual'),
-          capturedAt: sub.payment?.paidAt || new Date(),
-          rawResponse: {
-            utr: cleanUtr,
-            mode: verificationMethod,
-            verifiedAt: new Date(),
-            verifiedBy: userRole,
-            superAdminOverride: !verifiedGateway && isSuperAdmin
-          }
-        }
-      },
-      { upsert: true }
-    ).catch(() => {});
-
-    // Ensure asymmetric pass & communication lifecycle are triggered for ANY approved registration (VIP or Normal)
-    try {
-      if (event) {
-        await qrPassService.ensurePass(sub, event);
-        if (sub.isVip) {
-          await invitationCardService.ensureInvitationCardImage(sub, event);
-        }
-        await communicationSchedulerService.scheduleRegistrationLifecycle(sub, event);
-
-        // Automatically dispatch official WhatsApp digital pass confirmation to attendee
-        if (!sub.isVip) {
-          const recipientPhone = sub.phoneNumber || sub.husband?.phone || sub.wife?.phone || sub.husbandMobile || sub.wifeMobile;
-          if (recipientPhone) {
-            const customerName = `${sub.husbandName || ''} & ${sub.wifeName || ''}`.trim() || 'Respected Couple';
-            const eventName = event.name || sub.programName || 'Ek Duje Ke Liye Seminar';
-            const eventDate = formatToDDMMYYYY(event.date || sub.programDate) || '25-10-2026';
-            const eventTime = event.time || sub.programTime || '8:30 PM';
-            const venue = event.venue || 'Pandit Dindayal Upadhyay Indoor Stadium, Athwalines, Surat';
-            sendUtilityTemplate({
-              recipientPhone,
-              templateKey: 'edkl_payment_confirmed_pass_v1',
-              languageCode: 'en_US',
-              variables: {
-                customerName,
-                eventName,
-                eventDate,
-                eventTime,
-                venue,
-                registrationId: sub.seatNumber || sub.inquiryId,
-                inquiryId: sub.inquiryId
-              },
-              idempotencyKey: `PAYMENT_CONFIRMED:${sub._id}:${Date.now()}`,
-              registrationId: sub._id,
-              eventId: sub.programId,
-              inquiryId: sub.inquiryId,
-              trigger: 'admin_manual_approval'
-            }).catch(err => console.warn(`[approveRegistration] WhatsApp confirmation notice for ${sub.inquiryId}:`, err.message));
-          }
-        }
-      }
-    } catch (passErr) {
-      console.warn(`[approveRegistration] Pass/Card/Lifecycle generation notice for ${inquiryId}:`, passErr.message);
-    }
-
-    // Increment approved count on dynamic VIP link if applicable
-    if (sub.isVip && sub.vipLinkCode) {
-      await VipLink.updateOne(
-        { code: sub.vipLinkCode },
-        { $inc: { approvedSeats: 1 } }
-      ).catch(() => {});
-    }
-
-    void recordAuditLog({
-      req,
-      res,
-      category: 'REGISTRATION',
-      action: 'REGISTRATION_APPROVED',
-      entityType: 'Registration',
-      entityId: sub.inquiryId,
-      eventId: sub.programId,
-      summary: `Approved registration ${sub.inquiryId} (${sub.husbandName || ''} & ${sub.wifeName || ''})${cleanUtr ? ` [UTR: ${cleanUtr}]` : ''}`,
-      metadata: {
-        inquiryId: sub.inquiryId,
-        coupleName: `${sub.husbandName || ''} & ${sub.wifeName || ''} ${sub.surname || ''}`.trim(),
-        amount: finalAmount,
-        utr: cleanUtr || null,
-        verificationMethod,
-        provider: resolvedProvider
-      }
-    });
-
-    res.json({ success: true, message: 'Registration approved successfully.', submission: sub });
-  } catch (err) {
-    console.error('[approveRegistration Error]:', err);
-    res.status(500).json({ error: 'Server error approving registration.' });
-  }
-};
+// Manual approval was removed: a couple is approved only when the payment gateway confirms
+// payment (payment.service / phonepe-payment.controller), or by POST /api/payments/reconcile.
 
 export const rejectRegistration = async (req, res) => {
   const { inquiryId } = req.params;
@@ -634,6 +305,15 @@ export const adminCreateRegistration = async (req, res) => {
     return res.status(400).json({ error: 'Please enter a valid 10-digit mobile number.' });
   }
 
+  // No manual "paid": outside partner ticket imports, a couple is approved only by a confirmed gateway payment.
+  const isPartnerImport = ['tickevent', 'fastticket', 'fastigo', 'hisurat'].includes(ticketingPlatform);
+  if (!isPartnerImport && (paymentStatus === 'captured' || status === 'approved')) {
+    return res.status(403).json({
+      error: 'Approval happens automatically when Razorpay confirms the payment. Add the couple as unpaid and share the payment link.',
+      code: 'MANUAL_APPROVAL_DISABLED'
+    });
+  }
+
   const cleanWifePhone = wifeMobile ? String(wifeMobile).replace(/\D/g, '').slice(-10) : null;
 
   try {
@@ -731,7 +411,7 @@ export const adminCreateRegistration = async (req, res) => {
 
     const isPartner = ticketingPlatform === 'tickevent' || ticketingPlatform === 'fastticket' || ticketingPlatform === 'fastigo' || ticketingPlatform === 'hisurat';
     const resolvedProvider = isPartner ? ticketingPlatform : (paymentProvider || 'manual');
-    const isPaid = isPartner || paymentStatus === 'captured' || status === 'approved';
+    const isPaid = isPartner;
     const finalStatus = isPaid ? 'approved' : (status === 'rejected' ? 'rejected' : 'pending');
     const finalPaymentStatus = isPaid ? 'captured' : 'pending';
     const amount = Number(paymentAmount) || (selectedZone?.price !== undefined ? selectedZone.price : (program.price !== undefined ? Number(program.price) : 1500));
@@ -1961,6 +1641,19 @@ export const updateSubmission = async (req, res) => {
     if (!existing) return res.status(404).json({ error: 'Submission not found.' });
     if (!isEventAllowedForUser(req.user, existing.programId)) {
       return res.status(403).json({ error: 'Access Denied: You are not assigned to this registration event.' });
+    }
+    // No manual approval: only a confirmed gateway payment (or /api/payments/reconcile) approves a couple.
+    const wantsApproval = updateData.status === 'approved' && existing.status !== 'approved';
+    const wantsCapture = existing.payment?.status !== 'captured' && (
+      updateData.paymentStatus === 'captured' ||
+      updateData['payment.status'] === 'captured' ||
+      (typeof updateData.payment === 'object' && updateData.payment?.status === 'captured')
+    );
+    if (wantsApproval || wantsCapture) {
+      return res.status(403).json({
+        error: 'Approval happens automatically when Razorpay confirms the payment. If money was received but not confirmed, run Reconcile payments.',
+        code: 'MANUAL_APPROVAL_DISABLED'
+      });
     }
     if (existing.programId === 'prog-25oct-mega-seminar-2026' || existing.programDate === '25-10-2026' || existing.inquiryId?.startsWith('EKDL-')) {
       isOct25 = true;

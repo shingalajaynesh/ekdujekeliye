@@ -47,7 +47,6 @@ interface RegistrationsCardsListProps {
   programs: Program[];
   copiedId: string | null;
   onCopyPaymentLink: (inquiryId: string) => void;
-  onApprove: (inquiryId: string) => void;
   onReject: (inquiryId: string) => void;
   onAttendance: (inquiryId: string, att: 'present' | 'absent' | 'unmarked') => void;
   onDelete?: (inquiryId: string) => void;
@@ -68,7 +67,6 @@ const RegistrationsCardsListBase: React.FC<RegistrationsCardsListProps> = ({
   programs,
   copiedId,
   onCopyPaymentLink,
-  onApprove,
   onReject,
   onAttendance,
   onDelete,
@@ -680,13 +678,6 @@ const RegistrationsCardsListBase: React.FC<RegistrationsCardsListProps> = ({
                   {isPending && !isLead && canApprove && (
                     <>
                       <button
-                        onClick={() => onApprove(sub.inquiryId)}
-                        className="flex-1 sm:flex-none px-3 py-2 min-h-[40px] bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer whitespace-nowrap"
-                        title="Approve & Confirm Registration"
-                      >
-                        Approve
-                      </button>
-                      <button
                         onClick={() => onReject(sub.inquiryId)}
                         className="flex-1 sm:flex-none px-3 py-2 min-h-[40px] bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold text-xs rounded-xl cursor-pointer whitespace-nowrap"
                       >
@@ -785,14 +776,6 @@ const RegistrationsCardsListBase: React.FC<RegistrationsCardsListProps> = ({
                         </a>
                       ))}
                     </>
-                  )}
-                  {isRejected && canApprove && (
-                    <button
-                      onClick={() => onApprove(sub.inquiryId)}
-                      className="px-3 py-2 min-h-[40px] bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border border-slate-200 font-bold text-xs rounded-xl cursor-pointer whitespace-nowrap"
-                    >
-                      Re-Approve
-                    </button>
                   )}
                   {onUpgradeSubmission && canEdit && (
                     <button

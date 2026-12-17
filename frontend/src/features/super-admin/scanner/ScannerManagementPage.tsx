@@ -29,7 +29,10 @@ export interface LiveFeedItem {
   timestamp: string;
 }
 
-function deriveZoneTierCode(zone: { id?: string; name?: string }): string {
+function deriveZoneTierCode(zone: { id?: string; name?: string; code?: string }): string {
+  // Same rule as the backend's resolveTierCode: a code set on the tier wins.
+  const explicit = String(zone.code || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  if (explicit) return explicit;
   const zid = String(zone.id || '').toLowerCase();
   const zname = String(zone.name || '').toLowerCase();
   if (zid.includes('vvip') || zname.includes('vvip')) return 'VVIP';

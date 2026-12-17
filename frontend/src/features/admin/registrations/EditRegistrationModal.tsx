@@ -58,6 +58,8 @@ export const EditRegistrationModal: React.FC<EditRegistrationModalProps> = ({
   const [status, setStatus] = useState<'approved' | 'pending' | 'rejected'>(
     (submission.status as any) || 'pending'
   );
+  // Approval and "paid" come only from a confirmed gateway payment, never from this form.
+  const alreadyApproved = submission.status === 'approved' || submission.payment?.status === 'captured';
   const [paymentStatus, setPaymentStatus] = useState<string>(
     submission.payment?.status || (submission.status === 'approved' ? 'captured' : 'pending')
   );
@@ -582,7 +584,8 @@ https://www.ekdujekeliye.in/invitation/${submission.inquiryId}
                 onChange={(e) => setStatus(e.target.value as any)}
                 className="w-full px-3 py-2.5 border border-stone-300 rounded-xl font-bold text-xs bg-stone-50 focus:bg-white text-stone-900 focus:ring-2 focus:ring-rose-500 cursor-pointer"
               >
-                <option value="approved">Approved (Active Pass)</option>
+                {/* Approval comes only from a confirmed payment; shown only to display an existing approval. */}
+                {alreadyApproved && <option value="approved">Approved (Active Pass)</option>}
                 <option value="pending">Pending (Review)</option>
                 <option value="rejected">Rejected</option>
               </select>
@@ -597,7 +600,7 @@ https://www.ekdujekeliye.in/invitation/${submission.inquiryId}
                 onChange={(e) => setPaymentStatus(e.target.value)}
                 className="w-full px-3 py-2.5 border border-stone-300 rounded-xl font-bold text-xs bg-stone-50 focus:bg-white text-stone-900 focus:ring-2 focus:ring-rose-500 cursor-pointer"
               >
-                <option value="captured">Paid / Captured</option>
+                {alreadyApproved && <option value="captured">Paid / Captured</option>}
                 <option value="pending">Pending / Unpaid</option>
                 <option value="failed">Failed</option>
               </select>
