@@ -17,13 +17,30 @@ export interface TierStat {
 
 export type FunnelStatusKey = 'inquiry' | 'reserved' | 'unpaid' | 'paid' | 'freeSeat' | 'vip' | 'complimentary' | 'rejected';
 
+export interface RegistrationFunnelTier {
+  zoneId: string;
+  name: string;
+  code: string;
+  price?: number;
+  capacity: number;
+  seatsUsed: number;
+  paid?: number;
+  freeSeat?: number;
+  vip?: number;
+  complimentary?: number;
+  reserved: number;
+  unpaid: number;
+  rejected?: number;
+  total?: number;
+}
+
 /** Registration Desk funnel: every registration counted once by status, once by source. */
 export interface RegistrationFunnel {
   total: number;
   approved: number;
   status: Record<FunnelStatusKey, number>;
   sources: Array<{ key: string; label: string; total: number; approved: number } & Record<FunnelStatusKey, number>>;
-  tiers: Array<{ zoneId: string; name: string; code: string; capacity: number; seatsUsed: number; reserved: number; unpaid: number }>;
+  tiers: RegistrationFunnelTier[];
 }
 
 export interface DashboardSummary {

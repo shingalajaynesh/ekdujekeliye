@@ -135,10 +135,17 @@ export function shapeFunnel(rows = [], event = null) {
         zoneId: id,
         name: zone?.name || (event?.hasZones ? 'No tier' : 'General'),
         code: zone ? seatCodeForZone(zone) : '',
+        price: zone ? Number(zone.price || 0) : Number(event?.price || 0),
         capacity: zone ? Number(zone.capacity || 0) : (event?.hasZones ? 0 : Number(event?.capacity || 0)),
         seatsUsed: 0,
+        paid: 0,
+        freeSeat: 0,
+        vip: 0,
+        complimentary: 0,
         reserved: 0,
-        unpaid: 0
+        unpaid: 0,
+        rejected: 0,
+        total: 0
       });
     }
     return tierMap.get(id);
@@ -157,9 +164,17 @@ export function shapeFunnel(rows = [], event = null) {
     s[st] += count;
     if (event) {
       const tier = tierFor(row._id?.zone);
-      if (APPROVED_STATUSES.includes(st)) tier.seatsUsed += count;
-      else if (st === 'reserved') tier.reserved += count;
-      else if (st === 'unpaid') tier.unpaid += count;
+      tier.total += count;
+      if (APPROVED_STATUSES.includes(st)) {
+        tier.seatsUsed += count;
+        tier[st] += count;
+      } else if (st === 'reserved') {
+        tier.reserved += count;
+      } else if (st === 'unpaid') {
+        tier.unpaid += count;
+      } else if (st === 'rejected') {
+        tier.rejected += count;
+      }
     }
   }
 
@@ -172,7 +187,11 @@ export function shapeFunnel(rows = [], event = null) {
       .map((s) => ({ ...s, approved: APPROVED_STATUSES.reduce((sum, k) => sum + s[k], 0) }))
       .filter((s) => s.total > 0),
     tiers: event
-      ? Array.from(tierMap.values()).filter((t) => t.capacity > 0 || t.seatsUsed + t.reserved + t.unpaid > 0)
+      ? Array.from(tierMap.values()).filter((t) =>
+          t.zoneId === 'unassigned'
+            ? (t.seatsUsed + t.reserved + t.unpaid > 0)
+            : (t.capacity > 0 || t.seatsUsed + t.reserved + t.unpaid + t.rejected > 0)
+        )
       : []
   };
 }

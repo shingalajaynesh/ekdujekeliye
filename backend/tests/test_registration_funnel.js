@@ -101,8 +101,21 @@ async function run() {
   const wh = f.tiers.find((t) => t.zoneId === 'zone-wh');
   const pl = f.tiers.find((t) => t.zoneId === 'zone-pl');
   check(wh?.code === 'WH' && wh.capacity === 3, 'Warm Hug code and capacity from the event');
-  check(wh?.seatsUsed === 5 && wh.reserved === 1 && wh.unpaid === 2, `WH 5 used, 1 reserved, 2 unpaid (${wh?.seatsUsed}/${wh?.reserved}/${wh?.unpaid})`);
-  check(pl?.seatsUsed === 2 && pl.capacity === 2, 'PL 2 / 2');
+  check(
+    wh?.seatsUsed === 5 &&
+      wh?.paid === 2 &&
+      wh?.vip === 1 &&
+      wh?.freeSeat === 1 &&
+      wh?.complimentary === 1 &&
+      wh.reserved === 1 &&
+      wh.unpaid === 2 &&
+      wh?.rejected === 1,
+    `WH 5 used (2 paid, 1 VIP, 1 free, 1 comp), 1 reserved, 2 unpaid, 1 rejected (${wh?.seatsUsed}/${wh?.paid}/${wh?.vip}/${wh?.freeSeat}/${wh?.complimentary})`
+  );
+  check(
+    pl?.seatsUsed === 2 && pl?.paid === 2 && pl?.vip === 0 && pl?.freeSeat === 0 && pl.capacity === 2,
+    `PL 2 / 2 (2 paid, 0 free/VIP) (${pl?.seatsUsed}/${pl?.paid})`
+  );
   check(!f.tiers.some((t) => t.zoneId === 'unassigned'), 'Step-1 inquiry (no tier chosen) does not create a fake tier row');
 }
 
