@@ -143,6 +143,7 @@ export const SuperAdminDashboard = () => {
         activeEvents={metrics.activeEvents}
         isLoading={metrics.loading}
         tierStats={metrics.tierStats}
+        funnel={metrics.funnel}
         timeline={metrics.timeline}
         cityStats={metrics.cityStats}
         recentSubmissions={metrics.recentSubmissions}

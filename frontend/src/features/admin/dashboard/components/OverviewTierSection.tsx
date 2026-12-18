@@ -1,218 +1,458 @@
 'use client';
 
 import React from 'react';
-import { TierStat } from '../../../../services/admin/dashboardApi';
+import { RegistrationFunnelTier, TierStat } from '../../../../services/admin/dashboardApi';
 
-/** Overview section 4: per-tier seats, fill and revenue. */
+/** Unified Category Intelligence: merges capacity/attendance tierStats with paid/free/vip/reserved funnel splits. */
 export interface OverviewTierSectionProps {
   roleAccentPill: string;
   safeTierStats: TierStat[];
+  funnelTiers?: RegistrationFunnelTier[];
+  compactSummaryOnly?: boolean;
+  onDrillDownTier?: (tierId: string) => void;
 }
 
-export const OverviewTierSection: React.FC<OverviewTierSectionProps> = ({ roleAccentPill, safeTierStats }) => {
-  // 4. Dynamic Ticket Tier Comparative Bar Chart Visualizer
+interface MergedCategoryRow {
+  id: string;
+  name: string;
+  code: string;
+  price: number;
+  capacity: number;
+  total: number;
+  approved: number;
+  paid: number | null;
+  freeSeat: number;
+  vip: number;
+  complimentary: number;
+  reserved: number;
+  unpaid: number;
+  pending: number;
+  rejected: number;
+  present: number;
+  missingPhoto: number;
+  fillPercentage: number;
+  attendanceRate: number;
+  isHighestDemand: boolean;
+}
+
+function normalizeZoneKey(v?: string): string {
+  return String(v || '')
+    .replace(/\s*\([^)]*\)/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+export const OverviewTierSection: React.FC<OverviewTierSectionProps> = ({
+  roleAccentPill,
+  safeTierStats,
+  funnelTiers = [],
+  compactSummaryOnly = false,
+  onDrillDownTier
+}) => {
+  const [viewMode, setViewMode] = React.useState<'cards' | 'matrix'>('cards');
+
+  const mergedRows = React.useMemo<MergedCategoryRow[]>(() => {
+    const matchedFunnelKeys = new Set<string>();
+    const findFunnelMatch = (tier: TierStat): RegistrationFunnelTier | undefined => {
+      const idLower = String(tier.id || '').toLowerCase();
+      const nameNorm = normalizeZoneKey(tier.name);
+      return funnelTiers.find((ft) => {
+        if (ft.zoneId && ft.zoneId.toLowerCase() === idLower) return true;
+        return nameNorm && normalizeZoneKey(ft.name) === nameNorm;
+      });
+    };
+
+    const rows: MergedCategoryRow[] = safeTierStats.map((tier) => {
+      const ft = findFunnelMatch(tier);
+      if (ft?.zoneId) matchedFunnelKeys.add(ft.zoneId.toLowerCase());
+      const cap = Number(tier.capacity || ft?.capacity || 0);
+      const approved = ft ? ft.seatsUsed : tier.approved || 0;
+      const present = ft?.present ?? tier.present ?? 0;
+      const fillPct = cap > 0 ? Math.min(100, Math.round((approved / cap) * 100)) : tier.fillPercentage || 0;
+      const attRate = approved > 0 ? parseFloat(((present / approved) * 100).toFixed(1)) : 0;
+
+      return {
+        id: tier.id || ft?.zoneId || tier.name,
+        name: tier.name || ft?.name || 'Tier',
+        code: ft?.code || '',
+        price: Number(tier.price || ft?.price || 0),
+        capacity: cap,
+        total: ft?.total ?? tier.total ?? 0,
+        approved,
+        paid: typeof ft?.paid === 'number' ? ft.paid : null,
+        freeSeat: Number(ft?.freeSeat || 0),
+        vip: Number(ft?.vip || 0),
+        complimentary: Number(ft?.complimentary || 0),
+        reserved: Number(ft?.reserved || 0),
+        unpaid: Number(ft?.unpaid || 0),
+        pending: tier.pending || (Number(ft?.reserved || 0) + Number(ft?.unpaid || 0)),
+        rejected: Number(ft?.rejected ?? tier.rejected ?? 0),
+        present,
+        missingPhoto: Number(ft?.missingPhoto || 0),
+        fillPercentage: fillPct,
+        attendanceRate: attRate,
+        isHighestDemand: Boolean(tier.isHighestDemand)
+      };
+    });
+
+    // Include any funnel tier not already represented in safeTierStats (e.g., all-events or unassigned zone seats)
+    for (const ft of funnelTiers) {
+      if (matchedFunnelKeys.has(String(ft.zoneId || '').toLowerCase())) continue;
+      if (ft.zoneId === 'unassigned' && ft.seatsUsed + ft.reserved + ft.unpaid === 0) continue;
+      const cap = Number(ft.capacity || 0);
+      const approved = ft.seatsUsed || 0;
+      const present = Number(ft.present || 0);
+      rows.push({
+        id: ft.zoneId,
+        name: ft.name,
+        code: ft.code || '',
+        price: Number(ft.price || 0),
+        capacity: cap,
+        total: Number(ft.total || approved + ft.reserved + ft.unpaid),
+        approved,
+        paid: typeof ft.paid === 'number' ? ft.paid : null,
+        freeSeat: Number(ft.freeSeat || 0),
+        vip: Number(ft.vip || 0),
+        complimentary: Number(ft.complimentary || 0),
+        reserved: Number(ft.reserved || 0),
+        unpaid: Number(ft.unpaid || 0),
+        pending: Number(ft.reserved || 0) + Number(ft.unpaid || 0),
+        rejected: Number(ft.rejected || 0),
+        present,
+        missingPhoto: Number(ft.missingPhoto || 0),
+        fillPercentage: cap > 0 ? Math.min(100, Math.round((approved / cap) * 100)) : 0,
+        attendanceRate: approved > 0 ? parseFloat(((present / approved) * 100).toFixed(1)) : 0,
+        isHighestDemand: false
+      });
+    }
+
+    return rows;
+  }, [safeTierStats, funnelTiers]);
+
+  if (mergedRows.length === 0) return null;
+
+  const hasAnyPaidSplit = mergedRows.some((r) => r.paid !== null);
+  const sumPaid = mergedRows.reduce((s, r) => s + (r.paid ?? 0), 0);
+  const sumApproved = mergedRows.reduce((s, r) => s + r.approved, 0);
+  const sumPresent = mergedRows.reduce((s, r) => s + r.present, 0);
+
   return (
-    <div className="bg-white border border-stone-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-stone-100">
+    <section
+      className="bg-white border border-stone-200/90 rounded-2xl p-4 sm:p-6 shadow-xs space-y-4"
+      aria-label="Category seat and paid breakdown"
+    >
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-stone-100">
         <div>
-          <div className="flex items-center gap-2">
-            <span className={`text-xs font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-lg border ${roleAccentPill}`}>
-              Tier Intelligence
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-lg border ${roleAccentPill}`}>
+              Category Matrix
             </span>
             <span className="text-xs font-semibold text-stone-500">
-              {safeTierStats.length} {safeTierStats.length === 1 ? 'Tier Configured' : 'Tiers Configured'}
+              {mergedRows.length} {mergedRows.length === 1 ? 'category' : 'categories'}
+            </span>
+            {hasAnyPaidSplit && (
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono">
+                {sumPaid} Paid / {sumApproved} Seats
+              </span>
+            )}
+            <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-stone-100 text-stone-700 border border-stone-200 font-mono">
+              {sumPresent} Gate In
             </span>
           </div>
-          <h2 className="text-lg font-extrabold text-stone-900 tracking-tight mt-1">
-            Ticket Tier Intake & Capacity Distribution
+          <h2 className="text-base sm:text-lg font-extrabold text-stone-900 tracking-tight mt-1">
+            Seats, Actual Paid &amp; Gate Attendance by Category
           </h2>
         </div>
-        <div className="flex items-center gap-3 text-xs font-bold">
-          <span className="flex items-center gap-1.5 text-stone-600">
-            <span className="w-2.5 h-2.5 rounded-sm bg-[#047857]" /> Approved
-          </span>
-          <span className="flex items-center gap-1.5 text-stone-600">
-            <span className="w-2.5 h-2.5 rounded-sm bg-[#D97706]" /> Pending
-          </span>
-          <span className="flex items-center gap-1.5 text-stone-600">
-            <span className="w-2.5 h-2.5 rounded-sm bg-[#9F1239]" /> Rejected
-          </span>
-        </div>
+
+        {/* Desktop Cards vs Matrix Toggle (mobile stays optimized card grid) */}
+        {!compactSummaryOnly && (
+          <div className="hidden md:flex items-center gap-2">
+            <div className="flex items-center bg-stone-100 p-0.5 rounded-xl border border-stone-200">
+              <button
+                type="button"
+                onClick={() => setViewMode('cards')}
+                className={`px-3 py-1.5 text-xs rounded-lg transition-all cursor-pointer ${
+                  viewMode === 'cards' ? 'bg-white text-stone-900 font-extrabold shadow-2xs' : 'text-stone-500 font-bold hover:text-stone-900'
+                }`}
+              >
+                Cards
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('matrix')}
+                className={`px-3 py-1.5 text-xs rounded-lg transition-all cursor-pointer ${
+                  viewMode === 'matrix' ? 'bg-white text-stone-900 font-extrabold shadow-2xs' : 'text-stone-500 font-bold hover:text-stone-900'
+                }`}
+              >
+                Matrix Table
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Dynamic Tier Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-        {safeTierStats.map((tier, idx) => {
-          const tierTot = tier.total || 0;
-          const appPct = tierTot > 0 ? ((tier.approved / tierTot) * 100) : 0;
-          const pendPct = tierTot > 0 ? ((tier.pending / tierTot) * 100) : 0;
-          const rejPct = tierTot > 0 ? ((tier.rejected / tierTot) * 100) : 0;
-          const tierCap = Number(tier.capacity || 0);
-          const remainingSeats = tierCap > 0 ? Math.max(0, tierCap - (tier.approved || 0)) : null;
+      {/* Bar Color Legend */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-bold text-stone-600">
+        {hasAnyPaidSplit ? (
+          <>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-sm bg-emerald-600" /> Actual Paid
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-sm bg-[#D97706]" /> Free Seat / VIP / Comp
+            </span>
+          </>
+        ) : (
+          <span className="flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-sm bg-[#BE123C]" /> Approved Seats
+          </span>
+        )}
+        <span className="flex items-center gap-1.5">
+          <span className="w-2.5 h-2.5 rounded-sm bg-stone-200 border border-stone-300" /> Remaining Capacity
+        </span>
+      </div>
+
+      {/* Cards Grid (Always on < md; default on Desktop) */}
+      <div
+        className={`grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 ${
+          !compactSummaryOnly && viewMode === 'matrix' ? 'md:hidden' : ''
+        }`}
+      >
+        {mergedRows.map((row) => {
+          const cap = row.capacity;
+          const over = cap > 0 && row.approved > cap;
+          const hasPaid = row.paid !== null;
+          const paidVal = row.paid ?? 0;
+          const nonPaidVal = hasPaid ? Math.max(0, row.approved - paidVal) : 0;
+          const scale = cap > 0 ? Math.max(cap, row.approved) : Math.max(1, row.approved);
+          const paidPctBar = hasPaid
+            ? Math.min(100, (paidVal / scale) * 100)
+            : cap > 0
+              ? Math.min(100, (row.approved / cap) * 100)
+              : 0;
+          const nonPaidPctBar = hasPaid
+            ? Math.min(Math.max(0, 100 - paidPctBar), (nonPaidVal / scale) * 100)
+            : 0;
+          const remaining = cap > 0 ? cap - row.approved : null;
+          const waitingTotal = row.reserved + row.unpaid || row.pending;
 
           return (
             <div
-              key={tier.id || tier.name || `tier-card-${idx}`}
-              className={`p-4 rounded-xl border transition-all ${tier.isHighestDemand
-                  ? 'bg-amber-50/50 border-amber-300'
-                  : 'bg-stone-50/70 border-stone-200 hover:border-stone-300'
-                }`}
+              key={row.id}
+              className={`rounded-xl border p-3.5 sm:p-4 transition-all flex flex-col justify-between gap-3 ${
+                over
+                  ? 'bg-rose-50/40 border-rose-200'
+                  : row.isHighestDemand
+                    ? 'bg-amber-50/40 border-amber-300/90'
+                    : 'bg-stone-50/60 border-stone-200 hover:border-stone-300'
+              }`}
             >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-extrabold text-stone-900 text-base">
-                      {tier.name}
-                    </span>
-                    {tier.isHighestDemand && (
-                      <span className="inline-flex items-center gap-1 text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300 tracking-wider">
-                        <svg className="w-2.5 h-2.5 fill-current text-amber-700" viewBox="0 0 20 20">
-                          <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                        </svg>
-                        Highest Demand
+              {/* Top Row */}
+              <div className="space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {row.code && (
+                        <span className="font-mono text-[10px] font-black px-1.5 py-0.5 rounded bg-rose-50 text-[#881337] border border-rose-200 shrink-0">
+                          {row.code}
+                        </span>
+                      )}
+                      <span className="font-extrabold text-stone-900 text-sm sm:text-base truncate">
+                        {row.name}
+                      </span>
+                      {row.isHighestDemand && (
+                        <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300">
+                          Top Demand
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] font-semibold text-stone-500 mt-0.5 flex flex-wrap items-center gap-x-2">
+                      <span>{row.price > 0 ? `₹${row.price.toLocaleString('en-IN')}` : 'Standard'}</span>
+                      <span>·</span>
+                      <span>{row.total} inquiries</span>
+                      {cap > 0 && (
+                        <>
+                          <span>·</span>
+                          <span className={over ? 'text-rose-700 font-bold' : ''}>
+                            {row.fillPercentage}% full
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="text-right shrink-0">
+                    {hasPaid && (
+                      <span className="inline-block font-mono text-[11px] font-black px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200 whitespace-nowrap">
+                        {paidVal} paid
                       </span>
                     )}
-                  </div>
-                  <div className="text-xs font-semibold text-stone-500 mt-0.5">
-                    {tier.price ? `₹${tier.price.toLocaleString('en-IN')} / couple` : 'Standard Pass'}
-                    {tierCap > 0 ? ` • Capacity: ${tierCap}` : ''}
-                    {remainingSeats !== null ? ` • Left: ${remainingSeats}` : ''}
+                    <div className={`font-mono text-sm font-black mt-0.5 ${over ? 'text-rose-700' : 'text-stone-900'}`}>
+                      {row.approved}
+                      <span className="text-xs font-semibold text-stone-500"> / {cap || '—'}</span>
+                    </div>
                   </div>
                 </div>
 
-                <span className="font-mono font-black text-xl text-stone-900">
-                  {tier.total}
-                  <span className="text-[10px] text-stone-400 font-normal block text-right">inquiries</span>
-                </span>
-              </div>
-
-              {/* Stacked Horizontal Visualization Bar */}
-              <div className="mt-3.5 space-y-1">
-                <div className="w-full bg-stone-200 rounded-full h-3 flex overflow-hidden p-0.5 gap-0.5">
-                  {tierTot > 0 ? (
-                    <>
-                      <div
-                        className="h-full bg-[#047857] rounded-sm transition-all"
-                        style={{ width: `${appPct}%` }}
-                        title={`Approved: ${tier.approved} (${appPct.toFixed(0)}%)`}
-                      />
-                      <div
-                        className="h-full bg-[#D97706] rounded-sm transition-all"
-                        style={{ width: `${pendPct}%` }}
-                        title={`Pending: ${tier.pending} (${pendPct.toFixed(0)}%)`}
-                      />
-                      <div
-                        className="h-full bg-[#9F1239] rounded-sm transition-all"
-                        style={{ width: `${rejPct}%` }}
-                        title={`Rejected: ${tier.rejected} (${rejPct.toFixed(0)}%)`}
-                      />
-                    </>
-                  ) : (
-                    <div className="h-full bg-stone-300 w-full rounded-sm" />
+                {/* Dual-Segment Bar */}
+                <div className="w-full bg-stone-200/80 rounded-full h-2.5 flex overflow-hidden gap-px">
+                  <div
+                    className={`h-full transition-all ${hasPaid ? 'bg-emerald-600' : over ? 'bg-rose-600' : 'bg-[#BE123C]'}`}
+                    style={{ width: `${paidPctBar}%` }}
+                  />
+                  {nonPaidPctBar > 0 && (
+                    <div
+                      className="h-full bg-[#D97706] transition-all"
+                      style={{ width: `${nonPaidPctBar}%` }}
+                    />
                   )}
                 </div>
               </div>
 
-              {/* Micro-Details Grid (Responsive 2-col on small mobile, 5-col on sm+) */}
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 mt-3 pt-3 border-t border-stone-200/60 text-center">
-                <div className="bg-white rounded-lg p-1.5 border border-stone-200">
-                  <span className="text-[10px] font-bold text-stone-500 block whitespace-nowrap">Approved</span>
-                  <span className="text-xs font-black text-[#047857] font-mono block">{tier.approved}</span>
+              {/* Micro Breakdown Grid */}
+              {!compactSummaryOnly && (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-center pt-1">
+                  <div className="bg-white rounded-lg p-1.5 border border-stone-200/90">
+                    <span className="text-[10px] font-bold text-stone-500 block">Actual Paid</span>
+                    <span className="font-mono text-xs font-black text-emerald-700 block">
+                      {hasPaid ? paidVal : row.approved}
+                    </span>
+                  </div>
+                  <div className="bg-white rounded-lg p-1.5 border border-stone-200/90">
+                    <span className="text-[10px] font-bold text-stone-500 block">Free / VIP</span>
+                    <span className="font-mono text-xs font-black text-amber-800 block">
+                      {hasPaid ? nonPaidVal : 0}
+                    </span>
+                    {hasPaid && (row.freeSeat > 0 || row.vip > 0 || row.complimentary > 0) && (
+                      <span className="text-[9px] text-stone-500 block truncate">
+                        {row.freeSeat > 0 ? `${row.freeSeat}F ` : ''}
+                        {row.vip > 0 ? `${row.vip}V ` : ''}
+                        {row.complimentary > 0 ? `${row.complimentary}C` : ''}
+                      </span>
+                    )}
+                  </div>
+                  <div className="bg-white rounded-lg p-1.5 border border-stone-200/90">
+                    <span className="text-[10px] font-bold text-stone-500 block">Waiting</span>
+                    <span className="font-mono text-xs font-black text-stone-800 block">{waitingTotal}</span>
+                    {row.reserved > 0 && (
+                      <span className="text-[9px] font-bold text-amber-700 block">{row.reserved} reserved</span>
+                    )}
+                  </div>
+                  <div className="bg-white rounded-lg p-1.5 border border-stone-200/90">
+                    <span className="text-[10px] font-bold text-stone-500 block">Gate In</span>
+                    <span className="font-mono text-xs font-black text-[#15803d] block">
+                      {row.present} <span className="text-[9px] font-semibold">({row.attendanceRate}%)</span>
+                    </span>
+                  </div>
                 </div>
-                <div className="bg-white rounded-lg p-1.5 border border-stone-200">
-                  <span className="text-[10px] font-bold text-stone-500 block whitespace-nowrap">Pending</span>
-                  <span className="text-xs font-black text-[#D97706] font-mono block">{tier.pending}</span>
+              )}
+
+              {/* Footer Action & Operational Alerts */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-stone-200/70 text-[11px]">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-stone-600 font-semibold">
+                  {remaining !== null && (
+                    <span className={over ? 'text-rose-700 font-bold' : remaining === 0 ? 'text-stone-500' : 'text-sky-700 font-bold'}>
+                      {over ? `Over by ${Math.abs(remaining)}` : remaining === 0 ? 'Full' : `${remaining} seats left`}
+                    </span>
+                  )}
+                  {row.rejected > 0 && <span className="text-rose-700">{row.rejected} rejected</span>}
+                  {row.missingPhoto > 0 && (
+                    <span className="text-[#9F1239] font-bold">{row.missingPhoto} missing photo</span>
+                  )}
                 </div>
-                <div className="bg-white rounded-lg p-1.5 border border-stone-200">
-                  <span className="text-[10px] font-bold text-stone-500 block whitespace-nowrap">Admitted</span>
-                  <span className="text-xs font-black text-[#15803d] font-mono block">{tier.present}</span>
-                </div>
-                <div className="bg-white rounded-lg p-1.5 border border-stone-200">
-                  <span className="text-[10px] font-bold text-stone-500 block whitespace-nowrap">Seats Left</span>
-                  <span
-                    className={`text-xs font-black font-mono block ${
-                      remainingSeats === null
-                        ? 'text-stone-400'
-                        : remainingSeats === 0
-                          ? 'text-rose-700'
-                          : tier.fillPercentage >= 85
-                            ? 'text-amber-700'
-                            : 'text-sky-700'
-                    }`}
+
+                {onDrillDownTier && !compactSummaryOnly && row.id !== 'general' && row.id !== 'unassigned' && (
+                  <button
+                    type="button"
+                    onClick={() => onDrillDownTier(row.id)}
+                    className="text-[11px] font-extrabold text-[#881337] hover:underline cursor-pointer whitespace-nowrap"
                   >
-                    {remainingSeats === null ? '—' : remainingSeats}
-                  </span>
-                </div>
-                <div className="col-span-2 sm:col-span-1 bg-white rounded-lg p-1.5 border border-stone-200">
-                  <span className="text-[10px] font-bold text-stone-500 block whitespace-nowrap">Fill Rate</span>
-                  <span className="text-xs font-black text-stone-900 font-mono block">{tier.fillPercentage}%</span>
-                </div>
+                    Filter tier →
+                  </button>
+                )}
               </div>
             </div>
           );
         })}
       </div>
 
-      {/* Tier Comparison Summary Table (Static Below Cards) */}
-      <div className="overflow-x-auto border border-stone-200 rounded-xl">
-        <table className="w-full text-left text-xs min-w-[620px]">
-          <thead className="bg-stone-100 text-stone-700 font-extrabold uppercase text-[10px] tracking-wider border-b border-stone-200">
-            <tr>
-              <th className="py-2.5 px-3.5 whitespace-nowrap">Ticket Tier / Zone</th>
-              <th className="py-2.5 px-3.5 text-right whitespace-nowrap">Price</th>
-              <th className="py-2.5 px-3.5 text-right whitespace-nowrap">Total Demand</th>
-              <th className="py-2.5 px-3.5 text-right text-[#047857] whitespace-nowrap">Approved Passes</th>
-              <th className="py-2.5 px-3.5 text-right text-[#D97706] whitespace-nowrap">Pending Review</th>
-              <th className="py-2.5 px-3.5 text-right text-[#9F1239] whitespace-nowrap">Rejected</th>
-              <th className="py-2.5 px-3.5 text-right text-[#15803d] whitespace-nowrap">Gate Present</th>
-              <th className="py-2.5 px-3.5 text-right text-sky-700 whitespace-nowrap">Seats Left</th>
-              <th className="py-2.5 px-3.5 text-right whitespace-nowrap">Fill Rate</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-stone-100 font-medium text-stone-700">
-            {safeTierStats.map((tier, idx) => {
-              const tierCap = Number(tier.capacity || 0);
-              const remainingSeats = tierCap > 0 ? Math.max(0, tierCap - (tier.approved || 0)) : null;
-              return (
-              <tr key={tier.id || tier.name || `tier-tbl-${idx}`} className="hover:bg-stone-50 transition-colors">
-                <td className="py-2.5 px-3.5 font-bold text-stone-900 flex items-center gap-2 whitespace-nowrap">
-                  <span>{tier.name}</span>
-                  {tier.isHighestDemand && (
-                    <span className="text-[9px] font-extrabold px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 whitespace-nowrap">
-                      Top Demand
-                    </span>
-                  )}
-                </td>
-                <td className="py-2.5 px-3.5 text-right font-mono text-stone-600 whitespace-nowrap">
-                  {tier.price ? `₹${tier.price}` : 'Free'}
-                </td>
-                <td className="py-2.5 px-3.5 text-right font-mono font-black text-stone-900 whitespace-nowrap">
-                  {tier.total}
-                </td>
-                <td className="py-2.5 px-3.5 text-right font-mono font-bold text-[#047857] whitespace-nowrap">
-                  {tier.approved}
-                </td>
-                <td className="py-2.5 px-3.5 text-right font-mono font-bold text-[#D97706] whitespace-nowrap">
-                  {tier.pending}
-                </td>
-                <td className="py-2.5 px-3.5 text-right font-mono font-bold text-[#9F1239] whitespace-nowrap">
-                  {tier.rejected}
-                </td>
-                <td className="py-2.5 px-3.5 text-right font-mono font-bold text-[#15803d] whitespace-nowrap">
-                  {tier.present}
-                </td>
-                <td className="py-2.5 px-3.5 text-right font-mono font-bold text-sky-700 whitespace-nowrap">
-                  {remainingSeats === null ? '—' : `${remainingSeats}${tierCap > 0 ? ` / ${tierCap}` : ''}`}
-                </td>
-                <td className="py-2.5 px-3.5 text-right font-mono font-extrabold text-stone-900 whitespace-nowrap">
-                  {tier.fillPercentage}%
-                </td>
+      {/* Desktop Matrix View (md+, only when switched to 'matrix') */}
+      {!compactSummaryOnly && viewMode === 'matrix' && (
+        <div className="hidden md:block overflow-x-auto border border-stone-200 rounded-xl">
+          <table className="w-full text-left text-xs min-w-[760px]">
+            <thead className="bg-stone-100 text-stone-700 font-extrabold uppercase text-[10px] tracking-wider border-b border-stone-200">
+              <tr>
+                <th className="py-2.5 px-3.5 whitespace-nowrap">Category / Tier</th>
+                <th className="py-2.5 px-2.5 text-right whitespace-nowrap">Price</th>
+                <th className="py-2.5 px-2.5 text-right whitespace-nowrap">Demand</th>
+                <th className="py-2.5 px-2.5 text-right text-emerald-700 whitespace-nowrap">Paid</th>
+                <th className="py-2.5 px-2.5 text-right text-amber-800 whitespace-nowrap">Free / VIP</th>
+                <th className="py-2.5 px-2.5 text-right whitespace-nowrap">Seats / Cap</th>
+                <th className="py-2.5 px-2.5 text-right whitespace-nowrap">Waiting (Res)</th>
+                <th className="py-2.5 px-2.5 text-right text-[#15803d] whitespace-nowrap">Gate In</th>
+                <th className="py-2.5 px-2.5 text-right text-rose-700 whitespace-nowrap">No Photo</th>
+                <th className="py-2.5 px-3.5 text-right whitespace-nowrap">Left</th>
               </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </div>
+            </thead>
+            <tbody className="divide-y divide-stone-100 font-medium text-stone-700">
+              {mergedRows.map((row) => {
+                const cap = row.capacity;
+                const remaining = cap > 0 ? cap - row.approved : null;
+                const over = remaining !== null && remaining < 0;
+                const hasPaid = row.paid !== null;
+                const nonPaidVal = hasPaid ? Math.max(0, row.approved - (row.paid ?? 0)) : 0;
+                const waitingTotal = row.reserved + row.unpaid || row.pending;
+
+                return (
+                  <tr
+                    key={`mtx-${row.id}`}
+                    onClick={() => onDrillDownTier && row.id !== 'general' && row.id !== 'unassigned' && onDrillDownTier(row.id)}
+                    className={`transition-colors ${onDrillDownTier && row.id !== 'general' && row.id !== 'unassigned' ? 'hover:bg-stone-50 cursor-pointer' : 'hover:bg-stone-50/70'}`}
+                  >
+                    <td className="py-2.5 px-3.5 font-bold text-stone-900 whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1.5">
+                        {row.code && (
+                          <span className="font-mono text-[10px] font-black px-1.5 py-0.5 rounded bg-rose-50 text-[#881337] border border-rose-200">
+                            {row.code}
+                          </span>
+                        )}
+                        <span>{row.name}</span>
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-2.5 text-right font-mono text-stone-600 whitespace-nowrap">
+                      {row.price > 0 ? `₹${row.price.toLocaleString('en-IN')}` : '—'}
+                    </td>
+                    <td className="py-2.5 px-2.5 text-right font-mono font-bold text-stone-900">{row.total}</td>
+                    <td className="py-2.5 px-2.5 text-right font-mono font-black text-emerald-700">
+                      {hasPaid ? row.paid : '—'}
+                    </td>
+                    <td className="py-2.5 px-2.5 text-right font-mono text-amber-800 whitespace-nowrap">
+                      {hasPaid ? nonPaidVal : '—'}
+                    </td>
+                    <td className={`py-2.5 px-2.5 text-right font-mono font-bold whitespace-nowrap ${over ? 'text-rose-700' : 'text-stone-900'}`}>
+                      {row.approved} / {cap || '—'}
+                    </td>
+                    <td className="py-2.5 px-2.5 text-right font-mono text-amber-700 whitespace-nowrap">
+                      {waitingTotal}
+                      {row.reserved > 0 ? ` (${row.reserved}r)` : ''}
+                    </td>
+                    <td className="py-2.5 px-2.5 text-right font-mono font-bold text-[#15803d] whitespace-nowrap">
+                      {row.present} <span className="text-[10px] font-normal">({row.attendanceRate}%)</span>
+                    </td>
+                    <td className="py-2.5 px-2.5 text-right font-mono font-bold text-rose-700">
+                      {row.missingPhoto}
+                    </td>
+                    <td className={`py-2.5 px-3.5 text-right font-mono font-bold whitespace-nowrap ${over ? 'text-rose-700' : 'text-sky-700'}`}>
+                      {remaining === null ? '—' : over ? `+${Math.abs(remaining)} over` : remaining}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 };

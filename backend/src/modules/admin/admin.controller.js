@@ -1303,6 +1303,7 @@ export const getAdminDashboardSummary = async (req, res) => {
         approved: s.approved,
         pending: s.pending,
         inquiry: s.inquiry,
+        waiting: (s.pending || 0) + (s.inquiry || 0),
         rejected: s.rejected,
         present: s.present,
         vipTotal: s.vipTotal || 0,

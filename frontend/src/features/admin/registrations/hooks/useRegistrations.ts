@@ -20,22 +20,34 @@ export interface UseRegistrationsOptions {
   initialPhotoFilter?: string;
 }
 
-const consumeRegistrationHandoff = () => {
+interface RegistrationHandoffPayload {
+  search?: string;
+  status?: string;
+  payment?: string;
+  attendance?: string;
+  photo?: string;
+  tier?: string;
+  entryType?: EntryTypeFilter;
+  resetOthers?: boolean;
+}
+
+const peekRegistrationHandoff = (): RegistrationHandoffPayload | null => {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = sessionStorage.getItem('edkl_admin_reg_handoff');
+    return raw ? (JSON.parse(raw) as RegistrationHandoffPayload) : null;
+  } catch {
+    return null;
+  }
+};
+
+const consumeRegistrationHandoff = (): RegistrationHandoffPayload | null => {
   if (typeof window === 'undefined') return null;
   try {
     const raw = sessionStorage.getItem('edkl_admin_reg_handoff');
     if (raw) {
       sessionStorage.removeItem('edkl_admin_reg_handoff');
-      return JSON.parse(raw) as {
-        search?: string;
-        status?: string;
-        payment?: string;
-        attendance?: string;
-        photo?: string;
-        tier?: string;
-        entryType?: EntryTypeFilter;
-        resetOthers?: boolean;
-      };
+      return JSON.parse(raw) as RegistrationHandoffPayload;
     }
   } catch {
     // Ignore malformed handoff JSON
@@ -46,12 +58,6 @@ const consumeRegistrationHandoff = () => {
 export function useRegistrations(options?: UseRegistrationsOptions) {
   const { selectedProgramId, programs, loadingPrograms, role, activeSection } = useAdmin();
 
-  const initialHandoffRef = useRef<ReturnType<typeof consumeRegistrationHandoff> | undefined>(undefined);
-  if (initialHandoffRef.current === undefined) {
-    initialHandoffRef.current = consumeRegistrationHandoff();
-  }
-  const initialHandoff = initialHandoffRef.current;
-
   const [viewMode, setViewMode] = useState<ViewMode>('all');
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [loading, setLoading] = useState(false);
@@ -60,30 +66,24 @@ export function useRegistrations(options?: UseRegistrationsOptions) {
   const [searchQuery, setSearchQuery] = useState(() => {
     if (typeof window !== 'undefined') {
       const s = sessionStorage.getItem('edkl_admin_reg_search');
-      if (s) {
-        sessionStorage.removeItem('edkl_admin_reg_search');
-        return s;
-      }
+      if (s) return s;
     }
-    return initialHandoff?.search || '';
+    return peekRegistrationHandoff()?.search || '';
   });
-  const [statusFilter, setStatusFilter] = useState(() => initialHandoff?.status || options?.initialStatusFilter || 'all');
-  const [paymentFilter, setPaymentFilter] = useState(() => initialHandoff?.payment || 'all');
-  const [attendanceFilter, setAttendanceFilter] = useState(() => initialHandoff?.attendance || options?.initialAttendanceFilter || 'all');
-  const [tierFilter, setTierFilter] = useState(() => initialHandoff?.tier || options?.initialTierFilter || 'all');
-  const [photoFilter, setPhotoFilter] = useState(() => initialHandoff?.photo || options?.initialPhotoFilter || 'all');
+  const [statusFilter, setStatusFilter] = useState(() => peekRegistrationHandoff()?.status || options?.initialStatusFilter || 'all');
+  const [paymentFilter, setPaymentFilter] = useState(() => peekRegistrationHandoff()?.payment || 'all');
+  const [attendanceFilter, setAttendanceFilter] = useState(() => peekRegistrationHandoff()?.attendance || options?.initialAttendanceFilter || 'all');
+  const [tierFilter, setTierFilter] = useState(() => peekRegistrationHandoff()?.tier || options?.initialTierFilter || 'all');
+  const [photoFilter, setPhotoFilter] = useState(() => peekRegistrationHandoff()?.photo || options?.initialPhotoFilter || 'all');
   const [dateRangeFilter, setDateRangeFilter] = useState('all');
   const [startDateFilter, setStartDateFilter] = useState('');
   const [endDateFilter, setEndDateFilter] = useState('');
   const [entryTypeFilter, setEntryTypeFilter] = useState<EntryTypeFilter>(() => {
     if (typeof window !== 'undefined') {
       const t = sessionStorage.getItem('edkl_admin_reg_entry_type');
-      if (t) {
-        sessionStorage.removeItem('edkl_admin_reg_entry_type');
-        return t as EntryTypeFilter;
-      }
+      if (t) return t as EntryTypeFilter;
     }
-    return initialHandoff?.entryType || 'all';
+    return peekRegistrationHandoff()?.entryType || 'all';
   });
 
   // Cross-section navigation listener (e.g. from Overview KPIs, Team 100 tab, or Live Intake Feed)

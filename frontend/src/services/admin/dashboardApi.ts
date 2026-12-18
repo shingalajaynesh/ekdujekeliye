@@ -31,15 +31,30 @@ export interface RegistrationFunnelTier {
   reserved: number;
   unpaid: number;
   rejected?: number;
+  present?: number;
+  missingPhoto?: number;
   total?: number;
+}
+
+export interface RegistrationFunnelSource extends Record<FunnelStatusKey, number> {
+  key: string;
+  label: string;
+  total: number;
+  approved: number;
+  waiting?: number;
+  present?: number;
+  missingPhoto?: number;
 }
 
 /** Registration Desk funnel: every registration counted once by status, once by source. */
 export interface RegistrationFunnel {
   total: number;
   approved: number;
+  waiting?: number;
+  present?: number;
+  missingPhoto?: number;
   status: Record<FunnelStatusKey, number>;
-  sources: Array<{ key: string; label: string; total: number; approved: number } & Record<FunnelStatusKey, number>>;
+  sources: RegistrationFunnelSource[];
   tiers: RegistrationFunnelTier[];
 }
 
@@ -50,6 +65,7 @@ export interface DashboardSummary {
     approved: number;
     pending: number;
     inquiry?: number;
+    waiting?: number;
     rejected: number;
     present: number;
     attendanceRate: number;

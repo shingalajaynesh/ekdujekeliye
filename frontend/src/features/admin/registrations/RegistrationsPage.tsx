@@ -215,6 +215,7 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
   });
 
   const [funnel, setFunnel] = React.useState<RegistrationFunnel | null>(null);
+  const [showFunnelDrawer, setShowFunnelDrawer] = React.useState(false);
   const overviewSeqRef = React.useRef(0);
 
   const fetchOverviewStats = React.useCallback(async () => {
@@ -285,7 +286,7 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
         <TrashSubmissionsView />
       ) : (
         <div className="space-y-4">
-          {/* 5 Interactive Metric Overview Cards (Transferred to Registrations Tab for Staff, Admin, Super Admin) */}
+          {/* Slim Mobile & Desktop Ribbon (single compact pill row on < md, 5 cards on md+) */}
           <RegistrationsOverviewRibbon
             total={overviewStats.total}
             approved={overviewStats.approved}
@@ -296,13 +297,52 @@ export const RegistrationsPage: React.FC<RegistrationsPageProps> = ({
             vipTotal={overviewStats.vipTotal}
             statusFilter={statusFilter}
             attendanceFilter={attendanceFilter}
+            funnel={funnel}
             onFilterChange={(filters) => {
               setStatusFilter(filters.status);
               setAttendanceFilter(filters.attendance);
             }}
           />
 
-          {!isStaff && <RegistrationFunnelPanel funnel={funnel} />}
+          {/* Compact Collapsible Funnel Summary Toggle (collapsed by default so mobile stays fast) */}
+          {!isStaff && funnel && funnel.total > 0 && (
+            <div className="space-y-2">
+              <div className="bg-white border border-stone-200/90 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs shadow-2xs">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+                  <span className="font-extrabold text-stone-800 whitespace-nowrap">Desk Breakdown:</span>
+                  <span className="font-mono font-bold text-emerald-700 whitespace-nowrap">
+                    {funnel.status.paid} paid
+                  </span>
+                  <span className="text-stone-300">·</span>
+                  <span className="font-mono text-amber-800 whitespace-nowrap">
+                    {funnel.waiting ?? (funnel.status.inquiry + funnel.status.reserved + funnel.status.unpaid)} waiting
+                    {funnel.status.reserved > 0 ? ` (${funnel.status.reserved} live)` : ''}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowFunnelDrawer((prev) => !prev)}
+                  className="text-[11px] font-extrabold text-[#881337] hover:underline shrink-0 whitespace-nowrap min-h-[32px] px-1 cursor-pointer"
+                >
+                  {showFunnelDrawer ? 'Hide Details ↑' : 'Expand ↓'}
+                </button>
+              </div>
+              {showFunnelDrawer && (
+                <RegistrationFunnelPanel
+                  funnel={funnel}
+                  variant="drawer"
+                  onDrillDown={(filters) => {
+                    if (filters.status !== undefined) setStatusFilter(filters.status);
+                    if (filters.payment !== undefined) setPaymentFilter(filters.payment);
+                    if (filters.entryType !== undefined) setEntryTypeFilter(filters.entryType);
+                    if (filters.tier !== undefined) setTierFilter(filters.tier);
+                    if (filters.photo !== undefined) setPhotoFilter(filters.photo);
+                    if (filters.attendance !== undefined) setAttendanceFilter(filters.attendance);
+                  }}
+                />
+              )}
+            </div>
+          )}
 
           {/* Filter & Search Bar with Direct Export Actions */}
           <RegistrationsFilterBar

@@ -4,7 +4,6 @@ import React from 'react';
 import { useAdmin } from '../context/AdminContext';
 import { ExecutiveOperationsDashboard } from './components/ExecutiveOperationsDashboard';
 import { useDashboardMetrics } from './hooks/useDashboardMetrics';
-import { RegistrationFunnelPanel } from '../registrations/components/RegistrationFunnelPanel';
 
 export const DashboardPage = () => {
   const { selectedProgramId, programs, loadingPrograms, role, activeSection, hasFeature } = useAdmin();
@@ -111,6 +110,7 @@ export const DashboardPage = () => {
         isStaffEmpty={isStaffEmpty}
         isLoading={loading}
         tierStats={tierStats}
+        funnel={funnel}
         timeline={timeline}
         cityStats={cityStats}
         recentSubmissions={recentSubmissions}
@@ -121,7 +121,6 @@ export const DashboardPage = () => {
         isRefreshing={isRefreshing}
         onRefresh={refreshStats}
       />
-      {role !== 'staff' && <RegistrationFunnelPanel funnel={funnel} />}
     </div>
   );
 };

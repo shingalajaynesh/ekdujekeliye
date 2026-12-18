@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import type { RegistrationFunnel } from '../../../../services/admin/dashboardApi';
 
 export interface RegistrationsOverviewRibbonProps {
   total: number;
@@ -12,6 +13,7 @@ export interface RegistrationsOverviewRibbonProps {
   vipTotal: number;
   statusFilter: string;
   attendanceFilter: string;
+  funnel?: RegistrationFunnel | null;
   onFilterChange: (filters: { status: string; attendance: string }) => void;
 }
 
@@ -25,15 +27,22 @@ export const RegistrationsOverviewRibbon: React.FC<RegistrationsOverviewRibbonPr
   vipTotal,
   statusFilter,
   attendanceFilter,
+  funnel,
   onFilterChange
 }) => {
   const isAllActive = statusFilter === 'all' && attendanceFilter === 'all';
   const isApprovedActive = statusFilter === 'approved' && attendanceFilter === 'all';
   const isAdmittedActive = attendanceFilter === 'present';
   const isPendingActive = statusFilter === 'pending' && attendanceFilter === 'all';
+  const isInquiryActive = statusFilter === 'inquiry' && attendanceFilter === 'all';
   const isRejectedActive = statusFilter === 'rejected' && attendanceFilter === 'all';
 
-  const handleCardClick = (type: 'all' | 'approved' | 'admitted' | 'pending' | 'rejected') => {
+  const paidCount = funnel?.status?.paid;
+  const reservedCount = funnel?.status?.reserved ?? 0;
+  const inquiryCount = funnel?.status?.inquiry ?? Math.max(0, total - approved - pending - rejected);
+  const waitingTotal = funnel?.waiting ?? (pending + inquiryCount);
+
+  const handleCardClick = (type: 'all' | 'approved' | 'admitted' | 'pending' | 'inquiry' | 'rejected') => {
     if (type === 'all') {
       onFilterChange({ status: 'all', attendance: 'all' });
     } else if (type === 'approved') {
@@ -51,6 +60,11 @@ export const RegistrationsOverviewRibbon: React.FC<RegistrationsOverviewRibbonPr
         status: isPendingActive ? 'all' : 'pending',
         attendance: 'all'
       });
+    } else if (type === 'inquiry') {
+      onFilterChange({
+        status: isInquiryActive ? 'all' : 'inquiry',
+        attendance: 'all'
+      });
     } else if (type === 'rejected') {
       onFilterChange({
         status: isRejectedActive ? 'all' : 'rejected',
@@ -63,7 +77,80 @@ export const RegistrationsOverviewRibbon: React.FC<RegistrationsOverviewRibbonPr
   const awaitingArrivalCouples = Math.max(0, approved - present);
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-6 lg:grid-cols-5 gap-2.5 sm:gap-3">
+    <>
+      {/* Mobile (< md): Slim 1-row horizontal pill strip so search + couple list sit above the fold */}
+      <div className="md:hidden flex items-center gap-1.5 overflow-x-auto pb-1 -mx-0.5 px-0.5">
+        <button
+          type="button"
+          onClick={() => handleCardClick('all')}
+          className={`px-3 py-2 min-h-[38px] rounded-xl text-xs font-extrabold whitespace-nowrap shrink-0 border transition-all cursor-pointer ${
+            isAllActive ? 'bg-[#2563eb] text-white border-[#2563eb] shadow-2xs' : 'bg-white text-stone-700 border-stone-200'
+          }`}
+        >
+          All <span className="font-mono ml-1">{total}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleCardClick('approved')}
+          className={`px-3 py-2 min-h-[38px] rounded-xl text-xs font-extrabold whitespace-nowrap shrink-0 border transition-all cursor-pointer ${
+            isApprovedActive ? 'bg-[#047857] text-white border-[#047857] shadow-2xs' : 'bg-white text-[#047857] border-emerald-200'
+          }`}
+        >
+          Approved <span className="font-mono ml-1">{approved}</span>
+          {typeof paidCount === 'number' && !isApprovedActive && (
+            <span className="ml-1 text-[10px] font-bold opacity-80">({paidCount}₹)</span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleCardClick('pending')}
+          className={`px-3 py-2 min-h-[38px] rounded-xl text-xs font-extrabold whitespace-nowrap shrink-0 border transition-all cursor-pointer ${
+            isPendingActive ? 'bg-[#d97706] text-white border-[#d97706] shadow-2xs' : 'bg-white text-amber-800 border-amber-200'
+          }`}
+        >
+          Pending <span className="font-mono ml-1">{pending}</span>
+          {reservedCount > 0 && !isPendingActive && (
+            <span className="ml-1 text-[10px] font-black text-amber-900">· {reservedCount}h</span>
+          )}
+        </button>
+
+        {inquiryCount > 0 && (
+          <button
+            type="button"
+            onClick={() => handleCardClick('inquiry')}
+            className={`px-3 py-2 min-h-[38px] rounded-xl text-xs font-extrabold whitespace-nowrap shrink-0 border transition-all cursor-pointer ${
+              isInquiryActive ? 'bg-sky-600 text-white border-sky-600 shadow-2xs' : 'bg-white text-sky-800 border-sky-200'
+            }`}
+          >
+            Inquiry <span className="font-mono ml-1">{inquiryCount}</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => handleCardClick('admitted')}
+          className={`px-3 py-2 min-h-[38px] rounded-xl text-xs font-extrabold whitespace-nowrap shrink-0 border transition-all cursor-pointer ${
+            isAdmittedActive ? 'bg-[#15803d] text-white border-[#15803d] shadow-2xs' : 'bg-white text-[#15803d] border-green-200'
+          }`}
+        >
+          Gate In <span className="font-mono ml-1">{present}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleCardClick('rejected')}
+          className={`px-3 py-2 min-h-[38px] rounded-xl text-xs font-extrabold whitespace-nowrap shrink-0 border transition-all cursor-pointer ${
+            isRejectedActive ? 'bg-[#9f1239] text-white border-[#9f1239] shadow-2xs' : 'bg-white text-[#9f1239] border-rose-200'
+          }`}
+        >
+          Rejected <span className="font-mono ml-1">{rejected}</span>
+        </button>
+      </div>
+
+      {/* Desktop / Tablet (md+): Clean 5-card filter ribbon */}
+      <div className="hidden md:grid md:grid-cols-6 lg:grid-cols-5 gap-3">
       {/* 1. Total Inquiries */}
       <button
         type="button"
@@ -127,7 +214,7 @@ export const RegistrationsOverviewRibbon: React.FC<RegistrationsOverviewRibbonPr
             {approved}
           </span>
           <span className="text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap bg-emerald-50 text-[#047857] border-emerald-200">
-            Confirmed
+            {typeof paidCount === 'number' ? `${paidCount} Paid` : 'Confirmed'}
           </span>
         </div>
         <span className="text-[10px] font-medium block truncate mt-1 whitespace-nowrap text-emerald-700/90">
@@ -195,7 +282,7 @@ export const RegistrationsOverviewRibbon: React.FC<RegistrationsOverviewRibbonPr
           {pending}
         </span>
         <span className="text-[10px] font-medium block truncate mt-1 whitespace-nowrap text-[#d97706]/90">
-          Awaiting verification
+          {reservedCount > 0 ? `${reservedCount} live hold · ${waitingTotal} waiting` : 'Awaiting verification'}
         </span>
       </button>
 
@@ -229,5 +316,6 @@ export const RegistrationsOverviewRibbon: React.FC<RegistrationsOverviewRibbonPr
         </span>
       </button>
     </div>
+    </>
   );
 };

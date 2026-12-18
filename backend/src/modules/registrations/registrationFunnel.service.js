@@ -95,7 +95,16 @@ const sourceExpression = {
   }
 };
 
-/** Aggregation returning one row per (status, source, tier) with its count. */
+/** Aggregation returning one row per (status, source, tier) with its count, gate present, and approved missing-photo count. */
+const isMissingPhotoExpr = {
+  $or: [
+    { $eq: ['$couplePhoto', null] },
+    { $eq: ['$couplePhoto', ''] },
+    { $eq: ['$couplePhoto', '/sample_couple.png'] },
+    { $regexMatch: { input: { $ifNull: ['$couplePhoto', ''] }, regex: 'sample_couple', options: 'i' } }
+  ]
+};
+
 export function buildFunnelPipeline(matchFilter, now = Date.now()) {
   return [
     { $match: matchFilter },
@@ -106,7 +115,17 @@ export function buildFunnelPipeline(matchFilter, now = Date.now()) {
           source: sourceExpression,
           zone: { $ifNull: ['$zoneId', { $ifNull: ['$zoneName', ''] }] }
         },
-        count: { $sum: 1 }
+        count: { $sum: 1 },
+        present: { $sum: { $cond: [{ $eq: ['$attendance', 'present'] }, 1, 0] } },
+        missingPhoto: {
+          $sum: {
+            $cond: [
+              { $and: [{ $eq: ['$status', 'approved'] }, isMissingPhotoExpr] },
+              1,
+              0
+            ]
+          }
+        }
       }
     }
   ];
@@ -122,7 +141,9 @@ function emptyStatusCounts() {
  */
 export function shapeFunnel(rows = [], event = null) {
   const status = emptyStatusCounts();
-  const sources = new Map(FUNNEL_SOURCES.map((s) => [s.key, { ...s, total: 0, ...emptyStatusCounts() }]));
+  const sources = new Map(
+    FUNNEL_SOURCES.map((s) => [s.key, { ...s, total: 0, present: 0, missingPhoto: 0, ...emptyStatusCounts() }])
+  );
   const zones = Array.isArray(event?.zones) ? event.zones : [];
   const tierMap = new Map();
   const tierFor = (zoneKey) => {
@@ -145,6 +166,8 @@ export function shapeFunnel(rows = [], event = null) {
         reserved: 0,
         unpaid: 0,
         rejected: 0,
+        present: 0,
+        missingPhoto: 0,
         total: 0
       });
     }
@@ -153,18 +176,28 @@ export function shapeFunnel(rows = [], event = null) {
   zones.forEach((z) => tierFor(z.id));
 
   let total = 0;
+  let presentTotal = 0;
+  let missingPhotoTotal = 0;
   for (const row of rows) {
     const count = Number(row.count || 0);
+    const present = Number(row.present || 0);
+    const missingPhoto = Number(row.missingPhoto || 0);
     const st = FUNNEL_STATUSES.includes(row._id?.status) ? row._id.status : 'unpaid';
     const src = sources.has(row._id?.source) ? row._id.source : 'public';
     total += count;
+    presentTotal += present;
+    missingPhotoTotal += missingPhoto;
     status[st] += count;
     const s = sources.get(src);
     s.total += count;
+    s.present += present;
+    s.missingPhoto += missingPhoto;
     s[st] += count;
     if (event) {
       const tier = tierFor(row._id?.zone);
       tier.total += count;
+      tier.present += present;
+      tier.missingPhoto += missingPhoto;
       if (APPROVED_STATUSES.includes(st)) {
         tier.seatsUsed += count;
         tier[st] += count;
@@ -179,12 +212,20 @@ export function shapeFunnel(rows = [], event = null) {
   }
 
   const approved = APPROVED_STATUSES.reduce((sum, k) => sum + status[k], 0);
+  const waiting = status.inquiry + status.reserved + status.unpaid;
   return {
     total,
     approved,
+    waiting,
+    present: presentTotal,
+    missingPhoto: missingPhotoTotal,
     status,
     sources: Array.from(sources.values())
-      .map((s) => ({ ...s, approved: APPROVED_STATUSES.reduce((sum, k) => sum + s[k], 0) }))
+      .map((s) => ({
+        ...s,
+        approved: APPROVED_STATUSES.reduce((sum, k) => sum + s[k], 0),
+        waiting: s.inquiry + s.reserved + s.unpaid
+      }))
       .filter((s) => s.total > 0),
     tiers: event
       ? Array.from(tierMap.values()).filter((t) =>

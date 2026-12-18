@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { TierStat, DashboardSummary } from '../../../../services/admin/dashboardApi';
+import { TierStat, DashboardSummary, RegistrationFunnel } from '../../../../services/admin/dashboardApi';
 import { useAdmin } from '../../context/AdminContext';
 import { LuxuryDateRangePicker } from '../../../../components/LuxuryDateRangePicker';
 import { OverviewScannerHealth } from '../hooks/useDashboardMetrics';
@@ -10,6 +10,7 @@ import { OverviewTierSection } from './OverviewTierSection';
 import { OverviewIntakeVelocitySection } from './OverviewIntakeVelocitySection';
 import { OverviewCityGateSection } from './OverviewCityGateSection';
 import { OverviewRecentIntakeSection, type IntakeFeedFilter } from './OverviewRecentIntakeSection';
+import { RegistrationFunnelPanel, type RegistrationFunnelDrillDown } from '../../registrations/components/RegistrationFunnelPanel';
 
 const getEventCountdownBadge = (dateStr?: string) => {
   if (!dateStr || dateStr === 'TBD' || dateStr === 'TBA') return null;
@@ -63,6 +64,7 @@ export interface ExecutiveOperationsDashboardProps {
   isStaffEmpty?: boolean;
   isLoading?: boolean;
   tierStats?: TierStat[];
+  funnel?: RegistrationFunnel | null;
   timeline?: Array<{ date: string; total: number; approved: number }>;
   cityStats?: Array<{ city: string; count: number; percentage: number }>;
   recentSubmissions?: DashboardSummary['recentSubmissions'];
@@ -101,6 +103,7 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
   isStaffEmpty = false,
   isLoading = false,
   tierStats = [],
+  funnel = null,
   timeline = [],
   cityStats = [],
   recentSubmissions = [],
@@ -119,13 +122,25 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
 
   const fillPercentage = capacity > 0 ? Math.min(100, Math.round((approvedCount / capacity) * 100)) : 0;
   const passConversionRate = totalInquiries > 0 ? parseFloat(((approvedCount / totalInquiries) * 100).toFixed(1)) : 0;
-  const pendingRate = totalInquiries > 0 ? parseFloat(((pendingCount / totalInquiries) * 100).toFixed(1)) : 0;
-  const rejectionRate = totalInquiries > 0 ? parseFloat(((rejectedCount / totalInquiries) * 100).toFixed(1)) : 0;
   const totalPhotos = photosUploaded + photosMissing;
   const photoCompletionRate = totalPhotos > 0 ? Math.round((photosUploaded / totalPhotos) * 100) : 100;
   const awaitingArrivalCouples = Math.max(0, approvedCount - presentCount);
 
+  // Additive pipeline reconciliation across stats + funnel (Approved + Waiting + Rejected === Total)
+  const inquiryCount = funnel?.status?.inquiry ?? Math.max(0, totalInquiries - approvedCount - pendingCount - rejectedCount);
+  const reservedCount = funnel?.status?.reserved ?? 0;
+  const unpaidCount = funnel?.status?.unpaid ?? pendingCount;
+  const waitingCount = funnel?.waiting ?? (inquiryCount + reservedCount + unpaidCount);
+  const waitingRate = totalInquiries > 0 ? parseFloat(((waitingCount / totalInquiries) * 100).toFixed(1)) : 0;
+  const paidCount = funnel?.status?.paid ?? 0;
+  const nonPaidApprovedCount = funnel ? Math.max(0, approvedCount - paidCount) : 0;
+  const paidConversionRate = totalInquiries > 0 && funnel ? parseFloat(((paidCount / totalInquiries) * 100).toFixed(1)) : passConversionRate;
+  const paidFillPct = capacity > 0 && funnel ? Math.min(100, Math.round((paidCount / capacity) * 100)) : fillPercentage;
+  const nonPaidFillPct = capacity > 0 && funnel ? Math.min(Math.max(0, 100 - paidFillPct), Math.round((nonPaidApprovedCount / capacity) * 100)) : 0;
 
+  // Mobile lens navigation so < md avoids 4,500px vertical sprawl while md+ shows full Bento grid
+  const [mobileLens, setMobileLens] = React.useState<'summary' | 'funnel' | 'categories' | 'velocity' | 'all'>('summary');
+  const [showWorkspacesDrawer, setShowWorkspacesDrawer] = React.useState(false);
 
   // One-click WhatsApp SitRep state
   const [copiedSitRep, setCopiedSitRep] = React.useState(false);
@@ -201,9 +216,11 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
   const handleDrillDownToRegistrations = (filters: {
     search?: string;
     status?: string;
+    payment?: string;
     attendance?: string;
     photo?: string;
     tier?: string;
+    entryType?: 'all' | 'regular' | 'vip' | 'team100';
   }) => {
     if (!canViewRegistrations) return;
     if (typeof window !== 'undefined') {
@@ -432,26 +449,55 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
           </div>
         </div>
 
-        {/* Live Progress Fill Bar (only when this view has a known capacity) */}
+        {/* Live Progress Fill Bar (dual-segment Paid vs Non-Paid when funnel loaded) */}
         {capacity > 0 && (
         <div className="mt-4 pt-3 border-t border-stone-100">
-          <div className="flex justify-between items-center text-[11px] font-bold text-stone-600 mb-1.5">
+          <div className="flex flex-wrap justify-between items-center gap-2 text-[11px] font-bold text-stone-600 mb-1.5">
             <span>Overall Venue Hall Occupancy</span>
-            <span className="font-mono font-black text-stone-900">{fillPercentage}% Filled</span>
+            <div className="flex items-center gap-2 font-mono">
+              {funnel && (
+                <span className="text-emerald-700 font-black">
+                  {paidCount} Paid · {nonPaidApprovedCount} Free/VIP
+                </span>
+              )}
+              <span className="font-black text-stone-900">{fillPercentage}% Filled</span>
+            </div>
           </div>
-          <div className="w-full bg-stone-100 border border-stone-200 rounded-full h-2.5 overflow-hidden p-0.5">
-            <div
-              className={`h-full rounded-full transition-all duration-700 ${isHousefull
-                  ? 'bg-[#9F1239]'
-                  : fillPercentage >= 85
-                    ? 'bg-[#D97706]'
-                    : 'bg-[#047857]'
-                }`}
-              style={{ width: `${fillPercentage}%` }}
-            />
+          <div className="w-full bg-stone-100 border border-stone-200 rounded-full h-2.5 overflow-hidden p-0.5 flex gap-px">
+            {funnel ? (
+              <>
+                <div
+                  className="h-full rounded-l-full bg-emerald-600 transition-all duration-700"
+                  style={{ width: `${paidFillPct}%` }}
+                  title={`Paid: ${paidCount}`}
+                />
+                {nonPaidFillPct > 0 && (
+                  <div
+                    className="h-full rounded-r-full bg-[#D97706] transition-all duration-700"
+                    style={{ width: `${nonPaidFillPct}%` }}
+                    title={`Free Seat / VIP / Comp: ${nonPaidApprovedCount}`}
+                  />
+                )}
+              </>
+            ) : (
+              <div
+                className={`h-full rounded-full transition-all duration-700 ${isHousefull
+                    ? 'bg-[#9F1239]'
+                    : fillPercentage >= 85
+                      ? 'bg-[#D97706]'
+                      : 'bg-[#047857]'
+                  }`}
+                style={{ width: `${fillPercentage}%` }}
+              />
+            )}
           </div>
-          <div className="flex flex-wrap items-center justify-between text-[11px] font-bold text-stone-500 mt-2">
-            <span>{availableSlots > 0 ? `${availableSlots} slots available for booking` : 'Venue capacity reached'}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-stone-500 mt-2">
+            <span>
+              {availableSlots > 0 ? `${availableSlots} slots available for booking` : 'Venue capacity reached'}
+              {reservedCount > 0 && (
+                <span className="ml-2 text-amber-800 font-extrabold">· {reservedCount} live checkout hold (&lt;30m)</span>
+              )}
+            </span>
             <div className="flex items-center gap-3">
               <span>Regular: <strong className="text-stone-900 font-mono">{regularApproved}</strong> / {regularTotal}</span>
               <span className="text-stone-300">•</span>
@@ -462,14 +508,14 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
         )}
       </div>
 
-      {/* 2. Date Range Filter Toolbar with Quick Presets & Manual Calendar Picker */}
+      {/* 2. Date Range Filter Toolbar (Single compact scrollable rail on mobile, toolbar on desktop) */}
       {onDateRangeChange && (
-        <div className="bg-white border border-stone-200/90 rounded-2xl p-3 sm:p-4 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-extrabold text-stone-700 uppercase tracking-wider">
+        <div className="bg-white border border-stone-200/90 rounded-2xl p-3 sm:p-3.5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-[11px] font-extrabold text-stone-700 uppercase tracking-wider">
               Date Filter:
             </span>
-            <span className={`text-xs font-extrabold px-2.5 py-0.5 rounded-lg border ${roleAccentPill}`}>
+            <span className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-lg border ${roleAccentPill}`}>
               {dateRange === 'today'
                 ? 'Today'
                 : dateRange === 'yesterday'
@@ -482,28 +528,28 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
                         ? 'This Month'
                         : (startDate && endDate)
                           ? `${startDate} → ${endDate}`
-                          : 'All Time (Full Scope)'}
+                          : 'All Time'}
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {/* Quick 1-Tap Presets */}
-            {dateRangePresets.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => onDateRangeChange(preset.id, '', '')}
-                className={`px-2.5 py-1.5 min-h-[38px] sm:min-h-[34px] rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${dateRange === preset.id && !startDate && !endDate
-                    ? `${roleAccentBtn} shadow-xs`
-                    : 'bg-stone-50 hover:bg-stone-100 text-stone-700 border border-stone-200'
-                  }`}
-              >
-                {preset.label}
-              </button>
-            ))}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 -mx-0.5 px-0.5">
+              {dateRangePresets.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => onDateRangeChange(preset.id, '', '')}
+                  className={`px-2.5 py-1.5 min-h-[38px] sm:min-h-[34px] rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${dateRange === preset.id && !startDate && !endDate
+                      ? `${roleAccentBtn} shadow-xs`
+                      : 'bg-stone-50 hover:bg-stone-100 text-stone-700 border border-stone-200'
+                    }`}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
 
-            {/* Custom Manual Calendar Dropdown Popover */}
-            <div className="w-full sm:w-auto min-w-[190px]">
+            <div className="w-full sm:w-auto sm:min-w-[190px] shrink-0">
               <LuxuryDateRangePicker
                 label=""
                 dateRange={dateRange}
@@ -518,9 +564,35 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
         </div>
       )}
 
-      {/* 2B. Needs Attention 1-Tap Operational Queue */}
+      {/* Mobile Sticky Overview Lens Bar (< md): eliminates 4,500px mobile vertical sprawl */}
+      <div className="md:hidden sticky top-[60px] z-20 -mx-3 px-3 py-2 bg-[#FAF9F6]/95 backdrop-blur-sm border-y border-stone-200/80">
+        <div className="flex items-center gap-1.5 overflow-x-auto">
+          {[
+            { id: 'summary', label: 'Summary' },
+            { id: 'funnel', label: 'Funnel & Sources' },
+            { id: 'categories', label: 'Categories' },
+            { id: 'velocity', label: 'Velocity & Gate' },
+            { id: 'all', label: 'Expand All' }
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setMobileLens(tab.id as any)}
+              className={`px-3 py-2 min-h-[38px] rounded-xl text-xs font-extrabold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                mobileLens === tab.id
+                  ? `${roleAccentBtn} shadow-xs`
+                  : 'bg-white text-stone-700 border border-stone-200'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* 2B. Needs Attention 1-Tap Operational Queue (visible on Summary & All & Desktop) */}
       {attentionItems.length > 0 && (
-        <div className="bg-white border border-stone-200/90 rounded-2xl p-3 sm:p-3.5 shadow-xs flex flex-wrap items-center gap-2">
+        <div className={`${mobileLens === 'summary' || mobileLens === 'all' ? 'flex' : 'hidden md:flex'} bg-white border border-stone-200/90 rounded-2xl p-3 sm:p-3.5 shadow-xs flex-wrap items-center gap-2`}>
           <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-600 px-1.5 whitespace-nowrap">
             Needs Attention:
           </span>
@@ -538,7 +610,7 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
                 key={item.id}
                 type="button"
                 onClick={item.onClick}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-xl border text-xs font-extrabold transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap ${toneStyle}`}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-xl border text-xs font-extrabold transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap ${toneStyle}`}
               >
                 <span className="font-mono font-black">{item.count}</span>
                 <span>{item.label}</span>
@@ -549,64 +621,65 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
         </div>
       )}
 
-      {/* 3. Interactive Executive KPI Velocity Ribbon (Click any card to inspect filtered list) */}
-      <div className="grid grid-cols-2 sm:grid-cols-6 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
-        {/* Total Inquiries */}
+      {/* 3. Additive 6-Tile Executive KPI Velocity Ribbon (Approved + Waiting + Rejected === Total) */}
+      <div className={`${mobileLens === 'summary' || mobileLens === 'all' ? 'grid' : 'hidden md:grid'} grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3`}>
+        {/* 1. Total Demand */}
         <button
           type="button"
           onClick={() => handleDrillDownToRegistrations({})}
-          className="col-span-2 sm:col-span-2 lg:col-span-1 text-left bg-white border border-stone-200/90 hover:border-blue-400 hover:shadow-sm rounded-2xl p-3.5 sm:p-4 shadow-xs flex flex-col justify-between transition-all cursor-pointer group active:scale-[0.99]"
+          className="text-left bg-white border border-stone-200/90 hover:border-blue-400 hover:shadow-sm rounded-2xl p-3.5 shadow-xs flex flex-col justify-between transition-all cursor-pointer group active:scale-[0.99]"
           title="Click to view all registrations"
         >
           <div className="w-full">
             <div className="flex items-center justify-between gap-1 min-w-0">
-              <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#2563eb] truncate min-w-0">
-                Total Inquiries
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#2563eb] truncate">
+                Total Demand
               </span>
-              <span className="text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-[#2563eb] border border-blue-200 shrink-0 whitespace-nowrap">
-                <span className="hidden sm:inline">{regularTotal} Public • {vipTotal} VIP</span>
-                <span className="sm:hidden">{regularTotal} Pub • {vipTotal} VIP</span>
+              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-blue-50 text-[#2563eb] border border-blue-200 shrink-0 whitespace-nowrap">
+                {regularTotal} Pub · {vipTotal} VIP
               </span>
             </div>
-            <div className="text-2xl sm:text-3xl font-black text-[#2563eb] mt-2 font-mono">
+            <div className="text-2xl sm:text-3xl font-black text-[#2563eb] mt-1.5 font-mono">
               {totalInquiries}
             </div>
           </div>
-          <div className="w-full mt-2.5 pt-2.5 border-t border-stone-100 space-y-1">
-            <div className="flex justify-between text-[11px] font-semibold text-stone-500 min-w-0">
-              <span className="truncate">Conversion:</span>
-              <span className="font-bold text-[#2563eb] font-mono shrink-0 ml-1">{passConversionRate}%</span>
+          <div className="w-full mt-2 pt-2 border-t border-stone-100 space-y-1">
+            <div className="flex justify-between text-[10px] font-semibold text-stone-500">
+              <span className="truncate">{funnel ? 'Paid Conv:' : 'Approved:'}</span>
+              <span className="font-bold text-[#2563eb] font-mono shrink-0">{paidConversionRate}%</span>
             </div>
             <div className="w-full bg-blue-50 rounded-full h-1.5 overflow-hidden">
-              <div className="h-full bg-[#2563eb] rounded-full" style={{ width: `${Math.min(100, passConversionRate)}%` }} />
+              <div className="h-full bg-[#2563eb] rounded-full" style={{ width: `${Math.min(100, paidConversionRate)}%` }} />
             </div>
           </div>
         </button>
 
-        {/* Approved Passes */}
+        {/* 2. Approved Seats (with Actual Paid split) */}
         <button
           type="button"
           onClick={() => handleDrillDownToRegistrations({ status: 'approved' })}
-          className="sm:col-span-2 lg:col-span-1 text-left bg-white border border-stone-200/90 hover:border-emerald-400 hover:shadow-sm rounded-2xl p-3.5 sm:p-4 shadow-xs flex flex-col justify-between transition-all cursor-pointer group active:scale-[0.99]"
+          className="text-left bg-white border border-stone-200/90 hover:border-emerald-400 hover:shadow-sm rounded-2xl p-3.5 shadow-xs flex flex-col justify-between transition-all cursor-pointer group active:scale-[0.99]"
           title="Click to view approved passes"
         >
           <div className="w-full">
             <div className="flex items-center justify-between gap-1 min-w-0">
-              <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#047857] truncate min-w-0">
-                Approved Passes
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#047857] truncate">
+                Approved Seats
               </span>
-              <span className="text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-emerald-50 text-[#047857] border border-emerald-200 shrink-0 whitespace-nowrap">
-                Confirmed
-              </span>
+              {funnel && (
+                <span className="text-[9px] font-black px-1.5 py-0.5 rounded-full bg-emerald-100 text-[#047857] border border-emerald-200 shrink-0 whitespace-nowrap">
+                  {paidCount} Paid
+                </span>
+              )}
             </div>
-            <div className="text-2xl sm:text-3xl font-black text-[#047857] mt-2 font-mono">
+            <div className="text-2xl sm:text-3xl font-black text-[#047857] mt-1.5 font-mono">
               {approvedCount}
             </div>
           </div>
-          <div className="w-full mt-2.5 pt-2.5 border-t border-stone-100 space-y-1">
-            <div className="flex justify-between text-[11px] font-semibold text-stone-500 min-w-0">
-              <span className="truncate">Capacity:</span>
-              <span className="font-bold text-[#047857] font-mono shrink-0 ml-1">{fillPercentage}%</span>
+          <div className="w-full mt-2 pt-2 border-t border-stone-100 space-y-1">
+            <div className="flex justify-between text-[10px] font-semibold text-stone-500 gap-1">
+              <span className="truncate">{funnel ? `${nonPaidApprovedCount} Free/VIP` : 'Capacity:'}</span>
+              <span className="font-bold text-[#047857] font-mono shrink-0">{fillPercentage}%</span>
             </div>
             <div className="w-full bg-emerald-50 rounded-full h-1.5 overflow-hidden">
               <div className="h-full bg-[#047857] rounded-full" style={{ width: `${fillPercentage}%` }} />
@@ -614,31 +687,62 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
           </div>
         </button>
 
-        {/* Gate Admitted */}
+        {/* 3. Waiting Pipeline (Inquiry + Reserved + Unpaid = exact Waiting) */}
+        <button
+          type="button"
+          onClick={() => handleDrillDownToRegistrations({ status: pendingCount > 0 ? 'pending' : 'inquiry' })}
+          className="text-left bg-white border border-stone-200/90 hover:border-amber-400 hover:shadow-sm rounded-2xl p-3.5 shadow-xs flex flex-col justify-between transition-all cursor-pointer group active:scale-[0.99]"
+          title="Click to inspect waiting & unpaid leads"
+        >
+          <div className="w-full">
+            <div className="flex items-center justify-between gap-1 min-w-0">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#D97706] truncate">
+                Waiting Pipeline
+              </span>
+              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-amber-50 text-[#D97706] border border-amber-200 shrink-0 whitespace-nowrap">
+                {reservedCount > 0 ? `${reservedCount} Hold` : `${waitingRate}%`}
+              </span>
+            </div>
+            <div className="text-2xl sm:text-3xl font-black text-[#D97706] mt-1.5 font-mono">
+              {waitingCount}
+            </div>
+          </div>
+          <div className="w-full mt-2 pt-2 border-t border-stone-100 space-y-1">
+            <div className="flex justify-between text-[10px] font-semibold text-stone-500">
+              <span className="truncate">{inquiryCount} Inq · {unpaidCount} Unpaid</span>
+              <span className="text-[#D97706] font-extrabold shrink-0">Open →</span>
+            </div>
+            <div className="w-full bg-amber-50 rounded-full h-1.5 overflow-hidden">
+              <div className="h-full bg-[#D97706] rounded-full" style={{ width: `${Math.min(100, waitingRate)}%` }} />
+            </div>
+          </div>
+        </button>
+
+        {/* 4. Gate Admitted */}
         <button
           type="button"
           onClick={() => handleDrillDownToRegistrations({ attendance: 'present' })}
-          className="sm:col-span-2 lg:col-span-1 text-left bg-white border border-stone-200/90 hover:border-green-400 hover:shadow-sm rounded-2xl p-3.5 sm:p-4 shadow-xs flex flex-col justify-between transition-all cursor-pointer group active:scale-[0.99]"
+          className="text-left bg-white border border-stone-200/90 hover:border-green-400 hover:shadow-sm rounded-2xl p-3.5 shadow-xs flex flex-col justify-between transition-all cursor-pointer group active:scale-[0.99]"
           title="Click to view gate admitted couples"
         >
           <div className="w-full">
             <div className="flex items-center justify-between gap-1 min-w-0">
-              <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#15803d] truncate min-w-0">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#15803d] truncate">
                 Gate Admitted
               </span>
-              <span className="flex items-center gap-1 text-[9px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-green-50 text-[#15803d] border border-green-200 shrink-0 whitespace-nowrap">
+              <span className="flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-green-50 text-[#15803d] border border-green-200 shrink-0 whitespace-nowrap">
                 <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
-                Live Sync
+                Live
               </span>
             </div>
-            <div className="text-2xl sm:text-3xl font-black text-[#15803d] mt-2 font-mono">
+            <div className="text-2xl sm:text-3xl font-black text-[#15803d] mt-1.5 font-mono">
               {presentCount}
             </div>
           </div>
-          <div className="w-full mt-2.5 pt-2.5 border-t border-stone-100 space-y-1">
-            <div className="flex justify-between text-[11px] font-semibold text-stone-500 min-w-0">
-              <span className="truncate">Attendance:</span>
-              <span className="font-bold text-[#15803d] font-mono shrink-0 ml-1">{attendanceRate}%</span>
+          <div className="w-full mt-2 pt-2 border-t border-stone-100 space-y-1">
+            <div className="flex justify-between text-[10px] font-semibold text-stone-500">
+              <span className="truncate">{awaitingArrivalCouples} awaiting</span>
+              <span className="font-bold text-[#15803d] font-mono shrink-0">{attendanceRate}%</span>
             </div>
             <div className="w-full bg-green-50 rounded-full h-1.5 overflow-hidden">
               <div className="h-full bg-[#15803d] rounded-full" style={{ width: `${Math.min(100, attendanceRate)}%` }} />
@@ -646,178 +750,243 @@ export const ExecutiveOperationsDashboard: React.FC<ExecutiveOperationsDashboard
           </div>
         </button>
 
-        {/* Pending Review */}
+        {/* 5. Photos Sync */}
         <button
           type="button"
-          onClick={() => handleDrillDownToRegistrations({ status: 'pending' })}
-          className="sm:col-span-3 lg:col-span-1 text-left bg-white border border-stone-200/90 hover:border-amber-400 hover:shadow-sm rounded-2xl p-3.5 sm:p-4 shadow-xs flex flex-col justify-between transition-all cursor-pointer group active:scale-[0.99]"
-          title="Click to review pending registrations"
+          onClick={() => handleDrillDownToRegistrations({ photo: photosMissing > 0 ? 'missing' : 'uploaded' })}
+          className="text-left bg-white border border-stone-200/90 hover:border-sky-400 hover:shadow-sm rounded-2xl p-3.5 shadow-xs flex flex-col justify-between transition-all cursor-pointer group active:scale-[0.99]"
+          title="Click to inspect photo readiness"
         >
           <div className="w-full">
             <div className="flex items-center justify-between gap-1 min-w-0">
-              <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#D97706] truncate min-w-0">
-                Pending Review
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-sky-700 truncate">
+                Photos Ready
               </span>
-              <span className="text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-amber-50 text-[#D97706] border border-amber-200 shrink-0 whitespace-nowrap">
-                {pendingRate}% Vol
+              <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full border shrink-0 whitespace-nowrap ${
+                photosMissing > 0
+                  ? 'bg-rose-50 text-[#9F1239] border-rose-200'
+                  : 'bg-emerald-50 text-[#047857] border-emerald-200'
+              }`}>
+                {photosMissing > 0 ? `${photosMissing} Missing` : 'All Ready'}
               </span>
             </div>
-            <div className="text-2xl sm:text-3xl font-black text-[#D97706] mt-2 font-mono">
-              {pendingCount}
+            <div className="text-2xl sm:text-3xl font-black text-sky-800 mt-1.5 font-mono">
+              {photosUploaded}
             </div>
           </div>
-          <div className="w-full mt-2.5 pt-2.5 border-t border-stone-100 space-y-1">
-            <div className="flex justify-between text-[11px] text-stone-500 font-semibold">
-              <span className="truncate">Awaiting review</span>
-              <span className="text-[#D97706] font-extrabold group-hover:translate-x-0.5 transition-transform">Open →</span>
+          <div className="w-full mt-2 pt-2 border-t border-stone-100 space-y-1">
+            <div className="flex justify-between text-[10px] font-semibold text-stone-500">
+              <span className="truncate">Completion:</span>
+              <span className="font-bold text-sky-800 font-mono shrink-0">{photoCompletionRate}%</span>
             </div>
-            <div className="w-full bg-amber-50 rounded-full h-1.5 overflow-hidden">
-              <div className="h-full bg-[#D97706] rounded-full" style={{ width: `${Math.min(100, pendingRate)}%` }} />
+            <div className="w-full bg-sky-50 rounded-full h-1.5 overflow-hidden">
+              <div className="h-full bg-sky-600 rounded-full" style={{ width: `${Math.min(100, photoCompletionRate)}%` }} />
             </div>
           </div>
         </button>
 
-        {/* Rejected / Failed */}
+        {/* 6. Rejected / Closed */}
         <button
           type="button"
           onClick={() => handleDrillDownToRegistrations({ status: 'rejected' })}
-          className="sm:col-span-3 lg:col-span-1 text-left bg-white border border-stone-200/90 hover:border-rose-400 hover:shadow-sm rounded-2xl p-3.5 sm:p-4 shadow-xs flex flex-col justify-between transition-all cursor-pointer group active:scale-[0.99]"
-          title="Click to inspect rejected or declined entries"
+          className="text-left bg-white border border-stone-200/90 hover:border-rose-400 hover:shadow-sm rounded-2xl p-3.5 shadow-xs flex flex-col justify-between transition-all cursor-pointer group active:scale-[0.99]"
+          title="Click to inspect rejected entries"
         >
           <div className="w-full">
             <div className="flex items-center justify-between gap-1 min-w-0">
-              <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#9F1239] truncate min-w-0">
-                Rejected / Failed
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#9F1239] truncate">
+                Rejected / Closed
               </span>
-              <span className="text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-rose-50 text-[#9F1239] border border-rose-200 shrink-0 whitespace-nowrap">
-                {rejectionRate}%
+              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-rose-50 text-[#9F1239] border border-rose-200 shrink-0 whitespace-nowrap">
+                {totalInquiries > 0 ? `${parseFloat(((rejectedCount / totalInquiries) * 100).toFixed(1))}%` : '0%'}
               </span>
             </div>
-            <div className="text-2xl sm:text-3xl font-black text-[#9F1239] mt-2 font-mono">
+            <div className="text-2xl sm:text-3xl font-black text-[#9F1239] mt-1.5 font-mono">
               {rejectedCount}
             </div>
           </div>
-          <div className="w-full mt-2.5 pt-2.5 border-t border-stone-100 space-y-1">
-            <div className="flex justify-between text-[11px] text-stone-500 font-semibold">
+          <div className="w-full mt-2 pt-2 border-t border-stone-100 space-y-1">
+            <div className="flex justify-between text-[10px] font-semibold text-stone-500">
               <span className="truncate">Declined / failed</span>
-              <span className="text-[#9F1239] font-extrabold group-hover:translate-x-0.5 transition-transform">Open →</span>
+              <span className="text-[#9F1239] font-extrabold shrink-0">Open →</span>
             </div>
             <div className="w-full bg-rose-50 rounded-full h-1.5 overflow-hidden">
-              <div className="h-full bg-[#9F1239] rounded-full" style={{ width: `${Math.min(100, rejectionRate)}%` }} />
+              <div
+                className="h-full bg-[#9F1239] rounded-full"
+                style={{ width: `${Math.min(100, totalInquiries > 0 ? (rejectedCount / totalInquiries) * 100 : 0)}%` }}
+              />
             </div>
           </div>
         </button>
       </div>
 
-      {/* 4. Dynamic Ticket Tier Comparative Bar Chart Visualizer */}
-      <OverviewTierSection
-        roleAccentPill={roleAccentPill}
-        safeTierStats={safeTierStats}
-      />
-
-      {/* 5. Intake Velocity: Mobile-Engineered Dual-Mode Section */}
-      <OverviewIntakeVelocitySection
-        dateRange={dateRange}
-        isSuperAdmin={isSuperAdmin}
-        roleAccentPill={roleAccentPill}
-        timeline={timeline}
-      />
-
-      {/* 6. Geographic & Gate Attendance Deep Dive (2 Columns) */}
-      <OverviewCityGateSection
-        attendanceRate={attendanceRate}
-        awaitingArrivalCouples={awaitingArrivalCouples}
-        canViewScanner={canViewScanner}
-        cityStats={cityStats}
-        photoCompletionRate={photoCompletionRate}
-        photosMissing={photosMissing}
-        photosUploaded={photosUploaded}
-        presentCount={presentCount}
-        roleAccentBar={roleAccentBar}
-        roleAccentPill={roleAccentPill}
-        scannerHealth={scannerHealth}
-        setIntakeFilter={setIntakeFilter}
-      />
-
-      {/* 6B. Active Upcoming Events Quick-Switch & Comparison */}
-      {safeActiveEvents.length > 0 && !isStaffEmpty && (
-        <div className="bg-white border border-stone-200/90 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className={`text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-lg border ${roleAccentPill}`}>
-                Active Events
-              </span>
-              <h3 className="text-sm sm:text-base font-extrabold text-stone-900 tracking-tight">
-                Upcoming Operational Workspaces
-              </h3>
-            </div>
-            <span className="text-xs font-semibold text-stone-500">
-              {safeActiveEvents.length} scheduled
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {safeActiveEvents.map((ev) => {
-              const isCurrent = selectedProgramId === ev.id;
-              const countdown = getEventCountdownBadge(ev.date);
-              return (
+      {/* Mobile Summary Quick Jump Strip (< md when on 'summary' lens) */}
+      {mobileLens === 'summary' && (
+        <div className="md:hidden space-y-4">
+          {funnel && funnel.total > 0 && (
+            <div className="bg-white border border-stone-200/90 rounded-2xl p-3.5 shadow-xs space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-extrabold text-stone-900">Registration Desk Snapshot</span>
                 <button
-                  key={ev.id}
                   type="button"
-                  onClick={() => setSelectedProgramId(ev.id)}
-                  className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-2 ${
-                    isCurrent
-                      ? isSuperAdmin
-                        ? 'bg-purple-50/60 border-purple-300 ring-1 ring-purple-300'
-                        : 'bg-rose-50/60 border-rose-300 ring-1 ring-rose-300'
-                      : 'bg-stone-50/60 hover:bg-stone-100/70 border-stone-200'
-                  }`}
+                  onClick={() => setMobileLens('funnel')}
+                  className={`text-[11px] font-extrabold cursor-pointer ${roleAccentText}`}
                 >
-                  <div className="space-y-1 w-full">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-stone-500 truncate">
-                        {ev.city ? <>{ev.city} &bull; </> : null}{formatToDDMMYYYY(ev.date)}
-                      </span>
-                      {countdown && (
-                        <span className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded border shrink-0 ${countdown.tone}`}>
-                          {countdown.label}
-                        </span>
-                      )}
-                    </div>
-                    <div className="font-extrabold text-sm text-stone-900 truncate">
-                      {ev.name || ev.shortName}
-                    </div>
-                    {ev.venue && (
-                      <div className="text-[11px] text-stone-500 truncate">{ev.venue}</div>
-                    )}
-                  </div>
-                  <div className="flex items-center justify-between pt-2 border-t border-stone-200/70 w-full text-[11px] font-bold">
-                    <span className="font-mono text-stone-600">Cap: {ev.capacity || '—'}</span>
-                    <span className={isCurrent ? roleAccentText : 'text-stone-700'}>
-                      {isCurrent ? 'Selected ✓' : 'Switch Workspace →'}
-                    </span>
-                  </div>
+                  Full Funnel &amp; Sources →
                 </button>
-              );
-            })}
-          </div>
+              </div>
+              <div className="flex h-2 w-full overflow-hidden rounded-full bg-stone-100 gap-px">
+                <div className="bg-emerald-600" style={{ width: `${(paidCount / funnel.total) * 100}%` }} />
+                <div className="bg-[#D97706]" style={{ width: `${(nonPaidApprovedCount / funnel.total) * 100}%` }} />
+                <div className="bg-amber-400" style={{ width: `${(waitingCount / funnel.total) * 100}%` }} />
+                <div className="bg-rose-500" style={{ width: `${(funnel.status.rejected / funnel.total) * 100}%` }} />
+              </div>
+              <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] font-bold text-stone-600">
+                <span className="text-emerald-800">{paidCount} Paid</span>
+                {nonPaidApprovedCount > 0 && <span className="text-amber-800">{nonPaidApprovedCount} Free/VIP</span>}
+                <span>{inquiryCount} Inquiry</span>
+                {reservedCount > 0 && <span className="text-amber-700">{reservedCount} Reserved</span>}
+                <span>{unpaidCount} Unpaid</span>
+                <span className="text-rose-700">{funnel.status.rejected} Rejected</span>
+              </div>
+            </div>
+          )}
+
+          <OverviewTierSection
+            roleAccentPill={roleAccentPill}
+            safeTierStats={safeTierStats}
+            funnelTiers={funnel?.tiers}
+            compactSummaryOnly={true}
+            onDrillDownTier={(tierId) => handleDrillDownToRegistrations({ tier: tierId })}
+          />
         </div>
       )}
 
-      {/* 7. Live Recent Registration Intake Stream */}
-      <OverviewRecentIntakeSection
-        canViewRegistrations={canViewRegistrations}
-        handleInspectSubmission={handleInspectSubmission}
-        intakeFilter={intakeFilter}
-        intakeSearchQuery={intakeSearchQuery}
-        recentSubmissions={recentSubmissions}
-        roleAccentBtn={roleAccentBtn}
-        roleAccentPill={roleAccentPill}
-        roleAccentText={roleAccentText}
-        roleBadgeInverted={roleBadgeInverted}
-        setIntakeFilter={setIntakeFilter}
-        setIntakeSearchQuery={setIntakeSearchQuery}
-      />
+      {/* 4. Registration Pipeline & Acquisition Source Attribution (Overview embedded; mobile tab 'funnel' / 'all' + always on md+) */}
+      {funnel && funnel.total > 0 && (
+        <div className={mobileLens === 'funnel' || mobileLens === 'all' ? 'block' : 'hidden md:block'}>
+          <RegistrationFunnelPanel
+            funnel={funnel}
+            variant="overview"
+            isSuperAdmin={isSuperAdmin}
+            onDrillDown={canViewRegistrations ? (f: RegistrationFunnelDrillDown) => handleDrillDownToRegistrations(f) : undefined}
+          />
+        </div>
+      )}
+
+      {/* 5. Unified Category Matrix: Seats, Actual Paid, Free/VIP & Gate Attendance (mobile tab 'categories' / 'all' + always on md+) */}
+      <div className={mobileLens === 'categories' || mobileLens === 'all' ? 'block' : 'hidden md:block'}>
+        <OverviewTierSection
+          roleAccentPill={roleAccentPill}
+          safeTierStats={safeTierStats}
+          funnelTiers={funnel?.tiers}
+          onDrillDownTier={canViewRegistrations ? (tierId) => handleDrillDownToRegistrations({ tier: tierId }) : undefined}
+        />
+      </div>
+
+      {/* 6. Intake Velocity, Regional Clusters, Gate Turnstile & Live Stream (mobile tab 'velocity' / 'all' + always on md+) */}
+      <div className={`${mobileLens === 'velocity' || mobileLens === 'all' ? 'block' : 'hidden md:block'} space-y-6`}>
+        <OverviewIntakeVelocitySection
+          dateRange={dateRange}
+          isSuperAdmin={isSuperAdmin}
+          roleAccentPill={roleAccentPill}
+          timeline={timeline}
+        />
+
+        <OverviewCityGateSection
+          attendanceRate={attendanceRate}
+          awaitingArrivalCouples={awaitingArrivalCouples}
+          canViewScanner={canViewScanner}
+          cityStats={cityStats}
+          photoCompletionRate={photoCompletionRate}
+          photosMissing={photosMissing}
+          photosUploaded={photosUploaded}
+          presentCount={presentCount}
+          roleAccentBar={roleAccentBar}
+          roleAccentPill={roleAccentPill}
+          scannerHealth={scannerHealth}
+          setIntakeFilter={setIntakeFilter}
+        />
+
+        {/* Compact Collapsible Upcoming Event Switcher (avoids duplicating Topbar dropdown visually) */}
+        {safeActiveEvents.length > 0 && !isStaffEmpty && (
+          <div className="bg-white border border-stone-200/90 rounded-2xl p-3.5 sm:p-4 shadow-xs space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className={`text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-lg border ${roleAccentPill}`}>
+                  Active Workspaces
+                </span>
+                <span className="text-xs font-bold text-stone-600 truncate">
+                  {safeActiveEvents.length} upcoming scheduled
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowWorkspacesDrawer((prev) => !prev)}
+                className={`text-xs font-extrabold cursor-pointer whitespace-nowrap ${roleAccentText}`}
+              >
+                {showWorkspacesDrawer ? 'Hide Workspaces ↑' : 'Switch Event →'}
+              </button>
+            </div>
+
+            {showWorkspacesDrawer && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1">
+                {safeActiveEvents.map((ev) => {
+                  const isCurrent = selectedProgramId === ev.id;
+                  const countdown = getEventCountdownBadge(ev.date);
+                  return (
+                    <button
+                      key={ev.id}
+                      type="button"
+                      onClick={() => setSelectedProgramId(ev.id)}
+                      className={`text-left p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                        isCurrent
+                          ? isSuperAdmin
+                            ? 'bg-purple-50/70 border-purple-300 ring-1 ring-purple-300'
+                            : 'bg-rose-50/70 border-rose-300 ring-1 ring-rose-300'
+                          : 'bg-stone-50/60 hover:bg-stone-100 border-stone-200'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] font-bold text-stone-500">
+                            {formatToDDMMYYYY(ev.date)}
+                          </span>
+                          {countdown && (
+                            <span className={`text-[9px] font-extrabold uppercase px-1.5 py-0.2 rounded border ${countdown.tone}`}>
+                              {countdown.label}
+                            </span>
+                          )}
+                        </div>
+                        <div className="font-extrabold text-xs sm:text-sm text-stone-900 truncate mt-0.5">
+                          {ev.name || ev.shortName}
+                        </div>
+                      </div>
+                      <span className={`text-[11px] font-black font-mono shrink-0 ${isCurrent ? roleAccentText : 'text-stone-600'}`}>
+                        {isCurrent ? 'Active ✓' : `Cap ${ev.capacity || '—'}`}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        <OverviewRecentIntakeSection
+          canViewRegistrations={canViewRegistrations}
+          handleInspectSubmission={handleInspectSubmission}
+          intakeFilter={intakeFilter}
+          intakeSearchQuery={intakeSearchQuery}
+          recentSubmissions={recentSubmissions}
+          roleAccentBtn={roleAccentBtn}
+          roleAccentPill={roleAccentPill}
+          roleAccentText={roleAccentText}
+          roleBadgeInverted={roleBadgeInverted}
+          setIntakeFilter={setIntakeFilter}
+          setIntakeSearchQuery={setIntakeSearchQuery}
+        />
+      </div>
     </div>
   );
 };

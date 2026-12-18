@@ -50,7 +50,7 @@ async function run() {
   await mongoose.connect(env.MONGO_URI, { serverSelectionTimeoutMS: 8000 });
   if (!/test/i.test(mongoose.connection.db.databaseName)) throw new Error('Refusing to run on a non-test database');
 
-  const paid = { status: 'approved', payment: { status: 'captured', amount: 999, provider: 'razorpay' } };
+  const paid = { status: 'approved', attendance: 'present', couplePhoto: 'https://cdn.example.com/photo.jpg', payment: { status: 'captured', amount: 999, provider: 'razorpay' } };
   await Registration.insertMany([
     reg({ status: 'inquiry', zoneId: null, zoneName: null }),
     reg({ status: 'pending', payment: { status: 'created', amount: 999, razorpayOrderId: 'order_live' } }),
@@ -89,6 +89,9 @@ async function run() {
   check(f.status.complimentary === 1, 'Admin ₹0 approval is complimentary, not paid');
   check(f.status.rejected === 1, 'Rejected 1');
   check(f.approved === 7, `Approved 7 (${f.approved})`);
+  check(f.waiting === 4, `Waiting 4 = 1 inquiry + 1 reserved + 2 unpaid (${f.waiting})`);
+  check(f.present === 4, `Gate present 4 (${f.present})`);
+  check(f.missingPhoto === 3, `Approved missing photos 3 (${f.missingPhoto})`);
 
   console.log('\n--- Source ---');
   const src = Object.fromEntries(f.sources.map((s) => [s.key, s]));
@@ -107,14 +110,16 @@ async function run() {
       wh?.vip === 1 &&
       wh?.freeSeat === 1 &&
       wh?.complimentary === 1 &&
+      wh?.present === 2 &&
+      wh?.missingPhoto === 3 &&
       wh.reserved === 1 &&
       wh.unpaid === 2 &&
       wh?.rejected === 1,
-    `WH 5 used (2 paid, 1 VIP, 1 free, 1 comp), 1 reserved, 2 unpaid, 1 rejected (${wh?.seatsUsed}/${wh?.paid}/${wh?.vip}/${wh?.freeSeat}/${wh?.complimentary})`
+    `WH 5 used (2 paid, 1 VIP, 1 free, 1 comp), 2 present, 3 missing photo, 1 reserved, 2 unpaid, 1 rejected (${wh?.seatsUsed}/${wh?.paid}/${wh?.present}/${wh?.missingPhoto})`
   );
   check(
-    pl?.seatsUsed === 2 && pl?.paid === 2 && pl?.vip === 0 && pl?.freeSeat === 0 && pl.capacity === 2,
-    `PL 2 / 2 (2 paid, 0 free/VIP) (${pl?.seatsUsed}/${pl?.paid})`
+    pl?.seatsUsed === 2 && pl?.paid === 2 && pl?.present === 2 && pl?.missingPhoto === 0 && pl?.vip === 0 && pl?.freeSeat === 0 && pl.capacity === 2,
+    `PL 2 / 2 (2 paid, 2 present, 0 missing photo) (${pl?.seatsUsed}/${pl?.paid}/${pl?.present})`
   );
   check(!f.tiers.some((t) => t.zoneId === 'unassigned'), 'Step-1 inquiry (no tier chosen) does not create a fake tier row');
 }
