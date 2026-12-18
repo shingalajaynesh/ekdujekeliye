@@ -19,6 +19,7 @@ import {
   isFramePrinted
 } from '../types';
 import {
+  frameToken,
   matchCplToken,
   loadSafeCanvasImage,
   loadSubmissionBestPhoto,
@@ -410,7 +411,13 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
       }
 
       if (!cplSearchQuery.trim()) return true;
-      return searchedTokens.some((token) => matchCplToken(sub.inquiryId, token, isBulkSearch));
+      // Match the inquiry number as before, or a full seat number (e.g. EK11-NY-005) printed on the frame.
+      // Bare numbers keep matching inquiry numbers only, so "5" does not also pull in seat 005.
+      return searchedTokens.some(
+        (token) =>
+          matchCplToken(sub.inquiryId, token, isBulkSearch) ||
+          Boolean(sub.seatNumber && sub.seatNumber.toUpperCase() === token.trim().toUpperCase())
+      );
     });
   }, [tierScopedCohort, printStatusFilter, cplSearchQuery, searchedTokens, isBulkSearch]);
 
@@ -708,7 +715,7 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
         }
 
         drawFramedPhotoOnCanvas(ctx, canvas.width, canvas.height, coupleImg, frameImg, {
-          inquiryId: sub.inquiryId,
+          inquiryId: frameToken(sub),
           photoZoom: sub.photoZoom,
           photoOffsetX: sub.photoOffsetX,
           photoOffsetY: sub.photoOffsetY,
@@ -720,7 +727,7 @@ export const useFrameReview = ({ isOpen, defaultProgramId = '' }: UseFrameReview
         const cleanHusband = (sub.husbandName || '').trim().replace(/\s+/g, '_');
         const cleanWife = (sub.wifeName || '').trim().replace(/\s+/g, '_');
         const cleanSurname = (sub.surname || '').trim().replace(/\s+/g, '_');
-        const filename = `${sub.inquiryId}_${cleanHusband}_${cleanWife}_${cleanSurname}.${ext}`.replace(
+        const filename = `${frameToken(sub)}_${cleanHusband}_${cleanWife}_${cleanSurname}.${ext}`.replace(
           /[^a-zA-Z0-9_.-]/g,
           '_'
         );

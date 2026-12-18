@@ -4,7 +4,7 @@ import { CheckIcon, DownloadIcon, StarIcon, ClockIcon, SettingsIcon } from '../.
 import { CoordPatch, isFrameAdjusted, isFramePrinted } from '../types';
 import { LivePreviewCanvas } from './LivePreviewCanvas';
 import { FrameAlignmentSliders } from './FrameAlignmentSliders';
-import { getTierDisplayInfo } from '../services/canvasUtils';
+import { frameToken, getTierDisplayInfo } from '../services/canvasUtils';
 
 interface FrameCardProps {
   sub: Submission;
@@ -141,8 +141,11 @@ export const FrameCard: React.FC<FrameCardProps> = React.memo(({
                 {sub.husbandName} &amp; {sub.wifeName} {sub.surname}
               </h4>
 
-              <span className="text-[10px] font-extrabold px-1.5 py-0.2 bg-rose-50 text-rose-700 border border-rose-200 rounded-md shrink-0">
-                {sub.inquiryId}
+              <span
+                className="text-[10px] font-extrabold px-1.5 py-0.2 bg-rose-50 text-rose-700 border border-rose-200 rounded-md shrink-0"
+                title={sub.seatNumber ? `Inquiry ${sub.inquiryId}` : undefined}
+              >
+                {frameToken(sub)}
               </span>
 
               {shouldRenderTierBadge && (
@@ -297,7 +300,7 @@ export const FrameCard: React.FC<FrameCardProps> = React.memo(({
       <div className="flex flex-col sm:flex-row items-start gap-2.5 sm:gap-3 w-full">
         <div className="flex items-center gap-3 w-full sm:w-auto">
           <LivePreviewCanvas
-            inquiryId={sub.inquiryId}
+            inquiryId={frameToken(sub)}
             photoSrc={photoSrc}
             photoZoom={localZoom}
             photoOffsetX={localOffsetX}

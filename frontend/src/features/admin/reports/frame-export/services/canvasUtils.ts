@@ -6,6 +6,10 @@ import { getOptimizedPhotoUrl as getPresetPhotoUrl, MediaPreset } from '../../..
 import { safeSessionStorage, safeLocalStorage } from '../../../../../utils/safeStorage';
 import { BatchExportFailure, ExportImageFormat } from '../types';
 
+/** Number printed on a frame and used in file names: the seat number once issued, else the inquiry number. */
+export const frameToken = (sub: Pick<Submission, 'inquiryId' | 'seatNumber'>): string =>
+  sub.seatNumber || sub.inquiryId;
+
 export const matchCplToken = (inquiryId: string, searchToken: string, isBulk: boolean): boolean => {
   const id = inquiryId.trim().toUpperCase();
   const token = searchToken.trim().toUpperCase();
@@ -554,7 +558,7 @@ const buildPhotoFilename = (sub: Submission, ext: string): string => {
   const cleanHusband = (sub.husbandName || '').trim().replace(/\s+/g, '_');
   const cleanWife = (sub.wifeName || '').trim().replace(/\s+/g, '_');
   const cleanSurname = (sub.surname || '').trim().replace(/\s+/g, '_');
-  return `${sub.inquiryId}_${cleanHusband}_${cleanWife}_${cleanSurname}.${ext}`.replace(
+  return `${frameToken(sub)}_${cleanHusband}_${cleanWife}_${cleanSurname}.${ext}`.replace(
     /[^a-zA-Z0-9_.-]/g,
     '_'
   );
@@ -668,7 +672,7 @@ export const buildFramedPhotosZip = async ({
         }
 
         drawFramedPhotoOnCanvas(ctx, targetWidth, targetHeight, coupleImg, frameImg, {
-          inquiryId: sub.inquiryId,
+          inquiryId: frameToken(sub),
           photoZoom: sub.photoZoom,
           photoOffsetX: sub.photoOffsetX,
           photoOffsetY: sub.photoOffsetY,
@@ -800,7 +804,7 @@ export const buildRawPhotosZip = async ({
       if (contentType?.includes('png')) ext = 'png';
       else if (contentType?.includes('webp')) ext = 'webp';
 
-      zip.file(`${sub.inquiryId}.${ext}`, blob);
+      zip.file(`${frameToken(sub)}.${ext}`, blob);
       exportedIds.push(sub.inquiryId);
     } catch (err) {
       console.error('Error fetching raw photo:', sub.inquiryId, err);
