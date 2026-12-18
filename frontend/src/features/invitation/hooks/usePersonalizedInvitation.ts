@@ -365,7 +365,7 @@ export function usePersonalizedInvitation() {
     const shareText = encodeURIComponent(
       `તમારું એક દુજે કે લિયે પર્સનલાઇઝ્ડ ઇન્વિટેશન કાર્ડ તૈયાર છે!\n\n` +
         `Couple: ${coupleName}\n` +
-        `Registration ID: ${submission.inquiryId}\n` +
+        `Registration ID: ${submission.seatNumber || submission.inquiryId}\n` +
         `Event: ${submission.program?.name || submission.programName || 'Ek Duje Ke Liye'}\n` +
         `Date: ${formatToDDMMYYYY(submission.program?.date || submission.programDate) || '11-09-2026'}\n\n` +
         `કાર્ડ જોવા અને ડાઉનલોડ કરવા માટે આ લિંક ઓપન કરો:\n` +

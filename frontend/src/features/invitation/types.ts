@@ -1,6 +1,8 @@
 export interface SubmissionData {
   _id?: string;
   inquiryId: string;
+  /** Seat number (e.g. EK11-NY-001), issued once payment is confirmed. */
+  seatNumber?: string | null;
   husbandName?: string;
   wifeName?: string;
   surname?: string;

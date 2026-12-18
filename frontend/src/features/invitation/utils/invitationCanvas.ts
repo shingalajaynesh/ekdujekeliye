@@ -27,6 +27,8 @@ function isOct25Invitation(sub: SubmissionData, templateHint = ''): boolean {
 export const drawTextDetails = (ctx: CanvasRenderingContext2D, sub: SubmissionData) => {
   ctx.save();
   const is25Oct = isOct25Invitation(sub);
+  // Same rule as the server card and the pass: the seat number once issued, else the inquiry number.
+  const displayId = sub.seatNumber || sub.inquiryId;
 
   const hX = is25Oct ? 68 : (sub.program?.heartX ?? sub.heartX ?? 135);
   const hY = is25Oct ? 83 : (sub.program?.heartY ?? sub.heartY ?? 91);
@@ -56,7 +58,7 @@ export const drawTextDetails = (ctx: CanvasRenderingContext2D, sub: SubmissionDa
   if (hasCustomIdBox) {
     ctx.font = `bold ${customFontSize}px "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif`;
     ctx.fillStyle = (sub.program?.idBoxColor && sub.program.idBoxColor.trim()) || '#7A0C1E';
-    ctx.fillText(sub.inquiryId, textX, textY);
+    ctx.fillText(displayId, textX, textY);
   } else {
     // Dark outline for crisp contrast
     ctx.strokeStyle = '#000000';
@@ -65,11 +67,11 @@ export const drawTextDetails = (ctx: CanvasRenderingContext2D, sub: SubmissionDa
     ctx.font = is25Oct
       ? 'bold 24px "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif'
       : 'bold 28px "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif';
-    ctx.strokeText(sub.inquiryId, textX, textY);
+    ctx.strokeText(displayId, textX, textY);
 
     // Gold text fill with gradient sheen
     ctx.fillStyle = '#D4AF37';
-    ctx.fillText(sub.inquiryId, textX, textY);
+    ctx.fillText(displayId, textX, textY);
   }
   ctx.restore();
 };

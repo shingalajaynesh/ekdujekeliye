@@ -153,6 +153,7 @@ export const InvitationReviewCard: React.FC<InvitationReviewCardProps> = React.m
     () => ({
       _id: sub._id,
       inquiryId: sub.inquiryId,
+      seatNumber: sub.seatNumber,
       husbandName: sub.husbandName,
       wifeName: sub.wifeName,
       surname: sub.surname,

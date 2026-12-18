@@ -409,6 +409,7 @@ export const useInvitationReview = ({
         const subData = {
           _id: sub._id,
           inquiryId: sub.inquiryId,
+          seatNumber: sub.seatNumber,
           husbandName: sub.husbandName,
           wifeName: sub.wifeName,
           surname: sub.surname,
