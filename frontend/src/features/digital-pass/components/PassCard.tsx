@@ -3,17 +3,15 @@
 import React from 'react';
 import { PassData } from '../types';
 import { formatToDDMMYYYY } from '@/utils/dateFormat';
-import { resolveTierTheme } from '../utils/tierTheme';
+import { resolveTierTheme, type TierTheme } from '../utils/tierTheme';
+import { resolvePassDisplayIdentity, type PassDisplayIdentity } from '../utils/passDisplay';
 import {
-  ShieldCheckIcon,
-  CheckCircleIcon,
+  BanIcon,
   CalendarIcon,
   ClockIcon,
   MapPinIcon,
-  SparklesIcon,
-  AlertTriangleIcon,
-  BanIcon,
-  SearchIcon
+  SearchIcon,
+  ShieldCheckIcon
 } from '../../../components/Icons';
 
 interface PassCardProps {
@@ -57,7 +55,6 @@ function usePassSecurityStatus(pass: PassData): PassSecurityStatus {
   const scannedTimeMs = scannedAtRaw ? new Date(scannedAtRaw).getTime() : 0;
   const elapsedSeconds = scannedTimeMs > 0 ? Math.max(0, Math.floor((now - scannedTimeMs) / 1000)) : 0;
 
-  // Live IST ticking clock for unscanned passes
   const liveClockStr = new Intl.DateTimeFormat('en-IN', {
     timeZone: 'Asia/Kolkata',
     hour: '2-digit',
@@ -66,7 +63,6 @@ function usePassSecurityStatus(pass: PassData): PassSecurityStatus {
     hour12: true
   }).format(new Date(now));
 
-  // Full admitted time (e.g., 08:35:12 PM)
   const admittedTimeStr = scannedTimeMs > 0
     ? new Intl.DateTimeFormat('en-IN', {
         timeZone: 'Asia/Kolkata',
@@ -77,7 +73,6 @@ function usePassSecurityStatus(pass: PassData): PassSecurityStatus {
       }).format(new Date(scannedTimeMs))
     : '';
 
-  // Short admitted time (e.g., 8:35 PM)
   const admittedTimeShort = scannedTimeMs > 0
     ? new Intl.DateTimeFormat('en-IN', {
         timeZone: 'Asia/Kolkata',
@@ -87,7 +82,6 @@ function usePassSecurityStatus(pass: PassData): PassSecurityStatus {
       }).format(new Date(scannedTimeMs))
     : '';
 
-  // Elapsed string
   let elapsedLabel = '';
   if (elapsedSeconds < 60) {
     elapsedLabel = `${elapsedSeconds}s ago`;
@@ -102,8 +96,6 @@ function usePassSecurityStatus(pass: PassData): PassSecurityStatus {
   }
 
   const scanCount = pass.scanCount || (isScanned ? 1 : 0);
-  // Yellow/Amber timer: recently scanned (< 600s / 10 mins) AND first scan
-  // Red alert timer: >= 600s (10+ mins) OR scanCount > 1
   const isRecentScan = isScanned && elapsedSeconds < 600 && scanCount <= 1;
   const isExpiredOrDuplicate = isScanned && !isRecentScan;
 
@@ -121,171 +113,180 @@ function usePassSecurityStatus(pass: PassData): PassSecurityStatus {
   };
 }
 
-function LiveSecurityWatermark({ status }: { status: PassSecurityStatus }) {
+/** Handles both YYYY-MM-DD and DD/MM/YYYY date formats from backend cleanly. */
+function formatPassDateParts(raw?: string | null): { display: string; shortDisplay: string; weekday: string } {
+  const s = String(raw || '').trim();
+  if (!s) return { display: 'Date TBA', shortDisplay: 'TBA', weekday: '' };
 
-  // 1. RED ALERT STATE: Pass already used (> 10m ago or re-scanned)
+  let year = 0;
+  let month = 0;
+  let day = 0;
+
+  const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const dmy = s.match(/^(\d{2})[/-](\d{2})[/-](\d{4})$/);
+  if (iso) {
+    year = Number(iso[1]);
+    month = Number(iso[2]);
+    day = Number(iso[3]);
+  } else if (dmy) {
+    day = Number(dmy[1]);
+    month = Number(dmy[2]);
+    year = Number(dmy[3]);
+  }
+
+  if (!year || !month || !day) {
+    const fallback = formatToDDMMYYYY(raw) || s;
+    return { display: fallback, shortDisplay: fallback, weekday: '' };
+  }
+
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  const display = new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'UTC',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  }).format(dt);
+  const shortDisplay = new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'UTC',
+    day: '2-digit',
+    month: 'short'
+  }).format(dt);
+  const weekday = new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'UTC',
+    weekday: 'short'
+  }).format(dt);
+
+  return { display, shortDisplay, weekday };
+}
+
+function CelestialRingsPattern({ color }: { color: string }) {
+  return (
+    <svg
+      viewBox="0 0 360 120"
+      fill="none"
+      className="pointer-events-none absolute inset-0 w-full h-full opacity-[0.14]"
+      preserveAspectRatio="xMidYMid slice"
+      aria-hidden="true"
+    >
+      <circle cx="315" cy="18" r="68" stroke={color} strokeWidth="0.9" strokeDasharray="3 4" />
+      <circle cx="315" cy="18" r="48" stroke={color} strokeWidth="0.7" />
+      <circle cx="315" cy="18" r="26" stroke={color} strokeWidth="0.6" strokeDasharray="2 3" />
+      <circle cx="32" cy="108" r="54" stroke={color} strokeWidth="0.7" strokeDasharray="4 4" />
+      <path d="M0 92 Q 180 68 360 92" stroke={color} strokeWidth="0.6" />
+    </svg>
+  );
+}
+
+function HeartWatermark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 22" className={className} aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M12 21.6 10.3 20C4.2 14.5 0 10.7 0 6.1 0 2.6 2.7 0 6.1 0 8.1 0 10 .9 12 2.6 14 .9 15.9 0 17.9 0 21.3 0 24 2.6 24 6.1c0 4.6-4.2 8.4-10.3 13.9L12 21.6Z"
+      />
+    </svg>
+  );
+}
+
+function LiveVerificationBar({ status }: { status: PassSecurityStatus }) {
   if (status.isExpiredOrDuplicate) {
     return (
-      <div className="w-full bg-gradient-to-r from-rose-50 via-red-50 to-rose-100 border-2 border-rose-500 rounded-xl px-3 py-2 flex flex-col gap-1.5 shadow-sm mb-3 text-left">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5">
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-500 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-600"></span>
-            </span>
-            <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-rose-950">
-              <BanIcon className="w-3 h-3 text-rose-700 shrink-0" />
-              PASS ALREADY USED {status.scanCount > 1 ? `(${status.scanCount}X)` : ''}
-            </span>
-          </div>
-          <div className="flex items-center gap-1 font-mono text-[11px] font-black text-white bg-rose-600 px-2 py-0.5 rounded-md border border-rose-700 shadow-2xs">
-            <ClockIcon className="w-3 h-3 text-white" />
-            <span>{status.elapsedLabel}</span>
-          </div>
-        </div>
-        <div className="flex items-center justify-between text-[9px] font-bold text-rose-800 border-t border-rose-200/80 pt-1">
-          <span>Admitted at {status.admittedTimeStr || status.admittedTimeShort}</span>
-          <span className="uppercase tracking-wider text-rose-700">Do Not Re-Admit</span>
-        </div>
-      </div>
-    );
-  }
-
-  // 2. YELLOW / AMBER STATE: Recently admitted (< 10 mins ago)
-  if (status.isRecentScan) {
-    return (
-      <div className="w-full bg-gradient-to-r from-amber-50 via-yellow-50 to-amber-100 border-2 border-amber-400 rounded-xl px-3 py-2 flex flex-col gap-1.5 shadow-sm mb-3 text-left">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5">
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500"></span>
-            </span>
-            <span className="text-[10px] font-black uppercase tracking-wider text-amber-950">
-              ✓ GATE ENTRY COMPLETED
-            </span>
-          </div>
-          <div className="flex items-center gap-1 font-mono text-[11px] font-black text-amber-950 bg-amber-300/90 px-2 py-0.5 rounded-md border border-amber-400 shadow-2xs">
-            <ClockIcon className="w-3 h-3 text-amber-800" />
-            <span>{status.elapsedLabel}</span>
-          </div>
-        </div>
-        <div className="flex items-center justify-between text-[9px] font-bold text-amber-900 border-t border-amber-200/80 pt-1">
-          <span>Admitted at {status.admittedTimeStr || status.admittedTimeShort}</span>
-          <span className="uppercase tracking-wider text-amber-800">{status.gate ? `Gate ${status.gate}` : 'Verified Entry'}</span>
-        </div>
-      </div>
-    );
-  }
-
-  // 3. GREEN STATE: Unscanned live official pass
-  return (
-    <div className="w-full bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 border border-emerald-300/80 rounded-xl px-3 py-1.5 flex items-center justify-between shadow-xs mb-3">
-      <div className="flex items-center gap-1.5">
-        <span className="relative flex h-2.5 w-2.5">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+      <div
+        role="status"
+        className="w-full rounded-xl bg-rose-600 text-white px-2.5 py-1.5 flex items-center justify-between gap-2 text-left shadow-xs"
+      >
+        <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider truncate">
+          <BanIcon className="w-3.5 h-3.5 shrink-0 animate-pulse motion-reduce:animate-none" />
+          Already Used {status.scanCount > 1 ? `(${status.scanCount}x)` : ''} &bull; Do Not Re-Admit
         </span>
-        <span className="text-[10px] font-black uppercase tracking-wider text-emerald-900">
-          Live Official Pass
+        <span className="font-mono text-[10px] font-black bg-black/25 px-2 py-0.5 rounded shrink-0">
+          {status.elapsedLabel}
         </span>
       </div>
-      <div className="flex items-center gap-1 font-mono text-[11px] font-black text-emerald-800 bg-white px-2 py-0.5 rounded-md border border-emerald-200 shadow-2xs">
-        <ClockIcon className="w-3 h-3 text-emerald-600" />
-        <span>{status.liveClockStr || 'LIVE SECURE'}</span>
-      </div>
-    </div>
-  );
-}
-
-function LuxuryPassStatusPill({ status }: { status: PassSecurityStatus }) {
-
-  if (status.isExpiredOrDuplicate) {
-    return (
-      <div className="mt-3.5 inline-flex items-center gap-1.5 bg-gradient-to-r from-rose-600 via-red-600 to-rose-700 text-white px-3.5 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border border-rose-400 shadow-md animate-pulse">
-        <BanIcon className="w-3.5 h-3.5 text-white flex-shrink-0" />
-        <span>Pass Already Used &bull; {status.admittedTimeShort || 'Scanned'}</span>
-      </div>
     );
   }
 
   if (status.isRecentScan) {
     return (
-      <div className="mt-3.5 inline-flex items-center gap-1.5 bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-stone-950 px-3.5 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border border-amber-300 shadow-md">
-        <CheckCircleIcon className="w-3.5 h-3.5 text-stone-950 flex-shrink-0" />
-        <span>✓ Gate Admitted &bull; {status.admittedTimeShort} ({status.elapsedLabel})</span>
+      <div
+        role="status"
+        className="w-full rounded-xl bg-amber-300 text-stone-950 px-2.5 py-1.5 flex items-center justify-between gap-2 text-left border border-amber-500/40"
+      >
+        <span className="text-[10px] font-black uppercase tracking-wider truncate">
+          ✓ Admitted {status.gate ? `at ${status.gate}` : `(${status.admittedTimeShort})`}
+        </span>
+        <span className="font-mono text-[10px] font-black bg-white/80 px-2 py-0.5 rounded shrink-0">
+          {status.elapsedLabel}
+        </span>
       </div>
     );
   }
 
   return (
-    <div className="mt-3.5 inline-flex items-center gap-1.5 bg-emerald-600/90 text-white px-3.5 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border border-emerald-400/40 shadow-xs">
-      <CheckCircleIcon className="w-3.5 h-3.5 text-white flex-shrink-0" />
-      <span>Official Admission Confirmed</span>
+    <div className="w-full rounded-full bg-[#F3EFE6] border border-[#D4A853]/40 px-3 py-1 flex items-center justify-between gap-2">
+      <div className="flex items-center gap-1.5 min-w-0">
+        <span className="relative flex h-2 w-2 shrink-0">
+          <span className="animate-ping motion-reduce:animate-none absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+          <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-600" />
+        </span>
+        <span className="text-[9.5px] font-extrabold uppercase tracking-[0.14em] text-emerald-900 truncate">
+          Verified Live Pass
+        </span>
+      </div>
+      <span className="font-mono text-[10px] font-bold text-stone-700 tabular-nums shrink-0">
+        {status.liveClockStr}
+      </span>
     </div>
   );
 }
 
-function ClassicPassStatusPill({ status }: { status: PassSecurityStatus }) {
-
+function HeaderStatusLed({ status }: { status: PassSecurityStatus }) {
   if (status.isExpiredOrDuplicate) {
     return (
-      <div className="inline-flex items-center gap-1.5 bg-gradient-to-r from-rose-600 via-red-600 to-rose-700 text-white px-3.5 py-1 rounded-full text-[11px] font-black tracking-wide uppercase shadow-md border border-rose-400 animate-pulse">
-        <BanIcon className="w-3.5 h-3.5 text-white flex-shrink-0" />
-        <span>PASS ALREADY USED &bull; {status.admittedTimeShort || 'SCANNED'}</span>
-      </div>
+      <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/95 text-white border border-rose-200/50 px-2.5 py-1 text-[9px] font-black uppercase tracking-wider shrink-0">
+        <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse motion-reduce:animate-none" />
+        Used
+      </span>
     );
   }
-
   if (status.isRecentScan) {
     return (
-      <div className="inline-flex items-center gap-1.5 bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-stone-950 px-3.5 py-1 rounded-full text-[11px] font-black tracking-wide uppercase shadow-md border border-amber-300">
-        <CheckCircleIcon className="w-3.5 h-3.5 text-stone-950 flex-shrink-0" />
-        <span>✓ GATE ADMITTED &bull; {status.admittedTimeShort} ({status.elapsedLabel})</span>
-      </div>
+      <span className="inline-flex items-center gap-1 rounded-full bg-amber-300 text-stone-950 border border-amber-100 px-2.5 py-1 text-[9px] font-black uppercase tracking-wider shrink-0">
+        <span className="w-1.5 h-1.5 rounded-full bg-stone-950" />
+        Admitted
+      </span>
     );
   }
-
   return (
-    <div className="inline-flex items-center gap-1 bg-emerald-500 text-white px-3 py-1 rounded-full text-[11px] font-extrabold tracking-wide uppercase shadow-xs">
-      <CheckCircleIcon className="w-3.5 h-3.5 text-white flex-shrink-0" />
-      <span>ENTRY APPROVED</span>
-    </div>
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 backdrop-blur-md text-[#F8E7BA] border border-[#D4A853]/45 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-wider shrink-0">
+      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34D399]" />
+      Valid Pass
+    </span>
   );
 }
 
-export function PassCard(props: PassCardProps) {
-  const { pass } = props;
-
-  // Use Luxury Zoned Ticket Stub for Mega Events or zoned events
-  if (pass.isMegaEvent || pass.zoneName || pass.zoneId) {
-    return <LuxuryEventTicketStub {...props} />;
-  }
-
-  // Use Classic Pass for older single-zone/legacy events
-  return <ClassicPassCard {...props} />;
-}
-
-// ============================================================================
-// 1. LUXURY EVENT TICKET STUB (Mega Events, Zoned Seminars, Surat 2026)
-// ============================================================================
 function QrLightboxModal({
   open,
   onClose,
   qrDataUrl,
-  inquiryId,
-  passId,
-  gateDisplay
+  identity,
+  categoryLabel,
+  gateDisplay,
+  passId
 }: {
   open: boolean;
   onClose: () => void;
   qrDataUrl: string;
-  inquiryId: string;
-  passId: string;
+  identity: PassDisplayIdentity;
+  categoryLabel: string;
   gateDisplay?: string;
+  passId: string;
 }) {
+  const closeRef = React.useRef<HTMLButtonElement>(null);
+
   React.useEffect(() => {
     if (!open) return;
+    closeRef.current?.focus();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
@@ -297,474 +298,457 @@ function QrLightboxModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-stone-950/90 backdrop-blur-sm flex items-center justify-center p-4 pb-safe print:hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Full screen gate QR code"
+      className="fixed inset-0 z-50 bg-[#080B14]/92 backdrop-blur-md flex items-center justify-center p-4 pb-safe print:hidden"
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-3xl max-w-sm w-full p-5 text-center space-y-3 shadow-2xl border border-stone-200"
+        className="w-full max-w-sm rounded-[28px] bg-[#FFFEFA] p-5 text-center space-y-3 shadow-2xl border-2 border-[#D4A853]/70"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-black uppercase tracking-widest text-stone-500">
-            High-Contrast Gate Scan
+          <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.16em] text-stone-600">
+            <ShieldCheckIcon className="w-3.5 h-3.5 text-[#B45309]" />
+            High-Contrast Gate Lens
           </span>
           <button
+            ref={closeRef}
             type="button"
             onClick={onClose}
-            aria-label="Close enlarged QR modal"
-            className="w-10 h-10 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-sm flex items-center justify-center cursor-pointer"
+            aria-label="Close fullscreen QR view"
+            className="w-10 h-10 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-sm grid place-items-center cursor-pointer"
           >
             ✕
           </button>
         </div>
 
-        <div className="bg-white p-3 rounded-2xl border-2 border-stone-900/15 inline-block">
+        <div className="inline-flex items-center gap-1.5 rounded-full bg-[#090D16] text-[#FFF3C4] px-3 py-1 text-xs font-black uppercase tracking-wide border border-[#D4A853]/40">
+          {identity.categoryCode && (
+            <span className="rounded bg-[#F6C453] text-[#090D16] px-1.5 py-0.5 font-mono leading-none">
+              {identity.categoryCode}
+            </span>
+          )}
+          <span>{categoryLabel}</span>
+        </div>
+
+        <div className="bg-white p-2 rounded-2xl border-2 border-stone-200 inline-block">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={qrDataUrl}
-            alt="Enlarged Gate Entry QR Code"
-            className="w-64 h-64 sm:w-72 sm:h-72 object-contain mx-auto"
+            alt={`Gate Entry QR code for ${identity.finalNumber}`}
+            className="w-[min(76vw,290px)] aspect-square object-contain block mx-auto"
           />
         </div>
 
-        <div className="space-y-0.5">
-          <div className="font-mono font-black text-lg text-stone-900 select-all">{inquiryId}</div>
-          {gateDisplay && (
-            <div className="text-xs font-extrabold uppercase tracking-wider text-rose-700">
-              {gateDisplay}
-            </div>
+        <div>
+          <p className="font-mono font-black text-2xl text-[#090D16] tracking-wider select-all">
+            {identity.finalNumber}
+          </p>
+          {identity.compactCode && (
+            <p className="text-[11px] font-mono font-bold text-[#92621A] uppercase mt-0.5">
+              Access Code: {identity.compactCode}
+            </p>
           )}
-          <div className="text-[10px] font-mono text-stone-400">{passId}</div>
+          {gateDisplay && (
+            <p className="text-xs font-extrabold uppercase tracking-wider text-rose-700 mt-0.5">
+              Entrance: {gateDisplay}
+            </p>
+          )}
+          <p className="text-[10px] font-mono text-stone-400 mt-0.5">Token: {passId}</p>
         </div>
 
         <button
           type="button"
           onClick={onClose}
-          className="w-full min-h-[44px] py-2.5 bg-stone-900 hover:bg-stone-800 text-white rounded-xl text-xs font-bold cursor-pointer"
+          className="w-full min-h-[44px] rounded-full bg-[#090D16] hover:bg-[#141D36] text-[#FFF3C4] text-xs font-bold border border-[#D4A853]/50 cursor-pointer"
         >
-          Close QR View
+          Back to Pass
         </button>
       </div>
     </div>
   );
 }
 
-function LuxuryEventTicketStub({ pass, qrDataUrl }: PassCardProps) {
-  const theme = resolveTierTheme(pass);
+/**
+ * Aurelia Porcelain × Celestial Obsidian Collector Atelier Pass.
+ * Dual-tone luxury architectural ticket: midnight obsidian crown with shimmering gold foil,
+ * Swiss 3-cell boarding telemetry strip (TIER | CODE | FINAL REG NO.), alabaster porcelain QR vault
+ * 100% above the fold on mobile, and a warm tonal keepsake stub below the die-cut tear seam.
+ */
+export function PassCard({ pass, qrDataUrl }: PassCardProps) {
+  const theme: TierTheme = resolveTierTheme(pass);
   const status = usePassSecurityStatus(pass);
-  const [copiedNumber, setCopiedNumber] = React.useState(false);
-  const [qrExpanded, setQrExpanded] = React.useState(false);
-  const gateDisplay = String(pass.gate || '').trim();
-  const hasGate = Boolean(gateDisplay);
-  const tierDisplay = pass.zoneName || theme.name;
-  const inquiryNumber = pass.seatNumber || pass.inquiryId;
-  const badgeDisplay = pass.zoneBadge || theme.badge;
+  const identity = resolvePassDisplayIdentity(pass);
+  const [qrOpen, setQrOpen] = React.useState(false);
+  const [copied, setCopied] = React.useState(false);
+  const [logoFailed, setLogoFailed] = React.useState(false);
 
-  const handleCopyNumber = () => {
-    if (!inquiryNumber || typeof navigator === 'undefined') return;
-    navigator.clipboard?.writeText(inquiryNumber).then(() => {
-      setCopiedNumber(true);
-      setTimeout(() => setCopiedNumber(false), 2000);
+  const isZoned = Boolean(pass.isMegaEvent || pass.zoneName || pass.zoneId);
+  const categoryName = pass.zoneName || (isZoned ? theme.name : 'Official Couple Entry');
+  const badgeText = pass.zoneBadge || (isZoned ? theme.badge : '1 COUPLE');
+  const gate = String(pass.gate || '').trim();
+  const dateParts = formatPassDateParts(pass.programDate);
+
+  const handleCopy = () => {
+    if (!identity.finalNumber || typeof navigator === 'undefined') return;
+    navigator.clipboard?.writeText(identity.finalNumber).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
     }).catch(() => {});
   };
 
-  return (
-    <div
-      className={`w-full max-w-md bg-[#FAF9F6] text-stone-900 rounded-3xl shadow-2xl overflow-hidden border-2 transition-all duration-300 flex flex-col print:shadow-none print:border-stone-900 print:w-full ${theme.cardBorder}`}
-    >
-      {/* 1. Prestigious Royal Header with Dynamic Category Theme */}
-      <div className={`bg-gradient-to-br ${theme.headerGradient} text-white p-5 sm:p-6 text-center relative`}>
-        {/* Subtle Background Glow Accent */}
-        <div className="absolute top-0 right-0 w-36 h-36 bg-white/5 rounded-full blur-2xl pointer-events-none" />
+  const obsidianCrown = `linear-gradient(150deg, ${theme.canvas.headerBgStart} 0%, ${theme.canvas.headerBgMid} 55%, ${theme.canvas.headerBgEnd} 100%)`;
 
-        {/* Top Micro-Header */}
-        <div className="flex items-center justify-between gap-2 mb-2 text-[10px] font-bold tracking-[0.2em] uppercase">
-          <div className="flex items-center gap-1.5 text-white/80">
-            <ShieldCheckIcon className="w-3.5 h-3.5 text-amber-400" />
-            <span>{hasGate ? 'Official Gate Pass' : 'Official Entry Pass'}</span>
+  return (
+    <article
+      className={`relative w-full max-w-md rounded-[28px] overflow-hidden bg-[#FFFEFA] text-stone-900 shadow-[0_24px_60px_-18px_rgba(9,13,22,0.34),0_4px_16px_-4px_rgba(212,168,83,0.18)] border ${theme.cardBorder} print:shadow-none print:border-stone-900`}
+    >
+      {/* Scoped subtle foil glint keyframes with reduced-motion safeguard */}
+      <style>{`
+        @keyframes edklFoilSheen {
+          0% { transform: translateX(-120%) skewX(-18deg); }
+          45%, 100% { transform: translateX(240%) skewX(-18deg); }
+        }
+        .edkl-foil-sheen {
+          animation: edklFoilSheen 6s ease-in-out infinite;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .edkl-foil-sheen { animation: none; display: none; }
+        }
+      `}</style>
+
+      {/* ===================================================================== */}
+      {/* 1. CELESTIAL OBSIDIAN CROWN (Header + Highlighted Main Category)      */}
+      {/* ===================================================================== */}
+      <header className="relative overflow-hidden text-white" style={{ background: obsidianCrown }}>
+        <CelestialRingsPattern color={theme.canvas.trimMidColor} />
+
+        {/* Soft gemstone aurora glow top-right */}
+        <div
+          className="pointer-events-none absolute -top-10 -right-10 w-44 h-44 rounded-full opacity-35 blur-2xl"
+          style={{ background: theme.canvas.trimColor }}
+          aria-hidden="true"
+        />
+
+        {/* Subtle animated metallic light sweep */}
+        <div
+          className="edkl-foil-sheen pointer-events-none absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/10 to-transparent"
+          aria-hidden="true"
+        />
+
+        {/* Row 1: Ivory Calligraphy Wax Seal + Program Meta + Status LED */}
+        <div className="relative px-3.5 pt-2.5 pb-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="shrink-0 rounded-xl bg-[#FFFEFA] px-2 py-0.5 border border-[#D4A853]/80 shadow-sm">
+              {!logoFailed ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src="/images/pass/ekdl-title.webp"
+                  alt="Ek Duje Ke Liye"
+                  onError={() => setLogoFailed(true)}
+                  className="h-7 sm:h-8 w-auto object-contain block"
+                />
+              ) : (
+                <span className="text-[11px] font-black tracking-tight text-rose-800 uppercase block py-1">
+                  EK DUJE KE LIYE
+                </span>
+              )}
+            </div>
+
+            <div className="min-w-0 text-left">
+              <span
+                className="text-[8.5px] font-extrabold uppercase tracking-[0.18em] block leading-none truncate"
+                style={{ color: theme.canvas.subColor }}
+              >
+                {gate ? `Gate Pass • ${gate}` : 'Official Entry Pass'}
+              </span>
+              <p className="text-[11.5px] font-bold text-white truncate mt-0.5 leading-tight">
+                {dateParts.shortDisplay} &bull; {pass.programTime || 'TBA'}
+              </p>
+            </div>
           </div>
-          <span className="text-white/60 tracking-wider">
-            {pass.isMegaEvent ? 'Surat 2026' : 'Ek Duje Ke Liye'}
-          </span>
+
+          <HeaderStatusLed status={status} />
         </div>
 
-        {/* Event Main Title */}
-        <h1 className="text-2xl sm:text-3xl font-black tracking-tight font-sans uppercase text-white leading-tight drop-shadow-xs">
-          Ek Duje Ke Liye
-        </h1>
-        <p className="text-xs text-white/80 font-medium tracking-wide mt-1">
-          {pass.isRecordAttempt || pass.isMegaEvent
-            ? 'World Record Couple Seminar • Mr. Manish Vaghasiya'
-            : (pass.programName || 'A Special Program for Couples • Mr. Manish Vaghasiya')}
-        </p>
+        {/* Hairline Foil Divider */}
+        <div className={`relative h-[2px] w-full bg-gradient-to-r ${theme.trimGradient}`} />
 
-        {/* Status Confirmation Pill */}
-        <LuxuryPassStatusPill status={status} />
+        {/* Row 2: Highlighted Main Category Band with Category Code Seal */}
+        <div className="relative px-3.5 py-2 flex items-center justify-between gap-2 bg-white/[0.04]">
+          <div className="flex items-center gap-2 min-w-0 text-left">
+            {identity.categoryCode && (
+              <span
+                className="shrink-0 font-mono text-xs font-black px-2 py-0.5 rounded-md bg-gradient-to-br from-[#FFF3C4] via-[#F6C453] to-[#D97706] text-[#090D16] shadow-xs tracking-wider"
+              >
+                {identity.categoryCode}
+              </span>
+            )}
+            <h1 className="text-[15px] sm:text-lg font-black uppercase tracking-[0.05em] text-white truncate leading-tight">
+              {categoryName}
+            </h1>
+          </div>
+
+          <span className={`shrink-0 text-[9px] font-black px-2 py-0.5 rounded-md uppercase tracking-wider ${theme.badgeBg}`}>
+            {badgeText}
+          </span>
+        </div>
+      </header>
+
+      {/* ===================================================================== */}
+      {/* 2. SWISS BOARDING TELEMETRY STRIP (`ACCESS CODE` | `FINAL REG. NO.`)  */}
+      {/* Zero mix-up and balanced cleanly across 320px–430px mobile widths!    */}
+      {/* ===================================================================== */}
+      <div className="bg-gradient-to-r from-[#F9F2E2] via-[#FFFEFA] to-[#F9F2E2] border-b border-[#D4A853]/45 px-3 py-2 flex items-center justify-between gap-2">
+        <div className="flex items-center divide-x divide-[#D4A853]/45 min-w-0">
+          {identity.compactCode && (
+            <div className="pr-2.5 shrink-0 text-left">
+              <span className="block text-[8px] font-extrabold uppercase tracking-[0.14em] text-stone-500 leading-none">
+                Code
+              </span>
+              <span className="block font-mono text-sm sm:text-base font-black text-[#7C4E12] leading-tight mt-0.5">
+                {identity.compactCode}
+              </span>
+            </div>
+          )}
+
+          <div className={`${identity.compactCode ? 'pl-2.5' : ''} text-left min-w-0`}>
+            <span className="block text-[8px] font-extrabold uppercase tracking-[0.14em] text-stone-500 leading-none">
+              Final Reg. No.
+            </span>
+            <div className="font-mono font-black leading-none select-all flex items-baseline mt-0.5 truncate">
+              {identity.numberSegment ? (
+                <>
+                  <span className="text-[13px] sm:text-base text-stone-600">
+                    {identity.codePrefix}-
+                  </span>
+                  <span className="text-lg sm:text-2xl text-[#090D16] tracking-tight">
+                    {identity.numberSegment}
+                  </span>
+                </>
+              ) : (
+                <span className="text-base sm:text-xl text-[#090D16] tracking-tight">
+                  {identity.finalNumber}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleCopy}
+          aria-label={`Copy pass number ${identity.finalNumber}`}
+          className="shrink-0 min-h-[32px] px-2.5 rounded-full bg-[#090D16] hover:bg-[#172038] text-[#FFF3C4] text-[10px] font-extrabold uppercase tracking-wider cursor-pointer border border-[#D4A853]/50 shadow-2xs print:hidden transition-colors"
+        >
+          {copied ? '✓ Copied' : 'Copy'}
+        </button>
       </div>
 
-      {/* Decorative Category Metallic Foil Trim Bar */}
-      <div className={`h-1.5 w-full bg-gradient-to-r ${theme.trimGradient}`} />
+      {/* ===================================================================== */}
+      {/* 3. ALABASTER PORCELAIN QR SANCTUARY (100% ABOVE THE FOLD ON MOBILE!)  */}
+      {/* ===================================================================== */}
+      <section className="px-3.5 pt-2.5 pb-2.5 flex flex-col items-center text-center bg-[#FFFEFA]">
+        <LiveVerificationBar status={status} />
 
-      {/* 2. High-Contrast Gate & Pass Number Banner */}
-      <div className="bg-stone-900 text-white px-5 py-3.5 border-b border-stone-800">
-        {hasGate ? (
-          <div className="grid grid-cols-2 gap-3 items-center">
-            {/* Left Column: Designated Gate */}
-            <div className="border-r border-stone-800 pr-3">
-              <span className="text-[9px] font-extrabold text-stone-400 uppercase tracking-widest block">
-                Designated Entrance
-              </span>
-              <div className={`text-lg sm:text-xl font-black tracking-tight uppercase mt-0.5 ${theme.gateText}`}>
-                {gateDisplay}
-              </div>
+        {qrDataUrl ? (
+          <div className="mt-2 flex flex-col items-center">
+            {/* Precision Gold Corner Crosshair Brackets cleanly OUTSIDE white quiet zone */}
+            <div className="relative p-1.5">
+              <span
+                className="pointer-events-none absolute top-0 left-0 w-4 h-4 border-t-[2.5px] border-l-[2.5px] rounded-tl-lg"
+                style={{ borderColor: theme.canvas.trimColor }}
+                aria-hidden="true"
+              />
+              <span
+                className="pointer-events-none absolute top-0 right-0 w-4 h-4 border-t-[2.5px] border-r-[2.5px] rounded-tr-lg"
+                style={{ borderColor: theme.canvas.trimColor }}
+                aria-hidden="true"
+              />
+              <span
+                className="pointer-events-none absolute bottom-0 left-0 w-4 h-4 border-b-[2.5px] border-l-[2.5px] rounded-bl-lg"
+                style={{ borderColor: theme.canvas.trimColor }}
+                aria-hidden="true"
+              />
+              <span
+                className="pointer-events-none absolute bottom-0 right-0 w-4 h-4 border-b-[2.5px] border-r-[2.5px] rounded-br-lg"
+                style={{ borderColor: theme.canvas.trimColor }}
+                aria-hidden="true"
+              />
+
+              <button
+                type="button"
+                onClick={() => setQrOpen(true)}
+                aria-label="Maximize gate verification QR code"
+                className="bg-white p-1.5 rounded-xl border border-stone-200 hover:border-[#D4A853] shadow-xs cursor-zoom-in block focus:outline-none focus:ring-2 focus:ring-[#D4A853]/50"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={qrDataUrl}
+                  alt={`Entry QR code for ${identity.finalNumber}`}
+                  className="w-[164px] h-[164px] sm:w-[192px] sm:h-[192px] object-contain block"
+                />
+              </button>
             </div>
 
-            {/* Right Column: Pass / Token ID */}
-            <div className="pl-1">
-              <span className="text-[9px] font-extrabold text-stone-400 uppercase tracking-widest block">
-                Pass Number
+            <button
+              type="button"
+              onClick={() => setQrOpen(true)}
+              className="mt-1 inline-flex items-center gap-1.5 text-[10.5px] font-bold text-stone-700 hover:text-stone-950 cursor-pointer print:hidden"
+            >
+              <SearchIcon className="w-3 h-3 text-[#92621A] shrink-0" />
+              <span>
+                {gate ? `Gate Check-in: ${gate}` : 'Present at Entrance'} &bull; Tap QR to Maximize
               </span>
-              <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                <span className="text-base sm:text-lg font-mono font-black text-white tracking-wider select-all">
-                  {inquiryNumber}
-                </span>
-                <button
-                  type="button"
-                  onClick={handleCopyNumber}
-                  className="text-[10px] font-bold px-2 py-0.5 rounded bg-stone-800 hover:bg-stone-700 text-stone-200 border border-stone-700 cursor-pointer print:hidden"
-                >
-                  {copiedNumber ? '✓ Copied' : 'Copy'}
-                </button>
-              </div>
-            </div>
+            </button>
           </div>
         ) : (
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <span className="text-[9px] font-extrabold text-stone-400 uppercase tracking-widest block">
-                Official Pass Number
-              </span>
-              <div className="flex items-center gap-2 mt-0.5">
-                <span className="text-lg sm:text-xl font-mono font-black text-white tracking-wider select-all">
-                  {inquiryNumber}
-                </span>
-                <button
-                  type="button"
-                  onClick={handleCopyNumber}
-                  className="text-[10px] font-bold px-2 py-0.5 rounded bg-stone-800 hover:bg-stone-700 text-stone-200 border border-stone-700 cursor-pointer print:hidden"
-                >
-                  {copiedNumber ? '✓ Copied' : 'Copy'}
-                </button>
-              </div>
-            </div>
-            <div className="text-right">
-              <span className="text-[9px] font-extrabold text-stone-400 uppercase tracking-widest block">
-                Admits
-              </span>
-              <div className={`text-xs sm:text-sm font-black uppercase tracking-wide mt-0.5 ${theme.gateText}`}>
-                1 Couple (2 Adults)
-              </div>
-            </div>
+          <div className="mt-2 w-[164px] h-[164px] sm:w-[192px] sm:h-[192px] rounded-xl bg-stone-100 grid place-items-center text-xs text-stone-500">
+            Generating QR...
           </div>
         )}
+      </section>
 
-        {/* Tier & Badge Strip */}
-        <div className="mt-3 pt-2.5 border-t border-stone-800 flex items-center justify-between text-xs flex-wrap gap-1.5">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider">
-              Category:
+      {/* ===================================================================== */}
+      {/* 4. DIE-CUT CONCIERGE TEAR SEAM + DECORATIVE MICRO-BARCODE             */}
+      {/* ===================================================================== */}
+      <div className="relative h-6 bg-gradient-to-b from-[#FFFEFA] to-[#F7F2E8] flex items-center" aria-hidden="true">
+        <span className="-ml-3 w-6 h-6 rounded-full bg-[#EFEBE3] border-r border-[#D4A853]/40 shadow-inner shrink-0" />
+        <div className="flex-1 mx-2 flex items-center gap-1.5">
+          <div className="flex-1 border-t border-dashed border-[#C7A052]/70" />
+          <span className="px-2 py-0.5 rounded-full bg-[#FFFEFA] border border-[#D4A853]/50 flex items-center gap-1 text-[#92621A]">
+            <HeartWatermark className="w-2.5 h-2.5" />
+            <span className="text-[7px] font-mono font-black tracking-widest">EDKL</span>
+          </span>
+          <div className="flex-1 border-t border-dashed border-[#C7A052]/70" />
+        </div>
+        <span className="-mr-3 w-6 h-6 rounded-full bg-[#EFEBE3] border-l border-[#D4A853]/40 shadow-inner shrink-0" />
+      </div>
+
+      {/* ===================================================================== */}
+      {/* 5. KEEPSAKE GUEST STUB (Couple Medallion, Venue Blueprint, Audit)     */}
+      {/* ===================================================================== */}
+      <div className="bg-[#F7F2E8] px-3.5 pb-3.5 pt-1.5 space-y-2.5">
+        {/* Couple Medallion Card */}
+        <div className="rounded-2xl bg-[#FFFEFA] border border-[#D4A853]/45 p-3 shadow-2xs flex items-center gap-3 text-left">
+          <div className="relative shrink-0">
+            <div className="p-[2px] rounded-full bg-gradient-to-tr from-[#B78428] via-[#FCE6A6] to-[#D4A853] shadow-sm">
+              {pass.couplePhoto ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={pass.couplePhoto}
+                  alt="Couple Portrait"
+                  className="w-14 h-14 rounded-full object-cover bg-stone-100 block"
+                />
+              ) : (
+                <div className="w-14 h-14 rounded-full bg-[#090D16] text-[#F8DF9D] font-black text-sm grid place-items-center">
+                  EDKL
+                </div>
+              )}
+            </div>
+            <span
+              className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-[#090D16] text-[#F6C453] border border-[#FFFEFA] grid place-items-center shadow"
+              aria-hidden="true"
+            >
+              <HeartWatermark className="w-2.5 h-2.5" />
             </span>
-            <span className="text-xs font-black text-white uppercase tracking-wide">
-              {tierDisplay}
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[9.5px] font-extrabold uppercase tracking-[0.14em] text-[#8B5E16] truncate">
+                Admit 1 Couple &bull; 2 Guests
+              </span>
+              {pass.zonePrice ? (
+                <span className="text-[11px] font-black text-stone-800 bg-[#F4EFE6] border border-[#D4A853]/40 px-2 py-0.5 rounded-full shrink-0 tabular-nums">
+                  ₹{pass.zonePrice.toLocaleString('en-IN')}
+                </span>
+              ) : null}
+            </div>
+            <h2 className="text-base font-extrabold text-[#090D16] truncate leading-snug mt-0.5">
+              {pass.coupleName || 'Respected Couple'}
+            </h2>
+            <p className="text-[10.5px] text-stone-500 font-medium truncate">
+              {pass.isRecordAttempt || pass.isMegaEvent
+                ? 'World Record Registered Couple'
+                : 'Official Registered Guest'}
+            </p>
+          </div>
+        </div>
+
+        {/* Architectural Schedule & Venue Blueprint */}
+        <div className="rounded-2xl bg-[#FFFEFA] border border-stone-200/90 p-3 shadow-2xs text-left space-y-2">
+          <div className="flex items-center justify-between gap-2 border-b border-stone-200/80 pb-1.5">
+            <span className="text-xs font-extrabold text-stone-900 leading-snug truncate">
+              {pass.programName || 'Ek Duje Ke Liye'}
             </span>
-            {badgeDisplay && (
-              <span className={`text-[9px] px-2 py-0.5 rounded-md uppercase tracking-wider ${theme.badgeBg}`}>
-                {badgeDisplay}
+            {gate && (
+              <span className="text-[9.5px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-[#090D16] text-[#F6D58E] shrink-0">
+                {gate}
               </span>
             )}
           </div>
-          {pass.zonePrice && (
-            <span className={`text-[11px] font-black ${theme.priceText}`}>
-              ₹{pass.zonePrice.toLocaleString('en-IN')} Couple
-            </span>
-          )}
-        </div>
-      </div>
 
-      {/* 3. Physical Ticket Perforation Divider */}
-      <div className="relative flex items-center bg-[#FAF8F5] py-2 overflow-hidden">
-        <div className="-ml-3.5 w-7 h-7 rounded-full bg-[#FAF9F6] border-2 border-stone-700 shadow-inner flex-shrink-0" />
-        <div className="flex-grow border-b-2 border-dashed border-stone-300 mx-2" />
-        <div className="-mr-3.5 w-7 h-7 rounded-full bg-[#FAF9F6] border-2 border-stone-700 shadow-inner flex-shrink-0" />
-      </div>
-
-      {/* 4. Ticket Body */}
-      <div className="px-5 pb-5 pt-1 space-y-4">
-        {/* Couple Profile Card */}
-        <div className="flex items-center gap-3.5 bg-white border border-stone-200/90 rounded-2xl p-3.5 shadow-xs">
-          {pass.couplePhoto ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={pass.couplePhoto}
-              alt="Couple Photo"
-              className={`w-16 h-16 rounded-xl object-cover flex-shrink-0 shadow-xs ${theme.photoBorder}`}
-            />
-          ) : (
-            <div className={`w-16 h-16 rounded-xl bg-gradient-to-br ${theme.headerGradient} text-white font-black flex items-center justify-center flex-shrink-0 text-base shadow-xs ${theme.photoBorder}`}>
-              EDKL
+          <div className="grid grid-cols-2 divide-x divide-stone-200 text-[11px]">
+            <div className="pr-2 flex items-center gap-2 min-w-0">
+              <CalendarIcon className="w-3.5 h-3.5 text-[#92621A] shrink-0" />
+              <div className="min-w-0">
+                <span className="text-[8.5px] font-bold uppercase tracking-wider text-stone-400 block leading-none">
+                  Date {dateParts.weekday ? `(${dateParts.weekday})` : ''}
+                </span>
+                <span className="font-bold text-stone-900 truncate block mt-0.5">{dateParts.display}</span>
+              </div>
             </div>
-          )}
 
-          <div className="min-w-0 flex-1">
-            <span className={`text-[10px] font-black uppercase tracking-wider block ${theme.lightAccentText}`}>
-              Admit One Couple (2 Attendees)
-            </span>
-            <h2 className="text-base sm:text-lg font-bold text-stone-900 truncate leading-snug">
-              {pass.coupleName || 'Respected Couple'}
-            </h2>
-            <div className="flex items-center gap-1 text-[10px] text-stone-500 font-medium mt-0.5">
-              <SparklesIcon className="w-3 h-3 text-amber-500 flex-shrink-0" />
-              <span className="truncate">
-                {pass.isRecordAttempt || pass.isMegaEvent ? 'World Record Registered Participant' : 'Official Registered Participant'}
-              </span>
+            <div className="pl-2.5 flex items-center gap-2 min-w-0">
+              <ClockIcon className="w-3.5 h-3.5 text-[#92621A] shrink-0" />
+              <div className="min-w-0">
+                <span className="text-[8.5px] font-bold uppercase tracking-wider text-stone-400 block leading-none">
+                  Reporting Time
+                </span>
+                <span className="font-bold text-stone-900 truncate block mt-0.5">{pass.programTime || 'TBA'}</span>
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* Seminar Date, Time & Venue Card */}
-        <div className="bg-white border border-stone-200/90 rounded-2xl p-3.5 space-y-1.5 text-xs text-stone-800 shadow-xs">
-          <div className="font-bold text-stone-900 text-sm">{pass.programName}</div>
-          <div className="text-[11px] text-stone-600 flex items-center gap-2 flex-wrap pt-0.5">
-            <span className="inline-flex items-center gap-1 font-semibold text-stone-700">
-              <CalendarIcon className="w-3.5 h-3.5 text-stone-500 flex-shrink-0" />
-              <span>{formatToDDMMYYYY(pass.programDate)}</span>
-            </span>
-            <span className="text-stone-300">&bull;</span>
-            <span className="inline-flex items-center gap-1 font-semibold text-stone-700">
-              <ClockIcon className="w-3.5 h-3.5 text-stone-500 flex-shrink-0" />
-              <span>{pass.programTime}</span>
-            </span>
-          </div>
-          <div className="text-[11px] text-stone-600 flex items-start gap-1.5 pt-0.5">
-            <MapPinIcon className="w-3.5 h-3.5 text-stone-500 flex-shrink-0 mt-0.5" />
-            <span className="leading-snug font-medium">{pass.venue}</span>
-          </div>
-        </div>
-
-        {/* Scannable Gate Check-in QR Code Card */}
-        <div className="bg-white p-4 rounded-2xl border border-stone-200/90 shadow-sm flex flex-col items-center text-center">
-          {/* Live Dynamic Security Watermark to Prevent Shared Screenshot Fraud */}
-          <LiveSecurityWatermark status={status} />
-
-          {qrDataUrl ? (
-            <button
-              type="button"
-              onClick={() => setQrExpanded(true)}
-              className="group relative bg-white p-2 rounded-2xl border border-stone-200 hover:border-stone-400 transition-all cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-rose-500/20"
-              title="Tap QR code to enlarge for fast gate scanning"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={qrDataUrl}
-                alt="Gate Check-in QR Code"
-                className="w-52 h-52 sm:w-56 sm:h-56 object-contain mx-auto"
-              />
-              <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-stone-500 group-hover:text-stone-900 print:hidden">
-                <SearchIcon className="w-3 h-3 shrink-0" />
-                <span>Tap QR to enlarge for gate scanner</span>
-              </span>
-            </button>
-          ) : (
-            <div className="w-52 h-52 sm:w-56 sm:h-56 bg-stone-100 rounded-xl flex items-center justify-center text-xs text-stone-400 mx-auto">
-              Generating Verification QR...
+          {pass.venue && (
+            <div className="flex items-start gap-2 pt-1.5 border-t border-stone-100 text-[11px] text-stone-700">
+              <MapPinIcon className="w-3.5 h-3.5 text-[#92621A] shrink-0 mt-0.5" />
+              <span className="font-medium leading-snug">{pass.venue}</span>
             </div>
           )}
-
-          <QrLightboxModal
-            open={qrExpanded}
-            onClose={() => setQrExpanded(false)}
-            qrDataUrl={qrDataUrl}
-            inquiryId={inquiryNumber}
-            passId={pass.passId}
-            gateDisplay={gateDisplay}
-          />
-
-          <div className="mt-2.5">
-            <span className="text-[11px] font-black text-stone-900 uppercase tracking-wider block">
-              {hasGate ? `Present for Check-in at ${gateDisplay}` : 'Present QR for Check-in at Entrance'}
-            </span>
-            <span className="text-[9px] font-mono font-bold text-stone-400 mt-0.5 block">
-              SECURITY TOKEN: {pass.passId}
-            </span>
-          </div>
-
-          <div className="mt-2 text-[9px] font-extrabold uppercase tracking-widest text-stone-400 bg-stone-100 px-3 py-1 rounded-full border border-stone-200">
-            Encrypted Asymmetric Pass &bull; Non-Transferable
-          </div>
         </div>
 
-        {/* Entry Guidelines & Instructions */}
-        <div className="bg-stone-50 border border-stone-200/80 rounded-xl p-3 text-[10px] text-stone-600 space-y-1">
-          <div className="font-bold text-stone-800 uppercase tracking-wider text-[9px] mb-1">
-            {hasGate ? 'Important Gate Entry Guidelines:' : 'Important Entry Guidelines:'}
+        {/* Separated Security Credential Footer */}
+        <footer className="rounded-xl bg-[#EFE9DC] border border-[#D4A853]/35 px-3 py-2 text-left space-y-1 text-[10px] text-stone-700">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-semibold text-stone-500">Security Token:</span>
+            <span className="font-mono font-bold text-stone-900 select-all">{pass.passId}</span>
           </div>
-          <div className="flex items-center gap-1.5">
-            <span className="text-stone-400 font-bold">&bull;</span>
-            <span>Please keep your mobile screen brightness at 100% when presenting this QR.</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="text-stone-400 font-bold">&bull;</span>
-            <span>
-              {hasGate ? (
-                <>Admitted couple must enter together at designated <strong>{gateDisplay}</strong>.</>
-              ) : (
-                <>Admitted couple must enter together at the venue entrance.</>
-              )}
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="text-stone-400 font-bold">&bull;</span>
-            <span>Valid government photo ID may be verified at the entrance gate.</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ============================================================================
-// 2. CLASSIC PASS CARD (For all 19+ Bhavnagar & older production events)
-// ============================================================================
-function ClassicPassCard({ pass, qrDataUrl }: PassCardProps) {
-  const theme = resolveTierTheme(pass);
-  const status = usePassSecurityStatus(pass);
-  const [qrExpanded, setQrExpanded] = React.useState(false);
-
-  return (
-    <div className="w-full max-w-md bg-white text-stone-900 rounded-3xl shadow-2xl overflow-hidden border border-stone-200 flex flex-col print:shadow-none print:border-stone-400">
-      {/* Pass Header Banner */}
-      <div className={`bg-gradient-to-br ${theme.headerGradient} text-white p-5 text-center relative`}>
-        <div className="flex items-center justify-center gap-1.5 text-[10px] font-extrabold uppercase tracking-widest text-rose-200 mb-1">
-          <ShieldCheckIcon className="w-3.5 h-3.5" />
-          <span>Official Gate Entry Pass</span>
-        </div>
-        <h1 className="text-xl font-black tracking-tight leading-tight uppercase">EK DUJE KE LIYE</h1>
-        <p className="text-xs text-rose-100 font-medium mt-0.5">A Special Program for Couples</p>
-
-        {/* Top Status Banner */}
-        <div className="flex items-center justify-center gap-2 mt-3">
-          <ClassicPassStatusPill status={status} />
-        </div>
-      </div>
-
-      {/* Pass Body */}
-      <div className="p-5 sm:p-6 flex flex-col items-center text-center space-y-4">
-        {/* HERO REGISTRATION NUMBER BOX */}
-        <div className="w-full bg-amber-50 border-2 border-amber-300 rounded-2xl p-3.5 text-center shadow-xs">
-          <span className="text-[11px] font-black text-amber-900 uppercase tracking-widest block">
-            REGISTRATION NUMBER
-          </span>
-          <div className="text-2xl sm:text-3xl font-black tracking-tight text-amber-950 my-0.5">
-            {pass.seatNumber || pass.inquiryId}
-          </div>
-          <span className="text-[10px] text-amber-800/80 font-semibold block">
-            Please present this number or QR code at entry
-          </span>
-        </div>
-
-        {/* Couple Info with Compact Thumbnail */}
-        <div className="flex items-center gap-3 bg-stone-50 border border-stone-200/80 rounded-2xl p-3 w-full text-left">
-          {pass.couplePhoto ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={pass.couplePhoto}
-              alt="Couple"
-              className="w-12 h-12 rounded-xl object-cover border border-stone-300 flex-shrink-0"
-            />
-          ) : (
-            <div className="w-12 h-12 rounded-xl bg-rose-100 text-rose-700 font-bold flex items-center justify-center flex-shrink-0 text-sm">
-              EDKL
+          {identity.inquiryReference && (
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-stone-500">Original Inquiry Ref:</span>
+              <span className="font-mono font-bold text-stone-800 select-all">{identity.inquiryReference}</span>
             </div>
           )}
-          <div className="min-w-0 flex-1">
-            <span className="text-[10px] font-extrabold text-rose-700 uppercase tracking-wider block">
-              Admit Couple
-            </span>
-            <h2 className="text-sm font-bold text-stone-900 truncate">{pass.coupleName}</h2>
+          <div className="pt-1 border-t border-[#D4A853]/30 flex flex-wrap items-center justify-between gap-1 text-[9.5px] text-stone-600">
+            <span className="font-bold text-[#7C4E12]">આપનું હાર્દિક સ્વાગત છે.</span>
+            <span>Max brightness &bull; Enter together &bull; Valid Photo ID</span>
           </div>
-        </div>
-
-        {/* Event Details Box */}
-        <div className="w-full bg-stone-50/70 border border-stone-200/60 rounded-2xl p-3 text-left space-y-1.5 text-xs text-stone-700">
-          <div className="font-bold text-stone-900 text-xs leading-snug">{pass.programName}</div>
-          <div className="flex items-center gap-1.5 text-[11px] text-stone-600">
-            <CalendarIcon className="w-3.5 h-3.5 text-rose-600 flex-shrink-0" />
-            <span>{formatToDDMMYYYY(pass.programDate)}</span>
-            <span className="text-stone-300">&bull;</span>
-            <ClockIcon className="w-3.5 h-3.5 text-rose-600 flex-shrink-0" />
-            <span>{pass.programTime}</span>
-          </div>
-          <div className="flex items-start gap-1.5 text-[11px] text-stone-600">
-            <MapPinIcon className="w-3.5 h-3.5 text-rose-600 flex-shrink-0 mt-0.5" />
-            <span className="leading-tight">{pass.venue}</span>
-          </div>
-        </div>
-
-        {/* Large, Reliable Gate QR Code */}
-        <div className="bg-white p-3.5 rounded-2xl border-2 border-stone-900/10 shadow-sm flex flex-col items-center w-full">
-          {/* Live Dynamic Security Watermark */}
-          <LiveSecurityWatermark status={status} />
-          {qrDataUrl ? (
-            <button
-              type="button"
-              onClick={() => setQrExpanded(true)}
-              className="group bg-white p-2 rounded-2xl border border-stone-200 hover:border-stone-400 transition-all cursor-zoom-in focus:outline-none"
-              title="Tap QR code to enlarge for fast gate scanning"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={qrDataUrl}
-                alt="Entry QR Code"
-                className="w-56 h-56 sm:w-60 sm:h-60 object-contain mx-auto"
-              />
-              <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-stone-500 group-hover:text-stone-900 print:hidden">
-                <SearchIcon className="w-3 h-3 shrink-0" />
-                <span>Tap QR to enlarge</span>
-              </span>
-            </button>
-          ) : (
-            <div className="w-56 h-56 bg-stone-100 flex items-center justify-center text-xs text-stone-400 mx-auto">
-              Generating QR...
-            </div>
-          )}
-          <QrLightboxModal
-            open={qrExpanded}
-            onClose={() => setQrExpanded(false)}
-            qrDataUrl={qrDataUrl}
-            inquiryId={pass.seatNumber || pass.inquiryId}
-            passId={pass.passId}
-          />
-          <span className="text-[10px] font-bold text-stone-500 mt-2 uppercase tracking-wider">
-            Scan at Gate Entrance
-          </span>
-        </div>
-
-        {/* Discreet Staff Manual Fallback Box */}
-        <div className="w-full bg-stone-100 border border-stone-200 rounded-xl p-2.5 text-center text-stone-600">
-          <div className="flex items-center justify-between text-[11px]">
-            <span className="text-stone-500 font-medium">Pass Security ID:</span>
-            <span className="font-bold text-stone-800">{pass.passId}</span>
-          </div>
-          <span className="text-[9px] text-stone-400 block mt-0.5 font-medium">
-            (For gate coordinator use only if camera scanner fails)
-          </span>
-        </div>
-
-        {/* Security Notice */}
-        <p className="text-[10px] text-stone-500 leading-tight text-center">
-          Please keep your screen brightness high when presenting this pass at the gate. Valid for admission of registered couple only.
-        </p>
+        </footer>
       </div>
-    </div>
+
+      <QrLightboxModal
+        open={qrOpen}
+        onClose={() => setQrOpen(false)}
+        qrDataUrl={qrDataUrl}
+        identity={identity}
+        categoryLabel={categoryName}
+        gateDisplay={gate || undefined}
+        passId={pass.passId}
+      />
+    </article>
   );
 }

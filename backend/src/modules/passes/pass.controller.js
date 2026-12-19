@@ -5,7 +5,8 @@ import { eventService } from '../events/event.service.js';
 import { mediaService } from '../media/media.service.js';
 import { env } from '../../config/env.js';
 import { formatToDDMMYYYY } from '../../utils/dateFormat.js';
-import { getOct25Database } from '../../db/megaEventDb.js';
+import { getOct25Database, resolveEventInquiryPrefix } from '../../db/megaEventDb.js';
+import { seatCodeForZone } from '../registrations/seatNumber.service.js';
 import { verifySessionToken, createSessionToken } from '../auth/auth.service.js';
 import { AuditLog } from '../../models/AuditLog.js';
 import { invitationCardService } from '../../services/invitationCard.service.js';
@@ -420,6 +421,13 @@ export async function getPassDetails(req, res) {
     const zonePrice = submission.zonePrice || zoneObj?.price || null;
     const zoneBadge = zoneObj?.badge || null;
     const zoneTheme = zoneObj?.theme || null;
+    const seatMatch = String(submission.seatNumber || '').trim().match(/^([A-Z0-9]+)-([A-Z0-9]+)-(\d+)$/i);
+    const zoneCode = zoneObj
+      ? seatCodeForZone(zoneObj)
+      : (seatMatch && seatMatch[2].toUpperCase() !== 'INQ'
+          ? seatMatch[2].toUpperCase()
+          : (submission.zoneId || zoneName ? seatCodeForZone({ id: submission.zoneId, name: zoneName }) : null));
+    const eventCode = (seatMatch?.[1]?.toUpperCase()) || (event ? resolveEventInquiryPrefix(event) : null);
     const configuredZoneGate = zoneObj ? (String(zoneObj.gate || '').trim() || null) : undefined;
     const isOct25Event = Boolean(event?.isMegaEvent || event?.id === 'prog-25oct-mega-seminar-2026');
     const zoneGate = submission.assignedGate
@@ -444,6 +452,9 @@ export async function getPassDetails(req, res) {
       qrToken: pass.qrToken,
       inquiryId: submission.inquiryId,
       seatNumber: submission.seatNumber || null,
+      seatSeq: submission.seatSeq || null,
+      eventCode,
+      zoneCode,
       husbandName: submission.husbandName,
       wifeName: submission.wifeName,
       surname: submission.surname,

@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { useDigitalPass } from './hooks/useDigitalPass';
 import { PassCard } from './components/PassCard';
 import { PassActions } from './components/PassActions';
-import { AlertTriangleIcon, SparklesIcon } from '../../components/Icons';
+import { AlertTriangleIcon } from '../../components/Icons';
 
 export function DigitalPassPage() {
   const {
@@ -82,21 +82,20 @@ export function DigitalPassPage() {
   }
 
   return (
-    <div className="min-h-dvh bg-[#FAF9F6] text-stone-900 flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 pb-safe print:bg-white print:text-black print:p-0">
-      {/* Top Quick Navigation Strip */}
-      <div className="w-full max-w-md mb-3 flex items-center justify-between gap-2 print:hidden">
+    <div className="min-h-dvh bg-[radial-gradient(circle_at_top,#FFFFFF_0%,#F4EFE6_55%,#EAE2D5_100%)] text-stone-900 flex flex-col items-center justify-start sm:justify-center px-2.5 pt-2 pb-6 sm:p-6 pb-safe print:bg-white print:text-black print:p-0">
+      {/* Compact Top Quick Navigation Strip */}
+      <div className="w-full max-w-md mb-1.5 sm:mb-2.5 flex items-center justify-between gap-2 print:hidden">
         <Link
           href="/"
-          className="text-xs font-bold text-stone-600 hover:text-stone-900 inline-flex items-center gap-1 min-h-[38px] px-2 -ml-2 rounded-xl hover:bg-stone-100 transition-colors"
+          className="text-xs font-bold text-stone-700 hover:text-stone-950 inline-flex items-center gap-1 min-h-[38px] px-3 rounded-full bg-white/85 backdrop-blur-xs border border-stone-300/70 shadow-2xs transition-colors"
         >
           ← Home
         </Link>
         <Link
           href={buildInvitationHref(pass.inquiryId)}
-          className="text-xs font-bold text-rose-700 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-3 py-1.5 min-h-[38px] rounded-xl inline-flex items-center gap-1.5 transition-all"
+          className="text-xs font-bold text-[#0B1020] hover:text-black bg-[#FFFDF8] hover:bg-[#FFF5D6] border border-[#D4A853]/70 px-3.5 min-h-[38px] rounded-full inline-flex items-center gap-1.5 shadow-2xs transition-colors"
         >
-          <SparklesIcon className="w-3.5 h-3.5" />
-          <span>Invitation Card</span>
+          Couple Invitation
         </Link>
       </div>
 

@@ -54,8 +54,8 @@ export function useDigitalPass() {
   useEffect(() => {
     if (pass?.qrToken && !qrDataUrl) {
       QRCode.toDataURL(pass.qrToken, {
-        width: 480,
-        margin: 2,
+        width: 560,
+        margin: 4,
         color: {
           dark: '#000000',
           light: '#ffffff'
@@ -162,11 +162,11 @@ export function useDigitalPass() {
         safeLocalStorage.setItem('edkl_attendee_token', data.sessionToken);
       }
 
-      // Generate high-resolution, high-contrast QR Code data URL
+      // Generate high-resolution, high-contrast QR Code data URL with 4-module ISO quiet zone
       if (data.qrToken) {
         QRCode.toDataURL(data.qrToken, {
-          width: 480,
-          margin: 2,
+          width: 560,
+          margin: 4,
           color: {
             dark: '#000000',
             light: '#ffffff'

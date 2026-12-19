@@ -4,6 +4,9 @@ export interface PassData {
   inquiryId: string;
   /** Seat number given after payment (e.g. EK11-WH-001); inquiryId stays the link identity. */
   seatNumber?: string | null;
+  seatSeq?: number | null;
+  eventCode?: string | null;
+  zoneCode?: string | null;
   /** Pass colour preset chosen in the tier editor (forever-love, pure-love …). */
   zoneTheme?: string | null;
   coupleName: string;
